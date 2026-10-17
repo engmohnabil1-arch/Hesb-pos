@@ -1,0 +1,1680 @@
+import React, { useState, useRef } from 'react';
+import {
+  Cloud,
+  CheckCircle2,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  Database,
+  Printer,
+  Usb,
+  RefreshCw,
+  LogOut,
+  LogIn,
+  X,
+  ShieldCheck,
+  AlertCircle,
+  LockOpen,
+  Sparkles,
+  RotateCcw,
+  HardDrive,
+  Shield,
+  Save,
+} from 'lucide-react';
+import { BusinessActivityMode, Product } from '../types';
+import {
+  requestPersistentStorage,
+  getStorageHealthInfo,
+  formatStorageBytes,
+  listVaultSnapshots,
+  saveSnapshotToVault,
+  restoreFromVaultSnapshot,
+  isAutoBackupOnZReportEnabled,
+  setAutoBackupOnZReportEnabled,
+  StorageHealthInfo,
+  VaultSnapshotMeta,
+} from '../utils/offlineStorageProtection';
+import {
+  User,
+  signInWithGoogleCloud,
+  signOutCloud,
+  getActiveStoreCloudCode,
+  setActiveStoreCloudCode,
+} from '../utils/firebaseSync';
+import {
+  exportProductsToCsv,
+  downloadMenuCsvTemplate,
+  parseProductsFromCsv,
+  downloadFullSystemBackup,
+  restoreFullSystemBackupFromJson,
+} from '../utils/dataImportExport';
+import {
+  getDirectPrinterStatus,
+  getSavedPrinterConfig,
+  pairWebSerialPrinter,
+  pairWebUsbPrinter,
+  kickCashDrawerDirect,
+  buildTestPageEscPosRasterBytes,
+  sendToNetworkIpPrinter,
+  sendToUsbPrinterViaBridge,
+  downloadWindowsPrinterBridgeInstaller,
+  printTestReceiptViaCleanIframe,
+  checkLocalBridgeAlive,
+  hasActiveDirectHardware,
+  DirectPrinterStatus,
+} from '../utils/directPrinter';
+import { downloadWindowsDesktopAppInstaller } from '../utils/standaloneKeygenBuilder';
+import {
+  connectUsbRelayGate,
+  getGateHardwareConfig,
+  saveGateHardwareConfig,
+  triggerTurnstileRelayPulse,
+  testBiometricDeviceConnection,
+  connectUsbBiometricReader,
+  testNetworkGateConnection,
+  playBiometricSuccessBeep,
+  appendGateAccessLog,
+} from '../utils/biometricAndGateController';
+
+export interface NewStoreResetConfig {
+  storeName: string;
+  taxNumber: string;
+  commercialRecord: string;
+  businessType: BusinessActivityMode;
+  newAdminPin: string;
+  resetScope: 'clear_transactions_keep_menu' | 'factory_blank_store';
+}
+
+interface CloudAndBackupModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  cloudUser: User | null;
+  lastCloudSyncIso: string | null;
+  isSyncingCloud: boolean;
+  onTriggerManualCloudSync: () => Promise<void>;
+  products: Product[];
+  onBulkUpdateProducts: (updatedProducts: Product[]) => void;
+  currentStoreName?: string;
+  currentBusinessType?: BusinessActivityMode;
+  onFactoryResetNewStore?: (config: NewStoreResetConfig) => void;
+}
+
+export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
+  isOpen,
+  onClose,
+  cloudUser,
+  lastCloudSyncIso,
+  isSyncingCloud,
+  onTriggerManualCloudSync,
+  products,
+  onBulkUpdateProducts,
+  currentStoreName = 'مطعم وكافيه رويال جريل',
+  currentBusinessType = 'restaurant_cafe',
+  onFactoryResetNewStore,
+}) => {
+  const [activeTab, setActiveTab] = useState<'cloud' | 'excel' | 'printer' | 'onboarding'>('printer');
+  const [statusMessage, setStatusMessage] = useState<{
+    type: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+  const [printerStatus, setPrinterStatus] = useState<DirectPrinterStatus>(
+    getDirectPrinterStatus()
+  );
+  const initialPrinterCfg = getSavedPrinterConfig();
+  const [modalPrinterIp, setModalPrinterIp] = useState<string>(
+    initialPrinterCfg.ip || '192.168.1.200'
+  );
+  const [modalPrinterPort, setModalPrinterPort] = useState<string>(
+    String(initialPrinterCfg.port || 9100)
+  );
+  const [modalBioIp, setModalBioIp] = useState<string>('192.168.1.201');
+  const [modalBioPort, setModalBioPort] = useState<string>('4370');
+  const [bioVerifiedConnected, setBioVerifiedConnected] = useState<boolean>(false);
+  const [bioLiveEvent, setBioLiveEvent] = useState<string | null>(null);
+  const initialGateCfg = getGateHardwareConfig();
+  const [modalGateIp, setModalGateIp] = useState<string>(
+    initialGateCfg.networkGateIp || '192.168.1.205'
+  );
+  const [gateVerifiedConnected, setGateVerifiedConnected] = useState<boolean>(false);
+  const [modalGateOpenState, setModalGateOpenState] = useState<
+    'closed' | 'open_granted' | 'denied_alarm'
+  >('closed');
+  const [modalGateMessage, setModalGateMessage] = useState<string>('');
+  const [modalScaleReading, setModalScaleReading] = useState<string | null>(null);
+  const [liveBarcodeTestInput, setLiveBarcodeTestInput] = useState<string>('');
+  const [branchCloudCode, setBranchCloudCode] = useState<string>(() =>
+    getActiveStoreCloudCode(cloudUser?.uid || 'BRANCH-MAIN-01')
+  );
+
+  // New Store Onboarding & Factory Reset State
+  const [newStoreName, setNewStoreName] = useState<string>(currentStoreName);
+  const [newTaxNumber, setNewTaxNumber] = useState<string>('300-847-921');
+  const [newCommRecord, setNewCommRecord] = useState<string>('104928 القاهرة');
+  const [newBusinessType, setNewBusinessType] = useState<BusinessActivityMode>(currentBusinessType);
+  const [newAdminPin, setNewAdminPin] = useState<string>('1234');
+  const [resetScope, setResetScope] = useState<
+    'clear_transactions_keep_menu' | 'factory_blank_store'
+  >('clear_transactions_keep_menu');
+  const [autoBackupBeforeReset, setAutoBackupBeforeReset] = useState<boolean>(true);
+  const [confirmResetStep, setConfirmResetStep] = useState<boolean>(false);
+
+  // Offline Storage Resilience & IndexedDB Vault State
+  const [storageHealth, setStorageHealth] = useState<StorageHealthInfo | null>(null);
+  const [vaultSnapshots, setVaultSnapshots] = useState<VaultSnapshotMeta[]>([]);
+  const [autoBackupEnabled, setAutoBackupEnabledState] = useState<boolean>(() =>
+    isAutoBackupOnZReportEnabled()
+  );
+  const [isRequestingPersistence, setIsRequestingPersistence] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      getStorageHealthInfo().then(setStorageHealth);
+      listVaultSnapshots().then(setVaultSnapshots);
+    }
+  }, [isOpen, activeTab]);
+
+  const handleRequestPersistence = async () => {
+    setIsRequestingPersistence(true);
+    const granted = await requestPersistentStorage();
+    const updated = await getStorageHealthInfo();
+    setStorageHealth(updated);
+    setIsRequestingPersistence(false);
+    setStatusMessage({
+      type: granted ? 'success' : 'info',
+      text: granted
+        ? 'تم قفل التخزين الدائم بنجاح! لن يقوم المتصفح بمسح بيانات النظام تحت أي ظرف.'
+        : 'تم التحقق من حالة التخزين، المتصفح يحافظ على البيانات محلياً.',
+    });
+  };
+
+  const handleToggleAutoBackup = (enabled: boolean) => {
+    setAutoBackupEnabledState(enabled);
+    setAutoBackupOnZReportEnabled(enabled);
+    setStatusMessage({
+      type: 'info',
+      text: enabled
+        ? 'تم تفعيل التنزيل والنسخ الاحتياطي التلقائي لملف على جهازك عند كل تقفيل وردية (Z-Report).'
+        : 'تم إيقاف التنزيل التلقائي عند تقفيل الوردية.',
+    });
+  };
+
+  const handleSaveImmediateVaultSnapshot = async () => {
+    await saveSnapshotToVault({
+      storeName: currentStoreName,
+      businessType: currentBusinessType,
+      source: 'manual_modal',
+    });
+    const snaps = await listVaultSnapshots();
+    setVaultSnapshots(snaps);
+    setStatusMessage({
+      type: 'success',
+      text: 'تم حفظ لقطة فورية مؤمنة داخل الخزنة المحلية للجهاز (IndexedDB) بنجاح!',
+    });
+  };
+
+  const handleRestoreVaultSnapshot = async (id: string) => {
+    if (
+      !window.confirm(
+        'هل أنت متأكد من استعادة هذه النسخة من الخزنة المحلية للجهاز؟ سيتم استرجاع كل البيانات وإعادة تحميل الصفحة.'
+      )
+    ) {
+      return;
+    }
+    const res = await restoreFromVaultSnapshot(id);
+    if (res.ok) {
+      alert(res.message);
+      window.location.reload();
+    } else {
+      setStatusMessage({ type: 'error', text: res.message });
+    }
+  };
+
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
+  const jsonBackupInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (!isOpen) return null;
+
+  const handleGoogleSignIn = async () => {
+    try {
+      setStatusMessage({ type: 'info', text: 'جاري تسجيل الدخول بحساب Google للربط السحابي...' });
+      await signInWithGoogleCloud();
+      setStatusMessage({
+        type: 'success',
+        text: 'تم الربط السحابي بنجاح! يتم الآن مزامنة الكاشير وشاشة المطبخ والإدارة لحظياً.',
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'تعذر تسجيل الدخول السحابي',
+      });
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    try {
+      await signOutCloud();
+      setStatusMessage({
+        type: 'info',
+        text: 'تم إيقاف المزامنة السحابية والعودة لوضع العمل المحلي (Offline-First).',
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'حدث خطأ أثناء تسجيل الخروج',
+      });
+    }
+  };
+
+  const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = String(event.target?.result || '');
+      const { importedProducts, addedCount, updatedCount } = parseProductsFromCsv(
+        content,
+        products
+      );
+      if (addedCount === 0 && updatedCount === 0) {
+        setStatusMessage({
+          type: 'error',
+          text: 'لم يتم العثور على أصناف صالحة داخل الملف. تأكد من استخدام القالب القياسي.',
+        });
+        return;
+      }
+      onBulkUpdateProducts(importedProducts);
+      setStatusMessage({
+        type: 'success',
+        text: `تم استيراد المنيو بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف حالي!`,
+      });
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  const handleJsonRestoreChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = String(event.target?.result || '');
+      const result = restoreFullSystemBackupFromJson(content);
+      if (result.ok) {
+        setStatusMessage({ type: 'success', text: result.message });
+        setTimeout(() => {
+          window.location.reload();
+        }, 1200);
+      } else {
+        setStatusMessage({ type: 'error', text: result.message });
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  const handlePairSerial = async () => {
+    try {
+      const st = await pairWebSerialPrinter();
+      setPrinterStatus(st);
+      setStatusMessage({
+        type: 'success',
+        text: `تم ربط ${st.deviceName} بنجاح للطباعة الصامتة المباشرة!`,
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'لم يتم اختيار طابعة Serial/USB',
+      });
+    }
+  };
+
+  const handlePairUsb = async () => {
+    try {
+      const st = await pairWebUsbPrinter();
+      setPrinterStatus(st);
+      setStatusMessage({
+        type: 'success',
+        text: `تم ربط ${st.deviceName} عبر WebUSB بنجاح!`,
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'لم يتم اختيار طابعة WebUSB',
+      });
+    }
+  };
+
+  const handleKickDrawer = async () => {
+    const res = await kickCashDrawerDirect();
+    setStatusMessage({
+      type: res.ok ? 'success' : 'error',
+      text: res.message,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+      <div className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="bg-[#0F4C5C] text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center">
+              <Cloud className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-white">
+                مركز المزامنة السحابية، استيراد Excel، والعتاد المباشر
+              </h2>
+              <p className="text-xs text-slate-200">
+                ربط الأجهزة لحظياً (Cloud Firestore) + استيراد المنيو + النسخ الاحتياطي + الطباعة المباشرة
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-slate-200 bg-slate-50 px-6 pt-3 gap-2">
+          <button
+            onClick={() => {
+              setActiveTab('cloud');
+              setStatusMessage(null);
+            }}
+            className={`px-4 py-2.5 rounded-t-xl text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
+              activeTab === 'cloud'
+                ? 'bg-white text-[#0F4C5C] border-[#0F4C5C] shadow-2xs'
+                : 'text-slate-600 border-transparent hover:text-slate-900'
+            }`}
+          >
+            <Cloud className="h-4 w-4" />
+            <span>المزامنة السحابية والنسخ الاحتياطي</span>
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('excel');
+              setStatusMessage(null);
+            }}
+            className={`px-4 py-2.5 rounded-t-xl text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
+              activeTab === 'excel'
+                ? 'bg-white text-[#0F4C5C] border-[#0F4C5C] shadow-2xs'
+                : 'text-slate-600 border-transparent hover:text-slate-900'
+            }`}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>استيراد وتصدير المنيو (Excel / CSV)</span>
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('printer');
+              setStatusMessage(null);
+            }}
+            className={`px-4 py-2.5 rounded-t-xl text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
+              activeTab === 'printer'
+                ? 'bg-white text-[#0F4C5C] border-[#0F4C5C] shadow-2xs'
+                : 'text-slate-600 border-transparent hover:text-slate-900'
+            }`}
+          >
+            <Printer className="h-4 w-4" />
+            <span>ربط الطابعة الحرارية ودرج النقدية</span>
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('onboarding');
+              setStatusMessage(null);
+              setConfirmResetStep(false);
+            }}
+            className={`px-4 py-2.5 rounded-t-xl text-xs font-black flex items-center gap-2 border-b-2 transition-all ${
+              activeTab === 'onboarding'
+                ? 'bg-white text-amber-700 border-amber-600 shadow-2xs'
+                : 'text-amber-700 border-transparent hover:bg-amber-50'
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>تهيئة المتجر وبدء التشغيل الفعلي</span>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          {statusMessage && (
+            <div
+              className={`rounded-xl p-3.5 border flex items-center gap-2.5 text-xs font-bold ${
+                statusMessage.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : statusMessage.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  : 'bg-sky-50 border-sky-200 text-sky-900'
+              }`}
+            >
+              {statusMessage.type === 'success' ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              )}
+              <span>{statusMessage.text}</span>
+            </div>
+          )}
+
+          {activeTab === 'cloud' && (
+            <div className="space-y-5">
+              {/* Live Firebase Cloud Section */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black text-slate-900">
+                        الربط السحابي الفوري بين الأجهزة (Firebase Firestore)
+                      </span>
+                      {cloudUser ? (
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-black">
+                          متصل سحابياً
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[11px] font-bold">
+                          وضع محلي (Offline-First)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      عند تسجيل الدخول بحساب Google الموحد في الكاشير وشاشة المطبخ (KDS) وموبايل المدير، تنتقل الطلبات والفواتير لحظياً بين جميع الأجهزة.
+                    </p>
+                  </div>
+
+                  {cloudUser ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={onTriggerManualCloudSync}
+                        disabled={isSyncingCloud}
+                        className="px-4 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${isSyncingCloud ? 'animate-spin' : ''}`}
+                        />
+                        <span>مزامنة الآن</span>
+                      </button>
+                      <button
+                        onClick={handleGoogleSignOut}
+                        className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>إيقاف</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={handleGoogleSignIn}
+                      className="px-5 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-black flex items-center gap-2 transition-all shadow-sm shrink-0"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>ربط الحساب السحابي (Google)</span>
+                    </button>
+                  )}
+                </div>
+
+                {cloudUser && (
+                  <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                      <span className="text-slate-500 block text-[11px]">الحساب المتصل</span>
+                      <span className="font-black text-slate-900 truncate block mt-0.5">
+                        {cloudUser.email}
+                      </span>
+                    </div>
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                      <span className="text-slate-500 block text-[11px]">حالة الأمان</span>
+                      <span className="font-black text-emerald-700 flex items-center gap-1 mt-0.5">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        مشفر ومحمي (Zero-Trust Rules)
+                      </span>
+                    </div>
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                      <span className="text-slate-500 block text-[11px]">آخر مزامنة سحابية</span>
+                      <span className="font-mono font-bold text-slate-900 block mt-0.5">
+                        {lastCloudSyncIso
+                          ? new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG')
+                          : 'متزامن تلقائياً'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Unified Branch Code for linking Cashier + Admin + KDS of the same branch */}
+                <div className="mt-4 pt-4 border-t border-slate-200/80 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-black text-slate-900 block">
+                        كود ربط الفرع الموحد (الكاشير + الإدارة + شاشة المطبخ KDS لنفس الفرع):
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-bold">
+                        أدخل نفس الكود في جهاز الكاشير وفي جهاز الإدارة (الموبايل أو اللابتوب) وسجل دخول بحساب Google لربط الفرع لحظياً:
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={branchCloudCode}
+                      onChange={(e) => setBranchCloudCode(e.target.value.toUpperCase())}
+                      placeholder="BRANCH-MAIN-01"
+                      className="flex-1 rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-xs font-mono font-black text-slate-900 focus:outline-none focus:border-[#0F4C5C]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const saved = setActiveStoreCloudCode(branchCloudCode || 'BRANCH-MAIN-01');
+                        setBranchCloudCode(saved);
+                        if (cloudUser) {
+                          await onTriggerManualCloudSync();
+                        }
+                        setStatusMessage({
+                          type: 'success',
+                          text: `تم تثبيت كود ربط الفرع (${saved}) بنجاح! ضع نفس الكود في جهاز الإدارة أو الكاشير ليتم الربط الفوري لنفس الفرع.`,
+                        });
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black transition cursor-pointer shrink-0"
+                    >
+                      حفظ كود ربط الفرع وتحديث المزامنة
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Offline Full JSON Backup & Restore */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <Database className="h-5 w-5 text-[#0F4C5C]" />
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      النسخ الاحتياطي الشامل للنظام على جهازك (Full JSON Backup & Restore)
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      احفظ نسخة كاملة من جميع الأصناف، الريسبي، الفواتير، الموردين، والإعدادات في ملف واحد على جهازك أو الفلاشة.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    onClick={() => {
+                      downloadFullSystemBackup({
+                        exportedBy: cloudUser?.email || 'local_admin',
+                        businessType: currentBusinessType,
+                        storeName: currentStoreName,
+                      });
+                      setStatusMessage({
+                        type: 'success',
+                        text: 'تم تحميل ملف النسخة الاحتياطية الكاملة للنشاط على جهازك بنجاح!',
+                      });
+                    }}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#0F4C5C] hover:text-white hover:border-[#0F4C5C] text-slate-900 transition-all flex items-center justify-between group"
+                  >
+                    <div className="text-right">
+                      <div className="font-black text-xs">تحميل نسخة احتياطية كاملة (.json)</div>
+                      <div className="text-[11px] text-slate-500 group-hover:text-slate-200 mt-0.5">
+                        ملف JSON يشمل كل الأصناف والفواتير وحسابات الآجل والموردين
+                      </div>
+                    </div>
+                    <Download className="h-5 w-5 text-[#0F4C5C] group-hover:text-white" />
+                  </button>
+
+                  <button
+                    onClick={() => jsonBackupInputRef.current?.click()}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-900 transition-all flex items-center justify-between group"
+                  >
+                    <div className="text-right">
+                      <div className="font-black text-xs">استعادة نسخة احتياطية سابقة</div>
+                      <div className="text-[11px] text-slate-500 group-hover:text-emerald-100 mt-0.5">
+                        رفع ملف JSON لاسترجاع كل البيانات فوراً
+                      </div>
+                    </div>
+                    <Upload className="h-5 w-5 text-emerald-600 group-hover:text-white" />
+                  </button>
+                  <input
+                    ref={jsonBackupInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleJsonRestoreChange}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+
+              {/* 🛡️ Offline Storage Resilience & IndexedDB Vault */}
+              <div className="rounded-2xl border-2 border-emerald-500/30 bg-emerald-50/20 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
+                      <HardDrive className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-black text-slate-900">
+                          حماية التخزين المحلي والأمان أوفلاين (Offline Vault & Persistent Storage)
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          شغال 100% بدون نت
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        حماية مزدوجة ضد مسح المتصفح: تخزين مستمر محمي + خزنة IndexedDB داخلية + نسخ تلقائي على الهارد ديسك.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveImmediateVaultSnapshot}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>حفظ لقطة فورية في الخزنة</span>
+                  </button>
+                </div>
+
+                {/* Storage Health & Persistence Status Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] text-slate-500 font-bold">حالة التخزين على الجهاز:</div>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        {storageHealth?.isPersisted ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                            <span className="text-xs font-black text-emerald-700">
+                              تخزين دائم محمي (Persistent Storage)
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
+                            <span className="text-xs font-bold text-amber-800">
+                              تخزين عادي (Best-effort)
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {storageHealth?.isPersisted
+                          ? 'المتصفح ونظام التشغيل لن يقوموا بمسح البيانات تلقائياً.'
+                          : 'يمكنك قفل التخزين الدائم لمنع المتصفح من مسح البيانات.'}
+                      </div>
+                    </div>
+                    {!storageHealth?.isPersisted && (
+                      <button
+                        type="button"
+                        onClick={handleRequestPersistence}
+                        disabled={isRequestingPersistence}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black transition cursor-pointer shrink-0"
+                      >
+                        {isRequestingPersistence ? 'جاري القفل...' : 'قفل التخزين الآن'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] text-slate-500 font-bold">مساحة القرص الصلب (Hard Disk):</div>
+                      <div className="text-xs font-black text-slate-800 mt-1 font-mono">
+                        {formatStorageBytes(storageHealth?.usageBytes)} مستخدمة
+                        {storageHealth?.quotaBytes ? ` من أصل ${formatStorageBytes(storageHealth.quotaBytes)}` : ''}
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        قاعدة البيانات المحلية تكفي لملايين الفواتير والعمليات.
+                      </div>
+                    </div>
+                    <div className="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                      <Database className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Auto-backup on shift close toggle */}
+                <div className="rounded-xl border border-emerald-200/60 bg-white p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-black text-slate-900">
+                        النسخ الاحتياطي التلقائي على الكمبيوتر عند تقفيل الوردية (Z-Report)
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        يقوم النظام تلقائياً بتنزيل ملف نسخة احتياطية (.json) على جهازك فور إغلاق الوردية، لحفظ كافة المعاملات أوفلاين.
+                      </div>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={autoBackupEnabled}
+                      onChange={(e) => handleToggleAutoBackup(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
+
+                {/* Local IndexedDB Vault Snapshots History */}
+                {vaultSnapshots.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                      <span className="flex items-center gap-1.5">
+                        <RotateCcw className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>لقطات الخزنة المحلية المحفوظة على هذا الجهاز ({vaultSnapshots.length}):</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">محفوظة في IndexedDB الداخلي للجهاز</span>
+                    </div>
+
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 divide-y divide-slate-100">
+                      {vaultSnapshots.slice(0, 5).map((snap) => (
+                        <div
+                          key={snap.id}
+                          className="pt-1.5 first:pt-0 flex items-center justify-between text-[11px]"
+                        >
+                          <div>
+                            <span className="font-bold text-slate-800">
+                              {snap.dateStr} — {new Date(snap.timestamp).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span className="text-slate-400 text-[10px] mr-2">
+                              ({snap.recordsCount} سجل محلي)
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreVaultSnapshot(snap.id)}
+                            className="px-2 py-1 rounded bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[10px] font-bold transition cursor-pointer"
+                          >
+                            استعادة هذه اللقطة
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'excel' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">
+                    إدارة الأصناف السريعة عبر Microsoft Excel (CSV) — مخصص لنشاطك
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    بدل إدخال الأصناف صنفاً بصنف، يمكنك تحميل قالب Excel الجاهز لنشاطك، ملء الأصناف والأسعار والأرصدة، ثم رفعه بضغطة زر واحدة. (العدد الحالي: {products.length} صنف).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    onClick={() => {
+                      downloadMenuCsvTemplate(currentBusinessType);
+                      setStatusMessage({
+                        type: 'info',
+                        text: 'تم تنزيل قالب Excel المخصص لنشاطك. افتحه وأضف أصنافك ثم ارفعه من زر الاستيراد.',
+                      });
+                    }}
+                    className="p-4 rounded-xl bg-white border border-slate-200 hover:border-[#0F4C5C] text-right transition-all flex flex-col justify-between gap-3"
+                  >
+                    <FileSpreadsheet className="h-6 w-6 text-[#0F4C5C]" />
+                    <div>
+                      <div className="font-black text-xs text-slate-900">
+                        1. تحميل قالب إكسل لنشاطك
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        شيت Excel جاهز بأمثلة النشاط والعناوين العربية
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      exportProductsToCsv(products, currentBusinessType);
+                      setStatusMessage({
+                        type: 'success',
+                        text: `تم تصدير ${products.length} صنف إلى ملف Excel بنجاح!`,
+                      });
+                    }}
+                    className="p-4 rounded-xl bg-white border border-slate-200 hover:border-[#0F4C5C] text-right transition-all flex flex-col justify-between gap-3"
+                  >
+                    <Download className="h-6 w-6 text-sky-600" />
+                    <div>
+                      <div className="font-black text-xs text-slate-900">
+                        2. تصدير المنيو الحالي لـ Excel
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        تعديل الأسعار والأرصدة بالجملة
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => csvInputRef.current?.click()}
+                    className="p-4 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-right transition-all flex flex-col justify-between gap-3 shadow-sm"
+                  >
+                    <Upload className="h-6 w-6 text-white" />
+                    <div>
+                      <div className="font-black text-xs text-white">
+                        3. استيراد ملف Excel (CSV)
+                      </div>
+                      <div className="text-[11px] text-emerald-100 mt-0.5">
+                        إضافة وتحديث الأصناف دفعة واحدة
+                      </div>
+                    </div>
+                  </button>
+                  <input
+                    ref={csvInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCsvFileChange}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'printer' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      الربط المباشر بالطابعة الحرارية (شبكة IP / كابل USB) ودرج النقدية
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      يدعم جميع طابعات الكاشير الحرارية (Xprinter / Epson / Star / Rongta / Bixolon) عبر شبكة الـ IP أو كابل USB أو البلوتوث.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-lg text-xs font-black ${
+                      printerStatus.connected
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {printerStatus.deviceName}
+                  </span>
+                </div>
+
+                {/* 1. Network IP Printer Box */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="text-xs font-black text-slate-900">
+                    🌐 أولاً: ربط طابعة الكاشير عبر الشبكة (Network IP / LAN / Wi-Fi)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        عنوان IP الطابعة (المطبوع في ورقة التست):
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalPrinterIp}
+                        onChange={(e) => {
+                          setModalPrinterIp(e.target.value);
+                          try {
+                            localStorage.setItem('hisba_printer_mode', 'network_ip');
+                            localStorage.setItem('hisba_printer_ip', e.target.value.trim());
+                          } catch {}
+                        }}
+                        placeholder="192.168.1.200"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 font-mono font-black text-slate-900 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        المنفذ (Port):
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalPrinterPort}
+                        onChange={(e) => {
+                          setModalPrinterPort(e.target.value);
+                          try {
+                            localStorage.setItem('hisba_printer_port', e.target.value.trim() || '9100');
+                          } catch {}
+                        }}
+                        placeholder="9100"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 font-mono font-black text-slate-900 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const cleanIp = modalPrinterIp.trim();
+                        const cleanPort = parseInt(modalPrinterPort || '9100', 10) || 9100;
+                        try {
+                          localStorage.setItem('hisba_printer_mode', 'network_ip');
+                          localStorage.setItem('hisba_printer_ip', cleanIp);
+                          localStorage.setItem('hisba_printer_port', String(cleanPort));
+                        } catch {}
+                        setStatusMessage({
+                          type: 'info',
+                          text: `جاري فحص الاتصال الفعلي بطابعة الشبكة على (${cleanIp}:${cleanPort})...`,
+                        });
+                        const testBytes = buildTestPageEscPosRasterBytes(`${cleanIp}:${cleanPort}`, '80mm', true, true);
+                        const res = await sendToNetworkIpPrinter(cleanIp, cleanPort, testBytes);
+                        if (res.ok) {
+                          const usedIp = res.discoveredIp || cleanIp;
+                          if (res.discoveredIp) setModalPrinterIp(res.discoveredIp);
+                          try {
+                            localStorage.setItem('hisba_printer_verified_ok', 'true');
+                          } catch {}
+                          setPrinterStatus(getDirectPrinterStatus());
+                          setStatusMessage({
+                            type: 'success',
+                            text: `✅ تم الاتصال الفعلي بطابعة الشبكة (${usedIp}:${cleanPort}) وطباعة فاتورة الاختبار بنجاح!`,
+                          });
+                        } else {
+                          try {
+                            localStorage.setItem('hisba_printer_verified_ok', 'false');
+                          } catch {}
+                          setPrinterStatus(getDirectPrinterStatus());
+                          setStatusMessage({
+                            type: 'error',
+                            text: `❌ فشل الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — لا توجد طابعة متصلة بهذا العنوان حالياً أو أن موصل الطباعة المحلي غير مشغل! تأكد من توصيل الطابعة بالراوتر، أو قم بتحميل وتشغيل «موصل طابعة الشبكة للويندوز» بالزر المجاور.`,
+                          });
+                        }
+                      }}
+                      className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>🔍 فحص واختبار طابعة الشبكة ({modalPrinterIp})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanIp = modalPrinterIp.trim();
+                        const cleanPort = parseInt(modalPrinterPort || '9100', 10) || 9100;
+                        try {
+                          localStorage.setItem('hisba_printer_mode', 'network_ip');
+                          localStorage.setItem('hisba_printer_ip', cleanIp);
+                          localStorage.setItem('hisba_printer_port', String(cleanPort));
+                        } catch {}
+                        downloadWindowsPrinterBridgeInstaller(cleanIp, cleanPort, '80mm', 'network_ip');
+                        setStatusMessage({
+                          type: 'info',
+                          text: `📥 تم تنزيل ملف موصل طابعة الشبكة (Hesba-Printer-Bridge-${cleanIp.replace(/\./g, '_')}.bat) — افتح الملف الذي نزل الآن لتشغيل خدمة الطباعة الصامتة على الويندوز.`,
+                        });
+                      }}
+                      className="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>📥 تحميل موصل طابعة الشبكة للويندوز (.bat)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. USB Cable Printer Box */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="text-xs font-black text-slate-900">
+                    🔌 ثانياً: ربط طابعة الكاشير عبر كابل (USB Cable المباشر أو طابعة النظام)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          localStorage.setItem('hisba_printer_mode', 'usb_otg');
+                        } catch {}
+                        if (!hasActiveDirectHardware()) {
+                          printTestReceiptViaCleanIframe('كابل USB / طابعة النظام', 'Windows / System Printer', '80mm');
+                          setStatusMessage({
+                            type: 'info',
+                            text: '🖨️ تم فتح نافذة طباعة النظام فوراً — اختر طابعتك المتصلة واضغط Print. (أو للطباعة الصامتة بدون نافذة، حمّل موصل كابل USB بالزر المجاور).',
+                          });
+                          return;
+                        }
+                        const testBytes = buildTestPageEscPosRasterBytes('USB Direct Cable', '80mm', true, true);
+                        const bridgeUsb = await sendToUsbPrinterViaBridge(testBytes);
+                        if (bridgeUsb.ok) {
+                          try {
+                            localStorage.setItem('hisba_printer_verified_ok', 'true');
+                          } catch {}
+                          setPrinterStatus(getDirectPrinterStatus());
+                          setStatusMessage({
+                            type: 'success',
+                            text: `✅ تمت طباعة فاتورة الاختبار مباشرة عبر كابل USB (${bridgeUsb.printerName}) بنجاح!`,
+                          });
+                          return;
+                        }
+                        printTestReceiptViaCleanIframe('كابل USB / طابعة النظام', 'Windows / System Printer', '80mm');
+                        setStatusMessage({
+                          type: 'info',
+                          text: '🖨️ تم فتح نافذة طباعة النظام — اختر طابعتك المتصلة واضغط Print. (أو للطباعة الصامتة بدون نافذة، حمّل موصل كابل USB بالأسفل).',
+                        });
+                      }}
+                      className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:border-emerald-500 text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                    >
+                      <Printer className="h-5 w-5 text-emerald-700" />
+                      <div>
+                        <div className="font-black text-xs text-emerald-950">
+                          طباعة اختبار عبر نافذة الويندوز / النظام
+                        </div>
+                        <div className="text-[11px] text-emerald-800 mt-0.5">
+                          يطبع على أي طابعة USB أو شبكة معرفة على الجهاز
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={handlePairUsb}
+                      className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#0F4C5C] text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                    >
+                      <Usb className="h-5 w-5 text-sky-600" />
+                      <div>
+                        <div className="font-black text-xs text-slate-900">
+                          إقران مباشر بطابعة كابل (WebUSB)
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          بحث فعلي عن طابعة كابل USB متصلة بالكمبيوتر
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadWindowsPrinterBridgeInstaller(modalPrinterIp, 9100, '80mm', 'usb');
+                        setStatusMessage({
+                          type: 'info',
+                          text: '📥 تم تنزيل موصل طابعة الكابل للويندوز (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله لتشغيل الطباعة الصامتة المباشرة عبر كابل USB.',
+                        });
+                      }}
+                      className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#0F4C5C] text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                    >
+                      <Download className="h-5 w-5 text-[#0F4C5C]" />
+                      <div>
+                        <div className="font-black text-xs text-slate-900">
+                          تحميل موصل كابل USB الصامت (.bat)
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          أداة الربط الصامت لطابعات الكابل على الويندوز
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      onClick={handleKickDrawer}
+                      className="py-2.5 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    >
+                      <LockOpen className="h-4 w-4 text-white" />
+                      <span>فحص وفتح درج النقدية الفعلي (RJ11)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setStatusMessage({
+                          type: 'info',
+                          text: 'جاري تجهيز وتنزيل مُثبّت أيقونات سطح المكتب (النظام الكامل + الكاشير + الإدارة)...',
+                        });
+                        await downloadWindowsDesktopAppInstaller(currentBusinessType);
+                        setStatusMessage({
+                          type: 'success',
+                          text: '✅ تم تنزيل مُثبّت أيقونات سطح المكتب بنجاح! افتح الملف الذي تم تحميله لينشئ الأيقونات على الديسكتوب.',
+                        });
+                      }}
+                      className="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    >
+                      <Download className="h-4 w-4 text-emerald-400" />
+                      <span>🖥️ تنزيل أيقونات سطح المكتب (كاشير + إدارة)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Biometric Attendance Device (ZKTeco / Hikvision TCP 4370) */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-black text-slate-900">
+                        👆 ثالثاً: توصيل وفحص جهاز البصمة والحضور والانصراف (ZKTeco / Hikvision — Port 4370)
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        يتحقق فعلياً من وجود جهاز البصمة على الشبكة المحلية (TCP Port 4370) أو عبر كابل USB المباشر.
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border ${
+                        bioVerifiedConnected
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                      }`}
+                    >
+                      {bioVerifiedConnected
+                        ? `🟢 متصل فعلياً (${modalBioIp}:${modalBioPort})`
+                        : '🔴 غير متصل بجهاز بصمة حالياً'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        عنوان IP لجهاز البصمة (LAN IP):
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalBioIp}
+                        onChange={(e) => {
+                          setModalBioIp(e.target.value);
+                          setBioVerifiedConnected(false);
+                        }}
+                        placeholder="192.168.1.201"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-black text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        المنفذ (Port):
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalBioPort}
+                        onChange={(e) => {
+                          setModalBioPort(e.target.value);
+                          setBioVerifiedConnected(false);
+                        }}
+                        placeholder="4370"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-black text-slate-900 text-center"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setStatusMessage({
+                          type: 'info',
+                          text: `جاري الفحص الفعلي للاتصال بجهاز البصمة على (${modalBioIp}:${modalBioPort})...`,
+                        });
+                        const res = await testBiometricDeviceConnection(modalBioIp, modalBioPort);
+                        if (res.connected) {
+                          if (res.resolvedIp) setModalBioIp(res.resolvedIp);
+                          setBioVerifiedConnected(true);
+                          setBioLiveEvent(res.message);
+                          setStatusMessage({
+                            type: 'success',
+                            text: res.message,
+                          });
+                        } else {
+                          setBioVerifiedConnected(false);
+                          setBioLiveEvent(res.message);
+                          setStatusMessage({
+                            type: 'error',
+                            text: res.message,
+                          });
+                        }
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>🔍 فحص الاتصال الفعلي بجهاز البصمة (TCP {modalBioPort})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await connectUsbBiometricReader();
+                        setBioVerifiedConnected(res.connected);
+                        setBioLiveEvent(res.message);
+                        setStatusMessage({
+                          type: res.connected ? 'success' : 'error',
+                          text: res.message,
+                        });
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Usb className="h-4 w-4 text-emerald-400" />
+                      <span>🔌 إقران جهاز بصمة عبر كابل USB المباشر</span>
+                    </button>
+                  </div>
+
+                  {bioLiveEvent && (
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
+                        bioVerifiedConnected
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                          : 'bg-rose-50 text-rose-900 border-rose-300'
+                      }`}
+                    >
+                      {bioLiveEvent}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Access Control & Turnstile Gate (USB Relay 9600 + LAN IP) */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-black text-slate-900">
+                        🚧 رابعاً: توصيل وفحص بوابة الأكسس كنترول والترنستايل (Access Control & Turnstile Gate)
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        يتحقق فعلياً من وجود متحكم بوابة الدخول عبر كابل USB Relay (9600 Baud) أو متحكم شبكة IP قبل إرسال نبضة الفتح.
+                      </div>
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-lg text-xs font-black transition-all border ${
+                        modalGateOpenState === 'open_granted'
+                          ? 'bg-emerald-600 text-white border-emerald-700'
+                          : gateVerifiedConnected
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : 'bg-rose-50 text-rose-800 border-rose-200'
+                      }`}
+                    >
+                      {modalGateOpenState === 'open_granted'
+                        ? '🟢 البوابة مفتوحة فعلياً الآن'
+                        : gateVerifiedConnected
+                        ? '🟢 متحكم البوابة متصل وجاهز'
+                        : '🔴 غير متصل ببوابة Access Control حالياً'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        عنوان IP لمتحكم بوابة الأكسس كنترول (ZKTeco InBio / C3 / Relay):
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalGateIp}
+                        onChange={(e) => {
+                          setModalGateIp(e.target.value);
+                          setGateVerifiedConnected(false);
+                          saveGateHardwareConfig({
+                            ...getGateHardwareConfig(),
+                            networkGateIp: e.target.value,
+                          });
+                        }}
+                        placeholder="192.168.1.205"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-black text-slate-900"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await connectUsbRelayGate();
+                          setGateVerifiedConnected(res.connected);
+                          setModalGateMessage(res.message);
+                          setStatusMessage({
+                            type: res.connected ? 'success' : 'error',
+                            text: res.message,
+                          });
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Usb className="h-4 w-4 text-[#0F4C5C]" />
+                        <span>إقران كابل USB Relay</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setStatusMessage({
+                          type: 'info',
+                          text: `جاري الفحص الفعلي لاتصال متحكم بوابة الأكسس كنترول على (${modalGateIp})...`,
+                        });
+                        const res = await testNetworkGateConnection(modalGateIp);
+                        setGateVerifiedConnected(res.connected);
+                        setModalGateMessage(res.message);
+                        setStatusMessage({
+                          type: res.connected ? 'success' : 'error',
+                          text: res.message,
+                        });
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>🔍 فحص اتصال بوابة الشبكة ({modalGateIp})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await triggerTurnstileRelayPulse(3);
+                        if (res.opened) {
+                          setGateVerifiedConnected(true);
+                          setModalGateOpenState('open_granted');
+                          const msg = `✅ تم إرسال نبضة فتح بوابة الأكسس كنترول الفعلية (${res.hardwareDetail}) — البوابة مفتوحة لمدة ${res.durationSec} ثوانٍ!`;
+                          setModalGateMessage(msg);
+                          setStatusMessage({ type: 'success', text: msg });
+                          appendGateAccessLog({
+                            eventType: 'manual_override',
+                            memberName: 'فتح بوابة الدخول من الإدارة',
+                            memberCode: 'ADMIN-OPEN',
+                            triggeredByRole: 'owner',
+                            notes: 'فتح فعلي لبوابة الأكسس كنترول من إعدادات التوصيل',
+                            relayOpened: true,
+                          });
+                          setTimeout(() => setModalGateOpenState('closed'), 3200);
+                        } else {
+                          setGateVerifiedConnected(false);
+                          setModalGateOpenState('closed');
+                          const errMsg =
+                            res.error ||
+                            '❌ فشل فتح البوابة: لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً!';
+                          setModalGateMessage(errMsg);
+                          setStatusMessage({ type: 'error', text: errMsg });
+                        }
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <LockOpen className="h-4 w-4" />
+                      <span>🔓 إرسال نبضة فتح البوابة الفعلية (3 ثوانٍ)</span>
+                    </button>
+                  </div>
+
+                  {modalGateMessage && (
+                    <div
+                      className={`rounded-xl px-3.5 py-2.5 text-xs font-black border ${
+                        gateVerifiedConnected
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                          : 'bg-rose-50 text-rose-900 border-rose-300'
+                      }`}
+                    >
+                      {modalGateMessage}
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Digital Scale & Barcode Scanner Test (RS232 / USB HID) */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="text-xs font-black text-slate-900">
+                    ⚖️ خامساً: فحص الميزان الإلكتروني (RS232 / USB Scale) وقارئ الباركود الفعلي (USB HID)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const nav = navigator as any;
+                          if (!nav.serial) {
+                            const msg =
+                              '❌ متصفحك الحالي لا يدعم WebSerial — استخدم متصفح Chrome أو Edge على الكمبيوتر لتوصيل كابل الميزان.';
+                            setModalScaleReading(msg);
+                            setStatusMessage({ type: 'error', text: msg });
+                            return;
+                          }
+                          const port = await nav.serial.requestPort();
+                          await port.open({ baudRate: 9600 });
+                          playBiometricSuccessBeep();
+                          const okMsg =
+                            '✅ تم الاتصال الفعلي بمنفذ الميزان الإلكتروني (RS232 / USB Serial 9600 Baud) بنجاح!';
+                          setModalScaleReading(okMsg);
+                          setStatusMessage({ type: 'success', text: okMsg });
+                        } catch (err: any) {
+                          const errMsg =
+                            err?.name === 'NotFoundError'
+                              ? '❌ فشل الاتصال بالميزان: لا يوجد ميزان إلكتروني متصل بمنفذ USB / Serial حالياً!'
+                              : `❌ تعذر فتح منفذ الميزان: ${err?.message || 'غير متصل'}`;
+                          setModalScaleReading(errMsg);
+                          setStatusMessage({ type: 'error', text: errMsg });
+                        }
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Usb className="h-4 w-4 text-amber-400" />
+                      <span>🔌 إقران وفحص الميزان الإلكتروني (RS232 / USB)</span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={liveBarcodeTestInput}
+                        onChange={(e) => setLiveBarcodeTestInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && liveBarcodeTestInput.trim()) {
+                            playBiometricSuccessBeep();
+                            const code = liveBarcodeTestInput.trim();
+                            const msg = `✅ تم استلام قراءة باركود فعلية من القارئ: (${code})`;
+                            setModalScaleReading(msg);
+                            setStatusMessage({ type: 'success', text: msg });
+                            setLiveBarcodeTestInput('');
+                          }
+                        }}
+                        placeholder="امسح باركود بقارئ الـ USB هنا ثم Enter..."
+                        className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+                  {modalScaleReading && (
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
+                        modalScaleReading.startsWith('✅')
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                          : 'bg-rose-50 text-rose-900 border-rose-300'
+                      }`}
+                    >
+                      {modalScaleReading}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'onboarding' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-amber-600" />
+                      <span>معالج تهيئة المتجر وبدء دورة التشغيل الفعلية</span>
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      يمكنك من هنا تخصيص اسم المتجر ونشاطه وبدء دورة العمل الفعلية للمبيعات من الفاتورة رقم #1.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-black text-slate-700 mb-1">
+                      اسم المتجر / المطعم / الكافيه الجديد:
+                    </label>
+                    <input
+                      type="text"
+                      value={newStoreName}
+                      onChange={(e) => setNewStoreName(e.target.value)}
+                      placeholder="مثال: كافيه ومحمصة السلطان"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black text-slate-700 mb-1">
+                      نوع النشاط التجاري للعميل:
+                    </label>
+                    <select
+                      value={newBusinessType}
+                      onChange={(e) =>
+                        setNewBusinessType(e.target.value as BusinessActivityMode)
+                      }
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-900"
+                    >
+                      <option value="restaurant_cafe">🍖 مطعم ومشويات وكافيه (طاولات + دليفري + تيك أواي)</option>
+                      <option value="cafe_only">☕ كافيه وحلويات ومخبوزات (بار إسبريسو + طاولات)</option>
+                      <option value="supermarket">🛒 سوبر ماركت وبقالة وعطارة (باركود وميزان إلكتروني)</option>
+                      <option value="retail_fashion">👕 ملابس وأزياء وأحذية (مقاسات وألوان واستبدال)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black text-slate-700 mb-1">
+                      الرقم الضريبي للمتجر (يظهر على الفاتورة):
+                    </label>
+                    <input
+                      type="text"
+                      value={newTaxNumber}
+                      onChange={(e) => setNewTaxNumber(e.target.value)}
+                      placeholder="300-000-000"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-xs font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black text-slate-700 mb-1">
+                      كود PIN المدير العام الجديد:
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      maxLength={8}
+                      value={newAdminPin}
+                      onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, ''))}
+                      placeholder="1234"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2 text-xs font-mono font-black text-slate-900 text-center"
+                    />
+                  </div>
+                </div>
+
+                {/* Reset Scope Options */}
+                <div className="space-y-2 pt-1">
+                  <label className="block text-xs font-black text-slate-800">
+                    اختر نوع التصفير والتهيئة:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setResetScope('clear_transactions_keep_menu')}
+                      className={`p-3.5 rounded-xl border-2 text-right transition-all ${
+                        resetScope === 'clear_transactions_keep_menu'
+                          ? 'border-[#0F4C5C] bg-white shadow-xs'
+                          : 'border-slate-200 bg-white/60 hover:bg-white'
+                      }`}
+                    >
+                      <div className="text-xs font-black text-slate-900">
+                        1. تصفير المبيعات والفواتير فقط (مع بقاء المنيو الجاهز)
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1">
+                        يمسح جميع الفواتير والمصاريف وتقارير الورديات السابقة للبدء من فاتورة #1 مع الاحتفاظ بالأصناف الحالية.
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setResetScope('factory_blank_store')}
+                      className={`p-3.5 rounded-xl border-2 text-right transition-all ${
+                        resetScope === 'factory_blank_store'
+                          ? 'border-rose-600 bg-rose-50/40 shadow-xs'
+                          : 'border-slate-200 bg-white/60 hover:bg-white'
+                      }`}
+                    >
+                      <div className="text-xs font-black text-rose-900">
+                        2. تصفير شامل (0 فواتير + منيو فارغ تماماً)
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1">
+                        يمسح الفواتير والأصناف بالكامل لرفع شيت Excel جديد أو إدخال الأصناف الخاصة بك من الصفر.
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={autoBackupBeforeReset}
+                    onChange={(e) => setAutoBackupBeforeReset(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#0F4C5C]"
+                  />
+                  <span>
+                    تنزيل نسخة احتياطية تلقائية (JSON Backup) على الجهاز قبل التصفير للأمان
+                  </span>
+                </label>
+
+                <div className="pt-2 border-t border-amber-200 flex items-center justify-between gap-3">
+                  {!confirmResetStep ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetStep(true)}
+                      className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black flex items-center justify-center gap-2 transition shadow-sm"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>بدء تأسيس المتجر الجديد وتصفير بيانات الديمو</span>
+                    </button>
+                  ) : (
+                    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 bg-rose-50 border border-rose-300 p-3 rounded-xl">
+                      <span className="text-xs font-black text-rose-900">
+                        هل أنت متأكد من تصفير الديمو وتهيئة متجر «{newStoreName || 'المتجر الجديد'}»؟
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (autoBackupBeforeReset) {
+                              downloadFullSystemBackup({
+                                exportedBy: cloudUser?.email || 'pre_reset_backup',
+                              });
+                            }
+                            if (onFactoryResetNewStore) {
+                              onFactoryResetNewStore({
+                                storeName: newStoreName.trim() || 'متجر جديد',
+                                taxNumber: newTaxNumber.trim() || '300-000-000',
+                                commercialRecord: newCommRecord.trim() || 'القاهرة',
+                                businessType: newBusinessType,
+                                newAdminPin: newAdminPin.trim() || '1234',
+                                resetScope,
+                              });
+                            }
+                            setConfirmResetStep(false);
+                            setStatusMessage({
+                              type: 'success',
+                              text: `تم تأسيس «${newStoreName}» وتصفير بيانات الديمو بنجاح! المنظومة جاهزة للعمل الفعلي من فاتورة #1.`,
+                            });
+                          }}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition"
+                        >
+                          نعم، اعتمد التصفير والتأسيس الآن ✓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetStep(false)}
+                          className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold"
+                        >
+                          تراجع
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
+          <span className="text-[11px] font-bold text-slate-500">
+            جميع البيانات تُحفظ محلياً تلقائياً وتُزامن سحابياً فور الاتصال
+          </span>
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition-colors"
+          >
+            إغلاق
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

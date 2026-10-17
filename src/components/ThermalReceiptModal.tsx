@@ -1,0 +1,1102 @@
+import React, { useState } from 'react';
+import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download, Building2, QrCode } from 'lucide-react';
+import { Order, Currency, Dialect, ReceiptSettings, KitchenWorkflowMode, UserRole, BusinessActivityMode } from '../types';
+import { generateSvgQrMatrix } from '../utils/formatters';
+import {
+  generateZatcaTlvBase64,
+  generateZatcaUblXml,
+  generateEtaReceiptJson,
+  formatHijriDate,
+  SUPPORTED_PAYMENT_METHODS,
+} from '../utils/taxAndEInvoicingEngine';
+import {
+  printOrderDirectEscPos,
+  printOrderViaCleanIframe,
+  printViaAndroidRawBT,
+  getSavedPrinterConfig,
+  downloadWindowsPrinterBridgeInstaller,
+  pairWebUsbPrinter,
+  pairWebSerialPrinter,
+  checkLocalBridgeAlive,
+  hasActiveDirectHardware,
+} from '../utils/directPrinter';
+import { AppLogo } from './AppLogo';
+
+interface ThermalReceiptModalProps {
+  order: Order | null;
+  currency: Currency;
+  dialect: Dialect;
+  onClose: () => void;
+  receiptSettings?: ReceiptSettings;
+  onOpenReceiptSettings?: () => void;
+  kitchenWorkflow?: KitchenWorkflowMode;
+  userRole?: UserRole;
+  businessType?: BusinessActivityMode;
+  onEditPrintedOrder?: (order: Order) => void;
+}
+
+export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
+  order,
+  currency,
+  onClose,
+  receiptSettings,
+  onOpenReceiptSettings,
+  kitchenWorkflow = 'dual_printers',
+  userRole = 'cashier',
+  businessType = 'restaurant_cafe',
+  onEditPrintedOrder,
+}) => {
+  const [sharedFeedback, setSharedFeedback] = useState<string>('');
+  const [whatsappPhone, setWhatsappPhone] = useState<string>(
+    order?.deliveryDetails?.customerPhone || ''
+  );
+  const initialCfg = getSavedPrinterConfig();
+  const [quickPrinterMode, setQuickPrinterMode] = useState<'network_ip' | 'usb_otg'>(
+    initialCfg.mode === 'network_ip' ? 'network_ip' : 'usb_otg'
+  );
+  const [quickPrinterIp, setQuickPrinterIp] = useState<string>(initialCfg.ip || '192.168.1.200');
+  const [quickPrinterPort, setQuickPrinterPort] = useState<string>(String(initialCfg.port || 9100));
+  const [showQuickPrinterSetup, setShowQuickPrinterSetup] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    setWhatsappPhone(order?.deliveryDetails?.customerPhone || '');
+    checkLocalBridgeAlive().catch(() => {});
+  }, [order]);
+
+  if (!order) return null;
+
+  const isFashion = businessType === 'retail_fashion';
+  const isSupermarket = businessType === 'supermarket';
+  const isProduce = businessType === 'produce_market';
+  const isSalon = businessType === 'beauty_salon';
+  const isPerfumery = businessType === 'perfumery';
+  const isElectrical = businessType === 'electrical_hardware';
+  const isBookstore = businessType === 'bookstore_stationary';
+  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+  const isRoastery = businessType === 'coffee_mill_only';
+  const isPatisserie = businessType === 'patisserie_sweets';
+
+  const isNonKitchenActivity =
+    isFashion ||
+    isSupermarket ||
+    isProduce ||
+    isSalon ||
+    isPerfumery ||
+    isElectrical ||
+    isBookstore ||
+    isGym ||
+    isRoastery;
+
+  const isDualPrinterActive =
+    !isNonKitchenActivity &&
+    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
+  const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
+
+  const cafeName = receiptSettings?.cafeName || 'حِسبة | HESBA POS';
+  const cafeSubName = receiptSettings?.cafeSubName || 'HESBA SMART POS & ERP';
+  const storeAddress = receiptSettings?.storeAddress || '';
+  const storePhone = receiptSettings?.storePhone || '';
+  const taxNumber = receiptSettings?.taxNumber || '300-847-921';
+  const commercialRecord = receiptSettings?.commercialRecord || '104928 القاهرة';
+  const footerNote = receiptSettings?.footerNote || 'شكراً لزيارتكم ونتشرف بخدمتكم دائماً!';
+  const showLogo = receiptSettings?.showLogo ?? true;
+  const logoUrl = receiptSettings?.logoUrl;
+  const logoWidth = receiptSettings?.logoWidth || 85;
+  const monochrome = receiptSettings?.monochromeFilter ?? true;
+
+  const effectiveSettings: ReceiptSettings = receiptSettings || {
+    cafeName,
+    cafeSubName,
+    storeAddress,
+    storePhone,
+    taxNumber,
+    commercialRecord,
+    footerNote,
+    showLogo,
+    logoUrl,
+    logoWidth,
+    monochromeFilter: monochrome,
+  };
+
+  const isZatca = effectiveSettings.eInvoiceSystem === 'zatca_sa';
+  const isEta = effectiveSettings.eInvoiceSystem === 'eta_egypt';
+
+  const qrContent = React.useMemo(() => {
+    if (isZatca) {
+      return generateZatcaTlvBase64({
+        sellerName: effectiveSettings.zatcaSellerName || effectiveSettings.cafeName,
+        vatNumber: effectiveSettings.zatcaVatNumber || effectiveSettings.taxNumber,
+        timestampIso: new Date(order.timestamp).toISOString(),
+        totalWithVat: order.total,
+        vatAmount: order.taxAmount,
+        invoiceHashHex: order.eInvoiceHash,
+      });
+    }
+    if (isEta && order.eInvoiceUuid) {
+      return `https://invoicing.eta.gov.eg/receipts/search/${order.eInvoiceUuid}`;
+    }
+    return order.invoiceQrData || order.orderNumber;
+  }, [isZatca, isEta, effectiveSettings, order]);
+
+  const qrPaths = generateSvgQrMatrix(qrContent, 120);
+
+  const hijriDate = order.hijriDateString || (effectiveSettings.showHijriDate ? formatHijriDate(new Date(), 'ar') : null);
+
+  const handleExportZatcaXml = () => {
+    try {
+      const xml = generateZatcaUblXml(order, effectiveSettings);
+      const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ZATCA-UBL2.1-${order.orderNumber}.xml`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSharedFeedback('✓ تم تصدير ملف فاتورة زاتكا بصيغة XML UBL 2.1 بنجاح!');
+      setTimeout(() => setSharedFeedback(''), 4000);
+    } catch (_e) {
+      setSharedFeedback('حدث خطأ أثناء تصدير XML');
+    }
+  };
+
+  const handleExportEtaJson = () => {
+    try {
+      const jsonDoc = generateEtaReceiptJson(order, effectiveSettings);
+      const blob = new Blob([JSON.stringify(jsonDoc, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ETA-Receipt-${order.orderNumber}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSharedFeedback('✓ تم تصدير هيكل JSON القياسي لمنظومة الإيصال الإلكتروني المصري ETA!');
+      setTimeout(() => setSharedFeedback(''), 4000);
+    } catch (_e) {
+      setSharedFeedback('حدث خطأ أثناء تصدير JSON');
+    }
+  };
+
+  const saveQuickPrinterSettings = (
+    mode = quickPrinterMode,
+    ip = quickPrinterIp,
+    port = quickPrinterPort
+  ) => {
+    try {
+      localStorage.setItem('hisba_printer_mode', mode);
+      localStorage.setItem('hisba_printer_ip', ip.trim());
+      localStorage.setItem('hisba_printer_port', port.trim() || '9100');
+    } catch {}
+  };
+
+  const handlePrint = async () => {
+    try {
+      navigator.vibrate?.(20);
+    } catch {}
+
+    // If no direct hardware (WebUSB / WebSerial / Local Bridge) is currently online,
+    // call printOrderViaCleanIframe SYNCHRONOUSLY on the exact user click so the browser never blocks window.print()!
+    if (!hasActiveDirectHardware()) {
+      printOrderViaCleanIframe(order, effectiveSettings, currency, undefined, isDualPrinterActive);
+      return;
+    }
+
+    const res = await printOrderDirectEscPos(order, effectiveSettings, currency);
+    if (res.handledDirectly) {
+      setSharedFeedback('✅ تمت الطباعة المباشرة على الطابعة الحرارية وفتح الدرج بنجاح!');
+      setTimeout(() => setSharedFeedback(''), 3000);
+      return;
+    }
+    printOrderViaCleanIframe(order, effectiveSettings, currency, undefined, isDualPrinterActive);
+  };
+
+  const handleAndroidRawBtPrint = () => {
+    try {
+      navigator.vibrate?.(20);
+    } catch {}
+    printViaAndroidRawBT(order, effectiveSettings, currency);
+  };
+
+  const buildWhatsappReceiptText = () => {
+    const itemsLines = order.items
+      .map(
+        (it, i) =>
+          `${i + 1}. ${it.product.nameEg} (${it.quantity} × ${it.product.price}) = ${(
+            it.quantity * it.product.price
+          ).toFixed(2)} ج.م`
+      )
+      .join('\n');
+
+    return [
+      `🧾 *${cafeName}*`,
+      storeAddress ? `📍 ${storeAddress}` : '',
+      storePhone ? `📞 ${storePhone}` : '',
+      `رقم الفاتورة: *${order.orderNumber}*`,
+      `التاريخ والوقت: ${order.timestamp}`,
+      order.customerName || order.deliveryDetails?.customerName
+        ? `العميل: ${order.customerName || order.deliveryDetails?.customerName}`
+        : '',
+      order.deliveryDetails?.customerAddress
+        ? `العنوان: ${order.deliveryDetails.customerAddress}`
+        : '',
+      `----------------`,
+      itemsLines,
+      `----------------`,
+      order.discountAmount > 0 ? `الخصم: -${order.discountAmount.toFixed(2)} ج.م` : '',
+      order.taxAmount > 0 ? `الضريبة: ${order.taxAmount.toFixed(2)} ج.م` : '',
+      order.deliveryDetails?.deliveryFee
+        ? `خدمة التوصيل: ${order.deliveryDetails.deliveryFee.toFixed(2)} ج.م`
+        : '',
+      `💰 *الإجمالي المطلوب: ${order.total.toFixed(2)} ج.م*`,
+      `طريقة الدفع: ${
+        order.paymentMethod === 'cash'
+          ? 'كاش (نقدي)'
+          : order.paymentMethod === 'card'
+          ? 'فيزا / كارت بنكي'
+          : order.paymentMethod === 'instapay'
+          ? 'إنستا باي (InstaPay)'
+          : 'محفظة إلكترونية'
+      }`,
+      `----------------`,
+      footerNote,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const formatEgyptianWhatsappPhone = (raw: string): string => {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('01') && digits.length === 11) {
+      return `2${digits}`;
+    }
+    if (digits.startsWith('1') && digits.length === 10) {
+      return `20${digits}`;
+    }
+    return digits;
+  };
+
+  const whatsappTextEncoded = encodeURIComponent(buildWhatsappReceiptText());
+  const normalizedWaPhone = formatEgyptianWhatsappPhone(whatsappPhone);
+  const whatsappDirectUrl = normalizedWaPhone
+    ? `https://wa.me/${normalizedWaPhone}?text=${whatsappTextEncoded}`
+    : `https://wa.me/?text=${whatsappTextEncoded}`;
+
+  const handleShareOrWhatsappReceipt = async () => {
+    try {
+      navigator.vibrate?.(15);
+    } catch {}
+    const receiptText = buildWhatsappReceiptText();
+
+    // 1. Try Native Android Share Sheet first if available
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `فاتورة ${order.orderNumber} - ${cafeName}`,
+          text: receiptText,
+        });
+        return;
+      } catch {
+        // user cancelled or share failed; fall through to Clipboard
+      }
+    }
+
+    // 2. Copy to clipboard and show instant confirmation
+    try {
+      await navigator.clipboard.writeText(receiptText);
+      setSharedFeedback('تم نسخ نص الفاتورة بالكامل! يمكنك لصقه في واتساب العميل فوراً.');
+      setTimeout(() => setSharedFeedback(''), 3500);
+    } catch {}
+  };
+
+  const shortOrderNum = order.orderNumber.replace('ROYAL-', '#');
+  const printCount = order.printCount || 1;
+  const isDuplicateCopy = printCount > 1;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+      <div
+        className={`relative w-full ${
+          printMode === 'both_printers' ? 'max-w-2xl' : 'max-w-sm'
+        } rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xl space-y-4 my-auto transition-all`}
+      >
+        {/* Header action bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+          <div className="flex items-center gap-2 text-xs text-slate-900 font-bold">
+            <Printer className="h-4 w-4" />
+            <span>
+              {isDualPrinterActive
+                ? 'طباعة تلقائية: 2 برنتر (فاتورة العميل + بون تحضير المطبخ)'
+                : 'طباعة الفاتورة الحرارية للعميل (80 مم)'}
+            </span>
+            {isDuplicateCopy && (
+              <span className="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-700 text-[10px] font-black">
+                نسخة مكررة #{printCount}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowQuickPrinterSetup((prev) => !prev)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black transition-all border cursor-pointer ${
+                showQuickPrinterSetup
+                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                  : 'bg-teal-50 hover:bg-teal-100 text-[#0F4C5C] border-teal-200'
+              }`}
+              title="توصيل طابعة الكاشير على هذا الجهاز (كابل USB أو شبكة IP)"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>توصيل الطابعة (USB / شبكة)</span>
+            </button>
+
+            {/* STRICTLY OWNER ONLY: Cashier never sees Logo/Receipt Settings button */}
+            {userRole === 'admin' && onOpenReceiptSettings && (
+              <button
+                type="button"
+                onClick={onOpenReceiptSettings}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-100 text-slate-900 text-[11px] font-bold transition-all border border-slate-200"
+                title="تغيير لوجو الكافيه وبيانات الفاتورة (للمالك فقط)"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                <span>تعديل اللوجو (للمالك)</span>
+              </button>
+            )}
+
+            <button
+              onClick={onClose}
+              className="text-slate-600 hover:text-slate-900 p-1 rounded-lg"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Inline Network IP / USB Cable Printer Bar (Available on Cashier PC to pair hardware printer) */}
+        {showQuickPrinterSetup && (
+          <div className="rounded-2xl border-2 border-teal-200 bg-teal-50/70 p-3 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-black text-slate-900">
+                🖨️ اختر طريقة توصيل طابعة الكاشير:
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickPrinterMode('network_ip');
+                    saveQuickPrinterSettings('network_ip', quickPrinterIp, quickPrinterPort);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-black text-[11px] border transition cursor-pointer ${
+                    quickPrinterMode === 'network_ip'
+                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                      : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  🌐 طابعة شبكة (IP / LAN)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickPrinterMode('usb_otg');
+                    saveQuickPrinterSettings('usb_otg', quickPrinterIp, quickPrinterPort);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-black text-[11px] border transition cursor-pointer ${
+                    quickPrinterMode === 'usb_otg'
+                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                      : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  🔌 طابعة كابل (USB مباشر)
+                </button>
+              </div>
+            </div>
+
+            {quickPrinterMode === 'network_ip' ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      عنوان IP الطابعة (المطبوع في ورقة التست):
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={quickPrinterIp}
+                      onChange={(e) => {
+                        setQuickPrinterIp(e.target.value);
+                        saveQuickPrinterSettings('network_ip', e.target.value, quickPrinterPort);
+                      }}
+                      placeholder="192.168.1.200"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-1.5 font-mono font-black text-slate-900 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      المنفذ (Port):
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={quickPrinterPort}
+                      onChange={(e) => {
+                        setQuickPrinterPort(e.target.value);
+                        saveQuickPrinterSettings('network_ip', quickPrinterIp, e.target.value);
+                      }}
+                      placeholder="9100"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-1.5 font-mono font-black text-slate-900 text-xs"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveQuickPrinterSettings('network_ip', quickPrinterIp, quickPrinterPort);
+                    downloadWindowsPrinterBridgeInstaller(
+                      quickPrinterIp,
+                      parseInt(quickPrinterPort || '9100', 10) || 9100,
+                      '80mm',
+                      'network_ip'
+                    );
+                    setSharedFeedback(
+                      `✅ تم تحميل موصل طابعة الشبكة (${quickPrinterIp}) — افتح الملف الذي نزل الآن ضغطة واحدة ليطبع فوراً ويفعل الطباعة التلقائية!`
+                    );
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>
+                    ⚡ تحميل وتشغيل موصل طابعة الشبكة الفوري ({quickPrinterIp}:{quickPrinterPort})
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    saveQuickPrinterSettings('usb_otg', quickPrinterIp, quickPrinterPort);
+                    try {
+                      await pairWebUsbPrinter();
+                      setSharedFeedback('✅ تم ربط طابعة كابل USB مباشرة عبر المتصفح!');
+                      return;
+                    } catch {}
+                    try {
+                      await pairWebSerialPrinter(9600);
+                      setSharedFeedback('✅ تم ربط طابعة كابل USB/Serial مباشرة!');
+                      return;
+                    } catch {}
+                    printOrderViaCleanIframe(
+                      order,
+                      effectiveSettings,
+                      currency,
+                      undefined,
+                      isDualPrinterActive
+                    );
+                  }}
+                  className="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>🔌 ربط وطباعة عبر كابل USB (المتصفح)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveQuickPrinterSettings('usb_otg', quickPrinterIp, quickPrinterPort);
+                    downloadWindowsPrinterBridgeInstaller(
+                      quickPrinterIp,
+                      9100,
+                      '80mm',
+                      'usb'
+                    );
+                    setSharedFeedback(
+                      '✅ تم تحميل موصل كابل USB المباشر للويندوز — افتح الملف الذي نزل الآن ليطبع فوراً بدون نافذة!'
+                    );
+                  }}
+                  className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>⚡ تشغيل موصل كابل USB الصامت للويندوز</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Printable Area Container */}
+        <div
+          id="thermal-receipt-printable"
+          className={`grid grid-cols-1 ${
+            printMode === 'both_printers' ? 'md:grid-cols-2' : ''
+          } gap-4 items-start justify-items-center max-h-[68vh] overflow-y-auto no-scrollbar py-1`}
+        >
+          {/* 1. CUSTOMER RECEIPT (برنتر 1: فاتورة العميل بالأسعار) */}
+          {(printMode === 'both_printers' || printMode === 'customer_only') && (
+            <div className="w-[290px] rounded-lg bg-white p-4 text-black shadow-inner font-mono text-[11px] leading-tight select-none border-y-4 border-dashed border-stone-300">
+              <div className="bg-white text-black border-2 border-black text-center py-1 px-2 rounded text-[9px] font-black mb-1.5">
+                برنتر (1): فاتورة العميل والكاشير
+              </div>
+
+              {/* Credit Note (إشعار دائن رسمي) or Normal Copy Stamp */}
+              {order.creditNoteNumber ? (
+                <div className="mb-2 py-1.5 px-2 border-2 border-dashed border-red-600 bg-red-50 text-red-900 text-center font-black text-[10px] rounded space-y-0.5">
+                  <div className="text-red-700">🔴 إشعار دائن ضريبي معتمد (CREDIT NOTE)</div>
+                  <div className="font-mono text-[9px]">رقم الإشعار: {order.creditNoteNumber}</div>
+                  {order.originalInvoiceNumber && (
+                    <div className="text-[8.5px] text-stone-600">مرتبط بالفاتورة رقم: {order.originalInvoiceNumber}</div>
+                  )}
+                  {order.refundReason && (
+                    <div className="text-[8.5px] text-stone-700 font-bold">السبب: {order.refundReason}</div>
+                  )}
+                </div>
+              ) : isDuplicateCopy ? (
+                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-black text-[10px] rounded uppercase">
+                  ⚠️ نسخة مكررة (COPY) - طبعة رقم ({printCount})
+                </div>
+              ) : (
+                <div className="mb-2 py-0.5 px-2 border border-stone-400 text-stone-700 text-center font-bold text-[9px] rounded flex items-center justify-between">
+                  <span>نسخة أصلية معتمدة (طبعة رقم 1)</span>
+                  {effectiveSettings.lockAfterPrint && (
+                    <span className="text-[8px] text-amber-900 font-bold">🔒 مقفلة ضريبياً</span>
+                  )}
+                </div>
+              )}
+
+              {/* Header & Logo */}
+              <div className="text-center space-y-1 pb-3 border-b border-dashed border-stone-400">
+                {showLogo && logoUrl ? (
+                  <div className="flex justify-center my-1">
+                    <img
+                      src={logoUrl}
+                      alt={cafeName}
+                      style={{
+                        width: `${logoWidth}px`,
+                        filter: monochrome ? 'grayscale(100%) contrast(200%)' : 'none',
+                      }}
+                      className="max-h-24 object-contain mx-auto"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex justify-center my-1.5 text-black">
+                    <AppLogo size="md" theme="thermal" />
+                  </div>
+                )}
+
+                <div className="text-base font-black tracking-wider uppercase">
+                  {cafeName}
+                </div>
+                <div className="text-[10px] font-bold text-stone-700">
+                  {cafeSubName}
+                </div>
+                <div className="text-[9px] text-stone-600">{storeAddress || order.branch}</div>
+                {storePhone && (
+                  <div className="text-[9px] font-bold" dir="ltr">ت: {storePhone}</div>
+                )}
+                <div className="text-[9px] font-bold">رقم التسجيل الضريبي: {taxNumber}</div>
+                <div className="text-[9px]">سجل تجاري: {commercialRecord}</div>
+                {hijriDate && (
+                  <div className="text-[9px] font-black text-emerald-800 pt-0.5 border-t border-dashed border-stone-200 mt-1">
+                    تقويم أم القرى: {hijriDate}
+                  </div>
+                )}
+                {isZatca && (
+                  <div className="text-[8px] font-bold text-stone-600">
+                    هيئة الزكاة والضريبة والجمارك (ZATCA Simplified Tax Invoice)
+                  </div>
+                )}
+                {isEta && (
+                  <div className="text-[8px] font-bold text-stone-600">
+                    منظومة الإيصال الإلكتروني — مصلحة الضرائب المصرية (ETA)
+                  </div>
+                )}
+              </div>
+
+              {/* Invoice Meta */}
+              <div className="py-2 space-y-0.5 border-b border-dashed border-stone-400 text-[10px]">
+                <div className="pb-1.5 text-center">
+                  <span className="inline-block px-2.5 py-0.5 border border-black font-black text-[11px] rounded uppercase">
+                    {isProduce
+                      ? order.orderType === 'delivery'
+                        ? '[ طلب توصيل منازل - خضار وفاكهة طازجة ]'
+                        : '[ فاتورة ميزان وكاشير - خضار وفاكهة ]'
+                      : isSalon
+                      ? '[ إيصال خدمات كوافير وبيوتي سنتر ]'
+                      : isPerfumery
+                      ? order.orderType === 'delivery'
+                        ? '[ بوليصة شحن وتوصيل عطور وتركيبات ]'
+                        : '[ فاتورة دار عطور وتركيبات فاخرة ]'
+                      : isFashion
+                      ? order.orderType === 'delivery'
+                        ? '[ بوليصة شحن وتوصيل أونلاين ]'
+                        : '[ فاتورة بيع مباشر بالفرع ]'
+                      : isSupermarket
+                      ? order.orderType === 'delivery'
+                        ? '[ طلب توصيل منازل - سوبر ماركت ]'
+                        : '[ فاتورة كاشير مباشر - سوبر ماركت ]'
+                      : isElectrical
+                      ? order.orderType === 'delivery'
+                        ? '[ بوليصة توريد موقع مقاولات + شهادة ضمان ]'
+                        : '[ فاتورة بيع وشهادة ضمان معتمدة ]'
+                      : isBookstore
+                      ? order.orderType === 'delivery'
+                        ? '[ طلب توصيل مكتبة ومطبوعات ]'
+                        : '[ فاتورة مكتبة ومركز تصوير وطباعة ]'
+                      : isGym
+                      ? '[ إيصال اشتراك وخدمات جيم ونادي صحي ]'
+                      : isRoastery
+                      ? order.orderType === 'delivery'
+                        ? '[ طلب توصيل محمصة وبن طازج ]'
+                        : '[ فاتورة بيع محمصة وعطارة ]'
+                      : isPatisserie
+                      ? order.orderType === 'delivery'
+                        ? '[ بوليصة توصيل حلواني وباتيسري وتورت ]'
+                        : '[ فاتورة حلواني وباتيسري ومخبوزات طازجة ]'
+                      : order.orderType === 'dine_in'
+                      ? `[ صالة - طاولة ${order.tableNumber || '1'} (${order.guestCount || 2} أفراد) ]`
+                      : order.orderType === 'delivery'
+                      ? '[ أوردر دليفري وتوصيل منازل ]'
+                      : '[ طلب سفري / تيك أواي ]'}
+                  </span>
+                </div>
+
+                <div className="flex justify-between font-bold">
+                  <span>رقم البون:</span>
+                  <span>{order.orderNumber}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>تاريخ ووقت الطلب:</span>
+                  <span dir="ltr">{order.timestamp}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>الكاشير المسؤول:</span>
+                  <span>{order.cashierName}</span>
+                </div>
+
+                {order.orderType === 'delivery' && order.deliveryDetails && (
+                  <div className="p-1.5 bg-stone-100 border border-stone-300 rounded space-y-0.5 my-1 text-[9px]">
+                    <div className="font-bold flex justify-between">
+                      <span>هاتف العميل:</span>
+                      <span dir="ltr" className="font-mono">{order.deliveryDetails.customerPhone}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold">العنوان: </span>
+                      <span>{order.deliveryDetails.customerAddress}</span>
+                    </div>
+                    {order.deliveryDetails.driverName && (
+                      <div className="flex justify-between text-stone-700">
+                        <span>الكابتن / الطيار:</span>
+                        <span className="font-bold">{order.deliveryDetails.driverName}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {order.customerName && order.orderType !== 'delivery' && (
+                  <div className="flex justify-between">
+                    <span>اسم العميل:</span>
+                    <span className="font-bold">{order.customerName}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span>طريقة الدفع:</span>
+                  <span className="font-bold">
+                    {order.paymentMethod === 'card'
+                      ? 'فيزا / بطاقة بنكية'
+                      : order.paymentMethod === 'cash'
+                      ? 'كاش نقدي'
+                      : order.paymentMethod === 'mada'
+                      ? 'مدى (MADA)'
+                      : order.paymentMethod === 'apple_pay'
+                      ? 'Apple Pay'
+                      : order.paymentMethod === 'stc_pay'
+                      ? 'STC Pay'
+                      : order.paymentMethod === 'instapay'
+                      ? 'انستاباي InstaPay'
+                      : order.paymentMethod === 'vodafone_cash' || order.paymentMethod === 'mobile_wallet'
+                      ? 'فودافون كاش ومحافظ'
+                      : order.paymentMethod === 'fawry'
+                      ? 'فوري (Fawry)'
+                      : order.paymentMethod === 'aman'
+                      ? 'أمان (Aman)'
+                      : order.paymentMethod === 'tabby'
+                      ? 'تابي (Tabby)'
+                      : order.paymentMethod === 'tamara'
+                      ? 'تمارا (Tamara)'
+                      : order.paymentMethod === 'split'
+                      ? 'دفع مختلط (كاش + فيزا)'
+                      : order.paymentMethod === 'credit'
+                      ? 'آجل / ذمم على الحساب'
+                      : order.paymentMethod}
+                  </span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="py-2 border-b border-dashed border-stone-400 space-y-1.5">
+                <div className="flex justify-between font-bold text-[10px] pb-1 border-b border-stone-300">
+                  <span>الصنف</span>
+                  <span>العدد × السعر</span>
+                  <span>الحساب</span>
+                </div>
+
+                {order.items.map((item, idx) => (
+                  <div key={idx} className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="font-bold truncate max-w-[130px]">
+                        {item.product.nameEg}
+                      </span>
+                      <span>
+                        {item.quantity} × {item.product.price}
+                      </span>
+                      <span className="font-bold">
+                        {(item.quantity * item.product.price).toFixed(2)}
+                      </span>
+                    </div>
+                    {(item.selectedSize || item.selectedColor) && (
+                      <div className="text-[9px] font-bold text-black mr-2">
+                        * {item.selectedSize ? `المقاس: ${item.selectedSize}` : ''}{' '}
+                        {item.selectedColor ? `| اللون: ${item.selectedColor}` : ''}
+                      </div>
+                    )}
+                    {item.selectedGrind && (
+                      <div className="text-[9px] text-stone-600 mr-2">
+                        * {item.selectedGrind}
+                      </div>
+                    )}
+                    {item.notes && (
+                      <div className="text-[9px] text-stone-600 mr-2">
+                        * ملاحظة: {item.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Financial Totals & Paid/Change Breakdown */}
+              <div className="py-2 space-y-1 border-b border-dashed border-stone-400 text-[10px]">
+                <div className="flex justify-between">
+                  <span>{effectiveSettings.taxPricingMode === 'tax_inclusive' ? 'المجموع (شامل الضريبة):' : 'المجموع الأساسي:'}</span>
+                  <span>{order.subtotal.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                </div>
+                {order.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-bold">
+                    <span>الخصم المطبق:</span>
+                    <span>-{order.discountAmount.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                  </div>
+                )}
+                {(order.serviceChargeAmount || 0) > 0 && (
+                  <div className="flex justify-between text-stone-700 font-bold">
+                    <span>خدمة الصالة ({effectiveSettings.serviceChargePercent || 12}%):</span>
+                    <span>+{Number(order.serviceChargeAmount).toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                  </div>
+                )}
+                {(order.taxExemptAmount || 0) > 0 && (
+                  <div className="flex justify-between text-stone-500 font-bold">
+                    <span>مبيعات معفاة من الضريبة (0%):</span>
+                    <span>{Number(order.taxExemptAmount).toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-stone-700">
+                  <span>{effectiveSettings.taxPricingMode === 'tax_inclusive' ? `ضريبة ق.م مشمولة بالسعر (${effectiveSettings.taxRatePercent || (isZatca ? 15 : 14)}%):` : `ضريبة القيمة المضافة (${effectiveSettings.taxRatePercent || (isZatca ? 15 : 14)}%):`}</span>
+                  <span>{order.taxAmount.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                </div>
+                {order.orderType === 'delivery' && order.deliveryDetails && (
+                  <div className="flex justify-between font-bold text-stone-800">
+                    <span>خدمة توصيل دليفري:</span>
+                    <span>+{order.deliveryDetails.deliveryFee.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-black text-xs pt-1 border-t border-stone-300">
+                  <span>الإجمالي الصافي:</span>
+                  <span>{order.total.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
+                </div>
+
+                {/* Paid & Change Verification on Receipt */}
+                {order.paymentMethod === 'split' ? (
+                  <div className="pt-1 mt-1 border-t border-dotted border-stone-300 space-y-0.5 text-[9px]">
+                    <div className="flex justify-between font-bold">
+                      <span>المدفوع كاش:</span>
+                      <span>{(order.splitCashAmount || 0).toFixed(2)} ج.م</span>
+                    </div>
+                    <div className="flex justify-between font-bold">
+                      <span>المدفوع فيزا:</span>
+                      <span>{(order.splitCardAmount || 0).toFixed(2)} ج.م</span>
+                    </div>
+                  </div>
+                ) : order.paymentMethod === 'credit' ? (
+                  <div className="pt-1 mt-1 border-t border-dotted border-stone-300 space-y-0.5 text-[9px]">
+                    <div className="flex justify-between font-bold">
+                      <span>المدفوع نقداً الآن:</span>
+                      <span>{(order.paidAmount || 0).toFixed(2)} ج.م</span>
+                    </div>
+                    <div className="flex justify-between font-black">
+                      <span>المتبقي آجل على العميل:</span>
+                      <span>{(order.creditDueAmount || 0).toFixed(2)} ج.م</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pt-1 mt-1 border-t border-dotted border-stone-300 space-y-0.5 text-[9px]">
+                    <div className="flex justify-between font-bold">
+                      <span>المبلغ المدفوع:</span>
+                      <span>{(order.paidAmount ?? order.total).toFixed(2)} ج.م</span>
+                    </div>
+                    <div className="flex justify-between font-black">
+                      <span>الباقي للعميل:</span>
+                      <span>{(order.changeAmount ?? 0).toFixed(2)} ج.م</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Egyptian e-Invoice QR Code */}
+              <div className="pt-3 pb-1 flex flex-col items-center justify-center text-center">
+                {isFashion && (
+                  <div className="w-full p-1.5 mb-2 border border-dashed border-black rounded bg-stone-50 text-[8.5px] font-bold text-black leading-relaxed">
+                    • الاستبدال والاسترجاع خلال 14 يوماً بأصل الفاتورة وبحالة التيكيت الأصلي.
+                  </div>
+                )}
+                <div className="p-1 bg-white border border-stone-300 rounded mb-1">
+                  <svg width="90" height="90" viewBox="0 0 120 120" className="mx-auto">
+                    <path d={qrPaths} fill="#000000" />
+                  </svg>
+                </div>
+                <div className="text-[9px] font-bold text-stone-800">
+                  فاتورة إلكترونية ضريبية مبسطة
+                </div>
+                <div className="text-[8px] text-stone-600 mt-1 font-bold">
+                  {footerNote}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. KITCHEN / BAR PREP TICKET (برنتر 2: بون المطبخ والبار - بدون أسعار) */}
+          {isDualPrinterActive && (
+            <div className="w-[290px] rounded-lg bg-white p-4 text-black shadow-inner font-mono text-[11px] leading-tight select-none border-y-4 border-dashed border-stone-400">
+              <div className="bg-white text-black border-2 border-black text-center py-1.5 px-2 rounded text-[10px] font-black mb-2 tracking-wide">
+                برنتر (2): بون تحضير البار والمطبخ
+              </div>
+
+              {isDuplicateCopy && (
+                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-black text-[10px] rounded">
+                  نسخة مكررة للبار #{printCount}
+                </div>
+              )}
+
+              {/* Giant Order Number for Barista */}
+              <div className="text-center border-2 border-black rounded-lg py-2 px-3 mb-2.5 bg-stone-100">
+                <div className="text-[10px] font-bold text-stone-600">رقم أوردر التحضير</div>
+                <div className="text-2xl font-black tracking-wider">{shortOrderNum}</div>
+                <div className="mt-1 inline-block px-2 py-0.5 bg-black text-white text-[11px] font-black rounded">
+                  {order.orderType === 'dine_in'
+                    ? `صالة - طاولة (${order.tableNumber || 'T1'})`
+                    : order.orderType === 'delivery'
+                    ? 'أوردر دليفري (تغليف محكم)'
+                    : 'طلب سفري (Takeaway)'}
+                </div>
+              </div>
+
+              {/* Order Meta for Barista */}
+              <div className="py-1.5 space-y-0.5 border-b-2 border-dashed border-black text-[10px]">
+                <div className="flex justify-between font-bold">
+                  <span>وقت ضرب الأوردر:</span>
+                  <span dir="ltr">{order.timestamp}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>الكاشير:</span>
+                  <span className="font-bold">{order.cashierName}</span>
+                </div>
+                {order.customerName && (
+                  <div className="flex justify-between">
+                    <span>اسم العميل:</span>
+                    <span className="font-bold">{order.customerName}</span>
+                  </div>
+                )}
+                {order.orderType === 'delivery' && order.deliveryDetails?.driverName && (
+                  <div className="flex justify-between">
+                    <span>يُسلّم للكابتن:</span>
+                    <span className="font-bold">{order.deliveryDetails.driverName}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Large Font Prep Items List (NO PRICES) */}
+              <div className="py-2.5 border-b-2 border-dashed border-black space-y-2.5">
+                <div className="flex justify-between font-black text-[11px] pb-1 border-b border-black">
+                  <span>الكمية × الصنف المطلوب تحضيره</span>
+                  <span>النوع</span>
+                </div>
+
+                {order.items.map((item, idx) => (
+                  <div key={idx} className="pb-2 border-b border-dotted border-stone-300 last:border-none last:pb-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-1.5">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-black text-white font-black text-xs rounded">
+                          {item.quantity}×
+                        </span>
+                        <span className="font-black text-xs leading-snug">
+                          {item.product.nameEg}
+                        </span>
+                      </div>
+                      <span className="text-[9px] font-bold bg-stone-200 px-1.5 py-0.5 rounded shrink-0">
+                        {item.product.unit}
+                      </span>
+                    </div>
+
+                    {item.selectedGrind && (
+                      <div className="mt-1 mr-6 p-1 bg-stone-100 border-r-2 border-black text-[10px] font-bold">
+                        التحضير: {item.selectedGrind}
+                      </div>
+                    )}
+                    {item.notes && (
+                      <div className="mt-1 mr-6 p-1 bg-amber-100 border border-black text-[10px] font-black">
+                        ملاحظة: {item.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Total Items Count & Checkboxes for Barista */}
+              <div className="pt-2.5 space-y-2 text-[10px]">
+                <div className="flex justify-between font-black text-xs">
+                  <span>إجمالي عدد القطع / الأكواب:</span>
+                  <span className="px-2 py-0.5 bg-black text-white rounded">
+                    {order.items.reduce((sum, i) => sum + i.quantity, 0)} قطع
+                  </span>
+                </div>
+
+                <div className="p-2 border border-black rounded text-center font-bold text-[10px]">
+                  [ &nbsp; ] تم التحضير والمراجعة والتسليم بالكامل
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {sharedFeedback && (
+          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black flex items-center justify-center gap-1.5">
+            <Check className="h-4 w-4 text-emerald-600" />
+            <span>{sharedFeedback}</span>
+          </div>
+        )}
+
+        {/* Direct WhatsApp Digital Receipt Bar (إرسال الفاتورة واتساب للعميل بضغطة واحدة) */}
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex-1 flex items-center gap-2 bg-white rounded-xl border border-emerald-300 px-3 py-1.5">
+            <span className="text-[11px] font-black text-emerald-800 whitespace-nowrap">
+              📱 موبايل العميل (واتساب):
+            </span>
+            <input
+              type="tel"
+              dir="ltr"
+              value={whatsappPhone}
+              onChange={(e) => setWhatsappPhone(e.target.value)}
+              placeholder="01012345678"
+              className="w-full text-xs font-mono font-black text-slate-900 placeholder-slate-400 focus:outline-none text-left"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={whatsappDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-all"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>إرسال واتساب مباشر</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleShareOrWhatsappReceipt}
+              className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black transition-all"
+              title="نسخ نص الفاتورة أو مشاركة عبر الهاتف"
+            >
+              نسخ النص
+            </button>
+          </div>
+        </div>
+
+        {/* Action Buttons (Touch-friendly Android Actions) */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-slate-200">
+          {onEditPrintedOrder && (
+            <button
+              type="button"
+              onClick={() => onEditPrintedOrder(order)}
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-xs font-bold transition-all active:scale-95"
+              title="فتح الفاتورة للتعديل أو الإلغاء (يتطلب باسورد المدير)"
+            >
+              <Lock className="h-3.5 w-3.5 text-rose-700" />
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>تعديل / مرتجع</span>
+            </button>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
+            {isZatca && (
+              <button
+                type="button"
+                onClick={handleExportZatcaXml}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold active:scale-95 transition-all"
+                title="تصدير الفاتورة بصيغة XML UBL 2.1 المعتمدة لهيئة الزكاة والضريبة والجمارك"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-600" />
+                <span>تحميل XML (زاتكا)</span>
+              </button>
+            )}
+
+            {isEta && (
+              <button
+                type="button"
+                onClick={handleExportEtaJson}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold active:scale-95 transition-all"
+                title="تصدير وثيقة الإيصال الإلكتروني بصيغة JSON المعتمدة لمصلحة الضرائب المصرية"
+              >
+                <FileCode className="h-3.5 w-3.5 text-amber-600" />
+                <span>تحميل JSON (الضرائب ETA)</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleShareOrWhatsappReceipt}
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-black active:scale-95 transition-all"
+              title="مشاركة الفاتورة عبر أندرويد أو واتساب العميل"
+            >
+              <Share2 className="h-3.5 w-3.5 text-emerald-600" />
+              <span>مشاركة / واتساب</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAndroidRawBtPrint}
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#0F4C5C]/10 hover:bg-[#0F4C5C]/20 border border-[#0F4C5C]/30 text-[#0F4C5C] text-xs font-black active:scale-95 transition-all"
+              title="طباعة بلوتوث مباشرة على الأندرويد عبر RawBT"
+            >
+              <Bluetooth className="h-3.5 w-3.5 text-[#0F4C5C]" />
+              <span>بلوتوث أندرويد</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white text-xs font-black active:scale-95 transition-all shadow-sm"
+            >
+              <Printer className="h-4 w-4" />
+              <span>
+                {isDualPrinterActive
+                  ? 'طباعة البونين'
+                  : 'طباعة البون'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

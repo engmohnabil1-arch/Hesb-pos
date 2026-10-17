@@ -1,0 +1,2503 @@
+import React, { useState, useRef } from 'react';
+import { 
+  Plus, 
+  Minus,
+  Search, 
+  Flame, 
+  Boxes, 
+  AlertTriangle, 
+  ArrowUpDown, 
+  Check, 
+  Send,
+  Scale,
+  Upload,
+  Image as ImageIcon,
+  Edit3,
+  Coffee,
+  CakeSlice,
+  Package,
+  X,
+  ClipboardCheck,
+  RotateCcw,
+  FileSpreadsheet,
+  Barcode,
+  Printer,
+  Calendar,
+  Download,
+  Database
+} from 'lucide-react';
+import { Product, RoastingBatch, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
+import { formatCurrency } from '../utils/formatters';
+import {
+  downloadMenuCsvTemplate,
+  exportProductsToCsv,
+  parseProductsFromCsv,
+  downloadFullSystemBackup,
+} from '../utils/dataImportExport';
+import { RecipesBomView } from './RecipesBomView';
+import { ProductFormModal } from './ProductFormModal';
+
+interface InventoryViewProps {
+  products: Product[];
+  batches: RoastingBatch[];
+  recipes: BOMRecipe[];
+  branches: Branch[];
+  currentBranch: Branch;
+  currency: Currency;
+  dialect: Dialect;
+  businessType?: BusinessActivityMode;
+  onUpdateProductStock: (productId: string, newStock: number) => void;
+  onAddBatch: (batch: RoastingBatch) => void;
+  onAddProduct: (product: Product) => void;
+  onEditProduct?: (product: Product) => void;
+  onAddRecipe: (recipe: BOMRecipe) => void;
+  onDeleteRecipe?: (recipeId: string) => void;
+  onSyncRecipeCostToProduct?: (
+    productId: string,
+    newCost: number,
+    newPrice?: number
+  ) => void;
+  onOpenCloudModal?: () => void;
+}
+
+const PRESET_PRODUCT_IMAGES = [
+  {
+    label: '☕ قهوة ساخنة / لاتيه',
+    url: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    label: '🧊 سبانش لاتيه / بارد',
+    url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    label: '⚖️ كيس بن مختص / أوزان',
+    url: 'https://images.unsplash.com/photo-1587734195503-904fca47e0e9?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    label: '🫘 حبوب بن محمصة',
+    url: 'https://images.unsplash.com/photo-1559525839-b184a4d698c7?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    label: '🍰 كيك وتشيز كيك',
+    url: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=600&auto=format&fit=crop&q=80',
+  },
+  {
+    label: '🥐 كرواسون ومخبوزات',
+    url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&auto=format&fit=crop&q=80',
+  },
+];
+
+export const InventoryView: React.FC<InventoryViewProps> = ({
+  products,
+  batches,
+  recipes,
+  branches,
+  currentBranch,
+  currency,
+  dialect,
+  businessType = 'restaurant_cafe',
+  onUpdateProductStock,
+  onAddBatch,
+  onAddProduct,
+  onEditProduct,
+  onAddRecipe,
+  onDeleteRecipe,
+  onSyncRecipeCostToProduct,
+  onOpenCloudModal,
+}) => {
+  const [activeSubTab, setActiveSubTab] = useState<
+    'products' | 'stocktake' | 'roasting' | 'recipes' | 'transfer' | 'wastage'
+  >('products');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+
+  // Daily Wastage & Spoilage Log State (إذن الهالك والتالف اليومي)
+  const [wasteProductId, setWasteProductId] = useState<string>(products[0]?.id || '');
+  const [wasteQty, setWasteQty] = useState<number>(1);
+  const [wasteReason, setWasteReason] = useState<string>('انتهاء صلاحية / تلف طبيعي');
+  const [wasteReportedBy, setWasteReportedBy] = useState<string>('مسؤول الوردية / الشيف');
+  const [wasteNotes, setWasteNotes] = useState<string>('');
+  const [wasteSavedBanner, setWasteSavedBanner] = useState<string | null>(null);
+  const [wastageHistory, setWastageHistory] = useState<
+    {
+      id: string;
+      voucherNo: string;
+      date: string;
+      productName: string;
+      sku: string;
+      quantity: number;
+      unit: string;
+      unitCost: number;
+      totalLoss: number;
+      reason: string;
+      reportedBy: string;
+      notes: string;
+    }[]
+  >(() => {
+    try {
+      const saved = localStorage.getItem(`hisba_inventory_wastage_v2_${businessType}`);
+      if (saved) return JSON.parse(saved);
+    } catch (_e) {}
+    return [
+      {
+        id: 'wst-101',
+        voucherNo: 'WST-2026-01',
+        date: new Date().toLocaleDateString('ar-EG'),
+        productName: products[0]?.nameEg || 'صنف أساسي',
+        sku: products[0]?.sku || 'SKU-101',
+        quantity: 2,
+        unit: products[0]?.unit || 'قطعة',
+        unitCost: products[0]?.cost || 45,
+        totalLoss: (products[0]?.cost || 45) * 2,
+        reason:
+          businessType === 'produce_market'
+            ? 'فرز يومي واستبعاد ثمار تالفة'
+            : businessType === 'beauty_salon'
+            ? 'استهلاك داخلي بالمغسلة والصبغة'
+            : 'تلف أثناء التشغيل اليومي',
+        reportedBy: 'مسؤول الفرع والمخزن',
+        notes: 'تم استبعاده من البيع وخصمه من الرصيد الفعلي',
+      },
+    ];
+  });
+
+  const handleRecordWastageSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetProd = products.find((p) => p.id === wasteProductId) || products[0];
+    if (!targetProd || wasteQty <= 0) return;
+
+    const newStock = Math.max(0, Number((targetProd.stock - wasteQty).toFixed(2)));
+    onUpdateProductStock(targetProd.id, newStock);
+
+    const lossAmount = Number((wasteQty * targetProd.cost).toFixed(2));
+    const entry = {
+      id: `wst-${Date.now()}`,
+      voucherNo: `WST-2026-${Math.floor(100 + Math.random() * 900)}`,
+      date:
+        new Date().toLocaleDateString('ar-EG') +
+        ' · ' +
+        new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      productName: targetProd.nameEg,
+      sku: targetProd.sku,
+      quantity: wasteQty,
+      unit: targetProd.unit,
+      unitCost: targetProd.cost,
+      totalLoss: lossAmount,
+      reason: wasteReason,
+      reportedBy: wasteReportedBy || 'مسؤول الفرع',
+      notes: wasteNotes || 'إذن إعدام هالك معتمد',
+    };
+
+    const nextHistory = [entry, ...wastageHistory];
+    setWastageHistory(nextHistory);
+    try {
+      localStorage.setItem(`hisba_inventory_wastage_v2_${businessType}`, JSON.stringify(nextHistory));
+    } catch (_e) {}
+
+    setWasteSavedBanner(
+      `تم تسجيل إذن هالك (${entry.voucherNo}) لصنف (${targetProd.nameEg}) وخصم (${wasteQty} ${targetProd.unit}) من الرصيد الفعلي`
+    );
+    setWasteQty(1);
+    setWasteNotes('');
+    setTimeout(() => setWasteSavedBanner(null), 4000);
+  };
+
+  // Physical Stocktake & Variance Audit State (الجرد الفعلي وكشف العجز والزيادة)
+  const [physicalCounts, setPhysicalCounts] = useState<Record<string, number>>({});
+  const [varianceReasons, setVarianceReasons] = useState<Record<string, string>>({});
+  const [stocktakeSavedBanner, setStocktakeSavedBanner] = useState(false);
+
+  // Stock Bin Card (كارت حركة الصنف التفصيلي) & Barcode Label Printer State
+  const [binCardProduct, setBinCardProduct] = useState<Product | null>(null);
+  const [barcodeLabelProduct, setBarcodeLabelProduct] = useState<Product | null>(null);
+  const [labelSize, setLabelSize] = useState<'38x25' | '50x30'>('38x25');
+  const [labelCopies, setLabelCopies] = useState<number>(10);
+  const [labelExpiryDate, setLabelExpiryDate] = useState<string>('2027-03-30');
+  const [labelFashionSize, setLabelFashionSize] = useState<string>('XL');
+  const [labelFashionColor, setLabelFashionColor] = useState<string>('أسود ملكي');
+  const [labelElectricalWarranty, setLabelElectricalWarranty] = useState<string>('ضمان 3 سنوات — أصلي');
+  const [labelBookPublisher, setLabelBookPublisher] = useState<string>('طبعة 2026 المعتمدة');
+  const [labelGymDuration, setLabelGymDuration] = useState<string>('عضوية صالحة 90 يوم');
+  const [labelRoastLevel, setLabelRoastLevel] = useState<string>('تحميص وسط — محوج');
+  const [labelProduceGrade, setLabelProduceGrade] = useState<string>('فرز أول طازج — إنتاج اليوم');
+  const [labelSalonSpecialist, setLabelSalonSpecialist] = useState<string>('عناية احترافية — أصلي');
+  const [labelPerfumeConc, setLabelPerfumeConc] = useState<string>('Extrait 35% — ثبات عالي');
+  const [excelImportBanner, setExcelImportBanner] = useState<string | null>(null);
+  const directCsvInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleDirectCsvImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = String(ev.target?.result || '');
+      const { importedProducts, addedCount, updatedCount } = parseProductsFromCsv(
+        text,
+        products
+      );
+      if (addedCount === 0 && updatedCount === 0) {
+        setExcelImportBanner('⚠️ لم يتم العثور على أصناف صالحة بالملف — استخدم قالب إكسل النشاط');
+        setTimeout(() => setExcelImportBanner(null), 4000);
+        return;
+      }
+      const existingIds = new Set(products.map((p) => p.id));
+      importedProducts.forEach((prod) => {
+        if (existingIds.has(prod.id)) {
+          if (onEditProduct) onEditProduct(prod);
+        } else {
+          onAddProduct(prod);
+        }
+      });
+      setExcelImportBanner(
+        `✅ تم استيراد ملف الإكسل بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف!`
+      );
+      setTimeout(() => setExcelImportBanner(null), 5000);
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  const isFashion = businessType === 'retail_fashion';
+  const isSupermarket = businessType === 'supermarket';
+  const isProduce = businessType === 'produce_market';
+  const isSalon = businessType === 'beauty_salon';
+  const isGym = businessType === 'gym_fitness';
+  const isElectrical = businessType === 'electrical_hardware';
+  const isBookstore = businessType === 'bookstore_stationary';
+  const isPerfumery = businessType === 'perfumery';
+  const isCoffeeMill = businessType === 'coffee_mill_only';
+  const isGeneralCommercial = businessType === 'general_commercial';
+  const isCafe = businessType === 'cafe_only';
+  const isPatisserie = businessType === 'patisserie_sweets';
+  const showRecipesTab =
+    businessType === 'restaurant_cafe' ||
+    businessType === 'cafe_only' ||
+    businessType === 'patisserie_sweets' ||
+    businessType === 'both' ||
+    businessType === 'coffee_mill_only';
+
+  // New Roasting Batch Form state in Egyptian
+  const [batchBeanName, setBatchBeanName] = useState('بن إثيوبي يرجاتشيف محصول جديد');
+  const [batchOrigin, setBatchOrigin] = useState('إثيوبيا - منطقة غيديب');
+  const [greenWeight, setGreenWeight] = useState<number>(15);
+  const [roastedWeight, setRoastedWeight] = useState<number>(12.6);
+  const [roastDegree, setRoastDegree] = useState('فاتح (فلتر وV60)');
+  const [roasterName, setRoasterName] = useState('أحمد فؤاد (الشيف التنفيذي)');
+  const [cuppingScore, setCuppingScore] = useState<number>(89.5);
+  const [batchNotes, setBatchNotes] = useState('إيحاءات فاكهية وياسمين ونكهة ممتازة بعد الراحة 48 ساعة');
+
+  // Transfer state & Multi-Warehouse Transfer Vouchers Ledger
+  const [transferSourceWarehouse, setTransferSourceWarehouse] = useState<string>(
+    `مخزن ${currentBranch.name}`
+  );
+  const [transferTargetBranch, setTransferTargetBranch] = useState(
+    branches[1]?.name || 'المخزن الرئيسي المركزي (العبور)'
+  );
+  const [transferProductId, setTransferProductId] = useState(products[0]?.id || '');
+  const [transferQty, setTransferQty] = useState<number>(5);
+  const [transferDriverName, setTransferDriverName] = useState<string>('كابتن محمود عبد الفتاح');
+  const [transferNotes, setTransferNotes] = useState<string>('تغذية رصيد صالة العرض من المخزن');
+  const [transferSuccess, setTransferSuccess] = useState(false);
+  const [transferError, setTransferError] = useState<string>('');
+  const [printableTransferSlip, setPrintableTransferSlip] = useState<{
+    id: string;
+    slipNumber: string;
+    sourceWarehouse: string;
+    targetWarehouse: string;
+    productName: string;
+    sku: string;
+    quantity: number;
+    unit: string;
+    unitCost: number;
+    driverName: string;
+    notes: string;
+    date: string;
+  } | null>(null);
+
+  const [transferHistory, setTransferHistory] = useState<
+    {
+      id: string;
+      slipNumber: string;
+      sourceWarehouse: string;
+      targetWarehouse: string;
+      productName: string;
+      sku: string;
+      quantity: number;
+      unit: string;
+      unitCost: number;
+      driverName: string;
+      notes: string;
+      date: string;
+    }[]
+  >(() => {
+    try {
+      const raw = localStorage.getItem(`hisba_stock_transfers_v2_${businessType}`);
+      if (raw) return JSON.parse(raw);
+    } catch (_e) {}
+    return [
+      {
+        id: 'trf-101',
+        slipNumber: 'TRF-2026-301',
+        sourceWarehouse: 'المخزن الرئيسي المركزي',
+        targetWarehouse: currentBranch.name,
+        productName: products[0]?.nameEg || 'صنف أساسي',
+        sku: products[0]?.sku || 'SKU-101',
+        quantity: 12,
+        unit: products[0]?.unit || 'قطعة',
+        unitCost: products[0]?.cost || 65,
+        driverName: 'كابتن محمود عبد الفتاح',
+        notes: 'توريد أسبوعي لصالة البيع',
+        date: '2026-09-27 · 01:15 م',
+      },
+    ];
+  });
+
+  const lossPct = greenWeight > 0 ? (((greenWeight - roastedWeight) / greenWeight) * 100).toFixed(1) : '0';
+
+  const filteredProducts = products.filter((p) => {
+    const matchesSearch =
+      p.nameEg.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.nameAr.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.barcode.includes(searchQuery);
+
+    if (categoryFilter === 'all') return matchesSearch;
+    if (categoryFilter === 'drinks') {
+      return matchesSearch && (p.category === 'espresso_drinks' || p.category === 'cold_signature');
+    }
+    return matchesSearch && p.category === categoryFilter;
+  });
+
+  const openNewProductModal = () => {
+    setEditingProductId(null);
+    setShowAddProductModal(true);
+  };
+
+  const openEditProductModal = (prod: Product) => {
+    setEditingProductId(prod.id);
+    setShowAddProductModal(true);
+  };
+
+  const handleCreateBatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const newBatch: RoastingBatch = {
+      id: `batch-${Date.now()}`,
+      batchNumber: `ROAST-2026-${Math.floor(100 + Math.random() * 900)}`,
+      beanName: batchBeanName,
+      origin: batchOrigin,
+      greenWeightKg: Number(greenWeight),
+      roastedWeightKg: Number(roastedWeight),
+      lossPercentage: Number(lossPct),
+      roastDegree,
+      roasterName,
+      machineId: 'ماكينة جيسن Giesen W15A',
+      date: new Date().toISOString().split('T')[0],
+      cuppingScore: Number(cuppingScore),
+      notes: batchNotes,
+    };
+    onAddBatch(newBatch);
+    setShowBatchModal(false);
+  };
+
+  const handleTransfer = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTransferError('');
+    const prod = products.find((p) => p.id === transferProductId);
+    if (!prod || prod.stock < transferQty) {
+      setTransferError('الكمية المطلوبة غير متوفرة بالكامل في مخزن هذا الفرع حالياً');
+      return;
+    }
+    onUpdateProductStock(prod.id, prod.stock - transferQty);
+    const newSlip = {
+      id: `trf-${Date.now()}`,
+      slipNumber: `TRF-2026-${Math.floor(100 + Math.random() * 900)}`,
+      sourceWarehouse: transferSourceWarehouse,
+      targetWarehouse: transferTargetBranch,
+      productName: prod.nameEg,
+      sku: prod.sku,
+      quantity: Number(transferQty),
+      unit: prod.unit,
+      unitCost: prod.cost,
+      driverName: transferDriverName || 'مسؤول الحركة المخزنية',
+      notes: transferNotes || 'تحويل بضاعة معتمد بين المخازن',
+      date:
+        new Date().toLocaleDateString('ar-EG') +
+        ' · ' +
+        new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+    };
+    const updated = [newSlip, ...transferHistory];
+    setTransferHistory(updated);
+    try {
+      localStorage.setItem(`hisba_stock_transfers_v2_${businessType}`, JSON.stringify(updated));
+    } catch (_e) {}
+    setTransferSuccess(true);
+    setPrintableTransferSlip(newSlip);
+    setTimeout(() => setTransferSuccess(false), 3000);
+  };
+
+  const unitOptionsByCategory: Record<string, string[]> = {
+    specialty_beans: ['ثمن كيلو (125 جم)', 'ربع كيلو (250 جم)', 'نصف كيلو (500 جم)', 'كيلو كامل (1000 جم)', 'باكت 100 جم'],
+    espresso_drinks: ['كوب', 'كوب سنجل', 'كوب دبل', 'كوب كبير'],
+    cold_signature: ['كوب بارد', 'زجاجة كولد برو', 'كوب كبير'],
+    pastries: ['قطعة', 'قطعة طازجة', 'بوكس حلويات'],
+    gear: ['قطعة', 'طقم كامل', 'باكت فلاتر'],
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Sub Tabs Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1">
+          <button
+            onClick={() => setActiveSubTab('products')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeSubTab === 'products'
+                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
+                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <Boxes className="h-4 w-4" />
+            <span>
+              {isPatisserie
+                ? `الأصناف والصواني والتورت والمخزن (${products.length})`
+                : isProduce
+                ? `الخضار والفاكهة والأقفاص والمخزن (${products.length})`
+                : isSalon
+                ? `خدمات الكوافير والصبغات والعناية والمخزن (${products.length})`
+                : isGym
+                ? `باقات الاشتراكات والمكملات والمخزن (${products.length})`
+                : isElectrical
+                ? `الكابلات والإضاءة والعدد والمخزن (${products.length})`
+                : isBookstore
+                ? `الكتب والقرطاسية والورق والمخزن (${products.length})`
+                : isPerfumery
+                ? `الزيوت الخام والزجاجات والعطور والمخزن (${products.length})`
+                : isCoffeeMill
+                ? `البن والتوليفات والتوابل والمخزن (${products.length})`
+                : isFashion
+                ? `الموديلات والمقاسات والمخزن (${products.length})`
+                : isSupermarket
+                ? `السلع والباركود والمخزن (${products.length})`
+                : `الأصناف والمنيو والمخزن (${products.length})`}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveSubTab('stocktake')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeSubTab === 'stocktake'
+                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
+                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            <span>الجرد الفعلي وكشف العجز والزيادة</span>
+          </button>
+
+          {showRecipesTab && (
+            <button
+              onClick={() => setActiveSubTab('recipes')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activeSubTab === 'recipes'
+                  ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
+                  : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Scale className="h-4 w-4" />
+              <span>
+                {isPatisserie
+                  ? `الريسبي وعيارات الصواني والشربات والتورت (${recipes.length})`
+                  : `الريسبي وتكلفة الوجبات والمشروبات (${recipes.length})`}
+              </span>
+            </button>
+          )}
+
+          <button
+            onClick={() => setActiveSubTab('transfer')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeSubTab === 'transfer'
+                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
+                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <ArrowUpDown className="h-4 w-4" />
+            <span>تحويل بضاعة بين الفروع</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSubTab('wastage')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeSubTab === 'wastage'
+                ? 'bg-rose-600 text-white shadow-sm font-black'
+                : 'bg-rose-50 text-rose-900 border border-rose-200 hover:bg-rose-100'
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            <span>إذن الهالك والتالف اليومي ({wastageHistory.length})</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => downloadMenuCsvTemplate(businessType)}
+            className="flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-2 text-xs font-black text-slate-900 active:scale-95 transition-all cursor-pointer"
+            title="تحميل نموذج إكسل فارغ مخصص لنشاطك لملء الأصناف والأسعار"
+          >
+            <Download className="h-4 w-4 text-[#0F4C5C]" />
+            <span>قالب إكسل للنشاط</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => directCsvInputRef.current?.click()}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            title="رفع ملف إكسل (CSV) لإضافة أو تحديث الأصناف دفعة واحدة"
+          >
+            <Upload className="h-4 w-4" />
+            <span>استيراد أصناف Excel</span>
+          </button>
+          <input
+            ref={directCsvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={handleDirectCsvImport}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => exportProductsToCsv(products, businessType)}
+            className="flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>تصدير جرد Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              downloadFullSystemBackup({
+                businessType,
+                branch: currentBranch.name,
+              });
+              setExcelImportBanner('✅ تم تحميل ملف النسخة الاحتياطية الشاملة للنظام (.json) بنجاح!');
+              setTimeout(() => setExcelImportBanner(null), 4000);
+            }}
+            className="flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            title="حفظ نسخة احتياطية كاملة لجميع بيانات النظام في ملف واحد"
+          >
+            <Database className="h-4 w-4 text-amber-400" />
+            <span>نسخة احتياطية (.json)</span>
+          </button>
+
+          {onOpenCloudModal && (
+            <button
+              type="button"
+              onClick={onOpenCloudModal}
+              className="flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-300" />
+              <span>النسخ والاستعادة والمزامنة</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (products[0]) {
+                setBarcodeLabelProduct(products[0]);
+              }
+            }}
+            disabled={products.length === 0}
+            className="flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:bg-slate-200 disabled:text-slate-400 px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            title="فتح استوديو طباعة ملصقات الباركود والتسعير الحراري (40×25 مم)"
+          >
+            <Barcode className="h-4 w-4" />
+            <span>طباعة ستيكر باركود</span>
+          </button>
+
+          {activeSubTab === 'products' && (
+            <button
+              onClick={openNewProductModal}
+              className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 active:scale-95 transition-all shadow-sm cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>
+                {isPatisserie
+                  ? 'إضافة صنف حلواني أو تورتة أو مخبوزات'
+                  : isProduce
+                  ? 'إضافة صنف خضار أو فاكهة جديد'
+                  : isSalon
+                  ? 'إضافة خدمة تجميل أو منتج عناية جديد'
+                  : isPerfumery
+                  ? 'إضافة عطر أو زيت خام جديد'
+                  : isGym
+                  ? 'إضافة باقة اشتراك أو مكمل جديد'
+                  : isElectrical
+                  ? 'إضافة صنف كابلات أو عدد جديد'
+                  : isBookstore
+                  ? 'إضافة كتاب أو صنف مكتبي جديد'
+                  : isFashion
+                  ? 'إضافة موديل أو قطعة جديدة'
+                  : 'إضافة صنف جديد للمنيو والمخزون'}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {excelImportBanner && (
+        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 px-4 py-3 text-xs font-black text-emerald-900 flex items-center justify-between">
+          <span>{excelImportBanner}</span>
+          <button
+            type="button"
+            onClick={() => setExcelImportBanner(null)}
+            className="text-emerald-700 hover:text-emerald-950 font-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Tab 1: Products and Stock List */}
+      {activeSubTab === 'products' && (
+        <div className="space-y-4">
+          {/* Search & Clear Main Category Filter Bar */}
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1">
+              {[
+                { id: 'all', label: 'كل الأصناف', count: products.length },
+                {
+                  id: 'specialty_beans',
+                  label: isPatisserie
+                    ? '🍯 شرقي بالوزن وسمن بلدي'
+                    : isProduce
+                    ? '🍅 خضروات يومية طازجة'
+                    : isSalon
+                    ? '✂️ قص وتصفيف واستشوار'
+                    : isGym
+                    ? 'باقات واشتراكات العضوية'
+                    : isElectrical
+                    ? 'أسلاك وكابلات'
+                    : isBookstore
+                    ? 'كتب ومناهج'
+                    : isPerfumery
+                    ? 'عطور تركيب'
+                    : isCoffeeMill
+                    ? 'بن محمص وتوليفات'
+                    : isFashion
+                    ? 'رجالي وكاجوال'
+                    : isSupermarket
+                    ? 'بقالة وسلع أساسية'
+                    : isCafe
+                    ? 'مخبوزات وكرواسون'
+                    : 'مشويات وأطباق رئيسية',
+                  count: products.filter((p) => p.category === 'specialty_beans').length,
+                },
+                {
+                  id: 'drinks',
+                  label: isPatisserie
+                    ? '🎂 تورت وجاتوهات وكحك ونواعم'
+                    : isProduce
+                    ? '🥭 فواكه الموسم وخضار مجهز'
+                    : isSalon
+                    ? '💆‍♀️ تنظيف بشرة وبروتين وصبغات'
+                    : isGym
+                    ? 'تدريب PT ومكملات'
+                    : isElectrical
+                    ? 'إضاءة ليد وشفاطات'
+                    : isBookstore
+                    ? 'تصوير وأدوات هندسية'
+                    : isPerfumery
+                    ? 'دهن عود وزيوت خام'
+                    : isCoffeeMill
+                    ? 'حبهان وتوابل ومشروبات'
+                    : isFashion
+                    ? 'حريمي وبناطيل وجينز'
+                    : isSupermarket
+                    ? 'ألبان ومجمدات ومشروبات'
+                    : isCafe
+                    ? 'قهوة ومشروبات ساخنة وباردة'
+                    : 'برجر وساندوتشات ومشروبات',
+                  count: products.filter((p) => p.category === 'espresso_drinks' || p.category === 'cold_signature').length,
+                },
+                {
+                  id: 'pastries',
+                  label: isPatisserie
+                    ? '🥐 كرواسون ومخبوزات وساليزون'
+                    : isProduce
+                    ? '🌿 ورقيات وخضرة محشي وسلطة'
+                    : isSalon
+                    ? '👑 باقات العريس والعروسة والميكب'
+                    : isGym
+                    ? 'حصص يومية وInBody'
+                    : isElectrical
+                    ? 'مفاتيح وبرايز'
+                    : isBookstore
+                    ? 'كشاكيل وأقلام'
+                    : isPerfumery
+                    ? 'بخور ومعطرات'
+                    : isCoffeeMill
+                    ? 'تمور ومكسرات وضيافة'
+                    : isFashion
+                    ? 'أحذية وشنط'
+                    : isSupermarket
+                    ? 'سناكس وحلويات ومخبوزات'
+                    : 'حلويات شرقية وغربية',
+                  count: products.filter((p) => p.category === 'pastries').length,
+                },
+                {
+                  id: 'gear',
+                  label: isPatisserie
+                    ? '🍨 بولات جيلاتو وإضافات وحفلات'
+                    : isProduce
+                    ? '📦 تمور وبوكسات وشنط التوفير'
+                    : isSalon
+                    ? '🧴 سيروم وواكس وعناية منزلية'
+                    : isGym
+                    ? 'إكسسوارات ومستلزمات رياضية'
+                    : isElectrical
+                    ? 'عدد ومعدات كهربائية'
+                    : isBookstore
+                    ? 'شنط وآلات حاسبة'
+                    : isPerfumery
+                    ? 'زجاجات وعلب هدايا'
+                    : isCoffeeMill
+                    ? 'كنك ومطاحن وفلاتر'
+                    : isFashion
+                    ? 'إكسسوارات وأحزمة'
+                    : isSupermarket
+                    ? 'منظفات وعناية منزلية'
+                    : 'مقبلات وإضافات',
+                  count: products.filter((p) => p.category === 'gear').length,
+                },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                    categoryFilter === cat.id
+                      ? 'bg-[#0F4C5C] text-white shadow-xs font-black'
+                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{cat.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
+                      categoryFilter === cat.id
+                        ? 'bg-white/20 text-white font-black'
+                        : 'bg-white text-slate-600'
+                    }`}
+                  >
+                    {cat.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full md:w-72">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ابحث بالاسم أو الباركود..."
+                className="w-full rounded-xl bg-slate-100 border border-slate-200 pr-9 pl-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+
+          {/* Table in Egyptian Arabic */}
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <table className="w-full text-right text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-600 bg-slate-100 font-bold">
+                  <th className="p-3.5">الصورة واسم الصنف</th>
+                  <th className="p-3.5">القسم والوحدة</th>
+                  <th className="p-3.5">سعر البيع</th>
+                  <th className="p-3.5">التكلفة</th>
+                  <th className="p-3.5">حالة المخزون</th>
+                  <th className="p-3.5 text-center">تعديل حر للرصيد (بالـ 1 أو أي رقم)</th>
+                  <th className="p-3.5 text-center">بيانات الصنف</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70 text-slate-800">
+                {filteredProducts.map((p) => {
+                  const isLow = p.stock <= p.lowStockThreshold;
+                  const categoryBadge = isPatisserie
+                    ? p.category === 'specialty_beans'
+                      ? '🍯 شرقي بالوزن وسمن بلدي'
+                      : p.category === 'espresso_drinks'
+                      ? '🎂 تورت وجاتوهات وغربي'
+                      : p.category === 'cold_signature'
+                      ? '🍪 كحك وبسكويت وعلب مواسم'
+                      : p.category === 'pastries'
+                      ? '🥐 كرواسون ومخبوزات وساليزون'
+                      : '🍨 بولات جيلاتو وإضافات وحفلات'
+                    : isProduce
+                    ? p.category === 'specialty_beans'
+                      ? '🍅 خضروات يومية طازجة'
+                      : p.category === 'espresso_drinks'
+                      ? '🥭 فواكه الموسم والمانجو'
+                      : p.category === 'cold_signature'
+                      ? '🫑 خضار مجهز ومقور للطبخ'
+                      : p.category === 'pastries'
+                      ? '🌿 ورقيات وخضرة طازجة'
+                      : '📦 تمور وبوكسات التوفير'
+                    : isSalon
+                    ? p.category === 'specialty_beans'
+                      ? '✂️ قص وتصفيف واستشوار'
+                      : p.category === 'espresso_drinks'
+                      ? '💆‍♀️ عناية بالبشرة والأظافر'
+                      : p.category === 'cold_signature'
+                      ? '✨ بروتين وفيلر وصبغات'
+                      : p.category === 'pastries'
+                      ? '👑 باقات العريس والعروسة'
+                      : '🧴 سيروم ومنتجات عناية'
+                    : isPerfumery
+                    ? p.category === 'specialty_beans'
+                      ? '🌸 عطور تركيب فاخرة'
+                      : p.category === 'espresso_drinks'
+                      ? '👑 دهن عود ومسك أصلي'
+                      : p.category === 'cold_signature'
+                      ? '🧪 زيوت عطرية خام'
+                      : p.category === 'pastries'
+                      ? '🔥 بخور ومعطرات'
+                      : '💎 زجاجات وعلب هدايا'
+                    : isGym
+                    ? p.category === 'specialty_beans'
+                      ? '🏋️ باقات العضوية'
+                      : p.category === 'espresso_drinks'
+                      ? '💪 تدريب شخصي PT'
+                      : p.category === 'cold_signature'
+                      ? '🥤 مكملات وبروتين'
+                      : p.category === 'pastries'
+                      ? '⚡ حصص وInBody'
+                      : '🧤 إكسسوارات رياضية'
+                    : isElectrical
+                    ? p.category === 'specialty_beans'
+                      ? '🔌 أسلاك وكابلات'
+                      : p.category === 'espresso_drinks'
+                      ? '💡 إضاءة ليد وكشافات'
+                      : p.category === 'cold_signature'
+                      ? '🌀 شفاطات وتركيبات'
+                      : p.category === 'pastries'
+                      ? '🎛️ مفاتيح وبرايز'
+                      : '🔧 عدد ومعدات'
+                    : isBookstore
+                    ? p.category === 'specialty_beans'
+                      ? '📚 كتب ومناهج'
+                      : p.category === 'espresso_drinks'
+                      ? '🖨️ تصوير وطباعة'
+                      : p.category === 'cold_signature'
+                      ? '📐 أدوات هندسية وفنية'
+                      : p.category === 'pastries'
+                      ? '📓 كشاكيل وأقلام'
+                      : '🎒 شنط وآلات حاسبة'
+                    : isCoffeeMill
+                    ? p.category === 'specialty_beans'
+                      ? '🫘 بن محمص وتوليفات'
+                      : p.category === 'espresso_drinks'
+                      ? '☕ مشروبات تذوق'
+                      : p.category === 'cold_signature'
+                      ? '🌿 حبهان وتوابل'
+                      : p.category === 'pastries'
+                      ? '🍫 تمور ومكسرات'
+                      : '⚙️ معدات وكنك'
+                    : isFashion
+                    ? p.category === 'specialty_beans'
+                      ? '👔 رجالي وكاجوال'
+                      : p.category === 'espresso_drinks'
+                      ? '👗 حريمي وفساتين'
+                      : p.category === 'cold_signature'
+                      ? '👖 بناطيل وجينز'
+                      : p.category === 'pastries'
+                      ? '👟 أحذية وشنط'
+                      : '⌚ إكسسوارات'
+                    : isSupermarket
+                    ? p.category === 'specialty_beans'
+                      ? '🛒 بقالة وتموين'
+                      : p.category === 'espresso_drinks'
+                      ? '🧀 ألبان ومجمدات'
+                      : p.category === 'cold_signature'
+                      ? '🥤 عصائر ومشروبات'
+                      : p.category === 'pastries'
+                      ? '🍫 سناكس ومخبوزات'
+                      : '🧼 منظفات وعناية'
+                    : isCafe
+                    ? p.category === 'specialty_beans'
+                      ? '🥐 مخبوزات وفطار'
+                      : p.category === 'espresso_drinks'
+                      ? '☕ قهوة ومشروبات ساخنة'
+                      : p.category === 'cold_signature'
+                      ? '🧊 آيس كوفي وسموزي'
+                      : p.category === 'pastries'
+                      ? '🍰 وافل وتشيز كيك'
+                      : '🍨 آيس كريم وإضافات'
+                    : p.category === 'specialty_beans'
+                    ? '🍖 مشويات وأطباق رئيسية'
+                    : p.category === 'espresso_drinks'
+                    ? '🍔 برجر وساندوتشات'
+                    : p.category === 'cold_signature'
+                    ? '🥤 عصائر ومشروبات'
+                    : p.category === 'pastries'
+                    ? '🍰 حلويات'
+                    : '🍟 مقبلات وإضافات';
+
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-100 transition-colors">
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={p.imageUrl}
+                            alt={p.nameEg}
+                            className="h-12 w-12 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                              {p.nameEg}
+                            </div>
+                            <div className="text-[10px] text-slate-600 font-mono">
+                              {p.sku} • {p.barcode}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-3.5">
+                        <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 text-slate-900 font-bold text-[10px] mb-1">
+                          {categoryBadge}
+                        </span>
+                        <div className="text-[11px] text-slate-600">
+                          الوحدة: <strong className="text-slate-800">{p.unit}</strong>
+                        </div>
+                        {p.availableSizes && p.availableSizes.length > 0 && (
+                          <div className="text-[10px] text-amber-700 font-bold mt-0.5">
+                            المقاسات: {p.availableSizes.join(' · ')}
+                          </div>
+                        )}
+                        {p.availableColors && p.availableColors.length > 0 && (
+                          <div className="text-[10px] text-slate-500 font-semibold">
+                            الألوان: {p.availableColors.join('، ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3.5 font-black font-mono text-slate-900 text-sm">
+                        {formatCurrency(p.price, currency, dialect)}
+                      </td>
+                      <td className="p-3.5 font-mono text-slate-600">
+                        {formatCurrency(p.cost, currency, dialect)}
+                      </td>
+                      <td className="p-3.5">
+                        {isLow ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-800">
+                            <AlertTriangle className="h-3 w-3" />
+                            رصيد منخفض ({p.stock})
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-800">
+                            <Check className="h-3 w-3" />
+                            متوفر ({p.stock})
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-center">
+                        {/* Free Stock Controls: -1, Direct Input, +1 (No forced +5!) */}
+                        <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateProductStock(p.id, Math.max(0, p.stock - 1))}
+                            className="h-7 w-7 rounded-lg bg-slate-100 text-slate-800 hover:bg-rose-500/20 hover:text-rose-700 flex items-center justify-center font-bold transition-colors"
+                            title="نقص 1"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={p.stock}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value);
+                              onUpdateProductStock(p.id, isNaN(val) ? 0 : Math.max(0, val));
+                            }}
+                            className="w-16 text-center bg-transparent font-mono font-bold text-slate-900 text-xs focus:outline-none focus:bg-slate-100 rounded py-1"
+                            title="اكتب أي كمية مباشرة"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => onUpdateProductStock(p.id, p.stock + 1)}
+                            className="h-7 w-7 rounded-lg bg-amber-500/20 text-slate-900 hover:bg-amber-500 hover:text-slate-950 flex items-center justify-center font-bold transition-colors"
+                            title="زود 1"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="p-3.5 text-center">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setBinCardProduct(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#0F4C5C] hover:text-white text-slate-800 font-bold text-[11px] transition-all"
+                            title="كارت حركة الصنف التفصيلي (وارد / منصرف / رصيد)"
+                          >
+                            <FileSpreadsheet className="h-3.5 w-3.5" />
+                            <span>كارت الصنف</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setBarcodeLabelProduct(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#159A9C] hover:text-white text-slate-800 font-bold text-[11px] transition-all"
+                            title="طباعة ملصقات باركود وتسعير حراري"
+                          >
+                            <Barcode className="h-3.5 w-3.5" />
+                            <span>باركود</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openEditProductModal(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-500 hover:text-slate-950 text-slate-800 font-bold text-[11px] transition-all"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            <span>تعديل</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 1.5: Physical Stocktake & Variance Audit Report (الجرد الفعلي وكشف العجز والزيادة) */}
+      {activeSubTab === 'stocktake' && (() => {
+        const rows = products.map((p) => {
+          const actual =
+            physicalCounts[p.id] !== undefined ? physicalCounts[p.id] : p.stock;
+          const diffQty = Number((actual - p.stock).toFixed(2));
+          const diffValue = Number((diffQty * p.cost).toFixed(2));
+          return {
+            product: p,
+            bookStock: p.stock,
+            actualStock: actual,
+            diffQty,
+            diffValue,
+            reason: varianceReasons[p.id] || 'هدر تشغيل طبيعي',
+          };
+        });
+
+        const shortageRows = rows.filter((r) => r.diffQty < 0);
+        const surplusRows = rows.filter((r) => r.diffQty > 0);
+        const totalShortageValue = Math.abs(
+          shortageRows.reduce((s, r) => s + r.diffValue, 0)
+        );
+        const totalSurplusValue = surplusRows.reduce((s, r) => s + r.diffValue, 0);
+        const netVarianceValue = Number(
+          (totalSurplusValue - totalShortageValue).toFixed(2)
+        );
+
+        const handleCommitStocktake = () => {
+          rows.forEach((r) => {
+            if (r.diffQty !== 0) {
+              onUpdateProductStock(r.product.id, Math.max(0, r.actualStock));
+            }
+          });
+          setPhysicalCounts({});
+          setStocktakeSavedBanner(true);
+          setTimeout(() => setStocktakeSavedBanner(false), 4000);
+        };
+
+        return (
+          <div className="space-y-4">
+            {/* Top Summary & Action Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">إجمالي الأصناف الخاضعة للجرد</div>
+                <div className="text-2xl font-black font-mono text-slate-900 mt-1">
+                  {rows.length} صنف
+                </div>
+                <div className="text-[11px] font-bold text-slate-500 mt-0.5">
+                  مطابق حالياً: {rows.length - shortageRows.length - surplusRows.length} صنف
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-rose-50/80 border border-rose-200 p-4 shadow-xs">
+                <div className="text-xs font-black text-rose-800">إجمالي العجز المكتشف (نواقص جرد)</div>
+                <div className="text-2xl font-black font-mono text-rose-700 mt-1">
+                  -{formatCurrency(totalShortageValue, currency, dialect)}
+                </div>
+                <div className="text-[11px] font-bold text-rose-700 mt-0.5">
+                  عدد الأصناف التي بها عجز: {shortageRows.length} أصناف
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 shadow-xs">
+                <div className="text-xs font-black text-emerald-800">إجمالي الزيادة الفائضة بالجرد</div>
+                <div className="text-2xl font-black font-mono text-emerald-700 mt-1">
+                  +{formatCurrency(totalSurplusValue, currency, dialect)}
+                </div>
+                <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                  عدد الأصناف التي بها فائض: {surplusRows.length} أصناف
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+                <div>
+                  <div className="text-xs font-bold text-slate-500">صافي الانحراف المالي للجرد</div>
+                  <div
+                    className={`text-xl font-black font-mono mt-1 ${
+                      netVarianceValue < 0
+                        ? 'text-rose-700'
+                        : netVarianceValue > 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-900'
+                    }`}
+                  >
+                    {netVarianceValue >= 0 ? '+' : ''}
+                    {formatCurrency(netVarianceValue, currency, dialect)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhysicalCounts({})}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>إعادة ضبط</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCommitStocktake}
+                    className="flex-1 py-1.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-xs"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>اعتماد الجرد وتحديث المخزن</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {stocktakeSavedBanner && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-black flex items-center gap-2">
+                <Check className="h-4 w-4 text-emerald-700" />
+                <span>
+                  تم اعتماد محضر الجرد الفعلي وتحديث كافة أرصدة الأصناف في المخزن بنجاح!
+                </span>
+              </div>
+            )}
+
+            {/* Stocktake Audit Table */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <table className="w-full text-right text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-600 bg-slate-100 font-black">
+                    <th className="p-3.5">الصنف والكود</th>
+                    <th className="p-3.5">تكلفة الوحدة</th>
+                    <th className="p-3.5 text-center">الرصيد الدفتري (بالنظام)</th>
+                    <th className="p-3.5 text-center">الجرد الفعلي (على الرف)</th>
+                    <th className="p-3.5 text-center">كمية الفرق (عجز / زيادة)</th>
+                    <th className="p-3.5 text-center">التكلفة المالية للفرق</th>
+                    <th className="p-3.5">سبب الفروقات والتسوية</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-slate-800">
+                  {rows.map((r) => {
+                    const isShortage = r.diffQty < 0;
+                    const isSurplus = r.diffQty > 0;
+                    return (
+                      <tr
+                        key={r.product.id}
+                        className={
+                          isShortage
+                            ? 'bg-rose-50/40'
+                            : isSurplus
+                            ? 'bg-emerald-50/40'
+                            : 'hover:bg-slate-50'
+                        }
+                      >
+                        <td className="p-3.5">
+                          <div className="font-black text-slate-900">{r.product.nameEg}</div>
+                          <div className="text-[10px] text-slate-500 font-mono">
+                            {r.product.sku} · الوحدة: {r.product.unit}
+                          </div>
+                        </td>
+                        <td className="p-3.5 font-mono font-bold text-slate-700">
+                          {formatCurrency(r.product.cost, currency, dialect)}
+                        </td>
+                        <td className="p-3.5 text-center font-mono font-black text-slate-900 text-sm">
+                          {r.bookStock}
+                        </td>
+                        <td className="p-3.5 text-center">
+                          <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPhysicalCounts((prev) => ({
+                                  ...prev,
+                                  [r.product.id]: Math.max(0, r.actualStock - 1),
+                                }))
+                              }
+                              className="h-7 w-7 rounded-lg bg-white text-slate-800 hover:bg-rose-100 font-black flex items-center justify-center"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              step="any"
+                              min="0"
+                              value={r.actualStock}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setPhysicalCounts((prev) => ({
+                                  ...prev,
+                                  [r.product.id]: isNaN(val) ? 0 : Math.max(0, val),
+                                }));
+                              }}
+                              className="w-16 text-center bg-white rounded-lg border border-slate-200 py-1 font-mono font-black text-slate-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPhysicalCounts((prev) => ({
+                                  ...prev,
+                                  [r.product.id]: r.actualStock + 1,
+                                }))
+                              }
+                              className="h-7 w-7 rounded-lg bg-white text-slate-800 hover:bg-emerald-100 font-black flex items-center justify-center"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                        <td className="p-3.5 text-center">
+                          {r.diffQty === 0 ? (
+                            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                              مطابق (0)
+                            </span>
+                          ) : isShortage ? (
+                            <span className="px-2.5 py-1 rounded-full bg-rose-100 border border-rose-300 text-rose-800 font-mono font-black text-xs">
+                              عجز {r.diffQty}
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 font-mono font-black text-xs">
+                              زيادة +{r.diffQty}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3.5 text-center font-mono font-black">
+                          {r.diffValue === 0 ? (
+                            <span className="text-slate-400">0.00 ج.م</span>
+                          ) : (
+                            <span className={isShortage ? 'text-rose-700' : 'text-emerald-700'}>
+                              {r.diffValue > 0 ? '+' : ''}
+                              {formatCurrency(r.diffValue, currency, dialect)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3.5">
+                          <select
+                            value={r.reason}
+                            onChange={(e) =>
+                              setVarianceReasons((prev) => ({
+                                ...prev,
+                                [r.product.id]: e.target.value,
+                              }))
+                            }
+                            className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 focus:outline-none"
+                          >
+                            <option value="هدر تشغيل طبيعي">هدر تشغيل طبيعي</option>
+                            <option value="تلف أثناء التحضير أو التخزين">تلف أثناء التحضير أو التخزين</option>
+                            <option value="خطأ في استلام فاتورة مورد">خطأ في استلام فاتورة مورد</option>
+                            <option value="عجز غير مبرر (يُحمّل على الوردية)">عجز غير مبرر (يُحمّل على الوردية)</option>
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Tab 3: Recipes and BOM Costing */}
+      {activeSubTab === 'recipes' && (
+        <RecipesBomView
+          recipes={recipes}
+          products={products}
+          currency={currency}
+          dialect={dialect}
+          onAddRecipe={onAddRecipe}
+          onDeleteRecipe={onDeleteRecipe}
+          onSyncRecipeCostToProduct={onSyncRecipeCostToProduct}
+        />
+      )}
+
+      {/* Tab 4: Multi-Warehouse & Branch Stock Transfer System */}
+      {activeSubTab === 'transfer' && (
+        <div className="space-y-5">
+          {/* Multi-Warehouse Overview Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+              <span className="text-[11px] font-bold text-slate-500 block">
+                المخزن الرئيسي المركزي (التموين)
+              </span>
+              <div className="text-base font-black text-slate-900 mt-1">
+                مخزن الإمداد والتوريدات العامة
+              </div>
+              <div className="text-xs text-emerald-700 font-bold mt-1">
+                متصل وجاهز للتحويل المباشر
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-amber-300 bg-amber-50/40 p-4 shadow-sm">
+              <span className="text-[11px] font-bold text-amber-800 block">
+                مخزن الفرع النشط حالياً
+              </span>
+              <div className="text-base font-black text-slate-900 mt-1">
+                {currentBranch.name}
+              </div>
+              <div className="text-xs text-slate-600 font-bold mt-1">
+                إجمالي الأصناف المسجلة: {products.length} صنف
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+              <span className="text-[11px] font-bold text-slate-500 block">
+                إجمالي أذون التحويل المخزني
+              </span>
+              <div className="text-xl font-black font-mono text-slate-950 mt-1">
+                {transferHistory.length} إذن تحويل
+              </div>
+              <div className="text-xs text-slate-500 font-semibold mt-1">
+                موثقة بالسيريال وتوقيع المستلم
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Transfer Form (5 Cols) */}
+            <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-200">
+                <ArrowUpDown className="h-5 w-5 text-amber-600" />
+                <h3 className="text-sm font-black text-slate-900">
+                  إصدار إذن تحويل وصرف مخزني بين الفروع والمخازن
+                </h3>
+              </div>
+
+              {transferSuccess && (
+                <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-bold">
+                  <Check className="h-4 w-4" />
+                  <span>تم اعتماد إذن التحويل المخزني وخصم الكمية بنجاح!</span>
+                </div>
+              )}
+
+              {transferError && (
+                <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 font-bold">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{transferError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleTransfer} className="space-y-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-800 mb-1 font-bold">
+                      من مخزن / فرع (المصدر):
+                    </label>
+                    <select
+                      value={transferSourceWarehouse}
+                      onChange={(e) => setTransferSourceWarehouse(e.target.value)}
+                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    >
+                      <option value={`مخزن ${currentBranch.name}`}>
+                        مخزن {currentBranch.name}
+                      </option>
+                      <option value="المخزن الرئيسي المركزي">
+                        المخزن الرئيسي المركزي
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-800 mb-1 font-bold">
+                      إلى مخزن / فرع (المستلم):
+                    </label>
+                    <select
+                      value={transferTargetBranch}
+                      onChange={(e) => setTransferTargetBranch(e.target.value)}
+                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    >
+                      {branches
+                        .filter((b) => b.id !== currentBranch.id)
+                        .map((b) => (
+                          <option key={b.id} value={b.name}>
+                            {b.name} ({b.city})
+                          </option>
+                        ))}
+                      <option value="صالة العرض الرئيسية — الفرع الأول">
+                        صالة العرض الرئيسية — الفرع الأول
+                      </option>
+                      <option value="المخزن الرئيسي المركزي (العبور)">
+                        المخزن الرئيسي المركزي (العبور)
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-800 mb-1 font-bold">
+                    الصنف المراد تحويله:
+                  </label>
+                  <select
+                    value={transferProductId}
+                    onChange={(e) => setTransferProductId(e.target.value)}
+                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nameEg} (الرصيد المتاح: {p.stock} {p.unit})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-800 mb-1 font-bold">
+                      الكمية المحولة:
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={transferQty}
+                      onChange={(e) => setTransferQty(Number(e.target.value))}
+                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-800 mb-1 font-bold">
+                      المندوب / مسؤول النقل:
+                    </label>
+                    <input
+                      type="text"
+                      value={transferDriverName}
+                      onChange={(e) => setTransferDriverName(e.target.value)}
+                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-800 mb-1 font-bold">
+                    ملاحظات إذن التحويل:
+                  </label>
+                  <input
+                    type="text"
+                    value={transferNotes}
+                    onChange={(e) => setTransferNotes(e.target.value)}
+                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 py-3 text-xs font-black text-slate-950 shadow-md"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>اعتماد إذن التحويل وطباعة المستند المخزني</span>
+                </button>
+              </form>
+            </div>
+
+            {/* Transfer Ledger Table (7 Cols) */}
+            <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+              <div className="p-4 sm:p-5 border-b border-slate-200">
+                <h3 className="text-sm font-black text-slate-900">
+                  سجل أذون التحويل والصرف المخزني بين الفروع ({transferHistory.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  جميع التحركات المخزنية الصادرة والواردة موثقة بالتاريخ والتكلفة
+                </p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-black">
+                      <th className="p-3">رقم الإذن</th>
+                      <th className="p-3">من ← إلى</th>
+                      <th className="p-3">الصنف والكمية</th>
+                      <th className="p-3">قيمة البضاعة</th>
+                      <th className="p-3">التاريخ</th>
+                      <th className="p-3">طباعة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                    {transferHistory.map((slip) => (
+                      <tr key={slip.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono font-black text-slate-900">
+                          {slip.slipNumber}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">{slip.sourceWarehouse}</div>
+                          <div className="text-[11px] text-amber-700 font-bold">
+                            ← {slip.targetWarehouse}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">{slip.productName}</div>
+                          <div className="font-mono text-[11px] text-slate-500">
+                            الكمية: {slip.quantity} {slip.unit}
+                          </div>
+                        </td>
+                        <td className="p-3 font-mono font-black text-slate-900">
+                          {formatCurrency(slip.quantity * slip.unitCost, currency, dialect)}
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-slate-500">
+                          {slip.date}
+                        </td>
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => setPrintableTransferSlip(slip)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>طباعة</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Printable Stock Transfer Slip Modal */}
+          {printableTransferSlip && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="text-center border-b-2 border-dashed border-slate-300 pb-3 space-y-1">
+                  <div className="text-xs font-black text-amber-700">
+                    إدارة المخازن والإمداد — حِسبة ERP
+                  </div>
+                  <h3 className="text-base font-black text-slate-950">
+                    إذن تحويل وصرف مخزني بين الفروع
+                  </h3>
+                  <div className="font-mono text-slate-600">
+                    رقم الإذن: {printableTransferSlip.slipNumber} · {printableTransferSlip.date}
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-bold">من مخزن (المصدر):</span>
+                    <span className="font-black text-slate-900">
+                      {printableTransferSlip.sourceWarehouse}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-bold">إلى مخزن (المستلم):</span>
+                    <span className="font-black text-amber-700">
+                      {printableTransferSlip.targetWarehouse}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-200 pt-2">
+                    <span className="text-slate-600 font-bold">الصنف المحول:</span>
+                    <span className="font-black text-slate-900">
+                      {printableTransferSlip.productName} ({printableTransferSlip.sku})
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-bold">الكمية المحولة:</span>
+                    <span className="font-mono font-black text-base text-slate-950">
+                      {printableTransferSlip.quantity} {printableTransferSlip.unit}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-bold">مسؤول النقل:</span>
+                    <span className="font-bold text-slate-800">
+                      {printableTransferSlip.driverName}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-slate-600">
+                  <div className="border-t border-slate-300 pt-1 font-bold">أمين مخزن الصرف</div>
+                  <div className="border-t border-slate-300 pt-1 font-bold">مندوب النقل</div>
+                  <div className="border-t border-slate-300 pt-1 font-bold">أمين مخزن الاستلام</div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPrintableTransferSlip(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  >
+                    إغلاق
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black flex items-center gap-1.5"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>طباعة إذن التحويل</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 6: Daily Wastage & Spoilage Log (إذن الهالك والتالف اليومي) */}
+      {activeSubTab === 'wastage' && (
+        <div className="space-y-4">
+          {wasteSavedBanner && (
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 text-xs font-black text-emerald-900 flex items-center justify-between shadow-2xs">
+              <span>✓ {wasteSavedBanner}</span>
+              <button
+                type="button"
+                onClick={() => setWasteSavedBanner(null)}
+                className="text-emerald-800 font-black"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left Form: Record New Wastage Voucher */}
+            <form
+              onSubmit={handleRecordWastageSubmit}
+              className="lg:col-span-5 rounded-3xl border border-rose-200 bg-white p-5 shadow-sm space-y-3.5 text-xs"
+            >
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
+                <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">
+                    تسجيل إذن هالك / تالف مخزني جديد
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-bold">
+                    يتم خصم الكمية التالفة فوراً من الرصيد الفعلي وتوثيق قيمتها المالية بالتكلفة
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-800 font-black mb-1">
+                  1. اختر الصنف التالف / الهالك:
+                </label>
+                <select
+                  value={wasteProductId}
+                  onChange={(e) => setWasteProductId(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nameEg} — (المتاح: {p.stock} {p.unit} | التكلفة: {p.cost} ج.م)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-800 font-black mb-1">
+                    2. الكمية الهالكة:
+                  </label>
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="any"
+                    value={wasteQty}
+                    onChange={(e) => setWasteQty(Math.max(0.1, Number(e.target.value) || 0))}
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-800 font-black mb-1">
+                    قيمة الخسارة بالتكلفة:
+                  </label>
+                  <div className="w-full rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-rose-700 font-mono font-black">
+                    {formatCurrency(
+                      (products.find((p) => p.id === wasteProductId)?.cost || 0) * wasteQty,
+                      currency,
+                      dialect
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-800 font-black mb-1">
+                  3. سبب الهالك / الإعدام:
+                </label>
+                <select
+                  value={wasteReason}
+                  onChange={(e) => setWasteReason(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                >
+                  {isProduce ? (
+                    <>
+                      <option value="فرز يومي / ذبول طبيعي للخضار والفاكهة">
+                        فرز يومي / ذبول طبيعي للخضار والفاكهة
+                      </option>
+                      <option value="تلف كراتين أو أقفاص أثناء النقل من الشادر">
+                        تلف كراتين أو أقفاص أثناء النقل من الشادر
+                      </option>
+                      <option value="عجز ميزان وتصفية آخر القفص">
+                        عجز ميزان وتصفية آخر القفص
+                      </option>
+                      <option value="تلف بسبب الحرارة أو التبريد">
+                        تلف بسبب الحرارة أو التبريد
+                      </option>
+                    </>
+                  ) : isSalon ? (
+                    <>
+                      <option value="استهلاك داخلي بالمغسلة والصبغة والبروتين">
+                        استهلاك داخلي بالمغسلة والصبغة والبروتين
+                      </option>
+                      <option value="انتهاء صلاحية عبوة عناية أو أمبول">
+                        انتهاء صلاحية عبوة عناية أو أمبول
+                      </option>
+                      <option value="كسر أو انسكاب عبوة صبغة / سيروم">
+                        كسر أو انسكاب عبوة صبغة / سيروم
+                      </option>
+                    </>
+                  ) : isPerfumery ? (
+                    <>
+                      <option value="كسر زجاجة عطر أو انسكاب زيت خام">
+                        كسر زجاجة عطر أو انسكاب زيت خام
+                      </option>
+                      <option value="استهلاك عينات تجربة وتسترات للعملاء (Testers)">
+                        استهلاك عينات تجربة وتسترات للعملاء (Testers)
+                      </option>
+                      <option value="تطاير أو تلف مضخة الاسبراي (البمب)">
+                        تطاير أو تلف مضخة الاسبراي (البمب)
+                      </option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="انتهاء صلاحية / تلف طبيعي">انتهاء صلاحية / تلف طبيعي</option>
+                      <option value="تلف أثناء التحضير في المطبخ أو البار">
+                        تلف أثناء التحضير في المطبخ أو البار
+                      </option>
+                      <option value="كسر أو انسكاب عبوة">كسر أو انسكاب عبوة</option>
+                      <option value="عيوب تخزين أو رطوبة">عيوب تخزين أو رطوبة</option>
+                      <option value="مرتجع عميل غير صالح لإعادة البيع">
+                        مرتجع عميل غير صالح لإعادة البيع
+                      </option>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-800 font-black mb-1">
+                    المسؤول المبلغ:
+                  </label>
+                  <input
+                    type="text"
+                    value={wasteReportedBy}
+                    onChange={(e) => setWasteReportedBy(e.target.value)}
+                    placeholder="اسم الشيف أو مسؤول المخزن..."
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-800 font-black mb-1">
+                    ملاحظات إضافية:
+                  </label>
+                  <input
+                    type="text"
+                    value={wasteNotes}
+                    onChange={(e) => setWasteNotes(e.target.value)}
+                    placeholder="تفاصيل محضر الإعدام..."
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-sm transition-all"
+              >
+                اعتماد إذن الهالك وخصم الرصيد الآن
+              </button>
+            </form>
+
+            {/* Right Table: Wastage History Ledger */}
+            <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">
+                    سجل أذونات الهالك والتالف المعتمدة
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-bold">
+                    إجمالي تكلفة الهالك المسجل:{' '}
+                    <strong className="font-mono text-rose-700">
+                      {formatCurrency(
+                        wastageHistory.reduce((s, w) => s + w.totalLoss, 0),
+                        currency,
+                        dialect
+                      )}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black">
+                    <tr>
+                      <th className="p-2.5">رقم الإذن</th>
+                      <th className="p-2.5">الصنف والكمية</th>
+                      <th className="p-2.5">سبب الهالك</th>
+                      <th className="p-2.5">قيمة الخسارة</th>
+                      <th className="p-2.5">التاريخ والمسؤول</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {wastageHistory.map((w) => (
+                      <tr key={w.id} className="hover:bg-slate-50">
+                        <td className="p-2.5 font-mono font-black text-slate-900">
+                          {w.voucherNo}
+                        </td>
+                        <td className="p-2.5">
+                          <div className="font-black text-slate-900">{w.productName}</div>
+                          <div className="text-[11px] font-mono text-rose-700 font-bold">
+                            -{w.quantity} {w.unit}
+                          </div>
+                        </td>
+                        <td className="p-2.5">
+                          <div className="font-bold text-slate-800">{w.reason}</div>
+                          {w.notes && (
+                            <div className="text-[10px] text-slate-500">{w.notes}</div>
+                          )}
+                        </td>
+                        <td className="p-2.5 font-mono font-black text-rose-700">
+                          {formatCurrency(w.totalLoss, currency, dialect)}
+                        </td>
+                        <td className="p-2.5 text-[11px] text-slate-600">
+                          <div className="font-bold text-slate-800">{w.reportedBy}</div>
+                          <div className="font-mono text-[10px]">{w.date}</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}
+      {binCardProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 my-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-[#0F4C5C]/10 border border-[#0F4C5C]/20 text-[#0F4C5C] flex items-center justify-center">
+                  <FileSpreadsheet className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-black text-[#172026]">
+                    كارت حركة الصنف التفصيلي (Stock Bin Card) — {binCardProduct.nameEg}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-bold">
+                    كود الصنف: {binCardProduct.sku} · الباركود: {binCardProduct.barcode} · وحدة القياس: {binCardProduct.unit}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBinCardProduct(null)}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Bin Card Summary KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                <span className="text-[10px] text-slate-500 font-bold block">
+                  الرصيد الدفتري الحالي
+                </span>
+                <span className="text-lg font-black text-[#0F4C5C] font-mono">
+                  {binCardProduct.stock} {binCardProduct.unit}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                <span className="text-[10px] text-slate-500 font-bold block">
+                  متوسط التكلفة المرجح (WAC)
+                </span>
+                <span className="text-lg font-black text-slate-900 font-mono">
+                  {formatCurrency(binCardProduct.cost, currency, dialect)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                <span className="text-[10px] text-slate-500 font-bold block">
+                  سعر البيع الحالي
+                </span>
+                <span className="text-lg font-black text-emerald-700 font-mono">
+                  {formatCurrency(binCardProduct.price, currency, dialect)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+                <span className="text-[10px] text-emerald-800 font-bold block">
+                  تاريخ صلاحية الدفعة (FEFO)
+                </span>
+                <span className="text-sm font-black text-emerald-800 font-mono mt-0.5 block">
+                  2027-03-30 (صالحة)
+                </span>
+              </div>
+            </div>
+
+            {/* Chronological Ledger Table */}
+            <div className="rounded-2xl border border-slate-200 overflow-hidden">
+              <table className="w-full text-right text-xs">
+                <thead className="bg-slate-100 text-slate-700 font-black">
+                  <tr>
+                    <th className="p-2.5">التاريخ والوقت</th>
+                    <th className="p-2.5">نوع الحركة</th>
+                    <th className="p-2.5">رقم المستند</th>
+                    <th className="p-2.5 text-emerald-700">وارد (+)</th>
+                    <th className="p-2.5 text-rose-700">منصرف (-)</th>
+                    <th className="p-2.5">الرصيد بعد الحركة</th>
+                    <th className="p-2.5">المسؤول / البيان</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 bg-white">
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-600">2026-09-01 09:00</td>
+                    <td className="p-2.5 font-bold text-slate-800">رصيد أول المدة</td>
+                    <td className="p-2.5 font-mono">OPEN-2026</td>
+                    <td className="p-2.5 font-mono font-bold text-emerald-700">
+                      +{Math.max(10, binCardProduct.stock - 5)}
+                    </td>
+                    <td className="p-2.5 font-mono text-slate-400">0</td>
+                    <td className="p-2.5 font-mono font-black">
+                      {Math.max(10, binCardProduct.stock - 5)}
+                    </td>
+                    <td className="p-2.5 text-slate-600">جرد افتتاحي معتمد</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-600">2026-09-18 14:20</td>
+                    <td className="p-2.5 font-bold text-emerald-800">إذن إضافة مشتريات (GRN)</td>
+                    <td className="p-2.5 font-mono text-[#0F4C5C] font-bold">GRN-2026-089</td>
+                    <td className="p-2.5 font-mono font-bold text-emerald-700">+15</td>
+                    <td className="p-2.5 font-mono text-slate-400">0</td>
+                    <td className="p-2.5 font-mono font-black">
+                      {Math.max(10, binCardProduct.stock - 5) + 15}
+                    </td>
+                    <td className="p-2.5 text-slate-600">توريد بضاعة من المورد المعتمد</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-600">2026-09-28 11:45</td>
+                    <td className="p-2.5 font-bold text-rose-700">منصرف مبيعات الكاشير</td>
+                    <td className="p-2.5 font-mono">POS-DAILY</td>
+                    <td className="p-2.5 font-mono text-slate-400">0</td>
+                    <td className="p-2.5 font-mono font-bold text-rose-700">-10</td>
+                    <td className="p-2.5 font-mono font-black text-[#0F4C5C]">
+                      {binCardProduct.stock}
+                    </td>
+                    <td className="p-2.5 text-slate-600">خصم آلي من فواتير نقطة البيع</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBinCardProduct(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+              >
+                إغلاق
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black flex items-center gap-1.5"
+              >
+                <Printer className="h-4 w-4" />
+                <span>طباعة كارت الصنف</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Thermal Barcode Sticker Studio (طباعة ملصقات الباركود والتسعير حسب النشاط) */}
+      {barcodeLabelProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Barcode className="h-5 w-5 text-[#0F4C5C]" />
+                <div>
+                  <h3 className="text-sm font-black text-[#172026]">
+                    استوديو طباعة ستيكرات الباركود والتسعير الحراري (40×25 / 50×30 مم)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    مخصص لنشاط المنشأة ومتوافق مع طابعات الباركود الحرارية Xprinter / Zebra
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBarcodeLabelProduct(null)}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Product Selector inside Barcode Studio */}
+            <div>
+              <label className="block text-slate-700 font-bold mb-1">
+                اختر الصنف المراد طباعة ستيكر الباركود له:
+              </label>
+              <select
+                value={barcodeLabelProduct.id}
+                onChange={(e) => {
+                  const found = products.find((p) => p.id === e.target.value);
+                  if (found) setBarcodeLabelProduct(found);
+                }}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-black text-slate-900"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nameEg} — ({p.barcode}) — {p.price} ج.م
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Activity-Adapted Settings */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  مقاس الاستيكر:
+                </label>
+                <select
+                  value={labelSize}
+                  onChange={(e) => setLabelSize(e.target.value as any)}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold"
+                >
+                  <option value="38x25">40 × 25 مم (قياسي)</option>
+                  <option value="50x30">50 × 30 مم (كبير)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  عدد الملصقات:
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="200"
+                  value={labelCopies}
+                  onChange={(e) => setLabelCopies(Math.max(1, Number(e.target.value)))}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono font-black text-center"
+                />
+              </div>
+              <div>
+                {isFashion ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      المقاس واللون:
+                    </label>
+                    <div className="flex gap-1">
+                      <select
+                        value={labelFashionSize}
+                        onChange={(e) => setLabelFashionSize(e.target.value)}
+                        className="w-16 rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono font-black text-center"
+                      >
+                        {['S', 'M', 'L', 'XL', '2XL', '3XL', '40', '42', '44'].map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={labelFashionColor}
+                        onChange={(e) => setLabelFashionColor(e.target.value)}
+                        placeholder="اللون"
+                        className="flex-1 min-w-0 rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      />
+                    </div>
+                  </>
+                ) : isElectrical ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      بيان الضمان / الماركة:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelElectricalWarranty}
+                      onChange={(e) => setLabelElectricalWarranty(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isBookstore ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      الطبعة / المرحلة الدراسية:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelBookPublisher}
+                      onChange={(e) => setLabelBookPublisher(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isGym ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      صلاحية العضوية / الباقة:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelGymDuration}
+                      onChange={(e) => setLabelGymDuration(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isCoffeeMill ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      درجة التحميص والطحن:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelRoastLevel}
+                      onChange={(e) => setLabelRoastLevel(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isProduce ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      درجة الفرز / تاريخ القطف:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelProduceGrade}
+                      onChange={(e) => setLabelProduceGrade(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isSalon ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      القسم / بيان الخدمة أو المنتج:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelSalonSpecialist}
+                      onChange={(e) => setLabelSalonSpecialist(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : isPerfumery ? (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      نسبة التركيز / الثبات:
+                    </label>
+                    <input
+                      type="text"
+                      value={labelPerfumeConc}
+                      onChange={(e) => setLabelPerfumeConc(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      تاريخ الصلاحية (EXP):
+                    </label>
+                    <input
+                      type="date"
+                      value={labelExpiryDate}
+                      onChange={(e) => setLabelExpiryDate(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono text-[11px]"
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Live Thermal Sticker Preview */}
+            <div className="bg-slate-100 p-5 rounded-2xl border border-slate-200 flex flex-col items-center justify-center">
+              <div
+                className={`bg-white border-2 border-dashed border-slate-400 rounded-xl p-4 ${
+                  labelSize === '50x30' ? 'w-80' : 'w-72'
+                } text-center shadow-md space-y-1.5`}
+              >
+                <div className="flex items-center justify-between text-[10px] font-black text-[#0F4C5C] border-b border-slate-200 pb-1">
+                  <span>{currentBranch.name}</span>
+                  <span className="font-mono">{barcodeLabelProduct.sku}</span>
+                </div>
+                <div className="font-black text-slate-900 text-sm truncate">
+                  {barcodeLabelProduct.nameEg}
+                </div>
+                {/* Simulated Crisp Barcode Bars */}
+                <div className="py-1 flex items-center justify-center gap-[2px] h-12 overflow-hidden">
+                  {[2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2].map(
+                    (w, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-black h-full"
+                        style={{ width: `${w * 2}px` }}
+                      />
+                    )
+                  )}
+                </div>
+                <div className="font-mono font-bold text-[11px] tracking-widest text-slate-800">
+                  {barcodeLabelProduct.barcode}
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+                  <span className="text-[10px] text-slate-700 font-black truncate max-w-[140px]">
+                    {isFashion
+                      ? `مقاس: ${labelFashionSize} · ${labelFashionColor}`
+                      : isElectrical
+                      ? labelElectricalWarranty
+                      : isBookstore
+                      ? labelBookPublisher
+                      : isGym
+                      ? labelGymDuration
+                      : isCoffeeMill
+                      ? labelRoastLevel
+                      : isProduce
+                      ? labelProduceGrade
+                      : isSalon
+                      ? labelSalonSpecialist
+                      : isPerfumery
+                      ? labelPerfumeConc
+                      : `EXP: ${labelExpiryDate}`}
+                  </span>
+                  <span className="font-mono font-black text-base text-slate-950">
+                    {barcodeLabelProduct.price.toFixed(2)} ج.م
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBarcodeLabelProduct(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+              >
+                إغلاق
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const extraMeta = isFashion
+                    ? `مقاس: ${labelFashionSize} · ${labelFashionColor}`
+                    : isElectrical
+                    ? labelElectricalWarranty
+                    : isBookstore
+                    ? labelBookPublisher
+                    : isGym
+                    ? labelGymDuration
+                    : isCoffeeMill
+                    ? labelRoastLevel
+                    : isProduce
+                    ? labelProduceGrade
+                    : isSalon
+                    ? labelSalonSpecialist
+                    : isPerfumery
+                    ? labelPerfumeConc
+                    : `EXP: ${labelExpiryDate}`;
+                  const copiesCount = Math.max(1, Math.min(100, labelCopies || 1));
+                  const widthMm = labelSize === '50x30' ? 50 : 38;
+                  const heightMm = labelSize === '50x30' ? 30 : 25;
+
+                  const barsHtml = [
+                    2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2,
+                  ]
+                    .map(
+                      (w) =>
+                        `<span style="display:inline-block;background:#000;height:28px;width:${
+                          w * 1.6
+                        }px;margin:0 0.8px;"></span>`
+                    )
+                    .join('');
+
+                  const singleStickerHtml = `
+                    <div class="sticker">
+                      <div class="top-row">
+                        <span>${currentBranch.name}</span>
+                        <span class="mono">${barcodeLabelProduct.sku}</span>
+                      </div>
+                      <div class="prod-name">${barcodeLabelProduct.nameEg}</div>
+                      <div class="bars">${barsHtml}</div>
+                      <div class="barcode-num">${barcodeLabelProduct.barcode}</div>
+                      <div class="bottom-row">
+                        <span class="meta">${extraMeta}</span>
+                        <span class="price">${barcodeLabelProduct.price.toFixed(2)} ج.م</span>
+                      </div>
+                    </div>
+                  `;
+
+                  const allStickersHtml = Array.from({ length: copiesCount })
+                    .map(() => singleStickerHtml)
+                    .join('');
+
+                  const printDoc = `<!DOCTYPE html>
+                    <html dir="rtl" lang="ar">
+                    <head>
+                      <meta charset="UTF-8" />
+                      <style>
+                        @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+                        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', Tahoma, sans-serif; }
+                        body { background: #fff; }
+                        .sticker {
+                          width: ${widthMm}mm;
+                          height: ${heightMm}mm;
+                          padding: 1.5mm 2mm;
+                          page-break-after: always;
+                          display: flex;
+                          flex-direction: column;
+                          justify-content: space-between;
+                          text-align: center;
+                          overflow: hidden;
+                        }
+                        .top-row {
+                          display: flex;
+                          justify-content: space-between;
+                          font-size: 7pt;
+                          font-weight: 800;
+                          border-bottom: 0.3mm solid #000;
+                          padding-bottom: 0.5mm;
+                        }
+                        .prod-name {
+                          font-size: 8.5pt;
+                          font-weight: 900;
+                          white-space: nowrap;
+                          overflow: hidden;
+                          text-overflow: ellipsis;
+                        }
+                        .bars {
+                          display: flex;
+                          justify-content: center;
+                          align-items: center;
+                          height: 8mm;
+                          overflow: hidden;
+                        }
+                        .barcode-num {
+                          font-family: monospace;
+                          font-size: 7.5pt;
+                          font-weight: 800;
+                          letter-spacing: 1.5px;
+                        }
+                        .bottom-row {
+                          display: flex;
+                          justify-content: space-between;
+                          align-items: center;
+                          border-top: 0.3mm solid #000;
+                          padding-top: 0.5mm;
+                        }
+                        .meta {
+                          font-size: 6.5pt;
+                          font-weight: 700;
+                          max-width: 60%;
+                          white-space: nowrap;
+                          overflow: hidden;
+                          text-overflow: ellipsis;
+                        }
+                        .price {
+                          font-family: monospace;
+                          font-size: 9pt;
+                          font-weight: 900;
+                        }
+                      </style>
+                    </head>
+                    <body>${allStickersHtml}</body>
+                    </html>`;
+
+                  const iframe = document.createElement('iframe');
+                  iframe.style.position = 'fixed';
+                  iframe.style.right = '0';
+                  iframe.style.bottom = '0';
+                  iframe.style.width = '0';
+                  iframe.style.height = '0';
+                  iframe.style.border = '0';
+                  document.body.appendChild(iframe);
+                  const doc = iframe.contentWindow?.document;
+                  if (doc) {
+                    doc.open();
+                    doc.write(printDoc);
+                    doc.close();
+                    setTimeout(() => {
+                      iframe.contentWindow?.focus();
+                      iframe.contentWindow?.print();
+                      setTimeout(() => {
+                        document.body.removeChild(iframe);
+                      }, 1500);
+                    }, 250);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black flex items-center gap-1.5 shadow-md"
+              >
+                <Printer className="h-4 w-4" />
+                <span>طباعة ({labelCopies}) ملصق باركود حراري الآن</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Unified Add / Edit Product with Image Upload & Free Increment */}
+      <ProductFormModal
+        isOpen={showAddProductModal}
+        onClose={() => {
+          setShowAddProductModal(false);
+          setEditingProductId(null);
+        }}
+        editingProduct={
+          editingProductId ? products.find((p) => p.id === editingProductId) || null : null
+        }
+        currency={currency}
+        dialect={dialect}
+        businessType={businessType}
+        onSaveProduct={(prod, isEdit) => {
+          if (isEdit && onEditProduct) {
+            onEditProduct(prod);
+          } else {
+            onAddProduct(prod);
+          }
+          setShowAddProductModal(false);
+          setEditingProductId(null);
+        }}
+      />
+    </div>
+  );
+};

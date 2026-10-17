@@ -1,0 +1,694 @@
+import { BusinessActivityMode, Product } from '../types';
+
+/**
+ * Generates a UTF-8 BOM CSV string of all products so Microsoft Excel opens Arabic text cleanly.
+ */
+export function exportProductsToCsv(
+  products: Product[],
+  businessType: BusinessActivityMode = 'restaurant_cafe'
+): void {
+  const headers = [
+    'ID',
+    'الكود (SKU)',
+    'الاسم (Name)',
+    'القسم (Category)',
+    'السعر (Price)',
+    'التكلفة (Cost)',
+    'الرصيد (Stock)',
+    'الوحدة (Unit)',
+    'الباركود (Barcode)',
+    'حد النواقص (LowStock)',
+  ];
+
+  const escapeCsvCell = (val: string | number | boolean | undefined): string => {
+    const str = val === undefined || val === null ? '' : String(val);
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const rows = products.map((p) =>
+    [
+      p.id,
+      p.sku,
+      p.nameEg || p.nameAr,
+      p.category,
+      p.price,
+      p.cost,
+      p.stock,
+      p.unit,
+      p.barcode || '',
+      p.lowStockThreshold || 5,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `hesba-${businessType}-catalog-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Downloads an activity-specific Excel/CSV template with realistic sample rows for the active business type.
+ */
+export function downloadMenuCsvTemplate(
+  businessType: BusinessActivityMode = 'restaurant_cafe'
+): void {
+  const samplesByActivity: Record<string, Product[]> = {
+    electrical_hardware: [
+      {
+        id: 'elc_sample_1',
+        sku: 'ELC-101',
+        barcode: '622400101',
+        nameAr: 'لفة سلك السويدي 3 مم أصلي (100 متر)',
+        nameEg: 'لفة سلك السويدي 3 مم أصلي (100 متر)',
+        nameEn: 'El Sewedy Wire 3mm Roll',
+        category: 'specialty_beans',
+        price: 2650,
+        cost: 2350,
+        stock: 30,
+        unit: 'لفة 100م',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+      {
+        id: 'elc_sample_2',
+        sku: 'ELC-102',
+        barcode: '622400102',
+        nameAr: 'كشاف ليد فينوس غاطس 18 وات وورم ضمان 3 سنوات',
+        nameEg: 'كشاف ليد فينوس غاطس 18 وات وورم ضمان 3 سنوات',
+        nameEn: 'Venus LED Panel 18W',
+        category: 'espresso_drinks',
+        price: 185,
+        cost: 135,
+        stock: 80,
+        unit: 'قطعة',
+        lowStockThreshold: 10,
+        imageUrl: '',
+      },
+    ],
+    bookstore_stationary: [
+      {
+        id: 'bks_sample_1',
+        sku: 'BKS-101',
+        barcode: '978977101',
+        nameAr: 'كتاب المعاصر لغة إنجليزية — الصف الثالث الثانوي',
+        nameEg: 'كتاب المعاصر لغة إنجليزية — الصف الثالث الثانوي',
+        nameEn: 'El Moasser English G12',
+        category: 'specialty_beans',
+        price: 310,
+        cost: 245,
+        stock: 50,
+        unit: 'نسخة',
+        lowStockThreshold: 10,
+        imageUrl: '',
+      },
+      {
+        id: 'bks_sample_2',
+        sku: 'BKS-102',
+        barcode: '978977102',
+        nameAr: 'رزمة ورق تصوير A4 دبل إيه 80 جرام (500 ورقة)',
+        nameEg: 'رزمة ورق تصوير A4 دبل إيه 80 جرام (500 ورقة)',
+        nameEn: 'Double A Paper A4 Ream',
+        category: 'pastries',
+        price: 265,
+        cost: 215,
+        stock: 60,
+        unit: 'رزمة',
+        lowStockThreshold: 10,
+        imageUrl: '',
+      },
+    ],
+    gym_fitness: [
+      {
+        id: 'gym_sample_1',
+        sku: 'GYM-101',
+        barcode: '622900101',
+        nameAr: 'اشتراك جيم ربع سنوي (3 شهور شامل الكارديو والحديد)',
+        nameEg: 'اشتراك جيم ربع سنوي (3 شهور شامل الكارديو والحديد)',
+        nameEn: '3-Month Gym Membership',
+        category: 'specialty_beans',
+        price: 1800,
+        cost: 200,
+        stock: 500,
+        unit: 'عضوية 90 يوم',
+        lowStockThreshold: 10,
+        imageUrl: '',
+      },
+      {
+        id: 'gym_sample_2',
+        sku: 'GYM-102',
+        barcode: '622900102',
+        nameAr: 'سكوب واي بروتين أيزوليت جولد ستاندرد',
+        nameEg: 'سكوب واي بروتين أيزوليت جولد ستاندرد',
+        nameEn: 'Whey Protein Isolate Scoop',
+        category: 'cold_signature',
+        price: 95,
+        cost: 55,
+        stock: 120,
+        unit: 'سكوب',
+        lowStockThreshold: 15,
+        imageUrl: '',
+      },
+    ],
+    retail_fashion: [
+      {
+        id: 'fsh_sample_1',
+        sku: 'FSH-101',
+        barcode: '622500101',
+        nameAr: 'قميص كاجوال قطن سليم فيت (مقاس L / XL)',
+        nameEg: 'قميص كاجوال قطن سليم فيت (مقاس L / XL)',
+        nameEn: 'Slim Fit Cotton Shirt',
+        category: 'specialty_beans',
+        price: 750,
+        cost: 460,
+        stock: 35,
+        unit: 'قطعة',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+      {
+        id: 'fsh_sample_2',
+        sku: 'FSH-102',
+        barcode: '622500102',
+        nameAr: 'بنطلون جينز ليكرا تركي أزرق غامق',
+        nameEg: 'بنطلون جينز ليكرا تركي أزرق غامق',
+        nameEn: 'Turkish Denim Jeans',
+        category: 'espresso_drinks',
+        price: 890,
+        cost: 540,
+        stock: 40,
+        unit: 'قطعة',
+        lowStockThreshold: 6,
+        imageUrl: '',
+      },
+    ],
+    supermarket: [
+      {
+        id: 'spm_sample_1',
+        sku: 'SPM-101',
+        barcode: '622300101',
+        nameAr: 'أرز مصري الضحى فاخر (كيس 1 كجم)',
+        nameEg: 'أرز مصري الضحى فاخر (كيس 1 كجم)',
+        nameEn: 'El Doha Rice 1Kg',
+        category: 'specialty_beans',
+        price: 42,
+        cost: 34,
+        stock: 150,
+        unit: 'كيس 1 كجم',
+        lowStockThreshold: 20,
+        imageUrl: '',
+      },
+      {
+        id: 'spm_sample_2',
+        sku: 'SPM-102',
+        barcode: '622300102',
+        nameAr: 'زيت عباد الشمس كريستال (زجاجة 1.6 لتر)',
+        nameEg: 'زيت عباد الشمس كريستال (زجاجة 1.6 لتر)',
+        nameEn: 'Crystal Sunflower Oil 1.6L',
+        category: 'espresso_drinks',
+        price: 165,
+        cost: 142,
+        stock: 80,
+        unit: 'زجاجة',
+        lowStockThreshold: 12,
+        imageUrl: '',
+      },
+    ],
+    coffee_mill_only: [
+      {
+        id: 'mil_sample_1',
+        sku: 'MIL-101',
+        barcode: '622700101',
+        nameAr: 'بن كولومبي سوبريمو محوج مخصوص (كيلو)',
+        nameEg: 'بن كولومبي سوبريمو محوج مخصوص (كيلو)',
+        nameEn: 'Colombian Spiced Coffee 1Kg',
+        category: 'specialty_beans',
+        price: 720,
+        cost: 490,
+        stock: 45,
+        unit: 'كجم',
+        lowStockThreshold: 8,
+        imageUrl: '',
+      },
+      {
+        id: 'mil_sample_2',
+        sku: 'MIL-102',
+        barcode: '622700102',
+        nameAr: 'حبهان أخضر جامبو فاخر درجة أولى (ربع كيلو)',
+        nameEg: 'حبهان أخضر جامبو فاخر درجة أولى (ربع كيلو)',
+        nameEn: 'Green Cardamom 250g',
+        category: 'pastries',
+        price: 450,
+        cost: 340,
+        stock: 25,
+        unit: '250 جم',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+    ],
+    produce_market: [
+      {
+        id: 'veg_sample_1',
+        sku: 'VEG-101',
+        barcode: '622910101',
+        nameAr: 'طماطم بلدي فرز أول طازجة (كيلو بالوزن)',
+        nameEg: 'طماطم بلدي فرز أول طازجة (كيلو بالوزن)',
+        nameEn: 'Fresh Tomatoes 1Kg',
+        category: 'specialty_beans',
+        price: 20,
+        cost: 13,
+        stock: 150,
+        unit: 'كجم',
+        lowStockThreshold: 20,
+        imageUrl: '',
+      },
+      {
+        id: 'veg_sample_2',
+        sku: 'VEG-102',
+        barcode: '622910102',
+        nameAr: 'مانجو عويس إسماعلاوي سكري (كيلو بالوزن)',
+        nameEg: 'مانجو عويس إسماعلاوي سكري (كيلو بالوزن)',
+        nameEn: 'Owais Mango 1Kg',
+        category: 'espresso_drinks',
+        price: 85,
+        cost: 60,
+        stock: 80,
+        unit: 'كجم',
+        lowStockThreshold: 15,
+        imageUrl: '',
+      },
+    ],
+    beauty_salon: [
+      {
+        id: 'sln_sample_1',
+        sku: 'SLN-MEN-101',
+        barcode: '622920101',
+        nameAr: 'قص وتدريج شعر رجالي + تحديد ذقن واستشوار',
+        nameEg: 'قص وتدريج شعر رجالي + تحديد ذقن واستشوار',
+        nameEn: 'Men Haircut & Beard Trim',
+        category: 'specialty_beans',
+        price: 160,
+        cost: 25,
+        stock: 999,
+        unit: 'حلاقة رجالي 💈',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+      {
+        id: 'sln_sample_2',
+        sku: 'SLN-WOM-102',
+        barcode: '622920102',
+        nameAr: 'غسيل وسشوار وويفي شعر حريمي + سيروم أرجان',
+        nameEg: 'غسيل وسشوار وويفي شعر حريمي + سيروم أرجان',
+        nameEn: 'Women Hair Blow-Dry & Styling',
+        category: 'specialty_beans',
+        price: 250,
+        cost: 45,
+        stock: 999,
+        unit: 'كوافير حريمي 💇‍♀️',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+    ],
+    perfumery: [
+      {
+        id: 'prf_sample_1',
+        sku: 'PRF-101',
+        barcode: '622930101',
+        nameAr: 'عطر سوفاج ديور تركيب خاص (زجاجة 50 مل - تركيز 35%)',
+        nameEg: 'عطر سوفاج ديور تركيب خاص (زجاجة 50 مل - تركيز 35%)',
+        nameEn: 'Sauvage Custom Perfume 50ml',
+        category: 'specialty_beans',
+        price: 350,
+        cost: 120,
+        stock: 60,
+        unit: 'زجاجة 50 مل',
+        lowStockThreshold: 10,
+        imageUrl: '',
+      },
+    ],
+    patisserie_sweets: [
+      {
+        id: 'swt_sample_1',
+        sku: 'SWT-101',
+        barcode: '622940101',
+        nameAr: 'بسبوسة بالسمن البلدي والبندق المحمص (كيلو صافي)',
+        nameEg: 'بسبوسة بالسمن البلدي والبندق المحمص (كيلو صافي)',
+        nameEn: 'Ghee & Hazelnut Basbousa 1Kg',
+        category: 'specialty_beans',
+        price: 340,
+        cost: 185,
+        stock: 30,
+        unit: 'كجم',
+        lowStockThreshold: 5,
+        imageUrl: '',
+      },
+      {
+        id: 'swt_sample_2',
+        sku: 'SWT-102',
+        barcode: '622940102',
+        nameAr: 'تورتة نوتيلا وفيريرو روشيه (مقاس 24 - 10 أفراد)',
+        nameEg: 'تورتة نوتيلا وفيريرو روشيه (مقاس 24 - 10 أفراد)',
+        nameEn: 'Nutella & Ferrero Rocher Cake 24cm',
+        category: 'cold_signature',
+        price: 520,
+        cost: 280,
+        stock: 12,
+        unit: 'تورتة',
+        lowStockThreshold: 3,
+        imageUrl: '',
+      },
+    ],
+  };
+
+  const defaultSamples: Product[] = [
+    {
+      id: 'p_sample_1',
+      sku: 'ITEM-001',
+      barcode: '6221001',
+      nameAr: 'وجبة ميكس جريل مشويات ملكي',
+      nameEg: 'وجبة ميكس جريل مشويات ملكي',
+      nameEn: 'Royal Mix Grill Meal',
+      category: 'specialty_beans',
+      price: 360,
+      cost: 195,
+      stock: 100,
+      unit: 'وجبة',
+      lowStockThreshold: 15,
+      imageUrl: '',
+    },
+    {
+      id: 'p_sample_2',
+      sku: 'ITEM-002',
+      barcode: '6221002',
+      nameAr: 'سبانش لاتيه بارد دبل شوت',
+      nameEg: 'سبانش لاتيه بارد دبل شوت',
+      nameEn: 'Iced Spanish Latte',
+      category: 'cold_signature',
+      price: 95,
+      cost: 32,
+      stock: 200,
+      unit: 'كوب',
+      lowStockThreshold: 20,
+      imageUrl: '',
+    },
+  ];
+
+  const selectedSamples = samplesByActivity[businessType] || defaultSamples;
+  exportProductsToCsv(selectedSamples, businessType);
+}
+
+/**
+ * Parses an uploaded CSV file into Product objects for bulk menu import/update.
+ */
+export function parseProductsFromCsv(
+  csvText: string,
+  existingProducts: Product[]
+): {
+  importedProducts: Product[];
+  addedCount: number;
+  updatedCount: number;
+} {
+  const cleanText = csvText.replace(/^\uFEFF/, '').trim();
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return { importedProducts: existingProducts, addedCount: 0, updatedCount: 0 };
+  }
+
+  const parseCsvLine = (line: string): string[] => {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
+  const mapById = new Map<string, Product>();
+  existingProducts.forEach((p) => mapById.set(p.id, p));
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  const validCategories: Product['category'][] = [
+    'specialty_beans',
+    'espresso_drinks',
+    'cold_signature',
+    'pastries',
+    'gear',
+  ];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    if (cols.length < 5) continue;
+    const [
+      rawId,
+      rawSku,
+      rawName,
+      rawCategory,
+      rawPrice,
+      rawCost,
+      rawStock,
+      rawUnit,
+      rawBarcode,
+      rawLowStock,
+    ] = cols;
+    const name = (rawName || '').trim();
+    if (!name) continue;
+
+    const id = (rawId || '').trim() || `prod-csv-${Date.now()}-${i}`;
+    const sku = (rawSku || '').trim() || `SKU-${100 + i}`;
+    const catClean = (rawCategory || '').trim() as Product['category'];
+    const category: Product['category'] = validCategories.includes(catClean)
+      ? catClean
+      : 'espresso_drinks';
+    const price = Math.max(0, Number(rawPrice) || 0);
+    const cost = Math.max(0, Number(rawCost) || Math.round(price * 0.4));
+    const stock = Math.max(0, Number(rawStock) || 50);
+    const unit = (rawUnit || 'قطعة').trim();
+    const barcode = (rawBarcode || '').trim() || `622000${100 + i}`;
+    const lowStockThreshold = Math.max(1, Number(rawLowStock) || 10);
+
+    const existing = mapById.get(id);
+    if (existing) {
+      mapById.set(id, {
+        ...existing,
+        sku,
+        nameAr: name,
+        nameEg: name,
+        category,
+        price,
+        cost,
+        stock,
+        unit,
+        barcode,
+        lowStockThreshold,
+      });
+      updatedCount++;
+    } else {
+      mapById.set(id, {
+        id,
+        sku,
+        barcode,
+        nameAr: name,
+        nameEg: name,
+        nameEn: name,
+        category,
+        price,
+        cost,
+        stock,
+        unit,
+        lowStockThreshold,
+        imageUrl:
+          category === 'specialty_beans'
+            ? 'https://images.unsplash.com/photo-1559525839-b184a4d698c7?w=600&auto=format&fit=crop&q=80'
+            : 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
+      });
+      addedCount++;
+    }
+  }
+
+  return {
+    importedProducts: Array.from(mapById.values()),
+    addedCount,
+    updatedCount,
+  };
+}
+
+/**
+ * Exports all localStorage ERP keys and active state into a single timestamped JSON backup file.
+ */
+export function downloadFullSystemBackup(extraMeta?: Record<string, unknown>): void {
+  const storageObj: Record<string, unknown> = {};
+  const rawStorageObj: Record<string, string> = {};
+
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (
+      key &&
+      (key.startsWith('hesba_') ||
+        key.startsWith('hisba_') ||
+        key.startsWith('royal_') ||
+        key.startsWith('bunni_') ||
+        key.startsWith('roastery_'))
+    ) {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        rawStorageObj[key] = raw;
+      }
+      try {
+        storageObj[key] = raw ? JSON.parse(raw) : raw;
+      } catch {
+        storageObj[key] = raw;
+      }
+    }
+  }
+
+  const backupData: Record<string, unknown> = {
+    __backupVersion: '3.0',
+    __exportedAt: new Date().toISOString(),
+    ...extraMeta,
+    storage: storageObj,
+    rawStorage: rawStorageObj,
+  };
+
+  const actTag =
+    extraMeta && typeof extraMeta.businessType === 'string'
+      ? `-${extraMeta.businessType}`
+      : '';
+  const blob = new Blob([JSON.stringify(backupData, null, 2)], {
+    type: 'application/json;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `hesba-erp-full-backup${actTag}-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Restores a full JSON backup into localStorage and returns true if valid.
+ */
+export function restoreFullSystemBackupFromJson(jsonText: string): {
+  ok: boolean;
+  keysRestored: number;
+  message: string;
+} {
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object' || (!parsed.storage && !parsed.rawStorage)) {
+      return {
+        ok: false,
+        keysRestored: 0,
+        message: 'ملف النسخة الاحتياطية غير صالح أو لا يحتوي على بيانات النظام.',
+      };
+    }
+
+    const isAllowedKey = (key: string) =>
+      key.startsWith('hesba_') ||
+      key.startsWith('hisba_') ||
+      key.startsWith('royal_') ||
+      key.startsWith('bunni_') ||
+      key.startsWith('roastery_');
+
+    let keysRestored = 0;
+
+    // 1. If rawStorage is available (v3.0+), restore exact localStorage strings verbatim
+    if (parsed.rawStorage && typeof parsed.rawStorage === 'object') {
+      const rawMap = parsed.rawStorage as Record<string, unknown>;
+      for (const [key, rawVal] of Object.entries(rawMap)) {
+        if (isAllowedKey(key) && typeof rawVal === 'string') {
+          localStorage.setItem(key, rawVal);
+          keysRestored++;
+        }
+      }
+    } else if (parsed.storage && typeof parsed.storage === 'object') {
+      // 2. Legacy v2.0 backup compatibility: ensure JSON-parsed strings like PINs are properly JSON-stringified
+      const RAW_PLAIN_STRING_KEYS = new Set([
+        'hisba_session_role_v1',
+        'hisba_dedicated_app_mode_v1',
+        'hisba_bt_printer_name',
+        'hisba_network_printer_ip',
+        'hisba_network_printer_port',
+        'hisba_printer_verified_ok',
+        'hisba_explicit_empty_catalog_v2',
+        'hisba_clean_initialized_v2',
+        'hisba_store_cloud_code_v1',
+      ]);
+
+      const storageObj = parsed.storage as Record<string, unknown>;
+      for (const [key, val] of Object.entries(storageObj)) {
+        if (!isAllowedKey(key) || val === undefined || val === null) continue;
+        if (
+          key === 'bunni_admin_pin_v1' ||
+          key === 'bunni_manager_pin_v1' ||
+          key === 'bunni_cashier_pin_v1'
+        ) {
+          localStorage.setItem(key, JSON.stringify(String(val)));
+        } else if (RAW_PLAIN_STRING_KEYS.has(key)) {
+          localStorage.setItem(key, String(val));
+        } else {
+          localStorage.setItem(key, JSON.stringify(val));
+        }
+        keysRestored++;
+      }
+    }
+
+    // Ensure Admin PIN, Manager PIN, and Cashier PIN are always valid JSON strings after restore
+    for (const pinKey of [
+      'bunni_admin_pin_v1',
+      'bunni_manager_pin_v1',
+      'bunni_cashier_pin_v1',
+    ]) {
+      const cur = localStorage.getItem(pinKey);
+      if (cur !== null) {
+        try {
+          const parsedPin = JSON.parse(cur);
+          localStorage.setItem(pinKey, JSON.stringify(String(parsedPin)));
+        } catch {
+          localStorage.setItem(pinKey, JSON.stringify(String(cur)));
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      keysRestored,
+      message: `تمت استعادة ${keysRestored} سجل وملف بيانات بنجاح! سيتم تحديث النظام الآن.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      keysRestored: 0,
+      message: err instanceof Error ? err.message : 'تعذر قراءة ملف النسخة الاحتياطية',
+    };
+  }
+}

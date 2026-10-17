@@ -1,0 +1,4306 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Dumbbell,
+  Wrench,
+  BookOpen,
+  BellRing,
+  MessageCircle,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Snowflake,
+  Play,
+  QrCode,
+  Plus,
+  Search,
+  UserCheck,
+  Clock,
+  Calendar,
+  Sparkles,
+  ShieldCheck,
+  Ruler,
+  Printer,
+  Copy,
+  Check,
+  X,
+  Fingerprint,
+  Unlock,
+  Lock,
+  Monitor,
+  Usb,
+  ShieldAlert,
+} from 'lucide-react';
+import {
+  BusinessActivityMode,
+  CustomPerfumeFormula,
+  GeneralSubActivityType,
+  GymMemberSubscription,
+  Product,
+  UserRole,
+} from '../types';
+import {
+  GateAccessLogEntry,
+  GateHardwareConfig,
+  appendGateAccessLog,
+  connectUsbRelayGate,
+  getGateAccessLogs,
+  getGateHardwareConfig,
+  isUsbRelayConnected,
+  saveGateHardwareConfig,
+  triggerTurnstileRelayPulse,
+} from '../utils/biometricAndGateController';
+
+const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
+const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
+const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
+const SUB_MODE_STORAGE_KEY = 'hisba_general_sub_mode_v1';
+
+export interface PerfumeRawOilDrum {
+  id: string;
+  oilName: string;
+  house: 'Givaudan سويسري' | 'Luzi سويسري' | 'Argeville فرنسي' | 'دهن شرقي أصلي';
+  family: 'رجالي' | 'حريمي' | 'يونيسكس (مشترك)' | 'شرقي وعود';
+  season: 'صيفي منعش' | 'شتوي دافئ' | 'جميع الفصول';
+  topNotes: string;
+  gramCostPrice: number;
+  gramSellPrice: number;
+  remainingGrams: number; // Out of 500g or 1000g aluminum drum
+  drumCapacityGrams: number;
+}
+
+export const INITIAL_PERFUME_OIL_DRUMS: PerfumeRawOilDrum[] = [
+  {
+    id: 'oil-1',
+    oilName: 'ديور سوفاج إكسترا (Sauvage Elixir)',
+    house: 'Givaudan سويسري',
+    family: 'رجالي',
+    season: 'جميع الفصول',
+    topNotes: 'برغموت، قرفة، عنبر، أخشاب',
+    gramCostPrice: 5.5,
+    gramSellPrice: 12,
+    remainingGrams: 420,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-2',
+    oilName: 'بكرات روج 540 (Baccarat Rouge 540)',
+    house: 'Luzi سويسري',
+    family: 'يونيسكس (مشترك)',
+    season: 'شتوي دافئ',
+    topNotes: 'زعفران، ياسمين، عنبر جريس، أرز',
+    gramCostPrice: 7.0,
+    gramSellPrice: 15,
+    remainingGrams: 310,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-3',
+    oilName: 'بلو دي شانيل (Bleu de Chanel)',
+    house: 'Argeville فرنسي',
+    family: 'رجالي',
+    season: 'صيفي منعش',
+    topNotes: 'جريب فروت، نعناع، بخور، صندل',
+    gramCostPrice: 5.0,
+    gramSellPrice: 11,
+    remainingGrams: 385,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-4',
+    oilName: 'كريد أفينتوس الملكي (Creed Aventus)',
+    house: 'Givaudan سويسري',
+    family: 'رجالي',
+    season: 'صيفي منعش',
+    topNotes: 'أناناس مدخن، برغموت، مسك، أخشاب البتولا',
+    gramCostPrice: 6.5,
+    gramSellPrice: 14,
+    remainingGrams: 260,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-5',
+    oilName: 'توم فورد عود وود (Tom Ford Oud Wood)',
+    house: 'Luzi سويسري',
+    family: 'شرقي وعود',
+    season: 'شتوي دافئ',
+    topNotes: 'عود كمبودي، حبهان، فانيليا، تونكا',
+    gramCostPrice: 7.5,
+    gramSellPrice: 16,
+    remainingGrams: 190,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-6',
+    oilName: 'سترونجر وذ يو إنتنسلي (Stronger With You)',
+    house: 'Argeville فرنسي',
+    family: 'رجالي',
+    season: 'شتوي دافئ',
+    topNotes: 'توفي، قرفة، فانيليا مدغشقر، كستناء',
+    gramCostPrice: 5.5,
+    gramSellPrice: 12,
+    remainingGrams: 440,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-7',
+    oilName: 'كوكو شانيل مدموازيل (Coco Mademoiselle)',
+    house: 'Argeville فرنسي',
+    family: 'حريمي',
+    season: 'جميع الفصول',
+    topNotes: 'برتقال، ورد جوري، باتشولي، فانيليا',
+    gramCostPrice: 5.5,
+    gramSellPrice: 12,
+    remainingGrams: 350,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-8',
+    oilName: 'ليبر إيف سان لوران (YSL Libre Intense)',
+    house: 'Luzi سويسري',
+    family: 'حريمي',
+    season: 'شتوي دافئ',
+    topNotes: 'لافندر فرنسي، زهر البرتقال، فانيليا',
+    gramCostPrice: 6.0,
+    gramSellPrice: 13,
+    remainingGrams: 295,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-9',
+    oilName: 'خمرة لطافة الملكي (Khamrah Royal)',
+    house: 'Luzi سويسري',
+    family: 'شرقي وعود',
+    season: 'شتوي دافئ',
+    topNotes: 'تمر، قرفة، برالين، فانيليا، مر',
+    gramCostPrice: 5.0,
+    gramSellPrice: 11,
+    remainingGrams: 460,
+    drumCapacityGrams: 500,
+  },
+  {
+    id: 'oil-10',
+    oilName: 'دهن عود كمبودي ومسك الطهارة الأبيض',
+    house: 'دهن شرقي أصلي',
+    family: 'شرقي وعود',
+    season: 'جميع الفصول',
+    topNotes: 'عود كمبودي معتق، مسك أبيض صافي، عنبر',
+    gramCostPrice: 9.0,
+    gramSellPrice: 20,
+    remainingGrams: 145,
+    drumCapacityGrams: 250,
+  },
+];
+
+const getRelativeDateIso = (offsetDays: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+};
+
+export const INITIAL_GYM_MEMBERS: GymMemberSubscription[] = [
+  {
+    id: 'gm-1',
+    memberCode: 'GYM-101',
+    name: 'كابتن أحمد طارق المنشاوي',
+    phone: '01012345678',
+    planName: 'اشتراك جيم شهري شامل (حديد + كارديو)',
+    firstJoinDate: getRelativeDateIso(-210), // مشترك منذ 7 شهور
+    startDate: getRelativeDateIso(-28),
+    endDate: getRelativeDateIso(2), // 2 days left (Yellow Expiring Soon!)
+    pricePaid: 600,
+    renewalsCountThisYear: 6,
+    monthlyAttendanceCount: 18,
+    totalAttendanceDays: 124,
+    reminderDaysBeforeExpiry: 3,
+    remainingPtSessions: 3,
+    remainingInbodyCount: 1,
+    isFrozen: false,
+  },
+  {
+    id: 'gm-2',
+    memberCode: 'GYM-102',
+    name: 'كابتن محمود وائل الششتاوي',
+    phone: '01123456789',
+    planName: 'اشتراك جيم شهري شامل (حديد + كارديو)',
+    firstJoinDate: getRelativeDateIso(-120), // مشترك منذ 4 شهور
+    startDate: getRelativeDateIso(-29),
+    endDate: getRelativeDateIso(1), // 1 day left (Yellow Expiring Soon!)
+    pricePaid: 600,
+    renewalsCountThisYear: 3,
+    monthlyAttendanceCount: 21,
+    totalAttendanceDays: 78,
+    reminderDaysBeforeExpiry: 3,
+    remainingPtSessions: 0,
+    remainingInbodyCount: 1,
+    isFrozen: false,
+  },
+  {
+    id: 'gm-3',
+    memberCode: 'GYM-103',
+    name: 'كابتن عمر خالد عبد العزيز',
+    phone: '01234567890',
+    planName: 'اشتراك جيم شهري شامل (حديد + كارديو)',
+    firstJoinDate: getRelativeDateIso(-300), // مشترك منذ 10 شهور
+    startDate: getRelativeDateIso(-33),
+    endDate: getRelativeDateIso(-3), // Expired 3 days ago (Red!)
+    pricePaid: 600,
+    renewalsCountThisYear: 9,
+    monthlyAttendanceCount: 14,
+    totalAttendanceDays: 165,
+    reminderDaysBeforeExpiry: 3,
+    remainingPtSessions: 0,
+    remainingInbodyCount: 0,
+    isFrozen: false,
+  },
+  {
+    id: 'gm-4',
+    memberCode: 'GYM-104',
+    name: 'كابتن كريم سامح الجندي',
+    phone: '01098765432',
+    planName: 'اشتراك ربع سنوي VIP (3 شهور + InBody)',
+    firstJoinDate: getRelativeDateIso(-365), // مشترك منذ سنة كاملة
+    startDate: getRelativeDateIso(-20),
+    endDate: getRelativeDateIso(70), // 70 days left (Green Active!)
+    pricePaid: 1500,
+    renewalsCountThisYear: 4,
+    monthlyAttendanceCount: 16,
+    totalAttendanceDays: 210,
+    reminderDaysBeforeExpiry: 5,
+    remainingPtSessions: 8,
+    remainingInbodyCount: 2,
+    isFrozen: false,
+  },
+];
+
+export function calculateMemberDaysRemaining(endDateIso: string): number {
+  const end = new Date(endDateIso + 'T23:59:59');
+  const now = new Date();
+  return Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+// Web Audio synthesized gate tones (Green Beep, Yellow Alert, Red Buzzer)
+function playGateTone(type: 'green' | 'yellow' | 'red') {
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (type === 'green') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.32);
+    } else if (type === 'yellow') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587, ctx.currentTime);
+      osc.frequency.setValueAtTime(440, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.22, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.42);
+    } else {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.frequency.setValueAtTime(165, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.24, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.48);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.48);
+    }
+  } catch (_e) {}
+}
+
+interface GeneralCommercialHubProps {
+  storeName: string;
+  businessType?: BusinessActivityMode;
+  userRole?: UserRole;
+  canViewCustomerDatabase?: boolean;
+  onAddQuickItemToCart: (item: {
+    nameAr: string;
+    price: number;
+    unit: string;
+    notes?: string;
+    customerName?: string;
+    customerPhone?: string;
+  }) => void;
+  products: Product[];
+}
+
+export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
+  storeName,
+  businessType = 'gym_fitness',
+  userRole = 'cashier',
+  canViewCustomerDatabase = false,
+  onAddQuickItemToCart,
+}) => {
+  const isCashier = userRole === 'cashier';
+  const isAdmin = !isCashier;
+  const subMode: GeneralSubActivityType =
+    businessType === 'electrical_hardware'
+      ? 'hardware_electrical'
+      : businessType === 'bookstore_stationary'
+      ? 'bookstore_stationary'
+      : businessType === 'perfumery'
+      ? 'perfumery'
+      : businessType === 'produce_market'
+      ? 'produce_market'
+      : businessType === 'beauty_salon'
+      ? 'beauty_salon'
+      : 'gym_fitness';
+
+  const [members, setMembers] = useState<GymMemberSubscription[]>(() => {
+    try {
+      const raw = localStorage.getItem(GYM_MEMBERS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_e) {}
+    return INITIAL_GYM_MEMBERS;
+  });
+
+  const saveMembers = (next: GymMemberSubscription[]) => {
+    setMembers(next);
+    try {
+      localStorage.setItem(GYM_MEMBERS_STORAGE_KEY, JSON.stringify(next));
+    } catch (_e) {}
+  };
+
+  // Gym Modal & Gate States
+  const [isRadarModalOpen, setIsRadarModalOpen] = useState(false);
+  const [isNewMemberModalOpen, setIsNewMemberModalOpen] = useState(false);
+  const [isSelfKioskOpen, setIsSelfKioskOpen] = useState(false);
+  const [isGateAuditModalOpen, setIsGateAuditModalOpen] = useState(false);
+  const [kioskInputCode, setKioskInputCode] = useState('');
+  const [gateConfig, setGateConfig] = useState<GateHardwareConfig>(() =>
+    getGateHardwareConfig()
+  );
+  const [gateLogs, setGateLogs] = useState<GateAccessLogEntry[]>(() =>
+    getGateAccessLogs()
+  );
+  const [usbRelayConnectedState, setUsbRelayConnectedState] = useState<boolean>(() =>
+    isUsbRelayConnected()
+  );
+  const [gateRelayActivePulse, setGateRelayActivePulse] = useState<boolean>(false);
+  const [relayStatusMsg, setRelayStatusMsg] = useState<string>('');
+  const [manualOpenReason, setManualOpenReason] = useState<string>('دخول زائر / طوارئ');
+  const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('hisba_gym_alert_days_v1');
+      if (saved) return parseInt(saved, 10) || 3;
+    } catch (_e) {}
+    return 3;
+  });
+  const [selectedPassMember, setSelectedPassMember] =
+    useState<GymMemberSubscription | null>(null);
+  const [checkInSearch, setCheckInSearch] = useState('');
+  const [gateAlertBanner, setGateAlertBanner] = useState<{
+    status: 'green' | 'yellow' | 'red';
+    member: GymMemberSubscription;
+    daysLeft: number;
+    message: string;
+  } | null>(null);
+  const [copiedPassId, setCopiedPassId] = useState(false);
+
+  // New Member Form
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberPhone, setNewMemberPhone] = useState('');
+  const [newMemberCardOrBioId, setNewMemberCardOrBioId] = useState('');
+  const [newMemberPlanDays, setNewMemberPlanDays] = useState<number>(30);
+  const [newMemberPrice, setNewMemberPrice] = useState<string>('600');
+  const [newMemberPt, setNewMemberPt] = useState<string>('0');
+  const [newMemberInbody, setNewMemberInbody] = useState<string>('1');
+  const [newMemberReminderDays, setNewMemberReminderDays] = useState<number>(3);
+  const [cardBindInput, setCardBindInput] = useState<string>('');
+  const [cardBindSavedMsg, setCardBindSavedMsg] = useState<string>('');
+
+  // Hardware & Electrical Quick Meter/Warranty States
+  const [wireName, setWireName] = useState('سلك السويدي نحاس أصلي 2 ملم');
+  const [metersCount, setMetersCount] = useState<string>('15');
+  const [meterPrice, setMeterPrice] = useState<string>('18');
+  const [warrantyMonths, setWarrantyMonths] = useState<string>('12');
+  const [tradeDiscountPct, setTradeDiscountPct] = useState<number>(0);
+
+  // Bookstore & Copy Center Quick Calculator States
+  const [serviceType, setServiceType] = useState('تصوير ورق ليزر A4');
+  const [pagesCount, setPagesCount] = useState<string>('50');
+  const [pageRate, setPageRate] = useState<string>('1.0');
+  const [bindingExtra, setBindingExtra] = useState<number>(15);
+
+  // Produce Market (الخضار والفاكهة والطازج) Quick Scale & Daily Board States
+  const [produceSelectedItem, setProduceSelectedItem] = useState('طماطم بلدي صلصة وسلطة درجة أولى');
+  const [produceKiloPrice, setProduceKiloPrice] = useState<string>('20');
+  const [produceWeightGrams, setProduceWeightGrams] = useState<number>(1000);
+  const [produceTargetAmount, setProduceTargetAmount] = useState<string>('');
+  const [produceCuttingOption, setProduceCuttingOption] = useState<string>('بدون تجهيز (وزن صافي)');
+  const [produceSpoilageList, setProduceSpoilageList] = useState<
+    Array<{ id: string; item: string; weightKg: number; reason: string; time: string }>
+  >([
+    { id: 'sp-1', item: 'طماطم بلدي فرز تاني', weightKg: 3.5, reason: 'فرز وتالف نهاية اليوم', time: '09:30 ص' },
+    { id: 'sp-2', item: 'موز بلدي مستوي', weightKg: 2.0, reason: 'تحويل لعصير / خصم هالك', time: '11:15 ص' },
+  ]);
+  const [newSpoilageItem, setNewSpoilageItem] = useState('طماطم بلدي');
+  const [newSpoilageKg, setNewSpoilageKg] = useState('2');
+  const [newSpoilageReason, setNewSpoilageReason] = useState('فرز وتالف يومي');
+
+  // Beauty Salon & Barbershop (الكوافير الحريمي والرجالي والبيوتي سنتر) States
+  const [salonStylistName, setSalonStylistName] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
+  const [salonChairNumber, setSalonChairNumber] = useState('كرسي 1 - رجالي');
+  const [salonServiceName, setSalonServiceName] = useState('قص وتدريج شعر وذقن VIP + غسيل واستشوار');
+  const [salonServicePrice, setSalonServicePrice] = useState<string>('180');
+  const [salonCommissionPct, setSalonCommissionPct] = useState<number>(30);
+  const [salonCustomerName, setSalonCustomerName] = useState('');
+  const [salonCustomerPhone, setSalonCustomerPhone] = useState('');
+  const [salonAppointments, setSalonAppointments] = useState<
+    Array<{
+      id: string;
+      customerName: string;
+      customerPhone: string;
+      serviceName: string;
+      stylistName: string;
+      timeSlot: string;
+      totalPrice: number;
+      depositPaid: number;
+      status: 'waiting' | 'in_chair' | 'completed';
+    }>
+  >([
+    {
+      id: 'apt-1',
+      customerName: 'عريس: أ. مهند طارق الشاذلي',
+      customerPhone: '01012345678',
+      serviceName: 'باقة عريس ملكي شاملة (قص + تنظيف بشرة + ماسك + حمام مغربي)',
+      stylistName: 'كابتن إسلام (حلاقة وتدريج VIP)',
+      timeSlot: '06:00 م',
+      totalPrice: 1200,
+      depositPaid: 500,
+      status: 'in_chair',
+    },
+    {
+      id: 'apt-2',
+      customerName: 'مدام ياسمين عبد الرحمن',
+      customerPhone: '01123456789',
+      serviceName: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)',
+      stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+      timeSlot: '07:30 م',
+      totalPrice: 1800,
+      depositPaid: 400,
+      status: 'waiting',
+    },
+    {
+      id: 'apt-3',
+      customerName: 'عروسة: آنسة مريم خالد',
+      customerPhone: '01234567890',
+      serviceName: 'باقة عروسة ملكية كاملة (ميك آب سينمائي + لفة طرحة + باديكير)',
+      stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+      timeSlot: '08:30 م',
+      totalPrice: 3500,
+      depositPaid: 1000,
+      status: 'waiting',
+    },
+  ]);
+  const [newAptCustomer, setNewAptCustomer] = useState('');
+  const [newAptPhone, setNewAptPhone] = useState('');
+  const [newAptService, setNewAptService] = useState('باقة عريس ملكي شاملة');
+  const [newAptStylist, setNewAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
+  const [newAptTime, setNewAptTime] = useState('09:00 م');
+  const [newAptTotal, setNewAptTotal] = useState('1200');
+  const [newAptDeposit, setNewAptDeposit] = useState('300');
+
+  // Perfumery & Custom Fragrance Mixing Lab States
+  const [oilDrums, setOilDrums] = useState<PerfumeRawOilDrum[]>(() => {
+    try {
+      const raw = localStorage.getItem(PERFUME_OIL_DRUMS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_e) {}
+    return INITIAL_PERFUME_OIL_DRUMS;
+  });
+
+  const saveOilDrums = (next: PerfumeRawOilDrum[]) => {
+    setOilDrums(next);
+    try {
+      localStorage.setItem(PERFUME_OIL_DRUMS_STORAGE_KEY, JSON.stringify(next));
+    } catch (_e) {}
+  };
+
+  const [scentFamilyFilter, setScentFamilyFilter] = useState<string>('all');
+  const [isMixTwoOils, setIsMixTwoOils] = useState<boolean>(false);
+  const [primaryOilName, setPrimaryOilName] = useState('ديور سوفاج إكسترا (Sauvage Elixir)');
+  const [secondaryOilName, setSecondaryOilName] = useState('بكرات روج 540 (Baccarat Rouge 540)');
+  const [primaryOilRatioPct, setPrimaryOilRatioPct] = useState<number>(60); // 60% Primary / 40% Secondary
+  const [bottleSizeMl, setBottleSizeMl] = useState<number>(50);
+  const [bottlePackagingTier, setBottlePackagingTier] = useState<
+    'refill_customer' | 'standard_spray' | 'crystal_gold' | 'vip_gift_box'
+  >('standard_spray');
+  const [concentrationPct, setConcentrationPct] = useState<number>(35);
+  const [oilGramPrice, setOilGramPrice] = useState<string>('12');
+  const [secondaryOilGramPrice, setSecondaryOilGramPrice] = useState<string>('15');
+  const [manualPrimaryGrams, setManualPrimaryGrams] = useState<number | null>(null);
+  const [manualSecondaryGrams, setManualSecondaryGrams] = useState<number | null>(null);
+  const [emptyBottlePrice, setEmptyBottlePrice] = useState<number>(30);
+  const [macerationHours, setMacerationHours] = useState<number>(48);
+  const [perfumeCustName, setPerfumeCustName] = useState('');
+  const [perfumeCustPhone, setPerfumeCustPhone] = useState('');
+  const [formulaSearch, setFormulaSearch] = useState('');
+  const [isOilDrumModalOpen, setIsOilDrumModalOpen] = useState(false);
+  const [isCustomerArchiveModalOpen, setIsCustomerArchiveModalOpen] = useState(false);
+  const [deductionToast, setDeductionToast] = useState<string | null>(null);
+  const [savedFormulas, setSavedFormulas] = useState<CustomPerfumeFormula[]>(() => {
+    try {
+      const raw = localStorage.getItem(PERFUME_FORMULAS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_e) {}
+    return [
+      {
+        id: 'prf-1',
+        formulaCode: 'PRF-101',
+        customerName: 'أ/ طارق المنشاوي',
+        customerPhone: '01002233445',
+        primaryOilName: 'ديور سوفاج إكسترا (Sauvage Elixir)',
+        secondaryOilName: 'بلو دي شانيل (Bleu de Chanel)',
+        bottleSizeMl: 50,
+        concentrationPct: 35,
+        oilGrams: 18,
+        fixativeDrops: 5,
+        pricePaid: 265,
+        createdAt: getRelativeDateIso(-12),
+      },
+      {
+        id: 'prf-2',
+        formulaCode: 'PRF-102',
+        customerName: 'أ/ نرمين سامي',
+        customerPhone: '01115566778',
+        primaryOilName: 'بكرات روج 540 (Baccarat Rouge)',
+        secondaryOilName: 'فانيليا مدغشقر ومسك أبيض',
+        bottleSizeMl: 50,
+        concentrationPct: 45,
+        oilGrams: 22,
+        fixativeDrops: 6,
+        pricePaid: 325,
+        createdAt: getRelativeDateIso(-5),
+      },
+    ];
+  });
+
+  const savePerfumeFormulas = (next: CustomPerfumeFormula[]) => {
+    setSavedFormulas(next);
+    try {
+      localStorage.setItem(PERFUME_FORMULAS_STORAGE_KEY, JSON.stringify(next));
+    } catch (_e) {}
+  };
+
+  // Print 50mm x 30mm Custom Perfume Bottle Sticker
+  const handlePrintPerfumeSticker = (formula: {
+    formulaCode: string;
+    primaryOilName: string;
+    secondaryOilName?: string;
+    bottleSizeMl: number;
+    concentrationPct: number;
+    oilGrams: number;
+    customerName?: string;
+  }) => {
+    const win = window.open('', '_blank', 'width=380,height=320');
+    if (!win) {
+      setDeductionToast(
+        `🏷️ تم تجهيز استيكر الزجاجة (${formula.formulaCode} · ${formula.bottleSizeMl}ml · ${formula.concentrationPct}%) للطباعة!`
+      );
+      setTimeout(() => setDeductionToast(null), 4000);
+      window.print();
+      return;
+    }
+    const blendLabel =
+      formula.secondaryOilName && !formula.secondaryOilName.includes('بدون')
+        ? `${formula.primaryOilName} × ${formula.secondaryOilName}`
+        : formula.primaryOilName;
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>استيكر زجاجة عطر - ${formula.formulaCode}</title>
+  <style>
+    @page { size: 50mm 30mm; margin: 1mm; }
+    * { box-sizing: border-box; font-family: 'Tajawal', Tahoma, sans-serif; }
+    body { margin: 0; padding: 4px; text-align: center; border: 2px double #9D174D; border-radius: 6px; }
+    .brand { font-size: 10px; font-weight: 900; color: #9D174D; }
+    .scent { font-size: 11px; font-weight: 900; margin: 2px 0; color: #000; }
+    .meta { font-size: 9px; font-weight: 800; color: #333; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <div class="brand">${storeName || 'دار العود والعطور الملكية'}</div>
+  <div class="scent">${blendLabel}</div>
+  <div class="meta">${formula.bottleSizeMl}ml · Extrait ${formula.concentrationPct}% (${formula.oilGrams}g Oil)</div>
+  <div class="meta">كود التركيبة: ${formula.formulaCode}${formula.customerName ? ` · ${formula.customerName}` : ''}</div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };</script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
+  // Compute Radar Lists (Expiring within alertDaysThreshold or member's custom reminderDaysBeforeExpiry & Expired)
+  const { expiringSoonMembers, expiredMembers } = useMemo(() => {
+    const soon: { member: GymMemberSubscription; days: number }[] = [];
+    const exp: { member: GymMemberSubscription; days: number }[] = [];
+
+    members.forEach((m) => {
+      if (m.isFrozen) return;
+      const days = calculateMemberDaysRemaining(m.endDate);
+      const memberThreshold = m.reminderDaysBeforeExpiry || alertDaysThreshold;
+      if (days >= 0 && days <= memberThreshold) {
+        soon.push({ member: m, days });
+      } else if (days < 0) {
+        exp.push({ member: m, days });
+      }
+    });
+
+    return { expiringSoonMembers: soon, expiredMembers: exp };
+  }, [members, alertDaysThreshold]);
+
+  // Smart Check-In Gate Action (Increments Monthly Attendance Counter, Triggers Turnstile Relay & Logs Security Audit!)
+  const handleCheckInMember = async (
+    member: GymMemberSubscription,
+    source: 'reception' | 'kiosk' = 'reception'
+  ) => {
+    if (member.isFrozen) {
+      playGateTone('yellow');
+      const nextLogs = appendGateAccessLog({
+        eventType: 'denied_expired',
+        memberName: member.name,
+        memberCode: member.memberCode,
+        biometricOrCardId: member.biometricDeviceId || member.memberCode,
+        daysRemaining: member.frozenDaysRemaining || 0,
+        triggeredByRole:
+          source === 'kiosk'
+            ? 'kiosk_self_service'
+            : isCashier
+            ? 'cashier'
+            : 'owner',
+        notes: 'رفض فتح البوابة — الاشتراك مجمّد حالياً (Freeze)',
+        relayOpened: false,
+      });
+      setGateLogs(nextLogs);
+      setGateAlertBanner({
+        status: 'yellow',
+        member,
+        daysLeft: member.frozenDaysRemaining || 0,
+        message: `❄️ اشتراك الكابتن «${member.name}» مجمّد حالياً (Freeze) — البوابة مغلقة لحين فك التجميد.`,
+      });
+      return;
+    }
+
+    const daysLeft = calculateMemberDaysRemaining(member.endDate);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const newMonthCount = (member.monthlyAttendanceCount ?? 12) + 1;
+    const newTotalCount = (member.totalAttendanceDays ?? 45) + 1;
+
+    const updated = members.map((m) =>
+      m.id === member.id
+        ? {
+            ...m,
+            lastCheckInIso: new Date().toLocaleTimeString('ar-EG', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            monthlyAttendanceCount: daysLeft >= 0 ? newMonthCount : m.monthlyAttendanceCount,
+            totalAttendanceDays: daysLeft >= 0 ? newTotalCount : m.totalAttendanceDays,
+            attendanceDates: [todayIso, ...(m.attendanceDates || []).slice(0, 29)],
+          }
+        : m
+    );
+    saveMembers(updated);
+
+    const memberThreshold = member.reminderDaysBeforeExpiry || alertDaysThreshold;
+
+    if (daysLeft >= 0) {
+      // Valid Subscription: Trigger Physical Turnstile / Door Relay Pulse!
+      if (gateConfig.autoOpenOnValidScan) {
+        setGateRelayActivePulse(true);
+        triggerTurnstileRelayPulse(gateConfig.pulseDurationSeconds).then(() => {
+          setTimeout(
+            () => setGateRelayActivePulse(false),
+            (gateConfig.pulseDurationSeconds || 3) * 1000
+          );
+        });
+      }
+
+      const nextLogs = appendGateAccessLog({
+        eventType: 'allowed_member',
+        memberName: member.name,
+        memberCode: member.memberCode,
+        biometricOrCardId: member.biometricDeviceId || member.memberCode,
+        daysRemaining: daysLeft,
+        triggeredByRole:
+          source === 'kiosk'
+            ? 'kiosk_self_service'
+            : isCashier
+            ? 'cashier'
+            : 'owner',
+        notes: `فتح البوابة تلقائياً (${gateConfig.pulseDurationSeconds} ثوانٍ) — حضور الشهر: ${newMonthCount} يوم`,
+        relayOpened: true,
+      });
+      setGateLogs(nextLogs);
+
+      if (daysLeft > memberThreshold) {
+        playGateTone('green');
+        setGateAlertBanner({
+          status: 'green',
+          member: {
+            ...member,
+            monthlyAttendanceCount: newMonthCount,
+            totalAttendanceDays: newTotalCount,
+          },
+          daysLeft,
+          message: `🟢 البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — أهلاً بك يا ${member.name} | حضور الشهر: (${newMonthCount} يوم) · متبقي (${daysLeft} يوم)`,
+        });
+      } else {
+        playGateTone('yellow');
+        setGateAlertBanner({
+          status: 'yellow',
+          member: {
+            ...member,
+            monthlyAttendanceCount: newMonthCount,
+            totalAttendanceDays: newTotalCount,
+          },
+          daysLeft,
+          message: `🟡 البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — تم تسجيل حضور «${member.name}» (${newMonthCount} يوم) · تنبيه: ينتهي خلال (${daysLeft} أيام)!`,
+        });
+      }
+    } else {
+      // Expired Subscription: Keep Turnstile Locked & Log Denied Attempt!
+      playGateTone('red');
+      setGateRelayActivePulse(false);
+      const nextLogs = appendGateAccessLog({
+        eventType: 'denied_expired',
+        memberName: member.name,
+        memberCode: member.memberCode,
+        biometricOrCardId: member.biometricDeviceId || member.memberCode,
+        daysRemaining: daysLeft,
+        triggeredByRole:
+          source === 'kiosk'
+            ? 'kiosk_self_service'
+            : isCashier
+            ? 'cashier'
+            : 'owner',
+        notes: `منع فتح البوابة — الاشتراك منتهي منذ ${Math.abs(daysLeft)} يوم`,
+        relayOpened: false,
+      });
+      setGateLogs(nextLogs);
+
+      setGateAlertBanner({
+        status: 'red',
+        member,
+        daysLeft,
+        message: `🔴 البوابة مغلقة — انتهى اشتراك «${member.name}» منذ (${Math.abs(
+          daysLeft
+        )} أيام) — يرجى التجديد الآن لفتح البوابة.`,
+      });
+    }
+  };
+
+  // Manual Turnstile Release (Logged in Security Audit so Owner knows when Cashier opens gate manually)
+  const handleManualGateOpen = async (reasonText?: string) => {
+    const cleanReason = (reasonText || manualOpenReason || 'فتح يدوي من الاستقبال').trim();
+    const res = await triggerTurnstileRelayPulse(gateConfig.pulseDurationSeconds);
+    if (!res.opened) {
+      setGateRelayActivePulse(false);
+      setDeductionToast(
+        res.error ||
+          '❌ لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً بفتح البوابة!'
+      );
+      setTimeout(() => setDeductionToast(null), 4500);
+      return;
+    }
+    setGateRelayActivePulse(true);
+    setTimeout(
+      () => setGateRelayActivePulse(false),
+      (gateConfig.pulseDurationSeconds || 3) * 1000
+    );
+
+    const nextLogs = appendGateAccessLog({
+      eventType: 'manual_override',
+      memberName: 'فتح بوابة يدوي (بدون كارت)',
+      memberCode: 'MANUAL-RELEASE',
+      triggeredByRole: isCashier ? 'cashier' : 'owner',
+      notes: cleanReason,
+      relayOpened: true,
+    });
+    setGateLogs(nextLogs);
+  };
+
+  // Send 1-Click WhatsApp Renewal Reminder & Mark as Sent
+  const handleSendWhatsappReminder = (
+    member: GymMemberSubscription,
+    daysLeft: number
+  ) => {
+    const cleanPhone = member.phone.replace(/\D/g, '');
+    const intlPhone = cleanPhone.startsWith('2') ? cleanPhone : `2${cleanPhone}`;
+
+    const statusLine =
+      daysLeft >= 0
+        ? `نود تذكيرك بأن اشتراكك الحالي (${member.planName}) ينتهي خلال *(${daysLeft} أيام)* بتاريخ *${member.endDate}*.`
+        : `نود إعلامك بأن اشتراكك (${member.planName}) قد انتهى بتاريخ *${member.endDate}*.`;
+
+    const msg = [
+      `أهلاً بك يا *${member.name}* في *${storeName || 'الجيم'}* 💪🔥`,
+      statusLine,
+      `🎁 جهزنا لك أولوية التجديد السريع مع الاحتفاظ بجميع مميزات باقتك (${member.remainingInbodyCount} InBody + ${member.remainingPtSessions} حصص PT).`,
+      `كرت العضوية الخاص بك: *${member.memberCode}*`,
+      `نسعد برؤيتك في التمرين اليوم!`,
+    ].join('\n');
+
+    const updated = members.map((m) =>
+      m.id === member.id
+        ? {
+            ...m,
+            lastWhatsappReminderSentIso: new Date().toLocaleTimeString('ar-EG', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          }
+        : m
+    );
+    saveMembers(updated);
+
+    window.open(
+      `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`,
+      '_blank'
+    );
+  };
+
+  // Toggle Freeze / Unfreeze Membership
+  const handleToggleFreezeMember = (member: GymMemberSubscription) => {
+    if (!member.isFrozen) {
+      const daysLeft = Math.max(1, calculateMemberDaysRemaining(member.endDate));
+      const next = members.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              isFrozen: true,
+              frozenAtDate: new Date().toISOString().slice(0, 10),
+              frozenDaysRemaining: daysLeft,
+            }
+          : m
+      );
+      saveMembers(next);
+    } else {
+      const restoreDays = member.frozenDaysRemaining || 14;
+      const newEndDate = getRelativeDateIso(restoreDays);
+      const next = members.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              isFrozen: false,
+              endDate: newEndDate,
+              frozenAtDate: undefined,
+              frozenDaysRemaining: undefined,
+            }
+          : m
+      );
+      saveMembers(next);
+    }
+  };
+
+  // Instant 1-Tap Deduction for PT Sessions, InBody Measurements & Guest Invitations
+  const handleDeductMemberQuota = (
+    member: GymMemberSubscription,
+    quotaType: 'pt' | 'inbody' | 'invitation'
+  ) => {
+    const nowTime = new Date().toLocaleTimeString('ar-EG', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    if (quotaType === 'pt') {
+      if ((member.remainingPtSessions || 0) <= 0) {
+        setDeductionToast(
+          `⚠️ رصيد حصص التدريب الشخصي (PT) للمشترك «${member.name}» (0) — يمكنك إضافة باكدج PT جديد للفاتورة الآن!`
+        );
+        setTimeout(() => setDeductionToast(null), 4000);
+        return;
+      }
+      const nextCount = Math.max(0, (member.remainingPtSessions || 0) - 1);
+      const next = members.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              remainingPtSessions: nextCount,
+              lastPtSessionIso: nowTime,
+            }
+          : m
+      );
+      saveMembers(next);
+      playGateTone('green');
+      setDeductionToast(
+        `💪 تم خصم (1 حصة PT) للمشترك «${member.name}» مع (${
+          member.assignedPtCaptain || 'كابتن الصالة'
+        }) — المتبقي الآن: (${nextCount} حصص PT)`
+      );
+      setTimeout(() => setDeductionToast(null), 4000);
+      return;
+    }
+
+    if (quotaType === 'inbody') {
+      if ((member.remainingInbodyCount || 0) <= 0) {
+        setDeductionToast(
+          `⚠️ رصيد قياسات InBody للمشترك «${member.name}» انتهى (0) — يمكنك قطع تذكرة InBody منفردة بضغطة واحدة!`
+        );
+        setTimeout(() => setDeductionToast(null), 4000);
+        return;
+      }
+      const nextCount = Math.max(0, (member.remainingInbodyCount || 0) - 1);
+      const next = members.map((m) =>
+        m.id === member.id ? { ...m, remainingInbodyCount: nextCount } : m
+      );
+      saveMembers(next);
+      playGateTone('green');
+      setDeductionToast(
+        `⚖️ تم خصم (1 قياس InBody) للمشترك «${member.name}» — المتبقي في باقته: (${nextCount} InBody)`
+      );
+      setTimeout(() => setDeductionToast(null), 4000);
+      return;
+    }
+
+    if (quotaType === 'invitation') {
+      const currentInv = member.invitationsRemaining ?? 2;
+      if (currentInv <= 0) {
+        setDeductionToast(
+          `⚠️ رصيد دعوات المرافقين (Guest Pass) للمشترك «${member.name}» انتهى — يمكن قطع تذكرة تمرينة يومية للمرافق!`
+        );
+        setTimeout(() => setDeductionToast(null), 4000);
+        return;
+      }
+      const nextCount = Math.max(0, currentInv - 1);
+      const next = members.map((m) =>
+        m.id === member.id ? { ...m, invitationsRemaining: nextCount } : m
+      );
+      saveMembers(next);
+      playGateTone('green');
+      setDeductionToast(
+        `🎟️ تم تسجيل دخول مرافق (Guest Pass) على عضوية «${member.name}» — المتبقي: (${nextCount} دعوة)`
+      );
+      setTimeout(() => setDeductionToast(null), 4000);
+    }
+  };
+
+  const handleAssignPtCaptain = (memberId: string, captainName: string) => {
+    const next = members.map((m) =>
+      m.id === memberId ? { ...m, assignedPtCaptain: captainName } : m
+    );
+    saveMembers(next);
+  };
+
+  // Renew Member & Push Invoice to POS Cart (Increments Annual Renewal Counter & Resets Monthly Attendance)
+  const handleRenewMemberNow = (
+    member: GymMemberSubscription,
+    daysToAdd: number = 30,
+    price: number = 600
+  ) => {
+    const currentDays = Math.max(0, calculateMemberDaysRemaining(member.endDate));
+    const newStart = getRelativeDateIso(0);
+    const newEnd = getRelativeDateIso(currentDays + daysToAdd);
+    const nextRenewalCount = (member.renewalsCountThisYear ?? 1) + 1;
+    const planTitle =
+      daysToAdd === 90
+        ? 'تجديد اشتراك 3 شهور (90 يوم)'
+        : daysToAdd === 365
+        ? 'تجديد اشتراك سنوي (365 يوم)'
+        : 'تجديد اشتراك شهري (30 يوم)';
+
+    const next = members.map((m) =>
+      m.id === member.id
+        ? {
+            ...m,
+            startDate: newStart,
+            endDate: newEnd,
+            isFrozen: false,
+            pricePaid: price,
+            renewalsCountThisYear: nextRenewalCount,
+            monthlyAttendanceCount: 0,
+          }
+        : m
+    );
+    saveMembers(next);
+
+    onAddQuickItemToCart({
+      nameAr: `${planTitle} — ${member.name} (${member.memberCode})`,
+      price,
+      unit: `تجديد رقم (${nextRenewalCount}) · ساري حتى ${newEnd}`,
+      notes: `كرت عضوية: ${member.memberCode} | تجديد رقم ${nextRenewalCount} في السنة | ساري حتى ${newEnd}`,
+      customerName: member.name,
+      customerPhone: member.phone,
+    });
+
+    setGateAlertBanner(null);
+    setIsRadarModalOpen(false);
+  };
+
+  const handleCreateNewMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMemberName.trim() || !newMemberPhone.trim()) return;
+
+    const code = `GYM-${Math.floor(100 + Math.random() * 899)}`;
+    const startIso = getRelativeDateIso(0);
+    const endIso = getRelativeDateIso(newMemberPlanDays);
+    const priceNum = parseFloat(newMemberPrice) || 600;
+    const planTitle =
+      newMemberPlanDays === 90
+        ? 'اشتراك جيم ربع سنوي (3 شهور)'
+        : newMemberPlanDays === 180
+        ? 'اشتراك جيم نصف سنوي (6 شهور)'
+        : newMemberPlanDays === 365
+        ? 'اشتراك جيم سنوي (365 يوم)'
+        : 'اشتراك جيم شهري شامل (30 يوم)';
+
+    const created: GymMemberSubscription = {
+      id: `gm-${Date.now()}`,
+      memberCode: code,
+      biometricDeviceId: newMemberCardOrBioId.trim() || undefined,
+      rfidCardCode: newMemberCardOrBioId.trim() || undefined,
+      name: newMemberName.trim(),
+      phone: newMemberPhone.trim(),
+      planName: planTitle,
+      firstJoinDate: startIso,
+      startDate: startIso,
+      endDate: endIso,
+      pricePaid: priceNum,
+      renewalsCountThisYear: 1,
+      monthlyAttendanceCount: 1,
+      totalAttendanceDays: 1,
+      reminderDaysBeforeExpiry: newMemberReminderDays,
+      remainingPtSessions: parseInt(newMemberPt, 10) || 0,
+      remainingInbodyCount: parseInt(newMemberInbody, 10) || 1,
+      isFrozen: false,
+    };
+
+    saveMembers([created, ...members]);
+
+    onAddQuickItemToCart({
+      nameAr: `${planTitle} — ${created.name} (${created.memberCode})`,
+      price: priceNum,
+      unit: `ينتهي ${endIso}`,
+      notes: `عضوية رقم ${created.memberCode}${
+        created.rfidCardCode ? ` | كارت بوابة: ${created.rfidCardCode}` : ''
+      } | انتهاء: ${endIso}`,
+      customerName: created.name,
+      customerPhone: created.phone,
+    });
+
+    setNewMemberName('');
+    setNewMemberPhone('');
+    setNewMemberCardOrBioId('');
+    setIsNewMemberModalOpen(false);
+    setCardBindInput(created.rfidCardCode || created.biometricDeviceId || '');
+    setSelectedPassMember(created);
+  };
+
+  const filteredCheckInMembers = useMemo(() => {
+    const q = checkInSearch.trim().toLowerCase();
+    if (!q) return canViewCustomerDatabase ? members.slice(0, 4) : [];
+    return members.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.phone.includes(q) ||
+        m.memberCode.toLowerCase().includes(q) ||
+        (m.rfidCardCode && m.rfidCardCode.toLowerCase().includes(q)) ||
+        (m.biometricDeviceId && m.biometricDeviceId.toLowerCase().includes(q))
+    );
+  }, [members, checkInSearch, canViewCustomerDatabase]);
+
+  return (
+    <div className="mb-3 space-y-2.5" dir="rtl">
+      {/* =====================================================================
+          MODE 1: GYM & FITNESS SMART GATE + WHATSAPP EXPIRY RADAR
+         ===================================================================== */}
+      {subMode === 'gym_fitness' && (
+        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
+          {/* Compact Top Gym Action Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="h-8 w-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Dumbbell className="h-4 w-4" />
+              </div>
+              <span className="text-xs sm:text-sm font-black text-slate-900">
+                {isCashier
+                  ? 'استقبال الجيم وتسجيل الحضور'
+                  : `إدارة المشتركين وبوابة الدخول (${members.length} مشترك)`}
+              </span>
+
+              {/* Live Turnstile Relay Indicator */}
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 border transition-all ${
+                  gateRelayActivePulse
+                    ? 'bg-emerald-600 text-white border-emerald-700 animate-pulse'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+                title="حالة ذراع بوابة الجيم الإلكترونية أو القفل المغناطيسي للباب"
+              >
+                {gateRelayActivePulse ? (
+                  <>
+                    <Unlock className="h-3.5 w-3.5" />
+                    <span>البوابة: مفتوحة للدخول ({gateConfig.pulseDurationSeconds} ث)</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5 text-slate-500" />
+                    <span>البوابة: مغلقة</span>
+                  </>
+                )}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Manual Gate Release Button (Logged in Audit) */}
+              <button
+                type="button"
+                onClick={() => handleManualGateOpen('فتح يدوي من شاشة الاستقبال')}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                title="إرسال نبضة فتح فورية للبوابة (تُسجل في تقرير الرقابة)"
+              >
+                <Unlock className="h-3.5 w-3.5 text-emerald-700" />
+                <span>فتح البوابة</span>
+              </button>
+
+              {/* Admin-Only Tools: Kiosk Mode, Hardware Gate Setup & Audit Log, Expiry Radar */}
+              {!isCashier && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKioskInputCode('');
+                      setIsSelfKioskOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    title="فتح شاشة الكشك الذاتي للاعبين على مدخل الصالة (تمرير الكارت أو كود البصمة)"
+                  >
+                    <Monitor className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>شاشة دخول اللاعبين (Kiosk)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsGateAuditModalOpen(true)}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                    title="إعدادات ربط بوابة الجيم وقارئ الكروت وسجل الرقابة الأمنية"
+                  >
+                    <Usb className="h-3.5 w-3.5 text-[#0F4C5C]" />
+                    <span>🔌 ربط البوابة وسجل الرقابة ({gateLogs.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsRadarModalOpen(true)}
+                    className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                  >
+                    <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                    <span>
+                      الانتهاء ({expiringSoonMembers.length + expiredMembers.length})
+                    </span>
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsNewMemberModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>مشترك جديد</span>
+              </button>
+            </div>
+          </div>
+          {/* Morning Renewal Radar Strip (Admin configures threshold; Cashier only sees actionable renewals) */}
+          {!isCashier && (
+            <div className="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-black text-amber-950 flex-wrap">
+                <BellRing className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  إعدادات الإدارة — تنبيه قبل الانتهاء بـ
+                </span>
+                <select
+                  value={alertDaysThreshold}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10) || 3;
+                    setAlertDaysThreshold(val);
+                    try {
+                      localStorage.setItem('hisba_gym_alert_days_v1', String(val));
+                    } catch (_err) {}
+                  }}
+                  className="rounded-lg bg-white border border-amber-400 px-2 py-0.5 text-xs font-black text-amber-950 cursor-pointer"
+                >
+                  <option value={1}>يوم واحد (24 ساعة)</option>
+                  <option value={2}>يومين (48 ساعة)</option>
+                  <option value={3}>3 أيام (الافتراضي)</option>
+                  <option value={5}>5 أيام</option>
+                  <option value={7}>7 أيام (أسبوع)</option>
+                </select>
+                <span>
+                  — ({expiringSoonMembers.length}) قارب على الانتهاء و ({expiredMembers.length}) منتهي
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRadarModalOpen(true)}
+                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>إرسال تذكير واتساب</span>
+              </button>
+            </div>
+          )}
+
+          {/* Smart Check-In Gate Search Bar (Supports USB RFID/Barcode Wedge & Instant Enter Trigger) */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={checkInSearch}
+                onChange={(e) => setCheckInSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && checkInSearch.trim()) {
+                    e.preventDefault();
+                    const q = checkInSearch.trim().toLowerCase();
+                    const exactMatch =
+                      members.find(
+                        (m) =>
+                          m.memberCode.toLowerCase() === q ||
+                          (m.biometricDeviceId && m.biometricDeviceId.toLowerCase() === q) ||
+                          m.phone === q
+                      ) || filteredCheckInMembers[0];
+                    if (exactMatch) {
+                      handleCheckInMember(exactMatch, 'reception');
+                      setCheckInSearch('');
+                    }
+                  }
+                }}
+                placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0F4C5C]"
+              />
+            </div>
+
+            {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+              <span className="text-[10px] font-black text-slate-500 ml-1 shrink-0">
+                ⚡ قطع تذكرة فورية للكاشير:
+              </span>
+              {[
+                { title: 'تمرينة يومية Walk-In Day Pass', price: 80, unit: 'حصة يومية', badge: '🏋️' },
+                { title: 'قياس InBody وتحليل عضلات ودهون', price: 70, unit: 'قياس InBody', badge: '⚖️' },
+                { title: 'جلسة ساونا وجاكوزي واستشفاء', price: 120, unit: 'جلسة استشفاء', badge: '🧖‍♂️' },
+                { title: 'باكدج 8 حصص تدريب شخصي PT', price: 1200, unit: 'باكدج 8 حصص', badge: '💪' },
+              ].map((quickTicket) => (
+                <button
+                  key={quickTicket.title}
+                  type="button"
+                  onClick={() =>
+                    onAddQuickItemToCart({
+                      nameAr: quickTicket.title,
+                      price: quickTicket.price,
+                      unit: quickTicket.unit,
+                      notes: 'تذكرة سريعة من شاشة استقبال الجيم',
+                    })
+                  }
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-800 border border-slate-200 text-[10px] font-black transition shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <span>{quickTicket.badge}</span>
+                  <span>
+                    {quickTicket.unit} ({quickTicket.price} ج)
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Instant PT / InBody / Guest Pass Deduction Toast */}
+          {deductionToast && (
+            <div className="rounded-xl bg-emerald-950 text-white px-3.5 py-2.5 text-xs font-black flex items-center justify-between gap-2 shadow-sm">
+              <span>{deductionToast}</span>
+              <button
+                type="button"
+                onClick={() => setDeductionToast(null)}
+                className="text-emerald-300 hover:text-white text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Active Gate Audio/Color Feedback Banner */}
+          {gateAlertBanner && (
+            <div
+              className={`rounded-2xl p-3.5 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                gateAlertBanner.status === 'green'
+                  ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                  : gateAlertBanner.status === 'yellow'
+                  ? 'bg-amber-50 border-amber-400 text-amber-950'
+                  : 'bg-rose-50 border-rose-400 text-rose-950'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 text-xs font-black">
+                {gateAlertBanner.status === 'green' ? (
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+                ) : gateAlertBanner.status === 'yellow' ? (
+                  <AlertTriangle className="h-6 w-6 text-amber-600 shrink-0" />
+                ) : (
+                  <XCircle className="h-6 w-6 text-rose-600 shrink-0" />
+                )}
+                <span>{gateAlertBanner.message}</span>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {gateAlertBanner.status !== 'green' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSendWhatsappReminder(
+                          gateAlertBanner.member,
+                          gateAlertBanner.daysLeft
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>واتساب</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleRenewMemberNow(gateAlertBanner.member, 30, 600)
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-[11px] font-black cursor-pointer"
+                    >
+                      تجديد فوري
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setGateAlertBanner(null)}
+                  className="p-1.5 rounded-lg bg-white/80 text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Quick Member Cards Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {filteredCheckInMembers.map((m) => {
+              const days = calculateMemberDaysRemaining(m.endDate);
+              const memberThreshold = m.reminderDaysBeforeExpiry || alertDaysThreshold;
+              const isSoon = !m.isFrozen && days >= 0 && days <= memberThreshold;
+              const isExp = !m.isFrozen && days < 0;
+              const joinDate = m.firstJoinDate || m.startDate;
+              const renewalsThisYear = m.renewalsCountThisYear ?? 1;
+              const monthAttendance = m.monthlyAttendanceCount ?? 12;
+              const invitationsLeft = m.invitationsRemaining ?? 2;
+
+              return (
+                <div
+                  key={m.id}
+                  className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${
+                    m.isFrozen
+                      ? 'bg-sky-50/70 border-sky-200'
+                      : isExp
+                      ? 'bg-rose-50/70 border-rose-200'
+                      : isSoon
+                      ? 'bg-amber-50/80 border-amber-300'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-slate-900 truncate">
+                          {m.name}
+                        </span>
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-black text-[#0F4C5C]"
+                          dir="ltr"
+                        >
+                          {m.memberCode}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold mt-0.5 flex items-center gap-2 flex-wrap">
+                        {m.isFrozen ? (
+                          <span className="text-sky-700">
+                            ❄️ مجمّد (متبقي {m.frozenDaysRemaining} يوم)
+                          </span>
+                        ) : isExp ? (
+                          <span className="text-rose-700">
+                            🔴 منتهي منذ {Math.abs(days)} يوم
+                          </span>
+                        ) : isSoon ? (
+                          <span className="text-amber-800">
+                            🟡 ينتهي خلال {days} أيام! (تنبيه قبل {memberThreshold} يوم)
+                          </span>
+                        ) : (
+                          <span className="text-emerald-700">
+                            🟢 ساري (متبقي {days} يوم)
+                          </span>
+                        )}
+                        {m.lastWhatsappReminderSentIso && (
+                          <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            تم التذكير واتساب ✓
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCheckInMember(m)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#0F4C5C] hover:bg-[#092E38] text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                        title="تسجيل حضور المشترك على البوابة وزيادة عداد الحضور الشهري"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                        <span>حضور (+1)</span>
+                      </button>
+
+                      {!isCashier && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSendWhatsappReminder(m, days)}
+                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                            title="إرسال تنبيه واتساب للمشترك"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleFreezeMember(m)}
+                            className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-sky-700 cursor-pointer"
+                            title={
+                              m.isFrozen
+                                ? 'فك تجميد الاشتراك (Unfreeze)'
+                                : 'تجميد الاشتراك مؤقتاً (Freeze)'
+                            }
+                          >
+                            {m.isFrozen ? (
+                              <Play className="h-3.5 w-3.5" />
+                            ) : (
+                              <Snowflake className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCardBindInput(
+                            m.rfidCardCode || m.biometricDeviceId || ''
+                          );
+                          setCardBindSavedMsg('');
+                          setSelectedPassMember(m);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                        title="عرض كارت الـ QR الرقمي للمشترك"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-[#0F4C5C]" />
+                        <span>QR العضوية</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 1-Tap PT Session / InBody / Guest Pass Deduction & PT Captain Selector */}
+                  <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleDeductMemberQuota(m, 'pt')}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition cursor-pointer flex items-center gap-1 ${
+                          m.remainingPtSessions > 0
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                            : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                        }`}
+                        title="اضغط لخصم حصة تدريب شخصي PT واحدة من رصيد المشترك"
+                      >
+                        <span>💪 حصة PT: {m.remainingPtSessions}</span>
+                        <span className="px-1 rounded bg-black/20 text-[9px]">-1</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeductMemberQuota(m, 'inbody')}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition cursor-pointer flex items-center gap-1 ${
+                          m.remainingInbodyCount > 0
+                            ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs'
+                            : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                        }`}
+                        title="اضغط لخصم قياس InBody واحد من رصيد المشترك"
+                      >
+                        <span>⚖️ InBody: {m.remainingInbodyCount}</span>
+                        <span className="px-1 rounded bg-black/15 text-[9px]">-1</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeductMemberQuota(m, 'invitation')}
+                        className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black transition cursor-pointer"
+                        title="خصم دعوة مرافق (Guest Pass) من رصيد العضوية"
+                      >
+                        🎟️ دعوات: {invitationsLeft} (-1)
+                      </button>
+                    </div>
+
+                    <select
+                      value={m.assignedPtCaptain || 'كابتن سيف (PT)'}
+                      onChange={(e) => handleAssignPtCaptain(m.id, e.target.value)}
+                      className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-black text-slate-700 cursor-pointer"
+                      title="مدرب الـ PT المسؤول عن اللاعب"
+                    >
+                      <option value="كابتن سيف (PT)">🏋️ كابتن سيف (PT)</option>
+                      <option value="كابتن مروان (تأهيل)">🏋️ كابتن مروان (تأهيل)</option>
+                      <option value="كابتن نورهان (فيتنس)">🏋️ كابتن نورهان (فيتنس)</option>
+                      <option value="بدون مدرب خاص">بدون مدرب خاص</option>
+                    </select>
+                  </div>
+
+                  {/* Member History & Attendance Counters Strip (Admin sees full history; Cashier only sees current attendance) */}
+                  {!isCashier && (
+                    <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-black text-slate-600">
+                      <span className="bg-white/90 px-2 py-0.5 rounded border border-slate-200/80">
+                        📅 أول اشتراك: <strong className="font-mono text-slate-900">{joinDate}</strong>
+                      </span>
+                      <span className="bg-white/90 px-2 py-0.5 rounded border border-slate-200/80">
+                        🔄 تجديدات السنة: <strong className="font-mono text-[#0F4C5C]">{renewalsThisYear} مرات</strong>
+                      </span>
+                      <span className="bg-emerald-50 text-emerald-900 px-2 py-0.5 rounded border border-emerald-200">
+                        🏋️ حضور الشهر: <strong className="font-mono">{monthAttendance} يوم / 30</strong>
+                      </span>
+                      {m.lastCheckInIso && (
+                        <span className="text-slate-500">
+                          آخر حضور: {m.lastCheckInIso}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODE 2: ELECTRICAL, HARDWARE & AUTO PARTS (Meter Sales + Warranty + Trade Discount)
+         ===================================================================== */}
+      {subMode === 'hardware_electrical' && (
+        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+              <Ruler className="h-4 w-4 text-[#0F4C5C]" />
+              <span>
+                حاسبة البيع بالمتر / اللفة + شهادة ضمان الصنف + خصم الفنيين والمقاولين
+              </span>
+            </div>
+            <span className="text-[11px] font-bold text-emerald-700">
+              يُطبع الضمان تلقائياً على البون الحراري
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                اسم السلك / الخرطوم / قطعة الغيار:
+              </label>
+              <input
+                type="text"
+                value={wireName}
+                onChange={(e) => setWireName(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                الكمية بالمتر / القطعة:
+              </label>
+              <input
+                type="number"
+                min="0.5"
+                step="0.5"
+                value={metersCount}
+                onChange={(e) => setMetersCount(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <span>سعر المتر / الوحدة:</span>
+              </label>
+              <input
+                type="number"
+                min="1"
+                readOnly={!isAdmin}
+                value={meterPrice}
+                onChange={(e) => {
+                  if (!isAdmin) return;
+                  setMeterPrice(e.target.value);
+                }}
+                className={`w-full rounded-xl border px-3 py-2 text-center font-mono text-xs font-black ${
+                  isAdmin
+                    ? 'bg-slate-50 border-slate-200 text-slate-900'
+                    : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                مدة الضمان على البون:
+              </label>
+              <select
+                value={warrantyMonths}
+                onChange={(e) => setWarrantyMonths(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+              >
+                <option value="0">بدون ضمان</option>
+                <option value="6">ضمان 6 شهور</option>
+                <option value="12">ضمان سنة (12 شهر)</option>
+                <option value="24">ضمان سنتين (24 شهر)</option>
+                <option value="60">ضمان 5 سنوات</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {isAdmin ? (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-black text-slate-600">
+                  خصم المقاول / الفني:
+                </span>
+                {[0, 5, 10, 15].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => setTradeDiscountPct(pct)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                      tradeDiscountPct === pct
+                        ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {pct === 0 ? 'سعر جمهور' : `خصم فني ${pct}%`}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[11px] font-bold text-slate-500">
+                السعر المعتمد للجمهور
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                const m = parseFloat(metersCount) || 1;
+                const p = parseFloat(meterPrice) || 10;
+                const gross = m * p;
+                const net = Math.round(gross * (1 - tradeDiscountPct / 100));
+                const wLabel =
+                  warrantyMonths !== '0'
+                    ? `شامل ضمان ${warrantyMonths} شهر من تاريخ الفاتورة`
+                    : 'مفحوص بحالة ممتازة';
+                onAddQuickItemToCart({
+                  nameAr: `${wireName} (${m} متر/وحدة)`,
+                  price: net,
+                  unit: `${m} متر × ${p} ج`,
+                  notes: `${wLabel}${
+                    tradeDiscountPct > 0 ? ` | بعد خصم فني ${tradeDiscountPct}%` : ''
+                  }`,
+                });
+              }}
+              className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>إضافة للفاتورة مع شهادة الضمان</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODE 3: BOOKSTORE, STATIONERY & COPY CENTER (Instant Print/Copy Calculator)
+         ===================================================================== */}
+      {subMode === 'bookstore_stationary' && (
+        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+              <Printer className="h-4 w-4 text-[#0F4C5C]" />
+              <span>حاسبة خدمات التصوير والطباعة والتغليف الفورية للمكتبات</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                نوع الخدمة الفورية:
+              </label>
+              <select
+                value={serviceType}
+                onChange={(e) => setServiceType(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+              >
+                <option value="تصوير ورق ليزر A4">تصوير ورق ليزر A4</option>
+                <option value="طباعة ألوان ليزر فاخرة">طباعة ألوان ليزر فاخرة</option>
+                <option value="طباعة أبحاث ومذكرات جامعية">طباعة أبحاث ومذكرات جامعية</option>
+                <option value="شنطة مستلزمات مدرسية مجمعة">شنطة مستلزمات مدرسية مجمعة</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                عدد الورق / النسخ:
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={pagesCount}
+                onChange={(e) => setPagesCount(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <span>سعر الورقة (ج.م):</span>
+              </label>
+              <input
+                type="number"
+                step="0.25"
+                min="0.25"
+                readOnly={!isAdmin}
+                value={pageRate}
+                onChange={(e) => {
+                  if (!isAdmin) return;
+                  setPageRate(e.target.value);
+                }}
+                className={`w-full rounded-xl border px-3 py-2 text-center font-mono text-xs font-black ${
+                  isAdmin
+                    ? 'bg-slate-50 border-slate-200 text-slate-900'
+                    : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-black text-slate-700 mb-1">
+                إضافة تغليف / كعب سلك:
+              </label>
+              <select
+                value={bindingExtra}
+                onChange={(e) => setBindingExtra(parseInt(e.target.value, 10))}
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+              >
+                <option value={0}>بدون تغليف (0 ج)</option>
+                <option value={15}>كعب سلك حلزوني (+15 ج)</option>
+                <option value={25}>تغليف حراري فاخر (+25 ج)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <div className="text-xs font-black text-slate-700">
+              الإجمالي المحسوب:{' '}
+              <span className="text-[#0F4C5C] font-mono text-sm">
+                {(
+                  (parseFloat(pagesCount) || 1) * (parseFloat(pageRate) || 1) +
+                  bindingExtra
+                ).toFixed(2)}{' '}
+                ج.م
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const cnt = parseFloat(pagesCount) || 1;
+                const rate = parseFloat(pageRate) || 1;
+                const total = Math.round(cnt * rate + bindingExtra);
+                onAddQuickItemToCart({
+                  nameAr: `${serviceType} (${cnt} ورقة)`,
+                  price: total,
+                  unit: 'خدمة مكتبية',
+                  notes:
+                    bindingExtra > 0
+                      ? `شامل تغليف/كعب سلك بقيمة ${bindingExtra} ج`
+                      : undefined,
+                });
+              }}
+              className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>إضافة الخدمة للفاتورة</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          5. PRODUCE MARKET (محلات الخضار والفاكهة والطازج): QUICK WEIGHT SCALE & DAILY BOARD
+         ===================================================================== */}
+      {subMode === 'produce_market' && (
+        <div className="bg-emerald-50/90 border-2 border-emerald-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-base shadow-sm">
+                🥬
+              </span>
+              <div>
+                <h4 className="text-xs font-black text-emerald-950">
+                  حاسبة الميزان الرقمي السريع وبورصة أسعار الخضار والفاكهة اليومية
+                </h4>
+                <p className="text-[11px] font-bold text-emerald-700">
+                  بيع بالوزن الحر (ربع كيلو / نصف كيلو / كيلو إلا ربع / بالجرام) أو بالمبلغ مباشرة («عايز بـ 30 جنيه») + تجهيز وتقطيع
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-black">
+              ميزان الكاشير السريع · يقبل الكسور والأوزان الدقيقة
+            </span>
+          </div>
+
+          {/* Quick Produce Items Preset Pills */}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { name: 'طماطم بلدي صلصة وسلطة درجة أولى', price: 20 },
+              { name: 'بطاطس تحمير شيبسي كاره (1 كجم)', price: 25 },
+              { name: 'خيار بلدي صوب طازج', price: 22 },
+              { name: 'بصل أحمر وأبيض ناشف', price: 30 },
+              { name: 'فلفل ألوان أحمر وأصفر طازج', price: 50 },
+              { name: 'كوسة وباذنجان عروس للمحشي', price: 25 },
+              { name: 'مانجو عويس إسماعيلاوي فاخر', price: 75 },
+              { name: 'موز بلدي طازج درجة أولى', price: 30 },
+              { name: 'فراولة بلدي طازجة للمائدة', price: 40 },
+              { name: 'تفاح سكري مستورد فاخر', price: 95 },
+            ].map((item) => {
+              const active = produceSelectedItem === item.name;
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => {
+                    setProduceSelectedItem(item.name);
+                    setProduceKiloPrice(String(item.price));
+                    setProduceTargetAmount('');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                    active
+                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                      : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100/70'
+                  }`}
+                >
+                  {item.name} ({item.price} ج/ك)
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <div>
+              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+                الصنف الطازج (خضار / فاكهة)
+              </label>
+              <input
+                type="text"
+                value={produceSelectedItem}
+                onChange={(e) => setProduceSelectedItem(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+                سعر الكيلو اليوم (ج.م)
+              </label>
+              <input
+                type="number"
+                value={produceKiloPrice}
+                onChange={(e) => {
+                  setProduceKiloPrice(e.target.value);
+                  setProduceTargetAmount('');
+                }}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+                الوزن بالجرام (1000 جرام = 1 كيلو)
+              </label>
+              <input
+                type="number"
+                step="50"
+                value={produceWeightGrams}
+                onChange={(e) => {
+                  setProduceWeightGrams(Math.max(50, parseInt(e.target.value, 10) || 0));
+                  setProduceTargetAmount('');
+                }}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+                أو بيع بالمبلغ مباشرة («عايز بـ كام جنيه؟»)
+              </label>
+              <input
+                type="number"
+                placeholder="مثال: بـ 25 جنيه..."
+                value={produceTargetAmount}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProduceTargetAmount(val);
+                  const money = parseFloat(val);
+                  const kPrice = parseFloat(produceKiloPrice) || 1;
+                  if (money > 0 && kPrice > 0) {
+                    const calcGrams = Math.round((money / kPrice) * 1000);
+                    setProduceWeightGrams(calcGrams);
+                  }
+                }}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-amber-400 bg-amber-50/70 text-xs font-black text-slate-900 placeholder:text-amber-700/60"
+              />
+            </div>
+          </div>
+
+          {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] font-black text-emerald-900 ml-1">أوزان سريعة:</span>
+              {[
+                { label: 'ربع كيلو (250 جم)', grams: 250 },
+                { label: 'نصف كيلو (500 جم)', grams: 500 },
+                { label: 'كيلو إلا ربع (750 جم)', grams: 750 },
+                { label: '1 كيلو', grams: 1000 },
+                { label: '1.5 كيلو', grams: 1500 },
+                { label: '2 كيلو', grams: 2000 },
+                { label: '3 كيلو', grams: 3000 },
+                { label: '5 كيلو (شنطة توفير)', grams: 5000 },
+              ].map((w) => (
+                <button
+                  key={w.grams}
+                  type="button"
+                  onClick={() => {
+                    setProduceWeightGrams(w.grams);
+                    setProduceTargetAmount('');
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer border ${
+                    produceWeightGrams === w.grams && !produceTargetAmount
+                      ? 'bg-emerald-700 text-white border-emerald-800'
+                      : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-black text-emerald-900">تجهيز:</span>
+              <select
+                value={produceCuttingOption}
+                onChange={(e) => setProduceCuttingOption(e.target.value)}
+                className="px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-black text-emerald-950"
+              >
+                <option value="بدون تجهيز (وزن صافي)">بدون تجهيز (وزن صافي)</option>
+                <option value="تقوير وتنظيف للمحشي (+10 ج)">تقوير وتنظيف للمحشي (+10 ج)</option>
+                <option value="تقطيع وتقشير جاهز للطبخ (+10 ج)">تقطيع وتقشير جاهز للطبخ (+10 ج)</option>
+                <option value="تغليف أطباق فوم واسترتش (+5 ج)">تغليف أطباق فوم واسترتش (+5 ج)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Calculated Summary & Add to POS Button */}
+          {(() => {
+            const kPrice = parseFloat(produceKiloPrice) || 0;
+            const extraPrep =
+              produceCuttingOption.includes('+10')
+                ? 10
+                : produceCuttingOption.includes('+5')
+                ? 5
+                : 0;
+            const basePrice = produceTargetAmount
+              ? parseFloat(produceTargetAmount) || 0
+              : Math.round(((produceWeightGrams / 1000) * kPrice) * 100) / 100;
+            const finalPrice = Math.round((basePrice + extraPrep) * 100) / 100;
+            const weightLabel =
+              produceWeightGrams >= 1000
+                ? `${(produceWeightGrams / 1000).toFixed(2).replace(/\.00$/, '')} كجم (${produceWeightGrams} جم)`
+                : `${produceWeightGrams} جرام`;
+
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-emerald-200">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-800">
+                  <span>
+                    الوزن الصافي:{' '}
+                    <strong className="text-emerald-700">{weightLabel}</strong>
+                  </span>
+                  <span>
+                    سعر الكيلو: <strong>{kPrice} ج.م</strong>
+                  </span>
+                  {extraPrep > 0 && (
+                    <span className="text-amber-700">
+                      + خدمة تجهيز ({extraPrep} ج.م)
+                    </span>
+                  )}
+                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 text-sm">
+                    الإجمالي المطلوب: {finalPrice} ج.م
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddQuickItemToCart({
+                      nameAr: `${produceSelectedItem} — ${weightLabel}${
+                        extraPrep > 0 ? ` (${produceCuttingOption})` : ''
+                      }`,
+                      price: finalPrice,
+                      unit: 'وزن',
+                      notes: `وزن الميزان: ${weightLabel} × ${kPrice} ج/كجم | ${produceCuttingOption}`,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  إضافة الصنف بالوزن للفاتورة ({finalPrice} ج.م)
+                </button>
+              </div>
+            );
+          })()}
+
+          {/* Admin Spoilage & Tare Quick Tracker */}
+          {isAdmin && (
+            <div className="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-black text-emerald-950">
+                  ♻️ سجل فرز الهالك والتوالف اليومي (لضبط جرد الأقفاص):
+                </span>
+                {produceSpoilageList.map((sp) => (
+                  <span
+                    key={sp.id}
+                    className="px-2 py-0.5 rounded-lg bg-amber-100/90 border border-amber-300 text-amber-950 font-bold"
+                  >
+                    {sp.item}: {sp.weightKg} كجم ({sp.reason})
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newSpoilageItem}
+                  onChange={(e) => setNewSpoilageItem(e.target.value)}
+                  placeholder="الصنف..."
+                  className="w-28 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                />
+                <input
+                  type="number"
+                  value={newSpoilageKg}
+                  onChange={(e) => setNewSpoilageKg(e.target.value)}
+                  placeholder="كجم"
+                  className="w-14 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                />
+                <input
+                  type="text"
+                  value={newSpoilageReason}
+                  onChange={(e) => setNewSpoilageReason(e.target.value)}
+                  placeholder="السبب (فرز تاني / تالف)"
+                  className="w-32 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const kg = parseFloat(newSpoilageKg) || 0;
+                    if (!newSpoilageItem.trim() || kg <= 0) return;
+                    setProduceSpoilageList((prev) => [
+                      ...prev,
+                      {
+                        id: `sp-${Date.now()}`,
+                        item: newSpoilageItem.trim(),
+                        weightKg: kg,
+                        reason: newSpoilageReason.trim() || 'فرز يومي',
+                        time: new Date().toLocaleTimeString('ar-EG', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      },
+                    ]);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[10px] cursor-pointer"
+                >
+                  + تسجيل فرز/هالك
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =====================================================================
+          6. BEAUTY SALON & BARBERSHOP (الكوافير الحريمي والرجالي والبيوتي سنتر)
+         ===================================================================== */}
+      {subMode === 'beauty_salon' && (
+        <div className="bg-fuchsia-50/90 border-2 border-fuchsia-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-fuchsia-700 text-white flex items-center justify-center font-black text-base shadow-sm">
+                💇‍♀️
+              </span>
+              <div>
+                <h4 className="text-xs font-black text-fuchsia-950">
+                  لوحة إدارة كراسي الكوافير والبيوتي سنتر وحجوزات العرسان والعرائس وعمولة المختصين
+                </h4>
+                <p className="text-[11px] font-bold text-fuchsia-700">
+                  تخصيص الكابتن / الكوافيرة لكل جلسة + حساب العمولة الفورية + جدول مواعيد العرسان والعرائس وجلسات البروتين والصبغة
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 text-[10px] font-black">
+              حساب عمولة الكابتن/الكوافيرة تلقائياً · حجوزات مواعيد وعربون
+            </span>
+          </div>
+
+          {/* Quick Service & Package Presets */}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { name: 'قص وتدريج شعر وذقن VIP + غسيل واستشوار', price: 180, comm: 35 },
+              { name: 'سيشوار وبيبي ليس شعر حريمي + سيروم لمعان', price: 200, comm: 30 },
+              { name: 'جلسة تنظيف بشرة عميق بالبخار وماسكات تفتيح', price: 350, comm: 30 },
+              { name: 'صبغة شعر عالمية + هايلايت / بالياج احترافي', price: 950, comm: 25 },
+              { name: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)', price: 1800, comm: 25 },
+              { name: 'باقة عريس ملكي شاملة (قص + بشرة + حمام مغربي)', price: 1200, comm: 30 },
+              { name: 'باقة عروسة ملكية كاملة (ميك آب + تسريحة + باديكير)', price: 3500, comm: 25 },
+            ].map((srv) => {
+              const active = salonServiceName === srv.name;
+              return (
+                <button
+                  key={srv.name}
+                  type="button"
+                  onClick={() => {
+                    setSalonServiceName(srv.name);
+                    setSalonServicePrice(String(srv.price));
+                    setSalonCommissionPct(srv.comm);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                    active
+                      ? 'bg-fuchsia-700 text-white border-fuchsia-800 shadow-sm'
+                      : 'bg-white text-fuchsia-950 border-fuchsia-200 hover:bg-fuchsia-100/70'
+                  }`}
+                >
+                  {srv.name} ({srv.price} ج)
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Stylist, Chair, Price, Commission, and Customer Inputs */}
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
+            <div className="md:col-span-2">
+              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+                الخدمة أو الباقة المنفذة
+              </label>
+              <input
+                type="text"
+                value={salonServiceName}
+                onChange={(e) => setSalonServiceName(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+                الكابتن / الكوافيرة (المختص)
+              </label>
+              <select
+                value={salonStylistName}
+                onChange={(e) => setSalonStylistName(e.target.value)}
+                className="w-full px-2 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+              >
+                <option value="كابتن إسلام (حلاقة وتدريج VIP)">كابتن إسلام (حلاقة وتدريج VIP)</option>
+                <option value="مدام سارة (صبغة وبروتين وعرائس)">مدام سارة (صبغة وبروتين وعرائس)</option>
+                <option value="كابتن كريم (استشوار وتنظيف بشرة)">كابتن كريم (استشوار وتنظيف بشرة)</option>
+                <option value="كوافيرة نورهان (ميك آب وباديكير)">كوافيرة نورهان (ميك آب وباديكير)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+                الكرسي / الغرفة
+              </label>
+              <select
+                value={salonChairNumber}
+                onChange={(e) => setSalonChairNumber(e.target.value)}
+                className="w-full px-2 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+              >
+                <option value="كرسي 1 - رجالي">كرسي 1 - رجالي</option>
+                <option value="كرسي 2 - رجالي">كرسي 2 - رجالي</option>
+                <option value="كرسي 3 - حريمي وتصفيف">كرسي 3 - حريمي وتصفيف</option>
+                <option value="ركن البروتين والصبغة">ركن البروتين والصبغة</option>
+                <option value="غرفة VIP العرسان والعرائس">غرفة VIP العرسان والعرائس</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+                سعر الخدمة (ج.م)
+              </label>
+              <input
+                type="number"
+                value={salonServicePrice}
+                onChange={(e) => setSalonServicePrice(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+                عمولة المختص ({salonCommissionPct}%)
+              </label>
+              <div className="flex items-center gap-1">
+                {[20, 25, 30, 35, 50].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => setSalonCommissionPct(pct)}
+                    className={`flex-1 py-1.5 rounded-lg text-[10px] font-black cursor-pointer border ${
+                      salonCommissionPct === pct
+                        ? 'bg-fuchsia-700 text-white border-fuchsia-800'
+                        : 'bg-white text-fuchsia-900 border-fuchsia-200'
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Optional Customer Info + Add Service to Cart */}
+          {(() => {
+            const sPrice = parseFloat(salonServicePrice) || 0;
+            const stylistCommissionVal = Math.round((sPrice * salonCommissionPct) / 100);
+            const salonNetShare = sPrice - stylistCommissionVal;
+
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-fuchsia-200">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="اسم العميل / العريس / العروسة (اختياري)..."
+                    value={salonCustomerName}
+                    onChange={(e) => setSalonCustomerName(e.target.value)}
+                    className="w-48 px-2.5 py-1 rounded-lg border border-fuchsia-200 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    placeholder="رقم الموبايل / واتساب..."
+                    value={salonCustomerPhone}
+                    onChange={(e) => setSalonCustomerPhone(e.target.value)}
+                    className="w-36 px-2.5 py-1 rounded-lg border border-fuchsia-200 text-xs font-bold"
+                  />
+                  <div className="flex items-center gap-2 text-[11px] font-black text-slate-700">
+                    <span className="px-2 py-0.5 rounded-lg bg-fuchsia-100 text-fuchsia-900">
+                      عمولة المختص ({salonCommissionPct}%): {stylistCommissionVal} ج.م
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900">
+                      صافي السنتر: {salonNetShare} ج.م
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddQuickItemToCart({
+                      nameAr: `${salonServiceName} — [${salonStylistName} | ${salonChairNumber}]`,
+                      price: sPrice,
+                      unit: 'جلسة',
+                      notes: `تنفيذ: ${salonStylistName} (${salonChairNumber}) | عمولة المختص ${salonCommissionPct}% (${stylistCommissionVal} ج.م)`,
+                      customerName: salonCustomerName.trim() || undefined,
+                      customerPhone: salonCustomerPhone.trim() || undefined,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-800 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  إضافة الجلسة للفاتورة ({sPrice} ج.م)
+                </button>
+              </div>
+            );
+          })()}
+
+          {/* Today's Salon & Bridal Appointments Radar */}
+          <div className="bg-white rounded-xl border border-fuchsia-200 p-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black text-fuchsia-950 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-fuchsia-600" />
+                جدول مواعيد اليوم وحجوزات العرسان والعرائس والبروتين ({salonAppointments.length} حجز)
+              </span>
+              <div className="flex flex-wrap items-center gap-1">
+                <input
+                  type="text"
+                  placeholder="اسم العميل/العروسة..."
+                  value={newAptCustomer}
+                  onChange={(e) => setNewAptCustomer(e.target.value)}
+                  className="w-32 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="الموبايل..."
+                  value={newAptPhone}
+                  onChange={(e) => setNewAptPhone(e.target.value)}
+                  className="w-24 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="الباقة/الخدمة..."
+                  value={newAptService}
+                  onChange={(e) => setNewAptService(e.target.value)}
+                  className="w-32 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="الموعد (08:00 م)"
+                  value={newAptTime}
+                  onChange={(e) => setNewAptTime(e.target.value)}
+                  className="w-20 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <input
+                  type="number"
+                  placeholder="الإجمالي"
+                  value={newAptTotal}
+                  onChange={(e) => setNewAptTotal(e.target.value)}
+                  className="w-16 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <input
+                  type="number"
+                  placeholder="العربون"
+                  value={newAptDeposit}
+                  onChange={(e) => setNewAptDeposit(e.target.value)}
+                  className="w-16 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newAptCustomer.trim()) return;
+                    setSalonAppointments((prev) => [
+                      ...prev,
+                      {
+                        id: `apt-${Date.now()}`,
+                        customerName: newAptCustomer.trim(),
+                        customerPhone: newAptPhone.trim() || '01000000000',
+                        serviceName: newAptService.trim() || 'جلسة تجميل وعناية',
+                        stylistName: newAptStylist,
+                        timeSlot: newAptTime.trim() || '08:00 م',
+                        totalPrice: parseFloat(newAptTotal) || 500,
+                        depositPaid: parseFloat(newAptDeposit) || 0,
+                        status: 'waiting',
+                      },
+                    ]);
+                    setNewAptCustomer('');
+                    setNewAptPhone('');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-[10px] font-black cursor-pointer"
+                >
+                  + حجز موعد جديد
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {salonAppointments.map((apt) => {
+                const remaining = Math.max(0, apt.totalPrice - apt.depositPaid);
+                return (
+                  <div
+                    key={apt.id}
+                    className={`p-2 rounded-xl border text-[11px] flex flex-col justify-between gap-1.5 ${
+                      apt.status === 'in_chair'
+                        ? 'bg-fuchsia-50 border-fuchsia-400'
+                        : apt.status === 'completed'
+                        ? 'bg-emerald-50 border-emerald-300'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-black text-slate-900">{apt.customerName}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-fuchsia-700 text-white text-[10px] font-black">
+                          ⏰ {apt.timeSlot}
+                        </span>
+                      </div>
+                      <p className="text-[10px] font-bold text-slate-600 mt-0.5">{apt.serviceName}</p>
+                      <p className="text-[10px] font-black text-fuchsia-800 mt-0.5">
+                        المختص: {apt.stylistName}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/80">
+                      <span className="text-[10px] font-black text-slate-700">
+                        إجمالي: {apt.totalPrice} ج | عربون: {apt.depositPaid} ج |{' '}
+                        <strong className="text-rose-700">متبقي: {remaining} ج</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAddQuickItemToCart({
+                            nameAr: `تصفية حجز: ${apt.serviceName} (${apt.customerName})`,
+                            price: remaining > 0 ? remaining : apt.totalPrice,
+                            unit: 'باقة',
+                            notes: `إجمالي الباقة ${apt.totalPrice} ج - عربون مدفوع ${apt.depositPaid} ج - متبقي ${remaining} ج | تنفيذ: ${apt.stylistName}`,
+                            customerName: apt.customerName,
+                            customerPhone: apt.customerPhone,
+                          });
+                          setSalonAppointments((prev) =>
+                            prev.map((a) =>
+                              a.id === apt.id ? { ...a, status: 'completed' } : a
+                            )
+                          );
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                      >
+                        تحصيل المتبقي ({remaining} ج)
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODE 4: PERFUMERY & CUSTOM FRAGRANCE MIXING LAB (Independent 1-Oil / 2-Oil Pricing)
+         ===================================================================== */}
+      {subMode === 'perfumery' && (() => {
+        const defaultTotalOilGrams =
+          bottleSizeMl === 12 || bottleSizeMl === 6 || bottleSizeMl === 3
+            ? bottleSizeMl
+            : Math.round((bottleSizeMl * concentrationPct) / 100);
+
+        const defaultPrimaryGrams = isMixTwoOils
+          ? Math.round((defaultTotalOilGrams * primaryOilRatioPct) / 100)
+          : defaultTotalOilGrams;
+        const defaultSecondaryGrams = isMixTwoOils
+          ? Math.max(1, defaultTotalOilGrams - defaultPrimaryGrams)
+          : 0;
+
+        const primaryGrams =
+          manualPrimaryGrams !== null ? manualPrimaryGrams : defaultPrimaryGrams;
+        const secondaryGrams = isMixTwoOils
+          ? manualSecondaryGrams !== null
+            ? manualSecondaryGrams
+            : defaultSecondaryGrams
+          : 0;
+        const computedOilGrams = primaryGrams + secondaryGrams;
+
+        const alcoholMl =
+          bottleSizeMl <= 12 ? 0 : Math.max(0, bottleSizeMl - computedOilGrams);
+        const fixativeDrops =
+          bottleSizeMl <= 12 ? 0 : bottleSizeMl >= 100 ? 8 : bottleSizeMl >= 50 ? 5 : 3;
+
+        const primaryRate = parseFloat(oilGramPrice) || 12;
+        const secondaryRate = parseFloat(secondaryOilGramPrice) || 15;
+
+        const primaryOilCost = Math.round(primaryGrams * primaryRate);
+        const secondaryOilCost = isMixTwoOils
+          ? Math.round(secondaryGrams * secondaryRate)
+          : 0;
+
+        const effectiveBottleCost =
+          bottlePackagingTier === 'refill_customer' ? 0 : emptyBottlePrice;
+
+        const totalBottlePrice =
+          primaryOilCost + secondaryOilCost + effectiveBottleCost;
+
+        const fullBlendTitle = isMixTwoOils
+          ? `ميكس (${primaryOilName} ${primaryGrams}g + ${secondaryOilName} ${secondaryGrams}g)`
+          : `${primaryOilName} (${primaryGrams}g)`;
+
+        const filteredOilsForSelect =
+          scentFamilyFilter === 'all'
+            ? oilDrums
+            : oilDrums.filter(
+                (o) =>
+                  o.family === scentFamilyFilter || o.season === scentFamilyFilter
+              );
+
+        const filteredFormulas = savedFormulas.filter((f) => {
+          const q = formulaSearch.trim().toLowerCase();
+          if (!q) return canViewCustomerDatabase;
+          if (!canViewCustomerDatabase && q.length < 4) return false;
+          return (
+            f.customerName.toLowerCase().includes(q) ||
+            f.customerPhone.includes(q) ||
+            f.primaryOilName.toLowerCase().includes(q) ||
+            f.formulaCode.toLowerCase().includes(q)
+          );
+        });
+
+        const applyPackagingPreset = (
+          tier: 'refill_customer' | 'standard_spray' | 'crystal_gold' | 'vip_gift_box',
+          sizeMl: number
+        ) => {
+          setBottlePackagingTier(tier);
+          if (tier === 'refill_customer') {
+            setEmptyBottlePrice(0);
+          } else if (tier === 'standard_spray') {
+            setEmptyBottlePrice(sizeMl >= 100 ? 45 : sizeMl >= 50 ? 30 : 20);
+          } else if (tier === 'crystal_gold') {
+            setEmptyBottlePrice(sizeMl >= 100 ? 85 : sizeMl >= 50 ? 60 : 40);
+          } else if (tier === 'vip_gift_box') {
+            setEmptyBottlePrice(sizeMl >= 100 ? 140 : sizeMl >= 50 ? 95 : 70);
+          }
+        };
+
+        return (
+          <div className="rounded-2xl bg-white border border-pink-200 p-3.5 shadow-2xs space-y-3">
+            {/* Top Bar: Clean Mode Switcher (Single Perfume vs 2-Perfume Mix) + Quick Modals */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-rose-100">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs sm:text-sm font-black text-[#9D174D] flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-[#9D174D]" />
+                  <span>تركيب زجاجة عطر فورية</span>
+                </span>
+
+                {/* Single vs 2-Perfume Mix Toggle */}
+                <div className="inline-flex rounded-xl bg-rose-50 p-1 border border-rose-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMixTwoOils(false);
+                      setManualPrimaryGrams(null);
+                      setManualSecondaryGrams(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                      !isMixTwoOils
+                        ? 'bg-[#9D174D] text-white shadow-2xs'
+                        : 'text-slate-700 hover:text-[#9D174D]'
+                    }`}
+                  >
+                    🧴 عطر منفرد (صنف واحد)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMixTwoOils(true);
+                      setManualPrimaryGrams(null);
+                      setManualSecondaryGrams(null);
+                      const foundSec = oilDrums.find((d) => d.oilName === secondaryOilName);
+                      if (foundSec) {
+                        setSecondaryOilGramPrice(String(foundSec.gramSellPrice));
+                      }
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                      isMixTwoOils
+                        ? 'bg-[#9D174D] text-white shadow-2xs'
+                        : 'text-slate-700 hover:text-[#9D174D]'
+                    }`}
+                  >
+                    🧪 ميكس عطرين (حساب كل صنف بسعره)
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsCustomerArchiveModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                >
+                  <span>
+                    {canViewCustomerDatabase
+                      ? `📋 تركيبات العملاء (${savedFormulas.length})`
+                      : '📋 استرجاع تركيبة عميل'}
+                  </span>
+                </button>
+
+                {/* Raw Oil Drums Inventory & Cost Pricing is STRICTLY for Admin/Management */}
+                {!isCashier && (
+                  <button
+                    type="button"
+                    onClick={() => setIsOilDrumModalOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#9D174D] border border-rose-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>🧪 جرد وتسعير الزيوت الخام ({oilDrums.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {deductionToast && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-black text-emerald-900 flex items-center justify-between">
+                <span>{deductionToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setDeductionToast(null)}
+                  className="text-emerald-700 hover:text-emerald-950"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Row 1: Bottle Size + Concentration + Bottle Type (Clean, Zero Verbose Text) */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  حجم الزجاجة / التولة:
+                </label>
+                <select
+                  value={bottleSizeMl}
+                  onChange={(e) => {
+                    const sz = parseInt(e.target.value, 10);
+                    setBottleSizeMl(sz);
+                    setManualPrimaryGrams(null);
+                    setManualSecondaryGrams(null);
+                    applyPackagingPreset(bottlePackagingTier, sz);
+                  }}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                >
+                  <option value={30}>زجاجة 30 مل</option>
+                  <option value={50}>زجاجة 50 مل</option>
+                  <option value={100}>زجاجة 100 مل</option>
+                  <option value={12}>تولة 12 جرام (زيت صافي)</option>
+                  <option value={6}>نصف تولة 6 جرام</option>
+                  <option value={3}>ربع تولة 3 جرام</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  درجة التركيز:
+                </label>
+                <select
+                  value={concentrationPct}
+                  onChange={(e) => {
+                    setConcentrationPct(parseInt(e.target.value, 10));
+                    setManualPrimaryGrams(null);
+                    setManualSecondaryGrams(null);
+                  }}
+                  disabled={bottleSizeMl <= 12}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-[#9D174D] disabled:opacity-60"
+                >
+                  <option value={20}>تركيز 20% خفيف</option>
+                  <option value={30}>تركيز 30% قياسي</option>
+                  <option value={35}>تركيز 35% إكسترا ثابت</option>
+                  <option value={45}>تركيز 45% ملكي ثقيل</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-4">
+                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  نوع الزجاجة:
+                </label>
+                <div className="grid grid-cols-4 gap-1">
+                  {[
+                    { id: 'refill_customer' as const, label: '♻️ إعادة ملء' },
+                    { id: 'standard_spray' as const, label: '🧴 عادية' },
+                    { id: 'crystal_gold' as const, label: '💎 كريستال' },
+                    { id: 'vip_gift_box' as const, label: '🎁 هدايا VIP' },
+                  ].map((pkg) => (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => applyPackagingPreset(pkg.id, bottleSizeMl)}
+                      className={`py-2 px-1 rounded-xl border text-[11px] font-black text-center transition cursor-pointer truncate ${
+                        bottlePackagingTier === pkg.id
+                          ? 'bg-[#9D174D] text-white border-[#9D174D]'
+                          : 'bg-slate-50 hover:bg-rose-50 text-slate-800 border-slate-200'
+                      }`}
+                    >
+                      {pkg.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  سعر الزجاجة (ج.م):
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  disabled={bottlePackagingTier === 'refill_customer' || isCashier}
+                  value={effectiveBottleCost}
+                  onChange={(e) => setEmptyBottlePrice(parseFloat(e.target.value) || 0)}
+                  title={isCashier ? 'السعر محدد من الإدارة' : 'تعديل سعر الزجاجة'}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-center font-mono text-xs font-black disabled:opacity-75"
+                />
+              </div>
+            </div>
+
+            {/* Row 2: Perfume Oil Selection & Independent Gram Pricing */}
+            {!isMixTwoOils ? (
+              /* SINGLE PERFUME MODE */
+              <div className="rounded-xl bg-rose-50/40 border border-rose-200/80 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                <div className="sm:col-span-6">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-black text-slate-800">
+                      اختر الزيت العطري:
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {['all', 'رجالي', 'حريمي', 'شرقي وعود'].map((fam) => (
+                        <button
+                          key={fam}
+                          type="button"
+                          onClick={() => setScentFamilyFilter(fam)}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-black cursor-pointer ${
+                            scentFamilyFilter === fam
+                              ? 'bg-[#9D174D] text-white'
+                              : 'bg-white text-slate-600 border border-rose-200'
+                          }`}
+                        >
+                          {fam === 'all' ? 'الكل' : fam}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <select
+                    value={primaryOilName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPrimaryOilName(val);
+                      const found = oilDrums.find((d) => d.oilName === val);
+                      if (found) setOilGramPrice(String(found.gramSellPrice));
+                    }}
+                    className="w-full rounded-xl bg-white border border-rose-200 px-3 py-2 text-xs font-black text-slate-900"
+                  >
+                    {filteredOilsForSelect.map((o) => (
+                      <option key={o.id} value={o.oilName}>
+                        {o.oilName} — ({o.gramSellPrice} ج/جرام
+                        {!isCashier ? ` · متبقي ${o.remainingGrams}g` : ''})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-black text-slate-700 mb-1">
+                    وزن الزيت (جرام):
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={primaryGrams}
+                    onChange={(e) =>
+                      setManualPrimaryGrams(Math.max(1, parseInt(e.target.value, 10) || 1))
+                    }
+                    className="w-full rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center font-mono text-xs font-black text-[#9D174D]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-black text-slate-700 mb-1">
+                    سعر الجرام (ج.م):
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    disabled={isCashier}
+                    value={oilGramPrice}
+                    onChange={(e) => setOilGramPrice(e.target.value)}
+                    title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
+                    className="w-full rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center">
+                    <div className="text-[10px] font-bold text-slate-500">حساب الزيت</div>
+                    <div className="font-mono text-xs font-black text-[#9D174D]">
+                      {primaryOilCost} ج.م
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* TWO-PERFUME MIX MODE (Independent Grams & Price per Gram for Oil 1 and Oil 2!) */
+              <div className="rounded-xl bg-rose-50/50 border border-rose-200 p-3 space-y-2.5">
+                {/* Quick Ratio Split Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-200/70">
+                  <span className="text-xs font-black text-[#9D174D]">
+                    ⚖️ تقسيم جرامات الميكس (إجمالي {computedOilGrams} جرام زيت):
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { pct: 50, label: '50% / 50% بالتساوي' },
+                      { pct: 60, label: '60% أول / 40% ثاني' },
+                      { pct: 70, label: '70% أول / 30% ثاني' },
+                      { pct: 80, label: '80% أول / 20% ثاني' },
+                    ].map((r) => (
+                      <button
+                        key={r.pct}
+                        type="button"
+                        onClick={() => {
+                          setPrimaryOilRatioPct(r.pct);
+                          setManualPrimaryGrams(null);
+                          setManualSecondaryGrams(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
+                          primaryOilRatioPct === r.pct &&
+                          manualPrimaryGrams === null &&
+                          manualSecondaryGrams === null
+                            ? 'bg-[#9D174D] text-white'
+                            : 'bg-white text-slate-700 border border-rose-200 hover:bg-rose-100/50'
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Two Side-by-Side Perfume Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {/* Card 1: First Perfume */}
+                  <div className="rounded-xl bg-white border border-rose-200 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-[#9D174D]">
+                        1️⃣ العطر الأول (الأساسي)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 font-mono text-[11px] font-black text-[#9D174D]">
+                        {primaryGrams}g × {primaryRate}ج = {primaryOilCost} ج.م
+                      </span>
+                    </div>
+
+                    <select
+                      value={primaryOilName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPrimaryOilName(val);
+                        const found = oilDrums.find((d) => d.oilName === val);
+                        if (found) setOilGramPrice(String(found.gramSellPrice));
+                      }}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                    >
+                      {oilDrums.map((o) => (
+                        <option key={o.id} value={o.oilName}>
+                          {o.oilName} ({o.gramSellPrice} ج/جرام)
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                          جرامات العطر الأول:
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={primaryGrams}
+                          onChange={(e) =>
+                            setManualPrimaryGrams(
+                              Math.max(1, parseInt(e.target.value, 10) || 1)
+                            )
+                          }
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-[#9D174D]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                          سعر جرام العطر الأول (ج.م):
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          disabled={isCashier}
+                          value={oilGramPrice}
+                          onChange={(e) => setOilGramPrice(e.target.value)}
+                          title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Second Perfume */}
+                  <div className="rounded-xl bg-white border border-rose-200 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-amber-800">
+                        2️⃣ العطر الثاني (المضاف للميكس)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 font-mono text-[11px] font-black text-amber-900">
+                        {secondaryGrams}g × {secondaryRate}ج = {secondaryOilCost} ج.م
+                      </span>
+                    </div>
+
+                    <select
+                      value={secondaryOilName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSecondaryOilName(val);
+                        const found = oilDrums.find((d) => d.oilName === val);
+                        if (found) setSecondaryOilGramPrice(String(found.gramSellPrice));
+                      }}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                    >
+                      {oilDrums.map((o) => (
+                        <option key={o.id} value={o.oilName}>
+                          {o.oilName} ({o.gramSellPrice} ج/جرام)
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                          جرامات العطر الثاني:
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={secondaryGrams}
+                          onChange={(e) =>
+                            setManualSecondaryGrams(
+                              Math.max(1, parseInt(e.target.value, 10) || 1)
+                            )
+                          }
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-amber-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                          سعر جرام العطر الثاني (ج.م):
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          disabled={isCashier}
+                          value={secondaryOilGramPrice}
+                          onChange={(e) => setSecondaryOilGramPrice(e.target.value)}
+                          title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Row 3: Optional Customer Name/Phone + Summary Badges + Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              {/* Visual Recipe & Price Summary Pills */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="px-3 py-1.5 rounded-xl bg-[#9D174D] text-white font-black text-xs flex items-center gap-1.5">
+                  <span>إجمالي الزجاجة:</span>
+                  <span className="font-mono text-sm text-amber-300">
+                    {totalBottlePrice} ج.م
+                  </span>
+                </div>
+
+                {isMixTwoOils ? (
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-black text-slate-800">
+                    عطر 1 ({primaryOilCost}ج) + عطر 2 ({secondaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-black text-slate-800">
+                    زيت {primaryGrams}g ({primaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
+                  </span>
+                )}
+
+                {bottleSizeMl > 12 && (
+                  <span className="px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700 font-mono">
+                    كحول {alcoholMl}ml · مثبت {fixativeDrops} نقط
+                  </span>
+                )}
+              </div>
+
+              {/* Optional Customer Save Inputs + Add to Cart */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <input
+                  type="text"
+                  value={perfumeCustName}
+                  onChange={(e) => setPerfumeCustName(e.target.value)}
+                  placeholder="اسم العميل (اختياري)"
+                  className="w-32 rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={perfumeCustPhone}
+                  onChange={(e) => setPerfumeCustPhone(e.target.value)}
+                  placeholder="موبايل العميل"
+                  className="w-28 rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-bold"
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handlePrintPerfumeSticker({
+                      formulaCode: `PRF-${Math.floor(100 + Math.random() * 899)}`,
+                      primaryOilName,
+                      secondaryOilName: isMixTwoOils ? secondaryOilName : undefined,
+                      bottleSizeMl,
+                      concentrationPct,
+                      oilGrams: computedOilGrams,
+                      customerName: perfumeCustName || undefined,
+                    })
+                  }
+                  className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1 cursor-pointer border border-slate-200"
+                  title="طباعة استيكر الزجاجة"
+                >
+                  <Printer className="h-3.5 w-3.5 text-[#9D174D]" />
+                  <span>استيكر</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = `PRF-${Math.floor(100 + Math.random() * 899)}`;
+                    const macText =
+                      macerationHours > 0
+                        ? `تعتيق ${macerationHours} ساعة`
+                        : 'جاهز فوراً';
+
+                    // Automatically deduct oil grams from both raw aluminum drums!
+                    const nextDrums = oilDrums.map((drum) => {
+                      let deduct = 0;
+                      if (drum.oilName === primaryOilName) deduct += primaryGrams;
+                      if (isMixTwoOils && drum.oilName === secondaryOilName) {
+                        deduct += secondaryGrams;
+                      }
+                      if (deduct > 0) {
+                        return {
+                          ...drum,
+                          remainingGrams: Math.max(0, drum.remainingGrams - deduct),
+                        };
+                      }
+                      return drum;
+                    });
+                    saveOilDrums(nextDrums);
+                    setDeductionToast(
+                      isMixTwoOils
+                        ? `✅ تم خصم (${primaryGrams}g من الصنف الأول + ${secondaryGrams}g من الصنف الثاني) وإضافة الزجاجة للفاتورة!`
+                        : `✅ تم خصم (${primaryGrams}g زيت خام) وإضافة الزجاجة للفاتورة!`
+                    );
+
+                    if (perfumeCustName.trim() || perfumeCustPhone.trim()) {
+                      const newRec: CustomPerfumeFormula = {
+                        id: `prf-${Date.now()}`,
+                        formulaCode: code,
+                        customerName: perfumeCustName.trim() || 'عميل مميز',
+                        customerPhone: perfumeCustPhone.trim() || '—',
+                        primaryOilName,
+                        secondaryOilName: isMixTwoOils ? secondaryOilName : undefined,
+                        oilRatioPct: isMixTwoOils ? primaryOilRatioPct : 100,
+                        bottleSizeMl,
+                        isRefillOnly: bottlePackagingTier === 'refill_customer',
+                        concentrationPct,
+                        oilGrams: computedOilGrams,
+                        primaryOilGrams: primaryGrams,
+                        secondaryOilGrams: secondaryGrams,
+                        alcoholMl,
+                        fixativeDrops,
+                        macerationNote: macText,
+                        pricePaid: totalBottlePrice,
+                        createdAt: getRelativeDateIso(0),
+                      };
+                      savePerfumeFormulas([newRec, ...savedFormulas]);
+                    }
+
+                    const breakdownNote = isMixTwoOils
+                      ? `${primaryOilName} (${primaryGrams}g×${primaryRate}ج) + ${secondaryOilName} (${secondaryGrams}g×${secondaryRate}ج) + زجاجة ${effectiveBottleCost}ج`
+                      : `${primaryGrams}g زيت (${primaryRate}ج/g) + زجاجة ${effectiveBottleCost}ج`;
+
+                    onAddQuickItemToCart({
+                      nameAr: `${
+                        bottlePackagingTier === 'refill_customer'
+                          ? 'إعادة ملء'
+                          : 'تركيب'
+                      } ${fullBlendTitle} (${bottleSizeMl} مل)`,
+                      price: totalBottlePrice,
+                      unit: `${computedOilGrams} جرام زيت · تركيز ${concentrationPct}%`,
+                      notes: `كود: ${code} | ${breakdownNote}`,
+                      customerName: perfumeCustName.trim() || undefined,
+                      customerPhone: perfumeCustPhone.trim() || undefined,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#9D174D] hover:bg-[#831843] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>إضافة للفاتورة</span>
+                </button>
+              </div>
+            </div>
+
+            {/* MODAL: Customer Scent Archive (Opened on demand so POS stays clean!) */}
+            {isCustomerArchiveModalOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+                dir="rtl"
+                onClick={() => setIsCustomerArchiveModalOpen(false)}
+              >
+                <div
+                  className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="bg-[#831843] text-white px-5 py-4 flex items-center justify-between">
+                    <h3 className="text-sm sm:text-base font-black">
+                      {canViewCustomerDatabase
+                        ? `📋 سجل تركيبات العملاء المحفوظة (${savedFormulas.length})`
+                        : '📋 البحث واسترجاع تركيبة عميل'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomerArchiveModalOpen(false)}
+                      className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+                    <input
+                      type="text"
+                      value={formulaSearch}
+                      onChange={(e) => setFormulaSearch(e.target.value)}
+                      placeholder="ابحث برقم موبايل العميل أو كود التركيبة..."
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold"
+                    />
+
+                    <div className="grid grid-cols-1 gap-2">
+                      {!canViewCustomerDatabase && formulaSearch.trim().length < 4 && (
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs font-bold text-slate-600">
+                          أدخل رقم موبايل العميل أو كود التركيبة لاسترجاع بيانات العطر المحفوظة
+                        </div>
+                      )}
+                      {filteredFormulas.map((f) => (
+                        <div
+                          key={f.id}
+                          className="rounded-xl bg-rose-50/60 border border-rose-200/80 p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-black text-slate-900 truncate">
+                                {f.customerName}
+                              </span>
+                              <span className="font-mono text-[11px] font-bold text-slate-600" dir="ltr">
+                                ({f.customerPhone})
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-white border border-rose-200 font-mono text-[10px] font-black text-[#9D174D]">
+                                {f.formulaCode}
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold text-[#9D174D] truncate mt-0.5">
+                              {f.primaryOilName}
+                              {f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}
+                            </div>
+                            <div className="text-[11px] font-black text-slate-600 mt-0.5">
+                              زجاجة {f.bottleSizeMl} مل · تركيز {f.concentrationPct}% ({f.oilGrams}g زيت) ·{' '}
+                              <span className="font-mono text-slate-900">{f.pricePaid} ج.م</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const clean = f.customerPhone.replace(/\D/g, '');
+                                const intl = clean.startsWith('2') ? clean : `2${clean}`;
+                                const msg = [
+                                  `أهلاً بك يا *${f.customerName}* في *${storeName || 'دار العطور الملكية'}* 🌸✨`,
+                                  `تركيبتك الخاصة المفضلة لدينا جاهزة للتحضير:`,
+                                  `🔹 *العطر:* ${f.primaryOilName}${f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}`,
+                                  `🔹 *كود التركيبة:* ${f.formulaCode} (${f.bottleSizeMl} مل - تركيز ${f.concentrationPct}%)`,
+                                  `🎁 أحضر زجاجتك الفارغة معك واحصل على *إعادة الملء (Refill)* بدون دفع ثمن الزجاجة!`,
+                                ].join('\n');
+                                window.open(
+                                  `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`,
+                                  '_blank'
+                                );
+                              }}
+                              className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                              title="إرسال رسالة واتساب للعميل"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handlePrintPerfumeSticker(f)}
+                              className="p-2 rounded-lg bg-white hover:bg-slate-100 border border-rose-200 text-[#9D174D] cursor-pointer"
+                              title="طباعة استيكر الزجاجة"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onAddQuickItemToCart({
+                                  nameAr: `إعادة تركيب (${f.formulaCode}) — ${f.primaryOilName} (${f.bottleSizeMl} مل)`,
+                                  price: f.pricePaid,
+                                  unit: `${f.oilGrams} جرام زيت · تركيز ${f.concentrationPct}%`,
+                                  notes: `تركيبة العميل المحفوظة ${f.formulaCode} (${f.oilGrams}g زيت خام)`,
+                                  customerName: f.customerName,
+                                  customerPhone: f.customerPhone,
+                                });
+                                setIsCustomerArchiveModalOpen(false);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#9D174D] hover:bg-[#831843] text-white text-xs font-black cursor-pointer"
+                            >
+                              + إضافة للفاتورة
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL: Raw Oil Aluminum Drums Gram Inventory Tracker */}
+            {isOilDrumModalOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+                dir="rtl"
+                onClick={() => setIsOilDrumModalOpen(false)}
+              >
+                <div
+                  className="w-full max-w-3xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="bg-[#831843] text-white px-5 py-4 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm sm:text-base font-black">
+                        🧪 جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام (Raw Oil Drums Inventory)
+                      </h3>
+                      <p className="text-[11px] text-pink-200 font-bold">
+                        متابعة الوزن المتبقي بالجرام في كل عبوة زيت سويسري/فرنسي وسعر التكلفة والبيع للجرام
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsOilDrumModalOpen(false)}
+                      className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 max-h-[75vh] overflow-y-auto space-y-2.5">
+                    {oilDrums.map((drum) => {
+                      const pctLeft = Math.round(
+                        (drum.remainingGrams / drum.drumCapacityGrams) * 100
+                      );
+                      const isLow = drum.remainingGrams <= 100;
+                      return (
+                        <div
+                          key={drum.id}
+                          className={`rounded-2xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            isLow
+                              ? 'bg-rose-50 border-rose-300'
+                              : 'bg-slate-50 border-slate-200'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs sm:text-sm font-black text-slate-900">
+                                {drum.oilName}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-black text-[#9D174D]">
+                                {drum.house}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-pink-100 text-[#9D174D] text-[10px] font-black">
+                                {drum.family} · {drum.season}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-bold text-slate-600">
+                              النوتة العطرية: {drum.topNotes} | تكلفة الجرام:{' '}
+                              <strong className="font-mono text-slate-900">
+                                {drum.gramCostPrice} ج
+                              </strong>{' '}
+                              · بيع الجرام:{' '}
+                              <strong className="font-mono text-emerald-700">
+                                {drum.gramSellPrice} ج
+                              </strong>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-left">
+                              <div className="font-mono text-xs font-black text-slate-900">
+                                متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
+                              </div>
+                              <div className="w-32 h-2 bg-slate-200 rounded-full overflow-hidden mt-1">
+                                <div
+                                  className={`h-full ${
+                                    isLow ? 'bg-rose-600' : 'bg-[#9D174D]'
+                                  }`}
+                                  style={{ width: `${Math.min(100, pctLeft)}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = oilDrums.map((d) =>
+                                  d.id === drum.id
+                                    ? {
+                                        ...d,
+                                        remainingGrams: d.remainingGrams + 250,
+                                        drumCapacityGrams: Math.max(
+                                          d.drumCapacityGrams,
+                                          d.remainingGrams + 250
+                                        ),
+                                      }
+                                    : d
+                                );
+                                saveOilDrums(next);
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl bg-[#9D174D] hover:bg-[#831843] text-white text-[11px] font-black cursor-pointer"
+                              title="تزويد رصيد العبوة بـ 250 جرام خام جديد"
+                            >
+                              + تزويد 250g
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* =====================================================================
+          MODAL 1: WHATSAPP EXPIRY RADAR MODAL (1-Click WhatsApp Queue)
+         ===================================================================== */}
+      {isRadarModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          dir="rtl"
+          onClick={() => setIsRadarModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <BellRing className="h-5 w-5 text-amber-400" />
+                <div>
+                  <h3 className="text-sm sm:text-base font-black">
+                    رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب
+                  </h3>
+                  <p className="text-[11px] text-slate-300 font-bold">
+                    اضغط «إرسال تذكير واتساب» أمام كل مشترك لتنبيهه قبل انتهاء باقته
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRadarModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {/* Expiring within 3 days */}
+              <div className="space-y-2">
+                <div className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-amber-600" />
+                  <span>
+                    مشتركون تنتهي باقتهم خلال 3 أيام ({expiringSoonMembers.length}):
+                  </span>
+                </div>
+
+                {expiringSoonMembers.map(({ member, days }) => (
+                  <div
+                    key={member.id}
+                    className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm font-black text-slate-900">
+                        {member.name}{' '}
+                        <span className="font-mono text-xs text-slate-600">
+                          ({member.phone})
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-amber-800 mt-0.5">
+                        باقي {days} أيام — ينتهي في {member.endDate} ({member.planName})
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSendWhatsappReminder(member, days)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>
+                          {member.lastWhatsappReminderSentIso
+                            ? 'أُرسل ✓ (إعادة إرسال)'
+                            : 'إرسال تذكير واتساب'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRenewMemberNow(member, 30, 600)}
+                        className="px-3 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black cursor-pointer"
+                      >
+                        تجديد الآن
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Already Expired */}
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+                  <XCircle className="h-4 w-4 text-rose-600" />
+                  <span>مشتركون انتهت باقتهم ({expiredMembers.length}):</span>
+                </div>
+
+                {expiredMembers.map(({ member, days }) => (
+                  <div
+                    key={member.id}
+                    className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm font-black text-slate-900">
+                        {member.name}{' '}
+                        <span className="font-mono text-xs text-slate-600">
+                          ({member.phone})
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-rose-700 mt-0.5">
+                        انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSendWhatsappReminder(member, days)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>رسالة عرض تجديد واتساب</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRenewMemberNow(member, 30, 600)}
+                        className="px-3 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black cursor-pointer"
+                      >
+                        تجديد الآن
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 2: NEW GYM MEMBER REGISTRATION MODAL
+         ===================================================================== */}
+      {isNewMemberModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          dir="rtl"
+          onClick={() => setIsNewMemberModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Dumbbell className="h-5 w-5 text-teal-300" />
+                <h3 className="text-sm font-black">
+                  تسجيل مشترك جيم جديد وإصدار كارت العضوية
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewMemberModalOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewMember} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-black text-slate-700 mb-1">
+                  اسم المشترك (الكابتن):
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newMemberName}
+                  onChange={(e) => setNewMemberName(e.target.value)}
+                  placeholder="مثال: كابتن زياد محمود"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-700 mb-1">
+                  رقم الموبايل (لإرسال تنبيهات الواتساب وكارت العضوية):
+                </label>
+                <input
+                  type="tel"
+                  required
+                  dir="ltr"
+                  value={newMemberPhone}
+                  onChange={(e) => setNewMemberPhone(e.target.value)}
+                  placeholder="010xxxxxxxx"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-center font-mono text-xs font-black"
+                />
+              </div>
+
+              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3 space-y-1.5">
+                <label className="block text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                  <QrCode className="h-4 w-4 text-emerald-700" />
+                  <span>
+                    ربط المشترك بالبوابة (مرر كارت الـ RFID الفارغ الآن أو اكتب رقم البصمة):
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={newMemberCardOrBioId}
+                  onChange={(e) => setNewMemberCardOrBioId(e.target.value)}
+                  placeholder="اختياري: مرر الكارت على القارئ (مثال: 000849215) أو اتركه لإصدار QR تلقائي"
+                  className="w-full rounded-xl bg-white border border-emerald-300 px-3 py-2 text-center font-mono text-xs font-black text-slate-900"
+                />
+                <p className="text-[10px] font-bold text-emerald-800">
+                  سيُصدر النظام تلقائياً كود عضوية وباركود QR قابل للمسح الضوئي على البوابة فور الحفظ.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-black text-slate-700 mb-1">
+                    مدة الاشتراك:
+                  </label>
+                  <select
+                    value={newMemberPlanDays}
+                    onChange={(e) => {
+                      const d = parseInt(e.target.value, 10);
+                      setNewMemberPlanDays(d);
+                      if (d === 30) setNewMemberPrice('600');
+                      if (d === 90) setNewMemberPrice('1500');
+                      if (d === 180) setNewMemberPrice('2600');
+                      if (d === 365) setNewMemberPrice('4500');
+                    }}
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2.5 text-xs font-black"
+                  >
+                    <option value={30}>شهر واحد (30 يوم)</option>
+                    <option value={90}>3 شهور (90 يوم)</option>
+                    <option value={180}>6 شهور (180 يوم)</option>
+                    <option value={365}>سنة كاملة (365 يوم)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black text-slate-700 mb-1">
+                    <span>قيمة الاشتراك (ج.م):</span>
+                  </label>
+                  <input
+                    type="number"
+                    readOnly={!isAdmin}
+                    value={newMemberPrice}
+                    onChange={(e) => {
+                      if (!isAdmin) return;
+                      setNewMemberPrice(e.target.value);
+                    }}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-center font-mono text-xs font-black ${
+                      isAdmin
+                        ? 'bg-slate-50 border-slate-200 text-slate-900'
+                        : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {isAdmin && (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-black text-slate-700 mb-1">
+                        حصص التمرين الخاص (PT):
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newMemberPt}
+                        onChange={(e) => setNewMemberPt(e.target.value)}
+                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-slate-700 mb-1">
+                        قياسات InBody المجانية:
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newMemberInbody}
+                        onChange={(e) => setNewMemberInbody(e.target.value)}
+                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black text-slate-700 mb-1">
+                      إرسال تنبيه واتساب قبل انتهاء الاشتراك بـ:
+                    </label>
+                    <select
+                      value={newMemberReminderDays}
+                      onChange={(e) => setNewMemberReminderDays(parseInt(e.target.value, 10) || 3)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black"
+                    >
+                      <option value={1}>قبل الانتهاء بيوم واحد (24 ساعة)</option>
+                      <option value={2}>قبل الانتهاء بيومين</option>
+                      <option value={3}>قبل الانتهاء بـ 3 أيام (الافتراضي)</option>
+                      <option value={5}>قبل الانتهاء بـ 5 أيام</option>
+                      <option value={7}>قبل الانتهاء بـ 7 أيام (أسبوع)</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>تسجيل المشترك وإضافة الاشتراك للفاتورة</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 3: DIGITAL QR MEMBER PASS CARD & GATE RFID/BIOMETRIC PAIRING
+         ===================================================================== */}
+      {selectedPassMember && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          dir="rtl"
+          onClick={() => setSelectedPassMember(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[#0F172A] text-white border border-slate-800 p-5 shadow-2xl space-y-3.5 text-center my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <span className="text-xs font-black text-teal-300 flex items-center gap-1.5">
+                <QrCode className="h-4 w-4" />
+                <span>كارت العضوية الرقمي (QR) وربط بوابة الدخول</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedPassMember(null)}
+                className="p-1 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-white text-slate-900 p-4 space-y-2.5">
+              <div className="text-xs font-bold text-[#0F4C5C]">
+                {storeName || 'نادي وجيم حِسبة الرياضي'}
+              </div>
+              <div className="text-base font-black">{selectedPassMember.name}</div>
+
+              {/* REAL SCANNABLE 2D QR CODE FOR GATE SCANNER */}
+              <div className="flex flex-col items-center justify-center py-2">
+                <div className="p-2.5 rounded-2xl bg-white border-2 border-slate-900 shadow-sm inline-block">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(
+                      selectedPassMember.memberCode
+                    )}`}
+                    alt={`QR ${selectedPassMember.memberCode}`}
+                    className="h-32 w-32 object-contain mx-auto"
+                  />
+                </div>
+                <div
+                  className="mt-2 inline-block px-4 py-1 rounded-xl bg-slate-900 text-amber-400 font-mono text-sm font-black tracking-widest"
+                  dir="ltr"
+                >
+                  {selectedPassMember.memberCode}
+                </div>
+                <span className="text-[10px] font-bold text-slate-500 mt-0.5">
+                  يمرر المشترك هذا الـ QR من موبايله أمام قارئ البوابة للدخول الفوري
+                </span>
+              </div>
+
+              <div className="text-xs font-bold text-slate-700">
+                {selectedPassMember.planName}
+              </div>
+
+              {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
+              {!isCashier && (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-right space-y-1.5">
+                  <label className="block text-[11px] font-black text-emerald-950">
+                    🔗 ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={cardBindInput}
+                      onChange={(e) => setCardBindInput(e.target.value)}
+                      placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة (مثال: 105)..."
+                      className="flex-1 rounded-lg bg-white border border-emerald-300 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanCode = cardBindInput.trim();
+                        const next = members.map((m) =>
+                          m.id === selectedPassMember.id
+                            ? {
+                                ...m,
+                                rfidCardCode: cleanCode || undefined,
+                                biometricDeviceId: cleanCode || undefined,
+                              }
+                            : m
+                        );
+                        saveMembers(next);
+                        setSelectedPassMember({
+                          ...selectedPassMember,
+                          rfidCardCode: cleanCode || undefined,
+                          biometricDeviceId: cleanCode || undefined,
+                        });
+                        setCardBindSavedMsg(
+                          cleanCode
+                            ? `تم ربط الكارت/البصمة (${cleanCode}) بالمشترك على البوابة ✓`
+                            : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR ✓'
+                        );
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shrink-0"
+                    >
+                      حفظ بالبوابة
+                    </button>
+                  </div>
+                  {cardBindSavedMsg && (
+                    <div className="text-[11px] font-black text-emerald-800">
+                      {cardBindSavedMsg}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px] font-black">
+                <div className="bg-slate-50 p-2 rounded-lg">
+                  <div className="text-slate-400">تاريخ أول اشتراك</div>
+                  <div className="font-mono text-slate-900 mt-0.5">
+                    {selectedPassMember.firstJoinDate || selectedPassMember.startDate}
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-2 rounded-lg">
+                  <div className="text-slate-400">تاريخ انتهاء الباقة</div>
+                  <div className="font-mono text-emerald-700 mt-0.5">
+                    {selectedPassMember.endDate}
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-2 rounded-lg">
+                  <div className="text-slate-400">مرات التجديد بالسنة</div>
+                  <div className="text-[#0F4C5C] mt-0.5">
+                    {selectedPassMember.renewalsCountThisYear ?? 1} مرات تجديد
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-2 rounded-lg">
+                  <div className="text-slate-400">حضور الشهر / الكلي</div>
+                  <div className="text-emerald-700 mt-0.5">
+                    {selectedPassMember.monthlyAttendanceCount ?? 12} يوم بالشهر ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const days = calculateMemberDaysRemaining(
+                    selectedPassMember.endDate
+                  );
+                  handleSendWhatsappReminder(selectedPassMember, days);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>إرسال الكارت والـ QR واتساب</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                title="طباعة كارت العضوية والـ QR"
+              >
+                <Printer className="h-4 w-4" />
+                <span>طباعة</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(selectedPassMember.memberCode);
+                  setCopiedPassId(true);
+                  setTimeout(() => setCopiedPassId(false), 1800);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
+              >
+                {copiedPassId ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 4: SELF CHECK-IN KIOSK SCREEN (For Tablet / Entrance Turnstile)
+         ===================================================================== */}
+      {isSelfKioskOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#071318] text-white p-4 sm:p-8"
+          dir="rtl"
+        >
+          <div className="w-full max-w-2xl space-y-6">
+            {/* Top Bar */}
+            <div className="flex items-center justify-between border-b border-emerald-900/60 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg">
+                  <Dumbbell className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-xl font-black text-white">
+                    بوابة الدخول الذاتي للاعبين — {storeName || 'نادي وجيم حِسبة'}
+                  </h2>
+                  <p className="text-xs text-emerald-300 font-bold">
+                    مرر كارت العضوية (RFID) أو امسح الـ QR أو أدخل رقم الموبايل / كود العضوية
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSelfKioskOpen(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+                <span>إغلاق الكشك</span>
+              </button>
+            </div>
+
+            {/* Live Turnstile Gate Status Visual */}
+            <div
+              className={`rounded-3xl p-6 border-2 text-center transition-all ${
+                gateRelayActivePulse
+                  ? 'bg-emerald-950/90 border-emerald-400 shadow-2xl'
+                  : 'bg-slate-900/90 border-slate-800'
+              }`}
+            >
+              <div className="mx-auto mb-3 h-16 w-16 rounded-2xl flex items-center justify-center bg-slate-800/90 border border-slate-700">
+                {gateRelayActivePulse ? (
+                  <Unlock className="h-9 w-9 text-emerald-400 animate-bounce" />
+                ) : (
+                  <Fingerprint className="h-9 w-9 text-teal-400" />
+                )}
+              </div>
+
+              <div className="text-lg sm:text-2xl font-black">
+                {gateRelayActivePulse
+                  ? `🔓 البوابة مفتوحة الآن — تفضل بالدخول (${gateConfig.pulseDurationSeconds} ثوانٍ)`
+                  : 'بانتظار تمرير الكارت أو البصمة لفتح البوابة...'}
+              </div>
+
+              {/* Input Form for USB Reader / Keypad */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = kioskInputCode.trim().toLowerCase();
+                  if (!q) return;
+                  const found = members.find(
+                    (m) =>
+                      m.memberCode.toLowerCase() === q ||
+                      m.phone === q ||
+                      (m.biometricDeviceId && m.biometricDeviceId.toLowerCase() === q) ||
+                      m.name.toLowerCase().includes(q)
+                  );
+                  if (found) {
+                    handleCheckInMember(found, 'kiosk');
+                  } else {
+                    playGateTone('red');
+                    setGateAlertBanner({
+                      status: 'red',
+                      member: members[0],
+                      daysLeft: -1,
+                      message: `🔴 الكود «${kioskInputCode}» غير مسجل في قاعدة بيانات المشتركين — راجع الاستقبال.`,
+                    });
+                  }
+                  setKioskInputCode('');
+                }}
+                className="mt-5 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  value={kioskInputCode}
+                  onChange={(e) => setKioskInputCode(e.target.value)}
+                  placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
+                  className="flex-1 rounded-2xl bg-slate-950 border-2 border-emerald-500/60 px-4 py-3.5 text-center font-mono text-base font-black text-white focus:outline-none focus:border-emerald-400"
+                />
+                <button
+                  type="submit"
+                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black cursor-pointer shrink-0"
+                >
+                  تسجيل دخول
+                </button>
+              </form>
+
+              {/* Quick Demo Buttons for Testing on Kiosk (Only shown if customer DB view is allowed) */}
+              {canViewCustomerDatabase && (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <span className="text-[11px] text-slate-400 font-bold">
+                    تجربة تمرير كارت سريع:
+                  </span>
+                  {members.slice(0, 3).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleCheckInMember(m, 'kiosk')}
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-black text-emerald-300 cursor-pointer"
+                    >
+                      {m.name} ({m.memberCode})
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Active Result Card on Kiosk */}
+            {gateAlertBanner && (
+              <div
+                className={`rounded-3xl p-5 border-2 flex items-center justify-between gap-4 ${
+                  gateAlertBanner.status === 'green'
+                    ? 'bg-emerald-950 border-emerald-400 text-emerald-100'
+                    : gateAlertBanner.status === 'yellow'
+                    ? 'bg-amber-950 border-amber-400 text-amber-100'
+                    : 'bg-rose-950 border-rose-500 text-rose-100'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="text-base sm:text-lg font-black">
+                    {gateAlertBanner.message}
+                  </div>
+                  <div className="text-xs font-bold opacity-85">
+                    كود العضوية: {gateAlertBanner.member.memberCode} · رصيد PT:{' '}
+                    {gateAlertBanner.member.remainingPtSessions} حصص · InBody:{' '}
+                    {gateAlertBanner.member.remainingInbodyCount}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 5: GATE HARDWARE SETUP WIZARD & ADMIN SECURITY AUDIT LOG MODAL
+         ===================================================================== */}
+      {isGateAuditModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          dir="rtl"
+          onClick={() => setIsGateAuditModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Fingerprint className="h-5 w-5 text-emerald-400" />
+                <div>
+                  <h3 className="text-sm sm:text-base font-black">
+                    طريقة ربط البوابة الإلكترونية (Turnstile) وقارئ الكروت والـ QR بالبرنامج
+                  </h3>
+                  <p className="text-[11px] text-slate-300 font-bold">
+                    توصيل USB Relay أو بوابة الشبكة + خطوات إضافة كارت المشترك أو الـ QR للبوابة
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsGateAuditModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+              {/* Step-by-Step Practical Guide for Gym Gate Setup */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
+                  <div className="text-xs font-black text-emerald-950">
+                    1️⃣ توصيل قارئ الـ QR / الكروت
+                  </div>
+                  <p className="text-[11px] font-bold text-emerald-800 leading-relaxed">
+                    وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-teal-50 border border-teal-200 p-3 space-y-1">
+                  <div className="text-xs font-black text-teal-950">
+                    2️⃣ توصيل ذراع البوابة (Relay)
+                  </div>
+                  <p className="text-[11px] font-bold text-teal-800 leading-relaxed">
+                    وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة **USB Relay** في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-1">
+                  <div className="text-xs font-black text-amber-950">
+                    3️⃣ إضافة المشترك للبوابة
+                  </div>
+                  <p className="text-[11px] font-bold text-amber-900 leading-relaxed">
+                    اضغط زر **«QR / كارت البوابة»** أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
+                  </p>
+                </div>
+              </div>
+
+              {/* Hardware Connection Box */}
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <Usb className="h-4 w-4 text-[#0F4C5C]" />
+                    <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await connectUsbRelayGate();
+                      setUsbRelayConnectedState(res.connected);
+                      setRelayStatusMsg(res.message);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                      usbRelayConnectedState
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#0F4C5C] hover:bg-[#092E38] text-white'
+                    }`}
+                  >
+                    <Usb className="h-3.5 w-3.5" />
+                    <span>
+                      {usbRelayConnectedState
+                        ? 'متصل بـ USB Relay ✓'
+                        : 'توصيل قطعة USB Relay بالكمبيوتر'}
+                    </span>
+                  </button>
+                </div>
+
+                {relayStatusMsg && (
+                  <div className="rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800">
+                    {relayStatusMsg}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                      نوع توصيل البوابة:
+                    </label>
+                    <select
+                      value={gateConfig.connectionMode}
+                      onChange={(e) => {
+                        const next: GateHardwareConfig = {
+                          ...gateConfig,
+                          connectionMode: e.target.value as GateHardwareConfig['connectionMode'],
+                        };
+                        setGateConfig(next);
+                        saveGateHardwareConfig(next);
+                      }}
+                      className="w-full rounded-xl bg-white border border-slate-200 px-2.5 py-2 text-xs font-black"
+                    >
+                      <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
+                      <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                      عنوان IP للبوابة (في وضع الشبكة):
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={gateConfig.networkGateIp}
+                      onChange={(e) => {
+                        const next = { ...gateConfig, networkGateIp: e.target.value };
+                        setGateConfig(next);
+                        saveGateHardwareConfig(next);
+                      }}
+                      placeholder="192.168.1.205"
+                      className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                      زمن فتح الذراع (بالثواني):
+                    </label>
+                    <select
+                      value={gateConfig.pulseDurationSeconds}
+                      onChange={(e) => {
+                        const next = {
+                          ...gateConfig,
+                          pulseDurationSeconds: parseInt(e.target.value, 10) || 3,
+                        };
+                        setGateConfig(next);
+                        saveGateHardwareConfig(next);
+                      }}
+                      className="w-full rounded-xl bg-white border border-slate-200 px-2.5 py-2 text-xs font-black"
+                    >
+                      <option value={2}>ثانيتان (2 ث)</option>
+                      <option value={3}>3 ثوانٍ (القياسي للبوابات)</option>
+                      <option value={5}>5 ثوانٍ (للأبواب الزجاجية)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {!isCashier && (
+                <>
+                  {/* Security Summary Counters (Admin Only) */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-center">
+                      <div className="text-[11px] font-black text-emerald-800">
+                        دخول نظامي باشتراك ساري
+                      </div>
+                      <div className="text-xl font-black font-mono text-emerald-700 mt-0.5">
+                        {gateLogs.filter((l) => l.eventType === 'allowed_member').length}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-center">
+                      <div className="text-[11px] font-black text-rose-800">
+                        محاولات مرفوضة (اشتراك منتهي)
+                      </div>
+                      <div className="text-xl font-black font-mono text-rose-700 mt-0.5">
+                        {gateLogs.filter((l) => l.eventType === 'denied_expired').length}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3 text-center">
+                      <div className="text-[11px] font-black text-amber-900">
+                        فتح يدوي من الاستقبال (بدون كارت)
+                      </div>
+                      <div className="text-xl font-black font-mono text-amber-800 mt-0.5">
+                        {gateLogs.filter((l) => l.eventType === 'manual_override').length}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Detailed Gate Log List */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <ShieldAlert className="h-4 w-4 text-[#0F4C5C]" />
+                      <span>سجل حركات البوابة التفصيلي (خاص بالإدارة لمراقبة الدخول والفتح اليدوي):</span>
+                    </div>
+
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {gateLogs.map((log) => (
+                        <div
+                          key={log.id}
+                          className={`rounded-xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                            log.eventType === 'allowed_member'
+                              ? 'bg-emerald-50/60 border-emerald-200'
+                              : log.eventType === 'denied_expired'
+                              ? 'bg-rose-50/70 border-rose-200'
+                              : 'bg-amber-50 border-amber-300'
+                          }`}
+                        >
+                          <div>
+                            <div className="font-black text-slate-900 flex items-center gap-2">
+                              <span>{log.memberName}</span>
+                              <span
+                                className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]"
+                                dir="ltr"
+                              >
+                                {log.memberCode}
+                              </span>
+                              {log.eventType === 'manual_override' && (
+                                <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-950 text-[10px] font-black">
+                                  ⚠️ فتح يدوي بدون كارت
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] font-bold text-slate-600 mt-0.5">
+                              {log.notes}
+                            </div>
+                          </div>
+
+                          <div className="text-left font-mono text-[11px] font-black text-slate-500 shrink-0">
+                            <div>{log.timeFormatted}</div>
+                            <div className="text-[10px]">
+                              {log.triggeredByRole === 'kiosk_self_service'
+                                ? 'كشك اللاعبين'
+                                : log.triggeredByRole === 'cashier'
+                                ? 'الكاشير'
+                                : 'الإدارة'}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

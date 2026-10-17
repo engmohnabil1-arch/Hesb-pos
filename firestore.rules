@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email == 'engmohnabil1@gmail.com';
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedOwner() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidWorkspaceSync(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'ownerEmail',
+        'brandName',
+        'branchId',
+        'ordersCount',
+        'totalRevenue',
+        'activeTicketsCount',
+        'syncPayload',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'ownerEmail',
+        'brandName',
+        'branchId',
+        'ordersCount',
+        'totalRevenue',
+        'activeTicketsCount',
+        'syncPayload',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+      data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120 &&
+      data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 64 && data.branchId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ordersCount is number && data.ordersCount >= 0 &&
+      data.totalRevenue is number && data.totalRevenue >= 0 &&
+      data.activeTicketsCount is number && data.activeTicketsCount >= 0 &&
+      data.syncPayload is map && data.syncPayload.size() <= 50 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules: /workspaces/{workspaceId}
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (
+        existing().ownerId == request.auth.uid ||
+        workspaceId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(workspaceId) &&
+        incoming().ownerId == request.auth.uid &&
+        isValidWorkspaceSync(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(workspaceId) &&
+        isValidWorkspaceSync(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerEmail',
+          'brandName',
+          'branchId',
+          'ordersCount',
+          'totalRevenue',
+          'activeTicketsCount',
+          'syncPayload',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(workspaceId) && (
+        (workspaceId == request.auth.uid && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    // 5. Collection Rules: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isBootstrappedOwner() &&
+        isValidId(adminId) &&
+        adminId == request.auth.uid &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedOwner() && isValidId(adminId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "رويال كافيه ومحمصة | Royal Roastery & Café ERP",
+  "description": "نظام إدارة المحامص والمقاهي المتكامل لأجهزة أندرويد ونقاط البيع السحابية باللغة العربية",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

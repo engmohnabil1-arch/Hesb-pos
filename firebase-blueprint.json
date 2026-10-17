@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "WorkspaceSync": {
+      "title": "WorkspaceSync",
+      "description": "Real-time synchronized ERP and POS state for a cafe/restaurant workspace belonging to an authenticated owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "The verified email address of the workspace owner.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Name of the restaurant or cafe brand.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "branchId": {
+          "type": "string",
+          "description": "Active branch identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ordersCount": {
+          "type": "number",
+          "description": "Total number of orders synced in the snapshot."
+        },
+        "totalRevenue": {
+          "type": "number",
+          "description": "Total revenue recorded in the workspace snapshot."
+        },
+        "activeTicketsCount": {
+          "type": "number",
+          "description": "Count of active KDS tickets in kitchen/bar."
+        },
+        "syncPayload": {
+          "type": "object",
+          "description": "Bounded operational map containing latest orders, kdsTickets, tables, and inventory summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was last synced."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "brandName",
+        "branchId",
+        "ordersCount",
+        "totalRevenue",
+        "activeTicketsCount",
+        "syncPayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin registry document indexed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Admin verified email.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSync" },
+      "description": "Stores real-time synchronized POS, KDS, Tables, and Inventory state per owner workspace."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Stores trusted administrator records."
+    }
+  }
+}

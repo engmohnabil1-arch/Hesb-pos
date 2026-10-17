@@ -1,0 +1,1800 @@
+import React, { useState } from 'react';
+import {
+  Scale,
+  Sparkles,
+  Cake,
+  RefreshCw,
+  Gift,
+  IceCream,
+  Printer,
+  Plus,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
+  AlertTriangle,
+  PackageCheck,
+  UserCheck,
+  Percent,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import { Product } from '../types';
+
+export interface PatisserieCustomOrderItem {
+  nameAr: string;
+  price: number;
+  unit: string;
+  notes?: string;
+  customerName?: string;
+  customerPhone?: string;
+}
+
+interface PatisserieStudioHubProps {
+  storeName: string;
+  products: Product[];
+  canViewProfits?: boolean;
+  onAddQuickItemToCart: (item: PatisserieCustomOrderItem) => void;
+  onApplyBakeryHappyHourDiscount?: (discountPct: number) => void;
+}
+
+interface CakeReservationRecord {
+  id: string;
+  orderCode: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryDateTime: string;
+  cakeSizeLabel: string;
+  cakeFlavorLabel: string;
+  inscriptionText: string;
+  hasPhotoSheet: boolean;
+  partyAddons: string[];
+  totalCakePrice: number;
+  depositPaid: number;
+  remainingBalance: number;
+  standId?: string;
+  standName?: string;
+  standDepositAmount: number;
+  standReturned: boolean;
+  status: 'in_production' | 'ready' | 'delivered';
+}
+
+interface MixedBoxLineItem {
+  id: string;
+  tierName: string;
+  pricePerKg: number;
+  grams: number;
+  linePrice: number;
+}
+
+interface UpcyclingLogRecord {
+  id: string;
+  timestamp: string;
+  sourceName: string;
+  sourceWeightGrams: number;
+  outputProductName: string;
+  outputUnitsCount: number;
+  extraIngredientsCost: number;
+  unitSellPrice: number;
+  netRecoveredValue: number;
+}
+
+interface TrayReceiveLogRecord {
+  id: string;
+  timestamp: string;
+  trayTypeName: string;
+  traysCount: number;
+  netKgPerTray: number;
+  totalNetKg: number;
+  moistureAllowanceGrams: number;
+}
+
+const PACKAGING_TARE_OPTIONS = [
+  { id: 'tare-250', label: 'علبة ربع كيلو كرتون', tareGrams: 45, boxExtraPrice: 0 },
+  { id: 'tare-500', label: 'علبة نص كيلو كرتون', tareGrams: 70, boxExtraPrice: 0 },
+  { id: 'tare-1000', label: 'علبة 1 كيلو مضلعة', tareGrams: 110, boxExtraPrice: 0 },
+  { id: 'tare-1500', label: 'علبة 1.5 كيلو لوكس', tareGrams: 150, boxExtraPrice: 0 },
+  { id: 'tare-2000-vip', label: 'علبة صاج / قطيفة هدايا VIP (2 كجم)', tareGrams: 220, boxExtraPrice: 65 },
+];
+
+const ORIENTAL_PRICE_TIERS = [
+  { id: 'tier-plain', name: 'شرقي سمن بلدي سادة وكريمة (بسبوسة / كنافة قشطة / جلاش)', pricePerKg: 260 },
+  { id: 'tier-nuts', name: 'شرقي مكسرات مشكلة (بسبوسة بندق / كنافة لوز وكاجو / رموش)', pricePerKg: 380 },
+  { id: 'tier-pistachio', name: 'شرقي فستق حلبي ملكي (بقلاوة تركي / أساور وبورمة فستق)', pricePerKg: 660 },
+  { id: 'tier-chocolate', name: 'شوكولاتة بلجيكي وسويسري بالبندق والبرالين', pricePerKg: 880 },
+  { id: 'tier-kahk', name: 'مشكل كحك وبيتي فور وغريبة بالسمن البلدي', pricePerKg: 320 },
+];
+
+const COUNTER_STAFF_LIST = [
+  'أحمد حسن (ثلاجة الشرقي)',
+  'مصطفى كمال (ثلاجة التورت والغربي)',
+  'محمود سامي (ركن الشوكولاتة والسبوع)',
+  'كريم عاشور (كاشير وميزان مباشر)',
+];
+
+const CAKE_SIZES = [
+  { id: 'sz-20', label: 'مقاس 20 سم (6 - 8 أفراد)', basePrice: 390 },
+  { id: 'sz-24', label: 'مقاس 24 سم (10 - 12 فرد)', basePrice: 520 },
+  { id: 'sz-28', label: 'مقاس 28 سم عائلي (14 - 16 فرد)', basePrice: 680 },
+  { id: 'sz-rect', label: 'مستطيل حفلات 30×40 سم (22 فرد)', basePrice: 950 },
+  { id: 'sz-2tier', label: 'تورتة خطوبة دورين ملكي (30 فرد)', basePrice: 1650 },
+  { id: 'sz-3tier', label: 'تورتة زفاف 3 أدوار على استاند (50 فرد)', basePrice: 2950 },
+];
+
+const CAKE_FLAVORS = [
+  'نصف شوكولاتة فادج نوتيلا + نصف فانيليا ومانجو وفراولة',
+  'فورسيزون ملكي (نوتيلا + لوتس + بستاشيو + كراميل)',
+  'شوكولاتة بلجيكي دبل كرانش وبندق مكرمل',
+  'ريد فيلفيت وكريم تشيز وتوت بري',
+  'وايت شوكليت وفستق حلبي وتوت أحمر',
+];
+
+const STAND_DEPOSIT_OPTIONS = [
+  { id: 'NONE', label: 'بدون استاند خارجي (قاعدة كرتون ذهبية عادية)', deposit: 0 },
+  { id: 'STD-ACR-3', label: 'استاند أفراح أكريليك 3 أدوار مضيء (كود STD-01)', deposit: 600 },
+  { id: 'STD-GLD-5', label: 'استاند زفاف معدن ذهبي ملكي 5 أدوار (كود STD-02)', deposit: 1200 },
+  { id: 'TRY-CRYSTAL', label: 'صينية تقديم شرقي وشوكولاتة كريستال/استانلس (كود TRY-09)', deposit: 500 },
+];
+
+const UPCYCLING_RECIPES = [
+  {
+    id: 'up-trifle',
+    sourceName: 'كسر وبواقي كيك فانيليا وشوكولاتة وجاتوه سليم',
+    outputName: 'كاس ترايفل سعادة بالمانجو والنوتيلا / ديسباسيتو',
+    gramsPerUnit: 120,
+    extraCostPerUnit: 18,
+    sellPricePerUnit: 95,
+  },
+  {
+    id: 'up-cakepops',
+    sourceName: 'أطراف وكسر أسبونج كيك وتورت',
+    outputName: 'علبة كرات شوكولاتة بلجيكي (Cake Pops - 6 قطع)',
+    gramsPerUnit: 180,
+    extraCostPerUnit: 22,
+    sellPricePerUnit: 110,
+  },
+  {
+    id: 'up-omali',
+    sourceName: 'كسر ملفيه ورقائق وكرواسون زبدة',
+    outputName: 'طاجن فخار أم علي بالقشطة البلدي والمكسرات',
+    gramsPerUnit: 110,
+    extraCostPerUnit: 20,
+    sellPricePerUnit: 95,
+  },
+  {
+    id: 'up-madalaa',
+    sourceName: 'أطراف صاجات كنافة وبسبوسة طازجة',
+    outputName: 'كاس كنافة نابلسية بالمانجو والنوتيلا / مدلعة',
+    gramsPerUnit: 140,
+    extraCostPerUnit: 24,
+    sellPricePerUnit: 105,
+  },
+];
+
+export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
+  storeName,
+  canViewProfits = false,
+  onAddQuickItemToCart,
+  onApplyBakeryHappyHourDiscount,
+}) => {
+  const [activeTab, setActiveTab] = useState<
+    'scale_mixed' | 'custom_cakes' | 'tray_upcycle' | 'sebou_seasons' | 'gelato_bakery'
+  >('scale_mixed');
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(true);
+  const [toastMsg, setToastMsg] = useState<string>('');
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3500);
+  };
+
+  // ============================================================================
+  // TAB 1: AUTO-TARE SCALE & MULTI-TIER MIXED BOX BUILDER
+  // ============================================================================
+  const [selectedTareId, setSelectedTareId] = useState<string>('tare-1000');
+  const [selectedTierId, setSelectedTierId] = useState<string>('tier-pistachio');
+  const [inputMode, setInputMode] = useState<'weight_grams' | 'fixed_egp'>('weight_grams');
+  const [grossWeightGramsInput, setGrossWeightGramsInput] = useState<string>('610');
+  const [fixedEgpInput, setFixedEgpInput] = useState<string>('200');
+  const [selectedSalesperson, setSelectedSalesperson] = useState<string>(COUNTER_STAFF_LIST[0]);
+  const [mixedBoxLines, setMixedBoxLines] = useState<MixedBoxLineItem[]>([
+    {
+      id: 'mbl-1',
+      tierName: 'شرقي فستق حلبي ملكي (بقلاوة تركي / أساور وبورمة فستق)',
+      pricePerKg: 660,
+      grams: 500,
+      linePrice: 330,
+    },
+    {
+      id: 'mbl-2',
+      tierName: 'شرقي سمن بلدي سادة وكريمة (بسبوسة / كنافة قشطة / جلاش)',
+      pricePerKg: 260,
+      grams: 500,
+      linePrice: 130,
+    },
+  ]);
+
+  const currentTareObj =
+    PACKAGING_TARE_OPTIONS.find((t) => t.id === selectedTareId) || PACKAGING_TARE_OPTIONS[2];
+  const currentTierObj =
+    ORIENTAL_PRICE_TIERS.find((t) => t.id === selectedTierId) || ORIENTAL_PRICE_TIERS[0];
+
+  const rawGrossGrams = Math.max(0, parseFloat(grossWeightGramsInput) || 0);
+  const netWeightGramsAfterTare =
+    inputMode === 'weight_grams'
+      ? Math.max(0, rawGrossGrams - currentTareObj.tareGrams)
+      : Math.round(((parseFloat(fixedEgpInput) || 0) / currentTierObj.pricePerKg) * 1000);
+
+  const singleLineCalculatedPrice =
+    inputMode === 'fixed_egp'
+      ? Math.max(0, parseFloat(fixedEgpInput) || 0)
+      : Math.round((netWeightGramsAfterTare / 1000) * currentTierObj.pricePerKg);
+
+  const handleAddLineToMixedBox = () => {
+    if (netWeightGramsAfterTare <= 0) return;
+    const newLine: MixedBoxLineItem = {
+      id: `mbl-${Date.now()}`,
+      tierName: currentTierObj.name,
+      pricePerKg: currentTierObj.pricePerKg,
+      grams: netWeightGramsAfterTare,
+      linePrice: singleLineCalculatedPrice,
+    };
+    setMixedBoxLines((prev) => [...prev, newLine]);
+    showToast(`تم إضافة ${netWeightGramsAfterTare} جرام صافي إلى العلبة المشكلة ✓`);
+  };
+
+  const totalMixedGrams = mixedBoxLines.reduce((s, l) => s + l.grams, 0);
+  const totalMixedPrice =
+    mixedBoxLines.reduce((s, l) => s + l.linePrice, 0) + currentTareObj.boxExtraPrice;
+
+  const handlePushMixedBoxToCart = () => {
+    if (mixedBoxLines.length === 0) return;
+    const breakdownText = mixedBoxLines
+      .map((l) => `${l.grams}جم ${l.tierName.split('(')[0].trim()} (${l.linePrice}ج)`)
+      .join(' + ');
+    onAddQuickItemToCart({
+      nameAr: `علبة شرقي مشكل مخصصة بالميزان (${(totalMixedGrams / 1000).toFixed(3)} كجم صافي)`,
+      price: totalMixedPrice,
+      unit: `${currentTareObj.label} (خصم فارغ ${currentTareObj.tareGrams}جم)`,
+      notes: `مكونات العلبة: ${breakdownText} • خصم وزن العلبة الفارغة (${currentTareObj.tareGrams} جم) تلقائياً • تجهيز: ${selectedSalesperson}`,
+    });
+    showToast('تم إرسال العلبة المشكلة الصافية إلى الفاتورة بنجاح ✓');
+  };
+
+  const handlePushSingleWeighedItemToCart = () => {
+    if (netWeightGramsAfterTare <= 0) return;
+    onAddQuickItemToCart({
+      nameAr: `${currentTierObj.name} (${netWeightGramsAfterTare} جرام صافي)`,
+      price: singleLineCalculatedPrice + currentTareObj.boxExtraPrice,
+      unit: `وزن صافي بعد خصم ${currentTareObj.tareGrams}جم فارغ`,
+      notes: `الوزن القائم على الميزان: ${
+        netWeightGramsAfterTare + currentTareObj.tareGrams
+      } جم - خصم فارغ (${currentTareObj.label}: ${
+        currentTareObj.tareGrams
+      } جم) = صافي ${netWeightGramsAfterTare} جم • تجهيز: ${selectedSalesperson}`,
+    });
+    showToast('تم إضافة الوزن الصافي للفاتورة بعد خصم وزن العلبة الفارغة ✓');
+  };
+
+  // ============================================================================
+  // TAB 2: CUSTOM CAKES & REFUNDABLE STAND DEPOSIT TRACKER
+  // ============================================================================
+  const [cakeCustomerName, setCakeCustomerName] = useState<string>('');
+  const [cakeCustomerPhone, setCakeCustomerPhone] = useState<string>('');
+  const [cakeDeliveryDate, setCakeDeliveryDate] = useState<string>('غداً 07:00 مساءً');
+  const [selectedCakeSizeId, setSelectedCakeSizeId] = useState<string>('sz-24');
+  const [selectedCakeFlavor, setSelectedCakeFlavor] = useState<string>(CAKE_FLAVORS[0]);
+  const [cakeInscription, setCakeInscription] = useState<string>('Happy Birthday ');
+  const [hasEdiblePhoto, setHasEdiblePhoto] = useState<boolean>(false);
+  const [selectedPartyAddons, setSelectedPartyAddons] = useState<string[]>([
+    'شموع شرار ذهبية (25 ج)',
+  ]);
+  const [selectedStandId, setSelectedStandId] = useState<string>('NONE');
+  const [customCakeDepositInput, setCustomCakeDepositInput] = useState<string>('300');
+
+  const [cakeReservations, setCakeReservations] = useState<CakeReservationRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('hisba_patisserie_cake_orders_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_e) {}
+    return [
+      {
+        id: 'ck-101',
+        orderCode: 'CAKE-901',
+        customerName: 'د. طارق المنشاوي',
+        customerPhone: '01002233445',
+        deliveryDateTime: 'اليوم 08:00 مساءً',
+        cakeSizeLabel: 'تورتة خطوبة دورين ملكي (30 فرد)',
+        cakeFlavorLabel: 'فورسيزون ملكي (نوتيلا + لوتس + بستاشيو + كراميل)',
+        inscriptionText: 'Congratulations Omar & Farida 💍',
+        hasPhotoSheet: false,
+        partyAddons: ['شموع شرار ذهبية (25 ج)', 'سكين تورتة أكريليك (20 ج)'],
+        totalCakePrice: 1695,
+        depositPaid: 700,
+        remainingBalance: 995,
+        standId: 'STD-ACR-3',
+        standName: 'استاند أفراح أكريليك 3 أدوار مضيء (كود STD-01)',
+        standDepositAmount: 600,
+        standReturned: false,
+        status: 'ready',
+      },
+      {
+        id: 'ck-102',
+        orderCode: 'CAKE-902',
+        customerName: 'مدام نرمين سامي',
+        customerPhone: '01115566778',
+        deliveryDateTime: 'غداً 06:30 مساءً',
+        cakeSizeLabel: 'مقاس 28 سم عائلي (14 - 16 فرد)',
+        cakeFlavorLabel: 'نصف شوكولاتة فادج نوتيلا + نصف فانيليا ومانجو وفراولة',
+        inscriptionText: 'Happy Birthday Youssef 7 Years 🎂',
+        hasPhotoSheet: true,
+        partyAddons: ['شمعة رقم ذهبي (20 ج)'],
+        totalCakePrice: 785,
+        depositPaid: 300,
+        remainingBalance: 485,
+        standId: 'NONE',
+        standName: 'بدون استاند خارجي',
+        standDepositAmount: 0,
+        standReturned: true,
+        status: 'in_production',
+      },
+    ];
+  });
+
+  const saveCakeReservations = (next: CakeReservationRecord[]) => {
+    setCakeReservations(next);
+    try {
+      localStorage.setItem('hisba_patisserie_cake_orders_v1', JSON.stringify(next));
+    } catch (_e) {}
+  };
+
+  const currentCakeSizeObj =
+    CAKE_SIZES.find((s) => s.id === selectedCakeSizeId) || CAKE_SIZES[1];
+  const currentStandObj =
+    STAND_DEPOSIT_OPTIONS.find((s) => s.id === selectedStandId) || STAND_DEPOSIT_OPTIONS[0];
+
+  const addonsTotalCost = selectedPartyAddons.reduce((sum, item) => {
+    const match = item.match(/\((\d+)/);
+    return sum + (match ? parseInt(match[1], 10) : 0);
+  }, 0);
+
+  const calculatedTotalCakePrice =
+    currentCakeSizeObj.basePrice + (hasEdiblePhoto ? 85 : 0) + addonsTotalCost;
+  const parsedCakeDeposit = Math.min(
+    calculatedTotalCakePrice,
+    Math.max(0, parseFloat(customCakeDepositInput) || 0)
+  );
+  const calculatedCakeRemaining = Math.max(0, calculatedTotalCakePrice - parsedCakeDeposit);
+
+  const printCustomCakeTicket80mm = (rec: CakeReservationRecord) => {
+    const win = window.open('', '_blank', 'width=420,height=720');
+    if (!win) return;
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>إيصال حجز تورتة وأمر تشغيل المعمل - ${rec.orderCode}</title>
+  <style>
+    @page { size: 80mm auto; margin: 2mm; }
+    * { box-sizing: border-box; font-family: 'Cairo', Tahoma, sans-serif; }
+    body { margin: 0; padding: 6px; width: 76mm; color: #000; background: #fff; font-size: 12px; }
+    .box { border: 2px solid #000; border-radius: 6px; padding: 6px; margin-bottom: 8px; }
+    .title { font-size: 14px; font-weight: 900; text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 4px; margin-bottom: 5px; }
+    .row { display: flex; justify-content: space-between; margin: 3px 0; font-size: 11px; }
+    .cut { border-top: 2px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; font-weight: 900; padding-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="title">${storeName}<br/>إيصال حجز تورتة وعربون عميل (${rec.orderCode})</div>
+    <div class="row"><span>العميل:</span><strong>${rec.customerName} (${rec.customerPhone})</strong></div>
+    <div class="row"><span>موعد الاستلام:</span><strong>${rec.deliveryDateTime}</strong></div>
+    <div class="row"><span>المقاس:</span><strong>${rec.cakeSizeLabel}</strong></div>
+    <div class="row"><span>الحشو:</span><strong>${rec.cakeFlavorLabel}</strong></div>
+    <div class="row"><span>الكتابة:</span><strong>${rec.inscriptionText}</strong></div>
+    <hr/>
+    <div class="row"><span>إجمالي التورتة والملحقات:</span><strong>${rec.totalCakePrice} ج.م</strong></div>
+    <div class="row"><span>العربون المدفوع:</span><strong>${rec.depositPaid} ج.م</strong></div>
+    <div class="row" style="font-size:13px;"><span>المتبقي عند الاستلام:</span><strong>${rec.remainingBalance} ج.م</strong></div>
+    ${
+      rec.standDepositAmount > 0
+        ? `<div class="row" style="border-top:1px solid #000;padding-top:4px;margin-top:4px;"><span>تأمين عهدة مسترد (${rec.standName}):</span><strong>+${rec.standDepositAmount} ج.م (يُرد عند إرجاع الاستاند)</strong></div>`
+        : ''
+    }
+  </div>
+  <div class="cut">✂️ يُفصل ويرسل لمعمل الحلواني والتزيين ✂️</div>
+  <div class="box">
+    <div class="title">👨‍🍳 أمر تشغيل معمل التورت (${rec.orderCode})</div>
+    <div class="row"><span>تاريخ التسليم:</span><strong>${rec.deliveryDateTime}</strong></div>
+    <div class="row"><span>المقاس:</span><strong>${rec.cakeSizeLabel}</strong></div>
+    <div class="row"><span>الحشو:</span><strong>${rec.cakeFlavorLabel}</strong></div>
+    <div class="row"><span>عبارة الكتابة:</span><strong style="font-size:13px;">«${rec.inscriptionText}»</strong></div>
+    <div class="row"><span>صورة شيت سكر:</span><strong>${rec.hasPhotoSheet ? 'نعم (مرفق صورة)' : 'لا'}</strong></div>
+    <div class="row"><span>الاستاند:</span><strong>${rec.standName || 'قاعدة عادية'}</strong></div>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
+  const handleCreateCakeReservation = (sendToPosCart: boolean) => {
+    const newRec: CakeReservationRecord = {
+      id: `ck-${Date.now()}`,
+      orderCode: `CAKE-${Math.floor(100 + Math.random() * 900)}`,
+      customerName: cakeCustomerName.trim() || 'عميل حجز تورتة',
+      customerPhone: cakeCustomerPhone.trim() || '01000000000',
+      deliveryDateTime: cakeDeliveryDate,
+      cakeSizeLabel: currentCakeSizeObj.label,
+      cakeFlavorLabel: selectedCakeFlavor,
+      inscriptionText: cakeInscription.trim() || 'بدون كتابة',
+      hasPhotoSheet: hasEdiblePhoto,
+      partyAddons: selectedPartyAddons,
+      totalCakePrice: calculatedTotalCakePrice,
+      depositPaid: parsedCakeDeposit,
+      remainingBalance: calculatedCakeRemaining,
+      standId: currentStandObj.id,
+      standName: currentStandObj.label,
+      standDepositAmount: currentStandObj.deposit,
+      standReturned: currentStandObj.deposit === 0,
+      status: 'in_production',
+    };
+    saveCakeReservations([newRec, ...cakeReservations]);
+
+    if (sendToPosCart) {
+      const amountToCollectNow = parsedCakeDeposit + currentStandObj.deposit;
+      onAddQuickItemToCart({
+        nameAr: `عربون حجز ${currentCakeSizeObj.label} (${newRec.orderCode})`,
+        price: amountToCollectNow,
+        unit:
+          currentStandObj.deposit > 0
+            ? `شامل ${currentStandObj.deposit}ج تأمين استاند مسترد`
+            : `عربون حجز (متبقي ${calculatedCakeRemaining}ج)`,
+        notes: `الحشو: ${selectedCakeFlavor} • الكتابة: «${newRec.inscriptionText}» • الاستلام: ${cakeDeliveryDate} • إجمالي التورتة: ${calculatedTotalCakePrice}ج (المدفوع عربون: ${parsedCakeDeposit}ج + تأمين عهدة مسترد: ${currentStandObj.deposit}ج | المتبقي عند الاستلام: ${calculatedCakeRemaining}ج)`,
+        customerName: newRec.customerName,
+        customerPhone: newRec.customerPhone,
+      });
+    }
+    showToast(`تم تسجيل حجز التورتة (${newRec.orderCode}) وأمر تشغيل المعمل بنجاح ✓`);
+  };
+
+  // ============================================================================
+  // TAB 3: FACTORY TRAY RECEIVER & RE-WORK / UPCYCLING ENGINE
+  // ============================================================================
+  const [selectedTrayName, setSelectedTrayName] = useState<string>(
+    'صاج بسبوسة سمن بلدي بالبندق'
+  );
+  const [traysCountInput, setTraysCountInput] = useState<string>('3');
+  const [netKgPerTrayInput, setNetKgPerTrayInput] = useState<string>('4.200');
+  const [trayLogs, setTrayLogs] = useState<TrayReceiveLogRecord[]>([
+    {
+      id: 'tr-1',
+      timestamp: 'اليوم 08:30 ص',
+      trayTypeName: 'صاج بسبوسة سمن بلدي بالبندق',
+      traysCount: 4,
+      netKgPerTray: 4.25,
+      totalNetKg: 17.0,
+      moistureAllowanceGrams: 425,
+    },
+    {
+      id: 'tr-2',
+      timestamp: 'اليوم 09:00 ص',
+      trayTypeName: 'صاج كنافة أساور وبورمة فستق حلبي',
+      traysCount: 2,
+      netKgPerTray: 3.8,
+      totalNetKg: 7.6,
+      moistureAllowanceGrams: 190,
+    },
+  ]);
+
+  const [selectedUpcycleId, setSelectedUpcycleId] = useState<string>('up-trifle');
+  const [upcycleSourceGramsInput, setUpcycleSourceGramsInput] = useState<string>('1200');
+  const [upcycleLogs, setUpcycleLogs] = useState<UpcyclingLogRecord[]>([
+    {
+      id: 'up-log-1',
+      timestamp: 'اليوم 11:15 ص',
+      sourceName: 'كسر وبواقي كيك فانيليا وشوكولاتة وجاتوه سليم',
+      sourceWeightGrams: 1440,
+      outputProductName: 'كاس ترايفل سعادة بالمانجو والنوتيلا / ديسباسيتو',
+      outputUnitsCount: 12,
+      extraIngredientsCost: 216,
+      unitSellPrice: 95,
+      netRecoveredValue: 924,
+    },
+  ]);
+
+  const currentUpcycleRecipe =
+    UPCYCLING_RECIPES.find((r) => r.id === selectedUpcycleId) || UPCYCLING_RECIPES[0];
+  const parsedUpcycleGrams = Math.max(0, parseFloat(upcycleSourceGramsInput) || 0);
+  const producedUpcycleUnits = Math.max(
+    1,
+    Math.floor(parsedUpcycleGrams / currentUpcycleRecipe.gramsPerUnit)
+  );
+  const totalExtraCost = producedUpcycleUnits * currentUpcycleRecipe.extraCostPerUnit;
+  const totalRevenueFromUpcycle = producedUpcycleUnits * currentUpcycleRecipe.sellPricePerUnit;
+  const netRecoveredProfit = totalRevenueFromUpcycle - totalExtraCost;
+
+  const handleRecordTrayReceipt = () => {
+    const count = Math.max(1, parseInt(traysCountInput, 10) || 1);
+    const kgPerTray = Math.max(0.5, parseFloat(netKgPerTrayInput) || 4.0);
+    const totalKg = Number((count * kgPerTray).toFixed(3));
+    const allowanceGrams = Math.round(totalKg * 1000 * 0.025); // 2.5% natural syrup moisture loss allowance
+    const newTray: TrayReceiveLogRecord = {
+      id: `tr-${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      trayTypeName: selectedTrayName,
+      traysCount: count,
+      netKgPerTray: kgPerTray,
+      totalNetKg: totalKg,
+      moistureAllowanceGrams: allowanceGrams,
+    };
+    setTrayLogs((prev) => [newTray, ...prev]);
+    showToast(
+      `تم استلام ${count} صاج (${totalKg} كجم صافي) مع اعتماد ${allowanceGrams} جم سماحية تبخير شربات طبيعية ✓`
+    );
+  };
+
+  const handleExecuteUpcycling = (addToCartNow: boolean) => {
+    const newLog: UpcyclingLogRecord = {
+      id: `up-${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      sourceName: currentUpcycleRecipe.sourceName,
+      sourceWeightGrams: parsedUpcycleGrams,
+      outputProductName: currentUpcycleRecipe.outputName,
+      outputUnitsCount: producedUpcycleUnits,
+      extraIngredientsCost: totalExtraCost,
+      unitSellPrice: currentUpcycleRecipe.sellPricePerUnit,
+      netRecoveredValue: netRecoveredProfit,
+    };
+    setUpcycleLogs((prev) => [newLog, ...prev]);
+    if (addToCartNow) {
+      onAddQuickItemToCart({
+        nameAr: currentUpcycleRecipe.outputName,
+        price: currentUpcycleRecipe.sellPricePerUnit,
+        unit: 'كاس / طاجن طازج (إنتاج المعمل)',
+        notes: `إنتاج تدوير طازج بالمعمل — صافي ربح مسترد: ${netRecoveredProfit} ج.م`,
+      });
+    }
+    showToast(
+      `تم تحويل ${parsedUpcycleGrams} جم بواقي إلى ${producedUpcycleUnits}× (${currentUpcycleRecipe.outputName}) بصافي ربح مسترد +${netRecoveredProfit} ج.م ✓`
+    );
+  };
+
+  // ============================================================================
+  // TAB 4: SEBOU' BONBONNIERE & SEASONAL KAHK / MAWLID ASSORTMENT BUILDER
+  // ============================================================================
+  const [sebouBabyName, setSebouBabyName] = useState<string>('المولود: زين');
+  const [sebouGenderTheme, setSebouGenderTheme] = useState<string>(
+    '👶 مولود ولد (شريط ستان لبني وذهبي)'
+  );
+  const [sebouBoxStyle, setSebouBoxStyle] = useState<{ label: string; unitBoxCost: number }>({
+    label: 'بونبونيرة أكريليك كريستال بالشمعة',
+    unitBoxCost: 35,
+  });
+  const [sebouFilling, setSebouFilling] = useState<{ label: string; unitFillCost: number }>({
+    label: '3 قطع شوكولاتة بلجيكي + لوز وملبن ملبس وحمص',
+    unitFillCost: 50,
+  });
+  const [sebouQtyInput, setSebouQtyInput] = useState<string>('50');
+
+  const parsedSebouQty = Math.max(1, parseInt(sebouQtyInput, 10) || 1);
+  const singleSebouPrice = sebouBoxStyle.unitBoxCost + sebouFilling.unitFillCost;
+  const totalSebouOrderPrice = singleSebouPrice * parsedSebouQty;
+
+  // Seasonal Box Builder (Kahk / Mawlid)
+  const [seasonBoxTitle, setSeasonBoxTitle] = useState<string>(
+    'علبة كحك العيد الملكية بالسمن البلدي (تشكيل مخصص)'
+  );
+  const [kahkPlainPacks, setKahkPlainPacks] = useState<number>(2);
+  const [kahkMalbanPacks, setKahkMalbanPacks] = useState<number>(2);
+  const [petitFourPacks, setPetitFourPacks] = useState<number>(2);
+  const [ghorayebaPacks, setGhorayebaPacks] = useState<number>(1);
+  const [biscuitPacks, setBiscuitPacks] = useState<number>(1);
+
+  const totalSeasonPacks =
+    kahkPlainPacks + kahkMalbanPacks + petitFourPacks + ghorayebaPacks + biscuitPacks;
+  const totalSeasonWeightKg = Number((totalSeasonPacks * 0.25).toFixed(2));
+  const calculatedSeasonBoxPrice =
+    kahkPlainPacks * 75 +
+    kahkMalbanPacks * 75 +
+    petitFourPacks * 90 +
+    ghorayebaPacks * 85 +
+    biscuitPacks * 65;
+
+  // ============================================================================
+  // TAB 5: GELATO SCOOP BUILDER & AFTER-10PM BAKERY HAPPY HOUR
+  // ============================================================================
+  const [gelatoServing, setGelatoServing] = useState<{
+    label: string;
+    scoops: number;
+    basePrice: number;
+  }>({
+    label: 'بولتين جلاتو إيطالي (170 جم)',
+    scoops: 2,
+    basePrice: 115,
+  });
+  const [gelatoConeType, setGelatoConeType] = useState<{ label: string; extra: number }>({
+    label: 'بسكويت وافل مخبوز طازج بالفرع',
+    extra: 15,
+  });
+  const [selectedGelatoFlavors, setSelectedGelatoFlavors] = useState<string[]>([
+    'مانجو عويس طبيعي',
+    'فستق حلبي إيطالي (+20ج)',
+  ]);
+  const [bakeryHappyHourPct, setBakeryHappyHourPct] = useState<number>(0);
+
+  const gelatoFlavorPremium = selectedGelatoFlavors.reduce((acc, flv) => {
+    if (flv.includes('+20')) return acc + 20;
+    if (flv.includes('+15')) return acc + 15;
+    return acc;
+  }, 0);
+  const finalGelatoPrice = gelatoServing.basePrice + gelatoConeType.extra + gelatoFlavorPremium;
+
+  return (
+    <div className="rounded-2xl border border-amber-300/90 bg-gradient-to-l from-amber-50/90 via-white to-orange-50/50 p-2.5 shadow-2xs space-y-2.5">
+      {/* Compact 1-Row POS Studio Bar (Zero Clutter — Products stay immediately visible!) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Active Studio Tool Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span className="text-xs font-black text-[#9A3412] shrink-0 ml-1 flex items-center gap-1">
+            <span>🍯 أدوات الحلواني:</span>
+          </span>
+          {[
+            {
+              id: 'scale_mixed' as const,
+              label: '⚖️ علبة مشكل وخصم الفارغ',
+            },
+            {
+              id: 'custom_cakes' as const,
+              label: `🎂 حجز تورتة وتأمين استاند (${cakeReservations.length})`,
+            },
+            {
+              id: 'sebou_seasons' as const,
+              label: '🎁 السبوع وكحك المواسم',
+            },
+            {
+              id: 'gelato_bakery' as const,
+              label: '🍨 الجلاتو وخصم السهرة',
+            },
+            {
+              id: 'tray_upcycle' as const,
+              label: '🍯 استلام الصاجات وتدوير الكسر',
+            },
+          ].map((t) => {
+            const isOpenAndActive = !isCollapsed && activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  if (!isCollapsed && activeTab === t.id) {
+                    setIsCollapsed(true);
+                  } else {
+                    setActiveTab(t.id);
+                    setIsCollapsed(false);
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${
+                  isOpenAndActive
+                    ? 'bg-[#9A3412] text-white border-[#9A3412] shadow-xs ring-2 ring-amber-300'
+                    : 'bg-white hover:bg-amber-100/70 text-slate-800 border-amber-200/90'
+                }`}
+              >
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right Actions: Counter Salesperson Selector + Close Tool Button */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <select
+            value={selectedSalesperson}
+            onChange={(e) => setSelectedSalesperson(e.target.value)}
+            className="rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-black text-slate-900 cursor-pointer"
+            title="البائع المسؤول عن التجهيز والوزن على الرخامة"
+          >
+            {COUNTER_STAFF_LIST.map((st) => (
+              <option key={st} value={st}>
+                👤 {st}
+              </option>
+            ))}
+          </select>
+
+          {!isCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(true)}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+            >
+              <span>إغلاق الأداة ✕</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {toastMsg && (
+        <div className="rounded-xl bg-emerald-600 text-white px-3 py-2 text-xs font-black flex items-center justify-between shadow-sm">
+          <span>{toastMsg}</span>
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        </div>
+      )}
+
+      {!isCollapsed && (
+        <>
+          <div className="border-t border-amber-200/80 pt-1" />
+
+          {/* ================================================================
+              1. SCALE, AUTO-TARE & MULTI-TIER MIXED BOX BUILDER
+             ================================================================ */}
+          {activeTab === 'scale_mixed' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Right Column: Auto-Tare & Weight / EGP Calculator (7 cols) */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                    <Scale className="h-4 w-4" />
+                    <span>1. اختيار العلبة وخصم وزن الفارغ تلقائياً (Auto-Tare Deduction)</span>
+                  </div>
+                  <select
+                    value={selectedSalesperson}
+                    onChange={(e) => setSelectedSalesperson(e.target.value)}
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-black text-slate-900"
+                  >
+                    {COUNTER_STAFF_LIST.map((st) => (
+                      <option key={st} value={st}>
+                        👤 البائع: {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Packaging Box Tare Selector */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  {PACKAGING_TARE_OPTIONS.map((pk) => {
+                    const isSel = selectedTareId === pk.id;
+                    return (
+                      <button
+                        key={pk.id}
+                        type="button"
+                        onClick={() => setSelectedTareId(pk.id)}
+                        className={`p-2 rounded-xl border text-right transition cursor-pointer ${
+                          isSel
+                            ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                            : 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black line-clamp-1">{pk.label}</div>
+                        <div
+                          className={`text-[10px] font-mono font-bold ${
+                            isSel ? 'text-amber-100' : 'text-emerald-700'
+                          }`}
+                        >
+                          خصم فارغ: -{pk.tareGrams} جم
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Oriental Tier Selector */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-black text-slate-700 block">
+                    2. اختر الفئة السعرية للصنف الموزون (سادة / مكسرات / فستق حلبي / شوكولاتة):
+                  </label>
+                  <select
+                    value={selectedTierId}
+                    onChange={(e) => setSelectedTierId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-black text-slate-900"
+                  >
+                    {ORIENTAL_PRICE_TIERS.map((tier) => (
+                      <option key={tier.id} value={tier.id}>
+                        {tier.name} — ({tier.pricePerKg} ج.م / للكيلو الصافي)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Weight on Scale vs Fixed EGP Amount */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end bg-amber-50/60 border border-amber-200 rounded-xl p-2.5">
+                  <div>
+                    <div className="flex items-center gap-1 mb-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setInputMode('weight_grams')}
+                        className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-black cursor-pointer ${
+                          inputMode === 'weight_grams'
+                            ? 'bg-[#9A3412] text-white'
+                            : 'bg-white text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        ⚖️ بالوزن القائم عالميزان (جرام)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInputMode('fixed_egp')}
+                        className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-black cursor-pointer ${
+                          inputMode === 'fixed_egp'
+                            ? 'bg-[#9A3412] text-white'
+                            : 'bg-white text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        💵 بمبلغ مقطوع (اديني بـ X ج)
+                      </button>
+                    </div>
+
+                    {inputMode === 'weight_grams' ? (
+                      <div className="space-y-1">
+                        <input
+                          type="number"
+                          value={grossWeightGramsInput}
+                          onChange={(e) => setGrossWeightGramsInput(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono font-black text-slate-900"
+                          placeholder="الوزن بالعلبة عالميزان بالجرام..."
+                        />
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {[
+                            { lbl: 'ربع صافي', g: 250 + currentTareObj.tareGrams },
+                            { lbl: 'نص صافي', g: 500 + currentTareObj.tareGrams },
+                            { lbl: 'كيلو إلا ربع', g: 750 + currentTareObj.tareGrams },
+                            { lbl: '1 كيلو صافي', g: 1000 + currentTareObj.tareGrams },
+                          ].map((q) => (
+                            <button
+                              key={q.lbl}
+                              type="button"
+                              onClick={() => setGrossWeightGramsInput(String(q.g))}
+                              className="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-amber-300 text-[10px] font-black text-slate-800 cursor-pointer"
+                            >
+                              {q.lbl} ({q.g}جم بالعلبة)
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <input
+                          type="number"
+                          value={fixedEgpInput}
+                          onChange={(e) => setFixedEgpInput(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono font-black text-slate-900"
+                          placeholder="المبلغ المطلوب بالجنيه..."
+                        />
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {[100, 150, 200, 300, 500].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => setFixedEgpInput(String(amt))}
+                              className="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-amber-300 text-[10px] font-black text-slate-800 cursor-pointer"
+                            >
+                              بـ {amt} ج
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Net Weight & Price Readout */}
+                  <div className="rounded-xl bg-slate-900 text-white p-2.5 space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-400">الوزن الصافي (بعد خصم {currentTareObj.tareGrams}جم):</span>
+                      <span className="font-mono font-black text-amber-400 text-xs">
+                        {netWeightGramsAfterTare} جرام صافي
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs border-t border-slate-700 pt-1">
+                      <span className="font-bold text-slate-300">السعر الصافي:</span>
+                      <span className="font-mono font-black text-emerald-400 text-sm">
+                        {singleLineCalculatedPrice} ج.م
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={handlePushSingleWeighedItemToCart}
+                        className="py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black cursor-pointer"
+                      >
+                        + بيع مباشر للفاتورة
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddLineToMixedBox}
+                        className="py-1.5 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black cursor-pointer"
+                      >
+                        + أضف لعلبة المشكل
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Left Column: Cumulative Mixed Box Builder (5 cols) */}
+              <div className="lg:col-span-5 rounded-2xl border border-amber-300 bg-amber-50/40 p-3 flex flex-col justify-between space-y-2.5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-slate-900">
+                      📦 تجميع علبة شرقي مشكل متعددة الفئات (فستق + بندق + سادة)
+                    </span>
+                    {mixedBoxLines.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setMixedBoxLines([])}
+                        className="text-[10px] font-black text-rose-600 hover:underline cursor-pointer"
+                      >
+                        تفريغ العلبة
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                    {mixedBoxLines.length === 0 ? (
+                      <div className="text-center py-6 text-xs text-slate-400 font-bold">
+                        العلبة المشكلة فارغة — أضف أصنافاً من الميزان على اليمين
+                      </div>
+                    ) : (
+                      mixedBoxLines.map((line) => (
+                        <div
+                          key={line.id}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-white border border-amber-200 px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-black text-slate-900 truncate text-[11px]">
+                              {line.tierName}
+                            </div>
+                            <div className="text-[10px] font-mono font-bold text-slate-500">
+                              {line.grams} جم صافي × {line.pricePerKg} ج/كجم
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono font-black text-emerald-700">
+                              {line.linePrice} ج.م
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMixedBoxLines((prev) => prev.filter((x) => x.id !== line.id))
+                              }
+                              className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t border-amber-200 pt-2 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-black text-slate-900">
+                    <span>
+                      إجمالي صافي العلبة: {(totalMixedGrams / 1000).toFixed(3)} كجم (خصم فارغ{' '}
+                      {currentTareObj.tareGrams}جم)
+                    </span>
+                    <span className="font-mono text-sm text-[#9A3412]">{totalMixedPrice} ج.م</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handlePushMixedBoxToCart}
+                    disabled={mixedBoxLines.length === 0}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#9A3412] hover:bg-amber-800 disabled:opacity-40 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>إدراج علبة المشكل المجمعة في فاتورة الكاشير ({totalMixedPrice} ج.م)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================
+              2. CUSTOM CAKES & REFUNDABLE STAND DEPOSIT TRACKER
+             ================================================================ */}
+          {activeTab === 'custom_cakes' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Right Form: Custom Cake & Stand Deposit Builder (7 cols) */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                  <Cake className="h-4 w-4" />
+                  <span>حجز تورتة مناسبات / فرح + فصل تأمين الاستاند المسترد عن المبيعات</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={cakeCustomerName}
+                    onChange={(e) => setCakeCustomerName(e.target.value)}
+                    placeholder="اسم العميل صاحب الحجز..."
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                  />
+                  <input
+                    type="tel"
+                    value={cakeCustomerPhone}
+                    onChange={(e) => setCakeCustomerPhone(e.target.value)}
+                    placeholder="رقم موبايل العميل..."
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-mono font-bold text-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={cakeDeliveryDate}
+                    onChange={(e) => setCakeDeliveryDate(e.target.value)}
+                    placeholder="موعد وساعة الاستلام..."
+                    className="rounded-xl border border-amber-300 bg-amber-50/60 px-2.5 py-1.5 text-xs font-black text-slate-900"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-black text-slate-600 block mb-1">
+                      مقاس التورتة / عدد الأدوار:
+                    </label>
+                    <select
+                      value={selectedCakeSizeId}
+                      onChange={(e) => setSelectedCakeSizeId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black text-slate-900"
+                    >
+                      {CAKE_SIZES.map((sz) => (
+                        <option key={sz.id} value={sz.id}>
+                          {sz.label} — ({sz.basePrice} ج.م)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-black text-slate-600 block mb-1">
+                      الحشو الداخلي والنكهات (نصفين أو كامل):
+                    </label>
+                    <select
+                      value={selectedCakeFlavor}
+                      onChange={(e) => setSelectedCakeFlavor(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black text-slate-900"
+                    >
+                      {CAKE_FLAVORS.map((flv) => (
+                        <option key={flv} value={flv}>
+                          {flv}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="sm:col-span-7">
+                    <label className="text-[10px] font-black text-slate-600 block mb-1">
+                      عبارة الكتابة على التورتة بالشوكولاتة:
+                    </label>
+                    <input
+                      type="text"
+                      value={cakeInscription}
+                      onChange={(e) => setCakeInscription(e.target.value)}
+                      placeholder="مثال: Happy Birthday Karma 7 Years..."
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black text-slate-900"
+                    />
+                  </div>
+                  <div className="sm:col-span-5 pt-3">
+                    <label className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-1.5 text-xs font-black text-slate-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={hasEdiblePhoto}
+                        onChange={(e) => setHasEdiblePhoto(e.target.checked)}
+                        className="rounded text-[#9A3412]"
+                      />
+                      <span>📸 طباعة صورة شيت سكر (+85 ج)</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Refundable Stand / Tray Deposit Selector */}
+                <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-sky-950 flex items-center gap-1">
+                      <ShieldCheck className="h-4 w-4 text-sky-700" />
+                      <span>
+                        تأمين عُهدة الاستاندات والصواني المسترد (يُسجل كأمانات عملاء وليس مبيعات):
+                      </span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div className="sm:col-span-8">
+                      <select
+                        value={selectedStandId}
+                        onChange={(e) => setSelectedStandId(e.target.value)}
+                        className="w-full rounded-xl border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-black text-slate-900"
+                      >
+                        {STAND_DEPOSIT_OPTIONS.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.label} {st.deposit > 0 ? `(تأمين مسترد: ${st.deposit} ج.م)` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-4 flex items-center justify-between bg-white rounded-xl border border-sky-200 px-2.5 py-1.5 text-xs">
+                      <span className="font-bold text-slate-600">عربون التورتة:</span>
+                      <input
+                        type="number"
+                        value={customCakeDepositInput}
+                        onChange={(e) => setCustomCakeDepositInput(e.target.value)}
+                        className="w-20 text-left font-mono font-black text-emerald-700 bg-transparent focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Summary & Action Buttons */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                  <div className="text-xs space-x-3 space-x-reverse">
+                    <span className="font-bold text-slate-600">
+                      إجمالي التورتة:{' '}
+                      <strong className="font-mono text-slate-900">
+                        {calculatedTotalCakePrice} ج
+                      </strong>
+                    </span>
+                    <span className="font-bold text-emerald-700">
+                      عربون مدفوع:{' '}
+                      <strong className="font-mono">{parsedCakeDeposit} ج</strong>
+                    </span>
+                    <span className="font-bold text-rose-700">
+                      متبقي للاستلام:{' '}
+                      <strong className="font-mono">{calculatedCakeRemaining} ج</strong>
+                    </span>
+                    {currentStandObj.deposit > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-black text-[11px]">
+                        + تأمين استاند مسترد: {currentStandObj.deposit} ج
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCreateCakeReservation(true)}
+                    className="px-4 py-2 rounded-xl bg-[#9A3412] hover:bg-amber-800 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>
+                      تسجيل الحجز وتحصيل العربون الآن (
+                      {parsedCakeDeposit + currentStandObj.deposit} ج.م)
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Left Column: Active Cake Reservations & Out-on-Loan Stands Tracker (5 cols) */}
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-900">
+                    📋 سجل حجوزات التورت وعُهد الاستاندات لدى العملاء ({cakeReservations.length})
+                  </span>
+                </div>
+
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                  {cakeReservations.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-slate-900">
+                          {rec.orderCode} — {rec.customerName}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]">
+                          {rec.deliveryDateTime}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold text-slate-600 truncate">
+                        {rec.cakeSizeLabel} • «{rec.inscriptionText}»
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] pt-1 border-t border-slate-200/80">
+                        <span>
+                          الإجمالي: <b>{rec.totalCakePrice}ج</b> | عربون: <b>{rec.depositPaid}ج</b>{' '}
+                          | متبقي:{' '}
+                          <b className="text-rose-600">{rec.remainingBalance}ج</b>
+                        </span>
+                        {rec.standDepositAmount > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                              rec.standReturned
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-sky-100 text-sky-900'
+                            }`}
+                          >
+                            {rec.standReturned
+                              ? '✓ تم رد الاستاند والتأمين'
+                              : `عهدة استاند: ${rec.standDepositAmount}ج`}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => printCustomCakeTicket80mm(rec)}
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>طباعة إيصال وأمر الشيف</span>
+                        </button>
+
+                        {rec.remainingBalance > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAddQuickItemToCart({
+                                nameAr: `تحصيل متبقي تسليم تورتة (${rec.orderCode} - ${rec.customerName})`,
+                                price: rec.remainingBalance,
+                                unit: 'تسليم نهائي للعميل',
+                                notes: `تسليم حجز ${rec.orderCode} — كان مدفوع عربون ${rec.depositPaid}ج من إجمالي ${rec.totalCakePrice}ج`,
+                                customerName: rec.customerName,
+                                customerPhone: rec.customerPhone,
+                              });
+                              saveCakeReservations(
+                                cakeReservations.map((x) =>
+                                  x.id === rec.id
+                                    ? { ...x, remainingBalance: 0, status: 'delivered' }
+                                    : x
+                                )
+                              );
+                              showToast(`تم إدراج المتبقي (${rec.remainingBalance} ج.م) في الفاتورة ✓`);
+                            }}
+                            className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                          >
+                            تحصيل المتبقي ({rec.remainingBalance}ج)
+                          </button>
+                        )}
+
+                        {rec.standDepositAmount > 0 && !rec.standReturned && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              saveCakeReservations(
+                                cakeReservations.map((x) =>
+                                  x.id === rec.id ? { ...x, standReturned: true } : x
+                                )
+                              );
+                              showToast(
+                                `تم استلام (${rec.standName}) سليم ورد مبلغ التأمين (${rec.standDepositAmount} ج.م) من حساب الأمانات ✓`
+                              );
+                            }}
+                            className="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black cursor-pointer"
+                          >
+                            استلام الاستاند ورد التأمين ({rec.standDepositAmount}ج)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================
+              3. FACTORY TRAY CONVERSION & UPCYCLING / RE-WORK ENGINE
+             ================================================================ */}
+          {activeTab === 'tray_upcycle' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Right Column: Factory Tray Receiver with Syrup Moisture Allowance (6 cols) */}
+              <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                  <PackageCheck className="h-4 w-4" />
+                  <span>
+                    1. استلام صاجات الشرقي من المعمل (تحويل الصاج لكيلو + سماحية تبخير الشربات 2.5%)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select
+                    value={selectedTrayName}
+                    onChange={(e) => setSelectedTrayName(e.target.value)}
+                    className="sm:col-span-3 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black text-slate-900"
+                  >
+                    <option value="صاج بسبوسة سمن بلدي بالبندق">
+                      صاج بسبوسة سمن بلدي بالبندق (متوسط 4.25 كجم)
+                    </option>
+                    <option value="صاج كنافة أساور وبورمة فستق حلبي">
+                      صاج كنافة أساور وبورمة فستق حلبي (متوسط 3.80 كجم)
+                    </option>
+                    <option value="صاج بقلاوة تركي مورقة بالمكسرات">
+                      صاج بقلاوة تركي مورقة بالمكسرات (متوسط 4.00 كجم)
+                    </option>
+                    <option value="صاج رموش الست وصوابع زينب">
+                      صاج رموش الست وصوابع زينب (متوسط 4.50 كجم)
+                    </option>
+                  </select>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block">
+                      عدد الصاجات المستلمة:
+                    </label>
+                    <input
+                      type="number"
+                      value={traysCountInput}
+                      onChange={(e) => setTraysCountInput(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-black"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block">
+                      وزن الصاج الصافي (كجم):
+                    </label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      value={netKgPerTrayInput}
+                      onChange={(e) => setNetKgPerTrayInput(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-black"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={handleRecordTrayReceipt}
+                      className="w-full py-2 px-3 rounded-xl bg-[#9A3412] hover:bg-amber-800 text-white text-xs font-black cursor-pointer"
+                    >
+                      + استلام في ثلاجة الفرع
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                  {trayLogs.map((t) => (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between rounded-xl bg-amber-50/60 border border-amber-200 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <div>
+                        <span className="font-black text-slate-900">
+                          {t.traysCount}× {t.trayTypeName}
+                        </span>
+                        <span className="text-slate-500 mr-2">({t.timestamp})</span>
+                      </div>
+                      <div className="font-mono font-black text-emerald-800">
+                        صافي {t.totalNetKg} كجم (سماحية تبخير: {t.moistureAllowanceGrams} جم)
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Left Column: Upcycling / Re-work Engine (6 cols) */}
+              <div className="lg:col-span-6 rounded-2xl border border-emerald-300 bg-emerald-50/40 p-3 space-y-2.5">
+                <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                  <RefreshCw className="h-4 w-4 text-emerald-700" />
+                  <span>
+                    2. محرك إعادة التدوير والتصنيع الداخلي (تحويل الكسر والبواقي لكاسات وطواجن رابحة)
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <select
+                    value={selectedUpcycleId}
+                    onChange={(e) => setSelectedUpcycleId(e.target.value)}
+                    className="w-full rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-black text-slate-900"
+                  >
+                    {UPCYCLING_RECIPES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        تحويل ({r.sourceName}) ⬅️ إلى ({r.outputName} - يباع بـ {r.sellPricePerUnit}ج)
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div className="sm:col-span-5">
+                      <label className="text-[10px] font-black text-slate-600 block mb-0.5">
+                        وزن الكسر / البواقي المتاحة (بالجرام):
+                      </label>
+                      <input
+                        type="number"
+                        value={upcycleSourceGramsInput}
+                        onChange={(e) => setUpcycleSourceGramsInput(e.target.value)}
+                        className="w-full rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-mono font-black text-slate-900"
+                      />
+                    </div>
+                    <div className="sm:col-span-7 rounded-xl bg-slate-900 text-white p-2 text-[11px] space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="text-slate-300">ينتج عدد عبوات جاهزة للبيع:</span>
+                        <span className="font-mono font-black text-amber-400">
+                          {producedUpcycleUnits} كاس / طاجن
+                        </span>
+                      </div>
+                      {canViewProfits && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-300">
+                            صافي الربح المسترد (بعد خصم الكريمة والعلب {totalExtraCost}ج):
+                          </span>
+                          <span className="font-mono font-black text-emerald-400">
+                            +{netRecoveredProfit} ج.م مكسب صافي!
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleExecuteUpcycling(false)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer"
+                    >
+                      اعتماد أمر التدوير وإضافته لثلاجة العرض ({producedUpcycleUnits} قطعة)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExecuteUpcycling(true)}
+                      className="py-2 px-3 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-400 text-emerald-950 text-xs font-black cursor-pointer"
+                    >
+                      + بيع كاس الآن للفاتورة
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================
+              4. SEBOU' BONBONNIERE & SEASONAL KAHK / MAWLID ASSORTMENT
+             ================================================================ */}
+          {activeTab === 'sebou_seasons' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Right Column: Sebou' & Wedding Bonbonniere Assembler (6 cols) */}
+              <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                  <Gift className="h-4 w-4" />
+                  <span>1. تجميع بوكسات وبونبونيرات السبوع والأفراح والشوكولاتة البلجيكي</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={sebouBabyName}
+                    onChange={(e) => setSebouBabyName(e.target.value)}
+                    placeholder="اسم المولود / العروسين على الكارت..."
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black"
+                  />
+                  <select
+                    value={sebouGenderTheme}
+                    onChange={(e) => setSebouGenderTheme(e.target.value)}
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black"
+                  >
+                    <option value="👶 مولود ولد (شريط ستان لبني وذهبي)">
+                      👶 مولود ولد (شريط لبني وذهبي)
+                    </option>
+                    <option value="🎀 مولودة بنت (شريط ستان روز وذهبي)">
+                      🎀 مولودة بنت (شريط روز وذهبي)
+                    </option>
+                    <option value="💍 بونبونيرة خطوبة وزفاف (أبيض وذهبي)">
+                      💍 خطوبة وزفاف (أبيض وذهبي)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={sebouBoxStyle.label}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const cost = val.includes('كريستال') ? 35 : val.includes('قطيفة') ? 45 : 20;
+                      setSebouBoxStyle({ label: val, unitBoxCost: cost });
+                    }}
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    <option value="بونبونيرة أكريليك كريستال بالشمعة">
+                      بونبونيرة أكريليك كريستال بالشمعة (35ج)
+                    </option>
+                    <option value="علبة قطيفة ملكي محفورة بالاسم">
+                      علبة قطيفة ملكي محفورة بالاسم (45ج)
+                    </option>
+                    <option value="علبة سبوع ديزني مطبوعة + كيس أورجانزا">
+                      علبة سبوع ديزني + أورجانزا (20ج)
+                    </option>
+                  </select>
+
+                  <select
+                    value={sebouFilling.label}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const cost = val.includes('5 قطع') ? 75 : 50;
+                      setSebouFilling({ label: val, unitFillCost: cost });
+                    }}
+                    className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    <option value="3 قطع شوكولاتة بلجيكي + لوز وملبن ملبس وحمص">
+                      3 قطع شوكولاتة بلجيكي + لوز وملبن ملبس (50ج)
+                    </option>
+                    <option value="5 قطع شوكولاتة سويسري بالبندق + بندق ولوز ملبس">
+                      5 قطع شوكولاتة بالبندق + بندق ملبس فاخر (75ج)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black text-slate-700">العدد المطلوب:</span>
+                    <input
+                      type="number"
+                      value={sebouQtyInput}
+                      onChange={(e) => setSebouQtyInput(e.target.value)}
+                      className="w-20 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-mono font-black text-center"
+                    />
+                    <span className="text-[11px] font-bold text-slate-600">
+                      × {singleSebouPrice}ج ={' '}
+                      <strong className="font-mono text-[#9A3412]">
+                        {totalSebouOrderPrice} ج.م
+                      </strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAddQuickItemToCart({
+                        nameAr: `طلبية سبوع / مناسبات (${parsedSebouQty}× ${sebouBoxStyle.label})`,
+                        price: totalSebouOrderPrice,
+                        unit: `${parsedSebouQty} علبة مجمعة (${singleSebouPrice}ج للواحدة)`,
+                        notes: `${sebouGenderTheme} • الكارت: (${sebouBabyName}) • الحشو: ${sebouFilling.label}`,
+                      });
+                      showToast(`تم إضافة طلبية السبوع (${parsedSebouQty} علبة) للفاتورة ✓`);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#9A3412] hover:bg-amber-800 text-white text-xs font-black cursor-pointer"
+                  >
+                    + إضافة للفاتورة
+                  </button>
+                </div>
+              </div>
+
+              {/* Left Column: Seasonal Kahk El-Eid & Mawlid Box Assembler (6 cols) */}
+              <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4" />
+                  <span>
+                    2. تجميع علب المواسم (كحك العيد بالسمن البلدي / علب حلاوة المولد للشركات والأفراد)
+                  </span>
+                </div>
+
+                <input
+                  type="text"
+                  value={seasonBoxTitle}
+                  onChange={(e) => setSeasonBoxTitle(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-black"
+                />
+
+                <div className="grid grid-cols-5 gap-1.5 text-center">
+                  {[
+                    { lbl: 'باكت كحك سادة', val: kahkPlainPacks, set: setKahkPlainPacks },
+                    { lbl: 'باكت كحك ملبن/عجمية', val: kahkMalbanPacks, set: setKahkMalbanPacks },
+                    { lbl: 'باكت بيتي فور لوكس', val: petitFourPacks, set: setPetitFourPacks },
+                    { lbl: 'باكت غريبة فستق', val: ghorayebaPacks, set: setGhorayebaPacks },
+                    { lbl: 'باكت بسكويت نشادر', val: biscuitPacks, set: setBiscuitPacks },
+                  ].map((pk) => (
+                    <div
+                      key={pk.lbl}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-1.5 space-y-1"
+                    >
+                      <div className="text-[10px] font-black text-slate-700 line-clamp-1">
+                        {pk.lbl}
+                      </div>
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => pk.set(Math.max(0, pk.val - 1))}
+                          className="h-5 w-5 rounded bg-white border border-slate-300 text-xs font-black cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono text-xs font-black">{pk.val}</span>
+                        <button
+                          type="button"
+                          onClick={() => pk.set(pk.val + 1)}
+                          className="h-5 w-5 rounded bg-amber-500 text-slate-950 text-xs font-black cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+                  <div className="text-xs font-bold text-slate-800">
+                    إجمالي العلبة: <b>{totalSeasonPacks} باكت داخلي</b> ({totalSeasonWeightKg} كجم
+                    صافي) ={' '}
+                    <strong className="font-mono text-emerald-800">
+                      {calculatedSeasonBoxPrice} ج.م
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (totalSeasonPacks <= 0) return;
+                      onAddQuickItemToCart({
+                        nameAr: `${seasonBoxTitle} (${totalSeasonWeightKg} كجم - ${totalSeasonPacks} باكت)`,
+                        price: calculatedSeasonBoxPrice,
+                        unit: `علبة موسمية مجمعة (${totalSeasonPacks} باكت)`,
+                        notes: `المكونات: ${kahkPlainPacks} كحك سادة + ${kahkMalbanPacks} كحك ملبن + ${petitFourPacks} بيتي فور + ${ghorayebaPacks} غريبة + ${biscuitPacks} بسكويت`,
+                      });
+                      showToast('تم إضافة العلبة الموسمية المجمعة للفاتورة وخصم الباكتات ✓');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black cursor-pointer"
+                  >
+                    + إدراج العلبة بالفاتورة
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================
+              5. GELATO SCOOP BUILDER & AFTER-10PM BAKERY HAPPY HOUR
+             ================================================================ */}
+          {activeTab === 'gelato_bakery' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Right Column: Gelato Scoop & Thermal Box Builder (7 cols) */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+                <div className="text-xs font-black text-[#9A3412] flex items-center gap-1.5">
+                  <IceCream className="h-4 w-4" />
+                  <span>
+                    1. ركن الآيس كريم والجلاتو الإيطالي (خصم البولة 85 جم من حوض الثلاجة تلقائياً)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { label: 'بولة واحدة (85 جم)', scoops: 1, basePrice: 65 },
+                    { label: 'بولتين جلاتو (170 جم)', scoops: 2, basePrice: 115 },
+                    { label: '3 بولات جامبو (255 جم)', scoops: 3, basePrice: 160 },
+                    { label: 'علبة فوم حراري 1 كيلو', scoops: 12, basePrice: 480 },
+                  ].map((srv) => (
+                    <button
+                      key={srv.label}
+                      type="button"
+                      onClick={() => setGelatoServing(srv)}
+                      className={`p-2 rounded-xl border text-right cursor-pointer ${
+                        gelatoServing.label === srv.label
+                          ? 'bg-[#9A3412] text-white border-[#9A3412]'
+                          : 'bg-slate-50 text-slate-800 border-slate-200'
+                      }`}
+                    >
+                      <div className="text-[11px] font-black">{srv.label}</div>
+                      <div className="text-[10px] font-mono font-bold opacity-85">
+                        {srv.basePrice} ج.م
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'مانجو عويس طبيعي',
+                    'فانيليا مدغشقر',
+                    'شوكولاتة بلجيكي دارك',
+                    'فراولة وتشيز كيك',
+                    'فستق حلبي إيطالي (+20ج)',
+                    'لوتس كراميل (+15ج)',
+                  ].map((flv) => {
+                    const active = selectedGelatoFlavors.includes(flv);
+                    return (
+                      <button
+                        key={flv}
+                        type="button"
+                        onClick={() =>
+                          setSelectedGelatoFlavors((prev) =>
+                            prev.includes(flv) ? prev.filter((x) => x !== flv) : [...prev, flv]
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 border-amber-500'
+                            : 'bg-white text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {flv}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGelatoConeType({ label: 'بسكويت وافل مخبوز طازج بالفرع', extra: 15 })
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                        gelatoConeType.extra > 0
+                          ? 'bg-amber-100 border-amber-400 text-amber-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      🧇 بسكويت وافل طازج (+15ج)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGelatoConeType({ label: 'كوباية ومعلقة', extra: 0 })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                        gelatoConeType.extra === 0
+                          ? 'bg-amber-100 border-amber-400 text-amber-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      🍨 كوباية عادية (0ج)
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAddQuickItemToCart({
+                        nameAr: `${gelatoServing.label} — ${gelatoConeType.label}`,
+                        price: finalGelatoPrice,
+                        unit: `خصم ${gelatoServing.scoops * 85} جم من حوض الجلاتو`,
+                        notes: `النكهات: ${selectedGelatoFlavors.join(' + ')}`,
+                      });
+                      showToast('تم إضافة طلب الجلاتو للفاتورة وخصم الجرامات من الحوض ✓');
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-[#9A3412] hover:bg-amber-800 text-white text-xs font-black cursor-pointer"
+                  >
+                    + إضافة للفاتورة ({finalGelatoPrice} ج.م)
+                  </button>
+                </div>
+              </div>
+
+              {/* Left Column: After-10PM Bakery Happy Hour Discount (5 cols) */}
+              <div className="lg:col-span-5 rounded-2xl border border-amber-300 bg-amber-50/60 p-3 flex flex-col justify-between space-y-2.5">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-[#9A3412]" />
+                    <span>
+                      2. التسعير المسائي للمخبوزات الطازجة (After-10PM Bakery Happy Hour)
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-bold text-slate-600 leading-relaxed">
+                    المخبوزات الطازجة (كرواسون، باتيه، دانيش، ساليزون) صلاحيتها يوم واحد؛ فعّل خصم
+                    آخر السهرة لتصريف إنتاج اليوم بالكامل بـ <b>صفر هالك</b>!
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { pct: 0, lbl: 'السعر العادي (0%)' },
+                    { pct: 30, lbl: 'خصم السهرة 30%' },
+                    { pct: 50, lbl: 'تصفية الليل 50%' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.pct}
+                      type="button"
+                      onClick={() => {
+                        setBakeryHappyHourPct(opt.pct);
+                        if (onApplyBakeryHappyHourDiscount) {
+                          onApplyBakeryHappyHourDiscount(opt.pct);
+                        }
+                        showToast(
+                          opt.pct > 0
+                            ? `تم تفعيل خصم المخبوزات المسائي (${opt.pct}%) على الفاتورة الحالية ✓`
+                            : 'تمت العودة للسعر الصباحي العادي للمخبوزات ✓'
+                        );
+                      }}
+                      className={`py-2 px-2 rounded-xl border text-xs font-black cursor-pointer ${
+                        bakeryHappyHourPct === opt.pct
+                          ? 'bg-[#9A3412] text-white border-[#9A3412]'
+                          : 'bg-white text-slate-800 border-amber-300'
+                      }`}
+                    >
+                      {opt.lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
