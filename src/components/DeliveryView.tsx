@@ -188,8 +188,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
     return activeBranch?.name || branches[0]?.name || 'الفرع الرئيسي - المعادي';
   };
 
-  // Filter delivery orders (Cashier without Call Center permission sees their own branch deliveries)
-  const deliveryOrders = orders.filter((o) => o.orderType === 'delivery');
+  // Filter in-house delivery orders (EXCLUDING third-party aggregators which have their own separate ledger)
+  const deliveryOrders = orders.filter(
+    (o) => o.orderType === 'delivery' && (!o.aggregatorPlatform || o.aggregatorPlatform === 'direct')
+  );
   const activeDeliveriesAll = deliveryOrders.filter(
     (o) => o.deliveryDetails?.status !== 'delivered'
   );
@@ -205,6 +207,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             (o.deliveryDetails?.targetBranchName || o.branch) ===
             effectiveBranchFilter
         );
+
+  const allPlatformOrders = orders.filter(
+    (o) => o.orderType === 'delivery' && o.aggregatorPlatform && o.aggregatorPlatform !== 'direct'
+  );
 
   // Overall statistics
   const totalCashWithDrivers = drivers.reduce(
@@ -606,7 +612,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               }`}
             >
               <Bike className="h-4 w-4" />
-              <span>كباتن الدليفري والأوردرات ({activeDeliveries.length})</span>
+              <span>دليفري المحل والطيارين ({activeDeliveries.length})</span>
             </button>
 
             {canViewCustomerDb && (
@@ -651,7 +657,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               }`}
             >
               <span>🛵</span>
-              <span>منصات التوصيل والتسويات (جاهز • هنقرستيشن • طلبات)</span>
+              <span>تسويات وحسابات المنصات الخارجية ({allPlatformOrders.length})</span>
             </button>
           </div>
         </div>

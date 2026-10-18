@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { X, Download, Copy, Check, Sparkles, Smartphone, QrCode, Globe, Printer, ShieldCheck } from 'lucide-react';
 import { downloadStandaloneDeliveryAggregatorBridge } from '../utils/standaloneKeygenBuilder';
+import {
+  broadcastAggregatorOrder,
+  savePendingAggregatorOrder,
+  calculateAggregatorFinancials,
+} from '../utils/deliveryIntegrationDraft';
 
 interface DeliveryAggregatorBridgeModalProps {
   isOpen: boolean;
@@ -72,6 +77,41 @@ export const DeliveryAggregatorBridgeModal: React.FC<DeliveryAggregatorBridgeMod
     };
 
     setSimulatedOrders((prev) => [newOrd, ...prev.slice(0, 5)]);
+
+    // Broadcast live event to POS & Delivery tabs
+    const financials = calculateAggregatorFinancials(total, aggregator);
+    const incomingPayload = {
+      id: newOrd.id,
+      platform: aggregator,
+      platformOrderId: code,
+      orderReference: code,
+      customerName: name,
+      customerPhone: '0501234567',
+      customerAddress: 'استلام كابتن المنصة من الفرع',
+      items: items.map((it) => {
+        const parts = it.split('x ');
+        const q = parseInt(parts[0], 10) || 1;
+        const n = parts[1] || it;
+        return {
+          name: n,
+          quantity: q,
+          unitPrice: Math.round(total / (items.length * q)),
+          totalPrice: Math.round(total / items.length),
+        };
+      }),
+      subtotal: total,
+      tax: 0,
+      deliveryFee: 0,
+      discount: 0,
+      grandTotal: total,
+      commissionPercent: financials.commissionPercent,
+      commissionAmount: financials.commissionAmount,
+      netPayableToStore: financials.netPayableToStore,
+      createdAtIso: new Date().toISOString(),
+      status: 'pending' as const,
+    };
+    savePendingAggregatorOrder(incomingPayload);
+    broadcastAggregatorOrder(incomingPayload);
   };
 
   const sampleWebhookPayload = `{

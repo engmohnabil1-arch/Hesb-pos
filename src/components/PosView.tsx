@@ -101,6 +101,12 @@ import {
 } from './ComboDealsModal';
 import { GeneralCommercialHub } from './GeneralCommercialHub';
 import { PatisserieStudioHub } from './PatisserieStudioHub';
+import { AggregatorImportModal } from './AggregatorImportModal';
+import {
+  listenAggregatorOrders,
+  AggregatorIncomingOrder,
+  removePendingAggregatorOrder,
+} from '../utils/deliveryIntegrationDraft';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
@@ -310,6 +316,15 @@ export const PosView: React.FC<PosViewProps> = ({
   // Delivery Aggregator Platform State
   const [selectedAggregator, setSelectedAggregator] = useState<DeliveryAggregatorPlatform>('direct');
   const [aggregatorOrderRef, setAggregatorOrderRef] = useState<string>('');
+  const [isAggregatorImportOpen, setIsAggregatorImportOpen] = useState(false);
+  const [incomingAggregatorOrder, setIncomingAggregatorOrder] = useState<AggregatorIncomingOrder | null>(null);
+
+  useEffect(() => {
+    const unsub = listenAggregatorOrders((order) => {
+      setIncomingAggregatorOrder(order);
+    });
+    return () => unsub();
+  }, []);
 
   // Petty Cash / Drawer Payout Modal State
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
@@ -2479,21 +2494,37 @@ export const PosView: React.FC<PosViewProps> = ({
               <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
             </button>
 
-            {/* Clean Consolidated Secondary Operations Menu */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer ${
-                  isMoreToolsOpen
-                    ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
-                    : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-[#0F4C5C]/40 text-slate-800'
-                }`}
-                title="العمليات وخيارات الكاشير السريعة"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>العمليات</span>
-              </button>
+            {/* Fast Cash Drawer Kick Button (F12) */}
+            <button
+              type="button"
+              onClick={() => {
+                playCashDrawerKickSound();
+                setDrawerKickToast(isEn ? '✓ Cash drawer kick pulse triggered (F12)' : '✓ تم فتح درج النقدية (F12)');
+                setTimeout(() => setDrawerKickToast(''), 3000);
+              }}
+              className="group flex items-center gap-1.5 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-emerald-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+              title={isEn ? "Open Cash Drawer (F12)" : "فتح درج النقدية (F12)"}
+            >
+              <Coins className="h-3.5 w-3.5 text-emerald-600 group-hover:scale-110 transition-transform" />
+              <span>{isEn ? 'Drawer (F12)' : 'الدرج (F12)'}</span>
+            </button>
+
+            {/* Clean Consolidated Secondary Operations Menu (Admin Only) */}
+            {userRole === 'admin' && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsMoreToolsOpen((prev) => !prev)}
+                  className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer ${
+                    isMoreToolsOpen
+                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
+                      : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-[#0F4C5C]/40 text-slate-800'
+                  }`}
+                  title="العمليات وخيارات الإدارة"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                  <span>العمليات</span>
+                </button>
 
               {isMoreToolsOpen && (
                 <div
@@ -2781,6 +2812,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
               )}
             </div>
+            )}
 
             {/* Grid / List View Switch */}
             <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
@@ -6227,6 +6259,23 @@ export const PosView: React.FC<PosViewProps> = ({
           setDiscountPercent(promoDisc);
           setIsDiscountUnlockedByManager(true);
           setActiveComboBadge(`⚡ ${promoTitle} (-${promoDisc}%)`);
+        }}
+      />
+
+      {/* Aggregator Slip Import & Scanner Modal */}
+      <AggregatorImportModal
+        isOpen={isAggregatorImportOpen}
+        onClose={() => setIsAggregatorImportOpen(false)}
+        products={products}
+        onImportToCart={(imported) => {
+          setOrderType('delivery');
+          setSelectedAggregator(imported.platform);
+          setAggregatorOrderRef(imported.orderReference);
+          setCustomerName(imported.customerName);
+          setCustomerPhone(imported.customerPhone);
+          setCustomerAddress(imported.customerAddress);
+          setCart(imported.items);
+          setIsAggregatorImportOpen(false);
         }}
       />
 

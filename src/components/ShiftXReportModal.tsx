@@ -138,6 +138,22 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
             <span>آجل / ذمم:</span>
             <b>${(xReport.creditSalesTotal || 0).toFixed(2)}</b>
           </div>` : ''}
+          ${(xReport.aggregatorOrdersCount || 0) > 0 ? `
+          <div style="padding: 4px 0; border-top: 1px dashed #000; margin-top: 4px;">
+            <div style="font-weight: bold; font-size: 9px; color: #333;">منصات التوصيل (جاهز/طلبات) - حساب مستقل:</div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>مبيعات المنصات (${xReport.aggregatorOrdersCount} طلب):</span>
+              <b>${(xReport.aggregatorSalesTotal || 0).toFixed(2)}</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; color: #777;">
+              <span>عمولات المنصات:</span>
+              <b>-${(xReport.aggregatorCommissionTotal || 0).toFixed(2)}</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-weight: bold;">
+              <span>صافي المستحق للمحل:</span>
+              <b>${(xReport.aggregatorNetTotal || 0).toFixed(2)}</b>
+            </div>
+          </div>` : ''}
         </div>
 
         <div style="padding: 6px 0; border-bottom: 2px dashed #000; font-size: 10px;">
@@ -335,6 +351,38 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Dedicated Aggregators External Ledger */}
+        {(xReport.aggregatorOrdersCount || 0) > 0 && (
+          <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-300 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-black text-amber-950 flex items-center gap-1.5">
+                <span className="text-sm">🛵</span>
+                <span>منصات التوصيل الخارجية (جاهز · طلبات · هنقرستيشن):</span>
+              </span>
+              <span className="font-mono font-black text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded-md text-[10px]">
+                {xReport.aggregatorOrdersCount} طلبات منصات
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px] pt-1.5 border-t border-amber-200">
+              <div>
+                <span className="text-amber-800 block text-[10px]">إجمالي مبيعات المنصات:</span>
+                <strong className="font-mono font-black text-slate-900 text-xs">{formatCurrency(xReport.aggregatorSalesTotal || 0, currency, dialect)}</strong>
+              </div>
+              <div>
+                <span className="text-amber-800 block text-[10px]">عمولات المنصات المستقطعة:</span>
+                <strong className="font-mono font-black text-rose-700 text-xs">-{formatCurrency(xReport.aggregatorCommissionTotal || 0, currency, dialect)}</strong>
+              </div>
+              <div>
+                <span className="text-amber-800 block text-[10px]">صافي المستحق للمحل:</span>
+                <strong className="font-mono font-black text-emerald-800 text-xs">{formatCurrency(xReport.aggregatorNetTotal || 0, currency, dialect)}</strong>
+              </div>
+            </div>
+            <p className="text-[10px] text-amber-800/90 font-bold">
+              * مبيعات المنصات معزولة بالكامل عن صندوق الكاشير ولا تؤثر على عهدة طياري المحل النقدية.
+            </p>
+          </div>
+        )}
 
         {/* Taxes & Return Summary */}
         <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">

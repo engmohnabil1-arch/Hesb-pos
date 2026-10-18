@@ -306,27 +306,10 @@ export const Header: React.FC<HeaderProps> = ({
                 {cafeName || currentBrand.nameAr}
               </h1>
 
-              {/* Luxury Dark 12-Sector Badge (#0f172a + colored border/30 + pulsing dot + 10% icon box) */}
-              <span
-                className={`hidden xs:inline-flex items-center gap-1 sm:gap-1.5 rounded-xl bg-[#0f172a] border ${luxurySector.border} px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black text-white shrink-0 shadow-xs`}
-                title={`${luxurySector.nameAr} — ${luxurySector.colorNameAr} (${luxurySector.reasonAr})`}
-              >
-                <span
-                  className={`inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-md ${luxurySector.bgSoft} text-[10px] sm:text-xs shrink-0`}
-                >
-                  {luxurySector.icon}
-                </span>
-                <span className="hidden sm:inline">{luxurySector.shortAr}</span>
-                <span className="font-mono text-[9px] text-slate-400">
-                  ({luxurySector.code})
-                </span>
-                <span
-                  className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full animate-pulse shrink-0"
-                  style={{
-                    backgroundColor: luxurySector.dot,
-                    boxShadow: `0 0 8px ${luxurySector.dot}`,
-                  }}
-                />
+              {/* Clean Sector Label (No technical codes, color notes, or dark badges) */}
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 shrink-0">
+                <span>{luxurySector.icon}</span>
+                <span>{luxurySector.shortAr}</span>
               </span>
 
               <span
@@ -347,40 +330,42 @@ export const Header: React.FC<HeaderProps> = ({
                 </span>
               </span>
 
-              {/* Visible License Duration Badge in All Cashier & Admin Screens */}
-              <button
-                type="button"
-                onClick={() => onOpenLicenseModal && onOpenLicenseModal()}
-                className={`hidden lg:inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-black shrink-0 border transition cursor-pointer ${
-                  isLicenseActivated
-                    ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
-                    : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
-                }`}
-                title={
-                  isLicenseActivated
-                    ? isLicenseLifetime
-                      ? 'الترخيص مفعل مدى الحياة'
-                      : `الترخيص مفعل حتى ${licenseExpiresAt || ''}`
-                    : 'اضغط لإدخال كود التفعيل'
-                }
-              >
-                <Key className="h-3 w-3 shrink-0" />
-                <span>
-                  {!isLicenseActivated
-                    ? 'غير مفعل (معاينة)'
-                    : isLicenseLifetime || licenseTrialDaysLeft === null
-                    ? 'مفعل مدى الحياة ✓'
-                    : licenseTrialDaysLeft === 1
-                    ? 'مفعل: يوم واحد'
-                    : licenseTrialDaysLeft === 2
-                    ? 'مفعل: يومان'
-                    : licenseTrialDaysLeft >= 3 && licenseTrialDaysLeft <= 10
-                    ? `مفعل: ${licenseTrialDaysLeft} أيام`
-                    : licenseTrialDaysLeft >= 360 && licenseTrialDaysLeft <= 366
-                    ? `مفعل: ${licenseTrialDaysLeft} يوم (سنة)`
-                    : `مفعل: ${licenseTrialDaysLeft} يوم`}
-                </span>
-              </button>
+              {/* Visible License Duration Badge for Owner/Admin Only */}
+              {userRole === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => onOpenLicenseModal && onOpenLicenseModal()}
+                  className={`hidden lg:inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-black shrink-0 border transition cursor-pointer ${
+                    isLicenseActivated
+                      ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
+                      : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+                  }`}
+                  title={
+                    isLicenseActivated
+                      ? isLicenseLifetime
+                        ? 'الترخيص مفعل مدى الحياة'
+                        : `الترخيص مفعل حتى ${licenseExpiresAt || ''}`
+                      : 'اضغط لإدخال كود التفعيل'
+                  }
+                >
+                  <Key className="h-3 w-3 shrink-0" />
+                  <span>
+                    {!isLicenseActivated
+                      ? 'غير مفعل (معاينة)'
+                      : isLicenseLifetime || licenseTrialDaysLeft === null
+                      ? 'مفعل مدى الحياة ✓'
+                      : licenseTrialDaysLeft === 1
+                      ? 'مفعل: يوم واحد'
+                      : licenseTrialDaysLeft === 2
+                      ? 'مفعل: يومان'
+                      : licenseTrialDaysLeft >= 3 && licenseTrialDaysLeft <= 10
+                      ? `مفعل: ${licenseTrialDaysLeft} أيام`
+                      : licenseTrialDaysLeft >= 360 && licenseTrialDaysLeft <= 366
+                      ? `مفعل: ${licenseTrialDaysLeft} يوم (سنة)`
+                      : `مفعل: ${licenseTrialDaysLeft} يوم`}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Branch Info & Active User (Only shows branch dropdown if owner configured > 1 branch) */}

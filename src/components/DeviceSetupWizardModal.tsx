@@ -496,16 +496,8 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                       <div className="text-[11px] sm:text-xs font-black leading-tight truncate text-white">
                         {sec.labelAr}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <span
-                          className="text-[10px] font-mono font-black"
-                          style={{ color: luxTheme.dot }}
-                        >
-                          {luxTheme.code}
-                        </span>
-                        <span className="text-[9px] text-slate-400 truncate">
-                          · {luxTheme.colorNameAr}
-                        </span>
+                      <div className="text-[10px] text-slate-300 truncate mt-0.5">
+                        منظومة متخصصة جاهزة للعمل
                       </div>
                     </div>
                   </button>
@@ -530,7 +522,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     }`}
                   >
                     <span>✂️</span>
-                    <span>12-أ رجالي (رصاصي فحمي #475569)</span>
+                    <span>صالون حلاقة وعناية رجالي</span>
                   </button>
                   <button
                     type="button"
@@ -542,7 +534,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     }`}
                   >
                     <span>💄</span>
-                    <span>12-ب حريمي (روز بيوتي #f43f5e)</span>
+                    <span>كوافير وبيوتي سنتر حريمي</span>
                   </button>
                 </div>
               </div>

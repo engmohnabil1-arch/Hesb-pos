@@ -511,6 +511,11 @@ export function buildShiftReportSnapshot(params: {
   let creditNotesCount = 0;
   let validOrdersCount = 0;
 
+  let aggregatorSalesTotal = 0;
+  let aggregatorCommissionTotal = 0;
+  let aggregatorNetTotal = 0;
+  let aggregatorOrdersCount = 0;
+
   for (const order of orders) {
     if (order.status === 'refunded') {
       refundsTotal += order.total;
@@ -526,6 +531,17 @@ export function buildShiftReportSnapshot(params: {
     taxTotalCollected += order.taxAmount || 0;
     serviceChargeCollected += order.serviceChargeAmount || 0;
     taxExemptSalesTotal += order.taxExemptAmount || 0;
+
+    // External Delivery Platform Isolation: Does NOT affect in-house cashier cash drawer
+    const isAggregator = Boolean(order.aggregatorPlatform && order.aggregatorPlatform !== 'direct');
+    if (isAggregator) {
+      aggregatorOrdersCount++;
+      aggregatorSalesTotal += order.total;
+      const comm = order.aggregatorCommissionAmount ?? Number((order.total * 0.15).toFixed(2));
+      aggregatorCommissionTotal += comm;
+      aggregatorNetTotal += order.netAfterAggregatorCommission ?? Number((order.total - comm).toFixed(2));
+      continue;
+    }
 
     const pm = order.paymentMethod;
     if (pm === 'cash') {
@@ -570,7 +586,8 @@ export function buildShiftReportSnapshot(params: {
     amanTotal +
     tabbyTotal +
     tamaraTotal +
-    creditSalesTotal;
+    creditSalesTotal +
+    aggregatorSalesTotal;
 
   const totalExpectedAllMethods = expectedCashInDrawer + nonCashTotal;
 
@@ -601,9 +618,6 @@ export function buildShiftReportSnapshot(params: {
     applePayTotal,
     vodafoneCashTotal,
     fawryTotal,
-    amanTotal,
-    tabbyTotal,
-    tamaraTotal,
     creditSalesTotal,
     taxTotalCollected,
     serviceChargeCollected,
@@ -611,6 +625,10 @@ export function buildShiftReportSnapshot(params: {
     refundsTotal,
     refundsCount,
     creditNotesCount,
+    aggregatorSalesTotal,
+    aggregatorCommissionTotal,
+    aggregatorNetTotal,
+    aggregatorOrdersCount,
     isXReport,
     hijriDate: hijriStr,
   };

@@ -543,6 +543,10 @@ export interface ShiftZReport {
   refundsTotal?: number;
   refundsCount?: number;
   creditNotesCount?: number;
+  aggregatorSalesTotal?: number;
+  aggregatorCommissionTotal?: number;
+  aggregatorNetTotal?: number;
+  aggregatorOrdersCount?: number;
   isXReport?: boolean;
   hijriDate?: string;
 }

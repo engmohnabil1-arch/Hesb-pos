@@ -60,7 +60,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-amber-500/30',
     text: 'text-amber-400',
     icon: '🔥',
-    reasonAr: 'لون الشوي والفحم',
+    reasonAr: 'طاولات وصالة ومطبخ KDS وتوصيل وسفري',
   },
   cafe_only: {
     key: 'cafe_only',
@@ -76,7 +76,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-yellow-700/30',
     text: 'text-yellow-500',
     icon: '☕',
-    reasonAr: 'لون البن المحمص',
+    reasonAr: 'محمصة بن ومشروبات ساخنة وباردة وطحن',
   },
   patisserie_sweets: {
     key: 'patisserie_sweets',
@@ -92,7 +92,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-rose-600/30',
     text: 'text-rose-400',
     icon: '🎂',
-    reasonAr: 'لون الكريز والفراولة',
+    reasonAr: 'حلواني شرقي وغربي وتورت وخصم الفارغ',
   },
   coffee_mill_only: {
     key: 'coffee_mill_only',
@@ -108,7 +108,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-amber-600/30',
     text: 'text-amber-400',
     icon: '🥖',
-    reasonAr: 'لون العيش الطازج',
+    reasonAr: 'مخبوزات طازجة وفرن ومعجنات بالوزن والقطعة',
   },
   supermarket: {
     key: 'supermarket',
@@ -124,7 +124,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-emerald-500/30',
     text: 'text-emerald-400',
     icon: '🛒',
-    reasonAr: 'لون الخضار والانتعاش',
+    reasonAr: 'باركود سريع وميزان إلكتروني ومخازن وتواريخ',
   },
   retail_fashion: {
     key: 'retail_fashion',
@@ -140,7 +140,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-violet-500/30',
     text: 'text-violet-400',
     icon: '👗',
-    reasonAr: 'لون الموضة والفخامة',
+    reasonAr: 'مقاسات وألوان وموديلات وبون هدايا',
   },
   gym_fitness: {
     key: 'gym_fitness',
@@ -156,7 +156,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-lime-500/30',
     text: 'text-lime-400',
     icon: '💪',
-    reasonAr: 'لون الطاقة والعضلات',
+    reasonAr: 'بوابة حضور واشتراكات وتدريب ومكملات',
   },
   electrical_hardware: {
     key: 'electrical_hardware',
@@ -172,7 +172,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-blue-500/30',
     text: 'text-blue-400',
     icon: '🔧',
-    reasonAr: 'لون الكهرباء والشرارة',
+    reasonAr: 'كابلات بالمتر وقطع وضمان وخصم فنيين',
   },
   bookstore_stationary: {
     key: 'bookstore_stationary',
@@ -188,7 +188,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-sky-500/30',
     text: 'text-sky-400',
     icon: '📚',
-    reasonAr: 'لون الحبر والورق',
+    reasonAr: 'طباعة وتصوير وتغليف وأدوات مكتبية',
   },
   perfumery: {
     key: 'perfumery',
@@ -204,7 +204,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-purple-600/30',
     text: 'text-purple-400',
     icon: '🌸',
-    reasonAr: 'لون العود والمسك',
+    reasonAr: 'تركيب بالجرام وأرشيف خلطات وبخور',
   },
   produce_market: {
     key: 'produce_market',
@@ -220,7 +220,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-green-500/30',
     text: 'text-green-400',
     icon: '🥬',
-    reasonAr: 'لون الخضار الطازج',
+    reasonAr: 'ميزان إلكتروني وبورصة يومية وخضار طازج',
   },
   salon_men: {
     key: 'salon_men',
@@ -237,7 +237,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-slate-600/30',
     text: 'text-slate-300',
     icon: '✂️',
-    reasonAr: 'طابع رجالي كلاسيكي فخم',
+    reasonAr: 'حلاقة رجالي وعناية وكراسي وعربون عرسان',
   },
   salon_women: {
     key: 'salon_women',
@@ -254,7 +254,7 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     border: 'border-rose-500/30',
     text: 'text-rose-400',
     icon: '💄',
-    reasonAr: 'طابع بيوتي حريمي راقٍ',
+    reasonAr: 'كوافير وبيوتي سنتر وعرايس وباقات تجميل',
   },
 };
 

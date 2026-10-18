@@ -3,12 +3,12 @@
 ## 1. Data Invariants
 1. **Default Deny Catch-All**: Every path not explicitly matched in `firestore.rules` is unconditionally denied (`allow read, write: if false;`).
 2. **Verified Authentication & Ownership (`workspaces/{workspaceId}`)**:
-   - A `WorkspaceSync` document can only be created, read, or updated by a signed-in user with a verified email (`request.auth.token.email_verified == true`) whose `request.auth.uid == workspaceId` and `incoming().ownerId == request.auth.uid` (or bootstrapped system admin `engmohnabil1@gmail.com`).
+   - A `WorkspaceSync` document can only be created, read, or updated by a signed-in user with a verified email (`request.auth.token.email_verified == true`) whose `request.auth.uid == workspaceId` and `incoming().ownerId == request.auth.uid` (or bootstrapped system admin `engmohnabil1@gmail.com` / `mohamedgapir19850921@gmail.com`).
    - All string fields (`ownerId`, `ownerEmail`, `brandName`, `branchId`) enforce strict type and `.size()` limits matching `firebase-blueprint.json`.
    - `createdAt` and `updatedAt` must equal `request.time` on creation; `createdAt` and `ownerId` are immutable on update, and `updatedAt` must equal `request.time`.
    - List queries on `/workspaces` are strictly bound to `resource.data.ownerId == request.auth.uid`.
 3. **Admin Collection (`admins/{adminId}`)**:
-   - Strictly read-only for the owner/admin; client-side self-promotion is blocked unless the user is the bootstrapped owner (`request.auth.token.email == 'engmohnabil1@gmail.com' && request.auth.token.email_verified == true`).
+   - Strictly read-only for the owner/admin; client-side self-promotion is blocked unless the user is the bootstrapped owner (`request.auth.token.email == 'engmohnabil1@gmail.com'` or `'mohamedgapir19850921@gmail.com'` with `email_verified == true`).
 
 ## 2. The "Dirty Dozen" Payloads
 1. **Unauthenticated Read/Write**: `auth = null` attempting `get` or `set` on `/workspaces/user_123` -> `PERMISSION_DENIED`.

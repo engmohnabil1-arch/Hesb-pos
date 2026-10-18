@@ -2548,11 +2548,15 @@ export default function App() {
       }
     }
 
-    // If delivery order, update driver's active and financial record
+    // If delivery order, update driver's active and financial record ONLY IF it is an in-house local driver delivery (not an external aggregator platform)
+    const isExternalAggregator =
+      Boolean(newOrder.aggregatorPlatform && newOrder.aggregatorPlatform !== 'direct');
+
     if (
       !existingOrder &&
       newOrder.orderType === 'delivery' &&
-      newOrder.deliveryDetails?.driverId
+      newOrder.deliveryDetails?.driverId &&
+      !isExternalAggregator
     ) {
       const driverId = newOrder.deliveryDetails.driverId;
       const commission = newOrder.deliveryDetails.driverCommission || 0;
@@ -3751,12 +3755,14 @@ export default function App() {
   // 2. AUTHENTICATED APP VIEW
   const renderInnerApp = () => (
     <div
-      className={`min-h-full flex flex-col bg-[var(--hesba-bg)] text-[#1E293B] activity-${
+      className={`flex flex-col bg-[var(--hesba-bg)] text-[#1E293B] activity-${
         systemSetup.businessType || 'restaurant_cafe'
-      } theme-${systemSetup.themeId}`}
+      } theme-${systemSetup.themeId} ${
+        activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-full overflow-y-auto'
+      }`}
     >
       {/* Unified Top Sticky Bar (Header + Navigation Stacked Cleanly Without Any Overlap) */}
-      <div className="sticky top-0 z-40 bg-white shadow-2xs">
+      <div className="shrink-0 bg-white shadow-2xs z-40">
         {!licenseState.isActivated && (
           <div className="bg-amber-500 text-slate-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-black border-b border-amber-600/30">
             <div className="flex items-center gap-2">
@@ -3885,7 +3891,13 @@ export default function App() {
       </div>
 
       {/* Viewport Content Area */}
-      <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-24 max-w-[1600px] w-full mx-auto">
+      <main
+        className={`w-full flex-1 min-h-0 ${
+          activeTab === 'pos'
+            ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full'
+            : 'p-3 sm:p-5 lg:p-6 pb-24 max-w-[1600px] mx-auto overflow-y-auto'
+        }`}
+      >
         {/* Live KDS Order Ready Notification Banner with Sound */}
         {kdsReadyBannerTicket && (
           <div className="mb-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-3.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
@@ -3895,8 +3907,7 @@ export default function App() {
               </div>
               <div>
                 <div className="text-xs sm:text-sm font-black text-slate-900">
-                  🔔 جاهز للاستلام من المطبخ/البار الآن: طلب #{kdsReadyBannerTicket.orderNumber}{' '}
-                  {kdsReadyBannerTicket.customerName ? `— ${kdsReadyBannerTicket.customerName}` : ''}
+                  🔔 طلب جاهز للاستلام: {kdsReadyBannerTicket.customerName || `طلب رقم ${kdsReadyBannerTicket.orderNumber.replace(/^#/, '')}`}
                 </div>
                 <div className="text-[11px] font-bold text-emerald-800 mt-0.5">
                   الأصناف: {kdsReadyBannerTicket.items.map((it) => `${it.quantity}× ${it.name}`).join(' ، ')}
