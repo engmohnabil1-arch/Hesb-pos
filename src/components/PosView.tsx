@@ -1451,22 +1451,11 @@ export const PosView: React.FC<PosViewProps> = ({
   const canProceedToCheckout =
     cart.length > 0 &&
     total > 0 &&
-    (orderType === 'aggregator'
-      ? Boolean(aggregatorOrderRef && aggregatorOrderRef.trim().length > 0 && selectedAggregator)
-      : paymentMethod === 'card' ||
-        paymentMethod === 'instapay' ||
-        paymentMethod === 'mada' ||
-        paymentMethod === 'apple_pay' ||
-        paymentMethod === 'stc_pay' ||
-        paymentMethod === 'fawry' ||
-        paymentMethod === 'vodafone_cash' ||
-        paymentMethod === 'tabby' ||
-        paymentMethod === 'tamara' ||
-        paymentMethod === 'aggregator_prepaid' ||
-        paymentMethod === 'aggregator_cod' ||
-        (paymentMethod === 'cash' && !isCashUnderpaid) ||
-        (paymentMethod === 'split' && isSplitValid) ||
-        (paymentMethod === 'credit' && isCreditAmountValid && isCreditCustomerValid));
+    (paymentMethod === 'card' ||
+      paymentMethod === 'instapay' ||
+      (paymentMethod === 'cash' && !isCashUnderpaid) ||
+      (paymentMethod === 'split' && isSplitValid) ||
+      (paymentMethod === 'credit' && isCreditAmountValid && isCreditCustomerValid));
 
   const handleOpenDiscountPanel = () => {
     if (showDiscountPanel) {
@@ -1712,26 +1701,26 @@ export const PosView: React.FC<PosViewProps> = ({
       taxExemptAmount: exemptSum,
       isTaxInclusive: receiptSettings?.taxPricingMode === 'tax_inclusive',
       isLocked: !!receiptSettings?.lockAfterPrint,
-      // Delivery Aggregator Details (Dedicated solely to Online Platforms - Decoupled from In-House Delivery)
-      aggregatorPlatform: orderType === 'aggregator' ? selectedAggregator : undefined,
+      // Delivery Aggregator Details
+      aggregatorPlatform: orderType === 'delivery' ? selectedAggregator : undefined,
       aggregatorCommissionPercent:
-        orderType === 'aggregator'
-          ? (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 15)
+        orderType === 'delivery'
+          ? (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 0)
           : undefined,
       aggregatorCommissionAmount:
-        orderType === 'aggregator'
+        orderType === 'delivery'
           ? Number(
-              ((subtotal * (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 15)) / 100).toFixed(2)
+              ((total * (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 0)) / 100).toFixed(2)
             )
           : undefined,
       netAfterAggregatorCommission:
-        orderType === 'aggregator'
+        orderType === 'delivery'
           ? Number(
-              (subtotal - (subtotal * (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 15)) / 100).toFixed(2)
+              (total - (total * (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)?.defaultCommissionPercent || 0)) / 100).toFixed(2)
             )
           : undefined,
       aggregatorOrderReference:
-        orderType === 'aggregator' && aggregatorOrderRef ? aggregatorOrderRef.trim() : undefined,
+        orderType === 'delivery' && aggregatorOrderRef ? aggregatorOrderRef.trim() : undefined,
       // Cloud Kitchen Multi-Brand Details
       virtualBrandId: selectedVirtualBrandId !== 'all' ? selectedVirtualBrandId : undefined,
       virtualBrandName:
@@ -1899,8 +1888,8 @@ export const PosView: React.FC<PosViewProps> = ({
       navigator.vibrate?.([20, 30, 20]);
     } catch {}
 
-    // If Credit Sale and Cashier is logged in, require Manager PIN approval (only for local customer credit, not delivery platform corporate receivables!)
-    if (orderType !== 'aggregator' && paymentMethod === 'credit' && userRole === 'cashier') {
+    // If Credit Sale and Cashier is logged in, require Manager PIN approval
+    if (paymentMethod === 'credit' && userRole === 'cashier') {
       requestManagerOverride({
         title: `باسورد المدير لاعتماد بيع آجل (متبقي ${creditRemainingDebt.toFixed(2)} ج.م)`,
         description: `العميل (${customerName}) دفع ${parsedCreditPaidNow.toFixed(2)} ج.م ومتبقي عليه ${creditRemainingDebt.toFixed(2)} ج.م ذمم آجلة.`,
@@ -2075,8 +2064,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* RIGHT SIDE: Premium Menu & Products Workspace (8 cols) */}
       <div className={`lg:col-span-7 xl:col-span-8 space-y-3 ${mobilePosTab === 'cart' ? 'hidden lg:block' : 'block'}`}>
-        {/* Collapsible Specialized Activity Hub (Hidden for cashier to prevent clutter; available for Manager/Admin) */}
-        {userRole !== 'cashier' &&
+        {/* Collapsible Specialized Activity Hub (Shown only when toggled open from operations menu) */}
+        {isSpecialHubOpen &&
           (businessType === 'patisserie_sweets' ||
             businessType === 'gym_fitness' ||
             businessType === 'electrical_hardware' ||
@@ -2084,19 +2073,19 @@ export const PosView: React.FC<PosViewProps> = ({
             businessType === 'perfumery' ||
             businessType === 'general_commercial') && (
           <div className="mb-2">
-            <button
-              type="button"
-              onClick={() => setIsSpecialHubOpen(!isSpecialHubOpen)}
-              className="w-full flex items-center justify-between px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black transition border border-slate-200 cursor-pointer shadow-2xs"
-            >
+            <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-black border border-slate-200 shadow-2xs mb-2">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#0F4C5C]" />
-                <span>🎛️ أدوات وخدمات النشاط التخصصي (اضغط للعرض أو الإخفاء)</span>
+                <span>🎛️ لوحة خدمات وأدوات النشاط التخصصي</span>
               </div>
-              <span className="text-[11px] font-bold text-[#0F4C5C]">
-                {isSpecialHubOpen ? '▲ إخفاء اللوحة' : '▼ إظهار اللوحة'}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsSpecialHubOpen(false)}
+                className="text-[11px] font-bold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded cursor-pointer"
+              >
+                ✕ إغلاق اللوحة
+              </button>
+            </div>
 
             {isSpecialHubOpen && (
               <div className="mt-2 space-y-3">
@@ -2319,6 +2308,34 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {/* Streamlined POS Command & Action Bar */}
         <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+          {/* Cloud Kitchen Multi-Brand Switcher - Only shown when business is restaurant/cafe AND admin */}
+          {businessType === 'restaurant_cafe' && userRole === 'admin' && DEFAULT_VIRTUAL_BRANDS.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-bold border-b border-slate-100">
+              <span className="text-[10px] text-slate-500 font-black shrink-0 flex items-center gap-1">
+                <span>🏷️</span>
+                <span>{normalizeLang(dialect) === 'en' ? 'Brand:' : 'البراند:'}</span>
+              </span>
+              {DEFAULT_VIRTUAL_BRANDS.map((brand) => {
+                const active = selectedVirtualBrandId === brand.id;
+                return (
+                  <button
+                    key={brand.id}
+                    type="button"
+                    onClick={() => setSelectedVirtualBrandId(brand.id)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer whitespace-nowrap border ${
+                      active
+                        ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                        : 'bg-slate-50 hover:bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <span>{brand.logoEmoji}</span>
+                    <span>{normalizeLang(dialect) === 'en' ? brand.nameEn : brand.nameAr}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             {/* Integrated Search + Barcode Input */}
             <div className="relative flex-1">
@@ -2403,30 +2420,23 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
           </div>
 
-          {/* Unified Decluttered Android Cashier Operational Tools */}
-          <div className="relative flex flex-wrap items-center gap-1.5 shrink-0">
+          {/* Unified Decluttered High-Speed Cashier Operational Tools */}
+          <div className="relative flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
+            {/* Held Orders */}
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`group flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
+              className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
                 heldOrders.length > 0
                   ? 'bg-gradient-to-l from-amber-500 to-amber-600 border-amber-500 text-white shadow-sm shadow-amber-500/20'
                   : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-amber-400 text-slate-800'
               }`}
             >
-              <span
-                className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
-                  heldOrders.length > 0
-                    ? 'bg-white/20 text-white'
-                    : 'bg-amber-50 text-amber-600 border border-amber-200/80'
-                }`}
-              >
-                <PauseCircle className="h-3.5 w-3.5 shrink-0" />
-              </span>
+              <PauseCircle className="h-3.5 w-3.5 shrink-0 text-amber-500 group-hover:scale-110 transition-transform" />
               <span>{isEn ? `Held (${heldOrders.length})` : `المعلقة (${heldOrders.length})`}</span>
             </button>
 
-            {/* Hide Return/Refund (مرتجع) in Beauty Salon & Barbershop since haircuts/salon services cannot be returned */}
+            {/* Return/Refund */}
             {businessType !== 'beauty_salon' && (
               <button
                 type="button"
@@ -2450,55 +2460,39 @@ export const PosView: React.FC<PosViewProps> = ({
                     openRefundModal();
                   }
                 }}
-                className="group flex items-center gap-2 rounded-2xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-rose-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs"
-                title={isEn ? "Refund / Return item from previous invoice" : "استرجاع جزئي لصنف من أي فاتورة سابقة أو استبداله بصنف آخر (يتطلب باسورد المدير للكاشير)"}
+                className="group flex items-center gap-1.5 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-rose-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+                title={isEn ? "Refund / Return item from previous invoice" : "استرجاع جزئي لصنف من أي فاتورة سابقة أو استبداله بصنف آخر"}
               >
-                <span className="h-6 w-6 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center justify-center shrink-0 group-hover:bg-rose-600 group-hover:text-white transition-colors">
-                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                </span>
+                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-rose-500 group-hover:scale-110 transition-transform" />
                 <span>{isEn ? 'Refund (F9)' : 'مرتجع'}</span>
               </button>
             )}
 
-            {/* Quick Cash Drawer Kick (F12) */}
+            {/* Direct Quick Button for Shift X-Report */}
             <button
               type="button"
-              onClick={() => {
-                playCashDrawerKickSound();
-                setDrawerKickToast(isEn ? '✓ Cash drawer kick pulse triggered (F12)' : '✓ تم فتح درج النقدية (F12)');
-                setTimeout(() => setDrawerKickToast(''), 3500);
-              }}
-              className="group flex items-center gap-1.5 rounded-2xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-emerald-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
-              title={isEn ? "Open Cash Drawer (F12)" : "فتح درج النقدية السريع (F12)"}
+              onClick={() => setIsLocalXReportOpen(true)}
+              className="group flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100 border border-teal-200 hover:border-teal-400 px-3 py-2 text-xs font-black text-teal-950 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+              title={isEn ? "X-Report: Shift summary without closing" : "تقرير X: استعلام ومراجعة مبيعات وضريبة الوردية الحالية وطباعة إيصال حراري دون إغلاق الوردية"}
             >
-              <span className="h-6 w-6 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <Coins className="h-3.5 w-3.5 shrink-0" />
-              </span>
-              <span>{isEn ? 'Drawer (F12)' : 'درج النقدية'}</span>
+              <Receipt className="h-3.5 w-3.5 shrink-0 text-teal-600 group-hover:scale-110 transition-transform" />
+              <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
             </button>
 
-            {/* Clean Consolidated Secondary Tools Menu */}
+            {/* Clean Consolidated Secondary Operations Menu */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                className={`group flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
+                className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer ${
                   isMoreToolsOpen
-                    ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
+                    ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
                     : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-[#0F4C5C]/40 text-slate-800'
                 }`}
-                title="أدوات وعمليات الكاشير السريعة"
+                title="العمليات وخيارات الكاشير السريعة"
               >
-                <span
-                  className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                    isMoreToolsOpen
-                      ? 'bg-white/20 text-white'
-                      : 'bg-teal-50 text-[#0F4C5C] border border-teal-200/80 group-hover:bg-[#0F4C5C] group-hover:text-white'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                </span>
-                <span>خيارات الكاشير</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>العمليات</span>
               </button>
 
               {isMoreToolsOpen && (
@@ -2525,49 +2519,85 @@ export const PosView: React.FC<PosViewProps> = ({
                       </button>
                     </div>
 
-                    <div className="space-y-1.5 max-h-[70vh] overflow-y-auto pl-1">
-                      {/* 1. X-Report Shift Check */}
+                    <div className="space-y-1.5">
+                      {/* Quick Cash Drawer Kick (F12) */}
                       <button
                         type="button"
                         onClick={() => {
                           setIsMoreToolsOpen(false);
-                          setIsLocalXReportOpen(true);
+                          playCashDrawerKickSound();
+                          setDrawerKickToast(isEn ? '✓ Cash drawer kick pulse triggered (F12)' : '✓ تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
+                          setTimeout(() => setDrawerKickToast(''), 3500);
                         }}
-                        className="w-full flex items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50/80 hover:bg-teal-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 transition text-right cursor-pointer"
+                        className="w-full flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
                       >
-                        <div className="h-9 w-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
-                          <Receipt className="h-4 w-4" />
+                        <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                          <Coins className="h-4 w-4" />
                         </div>
                         <div className="text-right">
-                          <div className="font-black text-slate-900">تقرير X (استعلام الوردية الحالية)</div>
-                          <div className="text-[10px] text-slate-600">مراجعة المبيعات والضريبة وطباعة بون دون إغلاق الوردية</div>
+                          <div className="font-black text-slate-900">فتح درج النقدية (F12)</div>
+                          <div className="text-[10px] text-slate-600">
+                            إرسال نبضة فتح الدرج الحرارية المباشرة ESC/POS
+                          </div>
                         </div>
                       </button>
 
-                      {/* 2. Petty Cash / Drawer Expenses */}
+                      {/* 15-inch Touch Mode Toggle */}
                       <button
                         type="button"
                         onClick={() => {
                           setIsMoreToolsOpen(false);
-                          setPayoutError('');
-                          setPayoutSuccessMsg('');
-                          setEditingExpenseId(null);
-                          setIsPayoutModalOpen(true);
+                          setIsTouchModeLarge((prev) => !prev);
                         }}
-                        className="w-full flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 transition text-right cursor-pointer"
+                        className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer ${
+                          isTouchModeLarge
+                            ? 'bg-amber-100/90 border-amber-300 text-amber-950'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                        }`}
                       >
-                        <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                          <Wallet className="h-4 w-4" />
+                        <div className="h-9 w-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                          <Monitor className="h-4 w-4" />
                         </div>
                         <div className="text-right">
                           <div className="font-black text-slate-900">
-                            مصروفات الدرج والخزينة {shiftDrawerExpenses.length > 0 ? `(${shiftDrawerExpenses.length})` : ''}
+                            {isTouchModeLarge ? 'إيقاف وضع اللمس الكبير' : 'تفعيل وضع شاشات اللمس 15"'}
                           </div>
-                          <div className="text-[10px] text-slate-600">تسجيل نثريات أو مصروفات فورية من درج الكاشير</div>
+                          <div className="text-[10px] text-slate-600">
+                            تكبير أزرار الأصناف والسلة للبيع السريع باللمس
+                          </div>
                         </div>
                       </button>
 
-                      {/* 3. Combos & Special Offers */}
+                      {/* Specialized Hub Toggle (if sector has one) */}
+                      {(businessType === 'patisserie_sweets' ||
+                        businessType === 'gym_fitness' ||
+                        businessType === 'electrical_hardware' ||
+                        businessType === 'bookstore_stationary' ||
+                        businessType === 'perfumery' ||
+                        businessType === 'general_commercial') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMoreToolsOpen(false);
+                            setIsSpecialHubOpen((prev) => !prev);
+                          }}
+                          className="w-full flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                        >
+                          <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 text-sm">
+                            🎛️
+                          </div>
+                          <div className="text-right">
+                            <div className="font-black text-slate-900">
+                              {isSpecialHubOpen ? 'إخفاء أدوات النشاط التخصصي' : 'عرض أدوات النشاط التخصصي'}
+                            </div>
+                            <div className="text-[10px] text-slate-600">
+                              لوحة التحكم والخدمات الخاصة بالنشاط الحالي
+                            </div>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Offers & Combos */}
                       {businessType !== 'beauty_salon' && (
                         <button
                           type="button"
@@ -2576,45 +2606,19 @@ export const PosView: React.FC<PosViewProps> = ({
                             setComboLoyaltyInitialTab('combos');
                             setIsComboLoyaltyOpen(true);
                           }}
-                          className="w-full flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 hover:bg-amber-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 transition text-right cursor-pointer"
+                          className="w-full flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 hover:bg-amber-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
                         >
                           <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                             <Flame className="h-4 w-4" />
                           </div>
                           <div className="text-right">
-                            <div className="font-black text-slate-900">عروض الكومبو والتخفيضات</div>
-                            <div className="text-[10px] text-slate-600">عروض الوجبات المجمعة والخصم التلقائي للطلبات</div>
+                            <div className="font-black text-slate-900">عروض الكومبو التلقائية</div>
+                            <div className="text-[10px] text-slate-600">
+                              عروض الوجبات والباقات والخصم التلقائي
+                            </div>
                           </div>
                         </button>
                       )}
-
-                      {/* 4. Large 15" Touch Mode Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsTouchModeLarge((prev) => !prev);
-                        }}
-                        className="w-full flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-800 transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0">
-                            <Monitor className="h-4 w-4" />
-                          </div>
-                          <div className="text-right">
-                            <div className="font-black text-slate-900">شاشات اللمس الكبيرة 15 بوصة</div>
-                            <div className="text-[10px] text-slate-500">تكبير أزرار الأصناف والسلة للبيع السريع باللمس</div>
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
-                            isTouchModeLarge
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {isTouchModeLarge ? 'مفعل ✓' : 'معطل'}
-                        </span>
-                      </button>
                       {canManageProducts && (
                         <button
                           type="button"
@@ -2639,6 +2643,26 @@ export const PosView: React.FC<PosViewProps> = ({
                           </div>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMoreToolsOpen(false);
+                          setPayoutError('');
+                          setIsPayoutModalOpen(true);
+                        }}
+                        className="w-full flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition"
+                      >
+                        <div className="h-9 w-9 rounded-xl bg-rose-500/10 text-rose-700 flex items-center justify-center shrink-0">
+                          <Wallet className="h-4 w-4" />
+                        </div>
+                        <div className="text-right">
+                          <div className="font-black text-slate-900">صرف نثرية من الدرج</div>
+                          <div className="text-[10px] text-slate-500">
+                            سحب مصروف نقدي طارئ من الدرج أثناء الوردية
+                          </div>
+                        </div>
+                      </button>
 
                       <button
                         type="button"
@@ -3320,13 +3344,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  setOrderType('delivery');
-                  setDeliveryFee(defaultDeliveryFee);
-                  if (paymentMethod === 'aggregator_prepaid' || paymentMethod === 'aggregator_cod') {
-                    setPaymentMethod('cash');
-                  }
-                }}
+                onClick={() => setOrderType('delivery')}
                 className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-black transition-all ${
                   orderType === 'delivery'
                     ? 'bg-[#0F4C5C] text-white shadow-2xs'
@@ -3344,47 +3362,21 @@ export const PosView: React.FC<PosViewProps> = ({
                     : businessType === 'perfumery'
                     ? 'توصيل وشحن عطور وهدايا'
                     : businessType === 'produce_market'
-                    ? 'توصيل خضار للمنزل'
+                    ? 'توصيل خضار وفاكهة للمنزل'
                     : businessType === 'patisserie_sweets'
-                    ? 'توصيل حلويات للمنزل'
+                    ? 'توصيل حلويات وتورت للمنزل'
                     : businessType === 'coffee_mill_only'
                     ? 'توصيل بن وتوابل'
-                    : 'توصيل طيار المحل'}
+                    : 'توصيل دليفري للمنزل'}
                 </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setOrderType('aggregator');
-                  setDeliveryFee(0);
-                  setPaymentMethod('aggregator_prepaid');
-                  if (!aggregatorOrderRef) {
-                    setAggregatorOrderRef('TB-' + Math.floor(1000 + Math.random() * 9000));
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-black transition-all col-span-2 ${
-                  orderType === 'aggregator'
-                    ? 'bg-gradient-to-l from-amber-500 to-orange-600 text-white shadow-sm shadow-amber-500/20'
-                    : 'text-amber-800 hover:text-amber-950 bg-amber-50/80 hover:bg-amber-100 border border-amber-200'
-                }`}
-              >
-                <span>📱</span>
-                <span>منصات التوصيل (طلبات / هنقرستيشن / جاهز)</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-inner">
+            <div className="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-inner">
               <button
                 type="button"
-                onClick={() => {
-                  setOrderType('takeaway');
-                  setDeliveryFee(0);
-                  if (paymentMethod === 'aggregator_prepaid' || paymentMethod === 'aggregator_cod') {
-                    setPaymentMethod('cash');
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                onClick={() => setOrderType('takeaway')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
                   orderType === 'takeaway'
                     ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
                     : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
@@ -3396,14 +3388,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  setOrderType('dine_in');
-                  setDeliveryFee(0);
-                  if (paymentMethod === 'aggregator_prepaid' || paymentMethod === 'aggregator_cod') {
-                    setPaymentMethod('cash');
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                onClick={() => setOrderType('dine_in')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
                   orderType === 'dine_in'
                     ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
                     : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
@@ -3415,190 +3401,16 @@ export const PosView: React.FC<PosViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  setOrderType('delivery');
-                  setDeliveryFee(defaultDeliveryFee);
-                  if (paymentMethod === 'aggregator_prepaid' || paymentMethod === 'aggregator_cod') {
-                    setPaymentMethod('cash');
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                onClick={() => setOrderType('delivery')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
                   orderType === 'delivery'
                     ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
                     : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
                 }`}
-                title="توصيل مباشر بواسطة طيار المحل"
               >
                 <Bike className="h-4 w-4 shrink-0" />
-                <span>طيار المحل</span>
+                <span>دليفري</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setOrderType('aggregator');
-                  setDeliveryFee(0);
-                  setPaymentMethod('aggregator_prepaid');
-                  if (!aggregatorOrderRef) {
-                    setAggregatorOrderRef('TB-' + Math.floor(1000 + Math.random() * 9000));
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-black transition-all active:scale-95 ${
-                  orderType === 'aggregator'
-                    ? 'bg-gradient-to-l from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20'
-                    : 'bg-amber-50/90 text-amber-900 hover:text-amber-950 hover:bg-amber-100 border border-amber-300'
-                }`}
-                title="منصات التوصيل أونلاين: طلبات، هنقرستيشن، جاهز، مرسول، كريم"
-              >
-                <span className="text-sm">📱</span>
-                <span>منصات التوصيل</span>
-              </button>
-            </div>
-          )}
-
-          {/* DEDICATED ONLINE DELIVERY PLATFORMS HUB CARD (طلبات، هنقرستيشن، جاهز، مرسول، كريم، تويو) */}
-          {orderType === 'aggregator' && (
-            <div className="p-3 rounded-2xl bg-gradient-to-b from-amber-50/70 via-white to-orange-50/40 border-2 border-amber-300/90 shadow-sm space-y-2.5 text-xs animate-fade-in">
-              <div className="flex items-center justify-between pb-2 border-b border-amber-200">
-                <div className="flex items-center gap-2">
-                  <span className="h-7 w-7 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm shadow-xs">
-                    📱
-                  </span>
-                  <div>
-                    <div className="font-black text-slate-900 text-xs">منظومة منصات وتطبيقات التوصيل</div>
-                    <div className="text-[10px] font-bold text-amber-900">
-                      طلب أونلاين عبر المنصة — يتم الاستلام بواسطة طيار التطبيق
-                    </div>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-950 font-black text-[10px] border border-amber-300">
-                  بدون طيار محل ✓
-                </span>
-              </div>
-
-              {/* Aggregator Platforms Grid */}
-              <div>
-                <span className="text-[10px] font-black text-slate-700 block mb-1.5">
-                  اختر تطبيق التوصيل:
-                </span>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                  {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((plat) => {
-                    const active = selectedAggregator === plat.id;
-                    return (
-                      <button
-                        key={plat.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedAggregator(plat.id as any);
-                          const prefix =
-                            plat.id === 'talabat'
-                              ? 'TB-'
-                              : plat.id === 'hungerstation'
-                              ? 'HS-'
-                              : plat.id === 'jahez'
-                              ? 'JH-'
-                              : plat.id === 'mrsool'
-                              ? 'MS-'
-                              : plat.id === 'careem'
-                              ? 'CR-'
-                              : 'APP-';
-                          setAggregatorOrderRef(prefix + Math.floor(1000 + Math.random() * 9000));
-                        }}
-                        className={`flex flex-col items-center justify-center gap-1 p-2 rounded-xl text-center font-black transition-all border cursor-pointer ${
-                          active
-                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-sm scale-102'
-                            : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
-                        }`}
-                      >
-                        <span className="text-base">{plat.icon}</span>
-                        <span className="text-[10px] truncate max-w-full font-bold">{plat.nameEn}</span>
-                        <span
-                          className={`text-[9px] font-mono px-1 rounded ${
-                            active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          عمولة {plat.defaultCommissionPercent}%
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Aggregator Reference Number & Customer Name */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] font-black text-slate-700 mb-1">
-                    كود / رقم أوردر التطبيق (إلزامي):
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: TB-4891 أو JH-9201..."
-                    value={aggregatorOrderRef}
-                    onChange={(e) => setAggregatorOrderRef(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-amber-300 px-3 py-2 text-slate-900 font-mono font-black text-xs focus:outline-none focus:border-[#0F4C5C]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-black text-slate-700 mb-1">
-                    اسم عميل التطبيق (اختياري):
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="اسم العميل المطبوع على البون..."
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 font-bold text-xs focus:outline-none focus:border-[#0F4C5C]"
-                  />
-                </div>
-              </div>
-
-              {/* Real-Time Commission & Net Payout Calculation */}
-              {cart.length > 0 && (
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs font-bold">
-                  <div className="text-slate-800">
-                    <div>
-                      إجمالي الأصناف:{' '}
-                      <span className="font-mono font-black">
-                        {formatCurrency(subtotal, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-amber-900 mt-0.5">
-                      عمولة التطبيق (
-                      {DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)
-                        ?.defaultCommissionPercent || 15}
-                      %):{' '}
-                      <span className="font-mono font-black text-rose-700">
-                        -
-                        {formatCurrency(
-                          (subtotal *
-                            (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)
-                              ?.defaultCommissionPercent || 15)) /
-                            100,
-                          currency,
-                          dialect
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-left bg-white px-3 py-1.5 rounded-xl border border-amber-300 shadow-2xs">
-                    <span className="text-[10px] text-slate-500 font-black block">
-                      صافي استحقاق المحل:
-                    </span>
-                    <span className="font-mono text-sm font-black text-emerald-800">
-                      {formatCurrency(
-                        subtotal -
-                          (subtotal *
-                            (DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator)
-                              ?.defaultCommissionPercent || 15)) /
-                            100,
-                        currency,
-                        dialect
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
@@ -5320,583 +5132,381 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {/* 5. Totals, Payment Validation & Checkout Button */}
         <div className="space-y-2.5 pt-2.5 border-t border-slate-200">
-          {/* Financial Breakdown Summary & Dynamic Aggregator Calculation */}
-          {(() => {
-            const currentAggregatorInfo =
-              DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === selectedAggregator) ||
-              DEFAULT_DELIVERY_AGGREGATORS[1] ||
-              DEFAULT_DELIVERY_AGGREGATORS[0];
-            const aggregatorCommissionPct = currentAggregatorInfo.defaultCommissionPercent || 15;
-            const aggregatorCommissionAmt = Number(((subtotal * aggregatorCommissionPct) / 100).toFixed(2));
-            const aggregatorNetPayout = Number((subtotal - aggregatorCommissionAmt).toFixed(2));
+          {/* Financial Breakdown Summary */}
+          <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-1 text-xs">
+            <div className="flex justify-between text-slate-600 text-[11px] font-bold">
+              <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)}):`}</span>
+              <span className="font-mono font-black text-slate-800">{formatCurrency(subtotal, currency, dialect)}</span>
+            </div>
 
-            return (
-              <>
-                <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-1 text-xs">
-                  <div className="flex justify-between text-slate-600 text-[11px] font-bold">
-                    <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)}):`}</span>
-                    <span className="font-mono font-black text-slate-800">{formatCurrency(subtotal, currency, dialect)}</span>
-                  </div>
+            {safeDiscountPercent > 0 && (
+              <div className="flex justify-between text-emerald-700 text-[11px] font-black">
+                <span>{isEn ? `Discount (${safeDiscountPercent}%):` : `الخصم (${safeDiscountPercent}%):`}</span>
+                <span className="font-mono">-{formatCurrency(percentageDiscountAmount, currency, dialect)}</span>
+              </div>
+            )}
 
-                  {safeDiscountPercent > 0 && (
-                    <div className="flex justify-between text-emerald-700 text-[11px] font-black">
-                      <span>{isEn ? `Discount (${safeDiscountPercent}%):` : `الخصم (${safeDiscountPercent}%):`}</span>
-                      <span className="font-mono">-{formatCurrency(percentageDiscountAmount, currency, dialect)}</span>
-                    </div>
-                  )}
+            {effectiveCashbackDiscount > 0 && (
+              <div className="flex justify-between text-emerald-800 text-[11px] font-black bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
+                <span>{isEn ? 'Loyalty Cashback:' : 'خصم نقاط الولاء:'}</span>
+                <span className="font-mono">-{formatCurrency(effectiveCashbackDiscount, currency, dialect)}</span>
+              </div>
+            )}
 
-                  {effectiveCashbackDiscount > 0 && (
-                    <div className="flex justify-between text-emerald-800 text-[11px] font-black bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
-                      <span>{isEn ? 'Loyalty Cashback:' : 'خصم نقاط الولاء:'}</span>
-                      <span className="font-mono">-{formatCurrency(effectiveCashbackDiscount, currency, dialect)}</span>
-                    </div>
-                  )}
+            <div className="flex justify-between text-slate-600 text-[11px] font-bold">
+              <span>{isEn ? `VAT (${taxRatePercent}%):` : `الضريبة (${taxRatePercent}%):`}</span>
+              <span className="font-mono font-black text-slate-800">+{formatCurrency(taxAmount, currency, dialect)}</span>
+            </div>
 
-                  <div className="flex justify-between text-slate-600 text-[11px] font-bold">
-                    <span>{isEn ? `VAT (${taxRatePercent}%):` : `الضريبة (${taxRatePercent}%):`}</span>
-                    <span className="font-mono font-black text-slate-800">+{formatCurrency(taxAmount, currency, dialect)}</span>
-                  </div>
+            {orderType === 'delivery' && (
+              <div className="flex justify-between text-sky-800 text-[11px] font-black">
+                <span>{isEn ? 'Delivery Fee:' : 'التوصيل:'}</span>
+                <span className="font-mono">+{formatCurrency(deliveryFee, currency, dialect)}</span>
+              </div>
+            )}
 
-                  {/* Internal In-House Delivery Fee (Strictly for local restaurant delivery drivers) */}
-                  {orderType === 'delivery' && (
-                    <div className="flex justify-between text-sky-800 text-[11px] font-black">
-                      <span>{isEn ? 'Delivery Fee (Internal Courier):' : 'توصيل طيار المحل:'}</span>
-                      <span className="font-mono">+{formatCurrency(deliveryFee, currency, dialect)}</span>
-                    </div>
-                  )}
+            <div className="flex justify-between items-center pt-1.5 border-t border-slate-200">
+              <span className="font-black text-slate-900 text-xs sm:text-sm">{isEn ? 'Final Total:' : 'الإجمالي النهائي:'}</span>
+              <span className="text-lg font-black font-mono tabular-nums text-[#0F4C5C]">
+                {formatCurrency(total, currency, dialect)}
+              </span>
+            </div>
+          </div>
 
-                  {/* Delivery Platform Commission & Net Payout Calculation (Completely decoupled from store delivery) */}
-                  {orderType === 'aggregator' && (
-                    <div className="pt-1.5 mt-1 border-t border-amber-200/80 space-y-1 text-[11px]">
-                      <div className="flex justify-between text-amber-950 font-bold">
-                        <span>منصة التوصيل الأونلاين:</span>
-                        <span className="font-black text-slate-900">{currentAggregatorInfo.nameAr}</span>
-                      </div>
-                      <div className="flex justify-between text-rose-700 font-black">
-                        <span>عمولة المنصة ({aggregatorCommissionPct}%):</span>
-                        <span className="font-mono">-{formatCurrency(aggregatorCommissionAmt, currency, dialect)}</span>
-                      </div>
-                      <div className="flex justify-between text-emerald-900 font-black bg-amber-100/70 px-2 py-1 rounded-lg border border-amber-300">
-                        <span>صافي استحقاق المحل من المنصة:</span>
-                        <span className="font-mono text-sm font-black">{formatCurrency(aggregatorNetPayout, currency, dialect)}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex justify-between items-center pt-1.5 border-t border-slate-200">
-                    <span className="font-black text-slate-900 text-xs sm:text-sm">{isEn ? 'Final Total:' : 'الإجمالي النهائي:'}</span>
-                    <span className="text-lg font-black font-mono tabular-nums text-[#0F4C5C]">
-                      {formatCurrency(total, currency, dialect)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* ========================================================================= */}
-                {/* CASE A: DEDICATED ONLINE DELIVERY PLATFORMS SETTLEMENT & PAYMENT HUB       */}
-                {/* Strictly decoupled and isolated from in-store payments and internal drivers */}
-                {/* ========================================================================= */}
-                {orderType === 'aggregator' ? (
-                  <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-50/80 via-white to-amber-50/40 p-3 space-y-2.5 shadow-xs">
-                    <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-black shadow-2xs">
-                          📱
-                        </span>
-                        <span className="font-black text-slate-900 text-xs">
-                          تسوية وتحصيل منصات التوصيل (منفصلة عن طيار المحل)
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-black text-amber-950 bg-amber-200/90 px-2 py-0.5 rounded-lg font-mono">
-                        {currentAggregatorInfo.nameEn.toUpperCase()}
-                      </span>
-                    </div>
-
-                    {/* Platform Selector Chips */}
-                    <div>
-                      <span className="text-[10px] font-black text-slate-700 block mb-1">
-                        اختر تطبيق التوصيل:
-                      </span>
-                      <div className="grid grid-cols-4 gap-1">
-                        {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((plat) => {
-                          const active = selectedAggregator === plat.id;
-                          return (
-                            <button
-                              key={plat.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedAggregator(plat.id as any);
-                                const prefix =
-                                  plat.id === 'talabat'
-                                    ? 'TB-'
-                                    : plat.id === 'hungerstation'
-                                    ? 'HS-'
-                                    : plat.id === 'jahez'
-                                    ? 'JH-'
-                                    : plat.id === 'mrsool'
-                                    ? 'MS-'
-                                    : plat.id === 'careem'
-                                    ? 'CR-'
-                                    : 'APP-';
-                                if (!aggregatorOrderRef || aggregatorOrderRef.startsWith('TB-') || aggregatorOrderRef.startsWith('HS-') || aggregatorOrderRef.startsWith('JH-')) {
-                                  setAggregatorOrderRef(prefix + Math.floor(1000 + Math.random() * 9000));
-                                }
-                              }}
-                              className={`flex flex-col items-center justify-center p-1.5 rounded-xl border text-center transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                                  : 'bg-white hover:bg-slate-50 text-slate-800 border-amber-200'
-                              }`}
-                            >
-                              <span className="text-sm">{plat.icon}</span>
-                              <span className="text-[10px] font-bold truncate max-w-full">{plat.nameAr}</span>
-                              <span className={`text-[8px] font-mono px-1 rounded ${active ? 'bg-white/20 text-white' : 'text-slate-500'}`}>
-                                {plat.defaultCommissionPercent}%
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Aggregator Settlement Mode (3 Clean Methods) */}
-                    <div>
-                      <span className="text-[10px] font-black text-slate-700 block mb-1">
-                        طريقة تسوية وتحصيل المنصة:
-                      </span>
-                      <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                        {[
-                          {
-                            id: 'aggregator_prepaid',
-                            label: 'مدفوع أونلاين بالتطبيق',
-                            desc: 'العميل دفع للشركة أونلاين',
-                            icon: '📱',
-                          },
-                          {
-                            id: 'aggregator_cod',
-                            label: 'تحصيل كاش من المندوب',
-                            desc: 'المندوب يسلم/يستلم كاش',
-                            icon: '💵',
-                          },
-                          {
-                            id: 'credit',
-                            label: 'رصيد جاري لشركة المنصة',
-                            desc: 'قيد آجل لحساب الشركة',
-                            icon: '📑',
-                          },
-                        ].map((mode) => {
-                          const active = paymentMethod === mode.id;
-                          return (
-                            <button
-                              key={mode.id}
-                              type="button"
-                              onClick={() => setPaymentMethod(mode.id as any)}
-                              className={`p-2 rounded-xl text-center border font-black transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                                  : 'bg-white hover:bg-slate-50 text-slate-800 border-amber-200'
-                              }`}
-                            >
-                              <div className="text-sm">{mode.icon}</div>
-                              <div className="mt-0.5 leading-tight">{mode.label}</div>
-                              <div className={`text-[8px] mt-0.5 ${active ? 'text-teal-100' : 'text-slate-500'}`}>
-                                {mode.desc}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Aggregator Order Reference Input */}
-                    <div>
-                      <label className="block text-[10px] font-black text-slate-800 mb-1">
-                        رقم / كود أوردر المنصة (إلزامي للربط والمطابقة):
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="مثال: TB-4892 أو JH-1049..."
-                        value={aggregatorOrderRef}
-                        onChange={(e) => setAggregatorOrderRef(e.target.value)}
-                        className="w-full rounded-xl bg-white border border-amber-300 px-3 py-1.5 text-slate-900 font-mono font-black text-xs focus:outline-none focus:border-[#0F4C5C]"
-                      />
-                    </div>
-
-                    <div className="text-[10px] text-amber-950 font-medium bg-white/90 p-2 rounded-xl border border-amber-200">
-                      💡 يتم قيد هذا الطلب في تقرير الشيفت كـ <strong>«مبيعات منصات توصيل»</strong> منفصلة، دون التأثير على حسابات طياري المطعم الداخليين.
-                    </div>
-                  </div>
-                ) : (
-                  /* ========================================================================= */
-                  /* CASE B: STANDARD IN-STORE & LOCAL RESTAURANT DELIVERY PAYMENT METHODS      */
-                  /* ========================================================================= */
-                  <>
-                    {orderType === 'delivery' && (
-                      <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <Bike className="h-4 w-4 text-sky-700" />
-                          <span className="font-black text-sky-950">
-                            توصيل طيار المحل الداخلي ({selectedDriver?.name || 'لم يحدد طيار بعد'})
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-bold text-sky-800 font-mono">
-                          خدمة التوصيل: {deliveryFee} ج.م
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Payment Method Switch (كاش | فيزا | انستاباي | مختلط | آجل) */}
-                    <div className="grid grid-cols-5 gap-1.5 text-[11px]">
-                      {[
-                        {
-                          id: 'cash',
-                          label: isEn ? 'Cash (F2)' : 'كاش',
-                          icon: Banknote,
-                          activeClass:
-                            'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white border-emerald-600 shadow-md shadow-emerald-600/20',
-                          iconColor: 'text-emerald-600',
-                        },
-                        {
-                          id: 'card',
-                          label: isEn ? 'Card (F4)' : 'فيزا',
-                          icon: CreditCard,
-                          activeClass:
-                            'bg-gradient-to-b from-[#159A9C] to-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20',
-                          iconColor: 'text-[#0F4C5C]',
-                        },
-                        {
-                          id: 'instapay',
-                          label: isEn ? 'InstaPay' : 'انستاباي',
-                          icon: Smartphone,
-                          activeClass:
-                            'bg-gradient-to-b from-teal-500 to-teal-700 text-white border-teal-600 shadow-md shadow-teal-600/20',
-                          iconColor: 'text-teal-600',
-                        },
-                        {
-                          id: 'split',
-                          label: isEn ? 'Split' : 'مختلط',
-                          icon: Split,
-                          activeClass:
-                            'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20',
-                          iconColor: 'text-indigo-600',
-                        },
-                        {
-                          id: 'credit',
-                          label: isEn ? 'Credit' : 'آجل/ذمم',
-                          icon: FileWarning,
-                          activeClass:
-                            'bg-gradient-to-b from-rose-500 to-rose-700 text-white border-rose-600 shadow-md shadow-rose-600/20',
-                          iconColor: 'text-rose-600',
-                        },
-                      ].map((pm) => {
-                        const Icon = pm.icon;
-                        const active = paymentMethod === pm.id;
-                        return (
-                          <button
-                            key={pm.id}
-                            type="button"
-                            onClick={() => setPaymentMethod(pm.id as any)}
-                            className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl font-black border transition-all active:scale-95 ${
-                              active
-                                ? pm.activeClass
-                                : 'bg-slate-50/90 border-slate-200/90 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-900 shadow-2xs'
-                            }`}
-                          >
-                            <span
-                              className={`h-6 w-6 rounded-lg flex items-center justify-center ${
-                                active ? 'bg-white/20 text-white' : `bg-white border border-slate-200/80 ${pm.iconColor}`
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                            </span>
-                            <span>{pm.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Regional Payment Methods (مصر والخليج) */}
-                    <div className="space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowMorePaymentMethods((prev) => !prev)}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span>⚡ طرق دفع إضافية (مدى، STC Pay، Apple Pay، فودافون كاش، فوري، تابي، تمارا)</span>
-                        </div>
-                        <span className="font-mono text-xs">{showMorePaymentMethods ? '▲' : '▼'}</span>
-                      </button>
-
-                      {showMorePaymentMethods && (
-                        <div className="p-2 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                          <div className="text-[10px] font-bold text-slate-500 flex items-center justify-between">
-                            <span>🇸🇦 الخليج والسعودية:</span>
-                            <span className="text-[9px] text-slate-400">معتمدة بنكياً</span>
-                          </div>
-                          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                            {[
-                              { id: 'mada', label: 'مدى (Mada)', icon: '💳' },
-                              { id: 'stc_pay', label: 'STC Pay', icon: '📱' },
-                              { id: 'apple_pay', label: 'Apple Pay', icon: '' },
-                              { id: 'tabby', label: 'تابي (Tabby)', icon: '🛍️' },
-                              { id: 'tamara', label: 'تمارا (Tamara)', icon: '⚡' },
-                            ].map((pm) => {
-                              const active = paymentMethod === pm.id;
-                              return (
-                                <button
-                                  key={pm.id}
-                                  type="button"
-                                  onClick={() => setPaymentMethod(pm.id as any)}
-                                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
-                                    active
-                                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                                  }`}
-                                >
-                                  <span>{pm.icon}</span>
-                                  <span className="truncate">{pm.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          <div className="text-[10px] font-bold text-slate-500 pt-1 border-t border-slate-200/60 flex items-center justify-between">
-                            <span>🇪🇬 مصر:</span>
-                            <span className="text-[9px] text-slate-400">محافظ ودفع إلكتروني</span>
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                            {[
-                              { id: 'vodafone_cash', label: 'فودافون كاش', icon: '🔴' },
-                              { id: 'fawry', label: 'فوري (Fawry)', icon: '🟡' },
-                              { id: 'aman', label: 'أمان (Aman)', icon: '🔵' },
-                              { id: 'instapay', label: 'انستاباي', icon: '⚡' },
-                            ].map((pm) => {
-                              const active = paymentMethod === pm.id;
-                              return (
-                                <button
-                                  key={pm.id}
-                                  type="button"
-                                  onClick={() => setPaymentMethod(pm.id as any)}
-                                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
-                                    active
-                                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                                  }`}
-                                >
-                                  <span>{pm.icon}</span>
-                                  <span className="truncate">{pm.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* A. CASH PAYMENT VALIDATION & CHANGE CALCULATOR */}
-                    {paymentMethod === 'cash' && cart.length > 0 && (
-                      <div
-                        className={`p-2.5 rounded-xl border space-y-2 text-xs transition-all ${
-                          isCashUnderpaid
-                            ? 'bg-rose-50 border-rose-400'
-                            : 'bg-slate-50 border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                          <span className="text-[11px] text-slate-800 font-black shrink-0">
-                            المستلم نقداً:
-                          </span>
-                          <div className="flex items-center gap-1 flex-wrap justify-end">
-                            <button
-                              type="button"
-                              onClick={() => setCashTendered(total.toFixed(2))}
-                              className={`px-2 py-1 rounded-lg font-black text-[10px] transition-colors ${
-                                !hasCashInput || Math.abs(parsedCashTendered - total) < 0.01
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-white border border-slate-200 text-slate-800 hover:bg-emerald-50'
-                              }`}
-                            >
-                              بالظبط ({total.toFixed(0)}ج)
-                            </button>
-                            {[50, 100, 200, 500, 1000]
-                              .filter((bill) => bill >= total)
-                              .slice(0, 3)
-                              .map((bill) => (
-                                <button
-                                  key={bill}
-                                  type="button"
-                                  onClick={() => setCashTendered(String(bill))}
-                                  className={`px-2 py-1 rounded-lg font-mono font-black text-[10px] transition-colors ${
-                                    cashTendered === String(bill)
-                                      ? 'bg-[#0F4C5C] text-white'
-                                      : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
-                                  }`}
-                                >
-                                  {bill}ج
-                                </button>
-                              ))}
-                            <input
-                              type="number"
-                              step="any"
-                              placeholder={total.toFixed(0)}
-                              value={cashTendered}
-                              onChange={(e) => setCashTendered(e.target.value)}
-                              className={`w-20 rounded-lg bg-white border px-2 py-1 text-center font-mono font-black text-xs focus:outline-none ${
-                                isCashUnderpaid
-                                  ? 'border-rose-500 text-rose-700'
-                                  : 'border-slate-200 text-slate-900 focus:border-[#0F4C5C]'
-                              }`}
-                            />
-                          </div>
-                        </div>
-
-                        {/* HARD ERROR WHEN PAID < TOTAL (e.g. Paid 500 on 6000 Bill) */}
-                        {isCashUnderpaid && (
-                          <div className="p-2.5 rounded-xl bg-white border border-rose-400 text-rose-700 flex items-start gap-2 text-[11px] font-bold">
-                            <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-                            <div>
-                              <div className="text-rose-700 font-black">
-                                مرفوض: المبلغ المدفوع أقل من إجمالي الفاتورة!
-                              </div>
-                              <div className="mt-0.5 text-slate-800">
-                                المدفوع <span className="font-mono font-black">{isNaN(parsedCashTendered) ? 0 : parsedCashTendered} ج.م</span> من أصل{' '}
-                                <span className="font-mono font-black">{total.toFixed(2)} ج.م</span> — متبقي تحصيل:{' '}
-                                <span className="font-mono font-black text-rose-700 underline">{cashShortfall.toFixed(2)} ج.م</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Valid Change Display */}
-                        {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
-                          <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-emerald-800 font-black">
-                            <span>الباقي للعميل من الدرج:</span>
-                            <span className="font-mono text-sm bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-300 text-emerald-900">
-                              {formatCurrency(cashChange, currency, dialect)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* B. SPLIT PAYMENT (CASH + CARD) */}
-                    {paymentMethod === 'split' && cart.length > 0 && (
-                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-900 font-black">الجزء المدفوع كاش (ج.م):</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max={total - 1}
-                            step="any"
-                            placeholder="اكتب مبلغ الكاش..."
-                            value={splitCashInput}
-                            onChange={(e) => setSplitCashInput(e.target.value)}
-                            className="w-28 rounded-xl bg-white border border-slate-200 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none focus:border-[#0F4C5C]"
-                          />
-                        </div>
-                        {isSplitValid ? (
-                          <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-[#0F4C5C] font-black">
-                            <span>المتبقي يُسحب بالفيزا تلقائياً:</span>
-                            <span className="font-mono font-black text-sm text-[#0F4C5C]">
-                              {formatCurrency(calculatedSplitCard, currency, dialect)}
-                            </span>
-                          </div>
-                        ) : (
-                          <p className="text-[11px] text-slate-700 font-bold">
-                            أدخل مبلغ الكاش (أقل من {total.toFixed(0)} ج.م) وسيتم حساب باقي المبلغ على الفيزا تلقائياً.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* C. CREDIT / ON-ACCOUNT SALE (آجل / ذمم) */}
-                    {paymentMethod === 'credit' && cart.length > 0 && (
-                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 space-y-2 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-rose-800 font-black">المدفوع نقداً الآن (إن وجد):</span>
-                          <input
-                            type="number"
-                            min="0"
-                            max={total - 1}
-                            step="any"
-                            value={creditPaidNowInput}
-                            onChange={(e) => setCreditPaidNowInput(e.target.value)}
-                            className="w-28 rounded-xl bg-white border border-rose-300 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-rose-200 text-rose-800 font-black">
-                          <span>المتبقي مديونية على العميل:</span>
-                          <span className="font-mono text-sm">{formatCurrency(creditRemainingDebt, currency, dialect)}</span>
-                        </div>
-                        {!isCreditCustomerValid && (
-                          <div className="text-[11px] text-slate-900 font-bold flex items-center gap-1">
-                            <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                            <span>يجب إدخال اسم العميل ورقم هاتفه بالأعلى لتسجيل المديونية</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-
-                {/* Primary Checkout Action Button */}
+          {/* Payment Method Switch (كاش | فيزا | انستاباي | مختلط | آجل) */}
+          <div className="grid grid-cols-5 gap-1.5 text-[11px]">
+            {[
+              {
+                id: 'cash',
+                label: isEn ? 'Cash (F2)' : 'كاش',
+                icon: Banknote,
+                activeClass:
+                  'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white border-emerald-600 shadow-md shadow-emerald-600/20',
+                iconColor: 'text-emerald-600',
+              },
+              {
+                id: 'card',
+                label: isEn ? 'Card (F4)' : 'فيزا',
+                icon: CreditCard,
+                activeClass:
+                  'bg-gradient-to-b from-[#159A9C] to-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20',
+                iconColor: 'text-[#0F4C5C]',
+              },
+              {
+                id: 'instapay',
+                label: isEn ? 'InstaPay' : 'انستاباي',
+                icon: Smartphone,
+                activeClass:
+                  'bg-gradient-to-b from-teal-500 to-teal-700 text-white border-teal-600 shadow-md shadow-teal-600/20',
+                iconColor: 'text-teal-600',
+              },
+              {
+                id: 'split',
+                label: isEn ? 'Split' : 'مختلط',
+                icon: Split,
+                activeClass:
+                  'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20',
+                iconColor: 'text-indigo-600',
+              },
+              {
+                id: 'credit',
+                label: isEn ? 'Credit' : 'آجل/ذمم',
+                icon: FileWarning,
+                activeClass:
+                  'bg-gradient-to-b from-rose-500 to-rose-700 text-white border-rose-600 shadow-md shadow-rose-600/20',
+                iconColor: 'text-rose-600',
+              },
+            ].map((pm) => {
+              const Icon = pm.icon;
+              const active = paymentMethod === pm.id;
+              return (
                 <button
+                  key={pm.id}
                   type="button"
-                  onClick={handleCheckout}
-                  disabled={!canProceedToCheckout}
-                  className={`w-full py-3.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2.5 transition-all shadow-lg ${
-                    canProceedToCheckout
-                      ? orderType === 'aggregator'
-                        ? 'bg-gradient-to-l from-amber-600 to-orange-600 active:scale-98 text-white shadow-amber-600/30'
-                        : orderType === 'delivery'
-                        ? 'bg-gradient-to-l from-sky-600 to-teal-700 active:scale-98 text-white shadow-sky-600/30'
-                        : 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] active:scale-98 text-white'
-                      : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  onClick={() => setPaymentMethod(pm.id as any)}
+                  className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl font-black border transition-all active:scale-95 ${
+                    active
+                      ? pm.activeClass
+                      : 'bg-slate-50/90 border-slate-200/90 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-900 shadow-2xs'
                   }`}
                 >
                   <span
-                    className={`h-7 w-7 rounded-xl flex items-center justify-center ${
-                      canProceedToCheckout ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-400'
+                    className={`h-6 w-6 rounded-lg flex items-center justify-center ${
+                      active ? 'bg-white/20 text-white' : `bg-white border border-slate-200/80 ${pm.iconColor}`
                     }`}
                   >
-                    {canProceedToCheckout ? (
-                      <Check className="h-4 w-4 stroke-[3]" />
-                    ) : (
-                      <Lock className="h-4 w-4" />
-                    )}
+                    <Icon className="h-3.5 w-3.5" />
                   </span>
-                  <span>
-                    {cart.length === 0
-                      ? isEn
-                        ? 'Select items to begin'
-                        : 'اختر الأصناف للبدء'
-                      : orderType === 'aggregator'
-                      ? !aggregatorOrderRef || aggregatorOrderRef.trim().length === 0
-                        ? 'أدخل رقم أوردر المنصة للاعتماد'
-                        : `اعتماد وطباعة أوردر المنصة 📱 (صافي: ${formatCurrency(aggregatorNetPayout, currency, dialect)})`
-                      : isCashUnderpaid
-                      ? isEn
-                        ? `Remaining due: ${cashShortfall.toFixed(0)}`
-                        : `المتبقي للتحصيل: ${cashShortfall.toFixed(0)} ج.م`
-                      : !canProceedToCheckout
-                      ? isEn
-                        ? 'Complete payment info'
-                        : 'أكمل بيانات الدفع'
-                      : orderType === 'delivery'
-                      ? `اعتماد وطباعة أوردر دليفري المحل 🛵 · ${formatCurrency(total, currency, dialect)}`
-                      : orderType === 'dine_in'
-                      ? `دفع وإصدار فاتورة الصالة 🍽️ · ${formatCurrency(total, currency, dialect)}`
-                      : orderType === 'takeaway'
-                      ? `دفع وإصدار فاتورة التيك أواي 🛍️ · ${formatCurrency(total, currency, dialect)}`
-                      : isEn
-                      ? `Checkout & Print (F2) · ${formatCurrency(total, currency, dialect)}`
-                      : `دفع وإصدار الفاتورة · ${formatCurrency(total, currency, dialect)}`}
-                  </span>
+                  <span>{pm.label}</span>
                 </button>
-              </>
-            );
-          })()}
+              );
+            })}
+          </div>
+
+          {/* Regional Payment Methods (مصر والخليج) */}
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setShowMorePaymentMethods((prev) => !prev)}
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black transition cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5">
+                <span>⚡ طرق دفع إضافية (مدى، STC Pay، Apple Pay، فودافون كاش، فوري، تابي، تمارا)</span>
+              </div>
+              <span className="font-mono text-xs">{showMorePaymentMethods ? '▲' : '▼'}</span>
+            </button>
+
+            {showMorePaymentMethods && (
+              <div className="p-2 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="text-[10px] font-bold text-slate-500 flex items-center justify-between">
+                  <span>🇸🇦 الخليج والسعودية:</span>
+                  <span className="text-[9px] text-slate-400">معتمدة بنكياً</span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  {[
+                    { id: 'mada', label: 'مدى (Mada)', icon: '💳' },
+                    { id: 'stc_pay', label: 'STC Pay', icon: '📱' },
+                    { id: 'apple_pay', label: 'Apple Pay', icon: '' },
+                    { id: 'tabby', label: 'تابي (Tabby)', icon: '🛍️' },
+                    { id: 'tamara', label: 'تمارا (Tamara)', icon: '⚡' },
+                  ].map((pm) => {
+                    const active = paymentMethod === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(pm.id as any)}
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
+                          active
+                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <span>{pm.icon}</span>
+                        <span className="truncate">{pm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="text-[10px] font-bold text-slate-500 pt-1 border-t border-slate-200/60 flex items-center justify-between">
+                  <span>🇪🇬 مصر:</span>
+                  <span className="text-[9px] text-slate-400">محافظ ودفع إلكتروني</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { id: 'vodafone_cash', label: 'فودافون كاش', icon: '🔴' },
+                    { id: 'fawry', label: 'فوري (Fawry)', icon: '🟡' },
+                    { id: 'aman', label: 'أمان (Aman)', icon: '🔵' },
+                    { id: 'instapay', label: 'انستاباي', icon: '⚡' },
+                  ].map((pm) => {
+                    const active = paymentMethod === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(pm.id as any)}
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
+                          active
+                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <span>{pm.icon}</span>
+                        <span className="truncate">{pm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* A. CASH PAYMENT VALIDATION & CHANGE CALCULATOR */}
+          {paymentMethod === 'cash' && cart.length > 0 && (
+            <div
+              className={`p-2.5 rounded-xl border space-y-2 text-xs transition-all ${
+                isCashUnderpaid
+                  ? 'bg-rose-50 border-rose-400'
+                  : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <span className="text-[11px] text-slate-800 font-black shrink-0">
+                  المستلم نقداً:
+                </span>
+                <div className="flex items-center gap-1 flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setCashTendered(total.toFixed(2))}
+                    className={`px-2 py-1 rounded-lg font-black text-[10px] transition-colors ${
+                      !hasCashInput || Math.abs(parsedCashTendered - total) < 0.01
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white border border-slate-200 text-slate-800 hover:bg-emerald-50'
+                    }`}
+                  >
+                    بالظبط ({total.toFixed(0)}ج)
+                  </button>
+                  {[50, 100, 200, 500, 1000]
+                    .filter((bill) => bill >= total)
+                    .slice(0, 3)
+                    .map((bill) => (
+                      <button
+                        key={bill}
+                        type="button"
+                        onClick={() => setCashTendered(String(bill))}
+                        className={`px-2 py-1 rounded-lg font-mono font-black text-[10px] transition-colors ${
+                          cashTendered === String(bill)
+                            ? 'bg-[#0F4C5C] text-white'
+                            : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
+                        }`}
+                      >
+                        {bill}ج
+                      </button>
+                    ))}
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder={total.toFixed(0)}
+                    value={cashTendered}
+                    onChange={(e) => setCashTendered(e.target.value)}
+                    className={`w-20 rounded-lg bg-white border px-2 py-1 text-center font-mono font-black text-xs focus:outline-none ${
+                      isCashUnderpaid
+                        ? 'border-rose-500 text-rose-700'
+                        : 'border-slate-200 text-slate-900 focus:border-[#0F4C5C]'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {/* HARD ERROR WHEN PAID < TOTAL (e.g. Paid 500 on 6000 Bill) */}
+              {isCashUnderpaid && (
+                <div className="p-2.5 rounded-xl bg-white border border-rose-400 text-rose-700 flex items-start gap-2 text-[11px] font-bold">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-rose-700 font-black">
+                      مرفوض: المبلغ المدفوع أقل من إجمالي الفاتورة!
+                    </div>
+                    <div className="mt-0.5 text-slate-800">
+                      المدفوع <span className="font-mono font-black">{isNaN(parsedCashTendered) ? 0 : parsedCashTendered} ج.م</span> من أصل{' '}
+                      <span className="font-mono font-black">{total.toFixed(2)} ج.م</span> — متبقي تحصيل:{' '}
+                      <span className="font-mono font-black text-rose-700 underline">{cashShortfall.toFixed(2)} ج.م</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Valid Change Display */}
+              {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-emerald-800 font-black">
+                  <span>الباقي للعميل من الدرج:</span>
+                  <span className="font-mono text-sm bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-300 text-emerald-900">
+                    {formatCurrency(cashChange, currency, dialect)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* B. SPLIT PAYMENT (CASH + CARD) */}
+          {paymentMethod === 'split' && cart.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-900 font-black">الجزء المدفوع كاش (ج.م):</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={total - 1}
+                  step="any"
+                  placeholder="اكتب مبلغ الكاش..."
+                  value={splitCashInput}
+                  onChange={(e) => setSplitCashInput(e.target.value)}
+                  className="w-28 rounded-xl bg-white border border-slate-200 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none focus:border-[#0F4C5C]"
+                />
+              </div>
+              {isSplitValid ? (
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-[#0F4C5C] font-black">
+                  <span>المتبقي يُسحب بالفيزا تلقائياً:</span>
+                  <span className="font-mono font-black text-sm text-[#0F4C5C]">
+                    {formatCurrency(calculatedSplitCard, currency, dialect)}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-700 font-bold">
+                  أدخل مبلغ الكاش (أقل من {total.toFixed(0)} ج.م) وسيتم حساب باقي المبلغ على الفيزا تلقائياً.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* C. CREDIT / ON-ACCOUNT SALE (آجل / ذمم) */}
+          {paymentMethod === 'credit' && cart.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-rose-800 font-black">المدفوع نقداً الآن (إن وجد):</span>
+                <input
+                  type="number"
+                  min="0"
+                  max={total - 1}
+                  step="any"
+                  value={creditPaidNowInput}
+                  onChange={(e) => setCreditPaidNowInput(e.target.value)}
+                  className="w-28 rounded-xl bg-white border border-rose-300 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-rose-200 text-rose-800 font-black">
+                <span>المتبقي مديونية على العميل:</span>
+                <span className="font-mono text-sm">{formatCurrency(creditRemainingDebt, currency, dialect)}</span>
+              </div>
+              {!isCreditCustomerValid && (
+                <div className="text-[11px] text-slate-900 font-bold flex items-center gap-1">
+                  <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                  <span>يجب إدخال اسم العميل ورقم هاتفه بالأعلى لتسجيل المديونية</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Primary Checkout Action Button (Matches Active POS Activity Daylight Color!) */}
+          <button
+            type="button"
+            onClick={handleCheckout}
+            disabled={!canProceedToCheckout}
+            className={`w-full py-3.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2.5 transition-all shadow-lg ${
+              canProceedToCheckout
+                ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] active:scale-98 text-white'
+                : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+            }`}
+          >
+            <span
+              className={`h-7 w-7 rounded-xl flex items-center justify-center ${
+                canProceedToCheckout ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-400'
+              }`}
+            >
+              {canProceedToCheckout ? (
+                <Check className="h-4 w-4 stroke-[3]" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+            </span>
+            <span>
+              {cart.length === 0
+                ? isEn
+                  ? 'Select items to begin'
+                  : 'اختر الأصناف للبدء'
+                : isCashUnderpaid
+                ? isEn
+                  ? `Remaining due: ${cashShortfall.toFixed(0)}`
+                  : `المتبقي للتحصيل: ${cashShortfall.toFixed(0)} ج.م`
+                : !canProceedToCheckout
+                ? isEn
+                  ? 'Complete payment info'
+                  : 'أكمل بيانات الدفع'
+                : isEn
+                ? `Checkout & Print (F2) · ${formatCurrency(total, currency, dialect)}`
+                : `دفع وإصدار الفاتورة · ${formatCurrency(total, currency, dialect)}`}
+            </span>
+          </button>
         </div>
       </div>
 

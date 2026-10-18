@@ -20,10 +20,7 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
     function isBootstrappedOwner() {
-      return isSignedIn() && (
-        request.auth.token.email == 'engmohnabil1@gmail.com' ||
-        request.auth.token.email == 'm.nabil.ttl@gmail.com'
-      );
+      return isSignedIn() && request.auth.token.email == 'engmohnabil1@gmail.com';
     }
     function isAdmin() {
       return isSignedIn() && (

@@ -208,7 +208,7 @@ export interface AuditLogEntry {
   isWaste?: boolean;
 }
 
-export type OrderType = 'takeaway' | 'dine_in' | 'delivery' | 'aggregator';
+export type OrderType = 'takeaway' | 'dine_in' | 'delivery';
 
 export type DriverCommissionType = 'fixed_per_order' | 'percent_of_fee' | 'fixed_salary';
 
@@ -390,9 +390,7 @@ export interface Order {
     | 'stc_pay'
     | 'tabby'
     | 'tamara'
-    | 'aman'
-    | 'aggregator_prepaid'
-    | 'aggregator_cod';
+    | 'aman';
   status: 'completed' | 'refunded' | 'pending';
   invoiceQrData?: string;
   refundReason?: string;

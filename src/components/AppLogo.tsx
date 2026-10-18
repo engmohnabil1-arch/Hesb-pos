@@ -12,7 +12,7 @@ export interface SoftwareBrandInfo {
 export const SOFTWARE_BRANDS: SoftwareBrandInfo[] = [
   {
     id: 'bunni_pro',
-    nameAr: 'حِسبة — كل شغلك محسوب',
+    nameAr: 'حِسبة | كل شغلك محسوب',
     nameEn: 'HESBA SMART POS & ERP',
     taglineAr: 'كل شغلك محسوب — للمطاعم، الكافيهات، السوبر ماركت، ومحلات الملابس',
     badgeText: 'متعدد الأنشطة التجارية',
@@ -243,132 +243,107 @@ interface AppLogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   theme?: 'crimson' | 'dark' | 'white' | 'thermal';
   className?: string;
-  showSlogan?: boolean;
 }
 
 /**
  * Official «حِسبة — كل شغلك محسوب» Brand Logo
- * Geometric calculated emblem + Arabic typography lockup
+ * Sleek geometric emblem + crisp Arabic wordmark lockup that adapts to each Activity's theme
  */
 export const AppLogo: React.FC<AppLogoProps> = ({
   size = 'md',
   theme = 'crimson',
   className = '',
-  showSlogan = true,
 }) => {
-  const isWhiteSurface = theme === 'white' || theme === 'thermal';
+  const containerClasses =
+    size === 'sm'
+      ? 'h-9 px-2.5 gap-2 rounded-xl'
+      : size === 'lg'
+      ? 'h-14 px-4 gap-3 rounded-2xl'
+      : size === 'xl'
+      ? 'h-20 px-6 gap-3.5 rounded-3xl'
+      : 'h-11 px-3.5 gap-2.5 rounded-xl';
 
-  const iconDim =
-    size === 'sm' ? 28 : size === 'lg' ? 42 : size === 'xl' ? 56 : 36;
+  const iconBoxSize =
+    size === 'sm'
+      ? 'h-6 w-6 rounded-lg text-xs'
+      : size === 'lg'
+      ? 'h-9 w-9 rounded-xl text-base'
+      : size === 'xl'
+      ? 'h-12 w-12 rounded-2xl text-xl'
+      : 'h-7 w-7 rounded-lg text-sm';
+
   const wordmarkSize =
     size === 'sm'
-      ? 'text-[17px]'
+      ? 'text-[16px]'
       : size === 'lg'
-      ? 'text-[24px]'
+      ? 'text-[22px]'
       : size === 'xl'
-      ? 'text-[32px]'
-      : 'text-[20px]';
+      ? 'text-[30px]'
+      : 'text-[18px]';
+
   const subTagSize =
     size === 'sm'
-      ? 'text-[9px]'
+      ? 'text-[8px]'
       : size === 'lg'
-      ? 'text-[11px]'
+      ? 'text-[10px]'
       : size === 'xl'
-      ? 'text-[13px]'
-      : 'text-[10px]';
+      ? 'text-[12px]'
+      : 'text-[9px]';
+
+  const isWhiteSurface = theme === 'white' || theme === 'thermal';
 
   return (
     <div
-      className={`hesba-logo-lockup inline-flex items-center gap-2.5 shrink-0 select-none ${className}`}
-      title="حِسبة — كل شغلك محسوب | نظام الكاشير وإدارة الأعمال المتكامل"
+      className={`hesba-logo-badge hesba-theme-${theme} relative inline-flex items-center justify-center shrink-0 select-none overflow-hidden ${containerClasses} ${className}`}
+      title="حِسبة — نظام نقاط البيع والإدارة المتكاملة"
       dir="rtl"
     >
-      {/* Precision Geometric Emblem */}
+      {/* Geometric Brand Emblem */}
       <div
-        className="relative shrink-0 flex items-center justify-center rounded-2xl shadow-md transition-transform hover:scale-105"
-        style={{
-          width: iconDim,
-          height: iconDim,
-          background:
-            theme === 'thermal'
-              ? '#000000'
-              : 'linear-gradient(135deg, #064E3B 0%, #0F4C5C 50%, #159A9C 100%)',
-          boxShadow:
-            theme === 'thermal'
-              ? 'none'
-              : '0 4px 14px -2px rgba(15, 76, 92, 0.35)',
-        }}
+        style={
+          isWhiteSurface
+            ? {
+                backgroundColor:
+                  theme === 'thermal' ? '#000000' : 'var(--hesba-primary, #0F4C5C)',
+                color: '#FFFFFF',
+              }
+            : {
+                backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+              }
+        }
+        className={`flex items-center justify-center shrink-0 font-black leading-none shadow-2xs ${iconBoxSize}`}
       >
-        {/* SVG Monogram Emblem: Stylized Modern "ح" with Calculation Balance Notch & Golden Dot */}
-        <svg
-          viewBox="0 0 48 48"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="w-[72%] h-[72%]"
-        >
-          {/* Subtle geometric grid line */}
-          <rect
-            x="4"
-            y="4"
-            width="40"
-            height="40"
-            rx="10"
-            stroke="rgba(255,255,255,0.25)"
-            strokeWidth="1.5"
-            strokeDasharray="2 3"
-          />
-          {/* Calibrated Checkmark / Ledger Line */}
-          <path
-            d="M13 28L18 33L35 15"
-            stroke="#10B981"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Elegant Arabic "ح" calligraphic curve */}
-          <path
-            d="M16 17C19 14 30 14 34 17C29 21 21 24 21 29C21 34 26 36 31 35"
-            stroke="#FFFFFF"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Jewel Golden Dot representing "كل شغلك محسوب" balance */}
-          <circle cx="34" cy="27" r="3" fill="#F59E0B" />
-        </svg>
+        <span>ح</span>
       </div>
 
-      {/* Typography Lockup: حِسبة — كل شغلك محسوب */}
+      {/* Crisp Typography Lockup */}
       <div className="flex flex-col items-start justify-center leading-none">
-        <div className="flex items-center gap-1.5 leading-none">
+        <div className="flex items-center gap-1 leading-none">
           <span
-            className={`hesba-main-word ${wordmarkSize} font-black tracking-tight leading-none text-slate-900 drop-shadow-xs`}
-            style={{ fontFamily: "'Tajawal', sans-serif" }}
+            className={`hesba-main-word ${wordmarkSize} font-black tracking-tight leading-none`}
           >
             حِسبة
           </span>
-          {/* Precision Emerald Dot */}
           <span
-            className="h-2 w-2 rounded-full shrink-0 shadow-xs"
             style={{
-              backgroundColor: theme === 'thermal' ? '#000000' : '#10B981',
-              boxShadow:
+              backgroundColor:
                 theme === 'thermal'
-                  ? 'none'
-                  : '0 0 6px rgba(16, 185, 129, 0.6)',
+                  ? '#000000'
+                  : isWhiteSurface
+                  ? 'var(--hesba-secondary, #159A9C)'
+                  : '#FBBF24',
             }}
+            className="h-1.5 w-1.5 rounded-full shrink-0"
           />
         </div>
-        {showSlogan && (
-          <span
-            className={`hesba-sub-word ${subTagSize} font-black leading-none whitespace-nowrap mt-1 tracking-tight text-[#0F4C5C]`}
-            style={{ fontFamily: "'Tajawal', sans-serif" }}
-          >
-            كل شغلك محسوب
-          </span>
-        )}
+        <span
+          className={`hesba-sub-word ${subTagSize} font-bold leading-none whitespace-nowrap mt-1 opacity-90`}
+        >
+          {size === 'sm' ? 'POS & ERP' : 'كل شغلك محسوب'}
+        </span>
       </div>
     </div>
   );
 };
-
