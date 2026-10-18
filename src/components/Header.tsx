@@ -296,7 +296,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2 sm:py-3">
         {/* RIGHT: Brand Logo Lockup + Store Name + Branch & Activity Context */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <AppLogo size="sm" theme="crimson" />
+          <AppLogo size="md" theme="crimson" />
 
           <div className="h-7 w-px bg-slate-200 hidden sm:block shrink-0" />
 
