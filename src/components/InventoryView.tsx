@@ -357,7 +357,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const lossPct = greenWeight > 0 ? (((greenWeight - roastedWeight) / greenWeight) * 100).toFixed(1) : '0';
 
-  const filteredProducts = products.filter((p) => {
+  // [P1] Memoized: was re-filtering every product on each render.
+  const filteredProducts = React.useMemo(() => products.filter((p) => {
     const matchesSearch =
       p.nameEg.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.nameAr.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -369,7 +370,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       return matchesSearch && (p.category === 'espresso_drinks' || p.category === 'cold_signature');
     }
     return matchesSearch && p.category === categoryFilter;
-  });
+  }), [products, searchQuery, categoryFilter]);
+
+  // [P1] Bounded render window (analogue of limit(): 10k products used to be
+  // mounted in full, 4 separate tables per render -> multi-second inventory page).
+  const [visibleProductCount, setVisibleProductCount] = useState(100);
+  React.useEffect(() => {
+    setVisibleProductCount(100);
+  }, [searchQuery, categoryFilter]);
 
   const openNewProductModal = () => {
     setEditingProductId(null);
@@ -825,7 +833,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70 text-slate-800">
-                {filteredProducts.map((p) => {
+                {filteredProducts.slice(0, visibleProductCount).map((p) => {
                   const isLow = p.stock <= p.lowStockThreshold;
                   const categoryBadge = isPatisserie
                     ? p.category === 'specialty_beans'
@@ -1075,6 +1083,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 })}
               </tbody>
             </table>
+            {filteredProducts.length > visibleProductCount && (
+              <div className="flex items-center justify-center gap-3 p-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setVisibleProductCount((c) => c + 200)}
+                  className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white font-bold text-sm hover:bg-[#159A9C] transition-all"
+                >
+                  عرض المزيد ({filteredProducts.length - visibleProductCount} صنف متبقٍ)
+                </button>
+                <span className="text-xs text-slate-500">
+                  معروض {Math.min(visibleProductCount, filteredProducts.length)} من {filteredProducts.length}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

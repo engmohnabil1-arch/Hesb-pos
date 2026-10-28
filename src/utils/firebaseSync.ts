@@ -11,12 +11,10 @@ import {
   initializeFirestore,
   setLogLevel,
   doc,
-  getDoc,
   getDocFromCache,
   getDocFromServer,
-  setDoc,
-  updateDoc,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -288,9 +286,14 @@ export async function pushWorkspaceToCloud(params: {
   }
 
   try {
+    // [P2] ACID: read + merge + write must be a single runTransaction with
+    // rollback. A plain getDoc() -> setDoc()/updateDoc() pair lets two branches
+    // or two devices push at the same time and silently overwrite each other's
+    // ordersCount / totalRevenue / activeTicketsCount (lost update race).
+    await runTransaction(db, async (tx) => {
     let existingSnap;
     try {
-      existingSnap = await getDoc(docRef);
+      existingSnap = await tx.get(docRef);
     } catch (readErr) {
       if (isOfflineOrUnavailableError(readErr)) {
         try {
@@ -359,7 +362,7 @@ export async function pushWorkspaceToCloud(params: {
     });
 
     if (!existingSnap.exists()) {
-      await setDoc(docRef, {
+      tx.set(docRef, {
         ownerId: sanitizeId(user.uid, 128),
         ownerEmail: safeEmail,
         brandName: safeBrand,
@@ -372,7 +375,7 @@ export async function pushWorkspaceToCloud(params: {
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(docRef, {
+      tx.update(docRef, {
         ownerEmail: safeEmail,
         brandName: safeBrand,
         branchId: safeBranch,
@@ -383,6 +386,7 @@ export async function pushWorkspaceToCloud(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    });
   } catch (error) {
     if (isOfflineOrUnavailableError(error)) {
       return;

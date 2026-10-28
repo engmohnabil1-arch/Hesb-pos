@@ -1059,6 +1059,10 @@ export default function App() {
       systemSetup.salonGenderMode === 'women_salon' ? 'women_salon' : 'men_barber';
     const suffix = getModeStorageKeySuffix(activeMode, activeSalonGender);
     const serial = licenseState.deviceSerial;
+    // [P1] Coalesce the encrypted write burst. Without this, every state change
+    // synchronously re-serializes orders + products + 16 more collections on the
+    // main thread (unusable once orders/products grow into the thousands).
+    const persistTimer = window.setTimeout(() => {
     try {
       try {
         persistProductsSafely(products, activeMode, activeSalonGender);
@@ -1088,6 +1092,8 @@ export default function App() {
     } catch (_e) {
       // ignore quota errors
     }
+    }, 200);
+    return () => window.clearTimeout(persistTimer);
   }, [
     systemSetup.businessType,
     systemSetup.salonGenderMode,

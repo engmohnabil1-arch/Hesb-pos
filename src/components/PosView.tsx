@@ -1091,7 +1091,9 @@ export const PosView: React.FC<PosViewProps> = ({
   const categories = allCategories;
 
   // Filtering products
-  const filteredProducts = modeProducts.filter((p) => {
+  // [P1] Memoized: this used to re-filter the whole catalogue on every render
+  // of this 7,400-line component (10k products -> jank on every keystroke).
+  const filteredProducts = React.useMemo(() => modeProducts.filter((p) => {
     if (selectedVirtualBrandId !== 'all') {
       if (p.virtualBrandId && p.virtualBrandId !== selectedVirtualBrandId) return false;
     }
@@ -1104,7 +1106,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
     if (selectedCategory === 'all') return matchesSearch;
     return matchesSearch && p.category === selectedCategory;
-  });
+  }), [modeProducts, selectedVirtualBrandId, searchQuery, selectedCategory]);
 
   // Request Manager Authorization helper
   const requestManagerOverride = (params: {
@@ -1621,9 +1623,31 @@ export const PosView: React.FC<PosViewProps> = ({
     );
   };
 
+  // [P3] Idempotency lock: one sale commit per 400ms window.
+  const isFinalizingOrderRef = useRef(false);
+
+  // [P3] Collision-free invoice number. HSB-##### only has 90k values, so at
+  // 1000+ invoices a repeat makes handleOrderCompleted() treat the new sale as
+  // a reprint of an old one and silently replace it (revenue + stock loss).
+  const generateUniqueInvoiceNumber = (existingOrders: Order[]): string => {
+    const taken = new Set(existingOrders.map((o) => o.orderNumber));
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const candidate = `HSB-${Math.floor(10000 + Math.random() * 90000)}`;
+      if (!taken.has(candidate)) return candidate;
+    }
+    return `HSB-${Date.now().toString().slice(-8)}`;
+  };
+
   const finalizeOrderCreation = () => {
+    // [P3] Idempotency-Key: ignore duplicate calls (double click / F2-F4 auto-repeat).
+    if (isFinalizingOrderRef.current) return;
+    isFinalizingOrderRef.current = true;
+    setTimeout(() => {
+      isFinalizingOrderRef.current = false;
+    }, 400);
+
     const invoiceNumber =
-      editingOrderNumber || `HSB-${Math.floor(10000 + Math.random() * 90000)}`;
+      editingOrderNumber || generateUniqueInvoiceNumber(orders);
     const qrData = generateInvoiceQrData(
       currentBranch.name,
       currentBranch.taxNumber,
