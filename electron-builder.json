@@ -1,0 +1,43 @@
+{
+  "appId": "com.hesba.pos",
+  "productName": "Hesba POS - منظومة حِسبة لإدارة نقاط البيع",
+  "copyright": "Copyright © 2026 Hesba POS Systems - م. محمد نبيل",
+  "asar": true,
+  "directories": {
+    "output": "dist-electron"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "extraMetadata": {
+    "main": "electron/main.cjs"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64", "ia32"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "requestedExecutionLevel": "asInvoker",
+    "artifactName": "${productName}-${version}-${target}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "حِسبة POS",
+    "uninstallDisplayName": "حِسبة POS (إلغاء التثبيت)",
+    "runAfterFinish": true
+  },
+  "portable": {
+    "artifactName": "Hesba-POS-Portable-2026.exe"
+  }
+}

@@ -289,6 +289,9 @@ export interface ReceiptSettings {
   etaTaxRegistrationNumber?: string;
   etaBranchCode?: string;
   etaPosDeviceSerialNumber?: string;
+  enableVirtualBrands?: boolean;
+  paperWidth?: '80mm' | '58mm';
+  ownerWhatsappPhone?: string;
 }
 
 export interface AppPermissions {
@@ -340,6 +343,8 @@ export interface Product {
   isOutOfStock86?: boolean;
   isTaxExempt?: boolean;
   virtualBrandId?: string;
+  wholesalePrice?: number;
+  semiWholesalePrice?: number;
 }
 
 export interface CartItem {
@@ -350,6 +355,8 @@ export interface CartItem {
   selectedSize?: string;
   selectedColor?: string;
   notes?: string;
+  pricingTier?: 'retail' | 'semi_wholesale' | 'wholesale';
+  appliedUnitPrice?: number;
 }
 
 export interface Order {
@@ -421,6 +428,9 @@ export interface Order {
   // Cloud Kitchen Multi-Brand
   virtualBrandId?: string;
   virtualBrandName?: string;
+  // Commercial Pricing Tier
+  pricingTier?: 'retail' | 'semi_wholesale' | 'wholesale';
+  pricingTierLabel?: string;
 }
 
 export interface RoastingBatch {

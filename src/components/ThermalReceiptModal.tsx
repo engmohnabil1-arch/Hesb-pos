@@ -57,6 +57,21 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const [quickPrinterIp, setQuickPrinterIp] = useState<string>(initialCfg.ip || '192.168.1.200');
   const [quickPrinterPort, setQuickPrinterPort] = useState<string>(String(initialCfg.port || 9100));
   const [showQuickPrinterSetup, setShowQuickPrinterSetup] = useState<boolean>(false);
+  const [activePaperWidth, setActivePaperWidth] = useState<'80mm' | '58mm'>(() => {
+    return (
+      receiptSettings?.paperWidth ||
+      (typeof window !== 'undefined' &&
+        (localStorage.getItem('hisba_printer_paper_width') as any)) ||
+      '80mm'
+    );
+  });
+
+  const togglePaperWidth = (w: '80mm' | '58mm') => {
+    setActivePaperWidth(w);
+    try {
+      localStorage.setItem('hisba_printer_paper_width', w);
+    } catch {}
+  };
 
   React.useEffect(() => {
     setWhatsappPhone(order?.deliveryDetails?.customerPhone || '');
@@ -104,18 +119,21 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const logoWidth = receiptSettings?.logoWidth || 85;
   const monochrome = receiptSettings?.monochromeFilter ?? true;
 
-  const effectiveSettings: ReceiptSettings = receiptSettings || {
-    cafeName,
-    cafeSubName,
-    storeAddress,
-    storePhone,
-    taxNumber,
-    commercialRecord,
-    footerNote,
-    showLogo,
-    logoUrl,
-    logoWidth,
-    monochromeFilter: monochrome,
+  const effectiveSettings: ReceiptSettings = {
+    ...(receiptSettings || {
+      cafeName,
+      cafeSubName,
+      storeAddress,
+      storePhone,
+      taxNumber,
+      commercialRecord,
+      footerNote,
+      showLogo,
+      logoUrl,
+      logoWidth,
+      monochromeFilter: monochrome,
+    }),
+    paperWidth: activePaperWidth,
   };
 
   const isZatca = effectiveSettings.eInvoiceSystem === 'zatca_sa';
@@ -196,7 +214,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     // If no direct hardware (WebUSB / WebSerial / Local Bridge) is currently online,
     // call printOrderViaCleanIframe SYNCHRONOUSLY on the exact user click so the browser never blocks window.print()!
     if (!hasActiveDirectHardware()) {
-      printOrderViaCleanIframe(order, effectiveSettings, currency, undefined, isDualPrinterActive);
+      printOrderViaCleanIframe(order, effectiveSettings, currency, activePaperWidth, isDualPrinterActive);
       return;
     }
 
@@ -206,7 +224,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       setTimeout(() => setSharedFeedback(''), 3000);
       return;
     }
-    printOrderViaCleanIframe(order, effectiveSettings, currency, undefined, isDualPrinterActive);
+    printOrderViaCleanIframe(order, effectiveSettings, currency, activePaperWidth, isDualPrinterActive);
   };
 
   const handleAndroidRawBtPrint = () => {
@@ -336,6 +354,34 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* Quick Roll Width Switcher (80mm vs 58mm) */}
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => togglePaperWidth('80mm')}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
+                  activePaperWidth === '80mm'
+                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="مقاس 80 مم القياسي العريض للمطاعم ومحلات التجزئة"
+              >
+                80 مم
+              </button>
+              <button
+                type="button"
+                onClick={() => togglePaperWidth('58mm')}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition cursor-pointer ${
+                  activePaperWidth === '58mm'
+                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="مقاس 58 مم المدمج للأكشاك وطابعات البلوتوث المحمولة"
+              >
+                58 مم
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setShowQuickPrinterSetup((prev) => !prev)}
@@ -529,9 +575,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         >
           {/* 1. CUSTOMER RECEIPT (برنتر 1: فاتورة العميل بالأسعار) */}
           {(printMode === 'both_printers' || printMode === 'customer_only') && (
-            <div className="w-[290px] rounded-lg bg-white p-4 text-black shadow-inner font-mono text-[11px] leading-tight select-none border-y-4 border-dashed border-stone-300">
-              <div className="bg-white text-black border-2 border-black text-center py-1 px-2 rounded text-[9px] font-black mb-1.5">
-                برنتر (1): فاتورة العميل والكاشير
+            <div className={`${
+              activePaperWidth === '58mm' ? 'w-[220px] p-2.5 text-[9.5px]' : 'w-[290px] p-4 text-[11px]'
+            } rounded-lg bg-white text-black shadow-inner font-mono leading-tight select-none border-y-4 border-dashed border-stone-300 transition-all`}>
+              <div className="bg-white text-black border-2 border-black text-center py-1 px-2 rounded text-[9px] font-black mb-1.5 flex items-center justify-between">
+                <span>برنتر (1): فاتورة العميل</span>
+                <span className="font-mono text-[8px] bg-black text-white px-1 rounded">{activePaperWidth}</span>
               </div>
 
               {/* Credit Note (إشعار دائن رسمي) or Normal Copy Stamp */}
@@ -853,7 +902,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   </div>
                 )}
                 <div className="p-1 bg-white border border-stone-300 rounded mb-1">
-                  <svg width="90" height="90" viewBox="0 0 120 120" className="mx-auto">
+                  <svg width={activePaperWidth === '58mm' ? '72' : '90'} height={activePaperWidth === '58mm' ? '72' : '90'} viewBox="0 0 120 120" className="mx-auto">
                     <path d={qrPaths} fill="#000000" />
                   </svg>
                 </div>
@@ -869,9 +918,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
           {/* 2. KITCHEN / BAR PREP TICKET (برنتر 2: بون المطبخ والبار - بدون أسعار) */}
           {isDualPrinterActive && (
-            <div className="w-[290px] rounded-lg bg-white p-4 text-black shadow-inner font-mono text-[11px] leading-tight select-none border-y-4 border-dashed border-stone-400">
-              <div className="bg-white text-black border-2 border-black text-center py-1.5 px-2 rounded text-[10px] font-black mb-2 tracking-wide">
-                برنتر (2): بون تحضير البار والمطبخ
+            <div className={`${
+              activePaperWidth === '58mm' ? 'w-[220px] p-2.5 text-[9.5px]' : 'w-[290px] p-4 text-[11px]'
+            } rounded-lg bg-white text-black shadow-inner font-mono leading-tight select-none border-y-4 border-dashed border-stone-400 transition-all`}>
+              <div className="bg-white text-black border-2 border-black text-center py-1.5 px-2 rounded text-[10px] font-black mb-2 tracking-wide flex items-center justify-between">
+                <span>برنتر (2): بون تحضير البار والمطبخ</span>
+                <span className="font-mono text-[8px] bg-black text-white px-1 rounded">{activePaperWidth}</span>
               </div>
 
               {isDuplicateCopy && (

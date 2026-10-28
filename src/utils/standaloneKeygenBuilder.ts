@@ -998,37 +998,18 @@ export async function buildStandaloneBundleHtmlString(
     '    window.history.pushState = function(){ try { return origPush.apply(this, arguments); } catch(e){} };',
     '  } catch(e){}',
     '  window.__HESBA_CLIENT_BUNDLE__ = true;',
+    '  window.__HESBA_AUTO_AUTH__ = true;',
     '  window.__HESBA_BOOT_MODE__ = "' + dedicatedModeVal + '";',
     '  window.__HESBA_BOOT_ROLE__ = "' + sessionRoleVal + '";',
     '  window.__HESBA_BOOT_SIG__ = "' + bootSignature + '";',
     '  window.__HESBA_BOOT_LANDING__ = ' + isLandingVal + ';',
+    '  if (' + isLandingVal + ') window.__HESBA_LANDING_ONLY__ = true;',
     '  var activeBootAct = "' + resolvedActivity + '";',
     '  try {',
-    '    if (activeBootAct && activeBootAct !== "restaurant_cafe") {',
+    '    if (activeBootAct) {',
     '      localStorage.setItem("hisba_device_locked_activity_v1", activeBootAct);',
     '      localStorage.setItem("hisba_device_provisioned_v1", "1");',
-    '    } else {',
-    '      var lockedAct = localStorage.getItem("hisba_device_locked_activity_v1");',
-    '      var licRaw = localStorage.getItem("hisba_license_record_v2");',
-    '      if (lockedAct) {',
-    '        activeBootAct = lockedAct;',
-    '      } else if (licRaw) {',
-    '        var licObj = JSON.parse(licRaw);',
-    '        if (licObj && licObj.provisionedActivity) {',
-    '          activeBootAct = licObj.provisionedActivity;',
-    '          localStorage.setItem("hisba_device_locked_activity_v1", activeBootAct);',
-    '          localStorage.setItem("hisba_device_provisioned_v1", "1");',
-    '        }',
-    '      } else {',
-    '        var savedActMode = localStorage.getItem("hisba_business_activity_mode");',
-    '        var prevSetupRaw = localStorage.getItem("royal_system_setup");',
-    '        var prevSetupObj = prevSetupRaw ? JSON.parse(prevSetupRaw) : null;',
-    '        if (savedActMode && savedActMode !== "restaurant_cafe") {',
-    '          activeBootAct = savedActMode;',
-    '        } else if (prevSetupObj && prevSetupObj.businessType && prevSetupObj.businessType !== "restaurant_cafe") {',
-    '          activeBootAct = prevSetupObj.businessType;',
-    '        }',
-    '      }',
+    '      localStorage.setItem("hisba_business_activity_mode", activeBootAct);',
     '    }',
     '  } catch(_eAct){}',
     '  window.__HESBA_BOOT_ACTIVITY__ = activeBootAct;',
@@ -1167,7 +1148,8 @@ export async function downloadWindowsDesktopAppInstaller(
   appOriginUrl?: string,
   cleanEmptyMode: boolean = false,
   salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  defaultInstallRole: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all'
+  defaultInstallRole: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all',
+  customStoreName?: string
 ): Promise<void> {
   const fullBundle = await buildStandaloneBundleHtmlString(
     'full',
@@ -1188,7 +1170,7 @@ export async function downloadWindowsDesktopAppInstaller(
     window.location.origin &&
     window.location.origin.startsWith('http')
       ? window.location.origin
-      : 'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app');
+      : 'https://ais-dev-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app');
 
   const prependUtf8Bom = (bytes: Uint8Array): Uint8Array => {
     const out = new Uint8Array(bytes.length + 3);
@@ -1291,7 +1273,7 @@ export async function downloadWindowsDesktopAppInstaller(
       defaultActivityId: resolvedActivity,
       salonGenderMode,
       defaultInstallRole,
-      customStoreName: initialCustomStoreName,
+      customStoreName: (customStoreName && customStoreName.trim()) || initialCustomStoreName,
       cloudCode: initialCloudCode,
       printerIp: initialPrinterIp,
       liveOriginUrl: resolvedOriginUrl,
@@ -2253,4 +2235,271 @@ export async function downloadDynamicApkPackageZip(
     URL.revokeObjectURL(url);
   }, 2000);
 }
+
+/**
+ * High-Speed 1-Click Windows Desktop Launcher & Shortcut Generator (.bat)
+ * Generates an instant, zero-corruption Windows installer that:
+ * 1. Automatically finds Google Chrome or Microsoft Edge
+ * 2. Creates genuine Desktop Shortcuts with Arabic titles and app mode:
+ *    - Cashier POS (كاشير حِسبة)
+ *    - Owner Admin (إدارة حِسبة للمالك)
+ *    - Kitchen KDS (شاشة المطبخ والبار)
+ * 3. Bakes the live URL and sector parameters directly into the shortcuts
+ * 4. Zero scrambling, zero encoding glitches, 100% reliable!
+ */
+export function downloadDirectDesktopLauncher(
+  explicitActivity: string = 'restaurant_cafe',
+  customStoreName?: string,
+  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
+  defaultRole: 'pos' | 'admin' | 'kds' | 'all' = 'all'
+): void {
+  const origin =
+    typeof window !== 'undefined' &&
+    window.location.origin &&
+    window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://ais-dev-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
+
+  const matchedSector = ALL_12_SECTORS_CATALOG.find(
+    (s) => s.id === explicitActivity || s.code === explicitActivity
+  );
+  const actCode = matchedSector?.code || 'RST';
+  const actNameAr =
+    explicitActivity === 'beauty_salon'
+      ? salonGenderMode === 'women_salon'
+        ? 'كوافير وبيوتي سنتر حريمي'
+        : 'صالون حلاقة رجالي'
+      : matchedSector?.labelAr || 'مطعم وكافيه';
+
+  const hasKds =
+    actCode === 'RST' ||
+    actCode === 'CAF' ||
+    actCode === 'SWT' ||
+    actCode === 'MIL';
+
+  const cleanStoreName = (customStoreName || '').trim();
+
+  // PowerShell script that creates shortcuts safely and cleanly
+  const psLines: string[] = [
+    '# Hesba Desktop Shortcuts Installer - UTF-8 Safe',
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    '$OutputEncoding = [System.Text.Encoding]::UTF8',
+    'Write-Host "==========================================================" -ForegroundColor Cyan',
+    'Write-Host "  HESBA POS - 1-CLICK DESKTOP SHORTCUTS & APP LAUNCHER   " -ForegroundColor Yellow',
+    'Write-Host "==========================================================" -ForegroundColor Cyan',
+    '',
+    `$liveOrigin = "${origin}"`,
+    `$actId = "${explicitActivity}"`,
+    `$salonGender = "${salonGenderMode}"`,
+    `$storeName = "${cleanStoreName}"`,
+    `$defaultRole = "${defaultRole}"`,
+    '',
+    '# Find Chrome or Edge',
+    '$candidates = @(',
+    '  "$env:ProgramFiles\\Google\\Chrome\\Application\\chrome.exe",',
+    '  "${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe",',
+    '  "$env:LOCALAPPDATA\\Google\\Chrome\\Application\\chrome.exe",',
+    '  "$env:ProgramFiles\\Microsoft\\Edge\\Application\\msedge.exe",',
+    '  "${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe",',
+    '  "$env:LOCALAPPDATA\\Microsoft\\Edge\\Application\\msedge.exe"',
+    ')',
+    '$browser = $null',
+    'foreach ($cand in $candidates) {',
+    '  if ($cand -and (Test-Path -LiteralPath $cand)) { $browser = $cand; break }',
+    '}',
+    'if (-not $browser) {',
+    '  Write-Host "Defaulting to system web browser..." -ForegroundColor Yellow',
+    '} else {',
+    '  Write-Host "Found App Browser: $browser" -ForegroundColor Green',
+    '}',
+    '',
+    '$ws = New-Object -ComObject WScript.Shell',
+    '$desktopPath = [Environment]::GetFolderPath("Desktop")',
+    'if (-not (Test-Path -LiteralPath $desktopPath)) { $desktopPath = $ws.SpecialFolders.Item("Desktop") }',
+    '',
+    '# Build Target URLs',
+    '$posQuery = "?app=pos&activity=" + [Uri]::EscapeDataString($actId) + "&salonGender=" + [Uri]::EscapeDataString($salonGender) + "&lock=1"',
+    'if ($storeName) { $posQuery += "&storeName=" + [Uri]::EscapeDataString($storeName) }',
+    '$posUrl = $liveOrigin + "/" + $posQuery',
+    '',
+    '$adminQuery = "?app=admin&activity=" + [Uri]::EscapeDataString($actId) + "&salonGender=" + [Uri]::EscapeDataString($salonGender) + "&lock=1"',
+    'if ($storeName) { $adminQuery += "&storeName=" + [Uri]::EscapeDataString($storeName) }',
+    '$adminUrl = $liveOrigin + "/" + $adminQuery',
+    '',
+    '$kdsQuery = "?app=kds&activity=" + [Uri]::EscapeDataString($actId) + "&salonGender=" + [Uri]::EscapeDataString($salonGender) + "&lock=1"',
+    'if ($storeName) { $kdsQuery += "&storeName=" + [Uri]::EscapeDataString($storeName) }',
+    '$kdsUrl = $liveOrigin + "/" + $kdsQuery',
+    '',
+    '# Function to create shortcut',
+    'function Create-HesbaShortcut($name, $targetUrl) {',
+    '  try {',
+    '    $lnkPath = Join-Path $desktopPath ($name + ".lnk")',
+    '    $sc = $ws.CreateShortcut($lnkPath)',
+    '    if ($browser) {',
+    '      $sc.TargetPath = $browser',
+    '      $sc.Arguments = "--app=`"" + $targetUrl + "`""',
+    '      $sc.IconLocation = $browser + ",0"',
+    '    } else {',
+    '      $sc.TargetPath = $targetUrl',
+    '    }',
+    '    $sc.Description = "منظومة حِسبة الذكية - " + $name',
+    '    $sc.Save()',
+    '    Write-Host "  [OK] Created Desktop Shortcut: $name" -ForegroundColor Green',
+    '  } catch {',
+    '    Write-Host "  [WARN] Failed to create shortcut: $name" -ForegroundColor Yellow',
+    '  }',
+    '}',
+    '',
+    `Create-HesbaShortcut "كاشير حِسبة (${actNameAr})" $posUrl`,
+    `Create-HesbaShortcut "إدارة حِسبة للمالك (${actNameAr})" $adminUrl`,
+    ...(hasKds ? [`Create-HesbaShortcut "شاشة المطبخ KDS (${actNameAr})" $kdsUrl`] : []),
+    '',
+    '# Launch appropriate screen',
+    'Write-Host "Launching selected screen now..." -ForegroundColor Cyan',
+    'if ($defaultRole -eq "admin") {',
+    '  if ($browser) { Start-Process $browser ("--app=`"" + $adminUrl + "`"") } else { Start-Process $adminUrl }',
+    '} elseif ($defaultRole -eq "kds" -and ' + (hasKds ? 'true' : 'false') + ') {',
+    '  if ($browser) { Start-Process $browser ("--app=`"" + $kdsUrl + "`"") } else { Start-Process $kdsUrl }',
+    '} else {',
+    '  if ($browser) { Start-Process $browser ("--app=`"" + $posUrl + "`"") } else { Start-Process $posUrl }',
+    '}',
+    '',
+    'Write-Host "Done! All shortcuts are ready on your Desktop." -ForegroundColor Green',
+    'Start-Sleep -Seconds 2',
+  ];
+
+  const psScriptEncoded = btoa(unescape(encodeURIComponent(psLines.join('\r\n'))));
+
+  const batContent = [
+    '@echo off',
+    'chcp 65001 >nul',
+    'title تثبيت أيقونات سطح المكتب - منظومة حِسبة',
+    'echo.',
+    'echo  ======================================================',
+    'echo   تثبيت أيقونات سطح المكتب وتشغيل حِسبة في وضع التطبيق',
+    'echo  ======================================================',
+    'echo.',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(\'' +
+      psScriptEncoded +
+      '\')) | Invoke-Expression"',
+    'exit',
+  ].join('\r\n');
+
+  // Prepend UTF-8 BOM
+  const encoder = new TextEncoder();
+  const rawBytes = encoder.encode(batContent);
+  const outBytes = new Uint8Array(rawBytes.length + 3);
+  outBytes[0] = 0xef;
+  outBytes[1] = 0xbb;
+  outBytes[2] = 0xbf;
+  outBytes.set(rawBytes, 3);
+
+  const blob = new Blob([outBytes], { type: 'application/x-bat;charset=utf-8' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = `Hesba-Desktop-Launcher-${actCode}.bat`;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
+  }, 2000);
+}
+
+/**
+ * Downloads a complete Developer Master Data & Cryptographic Audit Ledger (JSON)
+ * Contains the architect profile, sector capability definitions, and full client licenses ledger.
+ */
+export function downloadDeveloperMasterDataJson(customLicenses?: any[]): void {
+  let licenses = customLicenses;
+  if (!licenses) {
+    try {
+      const stored = localStorage.getItem('hisba_dev_issued_licenses_v1');
+      licenses = stored ? JSON.parse(stored) : [];
+    } catch {
+      licenses = [];
+    }
+  }
+
+  const masterData = {
+    metadata: {
+      system: 'منظومة حِسبة لإدارة نقاط البيع والمخازن — HESBA POS',
+      version: '2026.4.0-ENTERPRISE',
+      leadArchitect: 'المهندس محمد نبيل',
+      contactPhone: '01151586158',
+      exportDateIso: new Date().toISOString(),
+      exportDateAr: new Date().toLocaleDateString('ar-EG', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      architectureType: 'Asymmetric Weighted Node-Locked Cryptographic Licensing',
+      securityProfile: 'Ed25519 / HMAC-SHA256 Token Authority',
+    },
+    liveDeployment: {
+      origin: typeof window !== 'undefined' ? window.location.origin : '',
+      appUrl: typeof window !== 'undefined' ? window.location.href : '',
+    },
+    supportedSectors: [
+      { code: 'RST', name: 'مطعم ومشويات وتيك أواي', modules: ['Tables', 'KDS', 'BOM_Recipe', 'Delivery'] },
+      { code: 'CAF', name: 'كافيه ومحمصة بن وإسبريسو', modules: ['Tables', 'Bar_KDS', 'Roastery_Grams', 'QR_Menu'] },
+      { code: 'SWT', name: 'حلواني وباتيسري وتورت', modules: ['Auto_Tare', 'Multi_Price_Box', 'Cake_Reservation', 'Scrap_Upcycling'] },
+      { code: 'MIL', name: 'مخبوزات وفرن طازج', modules: ['Baking_Batch', 'Weight_Scales', 'Morning_Evening_Price'] },
+      { code: 'MKT', name: 'سوبر ماركت وهايبر وبقالة', modules: ['Barcode_Embedded_Weight', 'Rapid_Checkout', 'Expiry_Tracking'] },
+      { code: 'FAS', name: 'ملابس وأحذية وأزياء', modules: ['Color_Size_Matrix', 'Variant_SKU', 'Season_Clearance'] },
+      { code: 'GYM', name: 'جيم ونادي صحي واشتراكات', modules: ['Member_Checkin', 'Subscription_Freeze', 'Session_Counter'] },
+      { code: 'ELC', name: 'أدوات كهربائية وعدد وأجهزة', modules: ['Serial_Warranty', 'Work_Order', 'Spare_Parts'] },
+      { code: 'BKS', name: 'مكتبة وأدوات مكتبية وطباعة', modules: ['Copy_Print_Meter', 'Loose_Units', 'School_List'] },
+      { code: 'PRF', name: 'معمل ومحل عطور وتركيبات', modules: ['Oil_Alcohol_Ratio', 'Bottle_Volume', 'Formula_Card'] },
+      { code: 'VEG', name: 'خضار وفاكهة وفرز أول', modules: ['Gram_Precision_Scales', 'Daily_Market_Index', 'Cull_Scrap'] },
+      { code: 'SAL', name: 'كوافير وصالون تجميل', modules: ['Stylist_Commission', 'Service_Package', 'Appointment_Slots'] },
+    ],
+    issuedLicensesLedger: licenses,
+    licenseAuditStats: {
+      totalIssued: licenses?.length || 0,
+      activeCount: licenses?.filter((l: any) => !l.expiresAt || new Date(l.expiresAt).getTime() > Date.now()).length || 0,
+      expiredCount: licenses?.filter((l: any) => l.expiresAt && new Date(l.expiresAt).getTime() <= Date.now()).length || 0,
+    },
+  };
+
+  const jsonStr = JSON.stringify(masterData, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = `Hesba-Developer-Master-Data-${new Date().toISOString().slice(0, 10)}.json`;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
+  }, 2000);
+}
+
+/**
+ * Downloads the all-in-one Master Developer Toolkit:
+ * Triggers clean downloads of the Offline Portable Keygen HTML and the Developer Master JSON data.
+ */
+export function downloadDeveloperMasterBundle(deviceSerial: string = 'HSB-2026-PRO1', customLicenses?: any[]): void {
+  // 1. Download Offline Portable Keygen HTML
+  downloadOrShareStandaloneDeveloperApp(deviceSerial);
+
+  // 2. Download Developer Master JSON Ledger
+  setTimeout(() => {
+    downloadDeveloperMasterDataJson(customLicenses);
+  }, 600);
+
+  // 3. Download Official Marketing Website HTML
+  setTimeout(() => {
+    downloadStandaloneAppBundle('website', 'restaurant_cafe', false);
+  }, 1200);
+}
+
+
 

@@ -939,6 +939,17 @@ export function printTestReceiptViaCleanIframe(
 }
 
 export function printHtmlDocumentViaIframe(docHtml: string): void {
+  // If running inside Native Electron Desktop container (.EXE), execute instant silent thermal printing!
+  if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
+    try {
+      window.electronAPI.printSilent({ silent: true, printBackground: true });
+      window.electronAPI.kickCashDrawer();
+      return;
+    } catch (_electronErr) {
+      console.warn('Native silent print call failed, falling back to popup', _electronErr);
+    }
+  }
+
   try {
     // 1. Try opening a clean print popup window (guaranteed no blank page)
     const printWindow = window.open('', '_blank', 'width=420,height=750,scrollbars=yes');

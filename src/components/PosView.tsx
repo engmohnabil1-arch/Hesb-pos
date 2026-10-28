@@ -2483,16 +2483,18 @@ export const PosView: React.FC<PosViewProps> = ({
               </button>
             )}
 
-            {/* Direct Quick Button for Shift X-Report */}
-            <button
-              type="button"
-              onClick={() => setIsLocalXReportOpen(true)}
-              className="group flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100 border border-teal-200 hover:border-teal-400 px-3 py-2 text-xs font-black text-teal-950 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
-              title={isEn ? "X-Report: Shift summary without closing" : "تقرير X: استعلام ومراجعة مبيعات وضريبة الوردية الحالية وطباعة إيصال حراري دون إغلاق الوردية"}
-            >
-              <Receipt className="h-3.5 w-3.5 shrink-0 text-teal-600 group-hover:scale-110 transition-transform" />
-              <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
-            </button>
+            {/* Direct Quick Button for Shift X-Report (Owner & Manager Only - Hidden from Regular Cashier) */}
+            {(userRole === 'admin' || userRole === 'manager') && (
+              <button
+                type="button"
+                onClick={() => setIsLocalXReportOpen(true)}
+                className="group flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100 border border-teal-200 hover:border-teal-400 px-3 py-2 text-xs font-black text-teal-950 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+                title={isEn ? "X-Report: Shift summary without closing" : "تقرير X: استعلام ومراجعة مبيعات وضريبة الوردية الحالية وطباعة إيصال حراري دون إغلاق الوردية"}
+              >
+                <Receipt className="h-3.5 w-3.5 shrink-0 text-teal-600 group-hover:scale-110 transition-transform" />
+                <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
+              </button>
+            )}
 
             {/* Fast Cash Drawer Kick Button (F12) */}
             <button

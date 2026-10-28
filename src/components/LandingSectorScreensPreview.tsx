@@ -674,7 +674,7 @@ export const LandingSectorScreensPreview: React.FC<
             <span className="h-2.5 w-2.5 rounded-full bg-rose-400/90" />
             <span className="h-2.5 w-2.5 rounded-full bg-amber-300/90" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/90" />
-            <span className="mr-2 text-xs font-bold text-slate-200">
+            <span className="mr-2 text-xs font-bold text-slate-200 break-words min-w-0">
               {activeScreenTab === 'pos'
                 ? `تطبيق الكاشير المستقل (أوفلاين 100%) — ${sectorTitle}`
                 : activeScreenTab === 'hub'
@@ -831,17 +831,17 @@ export const LandingSectorScreensPreview: React.FC<
         {/* SCREEN 2: SPECIALIZED SECTOR HUB PREVIEW */}
         {activeScreenTab === 'hub' && (
           <div className="p-4 sm:p-6 bg-[#F8FAFB] space-y-4">
-            <div className="rounded-xl bg-white border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h5 className="text-sm sm:text-base font-black text-slate-800">
+            <div className="rounded-xl bg-white border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 overflow-hidden break-words">
+              <div className="min-w-0">
+                <h5 className="text-sm sm:text-base font-black text-slate-800 break-words">
                   {data.hubTitle}
                 </h5>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                <p className="text-xs text-slate-500 font-medium mt-0.5 break-words">
                   {data.hubSubtitle}
                 </p>
               </div>
-              <span className="text-xs font-bold text-[#134E5E] bg-[#EEF6F7] px-3 py-1.5 rounded-xl self-start sm:self-auto">
-                أدوات هندسية مصممة خصيصاً لقطاع {sectorTitle}
+              <span className="text-xs font-bold text-[#134E5E] bg-[#EEF6F7] px-3 py-1.5 rounded-xl self-start sm:self-auto max-w-full break-words text-center sm:text-right">
+                أدوات هندسية مصممة لـ {sectorTitle}
               </span>
             </div>
 
@@ -944,11 +944,11 @@ export const LandingSectorScreensPreview: React.FC<
 
             {/* Sector-Specific Inventory Audit Table */}
             <div className="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs sm:text-sm font-black text-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <span className="text-xs sm:text-sm font-black text-slate-800 break-words">
                   تقرير المطابقة الجنائية للمخزون والخامات ({sectorTitle})
                 </span>
-                <span className="text-[11px] font-bold text-[#134E5E]">
+                <span className="text-[11px] font-bold text-[#134E5E] shrink-0">
                   مقارنة الرصيد الدفتري بالجرد الفعلي
                 </span>
               </div>

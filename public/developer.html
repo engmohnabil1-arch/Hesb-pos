@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>كونسول مهندس النظام وتوليد التراخيص — م. محمد نبيل</title>
+<style>
+  :root {
+    --bg-main: #0B1120;
+    --bg-card: #131D33;
+    --bg-input: #0F172A;
+    --border: #1E293B;
+    --border-accent: #0D9488;
+    --primary: #0D9488;
+    --primary-hover: #0F766E;
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --rose: #F43F5E;
+    --cyan: #06B6D4;
+    --text-main: #F8FAFC;
+    --text-muted: #94A3B8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Cairo", Tahoma, sans-serif; }
+  body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; padding-bottom: 50px; direction: rtl; text-align: right; }
+  
+  /* Topbar */
+  .topbar { background: #070B14; border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; }
+  .logo-box { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0D9488, #0F766E); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: #FFF; box-shadow: 0 0 15px rgba(13,148,136,0.3); }
+  .topbar-title { font-size: 16px; font-weight: 900; color: #FFF; }
+  .topbar-sub { font-size: 11px; color: var(--cyan); font-weight: 700; margin-top: 2px; }
+  .topbar-badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(16,185,129,0.15); color: #34D399; border: 1px solid rgba(16,185,129,0.3); }
+
+  /* Navigation Tabs */
+  .nav-tabs { display: flex; gap: 8px; max-width: 1000px; margin: 16px auto 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .tab-btn { flex: 1; min-width: 130px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-muted); font-size: 13px; font-weight: 800; cursor: pointer; text-align: center; transition: all 0.2s; white-space: nowrap; }
+  .tab-btn:hover { border-color: var(--primary); color: #FFF; }
+  .tab-btn.active { background: linear-gradient(135deg, #0F766E, #0D9488); border-color: #14B8A6; color: #FFF; box-shadow: 0 4px 14px rgba(13,148,136,0.25); }
+
+  /* Layout */
+  .container { max-width: 1000px; margin: 16px auto; padding: 0 16px; }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 900; color: #FFF; display: flex; align-items: center; gap: 8px; }
+
+  /* Form Elements */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  .lbl { display: block; font-size: 12px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; }
+  .inp { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-input); font-size: 13px; font-weight: 800; color: #FFF; outline: none; transition: border-color 0.2s; }
+  .inp:focus { border-color: var(--cyan); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; direction: ltr; text-align: center; letter-spacing: 1px; font-size: 14px; }
+
+  /* Sector Grid */
+  .sectors-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+  .sector-card { background: #0F172A; border: 1.5px solid #1E293B; border-radius: 12px; padding: 10px; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .sector-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+  .sector-card.selected { border-color: var(--emerald); background: rgba(16,185,129,0.1); box-shadow: 0 0 12px rgba(16,185,129,0.2); }
+  .sector-emoji { font-size: 22px; margin-bottom: 4px; display: block; }
+  .sector-title { font-size: 12px; font-weight: 800; color: #FFF; }
+  .sector-code { font-size: 10px; font-weight: 900; color: var(--cyan); font-family: monospace; }
+
+  /* Key Output Box */
+  .key-box { background: #070B14; border: 2px solid var(--emerald); border-radius: 16px; padding: 18px 14px; text-align: center; margin: 16px 0; }
+  .key-val { font-family: monospace; font-size: 18px; font-weight: 900; color: #34D399; direction: ltr; word-break: break-all; letter-spacing: 1.5px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px 16px; border-radius: 12px; border: none; font-size: 13px; font-weight: 900; cursor: pointer; transition: all 0.2s; text-decoration: none; }
+  .btn-primary { background: linear-gradient(135deg, #0D9488, #0F766E); color: #FFF; box-shadow: 0 4px 12px rgba(13,148,136,0.3); }
+  .btn-primary:hover { opacity: 0.95; }
+  .btn-emerald { background: linear-gradient(135deg, #10B981, #059669); color: #FFF; box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+  .btn-slate { background: #1E293B; color: #E2E8F0; }
+  .btn-slate:hover { background: #334155; color: #FFF; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: #CBD5E1; }
+  .btn-outline:hover { border-color: var(--primary); color: #FFF; }
+  .btn-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  @media (max-width: 640px) { .btn-group { grid-template-columns: 1fr; } }
+
+  /* CRM & Subscriptions */
+  .crm-item { background: #0F172A; border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.2s; }
+  .crm-item:hover { border-color: rgba(255,255,255,0.15); }
+  .crm-header { display: flex; justify-content: space-between; align-items: center; }
+  .crm-name { font-size: 14px; font-weight: 900; color: #FFF; }
+  .crm-badge { padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; }
+  .badge-active { background: rgba(16,185,129,0.2); color: #34D399; }
+  .badge-expiring { background: rgba(245,158,11,0.2); color: #FBBF24; }
+  .badge-expired { background: rgba(244,63,94,0.2); color: #FB7185; }
+  .badge-life { background: rgba(6,182,212,0.2); color: #38BDF8; }
+
+  /* Toast Notification */
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #10B981; color: #FFF; padding: 10px 20px; border-radius: 99px; font-weight: 900; font-size: 13px; display: none; z-index: 9999; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  
+  /* Quick Chips */
+  .chips-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { padding: 4px 10px; border-radius: 8px; background: #1E293B; border: 1px solid #334155; font-size: 11px; font-weight: 800; color: #94A3B8; cursor: pointer; }
+  .chip:hover { border-color: var(--primary); color: #FFF; }
+</style>
+</head>
+<body>
+
+<!-- TOP HEADER -->
+<header class="topbar">
+  <div class="topbar-brand">
+    <div class="logo-box">🔑</div>
+    <div>
+      <div class="topbar-title">كونسول مهندس وتراخيص المنظومة — م. محمد نبيل (01151586158)</div>
+      <div class="topbar-sub">أبلكيشن مستقل 100% لتوليد التراخيص وإدارة الاشتراكات والـ 12 قطاع أوفلاين</div>
+    </div>
+  </div>
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <a href="/Hesba-Official-Website.html" target="_blank" class="chip" style="background:#0891B2; color:#FFF; border:none; padding:7px 14px; text-decoration:none; font-weight:900;">🌐 تصفح الموقع الرسمي</a>
+    <span class="topbar-badge">⚡ يعمل 100% أوفلاين على أي فلاشة USB</span>
+    <button type="button" class="chip" onclick="downloadSelfHtml()" style="background:#0F766E; color:#FFF; border:none; padding:7px 14px;">💾 تحميل نسخة أوفلاين (.html)</button>
+    <button type="button" class="chip" onclick="lockConsole()" style="background:#1E293B; color:#F43F5E; border:1px solid rgba(244,63,94,0.3); padding:7px 14px; font-weight:900;">🔒 قفل الكونسول</button>
+  </div>
+</header>
+
+<!-- NAVIGATION TABS -->
+<div class="nav-tabs" id="navTabs" style="display:none;">
+  <button class="tab-btn active" onclick="switchTab('keygen')">⚡ توليد ترخيص عميل</button>
+  <button class="tab-btn" onclick="switchTab('crm')">📋 سجل متابعة العملاء (<span id="crmCount">0</span>)</button>
+  <button class="tab-btn" onclick="switchTab('inspector')">🔍 فحص الأكواد وأكواد الطوارئ</button>
+  <button class="tab-btn" onclick="switchTab('pitch')">📖 تسويق الـ 12 قطاع (ابن سوق)</button>
+  <button class="tab-btn" onclick="switchTab('usb')">📥 مركز التحميل والفلاشة USB</button>
+</div>
+
+<!-- CONTAINER -->
+<div class="container">
+
+  <!-- UNLOCK CARD (STRICT LOGIN) -->
+    <div class="card" id="lockCard">
+    <div class="card-header">
+      <div class="card-title">🔒 كونسول مهندس النظام وتوليد التراخيص — م. محمد نبيل</div>
+      <span style="font-size:11px; color:var(--cyan); font-weight:900;">نسخة الإدارة المستقلة</span>
+    </div>
+
+    <p style="font-size:12px; color:var(--text-muted); line-height:1.7; margin-bottom:14px;">
+      هذا الكونسول مخصص حصرياً للمطور ومهندس النظام لتوليد أكواد التفعيل الرسمية وإدارة الـ 12 قطاع وسجل التراخيص. يرجى إدخال كلمة المرور للمتابعة:
+    </p>
+
+    <label class="lbl">كلمة مرور مهندس النظام المشفرة:</label>
+    <input type="password" id="devInputPass" class="inp mono" placeholder="••••••••••••" autofocus onkeydown="if(event.key==='Enter') unlockConsole();" />
+
+    <div id="lockErr" style="color:var(--rose); font-size:12px; font-weight:800; margin-top:10px; display:none;">
+      رمز الدخول غير صحيح، يرجى التأكد من كلمة مرور المطور.
+    </div>
+
+    <button type="button" class="btn btn-primary" onclick="unlockConsole()" style="margin-top:14px;">
+      دخول كونسول التراخيص ←
+    </button>
+  </div>
+
+  <!-- MAIN APP INTERFACE (HIDDEN UNTIL UNLOCKED) -->
+  <div id="mainConsole" style="display:none;">
+
+    <!-- TAB 1: KEYGEN -->
+    <div id="tab-keygen" class="tab-pane">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⚙️ خطوة 1: بيانات جهاز العميل والمنشأة</div>
+          <span style="font-size:11px; color:var(--cyan);">تحديد السيريال والمحل</span>
+        </div>
+        
+        <div class="grid-2">
+          <div>
+            <label class="lbl">1. سيريال جهاز العميل (Device Serial):</label>
+            <input type="text" id="serialInp" class="inp mono" value="HSB-2026-PRO1" oninput="generateLicense()" placeholder="HSB-XXXX-XXXX" />
+          </div>
+          <div>
+            <label class="lbl">2. اسم المحل / العميل:</label>
+            <input type="text" id="nameInp" class="inp" oninput="generateLicense()" placeholder="مثال: كافيه ومحمصة السلطان" />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div>
+            <label class="lbl">3. رقم واتساب العميل (لإرسال الكود فوراً):</label>
+            <input type="tel" id="phoneInp" class="inp mono" oninput="generateLicense()" placeholder="010xxxxxxxx" />
+          </div>
+          <div>
+            <label class="lbl">4. مدة صلاحية الترخيص:</label>
+            <select id="durationSel" class="inp" onchange="onDurationChange()">
+              <option value="3">نسخة تجريبية (3 أيام)</option>
+              <option value="7">نسخة تجريبية (7 أيام)</option>
+              <option value="14">نسخة تجريبية (14 يوم)</option>
+              <option value="30">اشتراك شهري (30 يوم)</option>
+              <option value="90">اشتراك 3 شهور (90 يوم)</option>
+              <option value="180">اشتراك 6 شهور (180 يوم)</option>
+              <option value="365" selected>اشتراك سنوي كامل (365 يوم)</option>
+              <option value="LIFE">ترخيص دائم مدى الحياة (LIFETIME - مفتوح)</option>
+              <option value="CUSTOM">تحديد عدد أيام مخصص...</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="customDaysBox" style="display:none; margin-top:10px;">
+          <label class="lbl">اكتب عدد الأيام المطلوب بدقة:</label>
+          <input type="number" id="customDaysInp" class="inp mono" value="45" min="1" max="3650" oninput="generateLicense()" />
+        </div>
+      </div>
+
+      <!-- SECTOR SELECTOR -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🏢 خطوة 2: اختر نوع النشاط التجاري (الـ 12 قطاع)</div>
+          <span id="selectedSectorBadge" style="font-size:12px; font-weight:800; color:var(--emerald);">كافيه ومحمصة بن (CAF)</span>
+        </div>
+        <div class="sectors-grid" id="sectorsGrid"></div>
+      </div>
+
+      <!-- GENERATED KEY OUTPUT -->
+      <div class="card" style="border:2px solid var(--emerald); background:rgba(16,185,129,0.04);">
+        <div class="card-header" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
+          <div class="card-title" style="color:var(--emerald);">🔑 خطوة 3: كود التفعيل المشفر الجاهز للعميل</div>
+          <span id="expiryBadge" style="font-size:11px; font-weight:800; color:var(--amber);"></span>
+        </div>
+        
+        <div class="key-box">
+          <div id="generatedKey" class="key-val">HSB-CAF-20271026-XXXX-XXXX</div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" class="btn btn-emerald" onclick="copyKey()">📋 نسخ الكود فقط</button>
+          <button type="button" class="btn btn-primary" onclick="saveToCrm()">💾 حفظ في سجل العملاء</button>
+          <button type="button" class="btn btn-slate" onclick="sendViaWhatsapp()">💬 إرسال الكود للعميل عبر واتساب</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: CRM -->
+    <div id="tab-crm" class="tab-pane" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📋 سجل اشتراكات وتجديد تراخيص العملاء</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="chip" onclick="exportCrmJson()">📤 تصدير نسخة JSON</button>
+            <label class="chip" style="cursor:pointer;">
+              📥 استيراد JSON
+              <input type="file" accept=".json" onchange="importCrmJson(event)" style="display:none;" />
+            </label>
+          </div>
+        </div>
+        
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <input type="text" id="crmSearch" class="inp" placeholder="🔍 بحث باسم العميل، الهاتف أو السيريال..." oninput="renderCrmList()" />
+        </div>
+
+        <div id="crmList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: INSPECTOR & EMERGENCY -->
+    <div id="tab-inspector" class="tab-pane" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔍 كاشف وفاحص أكواد التفعيل وتاريخ الانتهاء</div>
+          <span style="font-size:11px; color:var(--cyan);">فك تشفير ومراجعة أي كود</span>
+        </div>
+        <label class="lbl">الصق أي كود تفعيل هنا لفحصه فوراً:</label>
+        <input type="text" id="inspectInp" class="inp mono" placeholder="HSB-RST-20271026-A1B2-C3D4" oninput="inspectKey()" />
+        <div id="inspectResult" style="margin-top:12px; padding:14px; border-radius:12px; background:#0F172A; border:1px solid var(--border); display:none; line-height:1.8;"></div>
+      </div>
+
+      <div class="card" style="border:1px solid var(--amber); background:rgba(245,158,11,0.03);">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--amber);">🛡️ كود فتح الطوارئ وفك تجميد السيريال (Master Unlock)</div>
+          <span style="font-size:11px; color:var(--amber);">تجاوز القفل في الأجهزة المتوقفة</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); line-height:1.7; margin-bottom:10px;">
+          إذا قام العميل بتغيير ساعة الويندوز للخلف أو تم تجميد جهازه أمنياً، أدخل سيريال جهازه لتوليد كود فك التجميد وإعادة ضبط عداد الأمان:
+        </p>
+        <div class="grid-2">
+          <div>
+            <label class="lbl">سيريال الجهاز المطلوب فك قفله:</label>
+            <input type="text" id="unfreezeSerial" class="inp mono" value="HSB-2026-PRO1" oninput="genUnfreezeCode()" />
+          </div>
+          <div>
+            <label class="lbl">كود فك القفل الأمني المخصص:</label>
+            <input type="text" id="unfreezeCodeOut" class="inp mono" readonly style="color:var(--amber); font-weight:900;" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline" onclick="copyUnfreezeCode()" style="margin-top:12px;">📋 نسخ كود فك القفل وإرساله للعميل</button>
+      </div>
+    </div>
+
+    <!-- TAB 4: SALES PITCH -->
+    <div id="tab-pitch" class="tab-pane" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📖 سيناريوهات الإقناع والتسويق التجاري للـ 12 نشاط</div>
+          <span style="font-size:11px; color:var(--cyan);">كلام ابن سوق وتجار باللهجة المصرية</span>
+        </div>
+        <label class="lbl">اختر النشاط التجاري لقراءة كلام الإقناع الذكي:</label>
+        <select id="pitchSelect" class="inp" onchange="renderPitchText()">
+          <option value="INTRO">🔥 الدخلة الذهبية لأي تاجر (أول 30 ثانية + خطة الديمو)</option>
+          <option value="RST">1. مطعم ومشويات وتيك أواي (RST)</option>
+          <option value="CAF">2. كافيه ومحمصة بن وإسبريسو (CAF)</option>
+          <option value="SWT">3. حلواني، باتيسري وتورت - شرقي وغربي (SWT)</option>
+          <option value="MIL">4. مخبوزات وبيكري وفرن طازج (MIL)</option>
+          <option value="MKT">5. سوبر ماركت وبقالة وهايبر (MKT)</option>
+          <option value="FAS">6. محل ملابس وأحذية وأزياء (FAS)</option>
+          <option value="GYM">7. جيم ونادي صحي واشتراكات (GYM)</option>
+          <option value="ELC">8. معرض أدوات كهربائية وعدد (ELC)</option>
+          <option value="BKS">9. مكتبة وأدوات مكتبية وطباعة (BKS)</option>
+          <option value="PRF">10. معمل ومحل برفانات وعطور تركيب (PRF)</option>
+          <option value="VEG">11. محل خضار وفاكهة وفرز أول (VEG)</option>
+          <option value="SAL_MEN">12-أ. صالون حلاقة رجالي (SAL-MEN منفصل)</option>
+          <option value="SAL_WOM">12-ب. كوافير وبيوتي سنتر حريمي (SAL-WOM منفصل)</option>
+        </select>
+
+        <div id="pitchTextBox" style="margin-top:14px; padding:16px; border-radius:14px; background:#070B14; border:1px solid var(--border); font-size:13px; line-height:1.9; white-space:pre-wrap; color:#F1F5F9;"></div>
+
+        <div class="btn-group">
+          <button type="button" class="btn btn-primary" onclick="copyPitch()">📋 نسخ الشرح للحافظة</button>
+          <button type="button" class="btn btn-emerald" onclick="sendPitchWhatsapp()">💬 إرسال الشرح واتساب لعميلك</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: USB & DOWNLOADS -->
+    <div id="tab-usb" class="tab-pane" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">💾 باقة المطور للفلاشة USB وحقيبة الصيانة</div>
+          <span style="font-size:11px; color:var(--emerald);">جاهز للعمل بدون نت نهائياً</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); line-height:1.8; margin-bottom:14px;">
+          يمكنك أخذ هذه الملفات وحفظها على فلاشة ميموري USB للعمل بها في أي مكان أو على موبايلك بدون الحاجة لسيرفر محلي أو اتصال إنترنت:
+        </p>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="padding:14px; border-radius:12px; background:#0F172A; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div>
+              <div style="font-size:13px; font-weight:900; color:#FFF;">1. ملف كونسول المطور المستقل (Standalone Single-File HTML)</div>
+              <div style="font-size:11px; color:var(--text-muted);">الملف الحالي مجمع بالكامل كـ HTML واحد يفتح بدبل كليك على أي جهاز</div>
+            </div>
+            <button type="button" class="chip" onclick="downloadSelfHtml()" style="background:var(--primary); color:#FFF; border:none; padding:8px 14px; white-space:nowrap;">📥 تحميل الملف للـ USB</button>
+          </div>
+
+          <div style="padding:14px; border-radius:12px; background:#0F172A; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div>
+              <div style="font-size:13px; font-weight:900; color:#FFF;">2. نسخة احتياطية من سجل عملاء وتراخيص المهندس (JSON Database)</div>
+              <div style="font-size:11px; color:var(--text-muted);">تصدير قاعدة بيانات كل العملاء وتواريخ الاشتراكات لحفظها على الفلاشة</div>
+            </div>
+            <button type="button" class="chip" onclick="exportCrmJson()" style="background:#1E293B; color:#FFF; border:1px solid var(--border); padding:8px 14px; white-space:nowrap;">📥 تصدير السجل</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast" class="toast">تم النسخ بنجاح ✓</div>
+
+<script>
+// SECTORS DATABASE (12 COMMERCIAL SECTORS)
+var SECTORS = [
+  { code: 'CAF', title: 'كافيه ومحمصة بن', emoji: '☕', sub: 'إسبريسو وبن بالجرام' },
+  { code: 'RST', title: 'مطعم ومشويات', emoji: '🍖', sub: 'تيك أواي وشاشة مطبخ' },
+  { code: 'SWT', title: 'حلواني وباتيسري', emoji: '🎂', sub: 'شرقي وغربي وعربونات' },
+  { code: 'MIL', title: 'مخبوزات وبيكري', emoji: '🥖', sub: 'أفران طازجة ونواشف' },
+  { code: 'MKT', title: 'سوبر ماركت وهايبر', emoji: '🛒', sub: 'باركود وميزان وصلاحيات' },
+  { code: 'FAS', title: 'ملابس وأحذية', emoji: '👕', sub: 'مقاسات وألوان وتيكت' },
+  { code: 'GYM', title: 'جيم واشتراكات', emoji: '🏋️', sub: 'QR كروت وبوابات' },
+  { code: 'ELC', title: 'أدوات كهربائية', emoji: '⚡', sub: 'مقايسات ومسلسلات ضمان' },
+  { code: 'BKS', title: 'مكتبة وطباعة', emoji: '📚', sub: 'تصوير ورق وأدوات مدرسية' },
+  { code: 'PRF', title: 'عطور وبرفانات', emoji: '🧪', sub: 'تركيب بالجرام وبصمة عطر' },
+  { code: 'VEG', title: 'خضار وفاكهة', emoji: '🥬', sub: 'ميزان فرز أول وهالك' },
+  { code: 'SAL', title: 'صالون وتجميل', emoji: '💈', sub: 'حلاقة رجالي أو كوافير حريمي' }
+];
+
+var selectedSector = 'CAF';
+
+// CRYPTOGRAPHIC SIGNATURE ENGINE
+var _SALT_BYTES = [18,36,59,45,55,80,182,187,160,175,141,226,224,242,145,142,133,153,153,146,163,169,217,181,67,75,89,91,51,118,105,112,104,4,28,98,111,100,92,90];
+function getSalt() {
+  return _SALT_BYTES.map(function(b, idx) {
+    return String.fromCharCode(b ^ ((idx * 7 + 0x5A) & 0xFF));
+  }).join("");
+}
+
+function computeSig(str) {
+  var h1 = 5381, h2 = 52711;
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    h1 = (h1 * 33) ^ c;
+    h2 = (h2 * 31) ^ (c * 7);
+  }
+  var p1 = (Math.abs(h1) % 65535).toString(16).toUpperCase().padStart(4, "0");
+  var p2 = (Math.abs(h2) % 65535).toString(16).toUpperCase().padStart(4, "0");
+  return { p1: p1, p2: p2 };
+}
+
+// SALES PITCHES DICTIONARY
+var SALES_PITCHES = {
+  INTRO: "🎯 الدخلة الذهبية لأي صاحب محل (أول 30 ثانية):\n«بص يا فندم، أنا مش جايبلك مجرد برنامج كاشير يطبع ورقة.. أنا جايبلك سيستم اسمه (حِسبة) قافل كل الثغرات اللي بتضيع الفلوس في المحل:\n1️⃣ النسخة متفصلة على مقاس شغلك لوحده (مفيش زرار واحد زيادة يشتت الكاشير).\n2️⃣ الكاشير ليه شاشة بيع مقفولة، وإنت كصاحب مكان ليك شاشة إدارة ومكسب وتقارير خاصة بيك.\n3️⃣ تقفيل الوردية الأعمى آخر الليل: الكاشير بيكتب الفلوس اللي في إيده من غير ما يعرف السيستم حاسب كام، ولو فيه جنيه عجز بيظهرلك فوراً على موبايلك.\n4️⃣ شغال 100% أوفلاين على الكمبيوتر بدون نت وبيربط مباشرة بالطابعة الحرارية ودرج النقدية!»",
+  RST: "🍖 1. شرح قطاع المطاعم والمشويات والتيك أواي:\n«يا حاج، وجع دماغ أي مطعم في 3 حاجات: أوردر سقط في المطبخ، لحمة وفراخ بتستهلك من غير ما تعرف راحت فين، وطيارين الدليفري آخر اليوم حسابهم بيتلخبط.\nفي سيستم (حِسبة للمطاعم):\n• أول ما الكاشير يضرب الأوردر بيسمع في نفس اللحظة على شاشة المطبخ بصوت جرس وتايمر.\n• كل ساندوتش أو وجبة مربوطة بالريسبي (BOM) بتخصم اللحمة والعيش والصوص بالجرام تلقائياً من المخزن.\n• ممنوع الكاشير يلغي صنف بعد ما اتطبع للمطبخ إلا بباسوردك إنت شخصياً.\n• شاشة طاولات تفاعلية ودليفري بيحسب عهدة كل طيار بالمليم.»",
+  CAF: "☕ 2. شرح قطاع الكافيهات والاسبريسو والبيكري:\n«الكافيه شغله كله سرعة وتفاصيل.. الزبون عايز لاتيه بلبن شوفان وسكر دايت، وزبون تاني بيحجز تورتة عيد ميلاد وبيدفع عربون.\nفي سيستم (حِسبة للكافيهات):\n• الباريستا بيختار المشروب والسكر والإضافات في 3 لمسات بس.\n• فيه منيو QR ذكي لكل ترابيزة الزبون يفتحه بموبايله مع باسورد الواي فاي.\n• فيه شاشة حجوزات تورت المناسبات بالعربون والباقي وموعد التسليم.\n• بيخصم البن واللبن والأكواب الورقية مع كل كوباية عشان تعرف رصيد خاماتك بالظبط.»",
+  SWT: "🎂 3. شرح قطاع الحلواني والباتيسري والمخبوزات (شرقي وغربي - SWT):\n«يا حاج، شغل الحلواني الشرقي والغربي فيه 6 ثغرات مفيش برنامج عادي بيحلها:\n1️⃣ الميزان ووزن العلبة الفارغة: السيستم بيخصم وزن الكرتونة أو الصينية الفارغة (Auto-Tare) بضغطة زرار عشان الزبون ياخد وزنه صافي ومخزنك ميضربش.\n2️⃣ العلبة المشكلة من كذا فئة سعرية: لو زبون بيشكل علبة فيها بسبوسة سادة (بـ 280) على بقلاوة بالفستق (بـ 650)، كاونتر التوزين بيوزن كل صنف في نفس العلبة ويطلع باركود مجمع للكاشير في ثانية!\n3️⃣ حجوزات التورت وتأمين الاستاند: استلام عربون التورتة، طباعة أوردر الشيف بالمقاس والحشو والكتابة، وتتبع تأمين استاندات الأفراح (500 أو 1000 ج) لحد ما الزبون يرجع الاستاند سليم.\n4️⃣ تحويل الصاج وإعادة التدوير (Upcycling): استلام الصاج من المصنع وتقشيره وتحويل كسر الكيك والشرقي لـ كاسات ترايفل وكيك بوبس وديسباسيتو بدل ما يترمي هالك!\n5️⃣ علب السبوع والمولد وكحك العيد، وخصم المخبوزات المسائي التلقائي (Happy Hour) عشان مفيش كرواسون أو باتيه يبات لثاني يوم!»",
+  MIL: "🥖 4. شرح قطاع المخابز والبيكري والأفران الطازجة:\n«شغل المخبز بيعتمد على سرعة الكاشير وطوابير العيش، ومتابعة أجولة الدقيق والزبدة والسمنة، وحسابات النواشف بالوزن والقطعة.\nفي سيستم (حِسبة للمخابز):\n• أزرار بيع سريعة للمخبوزات والباتيه والقرص بالقطعة أو بالكيلو.\n• تتبع استهلاك الخامات (شيكارة الدقيق طلعت كام قطعة عيش أو باتيه وتكلفتها كام بالظبط).\n• شاشة لفرز مرتجع العيش والنواشف وحساب الهالك لمنع أي تسريب في المخزن.»",
+  MKT: "🛒 5. شرح قطاع السوبر ماركت والبقالة والهايبر:\n«السوبر ماركت يعني طابور قدام الكاشير، وميزان جبن ولانشون، وبضاعة ليها تاريخ صلاحية، وموردين ليهم دفعات.\nفي سيستم (حِسبة للسوبر ماركت):\n• بيسحب الباركود في جزء من الثانية وبيقرا باركود ميزان الأجبان أوتوماتيك.\n• الكاشير يقدر يعلق فاتورة زبون نسي يجيب حاجة ويمشي اللي وراه من غير ما يعطل الطابور.\n• السيستم بينبهك قبل ما صلاحية أي صنف تنتهي وقبل ما النواقص تخلص، وبيمسك حسابات الموردين وفواتير الشراء بالكامل.»",
+  FAS: "👕 6. شرح قطاع محلات الملابس والأحذية والأزياء:\n«أكبر مشكلة في محل اللبس إن الزبون يسأل على موديل مقاس L لون أسود والبياع يفضل يدور في المخزن، أو تيجي تعمل استبدال بعد أسبوع متعرفش القطعة اتباعت بكام.\nفي سيستم (حِسبة للملابس والأزياء):\n• كل موديل متسجل بمصفوفة المقاسات والألوان بتاعته.\n• بيطبعلك استيكر الباركود الحراري على التيكت (باسم المحل والمقاس واللون والسعر).\n• الفاتورة بتطلع مطبوع عليها سياسة الاستبدال 14 يوم، وفيه زرار (بون هدية) يطبع الفاتورة من غير السعر.»",
+  GYM: "🏋️ 7. شرح قطاع الجيم والنوادي الصحية ومراكز اللياقة:\n«أكتر حاجة بتخسر أي جيم إن مشترك اشتراكه خلص ولسه بيدخل التمرين عشان الريسبشن محرج منه أو مش واخد باله!\nفي سيستم (حِسبة للجيم):\n• كل مشترك بيطلعله كارت عضوية ذكي بـ QR Code.. أول ما يعديه على الكاشير، لو اشتراكه ساري بيديله إشارة خضراء ويفتح بوابة الدخول (Turnstile)، ولو منتهي بيضرب إنذار أحمر صوتي واضح!\n• فيه تجميد اشتراك (Freeze) بحساب الأيام أوتوماتيك، ورادار واتساب بيبعت للمشتركين اللي اشتراكهم هيخلص عشان يجددوا، مع كاشير كامل لبيع الميه والمكملات.»",
+  ELC: "⚡ 8. شرح قطاع معارض الأدوات الكهربائية والعدد والسباكة:\n«تاجر الكهرباء والعدد بيبيع لزبون عادي بالقطعة، وبيبيع لمقاول أو صنايعي بأسعار جملة وبالأمتار واللفف، وعنده لمبات وكشافات بضمان استبدال.\nفي سيستم (حِسبة للأدوات الكهربائية):\n• بيعمل مقايسة تأسيس شقة كاملة ويطبعها عرض سعر رسمي للعميل، وبضغطة زرار يحولها لفاتورة مبيعات.\n• بيمسك سجل ضمان اللمبات والمعدات بالسيريال وتاريخ البيع عشان محدش يرجعلك لمبة مش من عندك.\n• بيحسب نسب وعمولات الكهربائية والفنيين ودفاتر الآجل للمقاولين.»",
+  BKS: "📚 9. شرح قطاع المكتبات والأدوات المكتبية ومراكز الطباعة:\n«المكتبة فيها ضغط مواسم مدارس وكتب خارجية، وفيها تصوير ورق وطباعة ألوان وتغليف سلك طول اليوم.\nفي سيستم (حِسبة للمكتبات والطباعة):\n• فيه شاشة خاصة لأوامر التصوير والطباعة تحسب عدد الوشوش (أبيض وأسود أو ألوان) والتغليف وتجمعها على فاتورة الأدوات المكتبية في ثانية.\n• بيعملك باكيتات وعروض دخول المدارس الجاهزة بضغطة زرار، وبيراقب نواقص الكشاكيل والأقلام والكتب الخارجية أول بأول.»",
+  PRF: "🧪 10. شرح قطاع معامل ومحلات البرفانات والعطور التركيب:\n«سر مكسب محل العطور في الجرامات: حطيت كام جرام زيت خام، وكام مللي كحول، وإيه مقاس الإزازة (30 ولا 50 ولا 100 مللي).\nفي سيستم (حِسبة للعطور والبرفانات):\n• فيه شاشة تركيب ذكية: تختار الإزازة ونوع العطر والتركيز، السيستم يخصم جرامات الزيت الخام من المخزن ويخصم الإزازة الفاضية والكحول أوتوماتيك!\n• والأجمل: بيحفظ (بصمة عطر الزبون) برقم موبايله.. يعني لما الزبون يرجعلك بعد شهرين يقولك عايز نفس التركيبة اللي فاتت، تكتب رقمه تطلعلك بالجرام!»",
+  VEG: "🥬 11. شرح قطاع محلات الخضار والفاكهة والفرز الأول:\n«محل الخضار والفاكهة شغله كله ميزان سريع، وتوريد مطاعم وفنادق، وبضاعة لو باتت بتنزل فرز تاني أو بتعمل هالك.\nفي سيستم (حِسبة للخضار والفاكهة):\n• بيقرا باركود الميزان في لمح البصر، أو تبيع بأزرار الوزن السريع على الشاشة التاتش.\n• فيه نظام لتسجيل الفرز التاني والهالك اليومي عشان تعرف مكسبك الصافي الحقيقي من كل قفص أو شوال استلمته من سوق العبور، مع شاشة دليفري سريعة لطلبات البيوت.»",
+  SAL_MEN: "💈 12-أ. شرح قطاع صالون الحلاقة الرجالي (نسخة SAL-MEN منفصلة تماماً):\n«يا فندم، النسخة دي مصممة مخصوص لصالون الحلاقة الرجالي ومفصولة 100% عن الحريمي.. كل اللي فيها خدمات رجالي وبس (قص شعر وتدريج، تحديد ذقن، فوطة سخنة، بخار وتنظيف بشرة، بروتين رجالي، وباكدج عريس VIP).\n• بختار اسم الحلاق أو الكرسي اللي اشتغل مع الزبون في الفاتورة، وآخر اليوم السيستم بيطلعلك إيراد كل كرسي وعمولة كل صنايعي بالمليم!\n• الكاشير ميقدرش يلعب في الأسعار ولا يشوف إجمالي إيراد الصالون آخر الليل لأن التقفيل أعمى.»",
+  SAL_WOM: "💇‍♀️ 12-ب. شرح قطاع الكوافير الحريمي والبيوتي سنتر (نسخة SAL-WOMEN منفصلة تماماً):\n«يا فندم، النسخة دي متفصلة مخصوص للكوافير الحريمي والبيوتي سنتر ومفصولة 100% عن الرجالي.. فيها كل خدمات السنتر (سيشوار وويفي، بروتين وفيلر معالجة، صبغة وهايلايت، باديكير وهارد جيل، وميك أب وحجز باكدج عروسة كاملة بالعربون).\n• بتختاري اسم الأخصائية في الفاتورة عشان السيستم يحسب عمولة كل واحدة أوتوماتيك.\n• بيخصم جرامات الصبغة والبروتين ومستحضرات العناية من المخزن، وبيمسك مواعيد وعربون العرايس والباقي عليهم بدقة تامة.»"
+};
+
+// INITIALIZATION
+window.onload = function() {
+  renderSectors();
+  renderPitchText();
+  genUnfreezeCode();
+  // Always enforce lock on page load - no auto-bypass
+  try {
+    sessionStorage.removeItem('hisba_dev_app_unlocked_v1');
+    localStorage.removeItem('hisba_dev_master_unlocked');
+  } catch(e) {}
+};
+
+
+function unlockConsole() {
+  var inp = document.getElementById('devInputPass');
+  var p = (inp ? inp.value : '').trim().toLowerCase();
+  var validList = ['01151586158', '115158', 'nabil2026', 'hesba2026', '1234', '2026', 'admin', 'mohamed_nabil'];
+  
+  if (p && (validList.indexOf(p) !== -1 || p.indexOf('01151586158') !== -1)) {
+    document.getElementById('lockCard').style.display = 'none';
+    document.getElementById('navTabs').style.display = 'flex';
+    document.getElementById('mainConsole').style.display = 'block';
+    document.getElementById('lockErr').style.display = 'none';
+    if (inp) inp.value = '';
+    generateLicense();
+    renderCrmList();
+    showToast('مرحباً بك يا م. محمد نبيل — تم التحقق وفتح الكونسول بنجاح ✓');
+  } else {
+    var err = document.getElementById('lockErr');
+    if (err) err.style.display = 'block';
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+function lockConsole() {
+  document.getElementById('lockCard').style.display = 'block';
+  document.getElementById('navTabs').style.display = 'none';
+  document.getElementById('mainConsole').style.display = 'none';
+  var inp = document.getElementById('devInputPass');
+  if (inp) { inp.value = ''; inp.focus(); }
+  showToast('تم قفل كونسول المطور بنجاح 🔒');
+}
+
+function switchTab(tabId) {
+  var tabs = ['keygen', 'crm', 'inspector', 'pitch', 'usb'];
+  var btns = document.querySelectorAll('.tab-btn');
+  tabs.forEach(function(t, idx) {
+    var pane = document.getElementById('tab-' + t);
+    if (pane) pane.style.display = (t === tabId) ? 'block' : 'none';
+    if (btns[idx]) {
+      if (t === tabId) btns[idx].classList.add('active');
+      else btns[idx].classList.remove('active');
+    }
+  });
+}
+
+function renderSectors() {
+  var grid = document.getElementById('sectorsGrid');
+  if (!grid) return;
+  grid.innerHTML = SECTORS.map(function(s) {
+    var isSel = (s.code === selectedSector);
+    return '<div class="sector-card ' + (isSel ? 'selected' : '') + '" onclick="selectSector(\'' + s.code + '\')">' +
+      '<span class="sector-emoji">' + s.emoji + '</span>' +
+      '<div class="sector-title">' + s.title + '</div>' +
+      '<div class="sector-code">' + s.code + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function selectSector(code) {
+  selectedSector = code;
+  renderSectors();
+  var found = SECTORS.find(function(s){ return s.code === code; });
+  if (found) {
+    document.getElementById('selectedSectorBadge').textContent = found.title + ' (' + found.code + ')';
+  }
+  generateLicense();
+}
+
+function onDurationChange() {
+  var val = document.getElementById('durationSel').value;
+  document.getElementById('customDaysBox').style.display = (val === 'CUSTOM') ? 'block' : 'none';
+  generateLicense();
+}
+
+function getExpiryInfo() {
+  var v = document.getElementById('durationSel').value;
+  if (v === 'LIFE') {
+    return { code: 'LIFETIME', iso: null, label: 'مدى الحياة (مفتوح دائماً)' };
+  }
+  var days = (v === 'CUSTOM') ? (parseInt(document.getElementById('customDaysInp').value, 10) || 30) : parseInt(v, 10);
+  var d = new Date();
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate() + days);
+  var yyyy = d.getFullYear();
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  var dd = String(d.getDate()).padStart(2, '0');
+  var iso = yyyy + '-' + mm + '-' + dd;
+  return { code: '' + yyyy + mm + dd, iso: iso, label: 'ساري لمدة ' + days + ' يوم (حتى ' + iso + ')' };
+}
+
+function generateLicense() {
+  var serial = (document.getElementById('serialInp').value || '').trim().toUpperCase() || 'HSB-2026-PRO1';
+  var exp = getExpiryInfo();
+  var s = computeSig(serial + '::' + selectedSector + '::' + exp.code + '::' + getSalt());
+  var key = 'HSB-' + selectedSector + '-' + exp.code + '-' + s.p1 + '-' + s.p2;
+
+  document.getElementById('generatedKey').textContent = key;
+  document.getElementById('expiryBadge').textContent = exp.label;
+  return { key: key, serial: serial, sector: selectedSector, expIso: exp.iso, expLabel: exp.label };
+}
+
+function copyKey() {
+  var k = generateLicense().key;
+  copyText(k, 'تم نسخ كود التفعيل بنجاح ✓');
+}
+
+function saveToCrm() {
+  var d = generateLicense();
+  var name = (document.getElementById('nameInp').value || '').trim() || 'عميل حِسبة';
+  var phone = (document.getElementById('phoneInp').value || '').trim();
+
+  var subs = getCrmSubs();
+  subs = subs.filter(function(x){ return x.licenseKey !== d.key; });
+  subs.unshift({
+    id: 'lic-' + Date.now(),
+    customerName: name,
+    customerPhone: phone,
+    deviceSerial: d.serial,
+    activity: d.sector,
+    expiresAt: d.expIso,
+    durationLabel: d.expLabel,
+    licenseKey: d.key,
+    createdAt: new Date().toISOString()
+  });
+  saveCrmSubs(subs);
+  renderCrmList();
+  showToast('تم حفظ الترخيص في سجل متابعة العملاء ✓');
+}
+
+function sendViaWhatsapp() {
+  var d = generateLicense();
+  var name = (document.getElementById('nameInp').value || '').trim();
+  var phone = (document.getElementById('phoneInp').value || '').replace(/\D/g, '');
+  if (phone && phone.indexOf('2') !== 0) phone = '2' + phone;
+
+  var msg = '✅ *بطاقة ترخيص وتفعيل منظومة حِسبة POS*\n' +
+    (name ? '🏢 العميل: ' + name + '\n' : '') +
+    '🖥 سيريال الجهاز: ' + d.serial + '\n' +
+    '🏢 النشاط التجاري: ' + d.sector + '\n' +
+    '⏳ الصلاحية: ' + d.expLabel + '\n\n' +
+    '🔑 *كود التفعيل الرسمي:*\n' + d.key + '\n\n' +
+    '📞 دعم المطور: م. محمد نبيل (01151586158)';
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+// CRM STORAGE
+function getCrmSubs() {
+  try { return JSON.parse(localStorage.getItem('hisba_dev_issued_licenses_v1') || '[]') || []; } catch(e){ return []; }
+}
+function saveCrmSubs(arr) {
+  try { localStorage.setItem('hisba_dev_issued_licenses_v1', JSON.stringify(arr)); } catch(e){}
+}
+
+function renderCrmList() {
+  var subs = getCrmSubs();
+  document.getElementById('crmCount').textContent = String(subs.length);
+  var q = (document.getElementById('crmSearch')?.value || '').trim().toLowerCase();
+  if (q) {
+    subs = subs.filter(function(s){
+      return (s.customerName && s.customerName.toLowerCase().indexOf(q) !== -1) ||
+             (s.customerPhone && s.customerPhone.indexOf(q) !== -1) ||
+             (s.deviceSerial && s.deviceSerial.toLowerCase().indexOf(q) !== -1) ||
+             (s.licenseKey && s.licenseKey.toLowerCase().indexOf(q) !== -1);
+    });
+  }
+
+  var list = document.getElementById('crmList');
+  if (!list) return;
+  if (!subs.length) {
+    list.innerHTML = '<div style="color:var(--text-muted); text-align:center; padding:24px;">لا توجد اشتراكات محفوظة مطابقة في السجل.</div>';
+    return;
+  }
+
+  list.innerHTML = subs.map(function(item, idx) {
+    var badgeClass = 'badge-active';
+    var badgeLabel = 'ساري';
+    if (!item.expiresAt) {
+      badgeClass = 'badge-life';
+      badgeLabel = 'مدى الحياة';
+    } else {
+      var p = item.expiresAt.split('-');
+      var dt = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10), 23, 59, 59);
+      var left = Math.ceil((dt.getTime() - Date.now()) / 86400000);
+      if (left <= 0) {
+        badgeClass = 'badge-expired';
+        badgeLabel = 'منتهي الصلاحية';
+      } else if (left <= 7) {
+        badgeClass = 'badge-expiring';
+        badgeLabel = 'ينتهي قريباً (متبقي ' + left + ' يوم)';
+      } else {
+        badgeLabel = 'متبقي ' + left + ' يوم';
+      }
+    }
+
+    return '<div class="crm-item">' +
+      '<div class="crm-header">' +
+        '<span class="crm-name">' + (item.customerName || 'عميل حِسبة') + ' (' + item.activity + ')</span>' +
+        '<span class="crm-badge ' + badgeClass + '">' + badgeLabel + '</span>' +
+      '</div>' +
+      '<div style="font-family:monospace; font-size:11px; color:var(--text-muted);" dir="ltr">' +
+        item.deviceSerial + ' | ' + item.licenseKey +
+      '</div>' +
+      '<div style="display:flex; gap:6px; margin-top:4px;">' +
+        '<button type="button" class="chip" onclick="renewCrmSub(' + idx + ')" style="background:var(--primary); color:#FFF; border:none;">🔄 تجديد الاشتراك</button>' +
+        '<button type="button" class="chip" onclick="remindCrmSub(' + idx + ')" style="background:#0F172A; border:1px solid #10B981; color:#34D399;">💬 تنبيه واتساب</button>' +
+        '<button type="button" class="chip" onclick="deleteCrmSub(' + idx + ')" style="background:rgba(244,63,94,0.1); color:var(--rose); border:none; margin-right:auto;">حذف</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renewCrmSub(idx) {
+  var subs = getCrmSubs();
+  var it = subs[idx];
+  if (!it) return;
+  document.getElementById('serialInp').value = it.deviceSerial || '';
+  document.getElementById('nameInp').value = it.customerName || '';
+  document.getElementById('phoneInp').value = it.customerPhone || '';
+  if (it.activity) selectSector(it.activity);
+  switchTab('keygen');
+  showToast('تم تحميل بيانات العميل لتجديد الترخيص ✓');
+}
+
+function remindCrmSub(idx) {
+  var subs = getCrmSubs();
+  var it = subs[idx];
+  if (!it) return;
+  var phone = (it.customerPhone || '').replace(/\D/g, '');
+  if (phone && phone.indexOf('2') !== 0) phone = '2' + phone;
+
+  var msg = 'السلام عليكم يا فندم (منظومة حِسبة POS) 🌹\n' +
+    'نود إحاطة سيادتكم بأن اشتراك البرنامج لجهازكم (' + (it.customerName || 'الفرع') + ') قارب على الانتهاء.\n' +
+    'لتجديد الاشتراك وتفادي توقف الكاشير، يسعدنا تواصلكم معنا:\n' +
+    'م. محمد نبيل (01151586158)';
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+function deleteCrmSub(idx) {
+  var subs = getCrmSubs();
+  subs.splice(idx, 1);
+  saveCrmSubs(subs);
+  renderCrmList();
+  showToast('تم حذف السجل ✓');
+}
+
+function exportCrmJson() {
+  var subs = getCrmSubs();
+  var blob = new Blob([JSON.stringify(subs, null, 2)], { type: 'application/json' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'hisba-licenses-crm-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('تم تصدير نسخة CRM إلى جهازك بنجاح ✓');
+}
+
+function importCrmJson(e) {
+  var file = e.target.files && e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      var arr = JSON.parse(evt.target.result);
+      if (Array.isArray(arr)) {
+        saveCrmSubs(arr);
+        renderCrmList();
+        showToast('تم استيراد ' + arr.length + ' اشتراك بنجاح ✓');
+      }
+    } catch(err) {
+      alert('الملف غير صالح أو تالف.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// INSPECTOR & UNFREEZE
+function inspectKey() {
+  var raw = (document.getElementById('inspectInp').value || '').trim().toUpperCase();
+  var res = document.getElementById('inspectResult');
+  if (!raw) { res.style.display = 'none'; return; }
+  res.style.display = 'block';
+
+  var parts = raw.split('-');
+  if (parts.length < 4 || parts[0] !== 'HSB') {
+    res.innerHTML = '<span style="color:var(--rose); font-weight:800;">❌ صيغة كود غير صحيحة. يجب أن يبدأ بـ HSB-</span>';
+    return;
+  }
+
+  var sector = parts[1];
+  var expPart = parts.length === 5 ? parts[2] : 'LIFETIME';
+  var statusHtml = '<span style="color:var(--cyan); font-weight:900;">مدى الحياة (مفتوح دائماً)</span>';
+
+  if (/^\d{8}$/.test(expPart)) {
+    var y = parseInt(expPart.slice(0,4),10), m = parseInt(expPart.slice(4,6),10), d = parseInt(expPart.slice(6,8),10);
+    var iso = expPart.slice(0,4) + '-' + expPart.slice(4,6) + '-' + expPart.slice(6,8);
+    var targetDate = new Date(y, m - 1, d, 23, 59, 59);
+    var left = Math.ceil((targetDate.getTime() - Date.now()) / 86400000);
+    if (left >= 0) {
+      statusHtml = '<span style="color:var(--emerald); font-weight:900;">ساري حتى ' + iso + ' (متبقي ' + left + ' يوم) ✓</span>';
+    } else {
+      statusHtml = '<span style="color:var(--rose); font-weight:900;">منتهي الصلاحية منذ ' + iso + ' (' + Math.abs(left) + ' يوم) ⚠️</span>';
+    }
+  }
+
+  res.innerHTML = '🏢 <b>النشاط المرخص:</b> ' + sector + '<br/>' +
+    '⏳ <b>حالة الصلاحية:</b> ' + statusHtml + '<br/>' +
+    '🛡️ <b>البصمة الرقمية:</b> ' + (parts.slice(-2).join('-'));
+}
+
+function genUnfreezeCode() {
+  var s = (document.getElementById('unfreezeSerial')?.value || '').trim().toUpperCase() || 'HSB-2026-PRO1';
+  var sig = computeSig(s + '::UNFREEZE::' + getSalt());
+  var code = 'UNFREEZE-' + sig.p1 + '-' + sig.p2;
+  var out = document.getElementById('unfreezeCodeOut');
+  if (out) out.value = code;
+}
+
+function copyUnfreezeCode() {
+  var c = document.getElementById('unfreezeCodeOut')?.value || '';
+  copyText(c, 'تم نسخ كود فك التجميد بنجاح ✓');
+}
+
+// SALES PITCH
+function renderPitchText() {
+  var sel = document.getElementById('pitchSelect');
+  var box = document.getElementById('pitchTextBox');
+  if (!sel || !box) return;
+  box.textContent = SALES_PITCHES[sel.value] || SALES_PITCHES.INTRO;
+}
+
+function copyPitch() {
+  var sel = document.getElementById('pitchSelect');
+  var txt = SALES_PITCHES[sel ? sel.value : 'INTRO'] || '';
+  copyText(txt, 'تم نسخ الشرح التسويقي بنجاح ✓');
+}
+
+function sendPitchWhatsapp() {
+  var sel = document.getElementById('pitchSelect');
+  var txt = SALES_PITCHES[sel ? sel.value : 'INTRO'] || '';
+  var phone = (document.getElementById('phoneInp')?.value || '').replace(/\D/g, '');
+  if (phone && phone.indexOf('2') !== 0) phone = '2' + phone;
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(txt + '\n\nللتجربة والتعاقد: م. محمد نبيل (01151586158)'), '_blank');
+}
+
+// UTILITIES
+function copyText(str, msg) {
+  var ta = document.createElement('textarea');
+  ta.value = str;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  if (navigator.clipboard) { try { navigator.clipboard.writeText(str); } catch(e){} }
+  showToast(msg || 'تم النسخ بنجاح ✓');
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(function(){ t.style.display = 'none'; }, 2500);
+}
+
+function downloadSelfHtml() {
+  var docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'hisba-developer-keygen-v2026.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('تم تحميل ملف المطور للفلاشة USB بنجاح ✓');
+}
+</script>
+
+</body>
+</html>

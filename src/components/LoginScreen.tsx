@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   AlertCircle,
   MapPin,
@@ -19,6 +19,17 @@ import {
   Wallet,
   Info,
   Globe,
+  Clock,
+  Printer,
+  Coins,
+  Delete,
+  ChefHat,
+  MonitorCheck,
+  ChevronLeft,
+  ChevronRight,
+  ShieldAlert,
+  Download,
+  ExternalLink,
 } from 'lucide-react';
 import {
   Branch,
@@ -37,7 +48,6 @@ import {
 import { OfflineIndicator } from './PWAInstallButton';
 import {
   verifyDeveloperMasterCredentials,
-  getActivityArabicTitle,
   DeviceLicenseState,
 } from '../utils/licenseManager';
 import { PrivacyAndPlayStoreModal } from './PrivacyAndPlayStoreModal';
@@ -104,112 +114,136 @@ const ACTIVITY_LOGIN_META: Record<
 > = {
   restaurant_cafe: {
     emoji: '🍽️',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'المبيعات والطلبات والطاولات',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'التقارير والمخزون والحسابات',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
+    cashierTitle: 'نقطة البيع (الكاشير السريع)',
+    cashierSubtitle: 'المبيعات، الطاولات والطلبات المباشرة',
+    adminTitle: 'لوحة تحكم الإدارة والأرباح',
+    adminSubtitle: 'المخزون، الحسابات والتقارير المالية',
+    floatLabel: 'العهدة الافتتاحية:',
     defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
   cafe_only: {
     emoji: '☕',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'المشروبات وطلبات البار والبن بالوزن',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'التقارير والمخزون والحسابات',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
+    cashierTitle: 'نقطة البيع (الكاشير والبار)',
+    cashierSubtitle: 'طلبات البار، المشروبات والبن بالوزن',
+    adminTitle: 'الإدارة العامة والمشتريات',
+    adminSubtitle: 'تقارير البن، التكاليف والأرباح الصافية',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير البار)',
   },
   patisserie_sweets: {
     emoji: '🧁',
     cashierTitle: 'نقطة البيع والميزان (الكاشير)',
     cashierSubtitle: 'المبيعات، علب المشكل، وحجوزات التورت',
-    adminTitle: 'الإدارة العامة ومعمل الحلواني',
+    adminTitle: 'الإدارة ومعمل الحلواني',
     adminSubtitle: 'الأرباح، الصاجات، المخزون والحسابات',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
+    floatLabel: 'العهدة الافتتاحية:',
     defaultCashierDisplay: 'كريم عاشور (كاشير الحلواني)',
   },
   coffee_mill_only: {
     emoji: '🥐',
     cashierTitle: 'نقطة البيع والفرن (الكاشير)',
     cashierSubtitle: 'بيع المخبوزات والمعجنات والوزن',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'التقارير والإنتاج والمخزون',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
+    adminTitle: 'الإدارة العامة والإنتاج',
+    adminSubtitle: 'التقارير، الهالك، المخزون والحسابات',
+    floatLabel: 'العهدة الافتتاحية:',
     defaultCashierDisplay: 'كريم عاشور (كاشير المخبوزات)',
   },
   supermarket: {
     emoji: '🛒',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'الباركود والميزان والمبيعات',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'المخزون والموردين والتقارير',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
+    cashierTitle: 'نقطة البيع والباركود السريع',
+    cashierSubtitle: 'المسح الضوئي، الميزان ومبيعات الأرفف',
+    adminTitle: 'الإدارة وجرد المخازن',
+    adminSubtitle: 'الموردين، الفواتير، التوالف وهوامش الربح',
+    floatLabel: 'العهدة الافتتاحية:',
     defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
   retail_fashion: {
-    emoji: '👕',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'المبيعات والباركود والاستبدال',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'الموديلات والمخزون والتقارير',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
+    emoji: '👔',
+    cashierTitle: 'نقطة البيع ومصفوفة المقاسات',
+    cashierSubtitle: 'باركود الملابس، الألوان وتجهيز الفاتورة',
+    adminTitle: 'الإدارة والمخازن وموسم الأزياء',
+    adminSubtitle: 'المخزون بالألوان والمقاسات والأرباح',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير المعرض)',
   },
   gym_fitness: {
     emoji: '🏋️',
-    cashierTitle: 'الاستقبال ونقطة البيع',
-    cashierSubtitle: 'الاشتراكات والحضور والمبيعات',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'التقارير والعضويات والحسابات',
-    floatLabel: 'رصيد درج الاستقبال (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (استقبال)',
+    cashierTitle: 'استقبال الجيم وبار المكملات',
+    cashierSubtitle: 'الاشتراكات، باركود الدخول والبروتين',
+    adminTitle: 'إدارة الصالة والاشتراكات',
+    adminSubtitle: 'التقارير المالية والمدربين وتجديد الباقات',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كابتن كريم (استقبال)',
   },
-  electrical_hardware: {
-    emoji: '⚡',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'المبيعات والضمان والباركود',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'المخزون والموردين والتقارير',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
-  },
-  bookstore_stationary: {
-    emoji: '📚',
-    cashierTitle: 'نقطة البيع (الكاشير)',
-    cashierSubtitle: 'المبيعات وخدمات التصوير',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'المخزون والموردين والتقارير',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
-  },
-  perfumery: {
-    emoji: '🌸',
-    cashierTitle: 'نقطة البيع ومعمل التركيب',
-    cashierSubtitle: 'تركيب العطور والزيوت والمبيعات',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'جرد الزيوت والزجاجات والتقارير',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير العطور)',
+  beauty_salon: {
+    emoji: '✂️',
+    cashierTitle: 'استقبال الصالون وجلسات العناية',
+    cashierSubtitle: 'حجوزات الكراسي، الباقات ومنتجات العناية',
+    adminTitle: 'إدارة الصالون وعمولات الكوافير',
+    adminSubtitle: 'حسابات المتخصصين، المواد المستهلكة والأرباح',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'أحمد سعيد (كاشير)',
   },
   produce_market: {
     emoji: '🥬',
-    cashierTitle: 'نقطة البيع والميزان',
-    cashierSubtitle: 'بيع الخضار والفاكهة والبوكسات',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'توريدات سوق الجملة والهالك والأرباح',
-    floatLabel: 'رصيد بداية الدرج (العهدة):',
-    defaultCashierDisplay: 'كريم عاشور (كاشير الميزان)',
+    cashierTitle: 'كاشير بورصة الخضار والفاكهة',
+    cashierSubtitle: 'الميزان الإلكتروني، الشكائر والقفص',
+    adminTitle: 'إدارة البورصة والتوالف اليومية',
+    adminSubtitle: 'مشتريات سوق الجملة، الهالك وصافي المكسب',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
-  beauty_salon: {
-    emoji: '💇‍♀️',
-    cashierTitle: 'الاستقبال وحجز المواعيد',
-    cashierSubtitle: 'الفواتير والمواعيد وعمولات المصففين',
-    adminTitle: 'الإدارة العامة',
-    adminSubtitle: 'الأرباح والعمولات وجرد الصبغات والبروتين',
-    floatLabel: 'رصيد درج الاستقبال (العهدة):',
-    defaultCashierDisplay: 'سارة عادل (مسؤولة الاستقبال)',
+  perfumery: {
+    emoji: '🧪',
+    cashierTitle: 'نقطة بيع وتركيب العطور بالجرام',
+    cashierSubtitle: 'الزيوت الخام، الزجاجات والبخور',
+    adminTitle: 'إدارة المعمل ومخزون الزيوت',
+    adminSubtitle: 'الأسطوانات السويسرية والفرنسية والأرباح',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير المعمل)',
   },
+  bookstore_stationary: {
+    emoji: '📚',
+    cashierTitle: 'كاشير المكتبة وخدمات التصوير',
+    cashierSubtitle: 'الكتب، القرطاسية، تغليف الملازم والتصوير',
+    adminTitle: 'إدارة المكتبة ومطبعة المذكرات',
+    adminSubtitle: 'المطابع، فواتير الورق والأحبار والأرباح',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير المكتبة)',
+  },
+  electrical_hardware: {
+    emoji: '⚡',
+    cashierTitle: 'كاشير معرض الكهرباء والعدد',
+    cashierSubtitle: 'الأسلاك، اللمبات، مفاتيح الكهرباء والمتر',
+    adminTitle: 'إدارة المعرض وتوريدات المقاولات',
+    adminSubtitle: 'المخزون، مسلسلات الضمان ومشتريات الشركات',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كريم عاشور (كاشير المعرض)',
+  },
+};
+
+// Keypad audio click synthesizer
+const playKeypadTick = () => {
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(350, ctx.currentTime + 0.04);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.05);
+  } catch (_e) {
+    // Ignore audio permission errors
+  }
 };
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
@@ -241,74 +275,77 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginAsCashier,
   onLoginSuccess,
   onOpenLandingPage,
-  onOpenSetupWizard,
-  isDeviceLocked = false,
 }) => {
-  const [showSplash, setShowSplash] = useState<boolean>(false);
-  const [deviceCodeInput, setDeviceCodeInput] = useState<string>('');
-
   const effectiveBusinessType: BusinessActivityMode =
     businessType === 'general_commercial' ? 'gym_fitness' : businessType;
-
   const activityTheme = getActivityThemeConfig(effectiveBusinessType);
   const luxurySector = getLuxurySectorTheme(effectiveBusinessType);
   const loginMeta =
     ACTIVITY_LOGIN_META[effectiveBusinessType] ||
     ACTIVITY_LOGIN_META.restaurant_cafe;
 
-  // Check if current Cashier POS device is remotely deactivated by Admin
-  const primaryCashierDevice =
-    pairedDevices.find(
-      (d) => d.deviceType === 'cashier_pos' && d.branchId === activeBranch.id
-    ) || pairedDevices.find((d) => d.deviceType === 'cashier_pos');
+  // Real-time live clock
+  const [currentTime, setCurrentTime] = useState<Date>(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Remote Hardware Lock check
+  const primaryCashierDevice = pairedDevices.find(
+    (d) => d.id === 'dev-pos-main' || d.deviceType === 'cashier_pos'
+  );
   const isPosDeviceRemotelyDeactivated =
-    dedicatedMode === 'pos' &&
     primaryCashierDevice &&
     primaryCashierDevice.status === 'deactivated';
 
-  // Active Role Selection ('cashier' vs 'manager' vs 'admin')
-  const [selectedRole, setSelectedRole] = useState<'cashier' | 'manager' | 'admin'>(() => {
-    if (dedicatedMode === 'admin') return 'admin';
-    if (dedicatedMode === 'pos') return 'cashier';
+  // Active Login Mode ('cashier_pin' vs 'admin_master')
+  const [authMode, setAuthMode] = useState<'cashier_pin' | 'admin_master'>(() => {
+    if (dedicatedMode === 'admin') return 'admin_master';
+    if (dedicatedMode === 'pos') return 'cashier_pin';
     try {
       const bootRole = (window as unknown as { __HESBA_BOOT_ROLE__?: string }).__HESBA_BOOT_ROLE__;
-      if (bootRole === 'admin') return 'admin';
-      if (bootRole === 'manager') return 'manager';
+      if (bootRole === 'admin') return 'admin_master';
     } catch (_e) {}
-    return 'cashier';
+    return 'cashier_pin';
   });
 
-  const [username, setUsername] = useState<string>(() => {
-    if (dedicatedMode === 'admin') return 'admin';
-    if (dedicatedMode === 'pos') return 'cashier';
-    try {
-      const bootRole = (window as unknown as { __HESBA_BOOT_ROLE__?: string }).__HESBA_BOOT_ROLE__;
-      if (bootRole === 'admin') return 'admin';
-    } catch (_e) {}
-    return 'cashier';
+  // Selected Cashier / Employee
+  const [selectedCashier, setSelectedCashier] = useState<{ id: string; name: string; username?: string }>(() => {
+    if (isTemporaryBreakLock && lockedCashierName) {
+      return { id: 'locked', name: lockedCashierName };
+    }
+    const defaultEmp = employees.find((e) => e.role === 'cashier') || employees[0];
+    if (defaultEmp) {
+      return { id: defaultEmp.id, name: defaultEmp.name, username: defaultEmp.username };
+    }
+    return { id: 'default', name: loginMeta.defaultCashierDisplay, username: 'cashier' };
   });
-  const [displayName, setDisplayName] = useState<string>(() => {
-    if (dedicatedMode === 'admin') return 'الإدارة العامة';
-    if (dedicatedMode === 'pos') return loginMeta.defaultCashierDisplay;
-    try {
-      const bootRole = (window as unknown as { __HESBA_BOOT_ROLE__?: string }).__HESBA_BOOT_ROLE__;
-      if (bootRole === 'admin') return 'الإدارة العامة';
-    } catch (_e) {}
-    return loginMeta.defaultCashierDisplay;
-  });
-  // Password MUST ALWAYS start empty — never pre-filled!
-  const [password, setPassword] = useState<string>('');
+
+  // Admin credentials state
+  const [adminUsername, setAdminUsername] = useState<string>('admin');
+  const [adminPassword, setAdminPassword] = useState<string>('');
+  const [showAdminPassword, setShowAdminPassword] = useState<boolean>(false);
+
+  // Cashier PIN state (tactile touch pad)
+  const [pinDigits, setPinDigits] = useState<string>('');
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(
     String(lockedOpeningFloat ?? defaultOpeningFloat ?? 500)
   );
-  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [isFloatEditorOpen, setIsFloatEditorOpen] = useState<boolean>(false);
+  const [deviceCodeInput, setDeviceCodeInput] = useState<string>('');
+
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [savedToast, setSavedToast] = useState<string>('');
+  const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
+
+  // Modals
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
-  const passwordInputRef = React.useRef<HTMLInputElement | null>(null);
-  const secretTapCountRef = React.useRef<number>(0);
-  const secretTapTimerRef = React.useRef<number | null>(null);
+
+  // Secret 5-tap developer portal trigger
+  const secretTapCountRef = useRef<number>(0);
+  const secretTapTimerRef = useRef<number | null>(null);
 
   const handleSecretFooterTap = () => {
     secretTapCountRef.current += 1;
@@ -327,77 +364,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }, 1800);
   };
 
-  useEffect(() => {
-    if (dedicatedMode === 'admin') {
-      setSelectedRole('admin');
-      setUsername('admin');
-      setDisplayName('الإدارة العامة');
-      setPassword('');
-    } else if (dedicatedMode === 'pos') {
-      setSelectedRole('cashier');
-      setUsername('cashier');
-      setDisplayName(loginMeta.defaultCashierDisplay);
-      setPassword('');
-    }
-  }, [dedicatedMode, effectiveBusinessType]);
-
-  const handleSelectRoleCard = (role: 'cashier' | 'manager' | 'admin') => {
-    setSelectedRole(role);
-    setPassword('');
-    setErrorMsg('');
-    if (role === 'admin') {
-      setUsername('admin');
-      setDisplayName('مالك النشاط (الإدارة العليا)');
-    } else if (role === 'manager') {
-      setUsername('manager');
-      setDisplayName('مدير الفرع المناوب');
-    } else {
-      setUsername('cashier');
-      setDisplayName(loginMeta.defaultCashierDisplay);
-    }
-    setTimeout(() => passwordInputRef.current?.focus(), 50);
+  const triggerError = (msg: string) => {
+    setErrorMsg(msg);
+    setIsPinShaking(true);
+    setTimeout(() => setIsPinShaking(false), 500);
   };
 
-  const brandInfo =
-    SOFTWARE_BRANDS.find((b) => b.id === softwareBrandId) || SOFTWARE_BRANDS[0];
-  const provisionedActivityLabel = getActivityArabicTitle(effectiveBusinessType);
+  // Quick cash float adder
+  const handleAddFloatAmount = (amount: number) => {
+    const current = parseFloat(openingFloatInput) || 0;
+    setOpeningFloatInput(String(Math.max(0, current + amount)));
+  };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-
+  // Perform PIN Verification & Shift Unlock
+  const verifyAndSubmitPin = useCallback((inputPin: string) => {
     if (isPosDeviceRemotelyDeactivated) {
-      setErrorMsg('هذا الجهاز موقوف من الإدارة — أدخل كود التفعيل (5 أرقام) أولاً');
+      triggerError('هذا الجهاز موقوف من الإدارة — أدخل كود التفعيل أولاً');
       return;
     }
 
-    const typedUser = username.trim().toLowerCase();
-    const typedDisplay = displayName.trim().toLowerCase();
-    const effectiveUser = typedUser;
-    const effectiveDisplayName = displayName.trim();
-    const cleanPass = password.trim();
-
-    if (!effectiveUser || !cleanPass) {
-      setErrorMsg('يرجى إدخال اسم المستخدم وكلمة المرور لتسجيل الدخول');
-      return;
-    }
-
-    // 1. Developer Master Credentials (Opens the Standalone Developer & Activation App)
-    if (
-      verifyDeveloperMasterCredentials(typedUser, cleanPass) ||
-      verifyDeveloperMasterCredentials(typedDisplay, cleanPass) ||
-      verifyDeveloperMasterCredentials(effectiveUser, cleanPass)
-    ) {
-      setPassword('');
-      setErrorMsg('');
-      try {
-        sessionStorage.setItem('hisba_dev_app_unlocked_v1', '1');
-      } catch (_e) {}
-      if (onOpenDeveloperPortal) {
-        onOpenDeveloperPortal();
-      } else if (onOpenLicenseModal) {
-        onOpenLicenseModal();
-      }
+    const cleanPin = inputPin.trim();
+    if (!cleanPin) {
+      triggerError('يرجى إدخال رمز الدخول السريع (PIN)');
       return;
     }
 
@@ -407,30 +395,80 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         ? lockedOpeningFloat
         : parsedFloat;
 
-    const matchesAdminPass = verifyPinInput(cleanPass, adminPin, 'admin');
-    const matchesManagerPass = verifyPinInput(cleanPass, managerPin, 'manager');
-    const matchesCashierPass = verifyPinInput(cleanPass, cashierPin, 'cashier');
+    const matchesAdminPass = verifyPinInput(cleanPin, adminPin, 'admin');
+    const matchesManagerPass = verifyPinInput(cleanPin, managerPin, 'manager');
+    const matchesCashierPass = verifyPinInput(cleanPin, cashierPin, 'cashier');
 
-    // 2. Owner / Admin Account (Full Access to Net Profits, Costs, Settings)
-    const isAdminUser =
-      selectedRole === 'admin' ||
-      effectiveUser === 'admin' ||
-      effectiveUser === 'owner' ||
-      effectiveUser === 'المالك';
+    // 2. Check matched employee in database
+    const matchedEmployee = employees.find((emp) => {
+      const empUsername = (emp.username || '').trim().toLowerCase();
+      const empNameLower = emp.name.trim().toLowerCase();
+      const targetNameLower = selectedCashier.name.trim().toLowerCase();
+      return (
+        (selectedCashier.username && empUsername === selectedCashier.username.toLowerCase()) ||
+        empNameLower === targetNameLower
+      );
+    });
 
-    if (matchesAdminPass && dedicatedMode !== 'pos') {
-      if (dedicatedMode) {
-        onChangeDedicatedMode?.(null);
+    if (matchedEmployee) {
+      const hasCustomEmpPass = Boolean(matchedEmployee.password && matchedEmployee.password.trim());
+      const isEmpPassValid = hasCustomEmpPass
+        ? verifyPinInput(cleanPin, matchedEmployee.password, 'cashier')
+        : matchesCashierPass;
+
+      if (isEmpPassValid || matchesAdminPass) {
+        const resolvedRole: UserRole =
+          matchedEmployee.role === 'branch_manager'
+            ? 'manager'
+            : matchedEmployee.role === 'accountant'
+            ? 'accountant'
+            : 'cashier';
+        const isManagementUser = resolvedRole === 'manager' || resolvedRole === 'accountant';
+        if (dedicatedMode === 'pos' && isManagementUser) {
+          triggerError('هذا التطبيق مقفول على الكاشير فقط');
+          setPinDigits('');
+          return;
+        }
+
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: resolvedRole,
+            cashierName: matchedEmployee.name,
+            openingFloat: resolvedFloat,
+            targetTab: resolvedRole === 'accountant' ? 'reports' : 'pos',
+          });
+        } else if (onLoginAsCashier) {
+          onLoginAsCashier(matchedEmployee.name, resolvedFloat, activeBranch);
+        }
+        return;
       }
-      const finalAdminName =
-        effectiveDisplayName === loginMeta.defaultCashierDisplay ||
-        effectiveDisplayName === 'مدير الفرع المناوب'
-          ? 'مالك النشاط (الأونر)'
-          : effectiveDisplayName || 'مالك النشاط (الأونر)';
+    }
+
+    // 3. Direct Admin PIN entered on PIN Pad
+    if (matchesAdminPass) {
+      if (dedicatedMode === 'pos') {
+        const finalCashierName =
+          isTemporaryBreakLock && lockedCashierName
+            ? lockedCashierName
+            : selectedCashier.name || 'مدير النظام (كاشير)';
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: 'admin',
+            cashierName: finalCashierName,
+            openingFloat: resolvedFloat,
+            targetTab: 'pos',
+          });
+        } else if (onLoginAsCashier) {
+          onLoginAsCashier(finalCashierName, resolvedFloat, activeBranch);
+        }
+        return;
+      }
+
+      // If entered on non-POS terminal, log directly into Admin Dashboard
       if (onLoginSuccess) {
         onLoginSuccess({
           role: 'admin',
-          cashierName: finalAdminName,
+          cashierName: 'مالك المنظومة (الإدارة العليا)',
           openingFloat: 0,
           targetTab: 'dashboard',
         });
@@ -440,38 +478,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    // 2.5 If user typed Manager Override PIN on the Login Screen, explain that it is for in-POS approvals
-    if (matchesManagerPass && !matchesAdminPass && !matchesCashierPass) {
-      setErrorMsg(
-        'كلمة مرور المدير مخصصة لاعتماد العمليات داخل شاشة الكاشير — يرجى إدخال كلمة مرور الدخول الخاصة بك'
-      );
-      return;
-    }
-
-    if (isAdminUser && !matchesCashierPass) {
-      setErrorMsg('كلمة مرور مالك النشاط غير صحيحة، يرجى المحاولة مرة أخرى');
-      return;
-    }
-
-    // 3. Cashier / Reception Account
-    const isCashierUser =
-      selectedRole === 'cashier' ||
-      effectiveUser === 'cashier' ||
-      effectiveUser === 'pos' ||
-      effectiveUser === 'karim' ||
-      effectiveUser === 'كاشير';
-
-    if (
-      (isCashierUser || dedicatedMode !== 'admin') &&
-      (matchesCashierPass || (dedicatedMode === 'pos' && matchesAdminPass))
-    ) {
+    // 4. Fallback standard Cashier PIN match
+    if (matchesCashierPass) {
       const finalCashierName =
         isTemporaryBreakLock && lockedCashierName
           ? lockedCashierName
-          : effectiveDisplayName === 'الإدارة العامة' ||
-            effectiveDisplayName === 'مالك النشاط (الإدارة العليا)'
-          ? loginMeta.defaultCashierDisplay
-          : effectiveDisplayName || loginMeta.defaultCashierDisplay;
+          : selectedCashier.name || loginMeta.defaultCashierDisplay;
+
       if (onLoginSuccess) {
         onLoginSuccess({
           role: 'cashier',
@@ -485,280 +498,391 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    // 4. Kitchen / KDS Account (Only for Restaurant & Cafe)
-    const isKitchenUser =
-      effectiveUser === 'kitchen' ||
-      effectiveUser === 'kds' ||
-      effectiveUser === 'bar' ||
-      effectiveUser === 'مطبخ';
+    // 4. Manager override notice
+    if (matchesManagerPass && !matchesAdminPass && !matchesCashierPass) {
+      triggerError('رمز المدير مخصص للاعتماد داخل شاشة الكاشير وليس لفتح الوردية');
+      setPinDigits('');
+      return;
+    }
+
+    triggerError('رمز PIN غير صحيح، يرجى المحاولة مرة أخرى');
+    setPinDigits('');
+  }, [
+    isPosDeviceRemotelyDeactivated,
+    openingFloatInput,
+    isTemporaryBreakLock,
+    lockedOpeningFloat,
+    adminPin,
+    managerPin,
+    cashierPin,
+    employees,
+    selectedCashier,
+    dedicatedMode,
+    onLoginSuccess,
+    onLoginAsCashier,
+    activeBranch,
+    lockedCashierName,
+    loginMeta.defaultCashierDisplay,
+    onOpenDeveloperPortal,
+    onOpenLicenseModal,
+  ]);
+
+  // Tactile PIN Pad Handler
+  const handlePinDigitPress = useCallback((digit: string) => {
+    playKeypadTick();
+    setErrorMsg('');
+    setPinDigits((prev) => {
+      if (prev.length >= 6) return prev;
+      const nextPin = prev + digit;
+      if (nextPin.length === 4) {
+        setTimeout(() => verifyAndSubmitPin(nextPin), 120);
+      }
+      return nextPin;
+    });
+  }, [verifyAndSubmitPin]);
+
+  const handlePinClear = () => {
+    playKeypadTick();
+    setPinDigits('');
+    setErrorMsg('');
+  };
+
+  const handlePinBackspace = () => {
+    playKeypadTick();
+    setPinDigits((prev) => prev.slice(0, -1));
+    setErrorMsg('');
+  };
+
+  // Keyboard Numpad & Shortcuts Listener for Desktop / Laptop POS stations
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (authMode !== 'cashier_pin') return;
+      // If typing in an input field (like opening float), let native typing work
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        handlePinDigitPress(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handlePinBackspace();
+      } else if (e.key === 'Escape' || e.key === 'Delete') {
+        e.preventDefault();
+        handlePinClear();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (pinDigits.length > 0) {
+          verifyAndSubmitPin(pinDigits);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [authMode, handlePinDigitPress, pinDigits, verifyAndSubmitPin]);
+
+  // Perform Admin Form Submit
+  const handleAdminSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    const typedUser = adminUsername.trim().toLowerCase();
+    const cleanPass = adminPassword.trim();
+
+    if (!cleanPass) {
+      triggerError('يرجى إدخال كلمة مرور الإدارة');
+      return;
+    }
+
+    // Developer Master Credentials - Only when user explicitly types developer usernames
+    const isExplicitDevUser = ['developer', 'nabil', 'eng', 'engineer', 'dev', 'hesba_dev'].includes(typedUser);
     if (
-      isKitchenUser &&
-      (verifyPinInput(cleanPass, adminPin, 'kitchen') ||
-        matchesCashierPass ||
-        matchesAdminPass)
+      isExplicitDevUser &&
+      (verifyDeveloperMasterCredentials(typedUser, cleanPass) ||
+       verifyDeveloperMasterCredentials('developer', cleanPass))
     ) {
-      const canOpenKds =
-        effectiveBusinessType === 'restaurant_cafe' ||
-        effectiveBusinessType === 'cafe_only';
-      if (onLoginSuccess) {
-        onLoginSuccess({
-          role: 'cashier',
-          cashierName: canOpenKds
-            ? 'شاشة المطبخ (KDS)'
-            : loginMeta.defaultCashierDisplay,
-          openingFloat: resolvedFloat,
-          targetTab: canOpenKds ? 'kds' : 'pos',
-        });
+      setAdminPassword('');
+      try {
+        sessionStorage.setItem('hisba_dev_app_unlocked_v1', '1');
+      } catch (_e) {}
+      if (onOpenDeveloperPortal) {
+        onOpenDeveloperPortal();
+      } else if (onOpenLicenseModal) {
+        onOpenLicenseModal();
       }
       return;
     }
 
-    // 5. Match against Employees Database
-    const matchedEmployee = employees.find((emp) => {
-      const empUsername = (emp.username || '').trim().toLowerCase();
-      const empNameLower = emp.name.trim().toLowerCase();
-      return (
-        (empUsername && empUsername === effectiveUser) ||
-        empNameLower === effectiveUser ||
-        empNameLower === effectiveDisplayName.toLowerCase()
-      );
-    });
+    const matchesAdminPass = verifyPinInput(cleanPass, adminPin, 'admin');
 
-    if (matchedEmployee) {
-      const hasCustomEmpPass = Boolean(
-        matchedEmployee.password && matchedEmployee.password.trim()
-      );
-      const isEmpPassValid = hasCustomEmpPass
-        ? verifyPinInput(cleanPass, matchedEmployee.password, 'cashier')
-        : matchesCashierPass;
-      if (isEmpPassValid || matchesAdminPass) {
-        const resolvedRole: UserRole =
-          matchedEmployee.role === 'branch_manager'
-            ? 'manager'
-            : matchedEmployee.role === 'accountant'
-            ? 'accountant'
-            : 'cashier';
-        const isManagementUser = resolvedRole === 'manager' || resolvedRole === 'accountant';
-        const isEmpKds =
-          matchedEmployee.role === 'head_roaster' &&
-          (effectiveBusinessType === 'restaurant_cafe' ||
-            effectiveBusinessType === 'cafe_only');
-
-        if (dedicatedMode === 'pos' && isManagementUser) {
-          setErrorMsg('هذا التطبيق مخصص للكاشير فقط وليس للإدارة');
-          return;
-        }
-
-        if (onLoginSuccess) {
-          onLoginSuccess({
-            role: resolvedRole,
-            cashierName: matchedEmployee.name,
-            openingFloat: resolvedFloat,
-            targetTab: resolvedRole === 'accountant' ? 'reports' : resolvedRole === 'manager' ? 'pos' : isEmpKds ? 'kds' : 'pos',
-          });
-        }
-        return;
+    if (matchesAdminPass && dedicatedMode !== 'pos') {
+      if (dedicatedMode) {
+        onChangeDedicatedMode?.(null);
       }
+      if (onLoginSuccess) {
+        onLoginSuccess({
+          role: 'admin',
+          cashierName: 'مالك المنظومة (الإدارة العليا)',
+          openingFloat: 0,
+          targetTab: 'dashboard',
+        });
+      } else if (onLoginAsOwner) {
+        onLoginAsOwner();
+      }
+      return;
     }
 
-    setErrorMsg('اسم المستخدم أو كلمة المرور غير صحيحة، يرجى المحاولة مرة أخرى');
+    triggerError('بيانات الدخول غير صحيحة، يرجى مراجعة كلمة المرور');
   };
 
-  if (showSplash) {
-    return (
-      <div
-        onClick={() => setShowSplash(false)}
-        style={{
-          background: `linear-gradient(135deg, ${activityTheme.primaryHex} 0%, ${activityTheme.secondaryHex} 100%)`,
-        }}
-        className={`fixed inset-0 z-50 activity-${effectiveBusinessType} text-white flex flex-col items-center justify-between p-8 select-none cursor-pointer overflow-hidden`}
-        dir="rtl"
-      >
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-xs font-black text-slate-900 shadow-xs">
-          <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-          <span>{provisionedActivityLabel}</span>
-        </div>
+  // Direct Kitchen KDS Entry (for food/beverage sectors)
+  const canDirectOpenKds =
+    effectiveBusinessType === 'restaurant_cafe' ||
+    effectiveBusinessType === 'cafe_only' ||
+    effectiveBusinessType === 'patisserie_sweets' ||
+    effectiveBusinessType === 'coffee_mill_only';
 
-        <div className="relative flex flex-col items-center text-center my-auto">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute h-36 w-36 rounded-full border border-white/20 animate-ping" />
-            <AppLogo size="xl" theme="white" className="shadow-2xl" />
-          </div>
-          <h1 className="mt-7 text-2xl sm:text-3xl font-black tracking-tight">
-            {cafeName || brandInfo.nameAr}
-          </h1>
-          <p className="mt-1.5 text-xs sm:text-sm font-bold opacity-85">
-            منظومة حِسبة الذكية لنقاط البيع والإدارة المتكاملة
-          </p>
-        </div>
+  const handleOpenKdsDirect = () => {
+    if (onLoginSuccess) {
+      onLoginSuccess({
+        role: 'cashier',
+        cashierName: 'شاشة المطبخ والشيف (KDS)',
+        openingFloat: 0,
+        targetTab: 'kds',
+      });
+    }
+  };
 
-        <div className="w-full max-w-xs space-y-2.5 text-center">
-          <div className="h-1.5 w-full rounded-full bg-white/25 overflow-hidden">
-            <div className="h-full w-4/5 rounded-full bg-white animate-pulse" />
-          </div>
-          <div className="text-[11px] font-bold opacity-85">
-            تطوير: م. محمد نبيل
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Hijri & Gregorian formatted date
+  const gregorianDateStr = currentTime.toLocaleDateString('ar-EG', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const timeFormattedStr = currentTime.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
 
-  const isCashierMode =
-    dedicatedMode === 'pos'
-      ? true
-      : dedicatedMode === 'admin'
-      ? false
-      : selectedRole === 'cashier';
+  const brandInfo =
+    SOFTWARE_BRANDS.find((b) => b.id === softwareBrandId) || SOFTWARE_BRANDS[0];
 
   return (
     <div
-      style={{ backgroundColor: activityTheme.canvasHex }}
-      className={`min-h-screen w-full text-[#1E293B] activity-${effectiveBusinessType} flex flex-col justify-between select-none pb-8`}
+      className="min-h-screen w-full bg-[#060913] text-slate-100 flex flex-col justify-between select-none relative overflow-x-hidden font-sans"
       dir="rtl"
     >
-      {/* TOP EXECUTIVE HEADER */}
-      <div
-        style={{
-          backgroundColor: activityTheme.primaryHex,
-          backgroundImage: `linear-gradient(135deg, ${activityTheme.primaryHex} 0%, ${activityTheme.secondaryHex} 100%)`,
-        }}
-        className="w-full rounded-b-[40px] pt-5 pb-16 px-4 sm:px-8 shadow-lg text-white"
-      >
-        <div className="mx-auto max-w-md space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            {/* Branch Display (Only shows dropdown if owner configured > 1 branch) */}
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/95 text-slate-900 px-3.5 py-1.5 text-xs font-black shadow-xs">
-              <MapPin
-                className="h-3.5 w-3.5 shrink-0"
-                style={{ color: activityTheme.primaryHex }}
-              />
-              {branches.length > 1 ? (
-                <select
-                  value={activeBranch.id}
-                  onChange={(e) => {
-                    const found = branches.find((b) => b.id === e.target.value);
-                    if (found) onSelectBranch(found);
-                  }}
-                  className="bg-transparent border-none text-xs font-black text-slate-900 focus:outline-none cursor-pointer p-0"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id} className="text-slate-900">
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span>{activeBranch.name}</span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {onOpenLandingPage && (
-                <button
-                  type="button"
-                  onClick={onOpenLandingPage}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 px-3.5 py-1.5 text-[11px] font-black transition shadow-xs cursor-pointer"
-                  title="تصفح الموقع الرسمي للمنظومة"
-                >
-                  <Globe
-                    className="h-3.5 w-3.5 shrink-0"
-                    style={{ color: activityTheme.primaryHex }}
-                  />
-                  <span>الموقع الرسمي</span>
-                </button>
-              )}
-
-              {onOpenLicenseModal && (
-                <button
-                  type="button"
-                  onClick={onOpenLicenseModal}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black transition shadow-2xs cursor-pointer ${
-                    (licenseState?.isActivated ?? isDeviceActivated)
-                      ? 'bg-emerald-50 hover:bg-white text-emerald-900 border border-emerald-300'
-                      : 'bg-white/90 hover:bg-white text-slate-900'
-                  }`}
-                >
-                  <Key className="h-3 w-3 text-amber-600" />
-                  <span>
-                    {!(licenseState?.isActivated ?? isDeviceActivated)
-                      ? 'الترخيص (معاينة)'
-                      : licenseState?.expiresAt === null || licenseState?.licenseDaysLeft === null
-                      ? 'مرخص مدى الحياة ✓'
-                      : licenseState?.licenseDaysLeft === 1
-                      ? 'مرخص: يوم واحد'
-                      : licenseState?.licenseDaysLeft && licenseState.licenseDaysLeft >= 3 && licenseState.licenseDaysLeft <= 10
-                      ? `مرخص: ${licenseState.licenseDaysLeft} أيام`
-                      : licenseState?.licenseDaysLeft
-                      ? `مرخص: ${licenseState.licenseDaysLeft} يوم`
-                      : 'مرخص ✓'}
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <div>
-              {/* Luxury Dark 12-Sector Badge (#0f172a + colored border + pulsing status dot + 10% icon box) */}
-              <div
-                className={`inline-flex items-center gap-2 rounded-xl bg-[#0f172a] border ${luxurySector.border} px-3 py-1.5 mb-2 shadow-md`}
-              >
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-lg ${luxurySector.bgSoft} text-sm shrink-0`}
-                >
-                  {luxurySector.icon}
-                </span>
-                <span className="text-xs font-black text-white">
-                  {luxurySector.nameAr}
-                </span>
-                <span className="text-[10px] font-mono font-black text-slate-400">
-                  ({luxurySector.code})
-                </span>
-                <span
-                  className="h-2 w-2 rounded-full animate-pulse shrink-0"
-                  style={{
-                    backgroundColor: luxurySector.dot,
-                    boxShadow: `0 0 8px ${luxurySector.dot}`,
-                  }}
-                />
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                {cafeName || brandInfo.nameAr}
-              </h1>
-            </div>
-            <AppLogo size="md" theme="white" />
-          </div>
-        </div>
+      {/* BACKGROUND LUXURY AMBIENCE */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div
+          className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[750px] h-[750px] rounded-full blur-[160px] opacity-20 pointer-events-none"
+          style={{ backgroundColor: activityTheme.primaryHex }}
+        />
+        <div
+          className="absolute bottom-0 right-1/4 w-[500px] h-[500px] rounded-full blur-[150px] opacity-15 pointer-events-none"
+          style={{ backgroundColor: luxurySector.dot }}
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:28px_28px] opacity-70 pointer-events-none" />
       </div>
 
-      {/* MAIN LOGIN CARD */}
-      <div className="mx-auto w-full max-w-md px-4 -mt-10 z-10 my-auto">
-        <div className="rounded-[28px] bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xl space-y-4">
-          {/* Status Alerts */}
-          {lastClosedShiftMessage && !isTemporaryBreakLock && (
-            <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span className="truncate">{lastClosedShiftMessage}</span>
+      {/* TOP HEADER: MINIMALIST STATION TELEMETRY & BRANCH SELECTOR */}
+      <header className="relative z-20 w-full px-4 sm:px-8 py-3 border-b border-white/10 bg-[#090D18]/80 backdrop-blur-md flex items-center justify-between gap-3">
+        {/* Left Telemetry: Time & Date */}
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-mono font-bold text-slate-300">
+            <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <span dir="ltr" className="tracking-wider text-white font-black">{timeFormattedStr}</span>
+            <span className="text-slate-600 hidden sm:inline">|</span>
+            <span className="text-[11px] font-sans text-slate-300 hidden sm:inline">{gregorianDateStr}</span>
+          </div>
+
+          <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-mono font-bold">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span>محطة أوفلاين نشطة (100%)</span>
+          </div>
+        </div>
+
+        {/* Center / Right: Branch Selection & Official Links */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Branch Pill Dropdown */}
+          <div className="inline-flex items-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 text-xs font-black text-white transition">
+            <MapPin className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            {branches.length > 1 ? (
+              <select
+                value={activeBranch.id}
+                onChange={(e) => {
+                  const found = branches.find((b) => b.id === e.target.value);
+                  if (found) onSelectBranch(found);
+                }}
+                className="bg-transparent border-none text-xs font-black text-white focus:outline-none cursor-pointer p-0"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id} className="text-slate-900 bg-white">
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span>{activeBranch.name}</span>
+            )}
+          </div>
+
+          {/* Official Website Link */}
+          {onOpenLandingPage && (
+            <button
+              type="button"
+              onClick={onOpenLandingPage}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+              title="تصفح الموقع الرسمي للمنظومة"
+            >
+              <Globe className="h-3.5 w-3.5 text-cyan-400" />
+              <span>الموقع الرسمي</span>
+            </button>
+          )}
+
+          {/* License Status Badge */}
+          {onOpenLicenseModal && (
+            <button
+              type="button"
+              onClick={onOpenLicenseModal}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition cursor-pointer ${
+                licenseState?.isActivated ?? isDeviceActivated
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30'
+              }`}
+            >
+              <Key className="h-3 w-3 text-amber-400" />
+              <span>
+                {!(licenseState?.isActivated ?? isDeviceActivated)
+                  ? 'الترخيص التجريبي'
+                  : licenseState?.expiresAt === null || licenseState?.licenseDaysLeft === null
+                  ? 'ترخيص دائم ✓'
+                  : `مرخص (${licenseState?.licenseDaysLeft} يوم)`}
+              </span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* =========================================================================
+          HERO CENTERED ENTERPRISE KIOSK CARD (Toast POS & Square Ergonomics)
+         ========================================================================= */}
+      <main className="relative z-10 flex-1 w-full max-w-xl mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center items-center">
+        <div className="w-full rounded-3xl bg-[#0D1424]/95 border border-white/10 p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,0,0,0.7)] backdrop-blur-2xl relative overflow-hidden">
+          
+          {/* Subtle Sector Accent Hairline */}
+          <div
+            className="absolute top-0 right-0 left-0 h-1.5"
+            style={{
+              backgroundImage: `linear-gradient(90deg, ${activityTheme.primaryHex}, ${luxurySector.dot})`,
+            }}
+          />
+
+          {/* KIOSK BRAND HEADER */}
+          <div className="flex flex-col items-center text-center pb-5 border-b border-white/10">
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <AppLogo size="md" theme="white" />
+              <div className="h-6 w-px bg-white/15" />
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-xl bg-[#090D16] border ${luxurySector.border} px-2.5 py-1 text-[11px] font-black text-white shadow-xs`}
+              >
+                <span>{luxurySector.icon}</span>
+                <span>{luxurySector.nameAr}</span>
+                <span
+                  className="h-1.5 w-1.5 rounded-full animate-pulse"
+                  style={{ backgroundColor: luxurySector.dot }}
+                />
+              </span>
+            </div>
+
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              {cafeName || brandInfo.nameAr}
+            </h1>
+            <p className="text-[11px] font-bold text-slate-400 mt-0.5">
+              منظومة الكاشير السحابية الفائقة · {activeBranch.name}
+            </p>
+
+            {/* ROLE MODE SWITCHER (Cashier Shift vs Administration) */}
+            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#070A14] border border-white/10 w-full max-w-sm mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('cashier_pin');
+                  setErrorMsg('');
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  authMode === 'cashier_pin'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-emerald-300" />
+                <span>دخول الكاشير (الوردية)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('admin_master');
+                  setErrorMsg('');
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  authMode === 'admin_master'
+                    ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                <span>لوحة الإدارة والمالك</span>
+              </button>
+            </div>
+          </div>
+
+          {/* STATUS / NOTIFICATION BANNERS */}
+          {errorMsg && (
+            <div className="my-3 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-black flex items-center gap-2 animate-pulse">
+              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {savedToast && (
+            <div className="my-3 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span>{savedToast}</span>
             </div>
           )}
 
           {isTemporaryBreakLock && (
-            <div className="px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-2">
-              <PauseCircle className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>الوردية مقفولة مؤقتاً ({lockedCashierName})</span>
+            <div className="my-3 p-3 rounded-2xl bg-amber-950/60 border border-amber-500/30 text-amber-200 text-xs font-bold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PauseCircle className="h-4 w-4 text-amber-400 shrink-0" />
+                <span>الوردية مقفولة مؤقتاً للاستراحة ({lockedCashierName})</span>
+              </div>
+              <span className="text-[10px] bg-amber-500/20 px-2 py-0.5 rounded text-amber-300 font-mono">
+                Locked Shift
+              </span>
             </div>
           )}
 
-          {/* REMOTE DEVICE DEACTIVATION GATE (5-Digit Code) */}
+          {lastClosedShiftMessage && !isTemporaryBreakLock && (
+            <div className="my-3 p-3 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-200 text-xs font-bold flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span className="leading-snug">{lastClosedShiftMessage}</span>
+            </div>
+          )}
+
           {isPosDeviceRemotelyDeactivated && (
-            <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-3 text-center">
-              <div className="text-xs font-black text-rose-800">
-                🔴 هذا الجهاز موقوف مؤقتاً من قِبل الإدارة
+            <div className="my-3 p-4 rounded-2xl bg-rose-950/70 border border-rose-500/40 text-rose-200 space-y-3">
+              <div className="text-xs font-black flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
+                <span>هذا الجهاز موقوف مؤقتاً من قِبل الإدارة</span>
               </div>
-              <p className="text-[11px] font-bold text-rose-700">
-                أدخل كود تفعيل الجهاز المكون من 5 أرقام لإعادة التفعيل:
-              </p>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -767,7 +891,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   value={deviceCodeInput}
                   onChange={(e) => setDeviceCodeInput(e.target.value)}
                   placeholder="84920"
-                  className="flex-1 rounded-xl bg-white border border-rose-300 px-3 py-2 text-center font-mono font-black text-sm tracking-widest text-slate-900 focus:outline-none"
+                  className="flex-1 rounded-xl bg-black/40 border border-rose-500/40 px-3 py-2 text-center font-mono font-black text-sm tracking-widest text-white focus:outline-none"
                 />
                 <button
                   type="button"
@@ -780,304 +904,371 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       setErrorMsg('');
                       setSavedToast('تم تفعيل جهاز الكاشير بنجاح ✓');
                     } else {
-                      setErrorMsg('كود تفعيل الجهاز غير صحيح');
+                      triggerError('كود تفعيل الجهاز غير صحيح');
                     }
                   }}
-                  className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-xs font-black transition cursor-pointer"
+                  className="rounded-xl bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 text-xs font-black transition cursor-pointer"
                 >
-                  تفعيل الجهاز
+                  تفعيل
                 </button>
               </div>
             </div>
           )}
 
-          {/* 1. ROLE SELECTOR CARDS (Strictly 2 Dedicated Screens: Cashier POS vs Owner Administration) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-black text-slate-800">
-                اختر الشاشة لتسجيل الدخول
-              </div>
-            </div>
-
-            <div
-              className={`grid gap-2.5 ${
-                !dedicatedMode ? 'grid-cols-2' : 'grid-cols-1'
-              }`}
-            >
-              {/* 1. Cashier / Reception Screen Card */}
-              {dedicatedMode !== 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectRoleCard('cashier')}
-                  style={
-                    selectedRole === 'cashier'
-                      ? {
-                          backgroundColor: activityTheme.primaryHex,
-                          borderColor: activityTheme.primaryHex,
-                          color: '#FFFFFF',
-                        }
-                      : undefined
-                  }
-                  className={`flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer ${
-                    selectedRole === 'cashier'
-                      ? 'shadow-md'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-                  }`}
-                >
-                  <div
-                    className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      selectedRole === 'cashier'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    <ShoppingCart className="h-4 w-4" />
+          {/* =====================================================================
+              MODE A: CASHIER TOUCH PIN KIOSK (Toast POS & Square Style)
+             ===================================================================== */}
+          {authMode === 'cashier_pin' && (
+            <div className="pt-3 space-y-4">
+              
+              {/* 1. CASHIER AVATAR CHIPS CAROUSEL */}
+              {!isTemporaryBreakLock && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
+                    <span>اختر الكاشير / موظف النقطة:</span>
+                    <span className="text-[10px] text-slate-500">{employees.length} موظف مسجل</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-black leading-tight">
-                      {loginMeta.cashierTitle}
-                    </div>
-                    <div
-                      className={`text-[10px] font-bold mt-0.5 leading-tight ${
-                        selectedRole === 'cashier' ? 'text-white/90' : 'text-slate-500'
-                      }`}
-                    >
-                      {loginMeta.cashierSubtitle}
-                    </div>
+
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                    {employees.length > 0 ? (
+                      employees.map((emp) => {
+                        const isSelected = selectedCashier.name === emp.name;
+                        return (
+                          <button
+                            key={emp.id}
+                            type="button"
+                            onClick={() => {
+                              playKeypadTick();
+                              setSelectedCashier({ id: emp.id, name: emp.name, username: emp.username });
+                              setPinDigits('');
+                              setErrorMsg('');
+                            }}
+                            className={`px-3 py-2 rounded-2xl text-xs font-black shrink-0 transition flex items-center gap-2 border cursor-pointer ${
+                              isSelected
+                                ? 'bg-gradient-to-r from-emerald-600/30 to-teal-600/30 border-emerald-400 text-white shadow-md ring-1 ring-emerald-400'
+                                : 'bg-[#090D18] hover:bg-white/5 border-white/10 text-slate-300'
+                            }`}
+                          >
+                            <div
+                              className={`h-7 w-7 rounded-xl flex items-center justify-center text-xs font-black ${
+                                isSelected
+                                  ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm'
+                                  : 'bg-white/10 text-slate-300'
+                              }`}
+                            >
+                              {emp.name.charAt(0)}
+                            </div>
+                            <div className="text-right">
+                              <div className="leading-tight">{emp.name}</div>
+                              <div className="text-[9px] text-slate-400 font-normal">
+                                {emp.role === 'branch_manager' ? 'مدير فرع' : 'كاشير'}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-black text-slate-200">
+                        {loginMeta.defaultCashierDisplay}
+                      </div>
+                    )}
                   </div>
-                </button>
-              )}
-
-              {/* 2. Dedicated Owner / Administration Screen Card */}
-              {dedicatedMode !== 'pos' && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectRoleCard('admin')}
-                  style={
-                    selectedRole === 'admin'
-                      ? {
-                          backgroundColor: activityTheme.primaryHex,
-                          borderColor: activityTheme.primaryHex,
-                          color: '#FFFFFF',
-                        }
-                      : undefined
-                  }
-                  className={`flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer ${
-                    selectedRole === 'admin'
-                      ? 'shadow-md'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-                  }`}
-                >
-                  <div
-                    className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      selectedRole === 'admin'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-black leading-tight">
-                      شاشة المالك (الإدارة)
-                    </div>
-                    <div
-                      className={`text-[10px] font-bold mt-0.5 leading-tight ${
-                        selectedRole === 'admin' ? 'text-white/90' : 'text-slate-500'
-                      }`}
-                    >
-                      {loginMeta.adminSubtitle}
-                    </div>
-                  </div>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* 2. LOGIN FORM (Strictly requires Username + Secret Password) */}
-          <form onSubmit={handleLoginSubmit} className="space-y-3.5 pt-1">
-            {/* Username Input */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-black text-slate-800">
-                  اسم المستخدم
-                </label>
-                <span
-                  style={{ color: activityTheme.primaryHex }}
-                  className="text-[11px] font-black"
-                >
-                  {isCashierMode ? displayName : 'الإدارة العامة'}
-                </span>
-              </div>
-              <div className="relative">
-                <User className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  dir="ltr"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setErrorMsg('');
-                  }}
-                  placeholder="اسم المستخدم"
-                  className="w-full rounded-2xl bg-[#F4F5F8] border border-slate-200 pr-10 pl-4 py-2.5 text-xs sm:text-sm font-mono font-black text-slate-900 focus:outline-none focus:bg-white transition"
-                />
-              </div>
-            </div>
-
-            {/* Password Input (Strictly Empty by Default, Zero Hints!) */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-black text-slate-800">
-                  كلمة المرور
-                </label>
-              </div>
-              <div className="relative">
-                <Lock className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  ref={passwordInputRef}
-                  type={showPassword ? 'text' : 'password'}
-                  dir="ltr"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setErrorMsg('');
-                  }}
-                  placeholder="أدخل كلمة المرور السرية..."
-                  className="w-full rounded-2xl bg-[#F4F5F8] border border-slate-200 pr-10 pl-10 py-3 text-sm font-mono font-black text-slate-900 focus:outline-none focus:bg-white transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Opening Cash Float (Shown only for Cashier/Reception when starting shift) */}
-            {isCashierMode && !isTemporaryBreakLock && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 border border-slate-200/90 px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-black text-slate-700">
-                  <Wallet
-                    className="h-4 w-4 shrink-0"
-                    style={{ color: activityTheme.primaryHex }}
-                  />
-                  <span>{loginMeta.floatLabel}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+              )}
+
+              {/* 2. OPENING FLOAT COMPACT STRIP (Clean & Non-Intrusive) */}
+              {!isTemporaryBreakLock && (
+                <div className="p-2.5 rounded-2xl bg-[#070A14] border border-white/10 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center font-bold">
+                      <Wallet className="h-3.5 w-3.5" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-300 block text-[11px]">
+                        عهدة بداية الدرج:
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={openingFloatInput}
+                      onChange={(e) => setOpeningFloatInput(e.target.value)}
+                      className="w-20 rounded-xl bg-[#090D18] border border-white/15 px-2 py-1 text-center font-mono font-black text-sm text-amber-300 focus:outline-none focus:border-amber-400"
+                    />
+                    <span className="text-[10px] text-slate-400 font-bold">ج.م</span>
+
+                    {/* Quick +100/+200 chips */}
+                    <div className="hidden sm:flex items-center gap-1 mr-1">
+                      {[100, 200, 500].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => handleAddFloatAmount(amt)}
+                          className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer"
+                        >
+                          +{amt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. TACTILE GLOWING PIN DOTS INDICATOR */}
+              <div className="text-center py-2">
+                <div className="text-[11px] font-bold text-slate-400 mb-2">
+                  أدخل رمز المرور السري (4 أرقام)
+                </div>
+                <div
+                  className={`inline-flex items-center justify-center gap-3.5 px-6 py-3 rounded-2xl bg-[#070A14] border border-white/10 shadow-inner ${
+                    isPinShaking ? 'animate-shake border-rose-500 bg-rose-950/20' : ''
+                  }`}
+                >
+                  {[0, 1, 2, 3].map((index) => {
+                    const isFilled = pinDigits.length > index;
+                    return (
+                      <div
+                        key={index}
+                        className={`h-4.5 w-4.5 rounded-full transition-all duration-200 ${
+                          isFilled
+                            ? 'bg-emerald-400 scale-125 shadow-[0_0_14px_#34d399]'
+                            : 'bg-slate-800 border border-slate-700'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4. HARDWARE-GRADE TACTILE TOUCH KEYPAD (3x4 Grid) */}
+              <div className="max-w-[320px] mx-auto grid grid-cols-3 gap-2.5 sm:gap-3">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    onClick={() => handlePinDigitPress(digit)}
+                    className="h-13 sm:h-14 rounded-2xl bg-gradient-to-b from-[#18233C] to-[#10192C] hover:from-[#223254] hover:to-[#16223B] active:scale-95 border border-white/10 text-xl font-mono font-black text-white shadow-md flex items-center justify-center transition cursor-pointer select-none"
+                  >
+                    {digit}
+                  </button>
+                ))}
+
+                {/* Clear (C) */}
+                <button
+                  type="button"
+                  onClick={handlePinClear}
+                  className="h-13 sm:h-14 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 border border-rose-500/30 text-rose-300 font-black text-xs transition flex items-center justify-center cursor-pointer select-none"
+                >
+                  مسح C
+                </button>
+
+                {/* Zero */}
+                <button
+                  type="button"
+                  onClick={() => handlePinDigitPress('0')}
+                  className="h-13 sm:h-14 rounded-2xl bg-gradient-to-b from-[#18233C] to-[#10192C] hover:from-[#223254] hover:to-[#16223B] active:scale-95 border border-white/10 text-xl font-mono font-black text-white shadow-md flex items-center justify-center transition cursor-pointer select-none"
+                >
+                  0
+                </button>
+
+                {/* Backspace */}
+                <button
+                  type="button"
+                  onClick={handlePinBackspace}
+                  className="h-13 sm:h-14 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-slate-300 hover:text-white transition flex items-center justify-center cursor-pointer select-none"
+                  title="حذف رقم"
+                >
+                  <Delete className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* 5. PRIMARY UNLOCK ACTION BUTTON */}
+              <div className="max-w-[320px] mx-auto pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => verifyAndSubmitPin(pinDigits)}
+                  disabled={pinDigits.length === 0}
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition active:scale-98 cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>بدء الوردية ودخول الكاشير (Enter)</span>
+                </button>
+
+                {/* Direct Kitchen / KDS Entry Shortcut (Restaurant / Cafe / Bakery) */}
+                {canDirectOpenKds && dedicatedMode !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={handleOpenKdsDirect}
+                    className="w-full py-2 px-3 rounded-xl bg-orange-600/15 hover:bg-orange-600/25 border border-orange-500/30 text-orange-200 hover:text-white flex items-center justify-between text-xs font-bold transition cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ChefHat className="h-3.5 w-3.5 text-orange-400" />
+                      <span>دخول شاشة المطبخ والشيف (KDS) مباشرة</span>
+                    </div>
+                    <ChevronLeft className="h-3.5 w-3.5 text-orange-400" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* =====================================================================
+              MODE B: MASTER OWNER & ADMIN CONSOLE
+             ===================================================================== */}
+          {authMode === 'admin_master' && (
+            <form onSubmit={handleAdminSubmit} className="pt-4 space-y-4 max-w-sm mx-auto">
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs font-bold space-y-1">
+                <div className="font-black text-amber-300 flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-amber-400" />
+                  <span>بوابة المالك والإدارة المركزية</span>
+                </div>
+                <p className="text-[11px] text-amber-200/80 leading-relaxed">
+                  تمنحك صلاحية كاملة على الأرباح الصافية، المصروفات، تعديل الأسعار، وتقارير الفروع.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-300 mb-1.5">
+                  اسم المستخدم أو البريد:
+                </label>
+                <div className="relative">
+                  <User className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={openingFloatInput}
-                    onChange={(e) => setOpeningFloatInput(e.target.value)}
-                    className="w-24 rounded-xl bg-white border border-slate-200 px-2.5 py-1 text-center font-mono font-black text-xs text-slate-900 focus:outline-none"
+                    type="text"
+                    autoComplete="username"
+                    value={adminUsername}
+                    onChange={(e) => {
+                      setAdminUsername(e.target.value);
+                      setErrorMsg('');
+                    }}
+                    placeholder="اسم المستخدم (admin)"
+                    className="w-full rounded-2xl bg-[#070A14] border border-white/15 pr-10 pl-4 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-amber-400 transition"
                   />
-                  <span className="text-[11px] font-bold text-slate-500">ج.م</span>
                 </div>
               </div>
-            )}
 
-            {savedToast && (
-              <div className="flex items-center gap-2 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl py-2 px-3 text-xs font-black">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{savedToast}</span>
+              <div>
+                <label className="block text-xs font-black text-slate-300 mb-1.5">
+                  كلمة المرور السرية:
+                </label>
+                <div className="relative">
+                  <Lock className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <input
+                    type={showAdminPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={adminPassword}
+                    onChange={(e) => {
+                      setAdminPassword(e.target.value);
+                      setErrorMsg('');
+                    }}
+                    placeholder="أدخل كلمة المرور..."
+                    className="w-full rounded-2xl bg-[#070A14] border border-white/15 pr-10 pl-10 py-2.5 text-sm font-black text-white focus:outline-none focus:border-amber-400 transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword(!showAdminPassword)}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1 cursor-pointer"
+                  >
+                    {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
-            )}
 
-            {errorMsg && (
-              <div className="flex items-center gap-2 text-rose-700 bg-rose-50 border border-rose-200 rounded-xl py-2 px-3 text-xs font-black">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow-xl shadow-amber-950/40 transition active:scale-98 cursor-pointer mt-4"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>دخول لوحة تحكم المالك</span>
+              </button>
+            </form>
+          )}
 
-            {/* PRIMARY LOGIN SUBMIT BUTTON */}
-            <button
-              type="submit"
-              style={{
-                backgroundColor: activityTheme.primaryHex,
-                backgroundImage: `linear-gradient(135deg, ${activityTheme.primaryHex} 0%, ${activityTheme.secondaryHex} 100%)`,
-                color: '#FFFFFF',
-              }}
-              className="w-full py-3.5 rounded-2xl text-white font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 cursor-pointer"
+          {/* HARDWARE STATION TELEMETRY FOOTER */}
+          <div className="pt-4 mt-5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400 font-bold">
+            <div className="flex items-center gap-1.5">
+              <MonitorCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <span dir="ltr" className="font-mono text-slate-300">{deviceSerial}</span>
+            </div>
+            <div
+              onClick={handleSecretFooterTap}
+              className="hover:text-amber-400 transition cursor-pointer select-none text-[10px] text-slate-500"
+              title="اضغط 5 مرات لفتح بوابة المطور والترخيص"
             >
-              <LogIn className="h-5 w-5 shrink-0" />
-              <span>تسجيل الدخول</span>
-            </button>
-          </form>
-
-          {/* Clean Support & Sales Footer */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600 font-bold">
-            <a
-              href="tel:01151586158"
-              className="flex items-center gap-1 hover:text-slate-900 transition"
-            >
-              <PhoneCall className="h-3.5 w-3.5 text-emerald-600" />
-              <span dir="ltr" className="font-mono font-black text-slate-800">
-                01151586158
-              </span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => setIsAboutModalOpen(true)}
-              style={{ color: activityTheme.primaryHex }}
-              className="hover:underline font-black flex items-center gap-1 cursor-pointer"
-            >
-              <Info className="h-3.5 w-3.5 text-emerald-600" />
-              <span>عن النظام وأرقام المبيعات</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPrivacyModalOpen(true)}
-              className="hover:text-slate-900 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-              <span>الخصوصية</span>
-            </button>
+              حِسبة POS Pro v2.6
+            </div>
           </div>
         </div>
-      </div>
 
-      <div
+        {/* BOTTOM EXTERNAL LINKS & DEVELOPER SUPPORT */}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs font-bold text-slate-400">
+          <a
+            href="tel:01151586158"
+            className="flex items-center gap-1 text-slate-300 hover:text-emerald-400 transition"
+          >
+            <PhoneCall className="h-3 w-3 text-emerald-400 shrink-0" />
+            <span dir="ltr" className="font-mono font-black">01151586158</span>
+            <span className="text-[10px] text-slate-500">(الدعم الفني والتعاقدات)</span>
+          </a>
+
+          <span className="text-slate-700 hidden sm:inline">·</span>
+
+          <button
+            type="button"
+            onClick={() => setIsAboutModalOpen(true)}
+            className="hover:text-amber-400 transition flex items-center gap-1 cursor-pointer"
+          >
+            <Info className="h-3.5 w-3.5 text-amber-400" />
+            <span>عن المنظومة</span>
+          </button>
+
+          <span className="text-slate-700 hidden sm:inline">·</span>
+
+          <button
+            type="button"
+            onClick={() => setIsPrivacyModalOpen(true)}
+            className="hover:text-slate-200 transition flex items-center gap-1 cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
+            <span>الأمان والخصوصية</span>
+          </button>
+        </div>
+      </main>
+
+      {/* FOOTER SIGNATURE & SECRET TAP AREA */}
+      <footer
         onClick={handleSecretFooterTap}
-        className="text-center text-[11px] font-bold text-slate-500 mt-4 select-none"
+        className="relative z-20 text-center py-2.5 text-[10px] font-bold text-slate-500 select-none hover:text-slate-400 transition cursor-pointer"
       >
-        منظومة حِسبة الذكية · تطوير م. محمد نبيل
-      </div>
+        منظومة حِسبة الذكية لنقاط البيع وإدارة الأعمال · تصميم وبرمجة: م. محمد نبيل (01151586158)
+      </footer>
 
-      {/* Company Info, Developer & Sales Modal */}
+      {/* SALES & SUPPORT MODAL */}
       {isAboutModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm overflow-y-auto"
           dir="rtl"
           onClick={() => setIsAboutModalOpen(false)}
         >
           <div
-            className="w-full max-w-5xl rounded-3xl bg-[#F8FAFC] border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
+            className="w-full max-w-5xl rounded-3xl bg-[#0F172A] border border-white/15 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col text-slate-100"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#0F172A] border-b border-slate-800 text-white px-6 py-4 flex items-center justify-between shrink-0">
+            <div className="bg-[#1E293B] border-b border-white/10 px-6 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <Info className="h-5 w-5 text-amber-400 shrink-0" />
                 <span className="text-sm sm:text-base font-black">
-                  عن منظومة حِسبة الذكية — إدارة المبيعات والتعاقدات والدعم الفني
+                  عن منظومة حِسبة الذكية — إدارة المبيعات، التعاقدات والدعم الفني
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAboutModalOpen(false)}
-                className="h-8 w-8 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white transition cursor-pointer shrink-0"
+                className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition cursor-pointer shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1110,6 +1301,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
       )}
 
+      {/* PRIVACY MODAL */}
       <PrivacyAndPlayStoreModal
         isOpen={isPrivacyModalOpen}
         onClose={() => setIsPrivacyModalOpen(false)}
@@ -1117,6 +1309,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         showPlayStoreGuideTab={false}
       />
 
+      {/* OFFLINE INDICATOR */}
       <OfflineIndicator />
     </div>
   );

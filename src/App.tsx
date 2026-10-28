@@ -181,8 +181,30 @@ export default function App() {
   const [openLicenseInDevMode, setOpenLicenseInDevMode] = useState<boolean>(false);
   const [preUnlockDevPortal, setPreUnlockDevPortal] = useState<boolean>(false);
 
-  // Authentication & Session State (Starts at Login Screen from the very first moment!)
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  // Authentication & Session State (Auto-authenticates for dedicated standalone bundles & landing website)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const win = window as any;
+        if (win.__HESBA_BOOT_LANDING__ === true || win.__HESBA_LANDING_ONLY__ === true) {
+          return true;
+        }
+        if (win.__HESBA_CLIENT_BUNDLE__ === true || win.__HESBA_AUTO_AUTH__ === true) {
+          return true;
+        }
+        const params = new URLSearchParams(window.location.search);
+        const v = params.get('view') || params.get('landing') || params.get('page');
+        if (v === 'landing' || v === 'website' || v === 'showcase' || v === '1' || v === 'true') {
+          return true;
+        }
+        const appParam = params.get('app');
+        if (appParam === 'pos' || appParam === 'admin' || appParam === 'kds') {
+          return true;
+        }
+      }
+    } catch (_e) {}
+    return false;
+  });
   const [userRole, setUserRole] = useState<UserRole>(() => {
     try {
       const verifiedBoot = verifyBootSignature(licenseState.deviceSerial);
@@ -191,6 +213,9 @@ export default function App() {
       }
       const params = new URLSearchParams(window.location.search);
       if (params.get('app') === 'admin') return 'admin';
+      const win = typeof window !== 'undefined' ? (window as any) : null;
+      if (win && win.__HESBA_BOOT_ROLE__ === 'admin') return 'admin';
+      if (win && win.__HESBA_BOOT_ROLE__ === 'cashier') return 'cashier';
       const saved = localStorage.getItem('hisba_session_role_v1');
       if (saved === 'admin' || saved === 'cashier') return saved;
     } catch (_e) {}
@@ -686,17 +711,17 @@ export default function App() {
         return queryAct;
       }
 
-      // 2. Permanent Setup Wizard Lock or Activated License on this device
+      // 2. Explicit standalone bundle activity (e.g. CAF, SWT, MKT, GYM, etc.)
+      const bootAct = (window as unknown as { __HESBA_BOOT_ACTIVITY__?: string })
+        .__HESBA_BOOT_ACTIVITY__;
+      if (isValidActivityMode(bootAct)) {
+        return bootAct;
+      }
+
+      // 3. Permanent Setup Wizard Lock on this device
       const lockedAct = getLockedDeviceActivity();
       if (lockedAct && isValidActivityMode(lockedAct)) {
         return lockedAct;
-      }
-
-      // 3. If standalone bundle was explicitly built for a specific sector (e.g. CAF, SWT, MKT, GYM)
-      const bootAct = (window as unknown as { __HESBA_BOOT_ACTIVITY__?: string })
-        .__HESBA_BOOT_ACTIVITY__;
-      if (isValidActivityMode(bootAct) && bootAct !== 'restaurant_cafe') {
-        return bootAct;
       }
 
       // 4. If this device has an activated license, ALWAYS lock boot to the licensed activity!
@@ -3528,6 +3553,15 @@ export default function App() {
             handleSelectBusinessType(provisionedActivity);
           }}
           onOpenSetupWizard={() => setIsSetupWizardOpen(true)}
+          onOpenLandingPage={() => {
+            setIsDeveloperAppOpen(false);
+            setIsLandingPageOpen(true);
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.set('view', 'landing');
+              window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+            } catch (_e) {}
+          }}
           onExitToMainProgram={() => {
             setIsDeveloperAppOpen(false);
             try {

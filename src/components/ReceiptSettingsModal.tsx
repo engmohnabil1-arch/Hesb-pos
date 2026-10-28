@@ -52,6 +52,8 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     etaPosDeviceSerialNumber: settings.etaPosDeviceSerialNumber || 'POS-EGY-001',
     zatcaSellerName: settings.zatcaSellerName || settings.cafeName,
     zatcaVatNumber: settings.zatcaVatNumber || settings.taxNumber,
+    paperWidth: settings.paperWidth || (typeof window !== 'undefined' && (localStorage.getItem('hisba_printer_paper_width') as any)) || '80mm',
+    ownerWhatsappPhone: settings.ownerWhatsappPhone || (typeof window !== 'undefined' && localStorage.getItem('hisba_owner_whatsapp_phone')) || '01012345678',
   }));
   const [previewError, setPreviewError] = useState<boolean>(false);
   const [uploadErrorMsg, setUploadErrorMsg] = useState<string>('');
@@ -73,6 +75,8 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
         etaPosDeviceSerialNumber: settings.etaPosDeviceSerialNumber || 'POS-EGY-001',
         zatcaSellerName: settings.zatcaSellerName || settings.cafeName,
         zatcaVatNumber: settings.zatcaVatNumber || settings.taxNumber,
+        paperWidth: settings.paperWidth || (localStorage.getItem('hisba_printer_paper_width') as any) || '80mm',
+        ownerWhatsappPhone: settings.ownerWhatsappPhone || localStorage.getItem('hisba_owner_whatsapp_phone') || '01012345678',
       });
     }
   }, [isOpen, settings]);
@@ -124,6 +128,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
   };
 
   const handleSave = () => {
+    try {
+      if (localSettings.paperWidth) {
+        localStorage.setItem('hisba_printer_paper_width', localSettings.paperWidth);
+      }
+      if (localSettings.ownerWhatsappPhone) {
+        localStorage.setItem('hisba_owner_whatsapp_phone', localSettings.ownerWhatsappPhone);
+      }
+    } catch {}
     onSaveSettings(localSettings);
     setSaveSuccess(true);
     setTimeout(() => {
@@ -638,6 +650,70 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     يعرض تقويم أم القرى الهجري على رأس الفاتورة الحرارية وفي واجهة النظام (مثال: {formatHijriDate(new Date(), 'ar')}).
                   </p>
                 </div>
+
+                {/* Thermal Paper Width Standard: 80mm vs 58mm */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Printer className="h-4 w-4 text-teal-600" />
+                      <span className="font-bold text-slate-900 text-xs">مقاس بكرة الورق الحراري (Thermal Paper Roll)</span>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded">
+                      {localSettings.paperWidth === '58mm' ? '58 مم (مدمج)' : '80 مم (قياسي)'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '80mm' }))}
+                      className={`p-3 rounded-xl border text-right transition cursor-pointer flex flex-col gap-1 ${
+                        localSettings.paperWidth !== '58mm'
+                          ? 'bg-teal-50 border-teal-500 text-teal-950 ring-1 ring-teal-400 font-bold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="text-xs font-black">📄 80 مم (القياسي العريض)</div>
+                      <div className="text-[10px] text-slate-500 font-normal">
+                        المعيار المعتمد للمطاعم، الكافيهات، والهايبر ماركت (عرض 48 حرف).
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '58mm' }))}
+                      className={`p-3 rounded-xl border text-right transition cursor-pointer flex flex-col gap-1 ${
+                        localSettings.paperWidth === '58mm'
+                          ? 'bg-teal-50 border-teal-500 text-teal-950 ring-1 ring-teal-400 font-bold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="text-xs font-black">🧾 58 مم (المدمج الصغير)</div>
+                      <div className="text-[10px] text-slate-500 font-normal">
+                        للأكشاك، طابعات البلوتوث المحمولة، وماكينات فوري المدمجة (32 حرف).
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Owner WhatsApp Notification for Shift Z-Reports */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">📲</span>
+                      <span className="font-bold text-slate-900 text-xs">رقم واتساب المالك لاستلام تقفيل الورديات (Z-Report)</span>
+                    </div>
+                  </div>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={localSettings.ownerWhatsappPhone || ''}
+                    onChange={(e) => setLocalSettings((p) => ({ ...p, ownerWhatsappPhone: e.target.value }))}
+                    placeholder="01012345678"
+                    className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono font-bold focus:outline-none focus:border-amber-400 text-left"
+                  />
+                  <p className="text-[10px] text-slate-600">
+                    يتم إرسال ملخص تقرير Z التلقائي (إجمالي المبيعات، عجز/زيادة الدرج، والمصروفات) فور إغلاق الوردية لهذا الرقم مباشرة بنقرة واحدة.
+                  </p>
+                </div>
               </div>
             )}
           </div>
@@ -647,15 +723,17 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-300">
               <span className="text-[11px] font-bold text-stone-700 flex items-center gap-1.5">
                 <Printer className="h-3.5 w-3.5 text-stone-900" />
-                <span>معاينة حية للإيصال (80 مم)</span>
+                <span>معاينة حية للإيصال ({localSettings.paperWidth === '58mm' ? '58 مم مدمج' : '80 مم عريض'})</span>
               </span>
               <span className="text-[9px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-800 font-mono">
-                {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
+                {localSettings.paperWidth === '58mm' ? '58mm Roll' : '80mm Roll'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
               </span>
             </div>
 
             {/* Paper Simulation */}
-            <div className="bg-white p-3.5 rounded-xl shadow-md border border-stone-200 text-stone-900 font-mono space-y-2 text-[10px]">
+            <div className={`bg-white p-3.5 rounded-xl shadow-md border border-stone-200 text-stone-900 font-mono space-y-2 mx-auto transition-all ${
+              localSettings.paperWidth === '58mm' ? 'max-w-[218px] text-[8.5px]' : 'w-full text-[10px]'
+            }`}>
               {/* Logo in preview */}
               {localSettings.showLogo && localSettings.logoUrl && (
                 <div className="flex justify-center pb-1">

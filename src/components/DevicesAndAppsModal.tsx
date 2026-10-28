@@ -774,8 +774,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] font-mono font-bold text-slate-500">
-                              كود ملفات القطاع: {sec.code}
+                            <div className="text-[11px] font-bold text-slate-500">
+                              تطبيق معتمد ومقفل أوفلاين
                             </div>
                           </div>
                         </div>
@@ -797,7 +797,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             title="تحميل حقيبة القطاع مضغوطة تشمل الكاشير والإدارة والمطبخ"
                           >
                             <Download className="h-3.5 w-3.5" />
-                            <span>حقيبة {sec.code} (.ZIP)</span>
+                            <span>حقيبة أندرويد (.ZIP)</span>
                           </button>
                         </div>
                       </div>
@@ -809,7 +809,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                           className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center justify-center gap-1.5 transition cursor-pointer"
                         >
                           <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
-                          <span>1. ملف الكاشير ({sec.code})</span>
+                          <span>1. ملف الكاشير المستقل</span>
                         </button>
 
                         <button
@@ -818,7 +818,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                           className="py-2 px-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white text-[11px] font-black flex items-center justify-center gap-1.5 transition cursor-pointer"
                         >
                           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                          <span>2. ملف الإدارة ({sec.code})</span>
+                          <span>2. ملف الإدارة والمالك</span>
                         </button>
 
                         {sec.hasKds && (

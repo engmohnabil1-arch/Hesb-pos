@@ -189,6 +189,13 @@ export function playGateDeniedAlarm(): void {
 }
 
 export function playCashDrawerKickSound(): void {
+  // If running in Native Electron Desktop (.EXE), trigger physical drawer RJ11 pulse!
+  if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
+    try {
+      window.electronAPI.kickCashDrawer();
+    } catch (_e) {}
+  }
+
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;

@@ -417,6 +417,8 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
         .hisba-luxury-landing * {
           -webkit-font-smoothing: antialiased;
           box-sizing: border-box;
+          overflow-wrap: break-word;
+          word-break: break-word;
         }
         @keyframes pulseGold {
           0%, 100% { opacity: 0.65; }
@@ -600,15 +602,15 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Hero Text & CTA Column (7 Cols) */}
             <div className="lg:col-span-7 relative z-10">
-              <div className="inline-flex flex-wrap items-center gap-2.5 px-4 py-2 rounded-full bg-[#0f172a] border border-[#d4af37]/30 shadow-lg mb-6">
-                <span className="flex items-center gap-2">
+              <div className="inline-flex flex-wrap items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-2 rounded-2xl sm:rounded-full bg-[#0f172a] border border-[#d4af37]/30 shadow-lg mb-6 max-w-full">
+                <span className="flex items-center gap-2 shrink-0">
                   <span className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37] animate-[pulseGold_2s_infinite]" />
                   <span className="text-xs font-black tracking-wider text-[#facc15]">
                     منظومة حِسبة لإدارة الأنشطة التجارية
                   </span>
                 </span>
-                <span className="w-px h-3.5 bg-white/15" />
-                <span className="text-xs font-bold text-white/80">
+                <span className="hidden sm:inline-block w-px h-3.5 bg-white/15" />
+                <span className="text-[11px] sm:text-xs font-bold text-white/80 break-words">
                   12 نشاطاً تجارياً • أوفلاين 100% بدون إنترنت • مصر والخليج
                 </span>
               </div>
@@ -844,7 +846,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION 1: HARDWARE ECOSYSTEM */}
-      <section id="ecosystem" className="relative py-[85px] border-t border-white/[0.08]">
+      <section id="ecosystem" className="relative py-[85px] border-t border-white/[0.08] overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-[#0f172a]/50 to-[#020617] pointer-events-none" />
 
         <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -867,7 +869,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             {HARDWARE_ITEMS.map((item) => (
               <div
                 key={item.id}
-                className="group rounded-3xl bg-[#0f172a] border border-white/10 hover:border-[#d4af37]/50 p-6 transition-all duration-300 hover:-translate-y-1 shadow-lg flex flex-col justify-between"
+                className="group rounded-3xl bg-[#0f172a] border border-white/10 hover:border-[#d4af37]/50 p-6 transition-all duration-300 hover:-translate-y-1 shadow-lg flex flex-col justify-between overflow-hidden break-words max-w-full"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -899,17 +901,17 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION 2: 12 BUSINESS VERTICALS (LUXURY COLOR IDENTITY) */}
-      <section id="activities" className="relative py-[90px] border-t border-white/[0.08]">
+      <section id="activities" className="relative py-[90px] border-t border-white/[0.08] overflow-hidden">
         <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-[780px] mx-auto mb-14">
             <div className="inline-flex px-4 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs tracking-wider text-[#fde68a] font-bold mb-4">
-              12 BUSINESS VERTICALS • نظام الألوان الفخم للقطاعات
+              12 قطاعاً تجارياً • تفصيل دقيق لكل مهنة ونشاط
             </div>
             <h2 className="text-3xl sm:text-5xl font-black leading-[1.35] text-white">
               نظام واحد يُتقن 12 نشاطاً تجارياً باحتراف مطلق
             </h2>
             <p className="mt-4 text-sm sm:text-base leading-[1.85] text-white/65">
-              خلفية كحلي ملكية موحدة (Luxury Dark Blue) مع إطار ونقطة حالة تنبض بالهوية المعتمدة لكل قطاع. اضغط على أي نشاط لمعاينة شاشاته أو تجربته حياً الآن.
+              شاشات بيع مصممة بأعلى معايير السهولة والسرعة، تلبي تفاصيل عملك اليومية بدقة بالغة. اضغط على أي نشاط لتجربة كاشير ومخازن نشاطك مباشرة.
             </p>
           </div>
 
@@ -926,9 +928,9 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') setSelectedSectorModal(sector);
                   }}
-                  className={`group relative rounded-3xl border-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl bg-[#0f172a] p-4 sm:p-6 flex flex-col justify-between cursor-pointer ${sector.borderClass}`}
+                  className={`group relative rounded-3xl border-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl bg-[#0f172a] p-4 sm:p-6 flex flex-col justify-between cursor-pointer overflow-hidden break-words max-w-full ${sector.borderClass}`}
                 >
-                  <div>
+                  <div className="min-w-0">
                     {/* Card Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -939,27 +941,21 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                           {sector.icon}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base sm:text-[17px] font-black text-white leading-[1.35]">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <h3 className="text-base sm:text-[17px] font-black text-white leading-[1.35] break-words">
                               {sector.name}
                             </h3>
                             {isSelected && (
-                              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#facc15] font-bold whitespace-nowrap">
+                              <span className="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#facc15] font-bold shrink-0">
                                 النشاط الحالي
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-white/60 font-medium mt-1 flex items-center gap-2">
-                            <span>
-                              {sector.en} • {sector.code}
-                            </span>
-                            <span className="w-1 h-1 rounded-full bg-white/25" />
-                            <span className="inline-flex items-center gap-1.5 font-bold text-white/80">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
-                                style={{ backgroundColor: sector.hex }}
-                              />
-                              <span>ثيم مخصص</span>
+                          <div className="text-xs text-white/70 font-medium mt-1 flex flex-wrap items-center gap-1.5 break-words">
+                            <span className="text-slate-300">{sector.en}</span>
+                            <span className="w-1 h-1 rounded-full bg-white/25 shrink-0" />
+                            <span className="inline-flex items-center gap-1 font-bold text-emerald-400 shrink-0">
+                              <span>واجهة بيع مجهزة ✓</span>
                             </span>
                           </div>
                         </div>
@@ -967,7 +963,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                     </div>
 
                     {/* Sector Summary */}
-                    <p className="mt-4 text-sm leading-[1.8] text-white/75">{sector.summary}</p>
+                    <p className="mt-4 text-xs sm:text-sm leading-[1.8] text-white/75 break-words">{sector.summary}</p>
 
                     {/* Beauty Salon Sub-Modes (12-A Men #475569 / 12-B Women #f43f5e) */}
                     {sector.subModes && (
@@ -975,7 +971,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                         {sector.subModes.map((sub) => (
                           <span
                             key={sub.label}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-bold ${sub.borderClass}`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-bold break-words ${sub.borderClass}`}
                           >
                             <span>{sub.icon}</span>
                             <span>{sub.label}</span>
@@ -1002,15 +998,15 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                             className="w-2 h-2 rounded-full mt-1.5 shrink-0"
                             style={{ backgroundColor: sector.hex }}
                           />
-                          <span>{hl}</span>
+                          <span className="break-words">{hl}</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  {/* Card Footer Buttons — Full Height & Never Clipped */}
-                  <div className="mt-6 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2">
+                  {/* Card Footer Buttons — Responsive & Zero Clipping */}
+                  <div className="mt-6 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
                         className="w-2.5 h-2.5 rounded-full animate-pulse shrink-0"
                         style={{
@@ -1018,7 +1014,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                           boxShadow: `0 0 10px ${sector.hex}`,
                         }}
                       />
-                      <span className="text-xs font-bold text-white/70 whitespace-nowrap">
+                      <span className="text-xs font-bold text-white/70">
                         {sector.count}
                       </span>
                     </div>
@@ -1032,7 +1028,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                           setShowLiveScreensSection(true);
                           scrollToSection('live-screens');
                         }}
-                        className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white/90 transition whitespace-nowrap cursor-pointer"
+                        className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 text-[11px] sm:text-xs font-bold text-white/90 transition cursor-pointer text-center"
                       >
                         معاينة الشاشات
                       </button>
@@ -1042,7 +1038,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                           e.stopPropagation();
                           handleEnterSystem(sector.id);
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-black text-white transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] sm:text-xs font-black text-white transition flex items-center gap-1 cursor-pointer text-center"
                         style={{ borderColor: `${sector.hex}66` }}
                       >
                         <span>تجربة النشاط</span>
@@ -1060,14 +1056,14 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       {/* SECTION 3: LIVE INTERACTIVE SECTOR SCREENS PREVIEW (POS + HUB/KDS + ADMIN) */}
       <section
         id="live-screens"
-        className="relative py-[85px] border-t border-white/[0.08] bg-[#0f172a]/40"
+        className="relative py-[85px] border-t border-white/[0.08] bg-[#0f172a]/40 overflow-hidden"
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>LIVE INTERACTIVE SECTOR SCREENS</span>
+                <span>معاينة حية لشاشات النظام</span>
               </div>
               <h2 className="text-2xl sm:text-4xl font-black text-white leading-[1.35]">
                 استعرض شاشات الكاشير والتشغيل والإدارة لكل قطاع
@@ -1099,14 +1095,14 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                     setPreviewSectorId(sec.id);
                     setShowLiveScreensSection(true);
                   }}
-                  className={`px-3.5 py-2 min-h-[40px] rounded-xl border text-xs font-bold flex items-center gap-2 transition whitespace-nowrap cursor-pointer ${
+                  className={`px-3 sm:px-3.5 py-2 min-h-[38px] rounded-xl border text-xs font-bold flex items-center gap-2 transition cursor-pointer max-w-full ${
                     active
                       ? 'bg-white text-[#020617] border-white shadow-md font-black'
                       : 'bg-[#0f172a] text-white/80 border-white/15 hover:border-white/35'
                   }`}
                 >
-                  <span>{sec.icon}</span>
-                  <span>{sec.name}</span>
+                  <span className="shrink-0">{sec.icon}</span>
+                  <span className="truncate">{sec.name}</span>
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: sec.hex }}
@@ -1127,42 +1123,41 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION 4: EGYPT & GCC TAX COMPLIANCE + ELECTRONIC PAYMENTS (ADDED SUGGESTION) */}
-      <section id="compliance" className="relative py-[90px] border-t border-white/[0.08]">
+      <section id="compliance" className="relative py-[90px] border-t border-white/[0.08] overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-[780px] mx-auto mb-14">
             <div className="inline-flex px-4 py-1.5 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-xs text-[#fde68a] font-bold mb-4">
-              EGYPT & GCC READY • التوافق الضريبي والمدفوعات الإقليمية
+              التوافق الضريبي والمدفوعات الإلكترونية • مصر والخليج العربي
             </div>
             <h2 className="text-3xl sm:text-4xl font-black text-white leading-[1.35]">
-              مُصمم للسوق المصري والسعودي والخليجي
+              جاهز للعمل المباشر في السوق المصري والسعودي والخليجي
             </h2>
             <p className="mt-3 text-sm sm:text-base text-white/65 leading-[1.8]">
-              توافق كامل مع متطلبات الفوترة الإلكترونية والضرائب وطرق الدفع الحديثة وتطبيقات التوصيل
-              في مصر والمملكة العربية السعودية والإمارات.
+              توافق كامل مع متطلبات مصلحة الضرائب المصرية وهيئة الزكاة والضريبة والجمارك السعودية، وطرق الدفع والتحصيل الحديثة.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               {
-                badge: 'مصر • ETA',
+                badge: 'مصر • منظومة الفاتورة',
                 icon: '🇪🇬',
-                title: 'الفاتورة الإلكترونية المصرية',
-                desc: 'توليد UUID ورمز QR الضريبي، تسلسل فواتير غير قابل للتعديل أو الحذف بعد الإصدار، ودعم ضريبة 14% وخدمة الصالة.',
+                title: 'الفاتورة الإلكترونية والرمز الضريبي',
+                desc: 'طباعة رمز QR الضريبي المعتمد، تسلسل فواتير مؤمن ضد التلاعب، ودعم ضريبة القيمة المضافة 14% مع نسب خدمة الصالة.',
                 border: 'border-amber-500/35',
               },
               {
-                badge: 'السعودية • ZATCA Phase 2',
+                badge: 'السعودية • هيئة الزكاة (فاتورة)',
                 icon: '🇸🇦',
-                title: 'الفاتورة السعودية (فاتورة)',
-                desc: 'توليد QR بصيغة TLV (Base64) شاملاً اسم البائع والرقم الضريبي والتاريخ والإجمالي وضريبة 15% مع أرشفة XML وتشفير Hash.',
+                title: 'الفاتورة الضريبية والمبسطة (ZATCA)',
+                desc: 'طباعة الباركود المشفر المعتمد شاملاً اسم المنشأة والرقم الضريبي والإجمالي مع ضريبة 15% وأرشفة فواتير مطابقة تماماً للمرحلة الثانية.',
                 border: 'border-emerald-500/35',
               },
               {
-                badge: 'مدفوعات ذكية',
+                badge: 'المدفوعات والمحافظ',
                 icon: '💳',
-                title: 'بوابات الدفع في مصر والخليج',
-                desc: 'دعم كامل لـ InstaPay وفوري والمحافظ الإلكترونية في مصر، ومدى MADA وSTC Pay وApple Pay وTabby وTamara في الخليج.',
+                title: 'بوابات الدفع الإلكتروني والفيزا',
+                desc: 'دعم كامل لـ إنستا باي InstaPay وفوري والمحافظ الإلكترونية في مصر، ومدى MADA وSTC Pay وApple Pay والتقسيط في الخليج.',
                 border: 'border-sky-500/35',
               },
               {
@@ -1175,7 +1170,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             ].map((item) => (
               <div
                 key={item.title}
-                className={`rounded-3xl bg-[#0f172a] border ${item.border} p-6 flex flex-col justify-between`}
+                className={`rounded-3xl bg-[#0f172a] border ${item.border} p-6 flex flex-col justify-between overflow-hidden break-words max-w-full`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
@@ -1199,7 +1194,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       {/* SECTION 5: INTERACTIVE ROI CALCULATOR & COMPARISON TABLE (ADDED SUGGESTION) */}
       <section
         id="calculator"
-        className="relative py-[90px] border-t border-white/[0.08] bg-[#0f172a]/50"
+        className="relative py-[90px] border-t border-white/[0.08] bg-[#0f172a]/50 overflow-hidden"
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 gap-8 items-start">
@@ -1207,7 +1202,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             <div className="lg:col-span-6 rounded-3xl bg-[#0f172a] border border-[#d4af37]/35 p-6 sm:p-8 shadow-2xl space-y-6">
               <div>
                 <div className="inline-flex px-3.5 py-1 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-xs font-bold text-[#facc15] mb-3">
-                  ROI CALCULATOR • حاسبة التوفير الذكية
+                  حاسبة توفير الأرباح • وفر آلاف الجنيهات والريالات
                 </div>
                 <h3 className="text-2xl sm:text-3xl font-black text-white leading-[1.35]">
                   احسب كم ستوفر مع ترخيص «حِسبة» مدى الحياة
@@ -1338,7 +1333,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             <div className="lg:col-span-6 rounded-3xl bg-[#0f172a] border border-white/10 p-6 sm:p-8 space-y-5">
               <div>
                 <div className="inline-flex px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300 mb-3">
-                  WHY HISBA WINS • مقارنة حاسمة
+                  مقارنة حاسمة • لماذا يفضل أصحاب المشاريع حِسبة؟
                 </div>
                 <h3 className="text-2xl sm:text-3xl font-black text-white leading-[1.35]">
                   لماذا يتفوق «حِسبة» على الأنظمة السحابية التقليدية؟
@@ -1359,7 +1354,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                   },
                   {
                     feature: 'سرية البيانات والأرباح',
-                    hisba: 'مشفرة AES-256 على جهازك ومخفية عن الكاشير',
+                    hisba: 'محفوظة على جهازك بأعلى سرية ومخفية تماماً عن الكاشير',
                     others: 'مرفوعة بالكامل على سيرفرات خارجية',
                   },
                   {
@@ -1395,7 +1390,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION 6: TRANSPARENT PRICING & PACKAGES (ADDED SUGGESTION) */}
-      <section id="pricing" className="relative py-[90px] border-t border-white/[0.08]">
+      <section id="pricing" className="relative py-[90px] border-t border-white/[0.08] overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-[760px] mx-auto mb-14">
             <div className="inline-flex px-4 py-1.5 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-xs font-bold text-[#facc15] mb-4">
@@ -1454,7 +1449,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             ].map((pkg) => (
               <div
                 key={pkg.name}
-                className={`rounded-3xl p-7 flex flex-col justify-between border-2 transition-all ${
+                className={`rounded-3xl p-7 flex flex-col justify-between border-2 transition-all overflow-hidden break-words max-w-full ${
                   pkg.popular
                     ? 'bg-gradient-to-b from-[#1e293b] to-[#0f172a] border-[#d4af37] shadow-[0_20px_60px_rgba(212,175,55,0.2)]'
                     : 'bg-[#0f172a] border-white/10'
@@ -1471,7 +1466,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                     >
                       {pkg.badge}
                     </span>
-                    <span className="text-xs font-mono text-white/50">LIFETIME SERIAL</span>
+                    <span className="text-xs font-bold text-emerald-400">رخصة دائمة مدى الحياة ✓</span>
                   </div>
 
                   <h3 className="text-xl font-black text-white leading-[1.4]">{pkg.name}</h3>
@@ -1494,7 +1489,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`w-full min-h-[46px] py-2.5 px-4 rounded-full text-sm font-black flex items-center justify-center gap-2 transition whitespace-nowrap ${
+                    className={`w-full min-h-[46px] py-2.5 px-3.5 sm:px-4 rounded-full text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition text-center break-words ${
                       pkg.popular
                         ? 'bg-gradient-to-b from-[#fde68a] to-[#d4af37] text-black shadow-lg'
                         : 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300'
@@ -1507,7 +1502,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleEnterSystem(currentBusinessType, pkg.mode)}
-                    className="w-full min-h-[44px] py-2 px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs sm:text-sm font-bold text-white/90 transition whitespace-nowrap cursor-pointer"
+                    className="w-full min-h-[44px] py-2 px-3 sm:px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs sm:text-sm font-bold text-white/90 transition cursor-pointer text-center break-words"
                   >
                     جرب هذه الباقة عملياً الآن ←
                   </button>
@@ -1519,7 +1514,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION 7: WHY HISBA */}
-      <section id="why" className="relative py-[90px] border-t border-white/[0.08] bg-[#0f172a]/40">
+      <section id="why" className="relative py-[90px] border-t border-white/[0.08] bg-[#0f172a]/40 overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5">
@@ -1555,22 +1550,22 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                 {
                   n: '01',
                   title: 'أوفلاين 100% لا يحتاج إنترنت',
-                  desc: 'يعمل أثناء انقطاع الشبكة بكامل طاقته. قاعدة بيانات محلية مشفرة AES-256، مع مزامنة سحابية وشبكية اختيارية بين الكاشير والإدارة والـ KDS.',
-                  badge: 'OFFLINE FIRST',
+                  desc: 'يعمل أثناء انقطاع الشبكة بكامل طاقته. قاعدة بيانات محلية فائقة السرعة والأمان، مع مزامنة سحابية وشبكية اختيارية بين الكاشير والمطبخ والإدارة.',
+                  badge: 'يعمل بدون إنترنت',
                   border: 'border-emerald-500/30',
                 },
                 {
                   n: '02',
-                  title: 'ترخيص بسيريال الجهاز — حماية حقيقية',
-                  desc: 'كل نسخة مرتبطة ببصمة هاردوير فريدة (Hardware Serial Lock). لا اشتراكات شهرية تستنزف أرباحك؛ تشتري مرة واحدة وتملك للأبد.',
-                  badge: 'HARDWARE LOCK',
+                  title: 'رخصة تملك دائمة مدى الحياة',
+                  desc: 'رخصة تملك كاملة لجهازك. لا اشتراكات شهرية تستنزف أرباحك؛ تشتري مرة واحدة وتملك النظام للأبد.',
+                  badge: 'رخصة تملك دائمة',
                   border: 'border-[#d4af37]/35',
                 },
                 {
                   n: '03',
-                  title: 'دعم فني مباشر من المطور نفسه',
-                  desc: 'تتواصل مع المهندس محمد نبيل مباشرة، ليس بوت ولا موظف دعم عام. نفهم نشاطك ونطوّر النظام لك في نفس اليوم.',
-                  badge: 'DIRECT SUPPORT',
+                  title: 'دعم فني هندسي مباشر وسريع',
+                  desc: 'تتواصل مع المهندس محمد نبيل مباشرة، ليس رداً آلياً ولا وسيطاً. نفهم نشاطك ونقدم الحلول والمتابعة في نفس اليوم.',
+                  badge: 'دعم فني مباشر',
                   border: 'border-violet-500/30',
                 },
               ].map((card) => (
@@ -1598,7 +1593,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
       </section>
 
       {/* SECTION: كاشير وإدارة - ربط ماكينات وتطبيقات الطلبات الخارجية (جاهز، هنقرستيشن، طلبات) */}
-      <section id="roadmap-proposals" className="relative py-[90px] border-t border-white/[0.08] bg-[#090d16]">
+      <section id="roadmap-proposals" className="relative py-[90px] border-t border-white/[0.08] bg-[#090d16] overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <div className="inline-flex items-center gap-2 text-xs tracking-wider font-bold text-[#d4af37] mb-4">
@@ -1615,7 +1610,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-amber-500/40 transition">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-amber-500/40 transition overflow-hidden break-words max-w-full">
               <div>
                 <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 font-black flex items-center justify-center text-xl mb-4">
                   🌐
@@ -1630,7 +1625,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-emerald-500/40 transition">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-emerald-500/40 transition overflow-hidden break-words max-w-full">
               <div>
                 <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center text-xl mb-4">
                   📷
@@ -1645,7 +1640,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-purple-500/40 transition">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between gap-3 hover:border-purple-500/40 transition overflow-hidden break-words max-w-full">
               <div>
                 <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 font-black flex items-center justify-center text-xl mb-4">
                   📱
@@ -1705,7 +1700,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
             <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col gap-3">
               <a
                 href="tel:01151586158"
-                className="min-h-[52px] px-6 py-3 rounded-full bg-gradient-to-b from-[#facc15] to-[#d4af37] text-black font-black text-sm sm:text-base flex items-center justify-center gap-3 shadow-lg transition hover:-translate-y-0.5 whitespace-nowrap"
+                className="min-h-[52px] px-5 sm:px-6 py-3 rounded-2xl sm:rounded-full bg-gradient-to-b from-[#facc15] to-[#d4af37] text-black font-black text-xs sm:text-sm md:text-base flex items-center justify-center gap-2.5 sm:gap-3 shadow-lg transition hover:-translate-y-0.5 text-center break-words"
               >
                 <span className="w-7 h-7 rounded-full bg-black text-[#facc15] flex items-center justify-center text-sm shrink-0">
                   ☎
@@ -1717,7 +1712,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                 href="https://wa.me/201151586158?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%85.%20%D9%85%D8%AD%D9%85%D8%AF%20%D9%86%D8%A8%D9%8A%D9%84%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%AD%D8%AC%D8%B2%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20%D9%84%D9%85%D9%86%D8%B8%D9%88%D9%85%D8%A9%20%D8%AD%D9%90%D8%B3%D8%A8%D8%A9%20POS"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[52px] px-6 py-3 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 flex items-center justify-center gap-2.5 text-sm font-black text-emerald-300 transition whitespace-nowrap"
+                className="min-h-[52px] px-5 sm:px-6 py-3 rounded-2xl sm:rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 flex items-center justify-center gap-2 sm:gap-2.5 text-xs sm:text-sm font-black text-emerald-300 transition text-center break-words"
               >
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981] animate-pulse shrink-0" />
                 <span>تواصل واتساب مباشر • م. محمد نبيل</span>
@@ -1738,10 +1733,10 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs text-white/50 font-bold">
-              <span>• Offline First</span>
-              <span>• Hardware Serial Locked</span>
-              <span>• ETA & ZATCA Ready</span>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-white/60 font-bold">
+              <span>• يعمل أوفلاين 100% بدون نت</span>
+              <span>• رخصة تملك دائمة مدى الحياة</span>
+              <span>• مطابق للفاتورة الضريبية والإلكترونية</span>
             </div>
           </div>
         </div>
@@ -1811,11 +1806,11 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedSectorModal(null)}
-                className="px-4 min-h-[42px] py-2 rounded-full bg-white/10 hover:bg-white/15 text-white/80 text-xs font-bold cursor-pointer"
+                className="px-4 min-h-[40px] py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 text-xs font-bold cursor-pointer text-center"
               >
                 إغلاق
               </button>
@@ -1826,9 +1821,9 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                   setSelectedSectorModal(null);
                   handleEnterSystem(targetId, 'pos');
                 }}
-                className="px-5 min-h-[42px] py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                className="px-4 min-h-[40px] py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer text-center break-words"
               >
-                فتح كاشير {selectedSectorModal.code}
+                فتح كاشير {selectedSectorModal.name}
               </button>
               <button
                 type="button"
@@ -1837,7 +1832,7 @@ export const MarketingLandingView: React.FC<MarketingLandingViewProps> = ({
                   setSelectedSectorModal(null);
                   handleEnterSystem(targetId);
                 }}
-                className="px-6 min-h-[42px] py-2 rounded-full bg-gradient-to-b from-[#fde68a] to-[#d4af37] text-black text-xs sm:text-sm font-black shadow-lg whitespace-nowrap cursor-pointer"
+                className="px-5 min-h-[40px] py-2 rounded-xl bg-gradient-to-b from-[#fde68a] to-[#d4af37] text-black text-xs sm:text-sm font-black shadow-lg cursor-pointer text-center break-words"
               >
                 تجربة المنظومة الكاملة لهذا النشاط ←
               </button>

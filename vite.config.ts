@@ -185,18 +185,28 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
 
         const bundles: Array<{ name: string; boot: string }> = [
           { name: 'Hesba-WebApp-Full.html', boot: '' },
-          { name: 'Hesba-Full-System.html', boot: `<script>${actBootSnippet}</script>` },
-          { name: 'Bunni-POS-Standalone.html', boot: `<script>${actBootSnippet}</script>` },
+          {
+            name: 'Hesba-Full-System.html',
+            boot: `<script>window.__HESBA_CLIENT_BUNDLE__=true;window.__HESBA_AUTO_AUTH__=true;${actBootSnippet}</script>`,
+          },
+          {
+            name: 'Bunni-POS-Standalone.html',
+            boot: `<script>window.__HESBA_CLIENT_BUNDLE__=true;window.__HESBA_AUTO_AUTH__=true;${actBootSnippet}</script>`,
+          },
           {
             name: 'Hesba-POS-Standalone.html',
-            boot: `<script>window.__HESBA_BOOT_MODE__="pos";window.__HESBA_DEDICATED_MODE__="pos";window.__HESBA_BOOT_ROLE__="cashier";try{localStorage.setItem("hisba_dedicated_app_mode_v1","pos");localStorage.setItem("hisba_session_role_v1","cashier");}catch(e){}${actBootSnippet}</script>`,
+            boot: `<script>window.__HESBA_CLIENT_BUNDLE__=true;window.__HESBA_AUTO_AUTH__=true;window.__HESBA_BOOT_MODE__="pos";window.__HESBA_DEDICATED_MODE__="pos";window.__HESBA_BOOT_ROLE__="cashier";try{localStorage.setItem("hisba_dedicated_app_mode_v1","pos");localStorage.setItem("hisba_session_role_v1","cashier");}catch(e){}${actBootSnippet}</script>`,
           },
           {
             name: 'Hesba-Admin-Standalone.html',
-            boot: `<script>window.__HESBA_BOOT_MODE__="admin";window.__HESBA_DEDICATED_MODE__="admin";window.__HESBA_BOOT_ROLE__="admin";try{localStorage.setItem("hisba_dedicated_app_mode_v1","admin");localStorage.setItem("hisba_session_role_v1","admin");}catch(e){}${actBootSnippet}</script>`,
+            boot: `<script>window.__HESBA_CLIENT_BUNDLE__=true;window.__HESBA_AUTO_AUTH__=true;window.__HESBA_BOOT_MODE__="admin";window.__HESBA_DEDICATED_MODE__="admin";window.__HESBA_BOOT_ROLE__="admin";try{localStorage.setItem("hisba_dedicated_app_mode_v1","admin");localStorage.setItem("hisba_session_role_v1","admin");}catch(e){}${actBootSnippet}</script>`,
           },
           {
             name: 'Hesba-Website-Standalone.html',
+            boot: '<script>window.__HESBA_BOOT_LANDING__=true;window.__HESBA_LANDING_ONLY__=true;</script>',
+          },
+          {
+            name: 'Hesba-Official-Website.html',
             boot: '<script>window.__HESBA_BOOT_LANDING__=true;window.__HESBA_LANDING_ONLY__=true;</script>',
           },
         ];
@@ -340,6 +350,11 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+    },
+    define: {
+      'process.env.OPENROUTER_API_KEY': JSON.stringify(
+        process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
+      ),
     },
     optimizeDeps: {
       entries: ['index.html'],

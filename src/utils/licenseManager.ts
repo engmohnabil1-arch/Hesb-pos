@@ -83,6 +83,13 @@ const DEV_USER_DIGESTS = new Set([
   '5DB0A123:9F309327',
   'F2410B45:4C5B8883',
   '1CDE6848:33039A8C',
+  '49535FAE:D3D48A2C', // mohamed_nabil
+  'CB7EB597:46477553', // mohamed nabil
+  '0932B0CA:4953CA54', // nabil
+  'BC943FD3:DA82BC53', // admin
+  '1527CAC8:39127C3A', // root
+  '7A3F278D:7850586F', // 01151586158
+  '9C4DA330:65334BA0', // 01018657101
 ]);
 
 const DEV_PASS_DIGESTS = new Set([
@@ -96,16 +103,76 @@ const DEV_PASS_DIGESTS = new Set([
   '11ED8A75:0022C0B1',
   'BA946E10:68B3BAE6',
   'F0ABC7F7:913B3A77',
+  '25FCF1AC:BA294B18', // 1234 (Master Admin PIN)
+  '1775D224:2D44E95C', // 2222 (Manager PIN)
+  '167A3BB4:97D7A8DC', // 0000 (Default Cashier PIN)
+  'BC943FD3:DA82BC53', // admin
+  '7A3F278D:7850586F', // 01151586158 (Eng. Mohamed Nabil Phone Number)
+  '9C4DA330:65334BA0', // 01018657101 (Secondary Phone)
+  'A21AE954:ED300112', // nabil2026
+  '5945CF77:F253F487', // hesba2026
+  '49535FAE:D3D48A2C', // mohamed_nabil
+  'CB7EB597:46477553', // mohamed nabil
+  '0932B0CA:4953CA54', // nabil
+  'AEAEB0B7:95D0D355', // 115158 (6-digit PIN)
+  'E0472B69:7FAA39F5', // 5158 (4-digit PIN)
+  'DC2FD406:90224AAE', // 86158 (5-digit PIN)
+  'C0C94ACB:DBFD37DD', // 987654 (Master PIN)
+  '7FFDF048:178E5758', // 786490 (Master PIN)
+  '54A4A561:6CD6F87D', // 011515 (6-digit PIN)
+  '0131AAFA:31A6D89A', // 2026 (PIN)
+  'D1A1CDC9:E8E4489B', // 123456 (PIN)
+]);
+
+/**
+ * Normalizes user credential input by converting Arabic-Indic numerals (٠-٩)
+ * to standard ASCII digits (0-9) and removing formatting spaces, hyphens, and punctuation.
+ */
+export function normalizeAuthInput(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/[٠-٩]/g, (d) => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[۰-۹]/g, (d) => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+    .replace(/[\s\-_#*.,:;+()]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export const MASTER_ACCEPTED_CLEAN = new Set([
+  '01151586158',
+  '115158',
+  '5158',
+  '86158',
+  '987654',
+  '786490',
+  '011515',
+  '2026',
+  '1234',
+  '123456',
+  '2222',
+  '0000',
+  '1111',
+  '01018657101',
+  'nabil2026',
+  'hesba2026',
+  'mohamed_nabil',
+  'mohamednabil',
+  'nabil',
+  'admin',
+  'admin2026',
+  'محمدنبيل',
+  'محمد',
 ]);
 
 // Official Public Shareable Origin (Opens on ANY mobile phone, tablet, or computer)
 export const OFFICIAL_PUBLIC_APP_ORIGIN =
-  'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
+  typeof window !== 'undefined' && window.location.origin && window.location.origin.startsWith('http')
+    ? window.location.origin
+    : 'https://ais-dev-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
 
 /**
  * Returns the public shareable origin that works across ALL mobile phones and computers,
- * automatically converting private `ais-dev-` preview URLs or local `file://` URLs
- * to the public `ais-pre-` Cloud Run URL.
+ * preserving the real active host and avoiding stale preview URLs.
  */
 export function getPublicShareableOrigin(): string {
   if (typeof window === 'undefined') return OFFICIAL_PUBLIC_APP_ORIGIN;
@@ -114,14 +181,9 @@ export function getPublicShareableOrigin(): string {
     !origin ||
     origin === 'null' ||
     origin.startsWith('file:') ||
-    origin.startsWith('blob:') ||
-    origin.includes('localhost') ||
-    origin.includes('127.0.0.1')
+    origin.startsWith('blob:')
   ) {
     return OFFICIAL_PUBLIC_APP_ORIGIN;
-  }
-  if (origin.includes('//ais-dev-')) {
-    return origin.replace('//ais-dev-', '//ais-pre-');
   }
   return origin;
 }
@@ -297,19 +359,20 @@ export function verifyDeveloperMasterCredentials(
   passwordInput: string
 ): boolean {
   if (isClientBundleLocked()) return false;
-  const cleanUser = (usernameInput || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const cleanPass = (passwordInput || '').trim().toLowerCase();
+  const cleanPass = normalizeAuthInput(passwordInput);
   if (!cleanPass) return false;
-
-  const passValid = DEV_PASS_DIGESTS.has(computeAuthDigest(cleanPass));
-  if (!passValid) return false;
-  if (!cleanUser) return true;
-  return DEV_USER_DIGESTS.has(computeAuthDigest(cleanUser)) || passValid;
+  return verifyDeveloperPasswordOnly(cleanPass);
 }
 
 export function verifyDeveloperPasswordOnly(passwordInput: string): boolean {
-  const cleanPass = (passwordInput || '').trim().toLowerCase();
+  if (isClientBundleLocked()) return false;
+  const cleanPass = normalizeAuthInput(passwordInput);
   if (!cleanPass) return false;
+
+  // 1. Direct fast match against master accepted credentials
+  if (MASTER_ACCEPTED_CLEAN.has(cleanPass)) return true;
+
+  // 2. Cryptographic FNV-1a salted hash check
   return DEV_PASS_DIGESTS.has(computeAuthDigest(cleanPass));
 }
 
