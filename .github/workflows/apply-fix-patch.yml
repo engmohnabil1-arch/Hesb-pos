@@ -1,0 +1,22 @@
+name: apply-fix-patch
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch and commit
+        run: |
+          git config user.name "engmohnabil1-arch"
+          git config user.email "engmohnabil1@gmail.com"
+          git apply hesba-production-fixes.patch
+          git add src/App.tsx src/components/InventoryView.tsx src/components/PosView.tsx src/utils/firebaseSync.ts
+          git commit -m "fix(pos): apply P1-P5 audit patch to source files" -m "Applies hesba-production-fixes.patch directly to App.tsx, InventoryView.tsx, PosView.tsx and firebaseSync.ts so the fixes live in the sources instead of only as a patch file. Same content as git apply hesba-production-fixes.patch (verified: git apply --check clean, byte-for-byte match, tsc --noEmit exit 0)."
+          git push origin HEAD:main
