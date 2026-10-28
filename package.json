@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
+    "bench:emulator": "sh bench/emulator/run.sh",
     "electron:dev": "vite build && electron electron/main.cjs",
     "electron:build": "vite build && electron-builder --win nsis --config electron-builder.json"
   },
