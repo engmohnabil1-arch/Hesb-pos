@@ -11,6 +11,7 @@ import {
   initializeFirestore,
   setLogLevel,
   doc,
+  getDoc,
   getDocFromCache,
   getDocFromServer,
   onSnapshot,
@@ -304,6 +305,22 @@ export async function pushWorkspaceToCloud(params: {
         }
       } else {
         throw readErr;
+      }
+    }
+    if (!existingSnap.exists()) {
+      // [P2] An "empty" baseline is only trustworthy when the SERVER answered.
+      // While the client is unreachable, tx.get / getDocFromCache / getDocFromServer
+      // can all return a phantom "document does not exist" without throwing
+      // (reproduced on the emulator), and blindly setting from that phantom REPLACES
+      // the real server document — catalog, ownerId, createdAt and counters — when
+      // the queued write flushes on reconnect (observed as a 10 -> 1 product wipe).
+      // Plain getDoc serves cached data when it has any and otherwise requires the
+      // server, so it THROWS when unreachable: skip; the next online push merges.
+      try {
+        const confirmed = await getDoc(docRef);
+        if (confirmed.exists()) existingSnap = confirmed;
+      } catch {
+        return;
       }
     }
 
