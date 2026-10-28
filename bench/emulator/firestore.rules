@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents/{document=**} {
+    // Bench-only emulator rules: this is an isolated local emulator, not production.
+    allow read, write: if true;
+  }
+}
