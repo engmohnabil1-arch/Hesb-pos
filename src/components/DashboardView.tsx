@@ -192,14 +192,50 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const hasComparison = compareBase > 0;
   const growthPct = hasComparison ? ((todayRevenue - compareBase) / compareBase) * 100 : 0;
 
-  // توقع الإقفال: معدل بيع الساعة الحالي × ساعات اليوم التشغيلي
+  // توقع الإقفال: مزيج 65% سرعة بيع اليوم + 35% متوسط آخر 7 أيام (لنفس الساعة)
   const OPEN_HOUR = 9;
   const CLOSE_HOUR = 23;
   const hourNow = nowHour + nowDate.getMinutes() / 60;
   const elapsedHours = Math.min(CLOSE_HOUR - OPEN_HOUR, Math.max(1, hourNow - OPEN_HOUR));
   const remainingHours = Math.max(0, CLOSE_HOUR - hourNow);
-  const salesPerHour = todayRevenue / elapsedHours;
-  const projectedFullDay = salesPerHour * (CLOSE_HOUR - OPEN_HOUR);
+  const todayRatePerHour = todayRevenue / elapsedHours;
+
+  const last7DayKeys: string[] = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(nowDate);
+    d.setDate(d.getDate() - i);
+    last7DayKeys.push(d.toDateString());
+  }
+  const weekSameTimeByDay = new Map<string, number>();
+  const weekFullByDay = new Map<string, number>();
+  completedOrders.forEach((o) => {
+    const d = new Date(o.timestamp);
+    if (isNaN(d.getTime())) return;
+    const key = d.toDateString();
+    if (!last7DayKeys.includes(key)) return;
+    weekFullByDay.set(key, (weekFullByDay.get(key) ?? 0) + o.total);
+    if (d.getHours() <= nowHour) {
+      weekSameTimeByDay.set(key, (weekSameTimeByDay.get(key) ?? 0) + o.total);
+    }
+  });
+  const activeWeekDays = last7DayKeys.filter((k) => (weekFullByDay.get(k) ?? 0) > 0);
+  const weekAvgSameTimeRevenue =
+    activeWeekDays.length > 0
+      ? activeWeekDays.reduce((sum, k) => sum + (weekSameTimeByDay.get(k) ?? 0), 0) /
+        activeWeekDays.length
+      : 0;
+  const weekAvgFullDayRevenue =
+    activeWeekDays.length > 0
+      ? activeWeekDays.reduce((sum, k) => sum + (weekFullByDay.get(k) ?? 0), 0) /
+        activeWeekDays.length
+      : 0;
+  const weekRatePerHour = activeWeekDays.length > 0 ? weekAvgSameTimeRevenue / elapsedHours : 0;
+  // محتاجين يومين على الأقل بتاريخ فعلي عشان متوسط الأسبوع يبقى ذو معنى
+  const hasWeekBaseline = activeWeekDays.length >= 2;
+  const todayWeight = hasWeekBaseline ? 0.65 : 1;
+  const weekWeight = hasWeekBaseline ? 0.35 : 0;
+  const blendedRatePerHour = todayRatePerHour * todayWeight + weekRatePerHour * weekWeight;
+  const projectedFullDay = blendedRatePerHour * (CLOSE_HOUR - OPEN_HOUR);
 
   const dayGreeting = nowHour < 12 ? 'صباح الخير' : nowHour < 17 ? 'طاب يومك' : 'مساء الخير';
 
@@ -531,17 +567,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
 
-          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+          <div
+            className="rounded-xl bg-white/5 border border-white/10 p-2.5"
+            title={
+              hasWeekBaseline
+                ? `متوسط إقفال آخر ${activeWeekDays.length} يوم: ${formatCurrency(
+                    weekAvgFullDayRevenue,
+                    currency,
+                    dialect
+                  )} · متوسط لنفس الوقت: ${formatCurrency(weekAvgSameTimeRevenue, currency, dialect)}`
+                : 'محتاج يومين على الأقل بمبيعات مسجلة عشان يشتغل متوسط الأسبوع'
+            }
+          >
             <div className="text-[10px] font-bold text-slate-400">متوقع تقفل النهاردة على</div>
             <div className="text-xs sm:text-sm font-black text-emerald-300 mt-0.5">
               {todayOrders.length === 0
                 ? 'لسه ما فيش فواتير النهاردة'
                 : formatCurrency(projectedFullDay, currency, dialect)}
             </div>
-            {todayOrders.length > 0 && remainingHours > 0.5 && (
-              <div className="text-[9px] text-slate-500 font-bold mt-0.5">
-                بمعدل بيع {formatCurrency(salesPerHour, currency, dialect)}/ساعة · باقي ~
-                {remainingHours.toFixed(1)} ساعة
+            {todayOrders.length > 0 && (
+              <div className="text-[9px] text-slate-500 font-bold mt-0.5 leading-relaxed">
+                مزيج{' '}
+                <span className="text-slate-300 font-black">
+                  {Math.round(todayWeight * 100)}%
+                </span>{' '}
+                سرعة اليوم ({formatCurrency(todayRatePerHour, currency, dialect)}/ساعة)
+                {hasWeekBaseline ? (
+                  <>
+                    {' '}
+                    +{' '}
+                    <span className="text-slate-300 font-black">
+                      {Math.round(weekWeight * 100)}%
+                    </span>{' '}
+                    متوسط {activeWeekDays.length} يوم (
+                    {formatCurrency(weekRatePerHour, currency, dialect)}/ساعة)
+                  </>
+                ) : (
+                  <> — مفيش أرشيف كافي لآخر 7 أيام</>
+                )}
+                {remainingHours > 0.5 ? ` · باقي ~${remainingHours.toFixed(1)} ساعة` : ''}
               </div>
             )}
           </div>
