@@ -4207,6 +4207,8 @@ export default function App() {
               })
             }
             openingFloat={openingFloat}
+            shiftOpenHour={systemSetup.shiftOpenHour ?? 9}
+            shiftCloseHour={systemSetup.shiftCloseHour ?? 23}
             businessType={systemSetup.businessType}
             onSelectBusinessType={handleSelectBusinessType}
             onNavigateTab={(tab) => setActiveTab(tab)}

@@ -59,6 +59,10 @@ interface DashboardViewProps {
   storeName?: string;
   onSaveStoreName?: (newName: string) => void;
   openingFloat?: number;
+  /** ساعة فتح المحل (24h) — من إعدادات الوردية */
+  shiftOpenHour?: number;
+  /** ساعة إقفال المحل (24h) — من إعدادات الوردية */
+  shiftCloseHour?: number;
   businessType?: BusinessActivityMode;
   onSelectBusinessType?: (mode: BusinessActivityMode) => void;
   onNavigateTab: (tab: ActiveTab) => void;
@@ -79,6 +83,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   cashierName,
   onSaveStoreName,
   openingFloat = 1500,
+  shiftOpenHour = 9,
+  shiftCloseHour = 23,
   businessType = 'restaurant_cafe',
   onSelectBusinessType,
   onNavigateTab,
@@ -193,8 +199,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const growthPct = hasComparison ? ((todayRevenue - compareBase) / compareBase) * 100 : 0;
 
   // توقع الإقفال: مزيج 65% سرعة بيع اليوم + 35% متوسط آخر 7 أيام (لنفس الساعة)
-  const OPEN_HOUR = 9;
-  const CLOSE_HOUR = 23;
+  // ساعات التشغيل بتيجي من إعدادات الوردية (شاشة الصلاحيات) — ولو الإعداد غلط نرجع للافتراضي
+  const hasValidShiftHours =
+    Number.isFinite(shiftOpenHour) &&
+    Number.isFinite(shiftCloseHour) &&
+    shiftOpenHour >= 0 &&
+    shiftOpenHour <= 23 &&
+    shiftCloseHour > shiftOpenHour &&
+    shiftCloseHour <= 24;
+  const OPEN_HOUR = hasValidShiftHours ? shiftOpenHour : 9;
+  const CLOSE_HOUR = hasValidShiftHours ? shiftCloseHour : 23;
   const hourNow = nowHour + nowDate.getMinutes() / 60;
   const elapsedHours = Math.min(CLOSE_HOUR - OPEN_HOUR, Math.max(1, hourNow - OPEN_HOUR));
   const remainingHours = Math.max(0, CLOSE_HOUR - hourNow);

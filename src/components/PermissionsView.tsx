@@ -1032,6 +1032,65 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               />
             </div>
 
+            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2 md:col-span-2">
+              <label className="block font-bold text-slate-900 text-xs sm:text-sm">
+                ساعات تشغيل المحل (بتتحكم في توقع إقفال اليوم):
+              </label>
+              <p className="text-[11px] text-slate-600">
+                بنظام 24 ساعة — مثال: من 9 إلى 23 يعني من 9 الصبح لـ 11 بالليل. كارت «ملخص يومك» في لوحة المالك
+                بيحسب معدل البيع على الساعات دي.
+              </p>
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <span className="block text-[10px] font-bold text-slate-500 mb-1">من ساعة (الفتح)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="23"
+                    step="1"
+                    value={currentSetup.shiftOpenHour ?? 9}
+                    onChange={(e) => {
+                      if (onUpdateSystemSetup) {
+                        const raw = parseInt(e.target.value, 10);
+                        onUpdateSystemSetup({
+                          ...currentSetup,
+                          shiftOpenHour: isNaN(raw) ? 9 : Math.min(23, Math.max(0, raw)),
+                        });
+                        triggerSavedBanner();
+                      }
+                    }}
+                    className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono font-black text-sm focus:outline-none focus:border-sky-400"
+                  />
+                </div>
+                <div className="flex-1">
+                  <span className="block text-[10px] font-bold text-slate-500 mb-1">إلى ساعة (الإقفال)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="1"
+                    value={currentSetup.shiftCloseHour ?? 23}
+                    onChange={(e) => {
+                      if (onUpdateSystemSetup) {
+                        const raw = parseInt(e.target.value, 10);
+                        onUpdateSystemSetup({
+                          ...currentSetup,
+                          shiftCloseHour: isNaN(raw) ? 23 : Math.min(24, Math.max(1, raw)),
+                        });
+                        triggerSavedBanner();
+                      }
+                    }}
+                    className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono font-black text-sm focus:outline-none focus:border-sky-400"
+                  />
+                </div>
+              </div>
+              {(currentSetup.shiftCloseHour ?? 23) <= (currentSetup.shiftOpenHour ?? 9) && (
+                <p className="text-[11px] text-rose-700 font-bold">
+                  ساعة الإقفال لازم تكون بعد ساعة الفتح — لحد ما تصلّحها التوقع شغال على 9 ص – 11 م.
+                </p>
+              )}
+            </div>
+
             <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
               <label className="block font-bold text-slate-900 text-xs sm:text-sm">
                 رسوم خدمة التوصيل الافتراضية (ج.م):

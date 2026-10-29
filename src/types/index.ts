@@ -171,6 +171,10 @@ export interface SystemSetupConfig {
   language?: 'ar' | 'en';
   defaultDeliveryFee?: number;
   defaultOpeningFloat?: number;
+  /** ساعة فتح المحل بنظام 24 ساعة (0-23) — تُستخدم في توقع إقفال اليوم */
+  shiftOpenHour?: number;
+  /** ساعة إقفال المحل بنظام 24 ساعة (1-24) — لازم تكون بعد ساعة الفتح */
+  shiftCloseHour?: number;
   blindShiftClosing?: boolean;
   businessType?: BusinessActivityMode;
   salonGenderMode?: SalonGenderMode;
