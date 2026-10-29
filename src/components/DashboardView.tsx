@@ -144,7 +144,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold);
 
   // ===== DAILY BRIEFING (ملخص يوم المالك في نظرة واحدة) =====
-  const todayKey = new Date().toDateString();
+  const nowDate = new Date();
+  const todayKey = nowDate.toDateString();
   const isSameDay = (raw?: string) => {
     if (!raw) return false;
     const parsed = new Date(raw);
@@ -168,7 +169,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return s + Math.max(0, o.total - (o.paidAmount ?? 0));
   }, 0);
   const outOfStockCount = products.filter((p) => p.stock <= 0).length;
-  const nowHour = new Date().getHours();
+  const nowHour = nowDate.getHours();
+
+  // ===== مقارنة بمبيعات امبارح (لنفس الساعة) + توقع إجمالي اليوم =====
+  const yesterdayDate = new Date(nowDate);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterdayKey = yesterdayDate.toDateString();
+  const isYesterday = (raw?: string) => {
+    if (!raw) return false;
+    const parsed = new Date(raw);
+    return !isNaN(parsed.getTime()) && parsed.toDateString() === yesterdayKey;
+  };
+  const yesterdayOrders = completedOrders.filter((o) => isYesterday(o.timestamp));
+  const yesterdayRevenue = yesterdayOrders.reduce((s, o) => s + o.total, 0);
+  const yesterdaySameTimeRevenue = yesterdayOrders
+    .filter((o) => {
+      const d = new Date(o.timestamp);
+      return !isNaN(d.getTime()) && d.getHours() <= nowHour;
+    })
+    .reduce((s, o) => s + o.total, 0);
+  const compareBase = yesterdaySameTimeRevenue > 0 ? yesterdaySameTimeRevenue : yesterdayRevenue;
+  const hasComparison = compareBase > 0;
+  const growthPct = hasComparison ? ((todayRevenue - compareBase) / compareBase) * 100 : 0;
+
+  // توقع الإقفال: معدل بيع الساعة الحالي × ساعات اليوم التشغيلي
+  const OPEN_HOUR = 9;
+  const CLOSE_HOUR = 23;
+  const hourNow = nowHour + nowDate.getMinutes() / 60;
+  const elapsedHours = Math.min(CLOSE_HOUR - OPEN_HOUR, Math.max(1, hourNow - OPEN_HOUR));
+  const remainingHours = Math.max(0, CLOSE_HOUR - hourNow);
+  const salesPerHour = todayRevenue / elapsedHours;
+  const projectedFullDay = salesPerHour * (CLOSE_HOUR - OPEN_HOUR);
+
   const dayGreeting = nowHour < 12 ? 'صباح الخير' : nowHour < 17 ? 'طاب يومك' : 'مساء الخير';
 
   // Order Channels Breakdown
@@ -470,6 +502,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               {formatCurrency(creditOutstanding, currency, dialect)}
             </div>
+          </div>
+        </div>
+
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div
+            className="rounded-xl bg-white/5 border border-white/10 p-2.5 flex items-center justify-between gap-2"
+            title={hasComparison ? `إجمالي مبيعات امبارح بالكامل: ${formatCurrency(yesterdayRevenue, currency, dialect)}` : undefined}
+          >
+            <div>
+              <div className="text-[10px] font-bold text-slate-400">امبارح لنفس الوقت</div>
+              <div className="text-xs sm:text-sm font-black text-slate-200 mt-0.5">
+                {hasComparison
+                  ? formatCurrency(compareBase, currency, dialect)
+                  : 'مفيش مبيعات مسجلة امبارح'}
+              </div>
+            </div>
+            {hasComparison && (
+              <span
+                className={`text-[11px] font-black px-2 py-1 rounded-lg border shrink-0 ${
+                  growthPct >= 0
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                }`}
+              >
+                {growthPct >= 0 ? '▲' : '▼'} {Math.abs(growthPct).toFixed(0)}%
+              </span>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">متوقع تقفل النهاردة على</div>
+            <div className="text-xs sm:text-sm font-black text-emerald-300 mt-0.5">
+              {todayOrders.length === 0
+                ? 'لسه ما فيش فواتير النهاردة'
+                : formatCurrency(projectedFullDay, currency, dialect)}
+            </div>
+            {todayOrders.length > 0 && remainingHours > 0.5 && (
+              <div className="text-[9px] text-slate-500 font-bold mt-0.5">
+                بمعدل بيع {formatCurrency(salesPerHour, currency, dialect)}/ساعة · باقي ~
+                {remainingHours.toFixed(1)} ساعة
+              </div>
+            )}
           </div>
         </div>
 
