@@ -76,6 +76,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   dialect,
   branchName = 'الفرع الرئيسي',
   storeName = '',
+  cashierName,
   onSaveStoreName,
   openingFloat = 1500,
   businessType = 'restaurant_cafe',
@@ -141,6 +142,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const profitMarginPct =
     totalRevenue > 0 ? Math.max(0, (grossProfit / totalRevenue) * 100) : 55;
   const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold);
+
+  // ===== DAILY BRIEFING (ملخص يوم المالك في نظرة واحدة) =====
+  const todayKey = new Date().toDateString();
+  const isSameDay = (raw?: string) => {
+    if (!raw) return false;
+    const parsed = new Date(raw);
+    return !isNaN(parsed.getTime()) && parsed.toDateString() === todayKey;
+  };
+  const todayOrders = completedOrders.filter((o) => isSameDay(o.timestamp));
+  const todayRevenue = todayOrders.reduce((s, o) => s + o.total, 0);
+  const todayTicketValue = todayOrders.length > 0 ? todayRevenue / todayOrders.length : 0;
+  const todayCashCollected = todayOrders.reduce((s, o) => {
+    if (o.paymentMethod === 'cash') return s + o.total;
+    if (o.paymentMethod === 'split') return s + (o.splitCashAmount ?? o.total / 2);
+    if (o.paymentMethod === 'credit') return s + (o.paidAmount ?? 0);
+    return s;
+  }, 0);
+  const todayExpensesTotal = expenses
+    .filter((e) => isSameDay(e.date))
+    .reduce((s, e) => s + e.amount, 0);
+  const expectedDrawerCash = openingFloat + todayCashCollected - todayExpensesTotal;
+  const creditOutstanding = orders.reduce((s, o) => {
+    if (o.paymentMethod !== 'credit' || o.status !== 'completed') return s;
+    return s + Math.max(0, o.total - (o.paidAmount ?? 0));
+  }, 0);
+  const outOfStockCount = products.filter((p) => p.stock <= 0).length;
+  const nowHour = new Date().getHours();
+  const dayGreeting = nowHour < 12 ? 'صباح الخير' : nowHour < 17 ? 'طاب يومك' : 'مساء الخير';
 
   // Order Channels Breakdown
   const dineInOrders = completedOrders.filter((o) => o.orderType === 'dine_in');
@@ -368,6 +397,110 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-5 pb-16">
+      {/* =====================================================================
+          ROW 0: DAILY BRIEFING — ملخص اليوم في نظرة واحدة (أول حاجة المالك يشوفها)
+         ===================================================================== */}
+      <div className="rounded-2xl border border-emerald-500/25 bg-gradient-to-l from-emerald-950/40 via-[#0F172A]/95 to-[#0F172A]/95 p-4 sm:p-5 shadow-xl backdrop-blur-md">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-black text-white">
+              {dayGreeting}
+              {cashierName ? ` يا ${cashierName.split(' ')[0]}` : ''} — ملخص يومك
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-400 font-bold mt-1 flex items-center gap-1.5 flex-wrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>{branchName}</span>
+              <span className="text-slate-600">·</span>
+              <span>
+                {new Date().toLocaleDateString('ar-EG', {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                })}
+              </span>
+            </p>
+          </div>
+
+          {onOpenShiftClosing && (
+            <button
+              type="button"
+              onClick={onOpenShiftClosing}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 px-3.5 py-2 text-xs font-black text-emerald-300 transition shrink-0 cursor-pointer"
+            >
+              <FileCheck2 className="h-4 w-4" />
+              <span>تقفيل الوردية وتقرير Z</span>
+            </button>
+          )}
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 lg:grid-cols-5 gap-2">
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">مبيعات النهاردة</div>
+            <div className="text-sm sm:text-base font-black text-emerald-400 mt-0.5">
+              {formatCurrency(todayRevenue, currency, dialect)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">عدد الفواتير</div>
+            <div className="text-sm sm:text-base font-black text-white mt-0.5 font-mono">
+              {todayOrders.length}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">متوسط الفاتورة</div>
+            <div className="text-sm sm:text-base font-black text-slate-200 mt-0.5">
+              {formatCurrency(todayTicketValue, currency, dialect)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">المتوقع في الدرج</div>
+            <div className="text-sm sm:text-base font-black text-sky-300 mt-0.5">
+              {formatCurrency(expectedDrawerCash, currency, dialect)}
+            </div>
+            <div className="text-[9px] text-slate-500 font-bold mt-0.5">
+              عهدة {formatCurrency(openingFloat, currency, dialect)} + كاش − مصروفات اليوم
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
+            <div className="text-[10px] font-bold text-slate-400">آجل مستحق على العملاء</div>
+            <div
+              className={`text-sm sm:text-base font-black mt-0.5 ${
+                creditOutstanding > 0 ? 'text-amber-400' : 'text-slate-300'
+              }`}
+            >
+              {formatCurrency(creditOutstanding, currency, dialect)}
+            </div>
+          </div>
+        </div>
+
+        {(lowStockItems.length > 0 || creditOutstanding > 0) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {lowStockItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('inventory')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 px-3 py-1.5 text-[11px] font-black text-amber-300 transition cursor-pointer"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>
+                  {lowStockItems.length} صنف وصل حد الطلب (منهم {outOfStockCount} نافد) — راجع المخزون
+                </span>
+              </button>
+            )}
+            {creditOutstanding > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('reports')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 px-3 py-1.5 text-[11px] font-black text-slate-300 transition cursor-pointer"
+              >
+                <Wallet className="h-3.5 w-3.5 text-amber-400" />
+                <span>في فواتير آجل لسه ما اتحصلتش — افتح كشف الآجل</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* =====================================================================
           ROW 1: EXECUTIVE BOARDROOM TELEMETRY BAR + DIRECT STORE NAME EDITOR
          ===================================================================== */}

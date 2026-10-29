@@ -288,6 +288,8 @@ export default function App() {
       return false;
     }
   });
+  // بوابة المطوّر بقت محمية: الضغط السري على الفوتر بيفتح شاشة PIN المالك الأول
+  const [isDevPortalGateOpen, setIsDevPortalGateOpen] = useState<boolean>(false);
   const [isLandingPageOpen, setIsLandingPageOpen] = useState<boolean>(() => {
     try {
       if (
@@ -3740,7 +3742,14 @@ export default function App() {
             setIsLicenseModalOpen(true);
           }}
           onOpenDeveloperPortal={() => {
-            setIsDeveloperAppOpen(true);
+            // فتح مباشر لو المطوّر دخل ببيانات الماستر في نفس الجلسة، وإلا لازم PIN المالك
+            try {
+              if (sessionStorage.getItem('hisba_dev_app_unlocked_v1') === '1') {
+                setIsDeveloperAppOpen(true);
+                return;
+              }
+            } catch (_e) {}
+            setIsDevPortalGateOpen(true);
           }}
           dedicatedMode={dedicatedMode}
           onChangeDedicatedMode={handleChangeDedicatedMode}
@@ -4560,6 +4569,20 @@ export default function App() {
         allowManagerPin={false}
         actionTitle="دخول لوحة مالك النشاط (الأونر)"
         actionDescription="أدخل الرقم السري الخاص بمالك النشاط (الأونر) فقط لفتح الأرباح الصافية والإعدادات"
+      />
+
+      {/* بوابة المطوّر وشاشة توليد الأكواد — مقفولة بـ PIN المالك (مش أي كاشير يفتحها) */}
+      <AdminPinModal
+        isOpen={isDevPortalGateOpen}
+        onClose={() => setIsDevPortalGateOpen(false)}
+        onSuccess={() => {
+          setIsDevPortalGateOpen(false);
+          setIsDeveloperAppOpen(true);
+        }}
+        correctPin={adminPin}
+        allowManagerPin={false}
+        actionTitle="بوابة المطوّر وتوليد أكواد التفعيل"
+        actionDescription="هذه الشاشة محمية — أدخل الرقم السري لمالك النشاط لفتحها"
       />
 
       {/* Cloud Sync, Excel Menu Import/Export & Hardware Printer Hub */}
