@@ -1108,6 +1108,39 @@ export const PosView: React.FC<PosViewProps> = ({
     return matchesSearch && p.category === selectedCategory;
   }), [modeProducts, selectedVirtualBrandId, searchQuery, selectedCategory]);
 
+  // Fast function-key picks (F5-F7): the 3 best sellers, falling back to the first visible items
+  const quickPickProducts = React.useMemo(() => {
+    const soldQty = new Map<string, number>();
+    (orders || []).forEach((o) => {
+      (o.items || []).forEach((it) => {
+        const pid = it?.product?.id;
+        if (!pid) return;
+        soldQty.set(pid, (soldQty.get(pid) || 0) + (it.quantity || 0));
+      });
+    });
+    const picks: typeof filteredProducts = [];
+    Array.from(soldQty.entries())
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([pid]) => {
+        const found = modeProducts.find((p) => p.id === pid);
+        if (found && picks.length < 3 && !picks.some((x) => x.id === found.id)) picks.push(found);
+      });
+    if (picks.length < 3) {
+      filteredProducts.forEach((p) => {
+        if (picks.length < 3 && !picks.some((x) => x.id === p.id)) picks.push(p);
+      });
+    }
+    return picks;
+  }, [orders, modeProducts, filteredProducts]);
+
+  // Desktop/tablet only: cursor lands in the product search the moment the POS opens
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(max-width: 1023px)').matches) return;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 200);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Request Manager Authorization helper
   const requestManagerOverride = (params: {
     title: string;
@@ -1959,6 +1992,13 @@ export const PosView: React.FC<PosViewProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // 1. Fast Key Shortcuts
+      if (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
       if (e.key === 'F1') {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -1985,6 +2025,15 @@ export const PosView: React.FC<PosViewProps> = ({
           setTimeout(() => {
             finalizeOrderCreation();
           }, 10);
+        }
+        return;
+      }
+
+      if (e.key === 'F5' || e.key === 'F6' || e.key === 'F7') {
+        const pick = quickPickProducts[e.key === 'F5' ? 0 : e.key === 'F6' ? 1 : 2];
+        if (pick) {
+          e.preventDefault();
+          addToCart(pick);
         }
         return;
       }
@@ -2393,6 +2442,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     e.preventDefault();
                     addToCart(scaleMatch.scaledProduct);
                     setSearchQuery('');
+                    searchInputRef.current?.focus();
                     return;
                   }
                   // 2. Check exact barcode or SKU match
@@ -2405,6 +2455,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     e.preventDefault();
                     addToCart(exactProd);
                     setSearchQuery('');
+                    searchInputRef.current?.focus();
                   }
                 }
               }}
