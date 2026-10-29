@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BellRing,
   CheckCircle2,
@@ -72,6 +72,7 @@ import {
   getInitialWholesaleForActivity,
 } from './data/initialData';
 import { LoginScreen } from './components/LoginScreen';
+import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { DeveloperKeygenApp } from './components/DeveloperKeygenApp';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
@@ -131,6 +132,7 @@ import {
   verifyBootSignature,
   getPinDigestForRole,
   setRolePinHash,
+  verifyPinInput,
 } from './utils/securityEngine';
 import {
   requestPersistentStorage,
@@ -1245,6 +1247,17 @@ export default function App() {
   });
   const [viewMode, setViewMode] = useState<ViewMode>('tablet');
 
+  // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY by a real login event, so the
+  // boot/auto-auth paths that intentionally skip LoginScreen (?app=pos, signed bundles,
+  // landing preview) keep opening the POS exactly as before.
+  const [isPosSessionArmed, setIsPosSessionArmed] = useState<boolean>(false);
+  const [isPosSessionUnlocked, setIsPosSessionUnlocked] = useState<boolean>(false);
+
+  // Leaving the POS tab re-arms the lock: the next time the POS screen opens it demands the PIN again
+  useEffect(() => {
+    if (activeTab !== 'pos') setIsPosSessionUnlocked(false);
+  }, [activeTab]);
+
   // Modals
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [isBarcodeOpen, setIsBarcodeOpen] = useState<boolean>(false);
@@ -2268,6 +2281,8 @@ export default function App() {
     setUserRole('admin');
     setCashierName('أحمد فؤاد (مدير النظام)');
     setActiveTab('dashboard');
+    setIsPosSessionArmed(true);
+    setIsPosSessionUnlocked(false);
     setIsAuthenticated(true);
   };
 
@@ -2319,6 +2334,8 @@ export default function App() {
     setIsTemporaryBreakLock(false);
     setLastClosedShiftMessage(null);
     recordCashierClockIn(selectedName);
+    setIsPosSessionArmed(true);
+    setIsPosSessionUnlocked(false);
     setIsAuthenticated(true);
   };
 
@@ -2375,7 +2392,37 @@ export default function App() {
     if (enforcedRole === 'cashier') {
       recordCashierClockIn(params.cashierName);
     }
+    setIsPosSessionArmed(true);
+    setIsPosSessionUnlocked(false);
     setIsAuthenticated(true);
+  };
+
+  // POS Session Lock verification — mirrors the LoginScreen credential acceptance rules exactly:
+  // the matched employee's own password (or the shared cashier PIN when none is set), the manager
+  // PIN only for an actual manager session, and the Owner PIN as a universal override. So every PIN
+  // that opens a shift also opens this lock, and nothing weaker than the login screen is accepted.
+  const verifyPosSessionPin = (enteredPin: string): boolean => {
+    const clean = String(enteredPin || '').trim();
+    if (!clean) return false;
+
+    const matchedEmployee = employees.find(
+      (emp) =>
+        emp.name.trim().toLowerCase() === cashierName.trim().toLowerCase() ||
+        cashierName.trim().includes(emp.name.trim())
+    );
+
+    if (matchedEmployee) {
+      const hasCustomEmpPass = Boolean(matchedEmployee.password && matchedEmployee.password.trim());
+      const isEmpPassValid = hasCustomEmpPass
+        ? verifyPinInput(clean, matchedEmployee.password, 'cashier')
+        : verifyPinInput(clean, cashierPin, 'cashier');
+      if (isEmpPassValid) return true;
+    } else if (verifyPinInput(clean, cashierPin, 'cashier')) {
+      return true;
+    }
+
+    if (userRole === 'manager' && verifyPinInput(clean, managerPin, 'manager')) return true;
+    return verifyPinInput(clean, adminPin, 'admin');
   };
 
   // Cashier Temporary Break Lock (صلاة / أكل / حمام) — keeps shift open!
@@ -3792,6 +3839,10 @@ export default function App() {
     );
   }
 
+  // POS Session Lock evaluation for this render
+  const isPosSessionLocked =
+    isPosSessionArmed && isAuthenticated && activeTab === 'pos' && !isPosSessionUnlocked;
+
   // 2. AUTHENTICATED APP VIEW
   const renderInnerApp = () => (
     <div
@@ -3801,6 +3852,16 @@ export default function App() {
         activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-full overflow-y-auto'
       }`}
     >
+      {/* POS Session Lock — PIN gate covering the whole session while the POS screen is open */}
+      {isPosSessionLocked && (
+        <PosSessionLockScreen
+          cashierName={cashierName}
+          branchName={activeBranch.name}
+          onVerifyPin={verifyPosSessionPin}
+          onUnlock={() => setIsPosSessionUnlocked(true)}
+        />
+      )}
+
       {/* Unified Top Sticky Bar (Header + Navigation Stacked Cleanly Without Any Overlap) */}
       <div className="shrink-0 bg-white shadow-2xs z-40">
         {!licenseState.isActivated && (
