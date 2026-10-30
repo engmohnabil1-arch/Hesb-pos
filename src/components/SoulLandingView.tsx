@@ -660,11 +660,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     <div className="text-[10px] font-black border-b border-dashed border-[#2B2117] pb-1">الفاتورة الحالية</div>
                     <div className="mt-2 space-y-1.5 text-[10px]">
                       <div className="flex justify-between">
-                        <span>كشري ×1</span>
+                        <span>كشري ×١</span>
                         <span>٢٥ج</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>بيبسي ×1</span>
+                        <span>بيبسي ×١</span>
                         <span>١٥ج</span>
                       </div>
                       <div className="flex justify-between font-black border-t border-dashed mt-2 pt-2">
