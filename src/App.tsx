@@ -100,7 +100,7 @@ import { LicenseActivationModal } from './components/LicenseActivationModal';
 import { CloudAndBackupModal } from './components/CloudAndBackupModal';
 import { DevicesAndAppsModal } from './components/DevicesAndAppsModal';
 import { SmartQrMenuModal } from './components/SmartQrMenuModal';
-import { MarketingLandingView } from './components/MarketingLandingView';
+import { SoulLandingView } from './components/SoulLandingView';
 import { DeviceSetupWizardModal } from './components/DeviceSetupWizardModal';
 import {
   DeviceLicenseState,
@@ -3674,7 +3674,7 @@ export default function App() {
   // SHOW MARKETING LANDING PAGE IF REQUESTED (?view=landing OR user opened it) - MUST BE FIRST FOR PUBLIC VISITORS
   if (isLandingPageOpen) {
     return (
-      <MarketingLandingView
+      <SoulLandingView
         currentBusinessType={systemSetup.businessType}
         onSelectPreviewActivity={handleSelectBusinessType}
         onClose={() => {
