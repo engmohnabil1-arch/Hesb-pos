@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Menu,
   MessageCircle,
   Phone,
   Printer,
@@ -12,6 +13,7 @@ import {
   Sparkles,
   Store,
   WifiOff,
+  X,
   Zap,
 } from 'lucide-react';
 import type { BusinessActivityMode, AppDedicatedMode } from '../types';
@@ -22,9 +24,17 @@ import scaleImg from '../assets/images/cash_drawer_scale_1791308679016.jpg';
 import heroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 
 const WHATSAPP_NUMBER = '201151586158';
-const PHONE_DISPLAY = '01151586158';
+// نفس الرقم في مكان واحد بس — أي تعديل بيتطبق هنا على الرابط و على الرقم المعروض
+const PHONE_DISPLAY = `0${WHATSAPP_NUMBER.slice(2)}`;
+const SUPPORT_EMAIL = 'engmohnabil1@gmail.com';
 
 const waLink = (text: string) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+
+// أرقام موحّدة عربي (١٢٣) زي باقي الصفحة — من غير خلط بين اللاتيني والعربي
+const arNum = (value: number | string) =>
+  String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+const money = (value: number) => arNum(value.toLocaleString('en-US').replace(/,/g, '٬'));
 
 interface SoulLandingViewProps {
   currentBusinessType?: BusinessActivityMode;
@@ -96,7 +106,7 @@ const VALUE_CARDS = [
     icon: ShieldCheck,
     tag: 'أمان الفاتورة',
     title: 'مفيش فاتورة هتتكرر مرتين تاني',
-    desc: 'كل فاتورة ليها ختم وسيريال محمي بـ Salt / sig() — أي محاولة تكرار بتترفض فورًا وبتتسجل.',
+    desc: 'كل فاتورة ليها ختم وسيريال فريد — أي محاولة تكرار بتترفض فورًا وبتتسجل، والفاتورة موقّعة ومش قابلة للتعديل بعد طباعتها.',
   },
   {
     icon: Store,
@@ -149,11 +159,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
     setMobileNav(false);
   }, []);
 
-  const startDemo = useCallback(() => {
-    scrollToId('pricing');
-    showToast('انزل تحت شوف الباقات، وفيه تجربة مجانية من غير فيزا');
-  }, [scrollToId, showToast]);
-
+  // الإجمالي = اشتراك نقطة كاشير واحد × عدد النقاط × 12 شهر × المدة
   const cloudTotalCost = useMemo(
     () => calcDevices * calcMonthlyFee * 12 * calcYears,
     [calcDevices, calcMonthlyFee, calcYears]
@@ -163,7 +169,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
   const pickSector = (index: number) => {
     setActiveSector(index);
-    showToast(`قطاع ${SECTORS[index].name} — جاهز ومضبوط على شغله ✅`);
+    showToast(`قطاع ${SECTORS[index].name} — مفعّل، دوس على الزرار تحت عشان تفتحه`);
   };
 
   const trySector = (index: number) => {
@@ -201,6 +207,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           background-position: 0 0, 7px 11px;
         }
         .hesba-soul .raise { box-shadow: var(--shadow); }
+        /* لازم يفضل باين للمستخدم اللي بيمشي بالكيبورد */
+        .hesba-soul a:focus-visible,
+        .hesba-soul button:focus-visible,
+        .hesba-soul [tabindex]:focus-visible {
+          outline: 3px solid var(--terracotta);
+          outline-offset: 2px;
+          border-radius: 8px;
+        }
         @keyframes soulSlideUp {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
@@ -225,10 +239,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </div>
             <div className="leading-tight min-w-0">
               <div className="font-black text-[17px] tracking-tight">حِسبة</div>
-              <div className="text-[10px] text-[var(--muted)] font-bold">HESBA POS • صنع في مصر</div>
+              <div className="text-[11px] text-[var(--muted)] font-bold">HESBA POS • صنع في مصر</div>
             </div>
-            <span className="hidden lg:inline-flex mr-2 px-2.5 py-1 rounded-full border border-[var(--line)] text-[11px] font-bold bg-[var(--paper)] font-mono">
-              HSB-RST-2027
+            <span className="hidden lg:inline-flex mr-2 px-2.5 py-1 rounded-full border border-[var(--line)] text-[11px] font-bold bg-[var(--paper)]">
+              أوفلاين ١٠٠٪ • ١٢ قطاع
             </span>
           </div>
 
@@ -274,15 +288,20 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               type="button"
               onClick={() => setMobileNav((v) => !v)}
               className="xl:hidden w-9 h-9 rounded-full border border-[var(--line)] bg-[var(--paper)] flex items-center justify-center cursor-pointer"
-              aria-label="القائمة"
+              aria-label={mobileNav ? 'إغلاق القائمة' : 'فتح القائمة'}
+              aria-expanded={mobileNav}
+              aria-controls="soul-mobile-nav"
             >
-              <ChevronDown size={16} className={mobileNav ? 'rotate-180 transition-transform' : 'transition-transform'} />
+              {mobileNav ? <X size={16} /> : <Menu size={16} />}
             </button>
           </div>
         </div>
 
         {mobileNav && (
-          <div className="xl:hidden border-t border-[var(--line)] bg-[var(--paper)] px-5 py-3 grid grid-cols-2 gap-2 text-[13px] font-bold">
+          <div
+            id="soul-mobile-nav"
+            className="xl:hidden border-t border-[var(--line)] bg-[var(--paper)] px-5 py-3 grid grid-cols-2 gap-2 text-[13px] font-bold"
+          >
             {[
               { label: 'الحكاية', id: 'story' },
               { label: 'المميزات', id: 'features' },
@@ -365,13 +384,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </a>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-mono text-[var(--muted)] border-t border-dotted border-[var(--line)] pt-4 max-w-[520px]">
-              <span className="px-2 py-1 rounded bg-[var(--paper)] border border-[var(--line)]">Salt/sig()/HSB-RST-2027</span>
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11.5px] font-bold text-[var(--muted)] border-t border-dotted border-[var(--line)] pt-4 max-w-[520px]">
+              <span className="px-2 py-1 rounded bg-[var(--paper)] border border-[var(--line)]">فاتورة موقّعة ومحمية من التكرار</span>
               <span>• ١٢ قطاع محميين</span>
               <span>• رخصة جهاز بدون نت</span>
             </div>
 
-            {onClose && (
+            {onClose ? (
               <button
                 type="button"
                 onClick={onClose}
@@ -380,33 +399,48 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <ArrowLeft size={13} className="rotate-180" />
                 رجوع للمنظومة
               </button>
+            ) : (
+              onLaunchDemo && (
+                <button
+                  type="button"
+                  onClick={() => onLaunchDemo(null)}
+                  className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--green)] hover:text-[var(--green-light)] transition cursor-pointer underline underline-offset-4"
+                >
+                  <ArrowLeft size={13} className="rotate-180" />
+                  افتح المنظومة كاملة
+                </button>
+              )
             )}
           </div>
 
-          {/* Real product photo in a paper frame */}
+          {/* إطار ورقي لصورة الكاشير */}
           <div className="relative lg:sticky lg:top-[90px] rise">
             <div className="relative bg-[var(--paper)] rounded-[26px] border border-[var(--line)] p-3 shadow-[0_20px_60px_rgba(10,77,46,0.12)] rotate-[0.8deg] hover:rotate-0 transition-transform duration-500">
               <div className="absolute -top-3 right-10 w-[60px] h-[14px] rounded-full bg-[#C9C5BA]/80 shadow-sm rotate-[-8deg]" />
               <div className="rounded-[18px] overflow-hidden border border-[var(--line)] bg-[#F0E6CE]">
                 <img
                   src={posTerminalImg}
-                  alt="شاشة كاشير حِسبة على تابلت لمس على كاونتر محل"
+                  alt="شاشة كاشير حِسبة على تابلت لمس على كاونتر محل (صورة توضيحية)"
                   className="w-full h-[300px] sm:h-[340px] object-cover"
+                  width={900}
+                  height={672}
                   loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                 />
               </div>
               <div className="pt-3 pb-1 px-1 flex items-center justify-between gap-2">
                 <div className="text-[11px] font-bold text-[var(--muted)]">
-                  كاشير حِسبة على تابلت لمس — صورة حقيقية
+                  كاشير حِسبة على تابلت لمس — صورة توضيحية
                 </div>
-                <div className="text-[10px] font-bold px-2 py-1 rounded-full bg-[#E8F5E9] text-[#0a4d2e] border border-[#C8E6C9]">
+                <div className="text-[11px] font-bold px-2 py-1 rounded-full bg-[#E8F5E9] text-[#0a4d2e] border border-[#C8E6C9]">
                   أوفلاين ١٠٠٪
                 </div>
               </div>
             </div>
             <div className="absolute -right-3 top-[55%] hidden lg:block">
               <div className="w-[124px] bg-[#FFF8E7] border border-[var(--line)] rounded-[12px] p-2 rotate-[4deg] shadow-sm">
-                <div className="text-[10px] leading-4 font-bold">مفيش ورقة هتضيع تاني يا عم عبده!</div>
+                <div className="text-[11px] leading-5 font-bold">مفيش ورقة هتضيع تاني يا عم عبده!</div>
                 <div className="hand text-[13px] text-[var(--terracotta)] mt-1">- محمد</div>
               </div>
             </div>
@@ -420,7 +454,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           {[
             { icon: WifiOff, t: 'أوفلاين بالكامل', s: 'بدون نت ولا سيرفر' },
             { icon: Store, t: '١٢ قطاع', s: 'كل قطاع متفصل' },
-            { icon: ShieldCheck, t: 'فاتورة محمية', s: 'Salt / sig()' },
+            { icon: ShieldCheck, t: 'فاتورة محمية', s: 'موقّعة ومنع تكرار' },
             { icon: MessageCircle, t: 'دعم مباشر', s: 'مع صاحب النظام' },
           ].map((item) => (
             <div
@@ -446,9 +480,12 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             <div className="aspect-[4/3] rounded-[18px] bg-[#F5E8C7] border border-[var(--line)] overflow-hidden relative">
               <img
                 src={heroBannerImg}
-                alt="كاشير ومحل مصري صغير أثناء البيع"
+                alt="كاشير ومحل مصري صغير أثناء البيع (صورة توضيحية)"
                 className="w-full h-full object-cover"
+                width={900}
+                height={502}
                 loading="lazy"
+                decoding="async"
               />
             </div>
             <div className="absolute top-0 right-1/2 translate-x-1/2 w-[80px] h-[18px] bg-[#FFF1A8]/80 rotate-[-2deg] border border-[#E8D9B0]" />
@@ -517,7 +554,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <div className="w-10 h-10 rounded-xl bg-[var(--bg2)] border border-[var(--line)] flex items-center justify-center">
                   <card.icon size={19} className="text-[var(--green)]" />
                 </div>
-                <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-[var(--green)] text-white whitespace-nowrap">
+                <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-[var(--green)] text-white whitespace-nowrap">
                   {card.tag}
                 </span>
               </div>
@@ -525,10 +562,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               <p className="mt-2.5 text-[13px] leading-6 text-[var(--muted)] font-medium">{card.desc}</p>
               <button
                 type="button"
-                onClick={() => onLaunchDemo && onLaunchDemo(null)}
+                onClick={() => scrollToId('screen')}
                 className="mt-4 flex items-center gap-2 text-[12px] font-bold text-[var(--green)] cursor-pointer"
               >
-                جرّبها بنفسك
+                شوف الشاشة
                 <ArrowLeft size={13} className="group-hover:-translate-x-1 transition-transform" />
               </button>
               <div className="absolute -top-2 right-8 w-[50px] h-[12px] bg-[#FFF1A8]/70 rotate-3 border border-[#E8D9B0]/50" />
@@ -539,12 +576,12 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
       {/* ---------------- SECTORS ---------------- */}
       <section id="sectors" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
-        <div className="bg-[#2B2117] rounded-[24px] p-5 lg:p-7 text-[#FFF8E7] relative overflow-hidden">
+        <div className="bg-[var(--green)] rounded-[24px] p-5 lg:p-7 text-[#FFF8E7] relative overflow-hidden">
           <div className="absolute left-0 top-0 w-[300px] h-[300px] bg-[var(--terracotta)]/20 rounded-full blur-[50px] pointer-events-none" />
           <div className="relative">
             <div className="flex flex-wrap items-center gap-3 justify-between">
               <h2 className="text-[20px] lg:text-[24px] font-extrabold">١٢ قطاع — دوس على قطاعك</h2>
-              <span className="text-[11px] font-mono text-white/60">HSB-RST-2027</span>
+              <span className="text-[11px] text-white/75">دوس على قطاعك وشوف إزاي النظام بيتظبط عليه</span>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -553,7 +590,6 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   key={sector.id}
                   type="button"
                   onClick={() => pickSector(index)}
-                  onDoubleClick={() => trySector(index)}
                   className={`px-3 py-1.5 rounded-full border text-[12px] font-bold transition cursor-pointer ${
                     activeSector === index
                       ? 'bg-white text-[#2B2117] border-white scale-105'
@@ -566,7 +602,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </div>
 
             <div className="mt-5 grid md:grid-cols-[auto_1fr] gap-3 items-center">
-              <div className="text-[11px] font-mono text-white/60">
+              <div className="text-[11px] text-white/75">
                 قطاع نشط: <span className="text-white font-bold">{activeSectorItem.name}</span>
               </div>
               <div className="text-[13px] bg-white/10 border border-white/10 rounded-2xl px-4 py-2.5 font-medium leading-6">
@@ -637,9 +673,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       </div>
                     </div>
                     <div className="mt-3 w-full h-8 rounded-full bg-[#0a4d2e] text-white text-[11px] font-black flex items-center justify-center">
-                      اطبع و بيع ✅
+                      اطبع و بيع
                     </div>
-                    <div className="mt-2 text-[8px] text-center text-[#8A7D65]">الفاتورة محمية بـ sig()</div>
+                    <div className="mt-2 text-[8px] text-center text-[#6B5D48]">الفاتورة محمية من التكرار</div>
                   </div>
                 </div>
               </div>
@@ -678,7 +714,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               ))}
             </div>
 
-            {/* Real hardware photos */}
+            {/* صور معدات توضيحية */}
             <div className="mt-6 grid grid-cols-3 gap-2">
               {[
                 { src: printerImg, label: 'طابعة 80mm', icon: Printer },
@@ -686,8 +722,16 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 { src: scaleImg, label: 'ميزان ودرج', icon: Scale },
               ].map((item) => (
                 <div key={item.label} className="bg-[var(--paper)] border border-[var(--line)] rounded-xl overflow-hidden">
-                  <img src={item.src} alt={item.label} className="w-full h-16 object-cover" loading="lazy" />
-                  <div className="px-2 py-1.5 flex items-center gap-1 text-[10px] font-bold text-[var(--muted)]">
+                  <img
+                    src={item.src}
+                    alt={`${item.label} (صورة توضيحية)`}
+                    className="w-full h-16 object-cover"
+                    width={900}
+                    height={672}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div className="px-2 py-1.5 flex items-center gap-1 text-[11px] font-bold text-[var(--muted)]">
                     <item.icon size={11} />
                     <span className="truncate">{item.label}</span>
                   </div>
@@ -701,8 +745,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       {/* ---------------- PROOF (نماذج موضّحة) ---------------- */}
       <section id="proof" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
         <div className="flex flex-wrap items-center gap-3 mb-4">
-          <h2 className="text-[22px] font-extrabold">شكل التجربة عند اللي جرّبوا</h2>
-          <span className="hand text-[18px] text-[var(--terracotta)]">ومبسوطين الحمد لله</span>
+          <h2 className="text-[22px] font-extrabold">الفايدة اللي بيلاقيها المحل</h2>
+          <span className="hand text-[18px] text-[var(--terracotta)]">من نشاطات مختلفة</span>
         </div>
 
         <div className="mb-4 text-[11px] font-bold text-[var(--muted)] bg-[var(--paper)] border border-dashed border-[var(--line)] rounded-xl px-3 py-2 inline-flex items-start gap-2 max-w-full">
@@ -747,7 +791,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="font-black text-[12px] truncate">{item.shop}</div>
-                  <div className="text-[10px] text-[#5A4D3A]">{item.owner}</div>
+                  <div className="text-[11px] text-[#5A4D3A]">{item.owner}</div>
                 </div>
               </div>
             </div>
@@ -766,15 +810,15 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 للأنظمة السحابية؟
               </h2>
               <p className="mt-2 text-[13.5px] text-[var(--muted)] leading-7">
-                اسحب الأرقام اللي بتدفعها حاليًا و شوف الإجمالي على مدى سنين. حِسبة بتشتغل على جهازك
-                من غير سيرفر شهري — والسعر بنتفق عليه معاك قبل ما تدفع قرش.
+                اسحب الأرقام اللي بتدفعها حاليًا للأنظمة السحابية وشوف الإجمالي على مدى سنين. حِسبة
+                بتشتغل على جهازك من غير سيرفر شهري — والسعر بنتفق عليه معاك قبل ما تدفع قرش.
               </p>
 
               <div className="mt-5 space-y-4">
                 <div>
                   <div className="flex justify-between text-[13px] font-bold mb-2">
                     <span className="text-[var(--muted)]">عدد نقاط الكاشير:</span>
-                    <span className="font-mono">{calcDevices} جهاز</span>
+                    <span className="font-black">{arNum(calcDevices)} جهاز</span>
                   </div>
                   <div className="grid grid-cols-5 gap-2">
                     {[1, 2, 3, 5, 10].map((num) => (
@@ -782,13 +826,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         key={num}
                         type="button"
                         onClick={() => setCalcDevices(num)}
-                        className={`py-2 rounded-xl font-mono text-[13px] font-black border transition cursor-pointer ${
+                        className={`py-2 rounded-xl text-[13px] font-black border transition cursor-pointer ${
                           calcDevices === num
                             ? 'bg-[var(--green)] text-white border-[var(--green)]'
                             : 'bg-[var(--bg)] border-[var(--line)] hover:border-[var(--ink)]/30'
                         }`}
                       >
-                        {num}
+                        {arNum(num)}
                       </button>
                     ))}
                   </div>
@@ -796,8 +840,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
                 <div>
                   <div className="flex justify-between text-[13px] font-bold mb-2">
-                    <span className="text-[var(--muted)]">اشتراكك الشهري الحالي:</span>
-                    <span className="font-mono">{calcMonthlyFee} ج / شهر</span>
+                    <span className="text-[var(--muted)]">اشتراك نقطة كاشير شهريًا:</span>
+                    <span className="font-black">{arNum(calcMonthlyFee)} ج / شهر</span>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {[600, 950, 1500, 2200].map((fee) => (
@@ -805,13 +849,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         key={fee}
                         type="button"
                         onClick={() => setCalcMonthlyFee(fee)}
-                        className={`py-2 rounded-xl font-mono text-[12px] font-black border transition cursor-pointer ${
+                        className={`py-2 rounded-xl text-[12px] font-black border transition cursor-pointer ${
                           calcMonthlyFee === fee
                             ? 'bg-[var(--green)] text-white border-[var(--green)]'
                             : 'bg-[var(--bg)] border-[var(--line)] hover:border-[var(--ink)]/30'
                         }`}
                       >
-                        {fee}
+                        {arNum(fee)}
                       </button>
                     ))}
                   </div>
@@ -820,21 +864,23 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <div>
                   <div className="flex justify-between text-[13px] font-bold mb-2">
                     <span className="text-[var(--muted)]">مدة التشغيل:</span>
-                    <span className="font-mono">{calcYears} {calcYears === 1 ? 'سنة' : 'سنين'}</span>
+                    <span className="font-black">
+                      {arNum(calcYears)} {calcYears === 1 ? 'سنة' : 'سنين'}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {[1, 3, 5].map((y) => (
                       <button
                         key={y}
                         type="button"
                         onClick={() => setCalcYears(y)}
-                        className={`py-2 rounded-xl font-mono text-[13px] font-black border transition cursor-pointer ${
+                        className={`py-2 rounded-xl text-[13px] font-black border transition cursor-pointer ${
                           calcYears === y
                             ? 'bg-[var(--green)] text-white border-[var(--green)]'
                             : 'bg-[var(--bg)] border-[var(--line)] hover:border-[var(--ink)]/30'
                         }`}
                       >
-                        {y}
+                        {arNum(y)}
                       </button>
                     ))}
                   </div>
@@ -842,14 +888,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#2B2117] rounded-[22px] p-5 lg:p-6 text-[#FFF8E7]">
-              <div className="text-[12px] font-bold text-white/70">إجمالي اللي هيدفع للأنظمة السحابية</div>
-              <div className="mt-2 text-[40px] font-extrabold leading-none font-mono">
-                {cloudTotalCost.toLocaleString('en-US')}
+            <div className="bg-[var(--green)] rounded-[22px] p-5 lg:p-6 text-[#FFF8E7]">
+              <div className="text-[12px] font-bold text-white/85">إجمالي اللي هتدفعه للأنظمة السحابية</div>
+              <div className="mt-2 text-[40px] font-extrabold leading-none">
+                {money(cloudTotalCost)}
                 <span className="text-[16px] mr-2">ج.م</span>
               </div>
-              <div className="mt-1 text-[11px] text-white/60">
-                {calcDevices} جهاز × {calcMonthlyFee} ج × 12 شهر × {calcYears} سنين
+              <div className="mt-1 text-[11.5px] text-white/75">
+                {arNum(calcDevices)} نقطة × {arNum(calcMonthlyFee)} ج × ١٢ شهر × {arNum(calcYears)} سنين
               </div>
 
               <ul className="mt-4 space-y-2 text-[12.5px] border-t border-white/10 pt-4">
@@ -867,7 +913,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
               <a
                 href={waLink(
-                  `مرحباً م. محمد نبيل، بدفع اشتراك شهري ومحتاج أعرف الفرق مع حِسبة (${calcDevices} جهاز)`
+                  `مرحباً م. محمد نبيل، بدفع اشتراك شهري ومحتاج أعرف الفرق مع حِسبة (${arNum(calcDevices)} جهاز)`
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -876,7 +922,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <MessageCircle size={15} />
                 اعرف فرق السعر على واتساب
               </a>
-              <div className="mt-2 text-[10.5px] text-white/50 text-center">
+              <div className="mt-2 text-[11.5px] text-white/75 text-center">
                 مفيش أرقام مخفية — بنتفق قبل الشراء
               </div>
             </div>
@@ -944,13 +990,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             >
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-black ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-black ${
                     pkg.popular ? 'bg-[var(--green)] text-white' : 'bg-[var(--bg2)] text-[var(--muted)] border border-[var(--line)]'
                   }`}
                 >
                   {pkg.popular ? 'الأكثر طلبًا' : 'باقة'}
                 </span>
-                <span className="text-[10.5px] font-bold text-[var(--green)]">رخصة جهاز</span>
+                <span className="text-[11.5px] font-bold text-[var(--green)]">رخصة جهاز</span>
               </div>
               <h3 className="text-[18px] font-extrabold leading-[1.4]">{pkg.name}</h3>
               <p className="mt-1 text-[12px] text-[var(--muted)] font-bold">{pkg.tag}</p>
@@ -1026,7 +1072,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               <div key={faq.q} className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl overflow-hidden">
                 <button
                   type="button"
+                  id={`faq-btn-${index}`}
                   onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                  aria-expanded={openFaq === index}
+                  aria-controls={`faq-panel-${index}`}
                   className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-right cursor-pointer"
                 >
                   <span className="text-[13px] font-black leading-6">{faq.q}</span>
@@ -1036,7 +1085,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   />
                 </button>
                 {openFaq === index && (
-                  <div className="px-4 pb-4 text-[12.5px] leading-7 text-[var(--muted)] font-medium">{faq.a}</div>
+                  <div
+                    id={`faq-panel-${index}`}
+                    role="region"
+                    aria-labelledby={`faq-btn-${index}`}
+                    className="px-4 pb-4 text-[12.5px] leading-7 text-[var(--muted)] font-medium"
+                  >
+                    {faq.a}
+                  </div>
                 )}
               </div>
             ))}
@@ -1045,7 +1101,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       </section>
 
       {/* ---------------- FOOTER ---------------- */}
-      <footer className="mt-8 border-t border-[var(--line)] bg-[#2B2117] text-[#FFF8E7]">
+      <footer className="mt-8 border-t border-[var(--line)] bg-[var(--green)] text-[#FFF8E7]">
         <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10 grid lg:grid-cols-[1.2fr_0.8fr] gap-8">
           <div>
             <div className="flex items-center gap-3">
@@ -1059,8 +1115,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               لو عندك محل، كشك، عربية كشري، أو حتى بتبيع من البيت — حِسبة اتعمل عشانك. مش عشان الشركات
               الكبيرة. عشان عم عبده وأم أحمد ومصطفى.
             </p>
-            <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[10.5px] font-mono">
-              Salt/sig()/HSB-RST-2027 • 12 sectors protected • ver. 1.0
+            <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[11.5px] font-bold">
+              فواتير محمية • ١٢ قطاع جاهز • معمول بحب في شبرا
             </div>
           </div>
 
@@ -1089,20 +1145,42 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 {PHONE_DISPLAY}
               </a>
             </div>
-            <div className="mt-3 text-[10.5px] text-[#8A7D65]">☕ القاهرة — مصر</div>
+            <div className="mt-3 text-[11.5px] text-[#6B5D48]">القاهرة — مصر</div>
+            <div className="mt-2 text-[12px] text-[#5A4D3A]">
+              أو ابعتلي إيميل:{' '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="font-bold underline underline-offset-2 hover:text-[var(--green)]"
+                dir="ltr"
+              >
+                {SUPPORT_EMAIL}
+              </a>
+            </div>
           </div>
         </div>
-        <div className="border-t border-white/10">
-          <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 h-12 flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-60">
+        <div className="border-t border-white/15">
+          <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 min-h-12 py-3 flex flex-wrap items-center justify-between gap-3 text-[11.5px] opacity-90">
             <span>© ٢٠٢٦ حِسبة — كل الحقوق محفوظة</span>
-            <span className="hand text-[13px]">مكتوبة بروح، مش بقالب</span>
+            <span className="flex flex-wrap items-center gap-4">
+              <a href="/privacy-policy.html" className="hover:underline underline-offset-4">
+                سياسة الخصوصية
+              </a>
+              <a href="/terms.html" className="hover:underline underline-offset-4">
+                شروط الاستخدام
+              </a>
+              <span className="hand text-[13px]">مكتوبة بروح، مش بقالب</span>
+            </span>
           </div>
         </div>
       </footer>
 
       {/* ---------------- TOAST ---------------- */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#2B2117] text-[#FFF8E7] px-5 py-3 rounded-full text-[12.5px] font-bold shadow-[0_12px_30px_rgba(0,0,0,0.3)] border border-white/10 text-center max-w-[92vw]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[var(--green)] text-[#FFF8E7] px-5 py-3 rounded-full text-[12.5px] font-bold shadow-[0_12px_30px_rgba(0,0,0,0.3)] border border-white/15 text-center max-w-[92vw]"
+        >
           {toast}
         </div>
       )}

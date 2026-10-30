@@ -292,23 +292,45 @@ export default function App() {
   const [isDevPortalGateOpen, setIsDevPortalGateOpen] = useState<boolean>(false);
   const [isLandingPageOpen, setIsLandingPageOpen] = useState<boolean>(() => {
     try {
-      if (
-        (window as any).__HESBA_BOOT_LANDING__ === true ||
-        (window as any).__HESBA_LANDING_ONLY__ === true
-      ) {
+      const win = window as any;
+      if (win.__HESBA_BOOT_LANDING__ === true || win.__HESBA_LANDING_ONLY__ === true) {
         return true;
       }
       const params = new URLSearchParams(window.location.search);
       const v = params.get('view') || params.get('landing') || params.get('page');
+      const appParam = params.get('app');
       const hash = window.location.hash || '';
-      return (
+      if (
         v === 'landing' ||
         v === 'website' ||
         v === 'showcase' ||
         v === '1' ||
         v === 'true' ||
         hash.includes('landing')
+      ) {
+        return true;
+      }
+      // حزم العميل الأوفلاين وشاشات التطبيق الخاصة (كاشير / مطبخ / شاشة العميل / المطوّر)
+      // بتفتح التطبيق على طول — مينفعش اللاندنج يقف قدامها
+      if (
+        appParam ||
+        win.__HESBA_CLIENT_BUNDLE__ === true ||
+        win.__HESBA_AUTO_AUTH__ === true ||
+        win.__HESBA_BOOT_MODE__ ||
+        win.__HESBA_DEDICATED_MODE__ ||
+        win.__HESBA_BOOT_ROLE__
+      ) {
+        return false;
+      }
+      // الزائر الجديد بيشوف اللاندنج (صفحة الموقع) أول مرة، وأي جهاز اتفتح فيه النظام قبل كده
+      // بيدخل على النظام مباشرة من غير ما نعيد عليه نفس الإعلان كل مرة.
+      const alreadyOpened = Boolean(
+        win.localStorage.getItem('hesba_landing_seen_v1') ||
+          win.localStorage.getItem('royal_system_setup') ||
+          win.localStorage.getItem('hisba_license_record_v2') ||
+          win.localStorage.getItem('hisba_session_role_v1')
       );
+      return !alreadyOpened;
     } catch (_e) {
       return false;
     }
@@ -3680,6 +3702,9 @@ export default function App() {
         onClose={() => {
           setIsLandingPageOpen(false);
           try {
+            window.localStorage.setItem('hesba_landing_seen_v1', '1');
+          } catch (_e) {}
+          try {
             const url = new URL(window.location.href);
             url.searchParams.delete('view');
             url.searchParams.delete('landing');
@@ -3691,6 +3716,9 @@ export default function App() {
         }}
         onLaunchDemo={(targetApp) => {
           setIsLandingPageOpen(false);
+          try {
+            window.localStorage.setItem('hesba_landing_seen_v1', '1');
+          } catch (_e) {}
           try {
             const url = new URL(window.location.href);
             url.searchParams.delete('view');
