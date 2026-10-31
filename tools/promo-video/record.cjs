@@ -5,7 +5,9 @@ const path = require('path');
 const FONT_CSS = fs.readFileSync(path.join(__dirname, 'fonts.css'), 'utf8');
 const DIR = '/tmp/frames';
 const W = 1280, H = 720;
+const TIMINGS = fs.existsSync('/tmp/vo/timings.json') ? JSON.parse(fs.readFileSync('/tmp/vo/timings.json', 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hold = (k, extra = 500, fallback = 3200) => Math.round((TIMINGS[k] ? TIMINGS[k] * 1000 : fallback) + extra);
 
 const CARD1 = `
   <div style="font-family:'Cairo','Tajawal',sans-serif;text-align:center;line-height:1.4">
@@ -36,9 +38,9 @@ const CARD2 = `
   await sleep(2000);
   await page.addStyleTag({ content: 'html{scroll-behavior:auto!important} *{scroll-behavior:auto!important} ::-webkit-scrollbar{display:none}' });
 
-  // ---------- screencast ----------
   const client = await page.createCDPSession();
   const frames = [];
+  const marks = {};
   let writing = Promise.resolve();
   client.on('Page.screencastFrame', (ev) => {
     const meta = ev.metadata || {};
@@ -47,8 +49,16 @@ const CARD2 = `
     writing = writing.then(() => fs.promises.writeFile(file, Buffer.from(ev.data, 'base64'))).catch(() => {});
     client.send('Page.screencastFrameAck', { sessionId: ev.sessionId }).catch(() => {});
   });
+  const t0 = Date.now() / 1000;
   await client.send('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+  await sleep(250);
 
+  const mark = (k) => { marks[k] = +(Date.now() / 1000 - t0).toFixed(3); };
+  const fill = async (k) => {
+    const spent = Date.now() / 1000 - t0 - marks[k];
+    const target = hold(k) / 1000;
+    if (target > spent) await sleep((target - spent) * 1000);
+  };
   const showCard = async (html, ms) => {
     await page.evaluate((h) => {
       let d = document.getElementById('promo-card');
@@ -93,62 +103,64 @@ const CARD2 = `
     }, text);
     if (!box) { console.log('NOT_FOUND:', text); return false; }
     await page.mouse.move(box.x, box.y, { steps: 14 });
-    await sleep(220);
-    await page.mouse.click(box.x, box.y);
-    return true;
-  };
-
-  const clickAny = async (text) => {
-    const box = await page.evaluate((t) => {
-      const cands = [...document.querySelectorAll('div,span,button,a,label')].filter((e) => {
-        const txt = (e.innerText || '').trim().replace(/\s+/g, ' ');
-        if (!txt.startsWith(t) || txt.length > t.length + 40) return false;
-        const r = e.getBoundingClientRect();
-        return r.width > 40 && r.height > 16 && r.height < 90;
-      });
-      if (!cands.length) return null;
-      cands.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return ra.width * ra.height - rb.width * rb.height; });
-      const el = cands[0];
-      el.scrollIntoView({ block: 'center' });
-      const r = el.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }, text);
-    if (!box) { console.log('NOT_FOUND:', text); return false; }
-    await page.mouse.move(box.x, box.y, { steps: 14 });
     await sleep(200);
     await page.mouse.click(box.x, box.y);
     return true;
   };
-  // ---------- 1) intro card ----------
-  await showCard(CARD1, 2400);
-  // ---------- 2) hero ----------
-  await sleep(700);
-  await scrollTo(await top('story') - 40, 2200);
-  await sleep(1800);
-  // ---------- 3) features ----------
+
+  mark('intro');
+  await showCard(CARD1, hold('intro'));
+
+  mark('hero');
+  await scrollTo(await top('story') - 40, 2000);
+  await fill('hero');
+
+  mark('features');
   await scrollTo(await top('features') - 40, 1500);
-  await sleep(1700);
-  // ---------- 4) sectors ----------
-  await scrollTo(await top('sectors') - 40, 1500);
-  await sleep(900);
+  await fill('features');
+
+  mark('sectors');
+  await scrollTo(await top('sectors') - 40, 1400);
+  await sleep(500);
   await clickText('ملابس وأحذية');
-  await sleep(1600);
-  // ---------- 5) simulator ----------
-  await scrollTo(await top('try') - 30, 1600);
-  await sleep(1000);
-  await clickText('شوربة عدس'); await sleep(700);
-  await clickText('شاي بالنعناع'); await sleep(700);
-  await clickText('مخلل'); await sleep(900);
-  await clickAny('خصم ١٠٪'); await sleep(1400);
-  await clickText('اطبع و بيع'); await sleep(2200);
-  // ---------- 6) calculator ----------
-  await scrollTo(await top('calculator') - 40, 1500);
-  await sleep(2200);
-  // ---------- 7) faq ----------
-  await scrollTo(await top('faq') - 40, 1400);
-  await sleep(1500);
-  // ---------- 8) outro ----------
-  await showCard(CARD2, 3000);
+  await fill('sectors');
+
+  mark('sim');
+  await scrollTo(await top('try') - 30, 1500);
+  await clickText('شوربة عدس'); await sleep(650);
+  await clickText('شاي بالنعناع'); await sleep(650);
+  await clickText('مخلل'); await sleep(750);
+  const discountClicked = await page.evaluate(() => {
+    const btn = document.querySelector('button[aria-pressed]');
+    if (!btn) return false;
+    btn.scrollIntoView({ block: 'center' });
+    const r = btn.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, pressed: btn.getAttribute('aria-pressed') };
+  });
+  if (discountClicked && typeof discountClicked === 'object') {
+    await page.mouse.move(discountClicked.x, discountClicked.y, { steps: 12 });
+    await sleep(220);
+    await page.mouse.click(discountClicked.x, discountClicked.y);
+    await sleep(400);
+    const state = await page.evaluate(() => {
+      const b = document.querySelector('button[aria-pressed]');
+      return b ? b.getAttribute('aria-pressed') : 'missing';
+    });
+    console.log('DISCOUNT_STATE:', state);
+  } else { console.log('DISCOUNT_NOT_FOUND'); }
+  await sleep(1100);
+  await clickText('اطبع و بيع');
+  await fill('sim');
+
+  mark('calc');
+  await scrollTo(await top('calculator') - 40, 1400);
+  await fill('calc');
+
+  await scrollTo(await top('faq') - 40, 1300);
+  await sleep(1200);
+
+  mark('outro');
+  await showCard(CARD2, hold('outro'));
   await sleep(400);
 
   await client.send('Page.stopScreencast').catch(() => {});
@@ -156,7 +168,9 @@ const CARD2 = `
   await writing;
   await browser.close();
 
-  const meta = { frames: frames.map((f) => ({ file: f.file, ts: f.ts })) };
-  fs.writeFileSync(DIR + '/frames.json', JSON.stringify(meta));
-  console.log('FRAMES:', frames.length, 'المدة:', (frames[frames.length - 1].ts - frames[0].ts).toFixed(1), 'ثانية');
+  fs.writeFileSync(DIR + '/frames.json', JSON.stringify({ frames }));
+  fs.writeFileSync(DIR + '/scenes.json', JSON.stringify({ t0, marks, timings: TIMINGS }, null, 1));
+  const last = frames[frames.length - 1].ts;
+  console.log('FRAMES:', frames.length, '| المدة:', (last - frames[0].ts).toFixed(1), 'ثانية');
+  console.log('SCENES:', JSON.stringify(marks));
 })().catch((e) => { console.log('REC_FAIL:', e.message.split('\n').slice(0, 3).join(' | ')); process.exit(1); });
