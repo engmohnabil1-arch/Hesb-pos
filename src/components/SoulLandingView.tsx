@@ -116,6 +116,26 @@ const VALUE_CARDS = [
   },
 ];
 
+// ---------------- محاكاة الكاشير (بيانات ثابتة — مبتتخزنش ولا بتتطبع) ----------------
+type SimLine = { id: string; name: string; price: number; qty: number };
+
+const SIM_PRODUCTS: { id: string; name: string; price: number }[] = [
+  { id: 'koshari', name: 'كشري علبة كبيرة', price: 25 },
+  { id: 'rice_pudding', name: 'رز بلبن', price: 15 },
+  { id: 'pepsi', name: 'بيبسي', price: 15 },
+  { id: 'water', name: 'مياه صغيرة', price: 5 },
+  { id: 'salad', name: 'سلطة', price: 10 },
+  { id: 'pickles', name: 'مخلل', price: 5 },
+  { id: 'lentil_soup', name: 'شوربة عدس', price: 12 },
+  { id: 'mint_tea', name: 'شاي بالنعناع', price: 8 },
+  { id: 'fries', name: 'بطاطس مقلية', price: 20 },
+  { id: 'orange_juice', name: 'عصير برتقال', price: 18 },
+  { id: 'foul', name: 'فول مخصوص', price: 14 },
+  { id: 'sandwich', name: 'شطايح', price: 9 },
+];
+
+const SIM_DISCOUNT_RATE = 0.1;
+
 export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
   onClose,
   onLaunchDemo,
@@ -175,6 +195,59 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
   const trySector = (index: number) => {
     pickSector(index);
     if (onSelectPreviewActivity) onSelectPreviewActivity(SECTORS[index].id);
+  };
+
+  // محاكاة الكاشير — كل الحالة هنا في الذاكرة، مفيش أي كتابة على النظام الحقيقي
+  const [simLines, setSimLines] = useState<SimLine[]>([
+    { id: 'koshari', name: 'كشري علبة كبيرة', price: 25, qty: 1 },
+    { id: 'pepsi', name: 'بيبسي', price: 15, qty: 1 },
+  ]);
+  const [simDiscount, setSimDiscount] = useState(false);
+  const [simInvoiceNo, setSimInvoiceNo] = useState(1041);
+  const [simReceipt, setSimReceipt] = useState<{ no: number; lines: SimLine[]; total: number } | null>(
+    null
+  );
+
+  const simSubtotal = simLines.reduce((sum, line) => sum + line.price * line.qty, 0);
+  const simDiscountValue = simDiscount ? Math.round(simSubtotal * SIM_DISCOUNT_RATE) : 0;
+  const simTotal = simSubtotal - simDiscountValue;
+
+  const addSimProduct = (product: { id: string; name: string; price: number }) => {
+    setSimReceipt(null);
+    setSimLines((prev) => {
+      const existing = prev.find((line) => line.id === product.id);
+      if (existing) {
+        return prev.map((line) =>
+          line.id === product.id ? { ...line, qty: line.qty + 1 } : line
+        );
+      }
+      return [...prev, { id: product.id, name: product.name, price: product.price, qty: 1 }];
+    });
+  };
+
+  const changeSimQty = (id: string, delta: number) => {
+    setSimLines((prev) =>
+      prev.flatMap((line) => {
+        if (line.id !== id) return [line];
+        const nextQty = line.qty + delta;
+        return nextQty <= 0 ? [] : [{ ...line, qty: nextQty }];
+      })
+    );
+  };
+
+  const clearSimCart = () => {
+    setSimLines([]);
+    setSimDiscount(false);
+  };
+
+  const printSimInvoice = () => {
+    if (!simLines.length) return;
+    const no = simInvoiceNo;
+    setSimReceipt({ no, lines: simLines, total: simTotal });
+    setSimInvoiceNo((value) => value + 1);
+    setSimLines([]);
+    setSimDiscount(false);
+    showToast(`فاتورة المعاينة رقم ${arNum(no)} — اتقفلت في العرض بس، مش متطبعة فعليًا`);
   };
 
   return (
@@ -251,6 +324,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               { label: 'الحكاية', id: 'story' },
               { label: 'المميزات', id: 'features' },
               { label: 'الشاشة', id: 'screen' },
+              { label: 'جرّب', id: 'try' },
               { label: 'القطاعات', id: 'sectors' },
               { label: 'التجارب', id: 'proof' },
               { label: 'الباقات', id: 'pricing' },
@@ -278,7 +352,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </a>
             <button
               type="button"
-              onClick={() => onLaunchDemo && onLaunchDemo(null)}
+              onClick={() => scrollToId('try')}
               className="h-9 px-4 rounded-full bg-[var(--green)] text-white text-[13px] font-bold flex items-center gap-1.5 hover:bg-[var(--green-light)] transition cursor-pointer"
             >
               جرّب دلوقتي
@@ -306,6 +380,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               { label: 'الحكاية', id: 'story' },
               { label: 'المميزات', id: 'features' },
               { label: 'الشاشة', id: 'screen' },
+              { label: 'جرّب', id: 'try' },
               { label: 'القطاعات', id: 'sectors' },
               { label: 'التجارب', id: 'proof' },
               { label: 'الباقات', id: 'pricing' },
@@ -365,7 +440,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => onLaunchDemo && onLaunchDemo(null)}
+                onClick={() => scrollToId('try')}
                 className="group h-[52px] px-7 rounded-full bg-[var(--green)] text-white font-black text-[15px] flex items-center gap-2 shadow-[0_8px_20px_rgba(10,77,46,0.25)] hover:-translate-y-0.5 transition-all cursor-pointer"
               >
                 جرّب الكاشير بنفسك
@@ -697,7 +772,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </h2>
             <p className="mt-3 text-[14px] leading-7 text-[var(--muted)]">
               كل زر ليه مكان ثابت، وكل سعر باين زي الشمس. حتى لو ابنك الصغير واقف على الكاشير، هيبيع.
-              ولو حبيت تشوف الشاشة الحقيقية، التجربة مفتوحة من غير تسجيل.
+              ولو حبيت تجرب بنفسك، تحت في قسم «جرّب» فيه شاشة كاشير شغّالة من غير تسجيل.
             </p>
             <div className="mt-5 space-y-3 text-[13px] font-bold">
               {[
@@ -737,6 +812,194 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- TRY (محاكاة كاشير تفاعلية) ---------------- */}
+      <section id="try" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <h2 className="text-[22px] font-extrabold">جرّب الكاشير بنفسك</h2>
+          <span className="hand text-[18px] text-[var(--terracotta)]">شاشة شغّالة بجد</span>
+        </div>
+
+        <p className="text-[13.5px] leading-7 text-[var(--muted)] max-w-[75ch]">
+          دي نفس شاشة البيع اللي هيستخدمها الكاشير: دوس على أي صنف، غيّر الكميات، طبّق خصم، واقفل الفاتورة.
+          <b className="text-[var(--ink)]"> كل حاجة هنا تجريبية</b> — مفيش تسجيل، مفيش رخصة، والفاتورة مش
+          بتتطبع فعليًا ولا بتسجل في أي تقرير.
+        </p>
+
+        <div className="mt-4 mb-4 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+          <span className="px-2.5 py-1 rounded-full bg-[#FFF1C7] border border-[#E8D9B0]">
+            عرض توضيحي • بيانات ثابتة
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-[#E8F5E9] border border-[#BFE3CC] text-[var(--green)]">
+            من غير تسجيل ولا فيزا
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-[var(--paper)] border border-[var(--line)]">
+            شغّال على الموبايل
+          </span>
+        </div>
+
+        <div className="rounded-[24px] border-[6px] border-[var(--green)] bg-[#FFFEF9] shadow-[0_24px_60px_rgba(10,77,46,0.18)] overflow-hidden">
+          <div className="bg-[var(--green)] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-black text-[13px]">حِسبة — شاشة الكاشير</span>
+            <span className="text-[11px] bg-white/15 px-2 py-0.5 rounded-full">وردية صباحية • معاينة</span>
+          </div>
+
+          <div className="p-3 sm:p-4 grid lg:grid-cols-[1.1fr_0.9fr] gap-4">
+            {/* الأصناف */}
+            <div>
+              <div className="flex items-center justify-between mb-2 gap-2">
+                <span className="text-[12px] font-black">الأصناف — دوس تضيف للفاتورة</span>
+                <button
+                  type="button"
+                  onClick={clearSimCart}
+                  className="text-[11.5px] font-bold text-[var(--muted)] hover:text-[var(--ink)] underline underline-offset-4 cursor-pointer"
+                >
+                  فضّي السلة
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {SIM_PRODUCTS.map((product) => (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => addSimProduct(product)}
+                    className="bg-white border border-[#E8D9B0] rounded-xl p-2.5 text-center hover:border-[var(--green)] hover:bg-[#F3FAF5] active:scale-[0.98] transition cursor-pointer"
+                  >
+                    <span className="block text-[11.5px] font-bold leading-5">{product.name}</span>
+                    <span className="block text-[12.5px] font-black text-[var(--green)] mt-1">
+                      {arNum(product.price)} ج
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* السلة / الفاتورة المقفلة */}
+            <div className="bg-[#FFF8E7] border border-[#E8D9B0] rounded-2xl p-3 flex flex-col">
+              {simReceipt ? (
+                <div>
+                  <div className="flex items-center justify-between border-b border-dashed border-[#2B2117] pb-2 gap-2">
+                    <span className="text-[12px] font-black">فاتورة رقم {arNum(simReceipt.no)}</span>
+                    <span className="text-[11px] font-bold text-[var(--green)]">اتقفلت في المعاينة</span>
+                  </div>
+                  <div className="mt-2 space-y-1.5 text-[12px]">
+                    {simReceipt.lines.map((line) => (
+                      <div key={line.id} className="flex justify-between gap-2">
+                        <span className="truncate">
+                          {line.name} ×{arNum(line.qty)}
+                        </span>
+                        <span className="font-bold shrink-0">{arNum(line.price * line.qty)} ج</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between border-t border-dashed border-[#2B2117] pt-2 mt-2 text-[15px] font-black gap-2">
+                      <span>الإجمالي</span>
+                      <span className="text-[var(--green)]">{money(simReceipt.total)} ج</span>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-xl bg-white border border-[#E8D9B0] px-3 py-2.5 text-center">
+                    <div className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#E8F5E9] text-[var(--green)]">
+                      <Check size={15} />
+                    </div>
+                    <p className="mt-1.5 text-[11.5px] font-bold text-[var(--muted)] leading-6">
+                      في النظام الحقيقي الفاتورة بتتطبع وتتسجل بختم فريد يمنع التكرار. هنا اتسجلت في العرض
+                      الوضوحي بس.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSimReceipt(null)}
+                    className="mt-3 w-full h-11 rounded-full bg-[var(--ink)] text-[var(--bg)] text-[13px] font-black hover:opacity-90 transition cursor-pointer"
+                  >
+                    ابدأ بيع جديد
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col h-full">
+                  <div className="flex items-center justify-between border-b border-dashed border-[#2B2117] pb-2 gap-2">
+                    <span className="text-[12px] font-black">الفاتورة الحالية</span>
+                    <span className="text-[11px] font-bold text-[var(--muted)]">رقم {arNum(simInvoiceNo)}</span>
+                  </div>
+
+                  <div
+                    className="mt-2 space-y-2 min-h-[132px] max-h-[190px] overflow-y-auto pr-0.5"
+                    aria-live="polite"
+                  >
+                    {simLines.length === 0 ? (
+                      <p className="text-[11.5px] text-[var(--muted)] text-center py-7 border border-dashed border-[var(--line)] rounded-xl bg-white">
+                        السلة فاضية — دوس على أي صنف من جنبك
+                      </p>
+                    ) : (
+                      simLines.map((line) => (
+                        <div key={line.id} className="flex items-center gap-2 text-[12px]">
+                          <span className="flex-1 truncate font-bold">{line.name}</span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`إنقاص ${line.name}`}
+                              onClick={() => changeSimQty(line.id, -1)}
+                              className="w-6 h-6 rounded-md bg-white border border-[#E8D9B0] font-black leading-none cursor-pointer hover:border-[var(--terracotta)]"
+                            >
+                              -
+                            </button>
+                            <span className="w-5 text-center font-black">{arNum(line.qty)}</span>
+                            <button
+                              type="button"
+                              aria-label={`زيادة ${line.name}`}
+                              onClick={() => changeSimQty(line.id, 1)}
+                              className="w-6 h-6 rounded-md bg-white border border-[#E8D9B0] font-black leading-none cursor-pointer hover:border-[var(--green)]"
+                            >
+                              +
+                            </button>
+                          </span>
+                          <span className="w-16 text-left font-black shrink-0">
+                            {arNum(line.price * line.qty)} ج
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="mt-3 border-t border-dashed border-[#2B2117] pt-2 space-y-1.5 text-[12px]">
+                    <div className="flex justify-between gap-2">
+                      <span>الإجمالي قبل الخصم</span>
+                      <span className="font-bold">{money(simSubtotal)} ج</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSimDiscount((value) => !value)}
+                      aria-pressed={simDiscount}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg border text-[11.5px] font-bold cursor-pointer transition ${
+                        simDiscount
+                          ? 'bg-[#E8F5E9] border-[var(--green)] text-[var(--green)]'
+                          : 'bg-white border-[#E8D9B0] text-[var(--muted)] hover:border-[var(--green)]'
+                      }`}
+                    >
+                      <span>خصم ١٠٪ — دوس للتفعيل</span>
+                      <span>{simDiscount ? `خصم ${arNum(simDiscountValue)} ج` : 'بدون خصم'}</span>
+                    </button>
+                    <div className="flex justify-between gap-2 text-[16px] font-black">
+                      <span>الإجمالي</span>
+                      <span className="text-[var(--green)]">{money(simTotal)} ج</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={printSimInvoice}
+                    disabled={!simLines.length}
+                    className="mt-3 w-full h-12 rounded-full bg-[var(--green)] text-white text-[13.5px] font-black hover:bg-[var(--green-light)] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    اطبع و بيع (نسخة المعاينة)
+                  </button>
+                  <p className="mt-2 text-[11px] text-center text-[var(--muted)] leading-6">
+                    مفيش طابعة متصلة — الفاتورة بتظهر هنا بس
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1035,10 +1298,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => onLaunchDemo && onLaunchDemo(null)}
+            onClick={() => scrollToId('try')}
             className="h-10 px-5 rounded-full bg-[var(--ink)] text-[var(--bg)] text-[12px] font-black flex items-center gap-2 hover:opacity-90 transition cursor-pointer"
           >
-            افتح التجربة
+            جرّب الشاشة
             <ArrowLeft size={13} />
           </button>
         </div>
