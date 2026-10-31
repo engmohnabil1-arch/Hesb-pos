@@ -22,6 +22,7 @@ import { Order, Currency, Dialect, ShiftZReport, Branch, UserRole, Expense } fro
 import { formatCurrency } from '../utils/formatters';
 import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
+import { verifyPinInput } from '../utils/securityEngine';
 
 interface ShiftClosingModalProps {
   isOpen: boolean;
@@ -751,10 +752,8 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                     onClick={() => {
                                       const pinOk =
                                         canPayoutDirectly ||
-                                        syncedExpPin === adminPin ||
-                                        syncedExpPin === managerPin ||
-                                        syncedExpPin === '1234' ||
-                                        syncedExpPin === '2222';
+                                        verifyPinInput(syncedExpPin, adminPin, 'admin') ||
+                                        verifyPinInput(syncedExpPin, managerPin, 'manager');
                                       if (!pinOk) {
                                         setSyncedExpError('باسورد المدير أو المالك غير صحيح!');
                                         return;

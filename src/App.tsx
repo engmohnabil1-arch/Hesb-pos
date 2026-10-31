@@ -2306,7 +2306,7 @@ export default function App() {
     setCashierName('أحمد فؤاد (مدير النظام)');
     setActiveTab('dashboard');
     setIsPosSessionArmed(true);
-    setIsPosSessionUnlocked(false);
+    setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
   };
 
@@ -2359,7 +2359,7 @@ export default function App() {
     setLastClosedShiftMessage(null);
     recordCashierClockIn(selectedName);
     setIsPosSessionArmed(true);
-    setIsPosSessionUnlocked(false);
+    setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
   };
 
@@ -2417,7 +2417,7 @@ export default function App() {
       recordCashierClockIn(params.cashierName);
     }
     setIsPosSessionArmed(true);
-    setIsPosSessionUnlocked(false);
+    setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
   };
 
@@ -2441,9 +2441,11 @@ export default function App() {
         ? verifyPinInput(clean, matchedEmployee.password, 'cashier')
         : verifyPinInput(clean, cashierPin, 'cashier');
       if (isEmpPassValid) return true;
-    } else if (verifyPinInput(clean, cashierPin, 'cashier')) {
-      return true;
     }
+
+    // Shared cashier PIN stays a fallback exactly like LoginScreen step 4, employee has a custom
+    // password or not, so the PIN that just opened the shift also opens this lock.
+    if (verifyPinInput(clean, cashierPin, 'cashier')) return true;
 
     if (userRole === 'manager' && verifyPinInput(clean, managerPin, 'manager')) return true;
     return verifyPinInput(clean, adminPin, 'admin');

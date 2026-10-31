@@ -92,6 +92,7 @@ import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
 import { playCashDrawerKickSound } from '../utils/biometricAndGateController';
 import { ProductFormModal } from './ProductFormModal';
 import { AdminPinModal, ManagerOverrideReasonOption } from './AdminPinModal';
+import { verifyPinInput } from '../utils/securityEngine';
 import { CustomerDisplayModal } from './CustomerDisplayModal';
 import { SplitBillModal } from './SplitBillModal';
 import {
@@ -1602,10 +1603,8 @@ export const PosView: React.FC<PosViewProps> = ({
       return;
     }
     const isValidPayoutPin =
-      payoutPin === adminPin ||
-      payoutPin === managerPin ||
-      payoutPin === '1234' ||
-      payoutPin === '2222';
+      verifyPinInput(payoutPin, adminPin, 'admin') ||
+      verifyPinInput(payoutPin, managerPin, 'manager');
     if (!canPayoutDirectly && !isValidPayoutPin) {
       setPayoutError('باسورد مدير الفرع غير صحيح! لا يمكن سحب نقدية من الدرج بدون موافقة المدير');
       return;
@@ -1617,7 +1616,7 @@ export const PosView: React.FC<PosViewProps> = ({
         ? 'مدير الفرع المناوب (بشكل مباشر)'
         : userRole === 'cashier' && canPayoutDirectly
         ? `صلاحية كاشير مفعلة (${cashierName})`
-        : payoutPin === adminPin || payoutPin === '1234'
+        : verifyPinInput(payoutPin, adminPin, 'admin')
         ? 'مالك النشاط (PIN المالك)'
         : 'مدير الفرع المناوب (PIN المدير)';
     if (onRecordDrawerPayout) {
@@ -6095,10 +6094,8 @@ export const PosView: React.FC<PosViewProps> = ({
                                   onClick={() => {
                                     const isPinOk =
                                       canPayoutDirectly ||
-                                      editExpensePin === adminPin ||
-                                      editExpensePin === managerPin ||
-                                      editExpensePin === '1234' ||
-                                      editExpensePin === '2222';
+                                      verifyPinInput(editExpensePin, adminPin, 'admin') ||
+                                      verifyPinInput(editExpensePin, managerPin, 'manager');
                                     if (!isPinOk) {
                                       setEditExpenseError(
                                         'باسورد المدير أو المالك غير صحيح لاعتماد تعديل المصروف!'
@@ -6112,7 +6109,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                         ? 'مدير الفرع المناوب (بشكل مباشر)'
                                         : canPayoutDirectly
                                         ? `صلاحية كاشير مفعلة (${cashierName})`
-                                        : editExpensePin === adminPin || editExpensePin === '1234'
+                                        : verifyPinInput(editExpensePin, adminPin, 'admin')
                                         ? 'مالك النشاط (PIN المالك)'
                                         : 'مدير الفرع المناوب (PIN المدير)';
 
