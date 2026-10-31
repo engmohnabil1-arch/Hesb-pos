@@ -24,7 +24,7 @@
 ## التشغيل
 ```bash
 export LD_LIBRARY_PATH=/tmp/chlibs/root/usr/lib/x86_64-linux-gnu:/tmp/chlibs/root/lib/x86_64-linux-gnu:/tmp
-OUT_DIR=/tmp/out node tools/promo-video/record.cjs     # بيسجل في /tmp/frames
+node tools/promo-video/record.cjs     # بيسجل ٥٣٠+ فريم في /tmp/frames + frames.json
 # بعدها: بناء سلسلة 30fps من /tmp/frames/frames.json ثم:
 node_modules/ffmpeg-static/ffmpeg -framerate 30 -i /tmp/seq/%05d.jpg \
   -vf "scale=1280:720,format=yuv420p" -c:v libx264 -preset medium -crf 20 \
