@@ -36,8 +36,86 @@ const arNum = (value: number | string) =>
 
 const money = (value: number) => arNum(value.toLocaleString('en-US').replace(/,/g, '٬'));
 
+// ---------------- صفحات الموقع المستقلّة: كل قسم ليه صفحته و رابطه ----------------
+export type MarketingPageId = 'story' | 'features' | 'sectors' | 'try' | 'pricing' | 'faq';
+
+interface MarketingPageMeta {
+  file: string;
+  label: string;
+  h1: string;
+  lede: string;
+  blurb: string;
+  sections: string[];
+}
+
+const MARKETING_PAGES: Record<MarketingPageId, MarketingPageMeta> = {
+  story: {
+    file: 'story.html',
+    label: 'الحكاية',
+    h1: 'حكاية حِسبة — سيستم كاشير عربي بدأ من كشكول ورق',
+    lede: 'قبل أي كود وأي شاشة كان فيه كشكول وقلم جاف بيخلص في نص اليوم. الحكاية دي بتشرح لمين اتعمل النظام، وإيه اللي رفضنا نعمله عشان يفضل سهل.',
+    blurb: 'ليه حِسبة اتعملت، ولمين.',
+    sections: ['story'],
+  },
+  features: {
+    file: 'features.html',
+    label: 'المميزات',
+    h1: 'مميزات سيستم الكاشير العربي حِسبة',
+    lede: 'أوفلاين ١٠٠٪، مخازن، تقارير أرباح، وفاتورة محمية من التكرار. كل ميزة اتعملت عشان تحل وجع في المحل، مش عشان تزوّد قايمة.',
+    blurb: 'الأوفلاين والمخازن والتقارير.',
+    sections: ['features'],
+  },
+  sectors: {
+    file: 'sectors.html',
+    label: 'القطاعات',
+    h1: '١٢ قطاع جاهز — كاشير للمطاعم والبقالة والملابس',
+    lede: 'مش نفس الشاشة لكل حد: المطعم شغله طاولات وبون مطبخ، والبقالة باركود وصلاحية، والملابس مقاسات وألوان. اختار قطاع محلك وشوف اللي بيفرق.',
+    blurb: 'اختار قطاع محلك.',
+    sections: ['sectors'],
+  },
+  try: {
+    file: 'try.html',
+    label: 'جرّب الشاشة',
+    h1: 'جرّب شاشة كاشير حِسبة من غير تسجيل',
+    lede: 'شاشة بيع شغّالة ببيانات تجريبية: أصناف، كميات، خصم، وفاتورة مرقّمة. مش بتتسجل ولا بتتطبع، وبتشتغل من الموبايل.',
+    blurb: 'شاشة الكاشير التفاعلية.',
+    sections: ['try'],
+  },
+  pricing: {
+    file: 'pricing.html',
+    label: 'الباقات',
+    h1: 'باقات حِسبة وطريقة التسعير',
+    lede: 'السعر بنحدده بعد ما نعرف نشاطك وعدد الأجهزة، وإيه اللي داخل في كل باقة. مفيش رسوم على كل فاتورة ولا عقد مخفي.',
+    blurb: 'الباقات واللي داخل فيها.',
+    sections: ['pricing'],
+  },
+  faq: {
+    file: 'faq.html',
+    label: 'أسئلة وأجوبة',
+    h1: 'أسئلة وأجوبة عن نظام الكاشير حِسبة',
+    lede: 'الأسئلة اللي بتتكرر قبل الشراء: الرخصة، الأوفلاين، الدعم، والترقية. والإجابات مكتوبة صريحة من غير مبالغة.',
+    blurb: 'إجابات الأسئلة المتكررة.',
+    sections: ['faq'],
+  },
+};
+
+const MARKETING_PAGE_LIST = Object.values(MARKETING_PAGES);
+
+const NAV_ITEMS: { label: string; id: string }[] = [
+  { label: 'الحكاية', id: 'story' },
+  { label: 'المميزات', id: 'features' },
+  { label: 'الشاشة', id: 'screen' },
+  { label: 'جرّب', id: 'try' },
+  { label: 'القطاعات', id: 'sectors' },
+  { label: 'التجارب', id: 'proof' },
+  { label: 'الباقات', id: 'pricing' },
+  { label: 'أسئلة', id: 'faq' },
+];
+
 interface SoulLandingViewProps {
   currentBusinessType?: BusinessActivityMode;
+  /** لو الصفحة مستقلة (story.html / pricing.html …) بنعرض قسمها بس */
+  page?: MarketingPageId;
   onSelectPreviewActivity?: (activity: BusinessActivityMode) => void;
   onClose?: () => void;
   onLaunchDemo?: (mode?: AppDedicatedMode | null) => void;
@@ -140,12 +218,22 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
   onClose,
   onLaunchDemo,
   onSelectPreviewActivity,
+  page,
 }) => {
   const [activeSector, setActiveSector] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileNav, setMobileNav] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  const pageMeta = page ? MARKETING_PAGES[page] : null;
+  const visible = (id: string) => !page || MARKETING_PAGES[page].sections.includes(id);
+  const pageHref = (id: string) => {
+    const meta = MARKETING_PAGES[id as MarketingPageId];
+    return meta ? `/${meta.file}` : `/#${id}`;
+  };
+  // في الصفحة المستقلة روابط التنقل بقت لينكات حقيقية، وفي الرئيسية بتفضل تمرير ناعم
+  const navItems = NAV_ITEMS.map((item) => ({ ...item, href: page ? pageHref(item.id) : null }));
 
   const [calcDevices, setCalcDevices] = useState(2);
   const [calcMonthlyFee, setCalcMonthlyFee] = useState(950);
@@ -320,25 +408,22 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
 
           <nav className="hidden xl:flex items-center gap-5 text-[13px] font-bold text-[var(--muted)]">
-            {[
-              { label: 'الحكاية', id: 'story' },
-              { label: 'المميزات', id: 'features' },
-              { label: 'الشاشة', id: 'screen' },
-              { label: 'جرّب', id: 'try' },
-              { label: 'القطاعات', id: 'sectors' },
-              { label: 'التجارب', id: 'proof' },
-              { label: 'الباقات', id: 'pricing' },
-              { label: 'أسئلة', id: 'faq' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToId(item.id)}
-                className="hover:text-[var(--ink)] transition-colors cursor-pointer"
-              >
-                {item.label}
-              </button>
-            ))}
+            {navItems.map((item) =>
+              item.href ? (
+                <a key={item.id} href={item.href} className="hover:text-[var(--ink)] transition-colors cursor-pointer">
+                  {item.label}
+                </a>
+              ) : (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToId(item.id)}
+                  className="hover:text-[var(--ink)] transition-colors cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              )
+            )}
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -376,29 +461,42 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             id="soul-mobile-nav"
             className="xl:hidden border-t border-[var(--line)] bg-[var(--paper)] px-5 py-3 grid grid-cols-2 gap-2 text-[13px] font-bold"
           >
-            {[
-              { label: 'الحكاية', id: 'story' },
-              { label: 'المميزات', id: 'features' },
-              { label: 'الشاشة', id: 'screen' },
-              { label: 'جرّب', id: 'try' },
-              { label: 'القطاعات', id: 'sectors' },
-              { label: 'التجارب', id: 'proof' },
-              { label: 'الباقات', id: 'pricing' },
-              { label: 'أسئلة', id: 'faq' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToId(item.id)}
-                className="text-right px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--line)] cursor-pointer"
-              >
-                {item.label}
-              </button>
-            ))}
+            {navItems.map((item) =>
+              item.href ? (
+                <a key={item.id} href={item.href} className="text-right px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--line)] cursor-pointer">
+                  {item.label}
+                </a>
+              ) : (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToId(item.id)}
+                  className="text-right px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--line)] cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              )
+            )}
           </div>
         )}
       </header>
 
+      {pageMeta && (
+        <section className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 pt-8 pb-2">
+          <nav aria-label="مسار التصفح" className="text-[11.5px] font-bold text-[var(--muted)]">
+            <a href="/" className="hover:text-[var(--ink)] underline underline-offset-4">
+              الرئيسية
+            </a>
+            <span className="mx-2 opacity-60">/</span>
+            <span className="text-[var(--ink)]">{pageMeta.label}</span>
+          </nav>
+          <h1 className="mt-3 text-[26px] sm:text-[34px] font-extrabold leading-[1.25]">{pageMeta.h1}</h1>
+          <p className="mt-3 text-[14px] leading-7 text-[var(--muted)] max-w-[72ch]">{pageMeta.lede}</p>
+        </section>
+      )}
+
+      {!page && (
+        <>
       {/* ---------------- HERO ---------------- */}
       <section className="relative mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 pt-10 lg:pt-16 pb-10 overflow-hidden">
         <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-10 items-start">
@@ -548,7 +646,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         </div>
       </section>
 
+        </>
+      )}
+
       {/* ---------------- STORY ---------------- */}
+      {visible('story') && (
       <section id="story" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10 lg:py-14">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 items-center bg-[var(--paper)] border border-[var(--line)] rounded-[28px] p-5 sm:p-6 lg:p-10 shadow-[var(--shadow)] relative overflow-hidden">
           <div className="relative">
@@ -602,8 +704,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- FEATURES ---------------- */}
+      {visible('features') && (
       <section id="features" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
         <div className="flex items-end justify-between gap-4 mb-6">
           <h2 className="text-[24px] lg:text-[30px] font-extrabold leading-tight">
@@ -648,8 +752,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           ))}
         </div>
       </section>
+      )}
 
       {/* ---------------- SECTORS ---------------- */}
+      {visible('sectors') && (
       <section id="sectors" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
         <div className="bg-[var(--green)] rounded-[24px] p-5 lg:p-7 text-[#FFF8E7] relative overflow-hidden">
           <div className="absolute left-0 top-0 w-[300px] h-[300px] bg-[var(--terracotta)]/20 rounded-full blur-[50px] pointer-events-none" />
@@ -697,8 +803,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- SCREEN ---------------- */}
+      {visible('screen') && (
       <section id="screen" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-8 items-center">
           <div className="relative order-2 lg:order-1">
@@ -816,8 +924,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- TRY (محاكاة كاشير تفاعلية) ---------------- */}
+      {visible('try') && (
       <section id="try" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <h2 className="text-[22px] font-extrabold">جرّب الكاشير بنفسك</h2>
@@ -1004,8 +1114,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- PROOF (نماذج موضّحة) ---------------- */}
+      {visible('proof') && (
       <section id="proof" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <h2 className="text-[22px] font-extrabold">الفايدة اللي بيلاقيها المحل</h2>
@@ -1061,8 +1173,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           ))}
         </div>
       </section>
+      )}
 
       {/* ---------------- CALCULATOR ---------------- */}
+      {visible('calculator') && (
       <section id="calculator" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="bg-[var(--paper)] border border-[var(--line)] rounded-[28px] p-5 sm:p-6 lg:p-8 shadow-[var(--shadow)] paper-texture">
           <div className="grid lg:grid-cols-[1fr_0.85fr] gap-8 items-center">
@@ -1192,8 +1306,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- PRICING (بدون أرقام) ---------------- */}
+      {visible('pricing') && (
       <section id="pricing" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="text-center max-w-2xl mx-auto">
           <h2 className="text-[26px] sm:text-[30px] font-extrabold leading-[1.25]">
@@ -1306,8 +1422,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </button>
         </div>
       </section>
+      )}
 
       {/* ---------------- FAQ ---------------- */}
+      {visible('faq') && (
       <section id="faq" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="grid lg:grid-cols-[0.8fr_1.2fr] gap-8 items-start">
           <div>
@@ -1347,7 +1465,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     className={`shrink-0 text-[var(--muted)] transition-transform ${openFaq === index ? 'rotate-180' : ''}`}
                   />
                 </button>
-                {openFaq === index && (
+                {(openFaq === index || page === 'faq') && (
                   <div
                     id={`faq-panel-${index}`}
                     role="region"
@@ -1362,6 +1480,36 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
         </div>
       </section>
+      )}
+
+      {pageMeta && (
+        <section className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10" aria-labelledby="more-pages">
+          <h2 id="more-pages" className="text-[20px] font-extrabold">
+            باقي صفحات الموقع
+          </h2>
+          <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <a
+              href="/"
+              className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-4 hover:border-[var(--green)] transition"
+            >
+              <span className="block text-[13.5px] font-black">الصفحة الرئيسية</span>
+              <span className="mt-1 block text-[11.5px] text-[var(--muted)] leading-6">
+                الحكاية والمميزات والشاشة والباقات كلها في صفحة واحدة.
+              </span>
+            </a>
+            {MARKETING_PAGE_LIST.filter((meta) => meta.file !== pageMeta.file).map((meta) => (
+              <a
+                key={meta.file}
+                href={`/${meta.file}`}
+                className="bg-[var(--paper)] border border-[var(--line)] rounded-2xl p-4 hover:border-[var(--green)] transition"
+              >
+                <span className="block text-[13.5px] font-black">{meta.label}</span>
+                <span className="mt-1 block text-[11.5px] text-[var(--muted)] leading-6">{meta.blurb}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ---------------- FOOTER ---------------- */}
       <footer className="mt-8 border-t border-[var(--line)] bg-[var(--green)] text-[#FFF8E7]">
@@ -1420,6 +1568,17 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </a>
             </div>
           </div>
+        </div>
+        <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 pb-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] font-bold">
+          <span className="opacity-60">صفحات الموقع:</span>
+          <a href="/" className="hover:underline underline-offset-4">
+            الرئيسية
+          </a>
+          {MARKETING_PAGE_LIST.map((meta) => (
+            <a key={meta.file} href={`/${meta.file}`} className="hover:underline underline-offset-4">
+              {meta.label}
+            </a>
+          ))}
         </div>
         <div className="border-t border-white/15">
           <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 min-h-12 py-3 flex flex-wrap items-center justify-between gap-3 text-[11.5px] opacity-90">

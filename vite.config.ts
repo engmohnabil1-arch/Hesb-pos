@@ -163,7 +163,17 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
         if (!fs.existsSync(assetsDir)) return;
         const files = fs.readdirSync(assetsDir);
         const cssFile = files.find((f) => f.endsWith('.css'));
-        const jsFile = files.find((f) => f.endsWith('.js'));
+        // ملف التطبيق بييجي من index.html نفسه — مش "أول .js في المجلد"، عشان
+        // الصفحات التسويقية المستقلة ليها تشانكات تانية ومياخدش بالغلط ملف تاني
+        const jsFiles = files.filter((f) => f.endsWith('.js'));
+        const jsFile = (() => {
+          try {
+            const indexHtml = fs.readFileSync(path.resolve(__dirname, 'dist/index.html'), 'utf8');
+            const match = indexHtml.match(/<script[^>]+src="[^"]*\/assets\/([^"?]+\.js)"/);
+            if (match && jsFiles.includes(match[1])) return match[1];
+          } catch {}
+          return jsFiles.find((f) => f.startsWith('index')) || jsFiles[0];
+        })();
         if (!cssFile || !jsFile) return;
 
         const cssContent = fs.readFileSync(path.join(assetsDir, cssFile), 'utf8');
@@ -365,6 +375,18 @@ export default defineConfig(() => {
     },
     build: {
       assetsInlineLimit: 500000,
+      rollupOptions: {
+        // الرئيسية = التطبيق + اللاندنج، والباقي صفحات تسويقية مستقلة
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          story: path.resolve(__dirname, 'story.html'),
+          features: path.resolve(__dirname, 'features.html'),
+          sectors: path.resolve(__dirname, 'sectors.html'),
+          try: path.resolve(__dirname, 'try.html'),
+          pricing: path.resolve(__dirname, 'pricing.html'),
+          faq: path.resolve(__dirname, 'faq.html'),
+        },
+      },
     },
     server: {
       host: '0.0.0.0',
