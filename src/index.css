@@ -209,19 +209,66 @@ html, body {
 }
 
 /* ==========================================================================
-   HESBA ENTERPRISE POS & ERP DESIGN SYSTEM («حِسبة — كل شغلك محسوب»)
-   - Crisp Neutral Slate Canvas (#F8FAFC) + Pure White Surfaces (#FFFFFF)
-   - High-Contrast Semantic Colors (Royal Teal, Emerald, Amber, Slate-900)
-   - Zero Destructive Color Overrides so Every Badge & Button Renders True
+   HESBA SOVEREIGN DESIGN SYSTEM (60-30-10 PALETTE & ZERO-PILL DISCIPLINE)
+   - 60% Dominant Neutral: Soft Daylight Porcelain (#F8FAFC)
+   - 30% Structural Surfaces: Pure White Cards (#FFFFFF) with Hairline Borders (#E2E8F0)
+   - 10% High-Intent Accents: Deep Emerald (#059669) for Money, Warm Amber (#D97706) for KDS/Pending
+   - Tabular Numerals (.tabular-nums) for all Financial Data
    ========================================================================== */
 
-/* 1. Tabular Figures for All Financial, Phone & Quantitative Metrics */
+/* 1. Tabular Figures for All Financial, Quantity, Barcode & Quantitative Metrics */
 .font-mono,
-.tabular-nums {
-  font-variant-numeric: tabular-nums !important;
+.tabular-nums,
+[data-tabular-num="true"] {
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-feature-settings: "tnum" 1, "lnum" 1 !important;
 }
 
-/* 2. Legacy Dark Hex Containers -> Clean White Cards */
+/* 2. Executive Card & Surface Utilities */
+.hisba-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+}
+
+.hisba-card-elevated {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
+}
+
+/* 3. Zero-Pill Status Pip Indicator (Clean 6px dot without heavy pill wrapping) */
+.hisba-status-pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.hisba-status-pip.online { background-color: #059669; }
+.hisba-status-pip.pending { background-color: #D97706; }
+.hisba-status-pip.offline { background-color: #94A3B8; }
+.hisba-status-pip.danger { background-color: #E11D48; }
+
+/* 4. Sleek Executive Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* 5. Legacy Dark Hex Containers -> Clean White Cards */
 .bg-\[\#11141A\],
 .bg-\[\#12151B\],
 .bg-\[\#12151C\],
@@ -243,7 +290,7 @@ html, body {
   color: #0F172A !important;
 }
 
-/* 3. Top Header & Navigation Surfaces (Daylight POS Workspace only) */
+/* 6. Top Header & Navigation Surfaces (Daylight POS Workspace only) */
 @layer base {
   header:not(.hisba-luxury-header),
   nav:not(.hisba-luxury-nav) {
@@ -252,7 +299,7 @@ html, body {
   }
 }
 
-/* 4. Executive Panels & Hero Surfaces */
+/* 7. Executive Panels & Hero Surfaces */
 .executive-dark-panel {
   background: linear-gradient(135deg, #0F4C5C 0%, #0B313C 100%) !important;
   color: #FFFFFF !important;
@@ -277,7 +324,7 @@ html, body {
   color: #0F172A;
 }
 
-/* 5. Clean Daylight Inputs, Selects & Focus Rings */
+/* 8. Clean Daylight Inputs, Selects & Focus Rings */
 @layer base {
   input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input),
   select:not(.hisba-luxury-input),
@@ -292,8 +339,8 @@ html, body {
 input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):focus,
 select:not(.hisba-luxury-input):focus,
 textarea:not(.hisba-luxury-input):focus {
-  border-color: #0F4C5C !important;
-  box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.14) !important;
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14) !important;
   outline: none !important;
 }
 
@@ -302,7 +349,7 @@ textarea:not(.hisba-luxury-input)::placeholder {
   color: #94A3B8 !important;
 }
 
-/* 6. Fast Micro-Interaction Latency Budget (<= 160ms) */
+/* 9. Fast Micro-Interaction Latency Budget (<= 140ms) */
 button {
   transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
               background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
@@ -312,7 +359,7 @@ button {
 }
 
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.975);
 }
 
 /* Hide scrollbars on horizontal tab containers */

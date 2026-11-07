@@ -426,7 +426,8 @@ export const Navigation: React.FC<NavigationProps> = ({
             </div>
 
             <span className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 px-3 py-1 text-[11px] font-black text-sky-300">
-              📊 وضع المحاسب المالي (التقارير، المخزون، الموردين والضرائب)
+              <BarChart3 className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+              <span>وضع المحاسب المالي (التقارير، المخزون، الموردين والضرائب)</span>
             </span>
           </div>
         </div>

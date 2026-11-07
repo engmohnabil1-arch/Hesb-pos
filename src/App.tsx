@@ -288,8 +288,6 @@ export default function App() {
       return false;
     }
   });
-  // بوابة المطوّر بقت محمية: الضغط السري على الفوتر بيفتح شاشة PIN المالك الأول
-  const [isDevPortalGateOpen, setIsDevPortalGateOpen] = useState<boolean>(false);
   const [isLandingPageOpen, setIsLandingPageOpen] = useState<boolean>(() => {
     try {
       const win = window as any;
@@ -3627,6 +3625,7 @@ export default function App() {
           currentDeviceSerial={licenseState.deviceSerial}
           licenseState={licenseState}
           currentBusinessType={systemSetup.businessType || 'restaurant_cafe'}
+          adminPin={adminPin}
           onActivateThisDevice={(nextLicenseState, provisionedActivity) => {
             setLicenseState(nextLicenseState);
             handleSelectBusinessType(provisionedActivity);
@@ -3701,21 +3700,25 @@ export default function App() {
       <SoulLandingView
         currentBusinessType={systemSetup.businessType}
         onSelectPreviewActivity={handleSelectBusinessType}
-        onClose={() => {
-          setIsLandingPageOpen(false);
-          try {
-            window.localStorage.setItem('hesba_landing_seen_v1', '1');
-          } catch (_e) {}
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('view');
-            url.searchParams.delete('landing');
-            url.searchParams.delete('page');
-            url.searchParams.delete('site');
-            url.hash = '';
-            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-          } catch (_e) {}
-        }}
+        onClose={
+          (typeof window !== 'undefined' && (window as any).__HESBA_LANDING_ONLY__)
+            ? undefined
+            : () => {
+                setIsLandingPageOpen(false);
+                try {
+                  window.localStorage.setItem('hesba_landing_seen_v1', '1');
+                } catch (_e) {}
+                try {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('view');
+                  url.searchParams.delete('landing');
+                  url.searchParams.delete('page');
+                  url.searchParams.delete('site');
+                  url.hash = '';
+                  window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+                } catch (_e) {}
+              }
+        }
         onLaunchDemo={(targetApp) => {
           setIsLandingPageOpen(false);
           try {
@@ -3772,14 +3775,7 @@ export default function App() {
             setIsLicenseModalOpen(true);
           }}
           onOpenDeveloperPortal={() => {
-            // فتح مباشر لو المطوّر دخل ببيانات الماستر في نفس الجلسة، وإلا لازم PIN المالك
-            try {
-              if (sessionStorage.getItem('hisba_dev_app_unlocked_v1') === '1') {
-                setIsDeveloperAppOpen(true);
-                return;
-              }
-            } catch (_e) {}
-            setIsDevPortalGateOpen(true);
+            setIsDeveloperAppOpen(true);
           }}
           dedicatedMode={dedicatedMode}
           onChangeDedicatedMode={handleChangeDedicatedMode}
@@ -4601,20 +4597,6 @@ export default function App() {
         allowManagerPin={false}
         actionTitle="دخول لوحة مالك النشاط (الأونر)"
         actionDescription="أدخل الرقم السري الخاص بمالك النشاط (الأونر) فقط لفتح الأرباح الصافية والإعدادات"
-      />
-
-      {/* بوابة المطوّر وشاشة توليد الأكواد — مقفولة بـ PIN المالك (مش أي كاشير يفتحها) */}
-      <AdminPinModal
-        isOpen={isDevPortalGateOpen}
-        onClose={() => setIsDevPortalGateOpen(false)}
-        onSuccess={() => {
-          setIsDevPortalGateOpen(false);
-          setIsDeveloperAppOpen(true);
-        }}
-        correctPin={adminPin}
-        allowManagerPin={false}
-        actionTitle="بوابة المطوّر وتوليد أكواد التفعيل"
-        actionDescription="هذه الشاشة محمية — أدخل الرقم السري لمالك النشاط لفتحها"
       />
 
       {/* Cloud Sync, Excel Menu Import/Export & Hardware Printer Hub */}

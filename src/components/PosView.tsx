@@ -45,7 +45,10 @@ import {
   ChevronDown,
   ShoppingCart,
   ArrowRight,
+  Keyboard,
 } from 'lucide-react';
+import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
+import { useKeyboardShortcuts, KEYBOARD_HIGHWAY_ITEMS } from '../hooks/useKeyboardShortcuts';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
 import { getActivityThemeConfig } from './AppLogo';
 import {
@@ -290,7 +293,7 @@ export const PosView: React.FC<PosViewProps> = ({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'compact' | 'list'>('grid');
   const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
@@ -1670,13 +1673,15 @@ export const PosView: React.FC<PosViewProps> = ({
     return `HSB-${Date.now().toString().slice(-8)}`;
   };
 
-  const finalizeOrderCreation = () => {
+  const finalizeOrderCreation = (overridePaymentMethod?: any) => {
     // [P3] Idempotency-Key: ignore duplicate calls (double click / F2-F4 auto-repeat).
     if (isFinalizingOrderRef.current) return;
     isFinalizingOrderRef.current = true;
     setTimeout(() => {
       isFinalizingOrderRef.current = false;
     }, 400);
+
+    const effectivePaymentMethod = overridePaymentMethod || paymentMethod;
 
     const invoiceNumber =
       editingOrderNumber || generateUniqueInvoiceNumber(orders);
@@ -1689,11 +1694,11 @@ export const PosView: React.FC<PosViewProps> = ({
     );
 
     const actualPaid =
-      paymentMethod === 'cash'
-        ? hasCashInput
+      effectivePaymentMethod === 'cash'
+        ? hasCashInput && (!overridePaymentMethod || overridePaymentMethod === 'cash')
           ? parsedCashTendered
           : total
-        : paymentMethod === 'credit'
+        : effectivePaymentMethod === 'credit'
         ? parsedCreditPaidNow
         : total;
 
@@ -1757,12 +1762,17 @@ export const PosView: React.FC<PosViewProps> = ({
       discountAmount,
       total,
       paidAmount: actualPaid,
-      changeAmount: paymentMethod === 'cash' ? cashChange : 0,
-      splitCashAmount: paymentMethod === 'split' ? parsedSplitCash : undefined,
-      splitCardAmount: paymentMethod === 'split' ? calculatedSplitCard : undefined,
-      creditDueAmount: paymentMethod === 'credit' ? creditRemainingDebt : undefined,
+      changeAmount:
+        effectivePaymentMethod === 'cash'
+          ? hasCashInput && (!overridePaymentMethod || overridePaymentMethod === 'cash')
+            ? cashChange
+            : 0
+          : 0,
+      splitCashAmount: effectivePaymentMethod === 'split' ? parsedSplitCash : undefined,
+      splitCardAmount: effectivePaymentMethod === 'split' ? calculatedSplitCard : undefined,
+      creditDueAmount: effectivePaymentMethod === 'credit' ? creditRemainingDebt : undefined,
       printCount: 1,
-      paymentMethod,
+      paymentMethod: effectivePaymentMethod,
       status: 'completed',
       invoiceQrData: qrData,
       eInvoiceUuid,
@@ -1986,132 +1996,115 @@ export const PosView: React.FC<PosViewProps> = ({
     finalizeOrderCreation();
   };
 
-  // Global Pro Cashier Keyboard Shortcuts (F1 Search, F2 Cash, F4 Card/MADA, F8 Hold, F9 Recall, F12 Drawer)
-  // + Global Barcode Listener (USB Barcode Scanner anywhere on screen)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // 1. Fast Key Shortcuts
-      if (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+  // Instant Fast Cash Payment (F2): One-Touch immediate cash receipt & drawer kick
+  const handleFastCash = () => {
+    if (cart.length === 0 || total <= 0) return;
+    if (isCashUnderpaid) return;
+    try {
+      navigator.vibrate?.([20, 30]);
+    } catch {}
+    setPaymentMethod('cash');
+    finalizeOrderCreation('cash');
+  };
+
+  // Instant Fast Card Payment (F4): One-Touch immediate card/bank checkout
+  const handleFastCard = () => {
+    if (cart.length === 0 || total <= 0) return;
+    try {
+      navigator.vibrate?.([20, 30]);
+    } catch {}
+    setPaymentMethod('card');
+    setCashTendered('');
+    finalizeOrderCreation('card');
+  };
+
+  const [showKeyboardHighway, setShowKeyboardHighway] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('hisba_pos_show_highway_bar');
+      if (saved !== null) return saved === 'true';
+    } catch {}
+    return true;
+  });
+
+  const toggleKeyboardHighway = () => {
+    setShowKeyboardHighway((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_pos_show_highway_bar', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  // 1. Hardware Barcode Scanner Hook (< 40ms keystroke interceptor)
+  useBarcodeScanner({
+    onScan: (scannedCode) => {
+      // 1. Electronic Scale Barcode (EAN-13 20..29)
+      const scaleMatch = parseScaleBarcodeEan13(scannedCode, products);
+      if (scaleMatch) {
+        addToCart(scaleMatch.scaledProduct);
         return;
       }
-
-      if (e.key === 'F1') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-        return;
+      // 2. Exact Barcode or SKU
+      const matched = products.find(
+        (p) =>
+          p.barcode === scannedCode ||
+          (p.sku && p.sku.toLowerCase() === scannedCode.toLowerCase())
+      );
+      if (matched) {
+        addToCart(matched);
       }
+    },
+  });
 
-      if (e.key === 'F2') {
-        e.preventDefault();
-        if (cart.length > 0 && total > 0) {
-          setPaymentMethod('cash');
-          setCashTendered('');
-          setTimeout(() => {
-            finalizeOrderCreation();
-          }, 10);
-        }
-        return;
-      }
-
-      if (e.key === 'F4') {
-        e.preventDefault();
-        if (cart.length > 0 && total > 0) {
-          setPaymentMethod('card');
-          setTimeout(() => {
-            finalizeOrderCreation();
-          }, 10);
-        }
-        return;
-      }
-
-      if (e.key === 'F5' || e.key === 'F6' || e.key === 'F7') {
-        const pick = quickPickProducts[e.key === 'F5' ? 0 : e.key === 'F6' ? 1 : 2];
-        if (pick) {
-          e.preventDefault();
-          addToCart(pick);
-        }
-        return;
-      }
-
-      if (e.key === 'F8') {
-        e.preventDefault();
-        if (cart.length > 0) {
-          handleHoldCurrentOrder();
-        } else {
-          setShowHeldOrdersModal(true);
-        }
-        return;
-      }
-
-      if (e.key === 'F9') {
-        e.preventDefault();
+  // 2. Hardware & Desktop Keyboard Highway Hook (F1..F12, Space, Escape)
+  useKeyboardShortcuts({
+    onSearchFocus: () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    },
+    onFastCash: () => {
+      handleFastCash();
+    },
+    onCardPay: () => {
+      handleFastCard();
+    },
+    onToggleOrderType: () => {
+      setOrderType((prev) =>
+        prev === 'takeaway' ? 'dine_in' : prev === 'dine_in' ? 'delivery' : 'takeaway'
+      );
+    },
+    onHoldCart: () => {
+      if (cart.length > 0) {
+        handleHoldCurrentOrder();
+      } else {
         setShowHeldOrdersModal(true);
-        return;
       }
-
-      if (e.key === 'F12') {
-        e.preventDefault();
-        playCashDrawerKickSound();
-        setDrawerKickToast('✓ تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
-        setTimeout(() => setDrawerKickToast(''), 3500);
-        return;
+    },
+    onRecallCart: () => {
+      setShowHeldOrdersModal(true);
+    },
+    onOpenBarcodeModal: () => {
+      onOpenBarcodeScanner();
+    },
+    onKickDrawer: () => {
+      playCashDrawerKickSound();
+      setDrawerKickToast('✓ تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
+      setTimeout(() => setDrawerKickToast(''), 3500);
+    },
+    onSplitBill: () => {
+      if (cart.length > 0) {
+        setIsSplitBillModalOpen(true);
       }
-
-      if (e.key === 'Escape') {
-        setIsComboLoyaltyOpen(false);
-        setIsPartialRefundOpen(false);
-        setShowHeldOrdersModal(false);
-        setIsLocalXReportOpen(false);
-        setIsMoreToolsOpen(false);
-        return;
-      }
-
-      // 2. Global USB Barcode Scanner Listener
-      // Only capture if not currently typing in a real input/textarea/select
-      const activeTag = (document.activeElement?.tagName || '').toUpperCase();
-      const isInputActive = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-
-      if (!isInputActive) {
-        const now = Date.now();
-        if (e.key === 'Enter') {
-          const scannedCode = barcodeScanBufferRef.current.trim();
-          barcodeScanBufferRef.current = '';
-          if (scannedCode.length >= 3) {
-            e.preventDefault();
-            // Try Electronic Scale Barcode (EAN-13 20..29)
-            const scaleMatch = parseScaleBarcodeEan13(scannedCode, products);
-            if (scaleMatch) {
-              addToCart(scaleMatch.scaledProduct);
-              return;
-            }
-            // Try exact Barcode or SKU
-            const matched = products.find(
-              (p) =>
-                p.barcode === scannedCode ||
-                (p.sku && p.sku.toLowerCase() === scannedCode.toLowerCase())
-            );
-            if (matched) {
-              addToCart(matched);
-              return;
-            }
-          }
-        } else if (e.key.length === 1) {
-          // If interval is larger than 120ms, it is a human typing, reset buffer
-          if (now - lastScanKeyTimeRef.current > 120) {
-            barcodeScanBufferRef.current = '';
-          }
-          barcodeScanBufferRef.current += e.key;
-          lastScanKeyTimeRef.current = now;
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    },
+    onEscape: () => {
+      setIsComboLoyaltyOpen(false);
+      setIsPartialRefundOpen(false);
+      setShowHeldOrdersModal(false);
+      setIsLocalXReportOpen(false);
+      setIsMoreToolsOpen(false);
+      setIsSplitBillModalOpen(false);
+    },
   });
 
   return (
@@ -2890,31 +2883,46 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
             )}
 
-            {/* Grid / List View Switch */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            {/* View Mode Switcher: Comfort Grid (مريحة) | High-Density Compact (مكثفة سوبرماركت) | List (قائمة) */}
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0 gap-0.5">
               <button
                 type="button"
                 onClick={() => setLayoutMode('grid')}
-                title="عرض شبكي بالصور"
-                className={`p-1.5 rounded-lg transition ${
+                title="عرض شبكي مريح بالصور (كافيه ومطاعم)"
+                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
                   layoutMode === 'grid'
-                    ? 'bg-[#0F4C5C] text-white font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">مريحة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutMode('compact')}
+                title="عرض شبكي مكثف 25+ صنف للشاشة (سوبرماركت ومحامص)"
+                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                  layoutMode === 'compact'
+                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">مكثفة (سوبرماركت)</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode('list')}
-                title="عرض قائمة كاشير سريعة"
-                className={`p-1.5 rounded-lg transition ${
+                title="عرض قائمة كاشير سريعة بالباركود"
+                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
                   layoutMode === 'list'
-                    ? 'bg-[#0F4C5C] text-white font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">قائمة</span>
               </button>
             </div>
           </div>
@@ -3183,22 +3191,22 @@ export const PosView: React.FC<PosViewProps> = ({
                               ))}
                             </div>
                           ) : (
-                            <div className="mt-1 text-[10px] font-bold text-amber-800 truncate">
-                              🍰 {p.unit}
+                            <div className="mt-1 text-[10px] font-bold text-amber-900 truncate">
+                              الوحدة: {p.unit}
                             </div>
                           )}
                         </>
                       )}
                       {businessType === 'beauty_salon' && (
                         <div className="mt-1 flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold text-slate-500 truncate">
-                            ✂️ {p.unit}
+                          <span className="text-[10px] font-bold text-slate-600 truncate">
+                            الخدمة: {p.unit}
                           </span>
                         </div>
                       )}
                       {businessType === 'perfumery' && (
-                        <div className="mt-0.5 text-[9px] font-bold text-rose-800 truncate">
-                          🌸 {p.unit}
+                        <div className="mt-0.5 text-[9px] font-bold text-rose-900 truncate">
+                          سعة العبوة: {p.unit}
                         </div>
                       )}
                     </div>
@@ -3237,6 +3245,79 @@ export const PosView: React.FC<PosViewProps> = ({
                         </span>
                       </div>
                     </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : layoutMode === 'compact' ? (
+          /* High-Density Compact Grid (24-30 items per screen for Supermarket, Roastery & Retail) */
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 max-h-[76vh] overflow-y-auto no-scrollbar pr-0.5 pb-3">
+            {filteredProducts.map((p) => {
+              const inCartItem = cart.find((i) => i.product.id === p.id);
+              const isMarked86 = !!(outOfStock86Map[p.id] || p.isOutOfStock86);
+              const isOutOfStock = p.stock <= 0 || isMarked86;
+
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => {
+                    if (is86ManageMode) {
+                      toggleProduct86Status(p);
+                      return;
+                    }
+                    if (!isOutOfStock) addToCart(p);
+                  }}
+                  className={`group relative flex flex-col justify-between p-2 rounded-xl border transition-all select-none overflow-hidden cursor-pointer active:scale-95 ${
+                    is86ManageMode
+                      ? 'border-amber-400 ring-2 ring-amber-400/30 bg-white'
+                      : isOutOfStock
+                      ? 'border-rose-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                      : inCartItem
+                      ? 'border-[#0F4C5C] ring-2 ring-[#0F4C5C]/25 bg-emerald-50/20 shadow-xs'
+                      : 'border-slate-200 bg-white hover:border-[#0F4C5C]/50 hover:shadow-xs'
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    <img
+                      src={p.imageUrl || getOfflineFallbackImage()}
+                      alt={p.nameEg}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        const fallback = getOfflineFallbackImage();
+                        if (target.src !== fallback) {
+                          target.src = fallback;
+                        }
+                      }}
+                      className="h-11 w-11 rounded-lg object-cover bg-slate-100 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-[11px] font-black text-slate-900 leading-snug line-clamp-2">
+                        {p.nameEg}
+                      </h4>
+                      <p className="text-[9px] font-mono font-bold text-slate-400 truncate mt-0.5">
+                        {p.sku || p.barcode}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between">
+                    <span className="font-black text-xs font-mono tabular-nums text-[#0F4C5C]">
+                      {formatCurrency(p.price, currency, dialect)}
+                    </span>
+                    {isOutOfStock ? (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700">
+                        نفد
+                      </span>
+                    ) : inCartItem ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#0F4C5C] text-white font-mono text-[10px] font-black tabular-nums">
+                        {inCartItem.quantity}×
+                      </span>
+                    ) : (
+                      <span className="h-5 w-5 rounded bg-slate-100 text-slate-700 group-hover:bg-[#0F4C5C] group-hover:text-white flex items-center justify-center transition-colors">
+                        <Plus className="h-3 w-3" />
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -3328,36 +3409,48 @@ export const PosView: React.FC<PosViewProps> = ({
           </button>
         )}
         <div className="space-y-2.5">
-          {/* Clean Daylight Invoice Header Banner */}
-          <div className="executive-dark-panel rounded-xl p-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-[#0F4C5C]" />
-              <span className="text-xs sm:text-sm font-black">
-                الفاتورة الحالية
+          {/* Clean Daylight Live Digital Slip Header */}
+          <div className="rounded-xl p-3 bg-slate-900 text-white flex items-center justify-between gap-2 shadow-sm border border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <span className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center text-teal-300">
+                <Receipt className="h-4 w-4" />
               </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    {isEn ? 'Live Digital Slip' : 'بون الحساب المباشر'}
+                  </span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                </div>
+                <div className="text-[10px] text-slate-300 font-mono">
+                  {cashierName} · {currentBranch.name}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
               {cart.length > 0 && (
-                <span className="px-2 py-0.5 rounded-lg bg-white/80 text-slate-900 font-mono text-[11px] font-black">
+                <span className="px-2 py-0.5 rounded-lg bg-teal-500/20 border border-teal-400/30 text-teal-300 font-mono text-[11px] font-black tabular-nums">
                   {cart.reduce((s, i) => s + i.quantity, 0)} قطع
                 </span>
               )}
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearEntireCart}
+                  className="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-black flex items-center gap-1 transition cursor-pointer"
+                  title={
+                    userRole === 'cashier'
+                      ? 'يتطلب باسورد المدير لإلغاء الفاتورة'
+                      : 'تفريغ السلة'
+                  }
+                >
+                  {userRole === 'cashier' && <Lock className="h-3 w-3" />}
+                  <RotateCcw className="h-3 w-3" />
+                  <span>إلغاء</span>
+                </button>
+              )}
             </div>
-
-            {cart.length > 0 && (
-              <button
-                type="button"
-                onClick={handleClearEntireCart}
-                className="px-2.5 py-1.5 rounded-lg bg-rose-500/90 hover:bg-rose-600 text-white text-[11px] font-black flex items-center gap-1 transition"
-                title={
-                  userRole === 'cashier'
-                    ? 'يتطلب باسورد المدير لإلغاء الفاتورة'
-                    : 'تفريغ السلة'
-                }
-              >
-                {userRole === 'cashier' && <Lock className="h-3 w-3" />}
-                <RotateCcw className="h-3 w-3" />
-                <span>إلغاء</span>
-              </button>
-            )}
           </div>
 
           {/* Banner when editing a previously printed order */}
@@ -3930,8 +4023,9 @@ export const PosView: React.FC<PosViewProps> = ({
                       <div className="space-y-1.5 pt-1 pr-2 bg-emerald-50/60 p-2 rounded-xl border border-emerald-200/80">
                         {/* Row 1: Quick Weight Buttons */}
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] font-black text-emerald-900 ml-1">
-                            ⚖️ الوزن:
+                          <span className="text-[10px] font-black text-emerald-950 ml-1 flex items-center gap-1">
+                            <Scale className="h-3 w-3 text-emerald-700" />
+                            <span>تحديد الوزن:</span>
                           </span>
                           {[
                             { q: 0.25, lbl: 'ربع كيلو' },
@@ -3964,8 +4058,9 @@ export const PosView: React.FC<PosViewProps> = ({
                         {/* Row 2: Sell by Money Amount ("عايز بـ كام جنيه؟") */}
                         {item.product.price > 0 && (
                           <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-200/60">
-                            <span className="text-[10px] font-black text-amber-900 ml-1">
-                              💵 أو بيع بالمبلغ:
+                            <span className="text-[10px] font-black text-amber-950 ml-1 flex items-center gap-1">
+                              <Banknote className="h-3 w-3 text-amber-700" />
+                              <span>أو بيع بالمبلغ:</span>
                             </span>
                             {[10, 15, 20, 25, 30, 50, 100].map((egpAmt) => {
                               const targetQty = Number((egpAmt / item.product.price).toFixed(3));
@@ -3998,8 +4093,9 @@ export const PosView: React.FC<PosViewProps> = ({
                           <>
                             {/* Row 1: Quick Oriental/Kahk Weight Buttons */}
                             <div className="flex flex-wrap items-center gap-1">
-                              <span className="text-[10px] font-black text-amber-950 ml-1">
-                                ⚖️ الوزن:
+                              <span className="text-[10px] font-black text-amber-950 ml-1 flex items-center gap-1">
+                                <Scale className="h-3 w-3 text-amber-700" />
+                                <span>تحديد الوزن:</span>
                               </span>
                               {[
                                 { q: 0.25, lbl: 'ربع كيلو' },
@@ -4031,8 +4127,9 @@ export const PosView: React.FC<PosViewProps> = ({
                             {/* Row 2: Sell Sweets by Money Amount ("عايز علبة بـ 100 أو 150 جنيه") */}
                             {item.product.price > 0 && (
                               <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-amber-200/60">
-                                <span className="text-[10px] font-black text-pink-900 ml-1">
-                                  💵 أو وزن بالمبلغ:
+                                <span className="text-[10px] font-black text-pink-950 ml-1 flex items-center gap-1">
+                                  <Banknote className="h-3 w-3 text-pink-700" />
+                                  <span>أو وزن بالمبلغ:</span>
                                 </span>
                                 {[50, 75, 100, 150, 200, 300].map((egpAmt) => {
                                   const targetQty = Number((egpAmt / item.product.price).toFixed(3));
@@ -5238,219 +5335,77 @@ export const PosView: React.FC<PosViewProps> = ({
           )}
         </div>
 
-        {/* 5. Totals, Payment Validation & Checkout Button */}
-        <div className="space-y-2.5 pt-2.5 border-t border-slate-200">
+        {/* 5. Totals, Giant Payment Action Highway & Checkout Panel */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-200">
           {/* Financial Breakdown Summary */}
-          <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-1 text-xs">
+          <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200/90 space-y-1.5 text-xs">
             <div className="flex justify-between text-slate-600 text-[11px] font-bold">
-              <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)}):`}</span>
-              <span className="font-mono font-black text-slate-800">{formatCurrency(subtotal, currency, dialect)}</span>
+              <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)} قطعة):`}</span>
+              <span className="font-mono font-black text-slate-800 tabular-nums">{formatCurrency(subtotal, currency, dialect)}</span>
             </div>
 
             {safeDiscountPercent > 0 && (
               <div className="flex justify-between text-emerald-700 text-[11px] font-black">
                 <span>{isEn ? `Discount (${safeDiscountPercent}%):` : `الخصم (${safeDiscountPercent}%):`}</span>
-                <span className="font-mono">-{formatCurrency(percentageDiscountAmount, currency, dialect)}</span>
+                <span className="font-mono tabular-nums">-{formatCurrency(percentageDiscountAmount, currency, dialect)}</span>
               </div>
             )}
 
             {effectiveCashbackDiscount > 0 && (
               <div className="flex justify-between text-emerald-800 text-[11px] font-black bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
                 <span>{isEn ? 'Loyalty Cashback:' : 'خصم نقاط الولاء:'}</span>
-                <span className="font-mono">-{formatCurrency(effectiveCashbackDiscount, currency, dialect)}</span>
+                <span className="font-mono tabular-nums">-{formatCurrency(effectiveCashbackDiscount, currency, dialect)}</span>
               </div>
             )}
 
             <div className="flex justify-between text-slate-600 text-[11px] font-bold">
               <span>{isEn ? `VAT (${taxRatePercent}%):` : `الضريبة (${taxRatePercent}%):`}</span>
-              <span className="font-mono font-black text-slate-800">+{formatCurrency(taxAmount, currency, dialect)}</span>
+              <span className="font-mono font-black text-slate-800 tabular-nums">+{formatCurrency(taxAmount, currency, dialect)}</span>
             </div>
 
             {orderType === 'delivery' && (
               <div className="flex justify-between text-sky-800 text-[11px] font-black">
                 <span>{isEn ? 'Delivery Fee:' : 'التوصيل:'}</span>
-                <span className="font-mono">+{formatCurrency(deliveryFee, currency, dialect)}</span>
+                <span className="font-mono tabular-nums">+{formatCurrency(deliveryFee, currency, dialect)}</span>
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-1.5 border-t border-slate-200">
-              <span className="font-black text-slate-900 text-xs sm:text-sm">{isEn ? 'Final Total:' : 'الإجمالي النهائي:'}</span>
-              <span className="text-lg font-black font-mono tabular-nums text-[#0F4C5C]">
-                {formatCurrency(total, currency, dialect)}
-              </span>
+            {/* High Contrast Net Total Dock */}
+            <div className="flex justify-between items-center p-3 rounded-xl bg-slate-900 text-white shadow-sm border border-slate-800 mt-1">
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 block">
+                  {isEn ? 'Final Total Due:' : 'الإجمالي النهائي المطلوب:'}
+                </span>
+                <span className="text-[10px] text-emerald-400 font-black">
+                  {isEn ? '✓ 14% VAT Included' : '✓ شامل ضريبة 14% والخصومات'}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white">
+                  {formatCurrency(total, currency, dialect)}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Payment Method Switch (كاش | فيزا | انستاباي | مختلط | آجل) */}
-          <div className="grid grid-cols-5 gap-1.5 text-[11px]">
-            {[
-              {
-                id: 'cash',
-                label: isEn ? 'Cash (F2)' : 'كاش',
-                icon: Banknote,
-                activeClass:
-                  'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white border-emerald-600 shadow-md shadow-emerald-600/20',
-                iconColor: 'text-emerald-600',
-              },
-              {
-                id: 'card',
-                label: isEn ? 'Card (F4)' : 'فيزا',
-                icon: CreditCard,
-                activeClass:
-                  'bg-gradient-to-b from-[#159A9C] to-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20',
-                iconColor: 'text-[#0F4C5C]',
-              },
-              {
-                id: 'instapay',
-                label: isEn ? 'InstaPay' : 'انستاباي',
-                icon: Smartphone,
-                activeClass:
-                  'bg-gradient-to-b from-teal-500 to-teal-700 text-white border-teal-600 shadow-md shadow-teal-600/20',
-                iconColor: 'text-teal-600',
-              },
-              {
-                id: 'split',
-                label: isEn ? 'Split' : 'مختلط',
-                icon: Split,
-                activeClass:
-                  'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20',
-                iconColor: 'text-indigo-600',
-              },
-              {
-                id: 'credit',
-                label: isEn ? 'Credit' : 'آجل/ذمم',
-                icon: FileWarning,
-                activeClass:
-                  'bg-gradient-to-b from-rose-500 to-rose-700 text-white border-rose-600 shadow-md shadow-rose-600/20',
-                iconColor: 'text-rose-600',
-              },
-            ].map((pm) => {
-              const Icon = pm.icon;
-              const active = paymentMethod === pm.id;
-              return (
-                <button
-                  key={pm.id}
-                  type="button"
-                  onClick={() => setPaymentMethod(pm.id as any)}
-                  className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl font-black border transition-all active:scale-95 ${
-                    active
-                      ? pm.activeClass
-                      : 'bg-slate-50/90 border-slate-200/90 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-900 shadow-2xs'
-                  }`}
-                >
-                  <span
-                    className={`h-6 w-6 rounded-lg flex items-center justify-center ${
-                      active ? 'bg-white/20 text-white' : `bg-white border border-slate-200/80 ${pm.iconColor}`
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span>{pm.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Regional Payment Methods (مصر والخليج) */}
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => setShowMorePaymentMethods((prev) => !prev)}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black transition cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <span>⚡ طرق دفع إضافية (مدى، STC Pay، Apple Pay، فودافون كاش، فوري، تابي، تمارا)</span>
-              </div>
-              <span className="font-mono text-xs">{showMorePaymentMethods ? '▲' : '▼'}</span>
-            </button>
-
-            {showMorePaymentMethods && (
-              <div className="p-2 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="text-[10px] font-bold text-slate-500 flex items-center justify-between">
-                  <span>🇸🇦 الخليج والسعودية:</span>
-                  <span className="text-[9px] text-slate-400">معتمدة بنكياً</span>
-                </div>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                  {[
-                    { id: 'mada', label: 'مدى (Mada)', icon: '💳' },
-                    { id: 'stc_pay', label: 'STC Pay', icon: '📱' },
-                    { id: 'apple_pay', label: 'Apple Pay', icon: '' },
-                    { id: 'tabby', label: 'تابي (Tabby)', icon: '🛍️' },
-                    { id: 'tamara', label: 'تمارا (Tamara)', icon: '⚡' },
-                  ].map((pm) => {
-                    const active = paymentMethod === pm.id;
-                    return (
-                      <button
-                        key={pm.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(pm.id as any)}
-                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
-                          active
-                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                        }`}
-                      >
-                        <span>{pm.icon}</span>
-                        <span className="truncate">{pm.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="text-[10px] font-bold text-slate-500 pt-1 border-t border-slate-200/60 flex items-center justify-between">
-                  <span>🇪🇬 مصر:</span>
-                  <span className="text-[9px] text-slate-400">محافظ ودفع إلكتروني</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {[
-                    { id: 'vodafone_cash', label: 'فودافون كاش', icon: '🔴' },
-                    { id: 'fawry', label: 'فوري (Fawry)', icon: '🟡' },
-                    { id: 'aman', label: 'أمان (Aman)', icon: '🔵' },
-                    { id: 'instapay', label: 'انستاباي', icon: '⚡' },
-                  ].map((pm) => {
-                    const active = paymentMethod === pm.id;
-                    return (
-                      <button
-                        key={pm.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(pm.id as any)}
-                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
-                          active
-                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                        }`}
-                      >
-                        <span>{pm.icon}</span>
-                        <span className="truncate">{pm.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* A. CASH PAYMENT VALIDATION & CHANGE CALCULATOR */}
-          {paymentMethod === 'cash' && cart.length > 0 && (
-            <div
-              className={`p-2.5 rounded-xl border space-y-2 text-xs transition-all ${
-                isCashUnderpaid
-                  ? 'bg-rose-50 border-rose-400'
-                  : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                <span className="text-[11px] text-slate-800 font-black shrink-0">
-                  المستلم نقداً:
+          {/* Cash Tendered & Change Calculator (Always Ready, Zero Clutter) */}
+          {cart.length > 0 && (
+            <div className={`p-2.5 rounded-xl border transition-all ${
+              isCashUnderpaid ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200/90'
+            }`}>
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <span className="text-[11px] text-slate-800 font-black flex items-center gap-1 shrink-0">
+                  <Banknote className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>المستلم نقداً:</span>
                 </span>
                 <div className="flex items-center gap-1 flex-wrap justify-end">
                   <button
                     type="button"
                     onClick={() => setCashTendered(total.toFixed(2))}
-                    className={`px-2 py-1 rounded-lg font-black text-[10px] transition-colors ${
+                    className={`px-2 py-1 rounded-lg font-black text-[10px] transition-colors cursor-pointer ${
                       !hasCashInput || Math.abs(parsedCashTendered - total) < 0.01
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-800 hover:bg-emerald-50'
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50'
                     }`}
                   >
                     بالظبط ({total.toFixed(0)}ج)
@@ -5463,10 +5418,10 @@ export const PosView: React.FC<PosViewProps> = ({
                         key={bill}
                         type="button"
                         onClick={() => setCashTendered(String(bill))}
-                        className={`px-2 py-1 rounded-lg font-mono font-black text-[10px] transition-colors ${
+                        className={`px-2 py-1 rounded-lg font-mono font-black text-[10px] transition-colors cursor-pointer ${
                           cashTendered === String(bill)
-                            ? 'bg-[#0F4C5C] text-white'
-                            : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
+                            ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
                         {bill}ج
@@ -5481,34 +5436,31 @@ export const PosView: React.FC<PosViewProps> = ({
                     className={`w-20 rounded-lg bg-white border px-2 py-1 text-center font-mono font-black text-xs focus:outline-none ${
                       isCashUnderpaid
                         ? 'border-rose-500 text-rose-700'
-                        : 'border-slate-200 text-slate-900 focus:border-[#0F4C5C]'
+                        : 'border-slate-300 text-slate-900 focus:border-[#0F4C5C]'
                     }`}
                   />
                 </div>
               </div>
 
-              {/* HARD ERROR WHEN PAID < TOTAL (e.g. Paid 500 on 6000 Bill) */}
+              {/* Hard error when cash tendered is less than total */}
               {isCashUnderpaid && (
-                <div className="p-2.5 rounded-xl bg-white border border-rose-400 text-rose-700 flex items-start gap-2 text-[11px] font-bold">
-                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="mt-1.5 p-2 rounded-lg bg-white border border-rose-400 text-rose-700 flex items-start gap-1.5 text-[11px] font-bold">
+                  <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-rose-700 font-black">
-                      مرفوض: المبلغ المدفوع أقل من إجمالي الفاتورة!
-                    </div>
-                    <div className="mt-0.5 text-slate-800">
-                      المدفوع <span className="font-mono font-black">{isNaN(parsedCashTendered) ? 0 : parsedCashTendered} ج.م</span> من أصل{' '}
-                      <span className="font-mono font-black">{total.toFixed(2)} ج.م</span> — متبقي تحصيل:{' '}
-                      <span className="font-mono font-black text-rose-700 underline">{cashShortfall.toFixed(2)} ج.م</span>
-                    </div>
+                    <span>المبلغ المدفوع أقل من الإجمالي! متبقي: </span>
+                    <span className="font-mono font-black underline text-rose-800 tabular-nums">{cashShortfall.toFixed(2)} ج.م</span>
                   </div>
                 </div>
               )}
 
-              {/* Valid Change Display */}
+              {/* Change to return to customer */}
               {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
-                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-emerald-800 font-black">
-                  <span>الباقي للعميل من الدرج:</span>
-                  <span className="font-mono text-sm bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-300 text-emerald-900">
+                <div className="mt-1.5 flex items-center justify-between p-2 rounded-lg bg-emerald-100/70 border border-emerald-300 text-emerald-950 font-black text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <Coins className="h-4 w-4 text-emerald-700" />
+                    <span>الباقي للعميل من الدرج:</span>
+                  </span>
+                  <span className="font-mono text-sm bg-white px-2 py-0.5 rounded-md border border-emerald-300 text-emerald-900 tabular-nums">
                     {formatCurrency(cashChange, currency, dialect)}
                   </span>
                 </div>
@@ -5516,11 +5468,194 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
           )}
 
-          {/* B. SPLIT PAYMENT (CASH + CARD) */}
+          {/* THE GIANT HIGH-CONTRAST PAYMENT HIGHWAY */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            {/* Giant Emerald Fast Cash Button (F2) */}
+            <button
+              type="button"
+              onClick={handleFastCash}
+              disabled={cart.length === 0 || total <= 0 || isCashUnderpaid}
+              title="كاش فوري وحفظ وإصدار الفاتورة (F2)"
+              className={`h-14 sm:h-16 rounded-2xl flex items-center justify-between px-3.5 sm:px-4 transition-all shadow-md active:scale-[0.98] cursor-pointer ${
+                cart.length === 0 || total <= 0 || isCashUnderpaid
+                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  : 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white shadow-emerald-600/30 border border-emerald-400/40'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  cart.length === 0 || total <= 0 || isCashUnderpaid ? 'bg-slate-200 text-slate-400' : 'bg-white/20 text-white'
+                }`}>
+                  <Banknote className="h-5 w-5" />
+                </span>
+                <div className="text-right leading-tight">
+                  <div className="font-black text-xs sm:text-sm">كاش فوري (F2)</div>
+                  <div className="text-[10px] opacity-90 font-medium">
+                    {hasCashInput && cashChange > 0 ? `إرجاع باقي ${cashChange.toFixed(0)}ج` : 'تحصيل وطباعة البون'}
+                  </div>
+                </div>
+              </div>
+              <div className="font-mono font-black text-xs sm:text-sm tabular-nums bg-black/20 px-2 py-1 rounded-xl">
+                {formatCurrency(total, currency, dialect)}
+              </div>
+            </button>
+
+            {/* Giant Bank Blue Card Button (F4) */}
+            <button
+              type="button"
+              onClick={handleFastCard}
+              disabled={cart.length === 0 || total <= 0}
+              title="دفع إلكتروني بالفيزا / البطاقة البنكية (F4)"
+              className={`h-14 sm:h-16 rounded-2xl flex items-center justify-between px-3.5 sm:px-4 transition-all shadow-md active:scale-[0.98] cursor-pointer ${
+                cart.length === 0 || total <= 0
+                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  : 'bg-gradient-to-r from-[#0F4C5C] to-[#159A9C] hover:from-[#0C3E4B] hover:to-[#0F4C5C] text-white shadow-[#0F4C5C]/30 border border-teal-300/30'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  cart.length === 0 || total <= 0 ? 'bg-slate-200 text-slate-400' : 'bg-white/20 text-white'
+                }`}>
+                  <CreditCard className="h-5 w-5" />
+                </span>
+                <div className="text-right leading-tight">
+                  <div className="font-black text-xs sm:text-sm">بطاقة / فيزا (F4)</div>
+                  <div className="text-[10px] opacity-90 font-medium">سحب بنكي فوري</div>
+                </div>
+              </div>
+              <div className="font-mono font-black text-xs sm:text-sm tabular-nums bg-black/20 px-2 py-1 rounded-xl">
+                {formatCurrency(total, currency, dialect)}
+              </div>
+            </button>
+          </div>
+
+          {/* Secondary Payment Options Strip */}
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span className="text-[10px] font-bold text-slate-400 shrink-0">طرق أخرى:</span>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('instapay')}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer shrink-0 flex items-center gap-1 border ${
+                  paymentMethod === 'instapay'
+                    ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                }`}
+              >
+                <Smartphone className="h-3 w-3" />
+                <span>انستاباي</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('split')}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer shrink-0 flex items-center gap-1 border ${
+                  paymentMethod === 'split'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                }`}
+              >
+                <Split className="h-3 w-3" />
+                <span>مختلط (كاش + فيزا)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('credit')}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer shrink-0 flex items-center gap-1 border ${
+                  paymentMethod === 'credit'
+                    ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                }`}
+              >
+                <FileWarning className="h-3 w-3" />
+                <span>آجل / ذمم</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMorePaymentMethods((prev) => !prev)}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer shrink-0 flex items-center gap-1 border ${
+                  showMorePaymentMethods
+                    ? 'bg-slate-800 text-white border-slate-800'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                }`}
+              >
+                <span>طرق إضافية (المحافظ الإلكترونية)</span>
+                <span className="font-mono text-[9px]">{showMorePaymentMethods ? '▲' : '▼'}</span>
+              </button>
+            </div>
+
+            {/* Expandable Regional Wallets / GCC Methods */}
+            {showMorePaymentMethods && (
+              <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mt-1">
+                <div className="text-[10px] font-bold text-slate-600 flex items-center justify-between">
+                  <span>الخليج العربي والمملكة:</span>
+                  <span className="text-[9px] text-slate-500 font-medium">معتمدة ومطابقة</span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  {[
+                    { id: 'mada', label: 'مدى (Mada)' },
+                    { id: 'stc_pay', label: 'STC Pay' },
+                    { id: 'apple_pay', label: 'Apple Pay' },
+                    { id: 'tabby', label: 'تابي (Tabby)' },
+                    { id: 'tamara', label: 'تمارا (Tamara)' },
+                  ].map((pm) => {
+                    const active = paymentMethod === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(pm.id as any)}
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="truncate">{pm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="text-[10px] font-bold text-slate-600 pt-1.5 border-t border-slate-200/60 flex items-center justify-between">
+                  <span>جمهورية مصر العربية:</span>
+                  <span className="text-[9px] text-slate-500 font-medium">محافظ ودفع إلكتروني</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { id: 'vodafone_cash', label: 'فودافون كاش' },
+                    { id: 'fawry', label: 'فوري (Fawry)' },
+                    { id: 'aman', label: 'أمان (Aman)' },
+                    { id: 'instapay', label: 'انستاباي (InstaPay)' },
+                  ].map((pm) => {
+                    const active = paymentMethod === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(pm.id as any)}
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] font-black border transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="truncate">{pm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Details for SPLIT PAYMENT (CASH + CARD) */}
           {paymentMethod === 'split' && cart.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-200 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-900 font-black">الجزء المدفوع كاش (ج.م):</span>
+                <span className="text-[11px] text-indigo-950 font-black">الجزء المدفوع كاش (ج.م):</span>
                 <input
                   type="number"
                   min="1"
@@ -5529,13 +5664,13 @@ export const PosView: React.FC<PosViewProps> = ({
                   placeholder="اكتب مبلغ الكاش..."
                   value={splitCashInput}
                   onChange={(e) => setSplitCashInput(e.target.value)}
-                  className="w-28 rounded-xl bg-white border border-slate-200 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none focus:border-[#0F4C5C]"
+                  className="w-28 rounded-xl bg-white border border-indigo-300 px-2.5 py-1 text-center font-mono font-black text-slate-900 text-xs focus:outline-none focus:border-indigo-600"
                 />
               </div>
               {isSplitValid ? (
-                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-[#0F4C5C] font-black">
+                <div className="flex items-center justify-between pt-1.5 border-t border-indigo-200 text-indigo-950 font-black">
                   <span>المتبقي يُسحب بالفيزا تلقائياً:</span>
-                  <span className="font-mono font-black text-sm text-[#0F4C5C]">
+                  <span className="font-mono font-black text-sm text-indigo-800 tabular-nums">
                     {formatCurrency(calculatedSplitCard, currency, dialect)}
                   </span>
                 </div>
@@ -5544,10 +5679,19 @@ export const PosView: React.FC<PosViewProps> = ({
                   أدخل مبلغ الكاش (أقل من {total.toFixed(0)} ج.م) وسيتم حساب باقي المبلغ على الفيزا تلقائياً.
                 </p>
               )}
+
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={!isSplitValid}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-sm transition disabled:opacity-50 cursor-pointer"
+              >
+                تأكيد الدفع المختلط (كاش + فيزا) ✓
+              </button>
             </div>
           )}
 
-          {/* C. CREDIT / ON-ACCOUNT SALE (آجل / ذمم) */}
+          {/* Details for CREDIT / ON-ACCOUNT SALE (آجل / ذمم) */}
           {paymentMethod === 'credit' && cart.length > 0 && (
             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
@@ -5564,7 +5708,7 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-rose-200 text-rose-800 font-black">
                 <span>المتبقي مديونية على العميل:</span>
-                <span className="font-mono text-sm">{formatCurrency(creditRemainingDebt, currency, dialect)}</span>
+                <span className="font-mono text-sm tabular-nums">{formatCurrency(creditRemainingDebt, currency, dialect)}</span>
               </div>
               {!isCreditCustomerValid && (
                 <div className="text-[11px] text-slate-900 font-bold flex items-center gap-1">
@@ -5572,49 +5716,37 @@ export const PosView: React.FC<PosViewProps> = ({
                   <span>يجب إدخال اسم العميل ورقم هاتفه بالأعلى لتسجيل المديونية</span>
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={!isCreditCustomerValid}
+                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                {userRole === 'cashier' && <Lock className="h-3.5 w-3.5" />}
+                <span>اعتماد البيع الآجل والمديونية {userRole === 'cashier' ? '(يتطلب باسورد المدير)' : '✓'}</span>
+              </button>
             </div>
           )}
 
-          {/* Primary Checkout Action Button (Matches Active POS Activity Daylight Color!) */}
-          <button
-            type="button"
-            onClick={handleCheckout}
-            disabled={!canProceedToCheckout}
-            className={`w-full py-3.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2.5 transition-all shadow-lg ${
-              canProceedToCheckout
-                ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] active:scale-98 text-white'
-                : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-            }`}
-          >
-            <span
-              className={`h-7 w-7 rounded-xl flex items-center justify-center ${
-                canProceedToCheckout ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-400'
-              }`}
-            >
-              {canProceedToCheckout ? (
-                <Check className="h-4 w-4 stroke-[3]" />
-              ) : (
-                <Lock className="h-4 w-4" />
-              )}
-            </span>
-            <span>
-              {cart.length === 0
-                ? isEn
-                  ? 'Select items to begin'
-                  : 'اختر الأصناف للبدء'
-                : isCashUnderpaid
-                ? isEn
-                  ? `Remaining due: ${cashShortfall.toFixed(0)}`
-                  : `المتبقي للتحصيل: ${cashShortfall.toFixed(0)} ج.م`
-                : !canProceedToCheckout
-                ? isEn
-                  ? 'Complete payment info'
-                  : 'أكمل بيانات الدفع'
-                : isEn
-                ? `Checkout & Print (F2) · ${formatCurrency(total, currency, dialect)}`
-                : `دفع وإصدار الفاتورة · ${formatCurrency(total, currency, dialect)}`}
-            </span>
-          </button>
+          {/* Details for INSTAPAY / WALLETS / REGIONAL */}
+          {paymentMethod !== 'cash' && paymentMethod !== 'card' && paymentMethod !== 'split' && paymentMethod !== 'credit' && cart.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-teal-950 font-black text-xs">طريقة الدفع المختارة:</span>
+                <span className="px-2 py-0.5 rounded-lg bg-teal-600 text-white font-black text-[11px]">
+                  {paymentMethod.toUpperCase()}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCheckout}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-l from-teal-600 to-[#0F4C5C] text-white font-black text-xs shadow-sm transition cursor-pointer"
+              >
+                تأكيد الدفع بـ ({paymentMethod}) وطباعة الفاتورة ✓
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -7487,6 +7619,96 @@ export const PosView: React.FC<PosViewProps> = ({
           </button>
         </div>
       )}
+      {/* Hardware Keyboard Highway Floating Bar (Desktop & Touch All-in-One POS) */}
+      <div className="hidden lg:block fixed bottom-2 inset-x-4 z-20 pointer-events-none">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+          {showKeyboardHighway ? (
+            <div className="flex-1 bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl p-2 px-3 shadow-2xl flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-black shrink-0 text-amber-400 pl-2 border-l border-slate-700">
+                <Keyboard className="h-4 w-4" />
+                <span>طريق الاختصارات السريع:</span>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {KEYBOARD_HIGHWAY_ITEMS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      if (item.key === 'F1') {
+                        searchInputRef.current?.focus();
+                        searchInputRef.current?.select();
+                      } else if (item.key === 'F2') {
+                        if (cart.length > 0 && total > 0) {
+                          setPaymentMethod('cash');
+                          setCashTendered('');
+                          setTimeout(() => finalizeOrderCreation(), 10);
+                        }
+                      } else if (item.key === 'F3') {
+                        setOrderType((prev) =>
+                          prev === 'takeaway' ? 'dine_in' : prev === 'dine_in' ? 'delivery' : 'takeaway'
+                        );
+                      } else if (item.key === 'F4') {
+                        if (cart.length > 0 && total > 0) {
+                          setPaymentMethod('card');
+                          setTimeout(() => finalizeOrderCreation(), 10);
+                        }
+                      } else if (item.key === 'F7') {
+                        if (cart.length > 0) setIsSplitBillModalOpen(true);
+                      } else if (item.key === 'F8') {
+                        if (cart.length > 0) handleHoldCurrentOrder();
+                        else setShowHeldOrdersModal(true);
+                      } else if (item.key === 'F9') {
+                        setShowHeldOrdersModal(true);
+                      } else if (item.key === 'F10') {
+                        onOpenBarcodeScanner();
+                      } else if (item.key === 'F12') {
+                        playCashDrawerKickSound();
+                        setDrawerKickToast('✓ تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
+                        setTimeout(() => setDrawerKickToast(''), 3500);
+                      } else if (item.key === 'Space') {
+                        if (cart.length > 0 && total > 0) {
+                          setPaymentMethod('cash');
+                          setCashTendered('');
+                          setTimeout(() => finalizeOrderCreation(), 10);
+                        }
+                      } else if (item.key === 'Esc') {
+                        setIsComboLoyaltyOpen(false);
+                        setIsPartialRefundOpen(false);
+                        setShowHeldOrdersModal(false);
+                        setIsSplitBillModalOpen(false);
+                      }
+                    }}
+                    title={item.descAr}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-500 text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0"
+                  >
+                    <span className="font-mono font-black text-[11px] px-1.5 py-0.5 rounded-md bg-slate-950 text-amber-300 border border-slate-700">
+                      {item.key}
+                    </span>
+                    <span className="text-[11px]">{item.labelAr}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={toggleKeyboardHighway}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 text-xs shrink-0 cursor-pointer"
+                title="إخفاء شريط الاختصارات"
+              >
+                ✕
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={toggleKeyboardHighway}
+              className="mr-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 text-amber-300 hover:text-white border border-slate-700 shadow-xl text-xs font-black transition cursor-pointer"
+            >
+              <Keyboard className="h-4 w-4" />
+              <span>إظهار أزرار الاختصارات (F1-F12)</span>
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

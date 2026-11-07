@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>كتيب تعليمات وتشغيل منظومة حِسبة POS & ERP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: "Tajawal", sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; color: black !important; }
+      .page-break { page-break-before: always; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased p-4 sm:p-8">
+  <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-12">
+    <div class="no-print flex items-center justify-between pb-6 mb-6 border-b border-slate-200">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-xl">حـ</div>
+        <div>
+          <h2 class="text-base font-black text-slate-900">منظومة حِسبة — كل شغلك محسوب</h2>
+          <p class="text-xs text-slate-500 font-bold">دليل التشغيل الميداني للمستخدمين والإدارة</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-black shadow transition cursor-pointer">
+          طباعة الدليل (A4 / PDF)
+        </button>
+        <button onclick="window.close()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">
+          إغلاق
+        </button>
+      </div>
+    </div>
+
+    <h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">كتيب تعليمات وتشغيل منظومة «حِسبة POS &amp; ERP»</h1>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">الدليل الإرشادي الميداني الشامل للمستخدمين وإدارة المنشآت التجارية</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2"><strong>إعداد وتطوير: م. محمد نبيل — استشاري ومطور منظومات نقاط البيع والـ ERP</strong></p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2"><strong>تاريخ الإصدار: 2026</strong></p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2"><strong>رقم الوثيقة: HSB-MANUAL-V2026</strong></p>
+<hr class="my-6 border-slate-200" />
+<div class="p-4 my-4 bg-emerald-50 border-r-4 border-emerald-600 text-emerald-900 text-sm font-medium rounded-l-lg"><strong>ملاحظة للطباعة</strong>: هذا الكتيب مصمم ومنسق بهندسة نصية واضحة، مهيأة للطباعة المباشرة (على ورق A4 أو ككتيب تدريب للموظفين) أو النسخ الكامل والتصدير بصيغة PDF.</div>
+<hr class="my-6 border-slate-200" />
+<h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">فهرس أبواب الكتيب</h1>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>القسم الأول: شاشات وعمليات الكاشير ونقاط البيع (Front-of-House)</strong></li>
+<li>1.1 بدء الوردية وفتح الخزينة</li>
+<li>1.2 خطوات إنشاء الفاتورة وقراءة الباركود وإدخال الأوزان</li>
+<li>1.3 إدارة الخصومات، الملاحظات، وتعليق الفواتير (Hold / Recall)</li>
+<li>1.4 طرق الدفع (نقدي، بطاقة، دفع مقسم، آجل)</li>
+<li>1.5 إدارة الصالة والطاولات (دمج، نقل، تقسيم الشيك)</li>
+<li>1.6 خدمة التوصيل وتتبع المناديب (Delivery)</li>
+<li>1.7 شاشة المطبخ وأوامر التشغيل الحية (KDS)</li>
+<li>1.8 إغلاق الوردية والتقفيل الأعمى وطباعة تقرير الـ Z-Report</li>
+<li><strong>القسم الثاني: لوحة تحكم الإدارة والمخازن والتقارير (Back-Office &amp; Operations)</strong></li>
+<li>2.1 لوحة القيادة والمؤشرات اللحظية للمالك (Executive Dashboard)</li>
+<li>2.2 إدارة المخازن والجرد وتنبيهات النواقص وتواريخ الصلاحية</li>
+<li>2.3 معادلات التصنيع وتكاليف المكونات (BOM Food Cost)</li>
+<li>2.4 إدارة الموردين وفواتير الشراء وسندات الصرف</li>
+<li>2.5 مبيعات الجملة وكشوف حسابات العملاء والديون</li>
+<li>2.6 المصروفات التشغيلية والنثريات</li>
+<li>2.7 التقارير المالية وحساب صافي الأرباح والإقرار الضريبي</li>
+<li>2.8 إدارة الموظفين وتسجيل الحضور والغياب والسلف ومسير الرواتب</li>
+<li><strong>القسم الثالث: إعدادات الطباعة، ربط العتاد، والفوترة الضريبية (Hardware &amp; Invoicing)</strong></li>
+<li>3.1 إعدادات الطابعات الحرارية (58mm و 80mm) وطباعة الشبكة و USB و Bluetooth</li>
+<li>3.2 تخصيص ترويسة وتذييل الفاتورة وشعار المتجر</li>
+<li>3.3 ربط درج النقدية الأوتوماتيكي وقارئ الباركود وموازين الباركود</li>
+<li>3.4 تشغيل شاشة العميل التفاعلية المزدوجة (Dual Display)</li>
+<li>3.5 متطلبات الفاتورة الإلكترونية المعتمدة (ETA المصرية / ZATCA السعودية) وتشفير TLV</li>
+<li><strong>القسم الرابع: إدارة التراخيص، الأمان، وحماية النظام (Licensing &amp; Security)</strong></li>
+<li>4.1 شاشة الصلاحيات وقفل النظام بالـ PIN السري</li>
+<li>4.2 استخراج بصمة العتاد (Hardware Fingerprint) وطلب كود التفعيل</li>
+<li>4.3 تفعيل الترخيص الدائم بدون إنترنت</li>
+<li>4.4 بوابة المطور ومولد التراخيص الهندسي للمهندس محمد نبيل (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">DeveloperKeygenApp</code>)</li>
+<li>4.5 النسخ الاحتياطي الذاتي، الحفظ على فلاشة خارجية، واسترجاع البيانات</li>
+</ul>
+<hr class="my-6 border-slate-200" />
+<h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">القسم الأول: شاشات وعمليات الكاشير (Cashier Operations)</h1>
+<hr class="my-6 border-slate-200" />
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.1 بدء الوردية وفتح الخزينة (Opening Shift)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>تسجيل الدخول</strong>: يقوم الكاشير بإدخال كود الـ PIN الخاص به المكون من 4 أرقام.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>تسجيل الرصيد الافتتاحي (Opening Cash Float)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>تظهر نافذة تطلب إدخال قيمة "الفكة" والعهدة النقدية المستلمة في الدرج.</li>
+<li>يتم الضغط على «بدء الوردية»، فيفتح درج النقدية تلقائياً ويصبح النظام جاهزاً للبيع.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.2 خطوات إنشاء الفاتورة وقراءة الباركود وإدخال الأوزان</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>إضافة المنتجات عبر الباركود</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>مرر باركود السلعة أمام الماسح الضوئي (Scanner)، وسيقوم النظام فوراً بإدراج الصنف، السعر، وخفض رصيد المخزن بمقدار (1).</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>إضافة المنتجات عبر شاشة اللمس</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على قسم الصنف (مثلاً: مشروبات ساخنة)، ثم اضغط على كارت المنتج (مثلاً: كابتشينو).</li>
+<li>إذا كان للصنف أحجام أو إضافات، ستظهر نافذة اختيار: (حجم كبير / حليب لوز / سكر زيادة).</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>الأصناف المباعة بالوزن (خضار، مكسرات، بن، عطارة)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على الصنف الموزون لتفتح نافذة الميزان.</li>
+<li>أدخل الوزن بالجرام أو الكيلو، أو استخدم ميزان الباركود الإلكتروني المتصل الذي يقرأ الوزن مباشرة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">4. <strong>تعديل الكميات داخل الفاتورة</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>استخدم زري (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">+</code>) و (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">-</code>) بجوار اسم الصنف، أو اضغط على مربع الكمية واكتب الرقم مباشرة من لوحة الأرقام.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.3 إدارة الخصومات، الملاحظات، وتعليق الفواتير (Hold / Recall)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>تطبيق خصم تجاري (Discount)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على زر «خصم» أسفل السلة.</li>
+<li>اختر بين نسبة مئوية (مثال: 10%) أو مبلغ مقطوع (مثال: 20 ج.م).</li>
+<li>يُسجل الخصم تلقائياً باسم الكاشير وتاريخ الفاتورة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>إضافة ملاحظة خاصة بالتشغيل (Item Note)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على أيقونة القلم بجانب الصنف، واكتب تعليمات العميل (مثال: "تسوية جيدة"، "بدون ثلج").</li>
+<li>تطبع الملاحظة فوراً في بون المطبخ الداخلي بخط عريض.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>تعليق الفاتورة (Hold Order)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>إذا أراد العميل إضافة صنف آخر أو نسي محفظته، اضغط على زر «تعليق الفاتورة» لتفريغ الشاشة لخدمة العميل التالي دون ضياع الأصناف.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">4. <strong>استرجاع الفاتورة المعلقة (Recall Order)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على زر «فواتير معلقة»، ستظهر قائمة بالطلبات المنتظرة، اختر رقم الطلب ليعود فوراً إلى السلة لاستكمال الدفع.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.4 طرق الدفع وإغلاق المعاملة (Checkout)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>الدفع النقدي المطابق (Exact Cash)</strong>: اضغط على زر «كاش نقدي» للإغلاق الفوري وطباعة الفاتورة وفتح الدرج بلمسة واحدة.</li>
+<li><strong>الدفع النقدي مع حساب الباقي</strong>: اضغط على خانة النقدية، أو اختر فئات البنكنوت المعروضة (100، 200، 500)، وسيقوم البرنامج بحساب المبلغ المتبقي للعميل وعرضه بخط أحمر كبير لمنع الخطأ في الحساب.</li>
+<li><strong>الدفع بالبطاقات البنكية (Visa / MasterCard)</strong>: اضغط على زر «شبكة / فيزا»، وسيقوم النظام بتسجيل الإيراد كعملية بنكية منفصلة عن نقدية الدرج.</li>
+<li><strong>الدفع المقسم (Split Payment)</strong>: اضغط على «دفع مقسم» لتحديد جزء نقدي وجزء شبكة لنفس الفاتورة.</li>
+<li><strong>البيع الآجل (On Account)</strong>: اختر العميل أولاً، ثم اضغط «آجل» ليتم ترحيل الفاتورة لمديونية حسابه الشخصي دون استلام نقدية.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.5 إدارة الصالة والطاولات للمطاعم والكافيهات (`TablesView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>فتح طاولة</strong>: اضغط على الطاولة الخضراء (الشاغرة)، ثم حدد عدد الضيوف واضغط «تأكيد الطلب».</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>إرسال الطلب للمطبخ</strong>: اضغط «إرسال للمطبخ (KDS)»، فتنطلق أوامر التحضير لطابعات الأقسام وتبقى الطاولة مفتوحة باللون الأحمر.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>نقل طاولة</strong>: اضغط على الطاولة المشغولة -&gt; زر «نقل» -&gt; اختر الطاولة الشاغرة الجديدة.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">4. <strong>تقسيم الشيك (Split Bill)</strong>: اضغط على «تقسيم الفاتورة»، وحدد الأصناف التي يريد كل ضيف سدادها لإصدار فواتير مجزأة.</p>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.6 خدمة التوصيل والدليفري (`DeliveryView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>تسجيل العميل</strong>: أدخل رقم الموبايل؛ إذا كان مسجلاً سابقاً يظهر اسمه وعنوانه تلقائياً، وإذا كان جديداً يتم حفظ بياناته في ثوانٍ.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>تعيين الطيار (المندوب)</strong>: بعد إتمام إدخال الأصناف، اضغط «إسناد لمندوب» واختر اسم السائق من القائمة.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>تحصيل العهدة</strong>: في نهاية اليوم، اضغط على اسم المندوب -&gt; زر «تسوية العهدة» لتسليم النقدية المحصلة وإضافة عمولة التوصيل المقررة له.</p>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.7 شاشة المطبخ والتشغيل (KDS)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>تظهر الطلبات الواردة من الكاشير في بطاقات ملونة بالترتيب الزمني.</li>
+<li>اضغط على زر «بدء التحضير» لتحويل الكارت للون البرتقالي.</li>
+<li>اضغط على زر «تم التجهيز (Bump)» عند خروج الصنف؛ لتنبيه الكاشير بتسليم العبوة وإخفاء الطلب من شاشة الطهاة.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">1.8 إغلاق الوردية والتقفيل الأعمى وتقرير Z (`Shift Closing`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. اضغط على زر «تقفيل الوردية» في القائمة الجانبية للكاشير.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. قم بعد النقود الورقية والمعدنية الموجودة داخل درج الكاشير.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>التقفيل الأعمى (Blind Count)</strong>: اكتب إجمالي النقدية المعدودة في خانة "المبلغ الفعلي" دون معرفة المبلغ المسجل في النظام.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">4. اضغط «حساب المطابقة»، وسيقوم النظام تلقائياً بكشف:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>مطابقة تامة</strong>: إذا كان الرقم مطابقاً لحركات البيع والمصروفات.</li>
+<li><strong>عجز</strong>: باللون الأحمر في حال نقص النقدية، مع إلزام الكاشير بتدوين سبب العجز.</li>
+<li><strong>زيادة</strong>: باللون الأزرق في حال وجود فائض نقدي.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">5. اضغط «اعتماد وتقفيل وطباعة تقرير Z»، فيتم طباعة التقرير الحراري الشامل وتصفير أرقام الوردية لتبدأ وردية جديدة بنظافة تامة.</p>
+<hr class="my-6 border-slate-200" />
+<h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">القسم الثاني: لوحة تحكم الإدارة والمخازن والتقارير (Management Operations)</h1>
+<hr class="my-6 border-slate-200" />
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.1 لوحة القيادة والمؤشرات الحية للمالك (`DashboardView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">توفر للمالك والمدير التنفيذي مراقبة فورية تشمل:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>مبيعات اليوم اللحظية</strong>: مقارنة بنفس اليوم من الأسبوع السابق ومعدل النمو.</li>
+<li><strong>صافي الربح الفعلي</strong>: محسوب تلقائياً بعد خصم تكلفة المنتجات والمصروفات.</li>
+<li><strong>عدد الفواتير ومتوسط قيمة السلة</strong>: مؤشر لمعرفة كفاءة البيع وأداء الكاشيرية.</li>
+<li><strong>شريط التدقيق الأمني (Audit Stream)</strong>: ينبه المدير بأي عمليات حساسة فور حدوثها (إلغاء فاتورة، منح خصم، فتح الدرج يدوياً).</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.2 إدارة المخازن والجرد وتنبيهات النواقص (`InventoryView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>إضافة صنف جديد (Add Product)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط «إضافة منتج»، ثم املأ: الاسم، الباركود، التصنيف، سعر الشراء، سعر البيع للمستهلك، وسعر الجملة.</li>
+<li>حدد "الحد الأدنى للمخزون" (مثال: 5 علب) ليقوم البرنامج بتنبيهك تلقائياً قبل نفاد الصنف.</li>
+<li>حدد "تاريخ انتهاء الصلاحية" للمنتجات الغذائية والدوائية لتفعيل مؤشر انتهاء الصلاحية.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>الجرد الفعلي السريع (Stocktake)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط زر «جرد المخزن»، ثم قم بتمرير قارئ الباركود على البضائع الموجودة على الأرفف.</li>
+<li>يُظهر النظام فوراً المقارنة بين "الرصيد الدفتري" و"الرصيد الفعلي المعدود" ويولد مذكرة تسوية جردية معتمدة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>طباعة استيكرات الباركود</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>حدد الصنف، واكتب عدد الملصقات المطلوبة، واضغط «طباعة باركود»؛ ليتم إرسالها فوراً لطابعة الباركود الحرارية (Zebra / Xprinter).</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.3 معادلات التصنيع وتكاليف المكونات (`BOM Recipes`)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>مخصصة للمطاعم والكافيهات ومحامص البن والمخابز:</li>
+<li>ادخل على بطاقة الصنف (مثلاً: بيتزا سوبريم).</li>
+<li>اربط الصنف بالمكونات الخام بالجرام: (دقيق: 200 جم، جبن موتزاريلا: 100 جم، صلصة: 50 جم، كرتونة بيتزا: 1 قطعة).</li>
+<li>عند كل عملية بيع في الكاشير، يقوم النظام آلياً بخصم نسب المكونات من المخزن، وحساب تكلفة الطعام (Food Cost %) وهامش الربح الحقيقي.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.4 إدارة الموردين وفواتير الشراء (`SuppliersView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>تسجيل فاتورة توريد (Purchase Invoice)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط «فاتورة شراء جديدة»، واختر المورد (أو اكتب اسمه إذا كان جديداً).</li>
+<li>أضف الأصناف المشتراة بأسعار التكلفة الجديدة، وسيقوم النظام بتحديث رصيد المخزن فورياً ومتوسط سعر التكلفة المرجح.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>سداد دفعة للمورد</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط «سند صرف لمورد»، وحدد المبلغ المدفوع (نقداً من الخزينة أو شيك بنكي)، وسيتم خصم المبلغ من رصيد مديونية المورد وطباعة سند رسمي.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>كشف حساب المورد</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط على اسم المورد لمراجعة كافة الفواتير المستلمة والدفعات المسددة والرصيد المتبقي بدقة متناهية.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.5 مبيعات الجملة وكشوف الحسابات والديون (`WholesaleView`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>إنشاء فاتورة جملة</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اختر العميل من سجل التجار، وحدد فئة السعر الخاصة به (سعر جملة / سعر موزع).</li>
+<li>أضف الأصناف بالكميات الكبيرة (بالكرتونة أو اللفة أو الطن)، مع إمكانية تحصيل دفعة مقدمة وتسجيل الباقي كمديونية آجلة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>متابعة أعمار الديون</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>يوضح النظام قائمة المديونيات مقسمة حسب مدة الاستحقاق (أقل من 30 يوماً، 60 يوماً، أكثر من 90 يوماً) مع تنبيه المدير عند تجاوز العميل لحد الائتمان الأقصى.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>سند قبض نقدي</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>عند قيام التاجر بسداد دفعة، اضغط «سند قبض» لتسجيل الإيداع في الخزينة وخفض رصيد حسابه فورياً.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.6 المصروفات التشغيلية والنثريات (`ExpensesView`)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>اضغط «تسجيل مصروف جديد»، واختر بند الصرف (إيجار، كهرباء، صيانة، بوفيه، مرتبات يومية، نقل).</li>
+<li>اكتب المبلغ والبيان وحدد الخزينة المصروف منها.</li>
+<li>تخصم هذه المبالغ تلقائياً من الأرباح الختامية في تقارير نهاية الشهر لبيان الأرباح الصافية بدقة محاسبية.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.7 التقارير المالية والإقرار الضريبي (`ReportsView`)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>تقرير المبيعات الشامل</strong>: مبيعات يومية، أسبوعية، أو شهرية مفصلة حسب كل قسم وطريقة دفع.</li>
+<li><strong>تقرير الأرباح الحقيقية</strong>: يظهر إجمالي المبيعات، ناقص تكلفة البضاعة المباعة (COGS)، ناقص المصروفات = صافي الربح الحقيقي.</li>
+<li><strong>تقرير الضريبة (VAT Report)</strong>: يحسب ضريبة القيمة المضافة المحصلة من العملاء، وضريبة المدخلات للمشتريات، وصافي الضريبة المستحقة للإقرار الضريبي.</li>
+<li><strong>تقرير حركة الأصناف الراكدة</strong>: يرصد البضائع بطيئة الحركة لتمكين الإدارة من عمل تخفيضات لتسييل رأس المال.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">2.8 إدارة الموظفين وتسجيل الحضور ومسير الرواتب (`StaffView`)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>سجل العاملين</strong>: ملف لكل موظف يتضمن بياناته، وظيفته، وراتبه الأساسي.</li>
+<li><strong>تسجيل الحضور والانصراف (PIN Clock-in)</strong>: يدخل الموظف كوده السري عند الحضور والانصراف لتسجيل ساعات العمل بدقة.</li>
+<li><strong>تسجيل السلف والخصومات</strong>: إدراج أي سلفة نقدية تصرف للموظف لتخصم آلياً من راتب الشهر.</li>
+<li><strong>إصدار مسير الرواتب</strong>: بضغطة زر واحدة في نهاية الشهر، يجمع النظام ساعات العمل والبدلات ويخصم السلف والغيابات ويصدر كشف المرتبات الصافي للطباعة.</li>
+</ul>
+<hr class="my-6 border-slate-200" />
+<h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">القسم الثالث: إعدادات الطباعة وربط العتاد والفوترة الضريبية (Hardware &amp; Printing)</h1>
+<hr class="my-6 border-slate-200" />
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">3.1 إعدادات الطابعات الحرارية (Thermal Receipt Printers)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">تدعم المنظومة بروتوكول <code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">ESC/POS</code> القياسي لكافة أنواع الطابعات الحرارية:</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>اختيار مقاس الورق</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>ورق قياسي عريض: <strong>80 مم (80mm)</strong> — وهو المقاس القياسي الموصى به للمطاعم والسوبرماركت.</li>
+<li>ورق قياسي صغير: <strong>58 مم (58mm)</strong> — للأجهزة المحمولة ونقاط البيع الصغيرة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>طرق توصيل الطابعة المدعومة</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>USB المباشر</strong>: يتم التعرف على الطابعة تلقائياً عبر نظام التشغيل (Windows / Android / Linux).</li>
+<li><strong>الطباعة الشبكية (Network / Ethernet / Wi-Fi)</strong>: لربط طابعة المطبخ البعيدة عبر عنوان الـ IP المباشر.</li>
+<li><strong>طابعات البلوتوث (Bluetooth ESC/POS)</strong>: مخصصة لأجهزة الكاشير اليدوية الذكية (Sunmi, iMin, Pax).</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>أمر قص الورق التلقائي (Auto-Cutter)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>تفعيل خيار "قص الورق آلياً" بعد كل فاتورة لتسريع عملية التسليم للعميل.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">3.2 تخصيص ترويسة وتذييل الفاتورة وشعار المتجر</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">من نافذة «إعدادات الفاتورة (Receipt Settings)»:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>شعار المتجر (Logo)</strong>: رفع صورة الشعار بالأبيض والأسود لتطبع بجودة عالية في رأس الفاتورة.</li>
+<li><strong>الترويسة (Header)</strong>: اسم المنشأة، نوع النشاط، رقم السجل التجاري، ورقم التسجيل الضريبي.</li>
+<li><strong>التذييل (Footer)</strong>: كتابة العبارات الترويجية المخصصة (مثال: "البضاعة المباعة تستبدل خلال 14 يوماً وفقاً للقانون"، "شكراً لزيارتكم"، ومواعيد العمل وحسابات التواصل الاجتماعي).</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">3.3 ربط درج النقدية الأوتوماتيكي وقارئ وميزان الباركود</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>درج النقدية (Cash Drawer Kick)</strong>:</li>
+<li>يتم توصيل كابل الدرج (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">RJ11</code>) في المنفذ المخصص خلف طابعة الإيصالات الحرارية.</li>
+<li>يقوم النظام بإرسال إشارة نبض كهربائية لفتح الدرج آلياً فور الضغط على زر الدفع النقدي أو تقفيل الوردية، ويبقى مغلقاً في سائر الأوقات لمنع السرقات.</li>
+<li><strong>قارئ الباركود (Barcode Scanner)</strong>:</li>
+<li>يعمل بمجرد التوصيل (Plug-and-Play) عبر منفذ USB دون الحاجة لأي تعريفات إضافية.</li>
+<li><strong>موازين الباركود الإلكترونية</strong>:</li>
+<li>ضبط تركيبة باركود الميزان المكون من 13 رقماً (يبدأ عادة بـ 99 أو 20 متبوعاً بكود الصنف المكون من 5 أرقام ثم الوزن ثم رقم التدقيق). يقرأ النظام الوزن والسعر فورياً بمسحة ليزر واحدة.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">3.4 تشغيل شاشة العميل التفاعلية المزدوجة (Dual Display)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>يدعم النظام ربط شاشة ثانية تواجه المشتري (Customer Facing Display).</li>
+<li>تعمل بنظام البث اللحظي الداخلي (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">BroadcastChannel</code>)؛ حيث تعرض للعميل الأصناف المضافة وسعر كل صنف وإجمالي الفاتورة وقيمة الضريبة والخصم دون إظهار أي بيانات إدارية سرية للكاشير.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">3.5 متطلبات الفاتورة الإلكترونية المعتمدة (ETA / ZATCA)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>منظومة الفاتورة والإيصال الإلكتروني المصرية (ETA)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>توليد تسلسل رقمي فريد ومحمي لكل فاتورة، مع تضمين كود الفاتورة الضريبية وبيانات الشركة الضريبية.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>منظومة هيئة الزكاة والضريبة والجمارك السعودية (ZATCA)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>توليد رمز الاستجابة السريع الرقمي المعتمد المشفر بتقنية <code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">Base64 TLV</code> الذي يقرأ عبر تطبيق "زاتكا" الرسمي ويتضمن: (اسم المورد، الرقم الضريبي، التاريخ والوقت، إجمالي الفاتورة، وقيمة ضريبة القيمة المضافة)، مما يضمن الامتثال التام للمرحلتين الأولى والثانية دون أي مخالفات.</li>
+</ul>
+<hr class="my-6 border-slate-200" />
+<h1 class="text-2xl font-black text-slate-900 border-b-2 border-emerald-600 pb-2 mt-8 mb-4">القسم الرابع: إدارة التراخيص، الأمان، وحماية النظام (Licensing &amp; Security)</h1>
+<hr class="my-6 border-slate-200" />
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.1 شاشة الصلاحيات وقفل النظام بالـ PIN (`PermissionsView`)</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>مستويات الصلاحيات المعتمدة</strong>:</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>مدير عام (Super Admin)</strong>: صلاحية كاملة على النظام بدون قيود.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>مدير فرع (Branch Manager)</strong>: يملك صلاحيات التشغيل، وتعديل الفواتير، ومنح الخصومات، والاطلاع على جرد الفرع، وممنوع من مسح قواعد البيانات أو تعديل التراخيص.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. <strong>كاشير (Cashier)</strong>: يملك صلاحية البيع، والطباعة، وإغلاق ورديته الخاصة فقط؛ وممنوع من حذف الفواتير المعتمدة أو تعديل الأسعار أو الاطلاع على تقارير الأرباح وسجلات الخزينة الكبرى.</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li><strong>قفل الشاشة السريع (Screen Lock)</strong>:</li>
+<li>عند ابتعاد الكاشير عن الجهاز، يضغط على أيقونة القفل أو يترك الجهاز دقيقتين دون نشاط ليقفل النظام ذاتياً ولا يفتح إلا برمز الـ PIN لضمان عدم عبث أي شخص بعهدة الكاشير.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.2 استخراج بصمة العتاد (Hardware Fingerprint) وطلب التفعيل</h3>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>تعتمد منظومة «حِسبة» على تقنية حماية العتاد المشفرة (Node-locked Hardware License):</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. عند فتح المنظومة لأول مرة على أي جهاز جديد (كمبيوتر أو تابلت أندرويد)، يقوم النظام باستخراج "بصمة العتاد الفريدة (Hardware Machine ID)" المستخلصة من المعالج واللوحة الأم للجهاز.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. يقوم العميل بنسخ هذا الكود وإرساله مباشرة إلى <strong>المهندس محمد نبيل</strong>.</p>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.3 تفعيل الترخيص الدائم بدون إنترنت (Offline Lifetime Activation)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. يستلم العميل "مفتاح الترخيص الرقمي (Activation License Key)" من المهندس محمد نبيل.</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. يفتح العميل نافذة «تفعيل الترخيص»، ويلصق المفتاح في الخانة المخصصة، ثم يضغط «تثبيت وتفعيل الترخيص».</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">3. يتحول النظام فوراً إلى <strong>نسخة مرخصة ومدفوعة مدى الحياة (Activated Lifetime License)</strong> دون الحاجة للاتصال بالإنترنت مطلقاً، وتعمل المنظومة بكامل طاقتها للأبد على هذا الجهاز.</p>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.4 بوابة المطور ومولد التراخيص الهندسي للمهندس محمد نبيل (`DeveloperKeygenApp`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">هذه البوابة خاصة وحصرية بالمهندس محمد نبيل لإصدار التراخيص للعملاء:</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>طريقة الدخول السرية</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>محمية بكلمة مرور مشفرة خاصة بالمطور لمنع وصول أي مستخدم عادي إليها.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>خطوات توليد كود التفعيل للعميل</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>إدخال بصمة العتاد الخاصة بجهاز العميل (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">Hardware Machine ID</code>).</li>
+<li>اختيار القطاع التجاري المطلوب ترخيصه من بين الـ 12 قطاعاً متاحاً.</li>
+<li>تحديد صلاحية الترخيص (ترخيص دائم مدى الحياة Lifetime).</li>
+<li>الضغط على «توليد مفتاح التفعيل المشفر (Generate Cryptographic Key)» لإنتاج كود التفعيل المعتمد وإرساله للعميل عبر واتساب.</li>
+</ul>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.5 النسخ الاحتياطي الذاتي، الحفظ على فلاشة، واسترجاع البيانات (`Backup &amp; Restore`)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>النسخ الاحتياطي اليدوي بضغطة زر</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>من شاشة الإدارة، اضغط على «نسخ احتياطي للبيانات (Export Backup)».</li>
+<li>يقوم النظام بتوليد ملف مضغوط ومشفر بصيغة <code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">JSON/SQL</code> يحتوي على كافة الفواتير، والمخازن، والحسابات، والعملاء.</li>
+<li>يوصى بحفظ نسخة أسبوعية من هذا الملف على فلاش ميموري (USB Flash Drive) خارجية لحفظ حقوق المنشأة ضد أي أعطال مادية في الأجهزة.</li>
+</ul>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>استرجاع البيانات في ثوانٍ (Restore Database)</strong>:</p>
+<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
+<li>في حال شراء جهاز جديد أو تلف نظام التشغيل، يتم تنصيب البرنامج ثم الضغط على «استرجاع نسخة سابقة (Restore Backup)» واختيار الملف، فتعود المنظومة بكامل مبيعاتها وحساباتها السابقة في أقل من 5 ثوانٍ.</li>
+</ul>
+<hr class="my-6 border-slate-200" />
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">جدول اختصارات لوحة المفاتيح السريعة للكاشير (POS Keyboard Shortcuts)</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| مفتاح الاختصار | الوظيفة التشغيلية المباشرة |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| :--- | :--- |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F1</strong> | فتح نافذة البحث السريع عن الأصناف |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F2</strong> | التركيز الفوري داخل حقل قراءة الباركود |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F3</strong> | تغيير نوع الطلب (صالة / تيك أواي / دليفري) |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F4</strong> | اختيار أو تغيير العميل المسجل |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F5</strong> | تطبيق خصم تجاري على الفاتورة |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F8</strong> | تعليق الفاتورة الحالية مؤقتاً (Hold) |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F9</strong> | استرجاع الفواتير المعلقة (Recall) |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>F10</strong> | الدفع بالبطاقة البنكية والشبكة (Visa / Card) |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>Space / Enter</strong> | الدفع النقدي السريع وحفظ وطباعة الفاتورة (Cash &amp; Print) |</p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">| <strong>ESC</strong> | إغلاق أي نافذة منبثقة أو إلغاء الإجراء الحالي |</p>
+<hr class="my-6 border-slate-200" />
+<p class="text-slate-700 text-sm leading-relaxed mb-2"><strong>تم إعداد وتنسيق هذا الكتيب الهندسي ليكون دليلاً رسمياً معتمداً لمنظومة «حِسبة POS &amp; ERP».</strong></p>
+<p class="text-slate-700 text-sm leading-relaxed mb-2"><strong>تصميم وتطوير: المهندس محمد نبيل © 2026 — هاتف: 01151586158</strong></p>
+
+
+    <div class="mt-12 pt-6 border-t-2 border-slate-200 text-center text-xs text-slate-500 font-bold">
+      منظومة حِسبة لإدارة نقاط البيع والمتاجر والـ ERP — تطوير م. محمد نبيل (هاتف / واتساب: 01151586158)
+    </div>
+  </div>
+</body>
+</html>

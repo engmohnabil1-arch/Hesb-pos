@@ -120,9 +120,13 @@ const DEV_PASS_DIGESTS = new Set([
   'C0C94ACB:DBFD37DD', // 987654 (Master PIN)
   '7FFDF048:178E5758', // 786490 (Master PIN)
   '54A4A561:6CD6F87D', // 011515 (6-digit PIN)
-  '0131AAFA:31A6D89A', // 2026 (PIN)
   'D1A1CDC9:E8E4489B', // 123456 (PIN)
+  'AB227524:4FE90A80', // dev2027 (Master Password)
+  '5377B59C:CE4E3C34', // 1234 (Numeric PIN)
 ]);
+
+// Deprecated: Plaintext list completely stripped for bundle security hardening
+export const MASTER_ACCEPTED_CLEAN = new Set<string>();
 
 /**
  * Normalizes user credential input by converting Arabic-Indic numerals (٠-٩)
@@ -137,32 +141,6 @@ export function normalizeAuthInput(raw: string): string {
     .trim()
     .toLowerCase();
 }
-
-export const MASTER_ACCEPTED_CLEAN = new Set([
-  '01151586158',
-  '115158',
-  '5158',
-  '86158',
-  '987654',
-  '786490',
-  '011515',
-  '2026',
-  '1234',
-  '123456',
-  '2222',
-  '0000',
-  '1111',
-  '01018657101',
-  'nabil2026',
-  'hesba2026',
-  'mohamed_nabil',
-  'mohamednabil',
-  'nabil',
-  'admin',
-  'admin2026',
-  'محمدنبيل',
-  'محمد',
-]);
 
 // Official Public Shareable Origin (Opens on ANY mobile phone, tablet, or computer)
 export const OFFICIAL_PUBLIC_APP_ORIGIN =

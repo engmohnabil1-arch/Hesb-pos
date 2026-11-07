@@ -27,6 +27,9 @@ import {
   Calendar,
   Menu,
   X,
+  Terminal,
+  User,
+  Crown,
 } from 'lucide-react';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
 import { t, normalizeLang } from '../utils/i18n';
@@ -88,6 +91,7 @@ interface HeaderProps {
   offlineQueueCount?: number;
   onOpenQrMenuModal?: (tab?: 'qr_menu' | 'customer_preview' | 'whatsapp_owner') => void;
   onOpenLandingPage?: () => void;
+  onOpenDeveloperApp?: () => void;
   lowStockCount?: number;
   activeKdsCount?: number;
   occupiedTablesCount?: number;
@@ -131,6 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
   offlineQueueCount = 0,
   onOpenQrMenuModal,
   onOpenLandingPage,
+  onOpenDeveloperApp,
   lowStockCount = 0,
   activeKdsCount = 0,
   occupiedTablesCount = 0,
@@ -313,21 +318,30 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
 
               <span
-                className={`hidden md:inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-black shrink-0 border ${
+                className={`hidden md:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black shrink-0 border ${
                   userRole === 'admin'
-                    ? 'bg-amber-50 border-amber-300 text-amber-900'
+                    ? 'bg-amber-50/80 border-amber-300/80 text-amber-950'
                     : userRole === 'manager'
-                    ? 'bg-teal-50 border-teal-300 text-[#0F4C5C]'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    ? 'bg-teal-50/80 border-teal-300/80 text-[#0F4C5C]'
+                    : 'bg-emerald-50/80 border-emerald-300/80 text-emerald-950'
                 }`}
               >
-                <span>
-                  {userRole === 'admin'
-                    ? '👑 مالك النشاط'
-                    : userRole === 'manager'
-                    ? '🛡️ مدير الفرع'
-                    : '👤 الكاشير'}
-                </span>
+                {userRole === 'admin' ? (
+                  <>
+                    <Crown className="h-3 w-3 text-amber-600 shrink-0" />
+                    <span>مالك المنشأة</span>
+                  </>
+                ) : userRole === 'manager' ? (
+                  <>
+                    <ShieldCheck className="h-3 w-3 text-teal-600 shrink-0" />
+                    <span>مدير الفرع</span>
+                  </>
+                ) : (
+                  <>
+                    <User className="h-3 w-3 text-emerald-600 shrink-0" />
+                    <span>الكاشير</span>
+                  </>
+                )}
               </span>
 
               {/* Visible License Duration Badge for Owner/Admin Only */}
@@ -335,10 +349,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLicenseModal && onOpenLicenseModal()}
-                  className={`hidden lg:inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-black shrink-0 border transition cursor-pointer ${
+                  className={`hidden lg:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black shrink-0 border transition cursor-pointer ${
                     isLicenseActivated
-                      ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
-                      : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+                      ? 'bg-emerald-50/80 hover:bg-emerald-100 border-emerald-300 text-emerald-950'
+                      : 'bg-amber-50/80 hover:bg-amber-100 border-amber-300 text-amber-950'
                   }`}
                   title={
                     isLicenseActivated
@@ -348,21 +362,21 @@ export const Header: React.FC<HeaderProps> = ({
                       : 'اضغط لإدخال كود التفعيل'
                   }
                 >
-                  <Key className="h-3 w-3 shrink-0" />
-                  <span>
+                  <Key className="h-3 w-3 text-emerald-700 shrink-0" />
+                  <span className="font-mono tabular-nums">
                     {!isLicenseActivated
-                      ? 'غير مفعل (معاينة)'
+                      ? 'معاينة تجريبية'
                       : isLicenseLifetime || licenseTrialDaysLeft === null
-                      ? 'مفعل مدى الحياة ✓'
+                      ? 'ترخيص دائم مدى الحياة'
                       : licenseTrialDaysLeft === 1
-                      ? 'مفعل: يوم واحد'
+                      ? 'متبقي: يوم واحد'
                       : licenseTrialDaysLeft === 2
-                      ? 'مفعل: يومان'
+                      ? 'متبقي: يومان'
                       : licenseTrialDaysLeft >= 3 && licenseTrialDaysLeft <= 10
-                      ? `مفعل: ${licenseTrialDaysLeft} أيام`
+                      ? `متبقي: ${licenseTrialDaysLeft} أيام`
                       : licenseTrialDaysLeft >= 360 && licenseTrialDaysLeft <= 366
-                      ? `مفعل: ${licenseTrialDaysLeft} يوم (سنة)`
-                      : `مفعل: ${licenseTrialDaysLeft} يوم`}
+                      ? `متبقي: سنة كاملة (${licenseTrialDaysLeft} يوم)`
+                      : `متبقي: ${licenseTrialDaysLeft} يوم`}
                   </span>
                 </button>
               )}
@@ -424,8 +438,8 @@ export const Header: React.FC<HeaderProps> = ({
                 className="bg-transparent border-none text-[11px] font-black text-slate-800 focus:outline-none cursor-pointer py-0.5 px-0.5"
                 title="Language / لغة النظام"
               >
-                <option value="ar">🇪🇬 العربية (AR)</option>
-                <option value="en">🇬🇧 English (EN)</option>
+                <option value="ar">العربية (AR)</option>
+                <option value="en">English (EN)</option>
               </select>
             </div>
           )}
@@ -827,14 +841,41 @@ export const Header: React.FC<HeaderProps> = ({
                     }}
                     className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition border-t border-slate-100 mt-1 pt-2 cursor-pointer"
                   >
-                    <Globe className="h-4 w-4 text-amber-500 shrink-0" />
+                    <Globe className="h-4 w-4 text-cyan-600 shrink-0" />
                     <span>الموقع التعريفي وباقات النظام</span>
+                  </button>
+                )}
+
+                {userRole === 'admin' && onOpenDeveloperApp && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      onOpenDeveloperApp();
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 transition mt-1 cursor-pointer"
+                  >
+                    <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
+                    <span>كونسول التراخيص وتفعيل الأجهزة</span>
                   </button>
                 )}
                 </div>
               </div>
             )}
           </div>
+          )}
+
+          {/* Direct Website Quick-Launch Button on Header */}
+          {onOpenLandingPage && (
+            <button
+              type="button"
+              onClick={onOpenLandingPage}
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-900 transition-all cursor-pointer"
+              title="تصفح الموقع الرسمي والكتالوج التعريفي"
+            >
+              <Globe className="h-3.5 w-3.5 text-emerald-700" />
+              <span>الموقع الرسمي</span>
+            </button>
           )}
 
           <div className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
@@ -893,7 +934,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-black text-slate-900 truncate">{cafeName || currentBrand.nameAr}</div>
                   <div className="text-[11px] font-bold text-slate-500">
-                    {activeBranch.name} · {userRole === 'admin' ? '👑 مالك النشاط' : userRole === 'manager' ? '🛡️ مدير الفرع' : '👤 الكاشير'}
+                    {activeBranch.name} · {userRole === 'admin' ? 'مالك المنشأة' : userRole === 'manager' ? 'مدير الفرع' : 'الكاشير'}
                   </div>
                 </div>
               </div>
@@ -1070,6 +1111,40 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-[10px] px-2 py-0.5 rounded font-black bg-amber-200 text-amber-900">
                     {isLicenseActivated ? (isEn ? 'Active ✓' : 'مفعل ✓') : (isEn ? 'Preview' : 'معاينة')}
                   </span>
+                </button>
+              )}
+
+              {onOpenLandingPage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    onOpenLandingPage();
+                  }}
+                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-cyan-50 hover:bg-cyan-100 text-cyan-950 font-bold text-xs border border-cyan-200 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Globe className="h-4 w-4 text-cyan-600" />
+                    <span>{isEn ? 'Official Website & Showcase' : 'الموقع الرسمي والكتالوج التعريفي'}</span>
+                  </div>
+                  <span className="text-[10px] text-cyan-700 font-bold">عرض ←</span>
+                </button>
+              )}
+
+              {userRole === 'admin' && onOpenDeveloperApp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    onOpenDeveloperApp();
+                  }}
+                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Terminal className="h-4 w-4 text-purple-600" />
+                    <span>{isEn ? 'Developer Portal & Keygen' : 'صفحة المطور وتوليد التراخيص'}</span>
+                  </div>
+                  <span className="text-[10px] text-purple-700 font-bold">دخول ←</span>
                 </button>
               )}
 
