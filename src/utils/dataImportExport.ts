@@ -1,4 +1,6 @@
 import { BusinessActivityMode, Product } from '../types';
+import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
+import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 
 /**
  * Generates a UTF-8 BOM CSV string of all products so Microsoft Excel opens Arabic text cleanly.
@@ -526,8 +528,8 @@ export function parseProductsFromCsv(
         lowStockThreshold,
         imageUrl:
           category === 'specialty_beans'
-            ? 'https://images.unsplash.com/photo-1559525839-b184a4d698c7?w=600&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
+            ? posHeroBannerImg
+            : cafeShowcaseImg,
       });
       addedCount++;
     }

@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Check,
   RotateCcw,
+  CreditCard,
+  X,
 } from 'lucide-react';
 import { Order, Currency, Dialect, DeliveryAggregatorPlatform } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
@@ -79,7 +81,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     try {
       localStorage.setItem('hisba_aggregator_commissions', JSON.stringify(updated));
     } catch {}
-    setSavedFeedback('✓ تم حفظ نسبة العمولة بنجاح');
+    setSavedFeedback('تم حفظ نسبة العمولة بنجاح');
     setTimeout(() => setSavedFeedback(''), 2500);
   };
 
@@ -168,7 +170,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     setSettleModalPlatform(null);
     setSettleAmount('');
     setSettleBankRef('');
-    setSavedFeedback('✓ تم تسجيل استلام التحويل البنكي وتحديث الحساب بنجاح');
+    setSavedFeedback('تم تسجيل استلام التحويل البنكي وتحديث الحساب بنجاح');
     setTimeout(() => setSavedFeedback(''), 3000);
   };
 
@@ -219,19 +221,21 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   return (
     <div className="space-y-6 pb-20">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0F4C5C] to-[#159A9C] text-white shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-2xl shadow-inner">
-            🛵
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-white border border-slate-200">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <Bike className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-xl sm:text-2xl font-black flex items-center gap-2">
-              <span>إدارة منصات التوصيل والتسويات المالية</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black">
-                جاهز • هنقرستيشن • طلبات
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+                إدارة منصات التوصيل والتسويات المالية
+              </h2>
+              <span className="text-xs font-medium text-slate-500">
+                · جاهز · هنقرستيشن · طلبات
               </span>
-            </h2>
-            <p className="text-xs text-white/80 mt-0.5">
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
               متابعة مبيعات المنصات الخارجية، احتساب العمولات بدقة، ومطابقة التحويلات البنكية
             </p>
           </div>
@@ -241,15 +245,15 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           <button
             type="button"
             onClick={() => setShowConfigModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="h-4 w-4 text-slate-600" />
             <span>ضبط العمولات</span>
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>تصدير إكسيل (CSV)</span>
@@ -259,32 +263,28 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold">إجمالي مبيعات المنصات</span>
-            <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
-              💰
-            </div>
+            <span className="text-xs font-medium">إجمالي مبيعات المنصات</span>
+            <DollarSign className="h-4 w-4 text-slate-600" />
           </div>
-          <div className="text-2xl font-black text-slate-900 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {formatCurrency(totalGrossSales, currency, 'egyptian')}
           </div>
-          <div className="text-[11px] text-slate-500 font-bold mt-1">
+          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
             إجمالي {allPlatformOrders.length} أوردر عبر التطبيقات
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold">عمولات المنصات المستقطعة</span>
-            <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
-              📉
-            </div>
+            <span className="text-xs font-medium">عمولات المنصات المستقطعة</span>
+            <Percent className="h-4 w-4 text-rose-600" />
           </div>
-          <div className="text-2xl font-black text-rose-600 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-rose-700 font-mono tabular-nums">
             {formatCurrency(totalCommissionsDeducted, currency, 'egyptian')}
           </div>
-          <div className="text-[11px] text-rose-500 font-bold mt-1">
+          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
             متوسط العمولة:{' '}
             {totalGrossSales > 0
               ? ((totalCommissionsDeducted / totalGrossSales) * 100).toFixed(1)
@@ -293,51 +293,48 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold">صافي أرباح المطعم المستحقة</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              ✓
-            </div>
+            <span className="text-xs font-medium">صافي أرباح المطعم المستحقة</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-emerald-700 font-mono tabular-nums">
             {formatCurrency(totalNetDue, currency, 'egyptian')}
           </div>
-          <div className="text-[11px] text-emerald-600 font-bold mt-1">
+          <div className="text-xs text-slate-500 mt-1">
             المستحق بعد خصم عمولات المنصات
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-slate-200">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold">المبالغ المعلقة طرف المنصات</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-              ⏳
-            </div>
+            <span className="text-xs font-medium">المبالغ المعلقة طرف المنصات</span>
+            <Clock className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-black text-amber-600 font-mono tabular-nums">
+          <div className="text-2xl font-bold text-amber-700 font-mono tabular-nums">
             {formatCurrency(pendingCollection, currency, 'egyptian')}
           </div>
-          <div className="text-[11px] text-slate-500 font-bold mt-1">
+          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
             تم تحويل {formatCurrency(totalSettledInBank, currency, 'egyptian')} للبنك
           </div>
         </div>
       </div>
 
       {/* Platform Breakdown Matrix Table */}
-      <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+      <div className="rounded-xl bg-white border border-slate-200 p-5 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
-            <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <span>مطابقة أداء المنصات وموقف التحصيل البنكي</span>
+            <h3 className="text-base font-bold text-slate-900">
+              مطابقة أداء المنصات وموقف التحصيل البنكي
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 mt-0.5">
               تفصيل مبيعات كل منصة، العمولة المستقطعة، والمبالغ الجاري تحصيلها
             </p>
           </div>
           {savedFeedback && (
-            <span className="text-xs font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              {savedFeedback}
+            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5" />
+              <span>{savedFeedback}</span>
             </span>
           )}
         </div>
@@ -345,7 +342,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className="bg-slate-50 text-slate-600 font-black border-y border-slate-200">
+              <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
                 <th className="py-3 px-3">المنصة</th>
                 <th className="py-3 px-3 text-center">عدد الأوردرات</th>
                 <th className="py-3 px-3">إجمالي المبيعات</th>
@@ -360,29 +357,29 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               {platformBreakdown.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3 px-3">
-                    <div className="flex items-center gap-2 font-black text-slate-900">
-                      <span className="text-lg">{row.icon}</span>
+                    <div className="flex items-center gap-2 font-semibold text-slate-900">
+                      <span className="text-base">{row.icon}</span>
                       <span>{row.nameAr}</span>
                     </div>
                   </td>
-                  <td className="py-3 px-3 text-center font-mono font-black text-slate-700">
+                  <td className="py-3 px-3 text-center font-mono tabular-nums font-semibold text-slate-700">
                     {row.ordersCount}
                   </td>
-                  <td className="py-3 px-3 font-mono font-black text-slate-900">
+                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-900">
                     {formatCurrency(row.grossSales, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 text-center font-mono font-black text-amber-700">
-                    <span className="px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200">
+                  <td className="py-3 px-3 text-center font-mono tabular-nums font-semibold text-amber-800">
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200">
                       {row.commissionPercent}%
                     </span>
                   </td>
-                  <td className="py-3 px-3 font-mono font-black text-rose-600">
+                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-rose-700">
                     {formatCurrency(row.commissionAmount, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 font-mono font-black text-emerald-600">
+                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-emerald-700">
                     {formatCurrency(row.netDue, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 font-mono font-black text-amber-600">
+                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-amber-700">
                     {formatCurrency(row.pendingAmount, currency, 'egyptian')}
                   </td>
                   <td className="py-3 px-3 text-center">
@@ -392,9 +389,10 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                         setSettleModalPlatform(row.id);
                         setSettleAmount(row.pendingAmount > 0 ? String(row.pendingAmount) : '');
                       }}
-                      className="px-3 py-1 rounded-xl bg-[#0F4C5C] hover:bg-[#159A9C] text-white font-black text-[11px] transition shadow-xs cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      تسجيل تحويل بنكي 💳
+                      <CreditCard className="h-3.5 w-3.5" />
+                      <span>تسجيل تحويل بنكي</span>
                     </button>
                   </td>
                 </tr>
@@ -405,18 +403,19 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       </div>
 
       {/* Orders Filter & Ledger */}
-      <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+      <div className="rounded-xl bg-white border border-slate-200 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-            <span>سجل أوردرات المنصات الخارجية ({aggregatorOrders.length} طلب)</span>
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span>سجل أوردرات المنصات الخارجية (<span className="font-mono tabular-nums">{aggregatorOrders.length}</span> طلب)</span>
           </h3>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Filter by Platform */}
             <select
+              aria-label="تصفية حسب المنصة"
               value={selectedPlatformFilter}
               onChange={(e) => setSelectedPlatformFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-black text-slate-800 focus:outline-none focus:border-[#0F4C5C]"
+              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-900"
             >
               <option value="all">جميع المنصات</option>
               {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => (
@@ -431,19 +430,20 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               <Search className="h-3.5 w-3.5 text-slate-400 absolute right-3 top-2.5" />
               <input
                 type="text"
+                aria-label="بحث برقم البون أو المنصة"
                 placeholder="بحث برقم البون أو المنصة..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pr-8 pl-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0F4C5C]"
+                className="w-full pr-8 pl-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
         </div>
 
         {aggregatorOrders.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 space-y-2">
-            <div className="text-3xl">🛵</div>
-            <p className="text-sm font-black text-slate-600">لا توجد أوردرات مسجلة لهذه المنصة حتى الآن</p>
+          <div className="py-12 text-center text-slate-400 space-y-2 border-t border-slate-100">
+            <Bike className="h-9 w-9 mx-auto text-slate-300" />
+            <p className="text-sm font-semibold text-slate-600">لا توجد أوردرات مسجلة لهذه المنصة حتى الآن</p>
             <p className="text-xs text-slate-400">
               عند اختيار (جاهز، هنقرستيشن، طلبات) من شاشة الكاشير سيتم رصدها وتسجيلها هنا فوراً
             </p>
@@ -452,7 +452,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="bg-slate-50 text-slate-600 font-black border-y border-slate-200">
+                <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
                   <th className="py-2.5 px-3">رقم الطلب</th>
                   <th className="py-2.5 px-3">المنصة</th>
                   <th className="py-2.5 px-3">كود المنصة</th>
@@ -477,31 +477,31 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
                   return (
                     <tr key={order.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-2.5 px-3 font-mono font-black text-slate-900">
+                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-slate-900">
                         {order.orderNumber}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center gap-1 font-bold text-slate-800">
-                          <span>{platConf?.icon || '🛵'}</span>
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                          {platConf?.icon ? <span>{platConf.icon}</span> : <Bike className="h-3.5 w-3.5 text-slate-500" />}
                           <span>{platConf?.nameAr || order.aggregatorPlatform}</span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-black text-amber-700">
+                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-amber-800">
                         {order.aggregatorOrderReference || '—'}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 font-mono text-[11px]" dir="ltr">
+                      <td className="py-2.5 px-3 text-slate-500 font-mono tabular-nums text-[11px]" dir="ltr">
                         {order.timestamp}
                       </td>
-                      <td className="py-2.5 px-3 font-bold text-slate-700">
+                      <td className="py-2.5 px-3 font-medium text-slate-700">
                         {order.customerName || 'عميل المنصة'}
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-black text-slate-900">
+                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-slate-900">
                         {formatCurrency(order.total, currency, 'egyptian')}
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-black text-rose-600">
+                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-rose-700">
                         -{formatCurrency(commAmt, currency, 'egyptian')}
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-black text-emerald-600">
+                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-emerald-700">
                         {formatCurrency(net, currency, 'egyptian')}
                       </td>
                     </tr>
@@ -515,27 +515,36 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
       {/* Settle Modal: Record Received Bank Payout */}
       {settleModalPlatform && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setSettleModalPlatform(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="font-black text-slate-900 text-sm flex items-center gap-2">
-                <span>تسجيل استلام تحويل بنكي</span>
-                <span className="text-xs px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-                  {DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === settleModalPlatform)?.nameAr}
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="font-bold text-slate-900 text-sm">
+                  تسجيل استلام تحويل بنكي
+                </h4>
+                <span className="text-xs text-emerald-700 font-semibold">
+                  · {DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === settleModalPlatform)?.nameAr}
                 </span>
-              </h4>
+              </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setSettleModalPlatform(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-semibold text-slate-700 mb-1">
                   المبلغ المحوّل للبنك ({currency}):
                 </label>
                 <input
@@ -544,12 +553,12 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                   value={settleAmount}
                   onChange={(e) => setSettleAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full rounded-xl border border-slate-300 p-2 font-mono font-black text-slate-900 text-sm focus:outline-none focus:border-emerald-600"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 text-sm focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-semibold text-slate-700 mb-1">
                   رقم الإشعار / المرجع البنكي (Reference ID):
                 </label>
                 <input
@@ -558,25 +567,26 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                   value={settleBankRef}
                   onChange={(e) => setSettleBankRef(e.target.value)}
                   placeholder="TRX-948210"
-                  className="w-full rounded-xl border border-slate-300 p-2 font-mono font-bold text-slate-900 text-xs focus:outline-none focus:border-emerald-600"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 text-xs focus:outline-none focus:border-emerald-600"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setSettleModalPlatform(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={handleRecordSettlement}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md"
+                className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                تأكيد وقيد التحويل ✓
+                <Check className="h-4 w-4" />
+                <span>تأكيد وقيد التحويل</span>
               </button>
             </div>
           </div>
@@ -585,19 +595,26 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
       {/* Commission Configuration Modal */}
       {showConfigModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowConfigModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="font-black text-slate-900 text-sm flex items-center gap-2">
-                <Settings className="h-4 w-4 text-[#0F4C5C]" />
+              <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Settings className="h-4 w-4 text-slate-700" />
                 <span>ضبط نسب عمولات منصات التوصيل</span>
               </h4>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowConfigModal(false)}
-                className="text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -605,24 +622,24 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               حدد النسبة المئوية المقتطعة لكل منصة توصيل ليتم احتساب صافي أرباح المطعم في التقارير تلقائياً:
             </p>
 
-            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto">
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-[60vh] overflow-y-auto">
               {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => {
                 const currentVal = customCommissions[p.id] ?? p.defaultCommissionPercent;
                 return (
                   <div
                     key={p.id}
-                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                    className="p-3 bg-white flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xl">{p.icon}</span>
+                      <span className="text-lg">{p.icon}</span>
                       <div>
-                        <div className="font-black text-slate-900">{p.nameAr}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{p.nameEn}</div>
+                        <div className="font-semibold text-slate-900">{p.nameAr}</div>
+                        <div className="text-[11px] text-slate-500 font-mono">{p.nameEn}</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-700">نسبة العمولة:</span>
+                      <span className="font-medium text-slate-700">نسبة العمولة:</span>
                       <input
                         type="number"
                         min="0"
@@ -632,22 +649,23 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                         onChange={(e) =>
                           handleSaveCommission(p.id, parseFloat(e.target.value) || 0)
                         }
-                        className="w-16 text-center font-mono font-black text-sm p-1.5 rounded-xl border border-slate-300 bg-white text-amber-700 focus:outline-none focus:border-[#0F4C5C]"
+                        className="w-16 text-center font-mono tabular-nums font-semibold text-sm p-1.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-900"
                       />
-                      <span className="font-bold text-slate-600">%</span>
+                      <span className="font-semibold text-slate-600">%</span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-slate-100">
+            <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowConfigModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#159A9C] text-white text-xs font-black shadow-md cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                حفظ وإغلاق ✓
+                <Check className="h-4 w-4" />
+                <span>حفظ وإغلاق</span>
               </button>
             </div>
           </div>

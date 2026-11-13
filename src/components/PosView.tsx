@@ -46,6 +46,7 @@ import {
   ShoppingCart,
   ArrowRight,
   Keyboard,
+  Calendar,
 } from 'lucide-react';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts, KEYBOARD_HIGHWAY_ITEMS } from '../hooks/useKeyboardShortcuts';
@@ -950,118 +951,118 @@ export const PosView: React.FC<PosViewProps> = ({
         })
       : products;
 
-  // Single-row clean category tabs adapted to Business Activity Mode (8 Standalone Activities)
+  // Single-row clean category tabs adapted to Business Activity Mode (12 Standalone Activities)
   const categoryLabels =
     businessType === 'gym_fitness'
       ? {
-          specialty_beans: '🏋️ باقات واشتراكات الجيم',
-          espresso_drinks: '💪 تدريب شخصي PT وتأهيل',
-          cold_signature: '🥤 مكملات وبروتين بار',
-          pastries: '⚡ حصص يومية وInBody وساونا',
-          gear: '🧤 إكسسوارات ومستلزمات رياضية',
+          specialty_beans: 'باقات واشتراكات الجيم',
+          espresso_drinks: 'تدريب شخصي PT وتأهيل',
+          cold_signature: 'مكملات وبروتين بار',
+          pastries: 'حصص يومية وInBody وساونا',
+          gear: 'إكسسوارات ومستلزمات رياضية',
         }
       : businessType === 'electrical_hardware'
       ? {
-          specialty_beans: '🔌 أسلاك وكابلات',
-          espresso_drinks: '💡 إضاءة ليد وكشافات',
-          cold_signature: '🌀 شفاطات وتركيبات',
-          pastries: '🎛️ مفاتيح وبرايز',
-          gear: '🔧 عدد ومعدات كهربائية',
+          specialty_beans: 'أسلاك وكابلات',
+          espresso_drinks: 'إضاءة ليد وكشافات',
+          cold_signature: 'شفاطات وتركيبات',
+          pastries: 'مفاتيح وبرايز',
+          gear: 'عدد ومعدات كهربائية',
         }
       : businessType === 'bookstore_stationary'
       ? {
-          specialty_beans: '📚 كتب ومناهج',
-          espresso_drinks: '🖨️ تصوير وطباعة',
-          cold_signature: '📐 أدوات هندسية وفنية',
-          pastries: '📓 كشاكيل وأقلام',
-          gear: '🎒 شنط وآلات حاسبة',
+          specialty_beans: 'كتب ومناهج',
+          espresso_drinks: 'تصوير وطباعة',
+          cold_signature: 'أدوات هندسية وفنية',
+          pastries: 'كشاكيل وأقلام',
+          gear: 'شنط وآلات حاسبة',
         }
       : businessType === 'perfumery'
       ? {
-          specialty_beans: '🌸 عطور تركيب',
-          espresso_drinks: '👑 دهن عود ومسك',
-          cold_signature: '🧪 زيوت عطرية بالجرام',
-          pastries: '🔥 بخور ومعطرات',
-          gear: '💎 زجاجات وعلب هدايا',
+          specialty_beans: 'عطور تركيب',
+          espresso_drinks: 'دهن عود ومسك',
+          cold_signature: 'زيوت عطرية بالجرام',
+          pastries: 'بخور ومعطرات',
+          gear: 'زجاجات وعلب هدايا',
         }
       : businessType === 'produce_market'
       ? {
-          specialty_beans: '🍅 خضروات يومية طازجة',
-          espresso_drinks: '🥭 فواكه الموسم والمانجو',
-          cold_signature: '🌿 ورقيات وخضرة محشي وسلطة',
-          pastries: '🫑 خضار مجهز ومقور للطبخ',
-          gear: '📦 شنط وبوكسات التوفير العائلية',
+          specialty_beans: 'خضروات يومية طازجة',
+          espresso_drinks: 'فواكه الموسم والمانجو',
+          cold_signature: 'ورقيات وخضرة محشي وسلطة',
+          pastries: 'خضار مجهز ومقور للطبخ',
+          gear: 'شنط وبوكسات التوفير العائلية',
         }
       : businessType === 'beauty_salon'
       ? salonGenderMode === 'women_salon'
         ? {
-            specialty_beans: '💇‍♀️ قص وسشوار وبيبي ليس',
-            espresso_drinks: '💆‍♀️ تنظيف بشرة وباديكير وأظافر',
-            cold_signature: '✨ بروتين وفيلر وصبغات وهايلايت',
-            pastries: '👰 باقات العروسة والميك آب السواريه',
-            gear: '🧴 شامبو وسيروم وعناية بالشعر',
+            specialty_beans: 'قص وسشوار وبيبي ليس',
+            espresso_drinks: 'تنظيف بشرة وباديكير وأظافر',
+            cold_signature: 'بروتين وفيلر وصبغات وهايلايت',
+            pastries: 'باقات العروسة والميك آب السواريه',
+            gear: 'شامبو وسيروم وعناية بالشعر',
           }
         : {
-            specialty_beans: '💈 قص وتدريج شعر وذقن',
-            espresso_drinks: '🧖‍♂️ تنظيف بشرة وبخار وماسك',
-            cold_signature: '✨ فرد بروتين وصبغة رجالي',
-            pastries: '🤵 باقات العريس VIP وحمام مغربي',
-            gear: '🧴 واكس وسيروم وعناية رجالي',
+            specialty_beans: 'قص وتدريج شعر وذقن',
+            espresso_drinks: 'تنظيف بشرة وبخار وماسك',
+            cold_signature: 'فرد بروتين وصبغة رجالي',
+            pastries: 'باقات العريس VIP وحمام مغربي',
+            gear: 'واكس وسيروم وعناية رجالي',
           }
       : businessType === 'coffee_mill_only'
       ? {
-          specialty_beans: '🫘 بن محمص وتوليفات خاصة',
-          espresso_drinks: '☕ مشروبات تذوق إسبريسو وتركي',
-          cold_signature: '🌿 حبهان وزعفران وتوابل',
-          pastries: '🍫 تمور ومكسرات وضيافة',
-          gear: '⚙️ كنك ومطاحن وفلاتر قهوة',
+          specialty_beans: 'بن محمص وتوليفات خاصة',
+          espresso_drinks: 'مشروبات تذوق إسبريسو وتركي',
+          cold_signature: 'حبهان وزعفران وتوابل',
+          pastries: 'تمور ومكسرات وضيافة',
+          gear: 'كنك ومطاحن وفلاتر قهوة',
         }
       : businessType === 'general_commercial'
       ? {
-          specialty_beans: '🏋️ اشتراكات جيم وتدريب',
-          espresso_drinks: '🔌 أسلاك وكشافات وكهرباء',
-          cold_signature: '🥤 مكملات ومشروبات طاقة',
-          pastries: '📚 مكتبة وورق وتصوير',
-          gear: '🔧 مفاتيح وعدد وقطع غيار',
+          specialty_beans: 'اشتراكات جيم وتدريب',
+          espresso_drinks: 'أسلاك وكشافات وكهرباء',
+          cold_signature: 'مكملات ومشروبات طاقة',
+          pastries: 'مكتبة وورق وتصوير',
+          gear: 'مفاتيح وعدد وقطع غيار',
         }
       : businessType === 'retail_fashion'
       ? {
-          specialty_beans: '👕 رجالي وكاجوال',
-          espresso_drinks: '👗 حريمي وفساتين',
-          cold_signature: '🧒 ملابس أطفال',
-          pastries: '👟 أحذية وسنيكرز',
-          gear: '👜 شنط وإكسسوارات',
+          specialty_beans: 'رجالي وكاجوال',
+          espresso_drinks: 'حريمي وفساتين',
+          cold_signature: 'ملابس أطفال',
+          pastries: 'أحذية وسنيكرز',
+          gear: 'شنط وإكسسوارات',
         }
       : businessType === 'supermarket'
       ? {
-          specialty_beans: '🛒 بقالة جافة وأرز وزيت',
-          espresso_drinks: '🧀 ألبان وأجبان وثلاجة',
-          cold_signature: '🥤 مشروبات وعصائر ومياه',
-          pastries: '🍫 سناكس وحلويات ومخبوزات',
-          gear: '🧼 منظفات وعناية منزلية',
+          specialty_beans: 'بقالة جافة وأرز وزيت',
+          espresso_drinks: 'ألبان وأجبان وثلاجة',
+          cold_signature: 'مشروبات وعصائر ومياه',
+          pastries: 'سناكس وحلويات ومخبوزات',
+          gear: 'منظفات وعناية منزلية',
         }
       : businessType === 'cafe_only'
       ? {
-          specialty_beans: '🥐 ساندوتشات ومخبوزات كافيه',
-          espresso_drinks: '☕ مشروبات ساخنة وإسبريسو',
-          cold_signature: '🧊 آيس كوفي وعصائر وفرابيه',
-          pastries: '🍰 وافل وكريب وحلويات',
-          gear: '🍨 إضافات وآيس كريم وصوصات',
+          specialty_beans: 'ساندوتشات ومخبوزات كافيه',
+          espresso_drinks: 'مشروبات ساخنة وإسبريسو',
+          cold_signature: 'آيس كوفي وعصائر وفرابيه',
+          pastries: 'وافل وكريب وحلويات',
+          gear: 'إضافات وآيس كريم وصوصات',
         }
       : businessType === 'patisserie_sweets'
       ? {
-          specialty_beans: '🍯 شرقي بالميزان وصواني',
-          espresso_drinks: '🎂 تورت وجاتوهات وغربي',
-          cold_signature: '🥐 كرواسون ومخبوزات وساليزون',
-          pastries: '🍪 كحك وبسكويت وعلب مواسم',
-          gear: '🍨 بولات جيلاتو وإضافات وحفلات',
+          specialty_beans: 'شرقي بالميزان وصواني',
+          espresso_drinks: 'تورت وجاتوهات وغربي',
+          cold_signature: 'كرواسون ومخبوزات وساليزون',
+          pastries: 'كحك وبسكويت وعلب مواسم',
+          gear: 'بولات جيلاتو وإضافات وحفلات',
         }
       : {
-          specialty_beans: '🍖 مشويات ووجبات رئيسية',
-          espresso_drinks: '🍔 برجر وساندوتشات وبيتزا',
-          cold_signature: '🥤 مشروبات وعصائر طبيعية',
-          pastries: '🍰 حلويات شرقية وغربية',
-          gear: '🍟 مقبلات وبطاطس وسلطات',
+          specialty_beans: 'مشويات ووجبات رئيسية',
+          espresso_drinks: 'برجر وساندوتشات وبيتزا',
+          cold_signature: 'مشروبات وعصائر طبيعية',
+          pastries: 'حلويات شرقية وغربية',
+          gear: 'مقبلات وبطاطس وسلطات',
         };
 
   const allCategories = [
@@ -1735,6 +1736,7 @@ export const PosView: React.FC<PosViewProps> = ({
         minute: '2-digit',
         hour12: true,
       }),
+      createdAtIso: new Date().toISOString(),
       branch: resolvedOrderBranch,
       cashierName,
       orderType,
@@ -1919,6 +1921,7 @@ export const PosView: React.FC<PosViewProps> = ({
         minute: '2-digit',
         hour12: true,
       }),
+      createdAtIso: now.toISOString(),
       items: [...paidItems],
       subtotal: partialSubtotal,
       taxAmount: partialTax,
@@ -2110,39 +2113,39 @@ export const PosView: React.FC<PosViewProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start pb-20 lg:pb-4">
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
-      <div className="lg:hidden col-span-1 flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs">
+      <div className="lg:hidden col-span-1 flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
         <button
           type="button"
           onClick={() => setMobilePosTab('catalog')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
             mobilePosTab === 'catalog'
-              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <LayoutGrid className="h-4 w-4 text-[#0F4C5C]" />
+          <LayoutGrid className="h-4 w-4 text-slate-700" />
           <span>{isEn ? 'Products & Menu' : 'قائمة الأصناف والمنيو'}</span>
         </button>
         <button
           type="button"
           onClick={() => setMobilePosTab('cart')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
             mobilePosTab === 'cart'
-              ? 'bg-[#0F4C5C] text-white shadow-xs'
+              ? 'bg-slate-900 text-white'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <ShoppingCart className="h-4 w-4" />
           <span>{isEn ? 'Order Cart' : 'سلة الطلب'}</span>
           {cart.length > 0 && (
-            <span className="rounded-full bg-amber-400 text-slate-950 px-2 py-0.5 text-[10px] font-black font-mono tabular-nums">
+            <span className="rounded-md bg-emerald-600 text-white px-1.5 py-0.5 text-[10px] font-bold font-mono tabular-nums">
               {cart.reduce((s, i) => s + i.quantity, 0)}
             </span>
           )}
         </button>
       </div>
 
-      {/* RIGHT SIDE: Premium Menu & Products Workspace (8 cols) */}
+      {/* RIGHT SIDE: Enterprise Daylight Products Workspace (8 cols) */}
       <div className={`lg:col-span-7 xl:col-span-8 space-y-3 ${mobilePosTab === 'cart' ? 'hidden lg:block' : 'block'}`}>
         {/* Collapsible Specialized Activity Hub (Shown only when toggled open from operations menu) */}
         {isSpecialHubOpen &&
@@ -2153,17 +2156,18 @@ export const PosView: React.FC<PosViewProps> = ({
             businessType === 'perfumery' ||
             businessType === 'general_commercial') && (
           <div className="mb-2">
-            <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-black border border-slate-200 shadow-2xs mb-2">
+            <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-200 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#0F4C5C]" />
-                <span>🎛️ لوحة خدمات وأدوات النشاط التخصصي</span>
+                <SlidersHorizontal className="h-4 w-4 text-slate-700" />
+                <span>لوحة خدمات وأدوات النشاط التخصصي</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSpecialHubOpen(false)}
-                className="text-[11px] font-bold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded cursor-pointer"
+                className="text-[11px] font-bold text-rose-700 hover:text-rose-800 px-2 py-0.5 rounded-md hover:bg-rose-50 cursor-pointer flex items-center gap-1"
               >
-                ✕ إغلاق اللوحة
+                <X className="h-3.5 w-3.5" />
+                <span>إغلاق اللوحة</span>
               </button>
             </div>
 
@@ -2290,22 +2294,13 @@ export const PosView: React.FC<PosViewProps> = ({
           }).length;
 
           return (
-            <div
-              className={`rounded-2xl border p-3 flex flex-col gap-2.5 shadow-2xs transition-all ${
-                isEffectiveWomen
-                  ? 'bg-gradient-to-l from-pink-50 via-white to-rose-50 border-pink-200'
-                  : 'bg-slate-900 border-slate-700 text-white'
-              }`}
-            >
+            <div className="rounded-xl border border-slate-200 bg-white p-3 flex flex-col gap-2.5">
               {/* Single Clean Row: Active Chair / Specialist Buttons + Bookings Button */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span
-                    className={`text-xs font-black shrink-0 ml-1 flex items-center gap-1 ${
-                      isEffectiveWomen ? 'text-pink-950' : 'text-amber-400'
-                    }`}
-                  >
-                    <span>{isEffectiveWomen ? '👩‍🎨 المختصة:' : '💺 الكرسي:'}</span>
+                  <span className="text-xs font-bold text-slate-600 shrink-0 ml-1 flex items-center gap-1.5">
+                    <Scissors className={`h-3.5 w-3.5 ${isEffectiveWomen ? 'text-rose-600' : 'text-slate-700'}`} />
+                    <span>{isEffectiveWomen ? 'المختصة:' : 'الكرسي:'}</span>
                   </span>
                   {chairsList.map((chair) => {
                     const isSelected = activeSalonStylist === chair.id;
@@ -2314,17 +2309,14 @@ export const PosView: React.FC<PosViewProps> = ({
                         key={chair.id}
                         type="button"
                         onClick={() => setActiveSalonStylist(chair.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
                           isSelected
                             ? isEffectiveWomen
-                              ? 'bg-pink-700 text-white shadow-xs ring-2 ring-pink-300'
-                              : 'bg-amber-400 text-slate-950 shadow-xs ring-2 ring-amber-200'
-                            : isEffectiveWomen
-                            ? 'bg-white text-slate-700 border border-pink-200 hover:bg-pink-100/60'
-                            : 'bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700'
+                              ? 'bg-rose-700 text-white border-rose-700'
+                              : 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        <span>{chair.badge}</span>
                         <span>{chair.label}</span>
                       </button>
                     );
@@ -2336,20 +2328,20 @@ export const PosView: React.FC<PosViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsSalonBookingsModalOpen(true)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer shadow-2xs ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isEffectiveWomen
-                        ? 'bg-pink-700 hover:bg-pink-800 text-white'
-                        : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                        ? 'bg-rose-700 hover:bg-rose-800 text-white'
+                        : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
-                    <span>💍</span>
+                    <Calendar className="h-3.5 w-3.5" />
                     <span>
                       {salonGenderMode === 'men_barber'
                         ? 'حجوزات العرسان والعربون'
                         : 'حجوزات العرايس والعربون'}
                     </span>
                     {pendingBookingsCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
+                      <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-mono tabular-nums font-bold">
                         {pendingBookingsCount}
                       </span>
                     )}
@@ -2359,13 +2351,9 @@ export const PosView: React.FC<PosViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsSalonCommissionModalOpen(true)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer border ${
-                        isEffectiveWomen
-                          ? 'bg-white hover:bg-pink-100 text-pink-950 border-pink-300'
-                          : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-600'
-                      }`}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 whitespace-nowrap"
                     >
-                      <span>💰</span>
+                      <Coins className="h-3.5 w-3.5 text-emerald-600" />
                       <span>عمولات الكراسي</span>
                     </button>
                   )}
@@ -2387,12 +2375,12 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {/* Streamlined POS Command & Action Bar */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
           {/* Cloud Kitchen Multi-Brand Switcher - Only shown when business is restaurant/cafe AND admin */}
           {businessType === 'restaurant_cafe' && userRole === 'admin' && DEFAULT_VIRTUAL_BRANDS.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-bold border-b border-slate-100">
-              <span className="text-[10px] text-slate-500 font-black shrink-0 flex items-center gap-1">
-                <span>🏷️</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5 text-xs font-bold border-b border-slate-100">
+              <span className="text-[11px] text-slate-500 font-bold shrink-0 flex items-center gap-1">
+                <Tag className="h-3.5 w-3.5 text-slate-400" />
                 <span>{normalizeLang(dialect) === 'en' ? 'Brand:' : 'البراند:'}</span>
               </span>
               {DEFAULT_VIRTUAL_BRANDS.map((brand) => {
@@ -2402,13 +2390,12 @@ export const PosView: React.FC<PosViewProps> = ({
                     key={brand.id}
                     type="button"
                     onClick={() => setSelectedVirtualBrandId(brand.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black transition cursor-pointer whitespace-nowrap border ${
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap border ${
                       active
-                        ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                        : 'bg-slate-50 hover:bg-white text-slate-700 border-slate-200'
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    <span>{brand.logoEmoji}</span>
                     <span>{normalizeLang(dialect) === 'en' ? brand.nameEn : brand.nameAr}</span>
                   </button>
                 );
@@ -2416,10 +2403,10 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             {/* Integrated Search + Barcode Input */}
             <div className="relative flex-1">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -2476,16 +2463,16 @@ export const PosView: React.FC<PosViewProps> = ({
                   ? 'ابحث باسم السلعة أو امسح الباركود الموزون (Enter)...'
                   : 'ابحث باسم الصنف أو الكود أو امسح باركود الصنف / الميزان (Enter)...'
               }
-              className="w-full rounded-xl bg-slate-50 border border-slate-200 pr-10 pl-24 py-2.5 text-xs font-bold text-slate-900 placeholder-slate-400"
+              className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-24 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white"
             />
             <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="px-1.5 py-0.5 text-xs font-black text-slate-400 hover:text-rose-600"
+                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                 >
-                  ✕
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
               {businessType !== 'beauty_salon' && (
@@ -2493,7 +2480,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? "Scan barcode or scale item" : "مسح باركود الصنف أو الميزان الإلكتروني"}
-                  className="flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] hover:from-[#0C3E4B] hover:to-[#0F4C5C] px-3 py-1.5 text-[11px] font-black text-white shadow-sm shadow-[#0F4C5C]/20 transition-all active:scale-95"
+                  className="flex items-center gap-1 rounded-md bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors cursor-pointer"
                 >
                   <Scan className="h-3.5 w-3.5" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
@@ -2508,14 +2495,14 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                 heldOrders.length > 0
-                  ? 'bg-gradient-to-l from-amber-500 to-amber-600 border-amber-500 text-white shadow-sm shadow-amber-500/20'
-                  : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-amber-400 text-slate-800'
+                  ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
-              <PauseCircle className="h-3.5 w-3.5 shrink-0 text-amber-500 group-hover:scale-110 transition-transform" />
-              <span>{isEn ? `Held (${heldOrders.length})` : `المعلقة (${heldOrders.length})`}</span>
+              <PauseCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span className="font-mono tabular-nums">{isEn ? `Held (${heldOrders.length})` : `المعلقة (${heldOrders.length})`}</span>
             </button>
 
             {/* Return/Refund */}
@@ -2542,10 +2529,10 @@ export const PosView: React.FC<PosViewProps> = ({
                     openRefundModal();
                   }
                 }}
-                className="group flex items-center gap-1.5 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-rose-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 whitespace-nowrap transition-colors cursor-pointer"
                 title={isEn ? "Refund / Return item from previous invoice" : "استرجاع جزئي لصنف من أي فاتورة سابقة أو استبداله بصنف آخر"}
               >
-                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-rose-500 group-hover:scale-110 transition-transform" />
+                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-rose-600" />
                 <span>{isEn ? 'Refund (F9)' : 'مرتجع'}</span>
               </button>
             )}
@@ -2555,10 +2542,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="group flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100 border border-teal-200 hover:border-teal-400 px-3 py-2 text-xs font-black text-teal-950 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 whitespace-nowrap transition-colors cursor-pointer"
                 title={isEn ? "X-Report: Shift summary without closing" : "تقرير X: استعلام ومراجعة مبيعات وضريبة الوردية الحالية وطباعة إيصال حراري دون إغلاق الوردية"}
               >
-                <Receipt className="h-3.5 w-3.5 shrink-0 text-teal-600 group-hover:scale-110 transition-transform" />
+                <Receipt className="h-3.5 w-3.5 shrink-0 text-slate-600" />
                 <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
               </button>
             )}
@@ -2571,10 +2558,10 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast(isEn ? '✓ Cash drawer kick pulse triggered (F12)' : '✓ تم فتح درج النقدية (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3000);
               }}
-              className="group flex items-center gap-1.5 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-emerald-400 px-3 py-2 text-xs font-black text-slate-800 whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 whitespace-nowrap transition-colors cursor-pointer"
               title={isEn ? "Open Cash Drawer (F12)" : "فتح درج النقدية (F12)"}
             >
-              <Coins className="h-3.5 w-3.5 text-emerald-600 group-hover:scale-110 transition-transform" />
+              <Coins className="h-3.5 w-3.5 text-emerald-600" />
               <span>{isEn ? 'Drawer (F12)' : 'الدرج (F12)'}</span>
             </button>
 
@@ -2584,10 +2571,10 @@ export const PosView: React.FC<PosViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                  className={`group flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 shadow-2xs cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     isMoreToolsOpen
-                      ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
-                      : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-[#0F4C5C]/40 text-slate-800'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
                   }`}
                   title="العمليات وخيارات الإدارة"
                 >
@@ -2683,8 +2670,8 @@ export const PosView: React.FC<PosViewProps> = ({
                           }}
                           className="w-full flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
                         >
-                          <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 text-sm">
-                            🎛️
+                          <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                            <SlidersHorizontal className="h-4 w-4" />
                           </div>
                           <div className="text-right">
                             <div className="font-black text-slate-900">
@@ -2884,15 +2871,15 @@ export const PosView: React.FC<PosViewProps> = ({
             )}
 
             {/* View Mode Switcher: Comfort Grid (مريحة) | High-Density Compact (مكثفة سوبرماركت) | List (قائمة) */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0 gap-0.5">
+            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 shrink-0 gap-0.5">
               <button
                 type="button"
                 onClick={() => setLayoutMode('grid')}
                 title="عرض شبكي مريح بالصور (كافيه ومطاعم)"
-                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                className={`flex items-center gap-1 py-1 px-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                   layoutMode === 'grid'
-                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -2902,23 +2889,23 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={() => setLayoutMode('compact')}
                 title="عرض شبكي مكثف 25+ صنف للشاشة (سوبرماركت ومحامص)"
-                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                className={`flex items-center gap-1 py-1 px-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                   layoutMode === 'compact'
-                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">مكثفة (سوبرماركت)</span>
+                <span className="hidden sm:inline">مكثفة</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode('list')}
                 title="عرض قائمة كاشير سريعة بالباركود"
-                className={`flex items-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                className={`flex items-center gap-1 py-1 px-2 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                   layoutMode === 'list'
-                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
@@ -2929,7 +2916,7 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
         </div>
 
-        {/* Tactile Category Tabs (Smooth Horizontal Scroll on Mobile, Wrap on Desktop) */}
+        {/* Institutional Category Tabs */}
         <div className="flex items-center gap-1.5 pb-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
           {categories.map((cat) => {
             const isSelected = selectedCategory === cat.id;
@@ -2960,26 +2947,18 @@ export const PosView: React.FC<PosViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`group px-3 py-2 rounded-2xl text-[11px] sm:text-xs font-black whitespace-nowrap transition-all active:scale-95 flex items-center gap-1.5 border cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer ${
                   isSelected
-                    ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white border-[#0F4C5C] shadow-md shadow-[#0F4C5C]/20'
-                    : 'bg-white text-slate-700 border-slate-200/90 hover:border-[#0F4C5C]/40 hover:bg-slate-50/80 shadow-2xs'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span
-                  className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                    isSelected
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 text-[#0F4C5C] group-hover:bg-teal-50'
-                  }`}
-                >
-                  <CatIcon className="h-3.5 w-3.5" />
-                </span>
+                <CatIcon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500'}`} />
                 <span>{cat.label}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-lg text-[10px] font-mono font-black tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums ${
                     isSelected
-                      ? 'bg-amber-400 text-slate-950 shadow-2xs'
+                      ? 'bg-white/15 text-white'
                       : 'bg-slate-100 text-slate-600'
                   }`}
                 >
@@ -3056,14 +3035,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     }
                     if (!isOutOfStock) addToCart(p);
                   }}
-                  className={`group relative flex flex-col justify-between rounded-2xl border transition-all select-none overflow-hidden ${
+                  className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-xl border transition-colors ${
                     is86ManageMode
-                      ? 'border-amber-400 ring-2 ring-amber-400/30 bg-white cursor-pointer'
+                      ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white cursor-pointer'
                       : isOutOfStock
-                      ? 'border-rose-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                      ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
                       : inCartItem
-                      ? 'border-[#0F4C5C] ring-2 ring-[#0F4C5C]/20 bg-white shadow-sm cursor-pointer active:scale-98'
-                      : 'border-slate-200/90 bg-white hover:border-[#0F4C5C]/50 hover:shadow-sm cursor-pointer active:scale-98'
+                      ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white cursor-pointer'
+                      : 'border-slate-200 bg-white hover:border-slate-400 cursor-pointer'
                   }`}
                 >
                   {/* Product Image */}
@@ -3083,7 +3062,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     {/* Quantity Badge when in Cart */}
                     {inCartItem && (
-                      <div className="absolute top-2 left-2 h-7 min-w-[32px] px-2 rounded-lg bg-[#0F4C5C] text-white font-mono font-black text-xs flex items-center justify-center shadow-md tabular-nums">
+                      <div className="absolute top-2 left-2 h-6 min-w-[28px] px-1.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs flex items-center justify-center tabular-nums">
                         {inCartItem.quantity}×
                       </div>
                     )}
@@ -3233,12 +3212,12 @@ export const PosView: React.FC<PosViewProps> = ({
                           </button>
                         )}
                         <span
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${
+                          className={`h-7 w-7 rounded-md flex items-center justify-center transition-colors ${
                             isOutOfStock
                               ? 'bg-slate-100 text-slate-400'
                               : inCartItem
-                              ? 'bg-[#0F4C5C] text-white font-black shadow-2xs'
-                              : 'bg-slate-100 text-slate-800 group-hover:bg-[#0F4C5C] group-hover:text-white'
+                              ? 'bg-emerald-600 text-white font-bold'
+                              : 'bg-slate-100 text-slate-800 group-hover:bg-slate-900 group-hover:text-white'
                           }`}
                         >
                           <Plus className="h-4 w-4" />
@@ -3268,14 +3247,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     }
                     if (!isOutOfStock) addToCart(p);
                   }}
-                  className={`group relative flex flex-col justify-between p-2 rounded-xl border transition-all select-none overflow-hidden cursor-pointer active:scale-95 ${
+                  className={`group relative flex flex-col justify-between p-2 rounded-xl border transition-colors select-none overflow-hidden cursor-pointer ${
                     is86ManageMode
-                      ? 'border-amber-400 ring-2 ring-amber-400/30 bg-white'
+                      ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white'
                       : isOutOfStock
-                      ? 'border-rose-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                      ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
                       : inCartItem
-                      ? 'border-[#0F4C5C] ring-2 ring-[#0F4C5C]/25 bg-emerald-50/20 shadow-xs'
-                      : 'border-slate-200 bg-white hover:border-[#0F4C5C]/50 hover:shadow-xs'
+                      ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white'
+                      : 'border-slate-200 bg-white hover:border-slate-400'
                   }`}
                 >
                   <div className="flex items-start gap-2">
@@ -3292,29 +3271,29 @@ export const PosView: React.FC<PosViewProps> = ({
                       className="h-11 w-11 rounded-lg object-cover bg-slate-100 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-[11px] font-black text-slate-900 leading-snug line-clamp-2">
+                      <h4 className="text-[11px] font-bold text-slate-900 leading-snug line-clamp-2">
                         {p.nameEg}
                       </h4>
-                      <p className="text-[9px] font-mono font-bold text-slate-400 truncate mt-0.5">
+                      <p className="text-[9px] font-mono text-slate-400 truncate mt-0.5">
                         {p.sku || p.barcode}
                       </p>
                     </div>
                   </div>
 
                   <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="font-black text-xs font-mono tabular-nums text-[#0F4C5C]">
+                    <span className="font-bold text-xs font-mono tabular-nums text-slate-900">
                       {formatCurrency(p.price, currency, dialect)}
                     </span>
                     {isOutOfStock ? (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700">
                         نفد
                       </span>
                     ) : inCartItem ? (
-                      <span className="px-1.5 py-0.5 rounded-md bg-[#0F4C5C] text-white font-mono text-[10px] font-black tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold tabular-nums">
                         {inCartItem.quantity}×
                       </span>
                     ) : (
-                      <span className="h-5 w-5 rounded bg-slate-100 text-slate-700 group-hover:bg-[#0F4C5C] group-hover:text-white flex items-center justify-center transition-colors">
+                      <span className="h-5 w-5 rounded bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
                         <Plus className="h-3 w-3" />
                       </span>
                     )}
@@ -3390,10 +3369,10 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
       </div>
 
-      {/* LEFT SIDE: Clean Fintech Invoice & Validated Payment Terminal (4 cols) */}
+      {/* LEFT SIDE: Institutional Daylight Invoice & Payment Terminal (4 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm flex flex-col justify-between space-y-3 lg:sticky lg:top-[110px] ${
+        className={`lg:col-span-5 xl:col-span-4 rounded-xl border border-slate-200 bg-white p-3.5 flex flex-col justify-between space-y-3 lg:sticky lg:top-[72px] ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -3402,27 +3381,26 @@ export const PosView: React.FC<PosViewProps> = ({
           <button
             type="button"
             onClick={() => setMobilePosTab('catalog')}
-            className="lg:hidden flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition-colors cursor-pointer"
+            className="lg:hidden flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
           >
-            <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[#0F4C5C]" />
-            <span>{isEn ? '← Back to Products & Add Items' : '← العودة لقائمة الأصناف (إضافة المزيد)'}</span>
+            <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-slate-700" />
+            <span>{isEn ? 'Back to Products & Add Items' : 'العودة لقائمة الأصناف (إضافة المزيد)'}</span>
           </button>
         )}
         <div className="space-y-2.5">
           {/* Clean Daylight Live Digital Slip Header */}
-          <div className="rounded-xl p-3 bg-slate-900 text-white flex items-center justify-between gap-2 shadow-sm border border-slate-800">
+          <div className="pb-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center text-teal-300">
+              <span className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
                 <Receipt className="h-4 w-4" />
               </span>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-sm font-black text-white">
+                  <span className="text-xs sm:text-sm font-bold text-slate-900">
                     {isEn ? 'Live Digital Slip' : 'بون الحساب المباشر'}
                   </span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 </div>
-                <div className="text-[10px] text-slate-300 font-mono">
+                <div className="text-[11px] text-slate-500 font-medium">
                   {cashierName} · {currentBranch.name}
                 </div>
               </div>
@@ -3430,7 +3408,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
             <div className="flex items-center gap-1.5">
               {cart.length > 0 && (
-                <span className="px-2 py-0.5 rounded-lg bg-teal-500/20 border border-teal-400/30 text-teal-300 font-mono text-[11px] font-black tabular-nums">
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-mono text-[11px] font-bold tabular-nums">
                   {cart.reduce((s, i) => s + i.quantity, 0)} قطع
                 </span>
               )}
@@ -3438,7 +3416,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 <button
                   type="button"
                   onClick={handleClearEntireCart}
-                  className="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-black flex items-center gap-1 transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   title={
                     userRole === 'cashier'
                       ? 'يتطلب باسورد المدير لإلغاء الفاتورة'
@@ -3455,9 +3433,9 @@ export const PosView: React.FC<PosViewProps> = ({
 
           {/* Banner when editing a previously printed order */}
           {isEditingPrintedOrder && (
-            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between text-xs text-slate-900 font-bold">
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-950 font-bold">
               <span>تعديل فاتورة مطبوعة ({editingOrderNumber}) بموافقة المدير</span>
-              <span className="text-[10px] bg-amber-500 text-white px-2 py-0.5 rounded font-black">
+              <span className="text-[10px] bg-amber-200 text-amber-950 px-2 py-0.5 rounded font-bold">
                 تحت المراجعة
               </span>
             </div>
@@ -3465,42 +3443,30 @@ export const PosView: React.FC<PosViewProps> = ({
 
           {/* 1. Order Type Switcher */}
           {businessType === 'gym_fitness' ? (
-            <div className="p-2.5 bg-emerald-50/90 rounded-xl border border-emerald-200 flex items-center justify-between">
+            <div className="p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse" />
-                <span className="text-xs font-black text-emerald-950">
-                  كاشير الجيم المباشر (تفعيل اشتراكات العضوية • PT • البروتين بار)
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span className="text-xs font-bold text-emerald-950">
+                  كاشير الجيم المباشر (تفعيل اشتراكات العضوية · PT · البروتين بار)
                 </span>
               </div>
-              <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
                 استقبال النادي
               </span>
             </div>
           ) : businessType === 'beauty_salon' ? (
-            <div
-              className={`p-2.5 rounded-xl border flex items-center justify-between ${
-                salonGenderMode === 'women_salon'
-                  ? 'bg-pink-50/90 border-pink-200 text-pink-950'
-                  : 'bg-slate-900 border-slate-700 text-white'
-              }`}
-            >
+            <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-900 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Scissors
                   className={`h-4 w-4 ${
-                    salonGenderMode === 'women_salon' ? 'text-pink-700' : 'text-amber-400'
+                    salonGenderMode === 'women_salon' ? 'text-rose-600' : 'text-slate-700'
                   }`}
                 />
-                <span className="text-xs font-black">
+                <span className="text-xs font-bold">
                   الكرسي / المختص الحالي: {activeSalonStylist}
                 </span>
               </div>
-              <span
-                className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
-                  salonGenderMode === 'women_salon'
-                    ? 'bg-pink-700 text-white'
-                    : 'bg-amber-400 text-slate-950'
-                }`}
-              >
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
                 خدمة بالصالون
               </span>
             </div>
@@ -3513,14 +3479,14 @@ export const PosView: React.FC<PosViewProps> = ({
             businessType === 'patisserie_sweets' ||
             businessType === 'coffee_mill_only' ||
             businessType === 'general_commercial' ? (
-            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
               <button
                 type="button"
                 onClick={() => setOrderType('takeaway')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-black transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   orderType === 'takeaway'
-                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
@@ -3546,10 +3512,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setOrderType('delivery')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-black transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   orderType === 'delivery'
-                    ? 'bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Bike className="h-3.5 w-3.5" />
@@ -3573,51 +3539,51 @@ export const PosView: React.FC<PosViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-inner">
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
               <button
                 type="button"
                 onClick={() => setOrderType('takeaway')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   orderType === 'takeaway'
-                    ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
-                    : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                 <span>سفري / تيك أواي</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setOrderType('dine_in')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   orderType === 'dine_in'
-                    ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
-                    : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <RealTableIcon className="h-4 w-4 shrink-0" />
+                <RealTableIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>صالة وطاولات</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setOrderType('delivery')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-2.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   orderType === 'delivery'
-                    ? 'bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-md shadow-[#0F4C5C]/20'
-                    : 'bg-white/70 text-slate-700 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <Bike className="h-4 w-4 shrink-0" />
+                <Bike className="h-3.5 w-3.5 shrink-0" />
                 <span>دليفري</span>
               </button>
             </div>
           )}
 
-          {/* Premium Interactive Dine-In Table & Dynamic Guests Studio Card */}
+          {/* Clean Institutional Dine-In Table & Guests Card */}
           {orderType === 'dine_in' && (
-            <div className="p-3 rounded-2xl bg-gradient-to-b from-teal-50/60 via-white to-amber-50/30 border border-[#0F4C5C]/20 shadow-xs space-y-2.5 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                 {/* Live Architectural Dining Table Graphic with Dynamic Chairs */}
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-white/90 rounded-2xl border border-slate-200/80 px-3 py-1.5 shadow-2xs">
@@ -5089,17 +5055,17 @@ export const PosView: React.FC<PosViewProps> = ({
                 setShowCustomerPanel(!showCustomerPanel);
                 setShowDiscountPanel(false);
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-2xl font-black border transition-all active:scale-95 shadow-2xs ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg font-bold border transition-colors cursor-pointer ${
                 showCustomerPanel || customerName || customerPhone
-                  ? 'bg-gradient-to-l from-amber-500 to-amber-600 border-amber-500 text-white shadow-sm shadow-amber-500/20'
-                  : 'bg-slate-50 hover:bg-white border-slate-200/90 hover:border-amber-400 text-slate-800'
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
               <User
                 className={`h-3.5 w-3.5 shrink-0 ${
                   showCustomerPanel || customerName || customerPhone
                     ? 'text-white'
-                    : 'text-amber-600'
+                    : 'text-slate-500'
                 }`}
               />
               <span className="truncate">{customerName || 'العميل'}</span>
@@ -5108,10 +5074,10 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={handleOpenDiscountPanel}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-2xl font-black border transition-all active:scale-95 shadow-2xs ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg font-bold border transition-colors cursor-pointer ${
                 showDiscountPanel || discountPercent > 0
-                  ? 'bg-gradient-to-l from-emerald-600 to-teal-600 border-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-                  : 'bg-slate-50 hover:bg-white border-slate-200/90 hover:border-emerald-400 text-slate-800'
+                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
               {userRole === 'cashier' && !isDiscountUnlockedByManager ? (
@@ -5135,10 +5101,10 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={() => setIsSplitBillModalOpen(true)}
                 disabled={cart.length === 0}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-2xl font-black bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[#0F4C5C] disabled:opacity-40 transition-all active:scale-95 shadow-2xs"
+                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg font-bold bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
                 title="تقسيم الفاتورة"
               >
-                <Split className="h-3.5 w-3.5 text-[#0F4C5C] shrink-0" />
+                <Split className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                 <span className="truncate">تقسيم</span>
               </button>
             )}
@@ -5147,10 +5113,10 @@ export const PosView: React.FC<PosViewProps> = ({
               type="button"
               onClick={handleHoldCurrentOrder}
               disabled={cart.length === 0}
-              className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-2xl font-black bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 disabled:opacity-40 transition-all active:scale-95 shadow-2xs"
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg font-bold bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
               title="تعليق الفاتورة"
             >
-              <PauseCircle className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+              <PauseCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
               <span className="truncate">تعليق</span>
             </button>
           </div>
@@ -5370,18 +5336,19 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             )}
 
-            {/* High Contrast Net Total Dock */}
-            <div className="flex justify-between items-center p-3 rounded-xl bg-slate-900 text-white shadow-sm border border-slate-800 mt-1">
+            {/* Institutional Daylight Net Total Dock */}
+            <div className="flex justify-between items-center p-3 rounded-xl bg-white border border-slate-200 mt-1">
               <div>
-                <span className="text-[11px] font-bold text-slate-400 block">
+                <span className="text-[11px] font-bold text-slate-500 block">
                   {isEn ? 'Final Total Due:' : 'الإجمالي النهائي المطلوب:'}
                 </span>
-                <span className="text-[10px] text-emerald-400 font-black">
-                  {isEn ? '✓ 14% VAT Included' : '✓ شامل ضريبة 14% والخصومات'}
+                <span className="text-[10px] text-emerald-700 font-bold flex items-center gap-1 mt-0.5">
+                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                  <span>{isEn ? '14% VAT & Discounts Applied' : 'شامل الضريبة والخصومات'}</span>
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white">
+                <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900">
                   {formatCurrency(total, currency, dialect)}
                 </span>
               </div>
@@ -5390,11 +5357,11 @@ export const PosView: React.FC<PosViewProps> = ({
 
           {/* Cash Tendered & Change Calculator (Always Ready, Zero Clutter) */}
           {cart.length > 0 && (
-            <div className={`p-2.5 rounded-xl border transition-all ${
-              isCashUnderpaid ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200/90'
+            <div className={`p-2.5 rounded-xl border transition-colors ${
+              isCashUnderpaid ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200'
             }`}>
               <div className="flex items-center justify-between gap-1 flex-wrap">
-                <span className="text-[11px] text-slate-800 font-black flex items-center gap-1 shrink-0">
+                <span className="text-[11px] text-slate-800 font-bold flex items-center gap-1 shrink-0">
                   <Banknote className="h-3.5 w-3.5 text-emerald-600" />
                   <span>المستلم نقداً:</span>
                 </span>
@@ -5402,9 +5369,9 @@ export const PosView: React.FC<PosViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setCashTendered(total.toFixed(2))}
-                    className={`px-2 py-1 rounded-lg font-black text-[10px] transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-md font-bold text-[10px] transition-colors cursor-pointer ${
                       !hasCashInput || Math.abs(parsedCashTendered - total) < 0.01
-                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        ? 'bg-emerald-600 text-white'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50'
                     }`}
                   >
@@ -5418,9 +5385,9 @@ export const PosView: React.FC<PosViewProps> = ({
                         key={bill}
                         type="button"
                         onClick={() => setCashTendered(String(bill))}
-                        className={`px-2 py-1 rounded-lg font-mono font-black text-[10px] transition-colors cursor-pointer ${
+                        className={`px-2 py-1 rounded-md font-mono font-bold text-[10px] transition-colors cursor-pointer ${
                           cashTendered === String(bill)
-                            ? 'bg-[#0F4C5C] text-white shadow-2xs'
+                            ? 'bg-slate-900 text-white'
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
@@ -5433,10 +5400,10 @@ export const PosView: React.FC<PosViewProps> = ({
                     placeholder={total.toFixed(0)}
                     value={cashTendered}
                     onChange={(e) => setCashTendered(e.target.value)}
-                    className={`w-20 rounded-lg bg-white border px-2 py-1 text-center font-mono font-black text-xs focus:outline-none ${
+                    className={`w-20 rounded-md bg-white border px-2 py-1 text-center font-mono font-bold text-xs focus:outline-none ${
                       isCashUnderpaid
                         ? 'border-rose-500 text-rose-700'
-                        : 'border-slate-300 text-slate-900 focus:border-[#0F4C5C]'
+                        : 'border-slate-300 text-slate-900 focus:border-slate-500'
                     }`}
                   />
                 </div>
@@ -5444,23 +5411,23 @@ export const PosView: React.FC<PosViewProps> = ({
 
               {/* Hard error when cash tendered is less than total */}
               {isCashUnderpaid && (
-                <div className="mt-1.5 p-2 rounded-lg bg-white border border-rose-400 text-rose-700 flex items-start gap-1.5 text-[11px] font-bold">
+                <div className="mt-1.5 p-2 rounded-lg bg-white border border-rose-300 text-rose-700 flex items-start gap-1.5 text-[11px] font-bold">
                   <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
                   <div>
                     <span>المبلغ المدفوع أقل من الإجمالي! متبقي: </span>
-                    <span className="font-mono font-black underline text-rose-800 tabular-nums">{cashShortfall.toFixed(2)} ج.م</span>
+                    <span className="font-mono font-bold underline text-rose-800 tabular-nums">{cashShortfall.toFixed(2)} ج.م</span>
                   </div>
                 </div>
               )}
 
               {/* Change to return to customer */}
               {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
-                <div className="mt-1.5 flex items-center justify-between p-2 rounded-lg bg-emerald-100/70 border border-emerald-300 text-emerald-950 font-black text-xs">
+                <div className="mt-1.5 flex items-center justify-between p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 font-bold text-xs">
                   <span className="flex items-center gap-1.5">
                     <Coins className="h-4 w-4 text-emerald-700" />
                     <span>الباقي للعميل من الدرج:</span>
                   </span>
-                  <span className="font-mono text-sm bg-white px-2 py-0.5 rounded-md border border-emerald-300 text-emerald-900 tabular-nums">
+                  <span className="font-mono text-sm bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-900 tabular-nums">
                     {formatCurrency(cashChange, currency, dialect)}
                   </span>
                 </div>
@@ -5468,62 +5435,62 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
           )}
 
-          {/* THE GIANT HIGH-CONTRAST PAYMENT HIGHWAY */}
+          {/* Institutional High-Contrast Payment Highway */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            {/* Giant Emerald Fast Cash Button (F2) */}
+            {/* Banking Emerald Fast Cash Button (F2) */}
             <button
               type="button"
               onClick={handleFastCash}
               disabled={cart.length === 0 || total <= 0 || isCashUnderpaid}
               title="كاش فوري وحفظ وإصدار الفاتورة (F2)"
-              className={`h-14 sm:h-16 rounded-2xl flex items-center justify-between px-3.5 sm:px-4 transition-all shadow-md active:scale-[0.98] cursor-pointer ${
+              className={`h-14 rounded-xl flex items-center justify-between px-3.5 transition-colors cursor-pointer ${
                 cart.length === 0 || total <= 0 || isCashUnderpaid
-                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                  : 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white shadow-emerald-600/30 border border-emerald-400/40'
+                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  cart.length === 0 || total <= 0 || isCashUnderpaid ? 'bg-slate-200 text-slate-400' : 'bg-white/20 text-white'
+                <span className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  cart.length === 0 || total <= 0 || isCashUnderpaid ? 'bg-slate-200 text-slate-400' : 'bg-white/15 text-white'
                 }`}>
-                  <Banknote className="h-5 w-5" />
+                  <Banknote className="h-4 w-4" />
                 </span>
                 <div className="text-right leading-tight">
-                  <div className="font-black text-xs sm:text-sm">كاش فوري (F2)</div>
+                  <div className="font-bold text-xs sm:text-sm">كاش فوري (F2)</div>
                   <div className="text-[10px] opacity-90 font-medium">
                     {hasCashInput && cashChange > 0 ? `إرجاع باقي ${cashChange.toFixed(0)}ج` : 'تحصيل وطباعة البون'}
                   </div>
                 </div>
               </div>
-              <div className="font-mono font-black text-xs sm:text-sm tabular-nums bg-black/20 px-2 py-1 rounded-xl">
+              <div className="font-mono font-bold text-xs sm:text-sm tabular-nums bg-black/15 px-2 py-1 rounded-lg">
                 {formatCurrency(total, currency, dialect)}
               </div>
             </button>
 
-            {/* Giant Bank Blue Card Button (F4) */}
+            {/* Institutional Slate Card Button (F4) */}
             <button
               type="button"
               onClick={handleFastCard}
               disabled={cart.length === 0 || total <= 0}
               title="دفع إلكتروني بالفيزا / البطاقة البنكية (F4)"
-              className={`h-14 sm:h-16 rounded-2xl flex items-center justify-between px-3.5 sm:px-4 transition-all shadow-md active:scale-[0.98] cursor-pointer ${
+              className={`h-14 rounded-xl flex items-center justify-between px-3.5 transition-colors cursor-pointer ${
                 cart.length === 0 || total <= 0
-                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                  : 'bg-gradient-to-r from-[#0F4C5C] to-[#159A9C] hover:from-[#0C3E4B] hover:to-[#0F4C5C] text-white shadow-[#0F4C5C]/30 border border-teal-300/30'
+                  ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed'
+                  : 'bg-slate-900 hover:bg-slate-800 text-white'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  cart.length === 0 || total <= 0 ? 'bg-slate-200 text-slate-400' : 'bg-white/20 text-white'
+                <span className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  cart.length === 0 || total <= 0 ? 'bg-slate-200 text-slate-400' : 'bg-white/15 text-white'
                 }`}>
-                  <CreditCard className="h-5 w-5" />
+                  <CreditCard className="h-4 w-4" />
                 </span>
                 <div className="text-right leading-tight">
-                  <div className="font-black text-xs sm:text-sm">بطاقة / فيزا (F4)</div>
-                  <div className="text-[10px] opacity-90 font-medium">سحب بنكي فوري</div>
+                  <div className="font-bold text-xs sm:text-sm">بطاقة / فيزا (F4)</div>
+                  <div className="text-[10px] opacity-85 font-medium">سحب بنكي فوري</div>
                 </div>
               </div>
-              <div className="font-mono font-black text-xs sm:text-sm tabular-nums bg-black/20 px-2 py-1 rounded-xl">
+              <div className="font-mono font-bold text-xs sm:text-sm tabular-nums bg-white/10 px-2 py-1 rounded-lg">
                 {formatCurrency(total, currency, dialect)}
               </div>
             </button>
@@ -7142,53 +7109,52 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* ========================================================================= */}
       {isSalonBookingsModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           onClick={() => setIsSalonBookingsModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div
-              className={`px-5 py-4 flex items-center justify-between text-white shrink-0 ${
-                salonGenderMode === 'women_salon'
-                  ? 'bg-gradient-to-l from-pink-800 to-rose-700'
-                  : 'bg-gradient-to-l from-slate-900 to-slate-800'
-              }`}
-            >
+            <div className="px-5 py-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
-                  💍
+                <span className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                  salonGenderMode === 'women_salon'
+                    ? 'bg-rose-50 border-rose-200 text-rose-700'
+                    : 'bg-slate-100 border-slate-200 text-slate-800'
+                }`}>
+                  <Calendar className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     {salonGenderMode === 'men_barber'
                       ? 'دفتر حجوزات العرسان VIP واستلام العربون'
                       : salonGenderMode === 'women_salon'
                       ? 'دفتر حجوزات العرايس وجلسات البروتين والصبغة (العربون والمتبقي)'
                       : 'دفتر حجوزات الصالون والبيوتي سنتر (العربون وتحصيل المتبقي)'}
                   </h3>
-                  <p className="text-[11px] text-white/80 font-bold">
-                    بضغطة واحدة: استلم العربون في الكاشير، أو حصّل باقي الحساب يوم المناسبة، أو أرسل تأكيد واتساب
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    استلم العربون في الكاشير، أو حصّل باقي الحساب يوم المناسبة، أو أرسل تأكيد واتساب
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSalonBookingsModalOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1"
               >
-                إغلاق ✕
+                <X className="h-3.5 w-3.5" />
+                <span>إغلاق</span>
               </button>
             </div>
 
             {/* Body */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/40">
               {/* Quick Add Booking Form */}
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
-                <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                  <span>➕</span>
+              <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-3">
+                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <Plus className="h-3.5 w-3.5 text-emerald-600" />
                   <span>تسجيل حجز جديد (عريس / عروسة / بروتين / مناسبة)</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -7197,14 +7163,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={newBookingClient}
                     onChange={(e) => setNewBookingClient(e.target.value)}
                     placeholder="اسم العميل / العروسة..."
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   <input
                     type="tel"
                     value={newBookingPhone}
                     onChange={(e) => setNewBookingPhone(e.target.value)}
                     placeholder="رقم الواتساب (010...)"
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   <input
                     type="text"
@@ -7215,21 +7181,21 @@ export const PosView: React.FC<PosViewProps> = ({
                         ? 'الباكدج (مثال: باكدج عريس VIP)'
                         : 'الخدمة (مثال: باكج عروسة / بروتين برازيلي)'
                     }
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   <input
                     type="text"
                     value={newBookingDate}
                     onChange={(e) => setNewBookingDate(e.target.value)}
                     placeholder="الموعد (مثال: الخميس 7 م)"
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   <input
                     type="number"
                     value={newBookingTotal}
                     onChange={(e) => setNewBookingTotal(e.target.value)}
                     placeholder="إجمالي الباكدج (ج.م)"
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -7237,7 +7203,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       value={newBookingDeposit}
                       onChange={(e) => setNewBookingDeposit(e.target.value)}
                       placeholder="العربون المدفوع"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-slate-400"
                     />
                     <button
                       type="button"
@@ -7270,7 +7236,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         setNewBookingService('');
                         setNewBookingDate('');
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0 cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
                     >
                       حفظ
                     </button>
@@ -7287,37 +7253,34 @@ export const PosView: React.FC<PosViewProps> = ({
                     return (
                       <div
                         key={bk.id}
-                        className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                        className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                           bk.status === 'completed'
                             ? 'bg-emerald-50/50 border-emerald-200'
-                            : 'bg-white border-slate-200 shadow-2xs'
+                            : 'bg-white border-slate-200'
                         }`}
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-black text-slate-900">
+                            <span className="text-xs sm:text-sm font-bold text-slate-900">
                               {bk.clientName}
                             </span>
-                            <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-black">
-                              📅 {bk.appointmentDate}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[10px] font-black">
-                              ✂️ {bk.stylist}
+                            <span className="text-[11px] font-medium text-slate-500">
+                              · {bk.appointmentDate} · {bk.stylist}
                             </span>
                             {bk.status === 'completed' ? (
-                              <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black">
-                                ✓ مكتمل وخالص الحساب
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+                                مكتمل وخالص الحساب
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-[10px] font-black">
+                              <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-bold font-mono tabular-nums">
                                 متبقي عند الحضور: {remainingAmount} ج.م
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-bold text-slate-600">
+                          <p className="text-xs font-medium text-slate-600">
                             {bk.serviceTitle} — الإجمالي:{' '}
-                            <strong className="text-slate-900">{bk.totalPrice} ج.م</strong> | العربون المدفوع:{' '}
-                            <strong className="text-emerald-700">{bk.depositPaid} ج.م</strong>
+                            <strong className="text-slate-900 font-mono tabular-nums">{bk.totalPrice} ج.م</strong> · العربون المدفوع:{' '}
+                            <strong className="text-emerald-700 font-mono tabular-nums">{bk.depositPaid} ج.م</strong>
                           </p>
                         </div>
 
@@ -7355,9 +7318,10 @@ export const PosView: React.FC<PosViewProps> = ({
                                 setCustomerPhone(bk.phone);
                                 setIsSalonBookingsModalOpen(false);
                               }}
-                              className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-black cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-bold cursor-pointer flex items-center gap-1"
                             >
-                              💵 تسجيل العربون ({bk.depositPaid} ج) بالفاتورة
+                              <Banknote className="h-3.5 w-3.5 text-amber-700" />
+                              <span>تسجيل العربون ({bk.depositPaid} ج)</span>
                             </button>
                           )}
 
@@ -7399,20 +7363,20 @@ export const PosView: React.FC<PosViewProps> = ({
                                 );
                                 setIsSalonBookingsModalOpen(false);
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black cursor-pointer shadow-2xs"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
                             >
-                              ✓ تحصيل المتبقي ({remainingAmount} ج) للكاشير
+                              تحصيل المتبقي ({remainingAmount} ج)
                             </button>
                           )}
 
                           {/* Button 3: Direct WhatsApp Reminder */}
                           <a
                             href={`https://wa.me/2${bk.phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                              `أهلاً بك ${bk.clientName} 🌸\nتأكيد حجز (${bk.serviceTitle}) مع (${bk.stylist})\n📅 الموعد: ${bk.appointmentDate}\n💰 الإجمالي: ${bk.totalPrice} ج.م | العربون المدفوع: ${bk.depositPaid} ج.م | المتبقي: ${remainingAmount} ج.م\nفي انتظار تشريفكم!`
+                              `أهلاً بك ${bk.clientName}\nتأكيد حجز (${bk.serviceTitle}) مع (${bk.stylist})\nالموعد: ${bk.appointmentDate}\nالإجمالي: ${bk.totalPrice} ج.م | العربون المدفوع: ${bk.depositPaid} ج.م | المتبقي: ${remainingAmount} ج.م\nفي انتظار تشريفكم!`
                             )}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-[11px] font-black flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1"
                           >
                             <span>واتساب</span>
                           </a>
@@ -7431,23 +7395,23 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* ========================================================================= */}
       {isSalonCommissionModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           onClick={() => setIsSalonCommissionModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden my-auto"
+            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-3xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-xl font-black">
-                  💰
+                <span className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+                  <Coins className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black">
-                    تصفية يومية وعمولات الكراسي والمختصين (تلقائياً من فواتير اليوم)
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    تصفية يومية وعمولات الكراسي والمختصين
                   </h3>
-                  <p className="text-[11px] text-slate-300 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     يحسب إيراد كل حلاق / مختصة اليوم ونسبة العمولة المستحقة له قبل تقفيل الشيفت
                   </p>
                 </div>
@@ -7455,16 +7419,17 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSalonCommissionModalOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1"
               >
-                إغلاق ✕
+                <X className="h-3.5 w-3.5" />
+                <span>إغلاق</span>
               </button>
             </div>
 
             <div className="p-5 space-y-4">
               {/* Commission Rate Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                <span className="text-xs font-black text-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-xs font-bold text-slate-800">
                   نسبة عمولة الحلاق / المختصة من إيراد الكرسي:
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -7473,10 +7438,10 @@ export const PosView: React.FC<PosViewProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setSalonCommissionPercent(pct)}
-                      className={`px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer ${
                         salonCommissionPercent === pct
-                          ? 'bg-slate-900 text-amber-400 shadow-2xs'
-                          : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
                       {pct}%
@@ -7523,44 +7488,44 @@ export const PosView: React.FC<PosViewProps> = ({
                     return (
                       <div
                         key={chair.id}
-                        className="p-3.5 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                        className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base">
-                            {chair.badge}
+                          <span className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+                            <Scissors className="h-4 w-4" />
                           </span>
                           <div>
-                            <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900">
                               {chair.id}
                             </h4>
-                            <p className="text-[11px] font-bold text-slate-500">
-                              التخصص: {chair.role} — عدد الخدمات المنفذة: {servicesCount} خدمة
+                            <p className="text-[11px] font-medium text-slate-500">
+                              التخصص: {chair.role} · عدد الخدمات المنفذة: <span className="font-mono tabular-nums font-bold">{servicesCount}</span> خدمة
                             </p>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-2 w-full sm:w-auto text-center">
-                          <div className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
+                          <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
                             <span className="text-[10px] font-bold text-slate-500 block">
                               إجمالي الكرسي
                             </span>
-                            <span className="text-xs font-black text-slate-900">
+                            <span className="text-xs font-mono tabular-nums font-bold text-slate-900">
                               {totalRevenue.toFixed(0)} ج.م
                             </span>
                           </div>
-                          <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                          <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200">
                             <span className="text-[10px] font-bold text-emerald-700 block">
                               عمولة المختص ({salonCommissionPercent}%)
                             </span>
-                            <span className="text-xs font-black text-emerald-800">
+                            <span className="text-xs font-mono tabular-nums font-bold text-emerald-800">
                               {commissionAmount.toFixed(0)} ج.م
                             </span>
                           </div>
-                          <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200">
-                            <span className="text-[10px] font-bold text-amber-800 block">
+                          <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                            <span className="text-[10px] font-bold text-slate-600 block">
                               صافي الصالون
                             </span>
-                            <span className="text-xs font-black text-amber-950">
+                            <span className="text-xs font-mono tabular-nums font-bold text-slate-900">
                               {shopNet.toFixed(0)} ج.م
                             </span>
                           </div>
@@ -7595,24 +7560,24 @@ export const PosView: React.FC<PosViewProps> = ({
           <button
             type="button"
             onClick={() => setMobilePosTab('cart')}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-l from-[#0F4C5C] to-[#159A9C] text-white shadow-2xl border border-white/20 active:scale-98 transition-all cursor-pointer"
+            className="w-full flex items-center justify-between p-3 rounded-xl bg-slate-900 text-white shadow-lg border border-slate-800 cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                <ShoppingBag className="h-5 w-5 text-white" />
+              <div className="h-9 w-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                <ShoppingBag className="h-4 w-4 text-white" />
               </div>
               <div className="text-right">
-                <div className="text-xs font-black">
+                <div className="text-xs font-bold">
                   {isEn
                     ? `${cart.reduce((s, i) => s + i.quantity, 0)} items in cart`
                     : `سلة الطلب (${cart.reduce((s, i) => s + i.quantity, 0)} قطع)`}
                 </div>
-                <div className="text-[11px] font-mono text-amber-300 font-bold">
+                <div className="text-[11px] font-mono tabular-nums text-emerald-400 font-bold">
                   {formatCurrency(total, currency, dialect)}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0">
               <span>{isEn ? 'Review Cart & Pay' : 'عرض السلة والدفع'}</span>
               <span className="text-sm">←</span>
             </div>
@@ -7623,10 +7588,10 @@ export const PosView: React.FC<PosViewProps> = ({
       <div className="hidden lg:block fixed bottom-2 inset-x-4 z-20 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
           {showKeyboardHighway ? (
-            <div className="flex-1 bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl p-2 px-3 shadow-2xl flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-black shrink-0 text-amber-400 pl-2 border-l border-slate-700">
-                <Keyboard className="h-4 w-4" />
-                <span>طريق الاختصارات السريع:</span>
+            <div className="flex-1 bg-white/95 backdrop-blur-xs text-slate-800 border border-slate-200 rounded-xl p-1.5 px-3 shadow-md flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold shrink-0 text-slate-700 pl-2 border-l border-slate-200">
+                <Keyboard className="h-4 w-4 text-slate-500" />
+                <span>الاختصارات السريعة:</span>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {KEYBOARD_HIGHWAY_ITEMS.map((item) => (
@@ -7679,9 +7644,9 @@ export const PosView: React.FC<PosViewProps> = ({
                       }
                     }}
                     title={item.descAr}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-500 text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold transition-colors cursor-pointer shrink-0"
                   >
-                    <span className="font-mono font-black text-[11px] px-1.5 py-0.5 rounded-md bg-slate-950 text-amber-300 border border-slate-700">
+                    <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-white">
                       {item.key}
                     </span>
                     <span className="text-[11px]">{item.labelAr}</span>
@@ -7691,20 +7656,20 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={toggleKeyboardHighway}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 text-xs shrink-0 cursor-pointer"
+                className="text-slate-400 hover:text-slate-800 p-1 rounded-md hover:bg-slate-100 text-xs shrink-0 cursor-pointer"
                 title="إخفاء شريط الاختصارات"
               >
-                ✕
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
             <button
               type="button"
               onClick={toggleKeyboardHighway}
-              className="mr-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 text-amber-300 hover:text-white border border-slate-700 shadow-xl text-xs font-black transition cursor-pointer"
+              className="mr-auto flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm text-xs font-bold transition-colors cursor-pointer"
             >
-              <Keyboard className="h-4 w-4" />
-              <span>إظهار أزرار الاختصارات (F1-F12)</span>
+              <Keyboard className="h-4 w-4 text-slate-500" />
+              <span>إظهار الاختصارات (F1-F12)</span>
             </button>
           )}
         </div>

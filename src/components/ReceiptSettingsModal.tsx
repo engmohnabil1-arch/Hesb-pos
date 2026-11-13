@@ -3,24 +3,20 @@ import {
   Receipt, 
   Upload, 
   Trash2, 
-  Sliders, 
-  Eye, 
   Save, 
   X, 
   Check, 
-  Sparkles, 
-  Coffee, 
   Printer, 
   FileImage,
   RefreshCw,
   Building2,
   QrCode,
-  ShieldAlert,
   Percent,
   Calendar,
-  Layers,
-  FileCheck2,
-  Lock
+  Lock,
+  Globe,
+  FileText,
+  Smartphone
 } from 'lucide-react';
 import { ReceiptSettings } from '../types';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
@@ -156,72 +152,86 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     : (sampleSubtotal + sampleServiceAmount + sampleTaxAmount);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
-      <div className="relative w-full max-w-4xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-slate-800 space-y-4 animate-in fade-in zoom-in-95 my-auto max-h-[92vh] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
+      onClick={onClose}
+      dir="rtl"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="إعدادات الفاتورة والضرائب والفوترة الإلكترونية"
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-4xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-900 space-y-4 my-auto max-h-[92vh] overflow-y-auto"
+      >
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 font-bold">
+            <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-900 shrink-0">
               <Receipt className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>إعدادات الفاتورة والضرائب والفوترة الإلكترونية</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 font-mono">
-                  {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA السعودية' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA مصر' : 'معياري'}
-                </span>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                إعدادات الفاتورة والضرائب والفوترة الإلكترونية
               </h3>
-              <p className="text-[11px] text-slate-600">
-                تخصيص اللوجو، الفوترة المصرية والسعودية، نسب الضرائب، قفل الفاتورة، والتاريخ الهجري
+              <p className="text-xs text-slate-600 mt-0.5">
+                {localSettings.eInvoiceSystem === 'zatca_sa'
+                  ? 'ZATCA السعودية'
+                  : localSettings.eInvoiceSystem === 'eta_egypt'
+                  ? 'ETA مصر'
+                  : 'معياري'}{' '}
+                · تخصيص اللوجو، نسب الضرائب، قفل الفاتورة، والتاريخ الهجري
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="إغلاق إعدادات الفاتورة"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('branding')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'branding'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <FileImage className="h-4 w-4" />
+            <FileImage className="h-4 w-4 shrink-0" />
             <span>بيانات المنشأة والشعار</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('tax_einvoice')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'tax_einvoice'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <Percent className="h-4 w-4" />
+            <Percent className="h-4 w-4 shrink-0" />
             <span>الضرائب والفوترة الإلكترونية (ETA / ZATCA)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'rules'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <Lock className="h-4 w-4" />
+            <Lock className="h-4 w-4 shrink-0" />
             <span>قفل التعديل والتاريخ الهجري</span>
           </button>
         </div>
@@ -233,19 +243,19 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'branding' && (
               <div className="space-y-3.5">
                 {/* Logo Upload Box */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Upload className="h-4 w-4 text-amber-600" />
+                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Upload className="h-4 w-4 text-slate-700 shrink-0" />
                       <span>شعار الفرع / المنشأة</span>
                     </span>
                     {localSettings.logoUrl && (
                       <button
                         type="button"
                         onClick={handleRemoveLogo}
-                        className="text-rose-600 hover:text-rose-700 flex items-center gap-1 text-[11px] transition-colors"
+                        className="text-rose-600 hover:text-rose-700 flex items-center gap-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>حذف اللوجو</span>
                       </button>
                     )}
@@ -255,6 +265,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <input
                       type="file"
                       ref={fileInputRef}
+                      aria-label="رفع شعار المنشأة"
                       onChange={handleFileUpload}
                       accept="image/png, image/jpeg, image/jpg, image/svg+xml, image/webp"
                       className="hidden"
@@ -263,18 +274,18 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 font-bold flex items-center justify-center gap-2 transition-all"
+                      className="flex-1 py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                     >
-                      <Upload className="h-4 w-4" />
+                      <Upload className="h-4 w-4 shrink-0" />
                       <span>{localSettings.logoUrl ? 'تغيير صورة اللوجو' : 'ارفع شعار المنشأة من جهازك'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleUsePresetLogo}
-                      className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-semibold flex items-center justify-center gap-1.5 transition-all text-[11px]"
+                      className="py-2 px-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-semibold flex items-center justify-center gap-1.5 transition-colors text-xs whitespace-nowrap shrink-0"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                      <RefreshCw className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                       <span>شعار افتراضي</span>
                     </button>
                   </div>
@@ -404,58 +415,64 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'tax_einvoice' && (
               <div className="space-y-4">
                 {/* E-Invoicing System Selector */}
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                  <label className="block text-slate-800 font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="block text-slate-900 font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'eta_egypt', taxRatePercent: 14 }))}
-                      className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
                         localSettings.eInvoiceSystem === 'eta_egypt'
-                          ? 'bg-amber-500/10 border-amber-500 text-amber-900 font-bold shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <span className="text-base">🇪🇬</span>
+                      <Building2 className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">مصر (ETA E-Receipt)</span>
-                      <span className="text-[9px] text-slate-500">مصلحة الضرائب المصرية</span>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'eta_egypt' ? 'text-slate-300' : 'text-slate-500'}`}>
+                        مصلحة الضرائب المصرية
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'zatca_sa', taxRatePercent: 15 }))}
-                      className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
                         localSettings.eInvoiceSystem === 'zatca_sa'
-                          ? 'bg-emerald-500/10 border-emerald-500 text-emerald-900 font-bold shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                          ? 'bg-emerald-600 border-emerald-600 text-white font-semibold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <span className="text-base">🇸🇦</span>
+                      <QrCode className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">السعودية (ZATCA Phase 1 & 2)</span>
-                      <span className="text-[9px] text-slate-500">هيئة الزكاة والضريبة والجمارك</span>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'zatca_sa' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                        هيئة الزكاة والضريبة
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'standard' }))}
-                      className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
                         localSettings.eInvoiceSystem === 'standard'
-                          ? 'bg-blue-500/10 border-blue-500 text-blue-900 font-bold shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <span className="text-base">🌐</span>
+                      <Globe className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">نظام قياسي عام</span>
-                      <span className="text-[9px] text-slate-500">بون ضريبي داخلي</span>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'standard' ? 'text-slate-300' : 'text-slate-500'}`}>
+                        بون ضريبي داخلي
+                      </span>
                     </button>
                   </div>
                 </div>
 
                 {/* Tax Pricing Mode & Rates */}
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="font-bold text-slate-800 text-xs flex items-center justify-between">
-                    <span>طريقة احتساب الضريبة (Tax Mode):</span>
-                    <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="font-bold text-slate-900 text-xs flex items-center justify-between gap-2">
+                    <span>طريقة احتساب الضريبة (Tax Mode)</span>
+                    <span className="text-[11px] font-medium text-slate-600">
                       {localSettings.taxPricingMode === 'tax_inclusive' ? 'السعر شامل الضريبة' : 'السعر غير شامل الضريبة'}
                     </span>
                   </div>
@@ -570,41 +587,41 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                         />
                       </div>
                     </div>
-                    <p className="text-[10px] text-emerald-700">
-                      ✓ يتم توليد باركود TLV Base64 مشفر بالحقول الـ 5 المعتمدة + تشفير SHA-256 Invoice Hash بصيغة UBL 2.1.
+                    <p className="text-[11px] text-emerald-700">
+                      يتم توليد باركود TLV Base64 مشفر بالحقول الـ 5 المعتمدة + تشفير SHA-256 Invoice Hash بصيغة UBL 2.1.
                     </p>
                   </div>
                 )}
 
                 {localSettings.eInvoiceSystem === 'eta_egypt' && (
-                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
-                    <div className="font-bold text-amber-950 text-xs flex items-center gap-1.5">
-                      <Building2 className="h-4 w-4 text-amber-600" />
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <Building2 className="h-4 w-4 text-slate-700 shrink-0" />
                       <span>بيانات منظومة الإيصال الإلكتروني المصري (ETA E-Receipt)</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <label className="block text-amber-900 text-[10px] font-semibold mb-1">كود الفرع في منظومة الضرائب (Branch Code):</label>
+                        <label className="block text-slate-700 text-[11px] font-semibold mb-1">كود الفرع في منظومة الضرائب (Branch Code):</label>
                         <input
                           type="text"
                           value={localSettings.etaBranchCode || '0'}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, etaBranchCode: e.target.value }))}
-                          className="w-full rounded-xl bg-white border border-amber-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
+                          className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
                         />
                       </div>
                       <div>
-                        <label className="block text-amber-900 text-[10px] font-semibold mb-1">الرقم التسلسلي لجهاز POS المعتمد:</label>
+                        <label className="block text-slate-700 text-[11px] font-semibold mb-1">الرقم التسلسلي لجهاز POS المعتمد:</label>
                         <input
                           type="text"
                           dir="ltr"
                           value={localSettings.etaPosDeviceSerialNumber || 'POS-EGY-001'}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, etaPosDeviceSerialNumber: e.target.value }))}
-                          className="w-full rounded-xl bg-white border border-amber-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
+                          className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
                         />
                       </div>
                     </div>
-                    <p className="text-[10px] text-amber-800">
-                      ✓ يتم توليد معرّف فريد UUID v4 لكل فاتورة وهيكل JSON المعتمد لمصلحة الضرائب المصرية.
+                    <p className="text-[11px] text-slate-600">
+                      يتم توليد معرّف فريد UUID v4 لكل فاتورة وهيكل JSON المعتمد لمصلحة الضرائب المصرية.
                     </p>
                   </div>
                 )}
@@ -614,80 +631,92 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'rules' && (
               <div className="space-y-4">
                 {/* Receipt Locking Feature */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-amber-600" />
-                      <span className="font-bold text-slate-900 text-xs">قفل الفاتورة نهائياً بعد الطباعة</span>
+                      <Lock className="h-4 w-4 text-slate-700 shrink-0" />
+                      <label htmlFor="receipt-lock-after-print" className="font-bold text-slate-900 text-xs cursor-pointer">
+                        قفل الفاتورة نهائياً بعد الطباعة
+                      </label>
                     </div>
                     <input
+                      id="receipt-lock-after-print"
                       type="checkbox"
                       checked={localSettings.lockAfterPrint}
                       onChange={(e) => setLocalSettings((p) => ({ ...p, lockAfterPrint: e.target.checked }))}
-                      className="accent-amber-500 rounded h-4 w-4"
+                      className="accent-emerald-600 rounded h-4 w-4"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    يمنع تعديل أي صنف أو سعر أو حذف الفاتورة بعد طباعتها للزبون. في حال حدوث خطأ، يلزم إصدار **إشعار دائن رسمي (Credit Note / Return)** يحمل رقماً ضريبياً مستقلاً مرتبطاً برقم الفاتورة الأصلية.
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    يمنع تعديل أي صنف أو سعر أو حذف الفاتورة بعد طباعتها للزبون. في حال حدوث خطأ، يلزم إصدار إشعار دائن رسمي (Credit Note) يحمل رقماً ضريبياً مستقلاً مرتبطاً برقم الفاتورة الأصلية.
                   </p>
                 </div>
 
                 {/* Hijri Calendar Display */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-emerald-600" />
-                      <span className="font-bold text-slate-900 text-xs">عرض التاريخ الهجري بجانب الميلادي</span>
+                      <Calendar className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <label htmlFor="receipt-show-hijri" className="font-bold text-slate-900 text-xs cursor-pointer">
+                        عرض التاريخ الهجري بجانب الميلادي
+                      </label>
                     </div>
                     <input
+                      id="receipt-show-hijri"
                       type="checkbox"
                       checked={localSettings.showHijriDate}
                       onChange={(e) => setLocalSettings((p) => ({ ...p, showHijriDate: e.target.checked }))}
-                      className="accent-amber-500 rounded h-4 w-4"
+                      className="accent-emerald-600 rounded h-4 w-4"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     يعرض تقويم أم القرى الهجري على رأس الفاتورة الحرارية وفي واجهة النظام (مثال: {formatHijriDate(new Date(), 'ar')}).
                   </p>
                 </div>
 
                 {/* Thermal Paper Width Standard: 80mm vs 58mm */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Printer className="h-4 w-4 text-teal-600" />
+                      <Printer className="h-4 w-4 text-slate-700 shrink-0" />
                       <span className="font-bold text-slate-900 text-xs">مقاس بكرة الورق الحراري (Thermal Paper Roll)</span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded">
-                      {localSettings.paperWidth === '58mm' ? '58 مم (مدمج)' : '80 مم (قياسي)'}
+                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap">
+                      {localSettings.paperWidth === '58mm' ? '58 مم · مدمج' : '80 مم · قياسي'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '80mm' }))}
-                      className={`p-3 rounded-xl border text-right transition cursor-pointer flex flex-col gap-1 ${
+                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
                         localSettings.paperWidth !== '58mm'
-                          ? 'bg-teal-50 border-teal-500 text-teal-950 ring-1 ring-teal-400 font-bold'
+                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <div className="text-xs font-black">📄 80 مم (القياسي العريض)</div>
-                      <div className="text-[10px] text-slate-500 font-normal">
+                      <div className="text-xs font-bold flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 shrink-0" />
+                        <span>80 مم (القياسي العريض)</span>
+                      </div>
+                      <div className={`text-[11px] font-normal ${localSettings.paperWidth !== '58mm' ? 'text-slate-300' : 'text-slate-500'}`}>
                         المعيار المعتمد للمطاعم، الكافيهات، والهايبر ماركت (عرض 48 حرف).
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '58mm' }))}
-                      className={`p-3 rounded-xl border text-right transition cursor-pointer flex flex-col gap-1 ${
+                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
                         localSettings.paperWidth === '58mm'
-                          ? 'bg-teal-50 border-teal-500 text-teal-950 ring-1 ring-teal-400 font-bold'
+                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <div className="text-xs font-black">🧾 58 مم (المدمج الصغير)</div>
-                      <div className="text-[10px] text-slate-500 font-normal">
+                      <div className="text-xs font-bold flex items-center gap-1.5">
+                        <Receipt className="h-3.5 w-3.5 shrink-0" />
+                        <span>58 مم (المدمج الصغير)</span>
+                      </div>
+                      <div className={`text-[11px] font-normal ${localSettings.paperWidth === '58mm' ? 'text-slate-300' : 'text-slate-500'}`}>
                         للأكشاك، طابعات البلوتوث المحمولة، وماكينات فوري المدمجة (32 حرف).
                       </div>
                     </button>
@@ -695,22 +724,23 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 </div>
 
                 {/* Owner WhatsApp Notification for Shift Z-Reports */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">📲</span>
-                      <span className="font-bold text-slate-900 text-xs">رقم واتساب المالك لاستلام تقفيل الورديات (Z-Report)</span>
-                    </div>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <label htmlFor="owner-whatsapp-phone" className="font-bold text-slate-900 text-xs">
+                      رقم واتساب المالك لاستلام تقفيل الورديات (Z-Report)
+                    </label>
                   </div>
                   <input
+                    id="owner-whatsapp-phone"
                     type="tel"
                     dir="ltr"
                     value={localSettings.ownerWhatsappPhone || ''}
                     onChange={(e) => setLocalSettings((p) => ({ ...p, ownerWhatsappPhone: e.target.value }))}
                     placeholder="01012345678"
-                    className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono font-bold focus:outline-none focus:border-amber-400 text-left"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900 text-left"
                   />
-                  <p className="text-[10px] text-slate-600">
+                  <p className="text-[11px] text-slate-600">
                     يتم إرسال ملخص تقرير Z التلقائي (إجمالي المبيعات، عجز/زيادة الدرج، والمصروفات) فور إغلاق الوردية لهذا الرقم مباشرة بنقرة واحدة.
                   </p>
                 </div>
@@ -719,33 +749,42 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           </div>
 
           {/* Live Thermal Receipt Preview Column (5 cols) */}
-          <div className="md:col-span-5 bg-stone-100 p-4 rounded-2xl border border-stone-300 shadow-inner">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-300">
-              <span className="text-[11px] font-bold text-stone-700 flex items-center gap-1.5">
-                <Printer className="h-3.5 w-3.5 text-stone-900" />
-                <span>معاينة حية للإيصال ({localSettings.paperWidth === '58mm' ? '58 مم مدمج' : '80 مم عريض'})</span>
+          <div className="md:col-span-5 bg-slate-100 p-4 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-300 gap-2">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Printer className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>معاينة الإيصال ({localSettings.paperWidth === '58mm' ? '58 مم' : '80 مم'})</span>
               </span>
-              <span className="text-[9px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-800 font-mono">
-                {localSettings.paperWidth === '58mm' ? '58mm Roll' : '80mm Roll'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
+              <span className="text-[11px] text-slate-600 font-mono tabular-nums whitespace-nowrap">
+                {localSettings.paperWidth === '58mm' ? '58mm' : '80mm'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
               </span>
             </div>
 
             {/* Paper Simulation */}
-            <div className={`bg-white p-3.5 rounded-xl shadow-md border border-stone-200 text-stone-900 font-mono space-y-2 mx-auto transition-all ${
+            <div className={`bg-white p-3.5 rounded-lg shadow-sm border border-stone-200 text-stone-900 font-mono space-y-2 mx-auto transition-all ${
               localSettings.paperWidth === '58mm' ? 'max-w-[218px] text-[8.5px]' : 'w-full text-[10px]'
             }`}>
               {/* Logo in preview */}
-              {localSettings.showLogo && localSettings.logoUrl && (
+              {localSettings.showLogo && localSettings.logoUrl && !previewError && (
                 <div className="flex justify-center pb-1">
                   <img
                     src={localSettings.logoUrl}
                     alt="Store Logo"
+                    referrerPolicy="no-referrer"
+                    onError={() => setPreviewError(true)}
                     style={{
                       width: `${localSettings.logoWidth}px`,
                       filter: localSettings.monochromeFilter ? 'grayscale(100%) contrast(200%)' : 'none',
                     }}
                     className="max-h-20 object-contain mx-auto"
                   />
+                </div>
+              )}
+              {localSettings.showLogo && localSettings.logoUrl && previewError && (
+                <div className="flex justify-center pb-1">
+                  <div className="h-10 w-10 rounded border border-stone-300 bg-stone-50 flex items-center justify-center text-stone-500">
+                    <Building2 className="h-5 w-5" />
+                  </div>
                 </div>
               )}
 
@@ -824,7 +863,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors"
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
           >
             إلغاء
           </button>
@@ -832,10 +871,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-all active:scale-95 shadow-lg shadow-amber-500/20"
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0"
           >
-            {saveSuccess ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            <span>{saveSuccess ? 'تم حفظ واعتماد الإعدادات بنجاح ✓' : 'حفظ واعتماد إعدادات الفاتورة والضرائب'}</span>
+            {saveSuccess ? <Check className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0" />}
+            <span>{saveSuccess ? 'تم حفظ واعتماد الإعدادات بنجاح' : 'حفظ واعتماد إعدادات الفاتورة والضرائب'}</span>
           </button>
         </div>
       </div>

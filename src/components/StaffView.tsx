@@ -7,12 +7,9 @@ import {
   ShieldCheck,
   X,
   Banknote,
-  Award,
-  AlertTriangle,
   CheckCircle2,
   Printer,
   Wallet,
-  Calendar,
   FileSpreadsheet,
   Edit3,
   Upload,
@@ -67,6 +64,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [selectedPayslipEmp, setSelectedPayslipEmp] = useState<Employee | null>(null);
+  const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
 
   // ZKTeco / Hikvision Biometric Sync States
   const [biometricDeviceIp, setBiometricDeviceIp] = useState<string>('192.168.1.201');
@@ -239,8 +237,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
       shift,
       attendanceStatus: 'present',
       checkInTime: '08:00 ص',
-      photoUrl:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+      photoUrl: '',
       monthlyOrdersHandled: 0,
     };
     onAddEmployee(newEmp);
@@ -352,43 +349,42 @@ export const StaffView: React.FC<StaffViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base sm:text-lg font-black text-[#172026] flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#0F4C5C]" />
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <Users className="h-5 w-5 text-slate-700" />
             <span>إدارة الموظفين، البصمة، ومسير الرواتب والسلف</span>
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5 font-medium">
+          <p className="text-xs text-slate-500 mt-0.5 font-medium">
             متابعة حضور الورديات، السلف النقدية، الحوافز والخصومات، وإصدار مسير الرواتب الشهري
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Sub-tabs */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
+          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
             <button
               type="button"
               onClick={() => setActiveSubTab('attendance')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeSubTab === 'attendance'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Fingerprint className="h-3.5 w-3.5" />
-              <span>الحضور والورديات ({employees.length})</span>
+              <span className="tabular-nums">الحضور والورديات ({employees.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveSubTab('payroll')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeSubTab === 'payroll'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Wallet className="h-3.5 w-3.5" />
-              <span>مسير الرواتب والسلف ({adjustments.length})</span>
+              <span className="tabular-nums">مسير الرواتب والسلف ({adjustments.length})</span>
             </button>
             <button
               type="button"
@@ -399,10 +395,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 setParsedBioRecords(parseBiometricAttendanceData(sample, employees));
                 setActiveSubTab('biometric_device');
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeSubTab === 'biometric_device'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Wifi className="h-3.5 w-3.5" />
@@ -417,16 +413,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
               setAdjType('advance');
               setShowAdjustmentModal(true);
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-[#159A9C] hover:bg-[#118284] px-4 py-2.5 text-xs font-black text-white transition-all shadow-sm"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <Banknote className="h-4 w-4" />
-            <span>+ تسجيل سلفة / مكافأة / جزاء</span>
+            <Banknote className="h-4 w-4 text-slate-600" />
+            <span>تسجيل سلفة / مكافأة / جزاء</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] px-4 py-2.5 text-xs font-black text-white transition-all shadow-sm"
+            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>موظف جديد</span>
@@ -435,46 +431,54 @@ export const StaffView: React.FC<StaffViewProps> = ({
           <button
             type="button"
             onClick={handleExportPayrollCsv}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3.5 py-2.5 text-xs font-black text-slate-800 transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
             <span>تصدير Excel</span>
           </button>
         </div>
       </div>
 
       {activeSubTab === 'attendance' ? (
-        /* Staff Attendance Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {employees.map((emp) => {
             const isPresent = emp.attendanceStatus === 'present';
             const payroll = getEmployeePayroll(emp);
+            const showFallbackAvatar = !emp.photoUrl || imgErrorIds[emp.id];
+            const initials = emp.name
+              .split(' ')
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join('');
+
             return (
               <div
                 key={emp.id}
-                className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between"
+                className="rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300 transition-colors flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="relative">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    {showFallbackAvatar ? (
+                      <div className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center shrink-0">
+                        {initials || 'م'}
+                      </div>
+                    ) : (
                       <img
                         src={emp.photoUrl}
                         alt={emp.name}
-                        className="h-14 w-14 rounded-2xl object-cover border border-slate-200 bg-slate-100 shadow-sm"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setImgErrorIds((prev) => ({ ...prev, [emp.id]: true }))
+                        }
+                        className="h-12 w-12 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
                       />
-                      <span
-                        className={`absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full ring-2 ring-white ${
-                          isPresent ? 'bg-[#16A34A]' : 'bg-slate-400'
-                        }`}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                      </span>
-                    </div>
+                    )}
 
                     <span
-                      className={`text-[10px] font-black px-2.5 py-1 rounded-xl border ${
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap ${
                         isPresent
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}
                     >
@@ -486,61 +490,61 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-1">
-                    <h3 className="font-black text-[#172026] text-sm">{emp.name}</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-slate-900 text-sm truncate">{emp.name}</h3>
                     <span
-                      className="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[10px] font-black text-[#0F4C5C]"
+                      className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono tabular-nums text-[10px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
                       title="كود الموظف المسجل على جهاز البصمة ZKTeco"
                     >
-                      بصمة #{emp.biometricDeviceId || 101 + employees.indexOf(emp)}
+                      #{emp.biometricDeviceId || 101 + employees.indexOf(emp)}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#0F4C5C] font-bold mb-2.5">
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5 mb-3">
                     {roleTitles[emp.role] || emp.role}
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-slate-800 bg-slate-50 p-3 rounded-2xl border border-slate-200 mb-3">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-600">الوردية:</span>
-                      <span className="font-bold text-slate-900">{emp.shift}</span>
+                  <div className="divide-y divide-slate-100 border-t border-slate-100 text-xs text-slate-800 mb-3">
+                    <div className="flex items-center justify-between py-1.5 text-[11px]">
+                      <span className="text-slate-500">الوردية</span>
+                      <span className="font-semibold text-slate-900">{emp.shift}</span>
                     </div>
                     {emp.totalHoursThisMonth && (
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-600">ساعات عمل الورديات:</span>
-                        <span className="font-black text-[#0F4C5C] font-mono">
+                      <div className="flex items-center justify-between py-1.5 text-[11px]">
+                        <span className="text-slate-500">ساعات الورديات</span>
+                        <span className="font-semibold text-slate-900 font-mono tabular-nums">
                           {emp.totalHoursThisMonth} ساعة
                         </span>
                       </div>
                     )}
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-600">الطلبات المنفذة:</span>
-                      <span className="font-black text-emerald-700 font-mono">
+                    <div className="flex items-center justify-between py-1.5 text-[11px]">
+                      <span className="text-slate-500">الطلبات المنفذة</span>
+                      <span className="font-semibold text-emerald-700 font-mono tabular-nums">
                         {emp.monthlyOrdersHandled} طلب (+{payroll.ordersCommission} ج.م)
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-600">الراتب الأساسي:</span>
-                      <span className="font-black text-slate-900 font-mono">
+                    <div className="flex items-center justify-between py-1.5 text-[11px]">
+                      <span className="text-slate-500">الراتب الأساسي</span>
+                      <span className="font-semibold text-slate-900 font-mono tabular-nums">
                         {formatCurrency(emp.baseSalary, currency, dialect)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200">
-                      <span className="text-slate-700 font-bold">صافي المستحق:</span>
-                      <span className="font-black text-[#0F4C5C] font-mono">
+                    <div className="flex items-center justify-between py-2 text-[11px]">
+                      <span className="text-slate-700 font-semibold">صافي المستحق</span>
+                      <span className="font-bold text-slate-900 font-mono tabular-nums">
                         {formatCurrency(payroll.netPayable, currency, dialect)}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-200 space-y-1.5">
+                <div className="pt-2.5 border-t border-slate-100 space-y-2">
                   <button
                     type="button"
                     onClick={() => onToggleAttendance(emp.id)}
-                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-black transition-all ${
+                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       isPresent
                         ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200'
-                        : 'bg-[#16A34A] text-white hover:bg-[#15803D]'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
                     }`}
                   >
                     <Fingerprint className="h-4 w-4" />
@@ -555,28 +559,28 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         setAdjType('advance');
                         setShowAdjustmentModal(true);
                       }}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-black"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <Banknote className="h-3 w-3" />
+                      <Banknote className="h-3 w-3 text-slate-500" />
                       <span>سلفة/حافز</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setSelectedPayslipEmp(emp)}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-slate-100 hover:bg-[#0F4C5C] hover:text-white text-slate-800 text-[11px] font-black transition-all"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <FileText className="h-3 w-3" />
+                      <FileText className="h-3 w-3 text-slate-500" />
                       <span>المرتب</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setEditingEmployee({ ...emp })}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 text-[11px] font-black transition-all"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                       title="تعديل بيانات الموظف والراتب والوردية"
                     >
-                      <Edit3 className="h-3 w-3" />
+                      <Edit3 className="h-3 w-3 text-slate-500" />
                       <span>تعديل</span>
                     </button>
                   </div>
@@ -586,30 +590,27 @@ export const StaffView: React.FC<StaffViewProps> = ({
           })}
         </div>
       ) : activeSubTab === 'biometric_device' ? (
-        /* ZKTeco / Hikvision Biometric Attendance Device Sync & Parser */
         <div className="space-y-4">
-          {/* Device Connection & File Import Toolbar */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0">
-                  <Fingerprint className="h-6 w-6" />
+                <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <Fingerprint className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     منظومة الربط بأجهزة البصمة (ZKTeco / Hikvision Biometric Sync)
                   </h3>
-                  <p className="text-xs text-slate-600 font-bold">
+                  <p className="text-xs text-slate-500 font-medium">
                     استيراد ملف البصمة (attlog.dat / CSV) أو السحب الشبكي لحساب التأخيرات والأوفر تايم وترحيلها لمسير الرواتب تلقائياً
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* File Upload Input (.dat / .txt / .csv) */}
-                <label className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 text-xs font-black flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="h-4 w-4 text-[#0F4C5C]" />
-                  <span>رفع ملف فلاشة البصمة (.dat / .csv)</span>
+                <label className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
+                  <Upload className="h-4 w-4 text-slate-600" />
+                  <span>رفع ملف البصمة (.dat / .csv)</span>
                   <input
                     type="file"
                     accept=".dat,.txt,.csv"
@@ -625,7 +626,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         setParsedBioRecords(records);
                         setAppliedBioToday(false);
                         setBioSyncStatusMsg(
-                          `تم قراءة ملف جهاز البصمة (${file.name}) واستخراج (${records.length}) سجل حضور وانصراف بنجاح ✓`
+                          `تم قراءة ملف جهاز البصمة (${file.name}) واستخراج (${records.length}) سجل حضور وانصراف بنجاح`
                         );
                       };
                       reader.readAsText(file);
@@ -633,7 +634,6 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   />
                 </label>
 
-                {/* Live Network Pull Button */}
                 <button
                   type="button"
                   onClick={async () => {
@@ -649,19 +649,18 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       setParsedBioRecords(records);
                       setAppliedBioToday(false);
                       setBioSyncStatusMsg(
-                        `${conn.message} — تم سحب (${records.length}) سجل حضور وانصراف بنجاح ✓`
+                        `${conn.message} — تم سحب (${records.length}) سجل حضور وانصراف بنجاح`
                       );
                     } else {
                       setBioSyncStatusMsg(conn.message);
                     }
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  <span>فحص وسحب من جهاز البصمة (TCP {biometricDevicePort})</span>
+                  <span className="tabular-nums">فحص وسحب من جهاز البصمة (TCP {biometricDevicePort})</span>
                 </button>
 
-                {/* Demo Sample Attendance Generator (Explicitly labeled for presentation without hardware) */}
                 <button
                   type="button"
                   onClick={() => {
@@ -679,69 +678,66 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     const records = parseBiometricAttendanceData(updatedRaw, employees);
                     setParsedBioRecords(records);
                     setBioSyncStatusMsg(
-                      `📋 [بيانات تجريبية للعرض فقط — بدون جهاز بصمة] تمت إضافة سجل تجريبي للموظف (${emp?.name || 'موظف #101'}) الساعة ${hh}:${mm}:${ss}`
+                      `[بيانات تجريبية للعرض فقط — بدون جهاز بصمة] تمت إضافة سجل تجريبي للموظف (${emp?.name || 'موظف #101'}) الساعة ${hh}:${mm}:${ss}`
                     );
                   }}
-                  className="px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Fingerprint className="h-4 w-4" />
-                  <span>إضافة حركة تجريبية للعرض (بدون جهاز)</span>
+                  <Fingerprint className="h-4 w-4 text-slate-500" />
+                  <span>إضافة حركة تجريبية للعرض</span>
                 </button>
               </div>
             </div>
 
             {/* Network IP Config & Raw Log Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
-                <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+              <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-3.5 space-y-2.5">
+                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                   <Wifi className="h-4 w-4 text-emerald-600" />
                   <span>إعدادات اتصال جهاز البصمة على الشبكة</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      عنوان IP لجهاز البصمة:
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      عنوان IP لجهاز البصمة
                     </label>
                     <input
                       type="text"
                       dir="ltr"
                       value={biometricDeviceIp}
                       onChange={(e) => setBiometricDeviceIp(e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-semibold text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      المنفذ (Port):
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      المنفذ (Port)
                     </label>
                     <input
                       type="text"
                       dir="ltr"
                       value={biometricDevicePort}
                       onChange={(e) => setBiometricDevicePort(e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-2 py-2 text-center font-mono text-xs font-black"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-xs font-semibold text-slate-900"
                     />
                   </div>
                 </div>
 
-                <div className="text-[11px] font-bold text-slate-500">
-                  أكواد الموظفين المسجلة على الجهاز:{' '}
-                  {employees.map((e, i) => (
-                    <span
-                      key={e.id}
-                      className="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mx-0.5 font-mono text-[10px] text-slate-800"
-                    >
-                      #{e.biometricDeviceId || 101 + i}: {e.name.split(' ')[0]}
-                    </span>
-                  ))}
+                <div className="text-[11px] text-slate-500 leading-relaxed">
+                  أكواد الموظفين المسجلة:{' '}
+                  <span className="font-mono text-slate-700">
+                    {employees
+                      .map((e, i) => `#${e.biometricDeviceId || 101 + i} ${e.name.split(' ')[0]}`)
+                      .join(' · ')}
+                  </span>
                 </div>
               </div>
 
-              <div className="lg:col-span-2 rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-800">
-                    بيانات ملف البصمة الخام (ZKTeco attlog.dat أو CSV — يمكنك لصقها أو تعديلها مباشرة):
+              <div className="lg:col-span-2 rounded-xl bg-slate-50/70 border border-slate-200 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    بيانات ملف البصمة الخام (ZKTeco attlog.dat أو CSV)
                   </span>
                   <button
                     type="button"
@@ -752,9 +748,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       );
                       setParsedBioRecords(records);
                       setAppliedBioToday(false);
-                      setBioSyncStatusMsg('تم إعادة تحليل أوقات الحضور والانصراف ✓');
+                      setBioSyncStatusMsg('تم إعادة تحليل أوقات الحضور والانصراف');
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-[#0F4C5C] text-white text-[11px] font-black cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     تحليل السجل
                   </button>
@@ -769,18 +765,21 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       parseBiometricAttendanceData(e.target.value, employees)
                     );
                   }}
-                  className="w-full rounded-xl bg-slate-900 text-emerald-300 font-mono text-xs p-2.5 border border-slate-700 focus:outline-none"
+                  className="w-full rounded-lg bg-slate-900 text-emerald-300 font-mono text-xs p-2.5 border border-slate-700 focus:outline-none"
                 />
               </div>
             </div>
 
             {bioSyncStatusMsg && (
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-2.5 text-xs font-black text-emerald-950 flex items-center justify-between">
-                <span>{bioSyncStatusMsg}</span>
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>{bioSyncStatusMsg}</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setBioSyncStatusMsg('')}
-                  className="text-emerald-700 hover:text-emerald-950"
+                  className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -788,9 +787,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
             )}
 
             {/* Parsed Biometric Attendance Table */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-right text-xs">
-                <thead className="bg-slate-100 text-slate-700 font-black border-b border-slate-200">
+                <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="py-3 px-3">كود البصمة</th>
                     <th className="py-3 px-3">الموظف والوردية</th>
@@ -805,55 +804,55 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {parsedBioRecords.map((rec) => (
                     <tr key={`${rec.employeeId}_${rec.dateIso}`} className="hover:bg-slate-50">
-                      <td className="py-3 px-3 font-mono font-black text-[#0F4C5C]">
+                      <td className="py-3 px-3 font-mono tabular-nums font-bold text-slate-900">
                         #{rec.biometricDeviceId}
                       </td>
                       <td className="py-3 px-3">
-                        <div className="font-black text-slate-900">{rec.employeeName}</div>
-                        <div className="text-[11px] text-slate-500 font-bold">
+                        <div className="font-semibold text-slate-900">{rec.employeeName}</div>
+                        <div className="text-[11px] text-slate-500">
                           {rec.shiftName}
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
                           {rec.verifyMethod}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono font-black text-emerald-700">
+                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-emerald-700">
                         {rec.checkInFormatted}
                       </td>
-                      <td className="py-3 px-3 font-mono font-black text-slate-800">
+                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-800">
                         {rec.checkOutFormatted}
                       </td>
-                      <td className="py-3 px-3 font-mono font-black text-[#0F4C5C]">
+                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-900">
                         {rec.workedHours} ساعة
                       </td>
                       <td className="py-3 px-3">
                         {rec.lateMinutes >= 15 ? (
-                          <span className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-black text-[11px]">
-                            تأخير {rec.lateMinutes} دقيقة
+                          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-semibold font-mono tabular-nums text-[11px]">
+                            تأخير {rec.lateMinutes} د
                           </span>
                         ) : rec.overtimeHours >= 1 ? (
-                          <span className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-black text-[11px]">
-                            +{rec.overtimeHours} ساعة إضافي
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold font-mono tabular-nums text-[11px]">
+                            +{rec.overtimeHours} س إضافي
                           </span>
                         ) : (
-                          <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
-                            حضور منتظم ✓
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px]">
+                            حضور منتظم
                           </span>
                         )}
                       </td>
                       <td className="py-3 px-3">
                         {rec.suggestedFinancialType === 'penalty' ? (
-                          <span className="font-black text-rose-700">
+                          <span className="font-semibold text-rose-700 font-mono tabular-nums">
                             خصم {rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : rec.suggestedFinancialType === 'bonus' ? (
-                          <span className="font-black text-emerald-700">
+                          <span className="font-semibold text-emerald-700 font-mono tabular-nums">
                             حافز +{rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : (
-                          <span className="text-slate-500 font-bold">بدون خصم أو إضافي</span>
+                          <span className="text-slate-500">بدون تسوية</span>
                         )}
                       </td>
                     </tr>
@@ -864,8 +863,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Apply Biometric Data to Employees & Payroll Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-[#0F4C5C]" />
+              <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-slate-600 shrink-0" />
                 <span>
                   عند الاعتماد يتم تحديث أوقات الحضور والانصراف الفعلية وإدراج خصومات التأخير وحوافز الإضافي في مسير الرواتب مباشرة.
                 </span>
@@ -875,7 +874,6 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 type="button"
                 disabled={appliedBioToday || parsedBioRecords.length === 0}
                 onClick={() => {
-                  // 1. Update each employee's checkInTime, checkOutTime, attendanceStatus & hours
                   parsedBioRecords.forEach((rec) => {
                     const targetEmp = employees.find((e) => e.id === rec.employeeId);
                     if (targetEmp && onEditEmployee) {
@@ -893,7 +891,6 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     }
                   });
 
-                  // 2. Push automatic late penalties & overtime bonuses into Payroll Adjustments
                   const newBioAdjustments: StaffFinancialAdjustment[] = parsedBioRecords
                     .filter((r) => r.suggestedFinancialType !== 'none' && r.suggestedAmountEgp > 0)
                     .map((r) => ({
@@ -912,19 +909,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
                   setAppliedBioToday(true);
                   setBioSyncStatusMsg(
-                    `تم اعتماد حركات جهاز البصمة وتحديث حضور الموظفين وترحيل (${newBioAdjustments.length}) تسوية مالية (تأخير/أوفر تايم) إلى مسير الرواتب بنجاح ✓`
+                    `تم اعتماد حركات جهاز البصمة وتحديث حضور الموظفين وترحيل (${newBioAdjustments.length}) تسوية مالية إلى مسير الرواتب بنجاح`
                   );
                 }}
-                className={`px-5 py-3 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer transition-all ${
+                className={`px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   appliedBioToday
                     ? 'bg-emerald-600 text-white cursor-default'
-                    : 'bg-[#0F4C5C] hover:bg-[#092E38] text-white shadow-sm'
+                    : 'bg-slate-900 hover:bg-slate-800 text-white'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
                   {appliedBioToday
-                    ? 'تم اعتماد وترحيل حركات البصمة للرواتب ✓'
+                    ? 'تم اعتماد وترحيل حركات البصمة للرواتب'
                     : 'اعتماد حركات البصمة وترحيل التأخير/الإضافي للرواتب'}
                 </span>
               </button>
@@ -936,30 +933,30 @@ export const StaffView: React.FC<StaffViewProps> = ({
         <div className="space-y-4">
           {/* Summary Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <span className="text-xs font-bold text-slate-500 block">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <span className="text-xs font-medium text-slate-500 block">
                 إجمالي صافي مسير الرواتب المستحق
               </span>
-              <span className="text-xl font-black text-[#0F4C5C] font-mono mt-1 block">
+              <span className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1 block">
                 {formatCurrency(totalMonthlyPayroll, currency, dialect)}
               </span>
             </div>
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
-              <span className="text-xs font-bold text-amber-900 block">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <span className="text-xs font-medium text-slate-500 block">
                 إجمالي السلف النقدية المسحوبة هذا الشهر
               </span>
-              <span className="text-xl font-black text-amber-800 font-mono mt-1 block">
+              <span className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1 block">
                 {formatCurrency(totalAdvancesGiven, currency, dialect)}
               </span>
             </div>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-xs flex items-center justify-between">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-bold text-emerald-900 block">
+                <span className="text-xs font-medium text-slate-500 block">
                   حالة صرف الرواتب الشهرية
                 </span>
-                <span className="text-base font-black text-emerald-800 mt-1 block">
+                <span className="text-base font-bold text-emerald-700 font-mono tabular-nums mt-1 block">
                   تم صرف {paidEmployeeIds.length} من {employees.length} موظف
                 </span>
               </div>
@@ -984,7 +981,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   }
                   setPaidEmployeeIds(employees.map((e) => e.id));
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-black text-xs shadow-xs"
+                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 اعتماد وصرف الكل
               </button>
@@ -992,13 +989,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           {/* Payroll Table */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-black text-[#172026]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">
               كشف مسير الرواتب الشهري المجمع (Automated Payroll Sheet)
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-3">الموظف</th>
                     <th className="p-3">الراتب الأساسي</th>
@@ -1010,40 +1007,40 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     <th className="p-3">الحالة والإجراء</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-slate-100">
                   {employees.map((emp) => {
                     const p = getEmployeePayroll(emp);
                     const isPaid = paidEmployeeIds.includes(emp.id);
                     return (
                       <tr key={emp.id} className="hover:bg-slate-50/80">
                         <td className="p-3">
-                          <div className="font-black text-slate-900">{emp.name}</div>
-                          <div className="text-[10px] text-slate-500">
+                          <div className="font-semibold text-slate-900">{emp.name}</div>
+                          <div className="text-[11px] text-slate-500">
                             {roleTitles[emp.role] || emp.role}
                           </div>
                         </td>
-                        <td className="p-3 font-mono font-bold">
+                        <td className="p-3 font-mono tabular-nums font-medium text-slate-800">
                           {formatCurrency(emp.baseSalary, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono text-emerald-700 font-bold">
+                        <td className="p-3 font-mono tabular-nums text-emerald-700 font-semibold">
                           +{formatCurrency(p.ordersCommission, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono text-emerald-700 font-bold">
+                        <td className="p-3 font-mono tabular-nums text-emerald-700 font-semibold">
                           +{formatCurrency(p.totalBonuses, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono text-amber-700 font-bold">
+                        <td className="p-3 font-mono tabular-nums text-amber-700 font-semibold">
                           -{formatCurrency(p.totalAdvances, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono text-rose-700 font-bold">
+                        <td className="p-3 font-mono tabular-nums text-rose-700 font-semibold">
                           -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono font-black text-sm text-[#0F4C5C]">
+                        <td className="p-3 font-mono tabular-nums font-bold text-sm text-slate-900">
                           {formatCurrency(p.netPayable, currency, dialect)}
                         </td>
                         <td className="p-3">
                           <div className="flex items-center gap-1.5">
                             {isPaid ? (
-                              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-black text-[11px] flex items-center gap-1">
+                              <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 <span>تم الصرف</span>
                               </span>
@@ -1060,7 +1057,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                                   }
                                   setPaidEmployeeIds((prev) => [...prev, emp.id]);
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-black text-[11px]"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                               >
                                 صرف الراتب
                               </button>
@@ -1068,7 +1065,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedPayslipEmp(emp)}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                             >
                               مفردات
                             </button>
@@ -1083,25 +1080,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           {/* Recent Advances & Adjustments Log */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-black text-[#172026]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">
               سجل السلف والمكافآت والجزاءات المسجلة
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="divide-y divide-slate-100">
               {adjustments.map((adj) => (
                 <div
                   key={adj.id}
-                  className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-start justify-between gap-2"
+                  className="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
                 >
                   <div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                           adj.type === 'bonus'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : adj.type === 'advance'
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
                         }`}
                       >
                         {adj.type === 'advance'
@@ -1110,19 +1107,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
                           ? 'مكافأة وحافز'
                           : 'خصم / جزاء'}
                       </span>
-                      <span className="font-black text-slate-900 text-xs">
+                      <span className="font-semibold text-slate-900 text-xs">
                         {adj.employeeName}
                       </span>
+                      <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                        · {adj.date}
+                      </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 mt-1 font-medium">
+                    <p className="text-xs text-slate-600 mt-1">
                       {adj.reason}
                     </p>
-                    <span className="text-[10px] text-slate-400 font-mono mt-1 block">
-                      {adj.date}
-                    </span>
                   </div>
                   <div
-                    className={`font-mono font-black text-sm ${
+                    className={`font-mono tabular-nums font-bold text-sm shrink-0 ${
                       adj.type === 'bonus' ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
@@ -1138,17 +1135,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Record Advance / Bonus / Penalty */}
       {showAdjustmentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-[#0F4C5C]" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Banknote className="h-4 w-4 text-slate-700" />
                 <span>تسجيل سلفة أو مكافأة أو جزاء لموظف</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAdjustmentModal(false)}
-                className="text-slate-500 hover:text-slate-900"
+                className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1156,13 +1153,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             <form onSubmit={handleAddAdjustmentSubmit} className="space-y-3">
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  اختر الموظف:
+                <label className="block text-slate-700 font-semibold mb-1">
+                  اختر الموظف
                 </label>
                 <select
                   value={adjEmpId}
                   onChange={(e) => setAdjEmpId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
                 >
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -1173,8 +1170,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  نوع الحركة المالية:
+                <label className="block text-slate-700 font-semibold mb-1">
+                  نوع الحركة المالية
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -1186,10 +1183,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       key={t.id}
                       type="button"
                       onClick={() => setAdjType(t.id as any)}
-                      className={`py-2 rounded-xl font-black text-xs border transition-all ${
+                      className={`py-2 rounded-lg font-semibold text-xs border transition-colors cursor-pointer ${
                         adjType === t.id
-                          ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       {t.label}
@@ -1199,29 +1196,29 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  المبلغ (ج.م):
+                <label className="block text-slate-700 font-semibold mb-1">
+                  المبلغ (ج.م)
                 </label>
                 <input
                   type="number"
                   min="10"
                   value={adjAmount}
                   onChange={(e) => setAdjAmount(Number(e.target.value))}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  السبب / البيان:
+                <label className="block text-slate-700 font-semibold mb-1">
+                  السبب / البيان
                 </label>
                 <input
                   type="text"
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
                   placeholder="مثال: سلفة نقدية تُخصم من راتب الشهر..."
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
                 />
               </div>
 
@@ -1229,13 +1226,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAdjustmentModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#16A34A] text-white font-black hover:bg-[#15803D]"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer"
                 >
                   حفظ واعتماد في المسير
                 </button>
@@ -1247,75 +1244,75 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Detailed Payslip */}
       {selectedPayslipEmp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
           {(() => {
             const p = getEmployeePayroll(selectedPayslipEmp);
             return (
-              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-5 w-5 text-[#0F4C5C]" />
-                    <span className="text-sm font-black text-slate-900">
+                    <ShieldCheck className="h-5 w-5 text-slate-700" />
+                    <span className="text-sm font-bold text-slate-900">
                       قسيمة مفردات راتب الموظف المعتمدة
                     </span>
                   </div>
                   <button
                     onClick={() => setSelectedPayslipEmp(null)}
-                    className="text-slate-600 hover:text-slate-900"
+                    className="text-slate-500 hover:text-slate-900 cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg p-4 space-y-1">
+                  <div className="flex justify-between items-center pb-2.5">
                     <div>
-                      <div className="font-black text-slate-900 text-sm">
+                      <div className="font-bold text-slate-900 text-sm">
                         {selectedPayslipEmp.name}
                       </div>
-                      <div className="text-[10px] text-slate-600 font-bold">
+                      <div className="text-[11px] text-slate-500">
                         {roleTitles[selectedPayslipEmp.role]}
                       </div>
                     </div>
-                    <div className="text-left font-mono text-[10px] text-slate-700">
+                    <div className="text-left font-mono tabular-nums text-[11px] text-slate-600">
                       الرقم القومي: {selectedPayslipEmp.nationalId}
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 pt-1 text-slate-800">
+                  <div className="space-y-1.5 pt-2.5 text-slate-800">
                     <div className="flex justify-between">
-                      <span>الراتب الأساسي:</span>
-                      <span className="font-mono font-bold">
+                      <span className="text-slate-600">الراتب الأساسي</span>
+                      <span className="font-mono tabular-nums font-semibold">
                         {formatCurrency(selectedPayslipEmp.baseSalary, currency, dialect)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-emerald-700 font-bold">
-                      <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب):</span>
-                      <span className="font-mono">
+                    <div className="flex justify-between text-emerald-700 font-medium">
+                      <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب)</span>
+                      <span className="font-mono tabular-nums font-semibold">
                         +{formatCurrency(p.ordersCommission, currency, dialect)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-emerald-700 font-bold">
-                      <span>المكافآت والحوافز الإضافية:</span>
-                      <span className="font-mono">
+                    <div className="flex justify-between text-emerald-700 font-medium">
+                      <span>المكافآت والحوافز الإضافية</span>
+                      <span className="font-mono tabular-nums font-semibold">
                         +{formatCurrency(p.totalBonuses, currency, dialect)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-amber-800 font-bold">
-                      <span>خصم السلف النقدية المسحوبة:</span>
-                      <span className="font-mono">
+                    <div className="flex justify-between text-amber-800 font-medium">
+                      <span>خصم السلف النقدية المسحوبة</span>
+                      <span className="font-mono tabular-nums font-semibold">
                         -{formatCurrency(p.totalAdvances, currency, dialect)}
                       </span>
                     </div>
                     <div className="flex justify-between text-rose-700">
-                      <span>الجزاءات + التأمينات (5%):</span>
-                      <span className="font-mono">
+                      <span>الجزاءات + التأمينات (5%)</span>
+                      <span className="font-mono tabular-nums font-semibold">
                         -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                       </span>
                     </div>
-                    <div className="flex justify-between font-black text-slate-900 text-sm pt-2 border-t border-slate-200">
-                      <span>صافي المستحق للصرف:</span>
-                      <span className="font-mono text-[#0F4C5C] text-base">
+                    <div className="flex justify-between font-bold text-slate-900 text-sm pt-2 border-t border-slate-200">
+                      <span>صافي المستحق للصرف</span>
+                      <span className="font-mono tabular-nums text-slate-900 text-base">
                         {formatCurrency(p.netPayable, currency, dialect)}
                       </span>
                     </div>
@@ -1326,7 +1323,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedPayslipEmp(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                    className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
                   >
                     إغلاق
                   </button>
@@ -1336,7 +1333,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       window.print();
                       setSelectedPayslipEmp(null);
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Printer className="h-4 w-4" />
                     <span>طباعة بيان الراتب</span>
@@ -1350,16 +1347,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: New Staff */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#0F4C5C]" />
+                <Users className="h-4 w-4 text-slate-700" />
                 <span>إضافة موظف جديد</span>
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-600 hover:text-slate-900"
+                className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1367,8 +1364,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="space-y-3">
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  اسم الموظف:
+                <label className="block text-slate-700 font-semibold mb-1">
+                  اسم الموظف
                 </label>
                 <input
                   type="text"
@@ -1376,19 +1373,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="مثال: يوسف إبراهيم"
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الوظيفة:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الوظيفة
                   </label>
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
                   >
                     <option value="cashier">كاشير</option>
                     <option value="senior_barista">كاشير ومشرف صالة</option>
@@ -1398,13 +1395,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الوردية:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الوردية
                   </label>
                   <select
                     value={shift}
                     onChange={(e) => setShift(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
                   >
                     <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
                     <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
@@ -1415,26 +1412,26 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    رقم الهاتف:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    رقم الهاتف
                   </label>
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="010..."
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الراتب الشهري (ج.م):
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الراتب الشهري (ج.م)
                   </label>
                   <input
                     type="number"
                     value={salary}
                     onChange={(e) => setSalary(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums"
                     required
                   />
                 </div>
@@ -1444,13 +1441,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black hover:bg-[#0b3946]"
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
                 >
                   حفظ الموظف
                 </button>
@@ -1462,17 +1459,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Edit Existing Employee Details, Salary, Role, and Shift */}
       {editingEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Edit3 className="h-4 w-4 text-[#0F4C5C]" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Edit3 className="h-4 w-4 text-slate-700" />
                 <span>تعديل بيانات الموظف والراتب والوردية</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingEmployee(null)}
-                className="text-slate-600 hover:text-slate-900"
+                className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1490,8 +1487,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
               className="space-y-3"
             >
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
-                  اسم الموظف الثلاثي:
+                <label className="block text-slate-700 font-semibold mb-1">
+                  اسم الموظف الثلاثي
                 </label>
                 <input
                   type="text"
@@ -1500,14 +1497,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   onChange={(e) =>
                     setEditingEmployee({ ...editingEmployee, name: e.target.value })
                   }
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الوظيفة / المسمى:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الوظيفة / المسمى
                   </label>
                   <select
                     value={editingEmployee.role}
@@ -1517,7 +1514,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         role: e.target.value as Employee['role'],
                       })
                     }
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
                   >
                     <option value="cashier">كاشير الفرع</option>
                     <option value="senior_barista">كاشير ومشرف صالة</option>
@@ -1527,15 +1524,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الوردية المعتمدة:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الوردية المعتمدة
                   </label>
                   <select
                     value={editingEmployee.shift}
                     onChange={(e) =>
                       setEditingEmployee({ ...editingEmployee, shift: e.target.value })
                     }
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
                   >
                     <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
                     <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
@@ -1546,8 +1543,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    رقم الهاتف:
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    رقم الهاتف
                   </label>
                   <input
                     type="tel"
@@ -1555,12 +1552,12 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     onChange={(e) =>
                       setEditingEmployee({ ...editingEmployee, phone: e.target.value })
                     }
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono font-bold"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
-                    الراتب الأساسي الشهري (ج.م):
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    الراتب الأساسي الشهري (ج.م)
                   </label>
                   <input
                     type="number"
@@ -1573,7 +1570,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         baseSalary: Math.max(0, Number(e.target.value) || 0),
                       })
                     }
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold"
                   />
                 </div>
               </div>
@@ -1582,15 +1579,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingEmployee(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black hover:bg-[#0b3946]"
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
                 >
-                  حفظ التعديلات ✓
+                  حفظ التعديلات
                 </button>
               </div>
             </form>

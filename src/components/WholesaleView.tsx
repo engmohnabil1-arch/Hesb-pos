@@ -471,41 +471,41 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Sub-Tabs */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap pb-1">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full lg:w-fit">
           <button
             type="button"
             onClick={() => setActiveSubTab('accounts')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'accounts'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
-                : 'bg-slate-100 text-slate-700 hover:text-slate-950'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Building2 className="h-4 w-4" />
-            <span>{accountsTabTitle} ({customers.length})</span>
+            <span className="tabular-nums">{accountsTabTitle} ({customers.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab('quotations')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'quotations'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
-                : 'bg-slate-100 text-slate-700 hover:text-slate-950'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <FileText className="h-4 w-4" />
-            <span>عروض الأسعار والفواتير الضريبية B2B ({quotations.length})</span>
+            <span className="tabular-nums">عروض الأسعار والفواتير الضريبية B2B ({quotations.length})</span>
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right">
-            <span className="text-[10px] text-slate-600 block font-bold">
-              إجمالي المديونيات الآجلة:
+          <div className="text-right pl-2 border-l border-slate-200">
+            <span className="text-[11px] text-slate-500 block font-medium">
+              إجمالي المديونيات الآجلة
             </span>
-            <span className="text-sm sm:text-base font-black text-slate-900 font-mono">
+            <span className="text-sm sm:text-base font-bold text-slate-900 font-mono tabular-nums">
               {formatCurrency(totalWholesaleBalance, currency, dialect)}
             </span>
           </div>
@@ -513,16 +513,16 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <button
             type="button"
             onClick={() => setShowNewQuoteModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2.5 text-xs font-black text-white transition-all shadow-sm"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <FileText className="h-4 w-4" />
-            <span>+ إصدار عرض سعر رسمي</span>
+            <span>إصدار عرض سعر رسمي</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 transition-all shadow-md"
+            className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>إضافة عميل جملة / آجل</span>
@@ -541,62 +541,62 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             return (
               <div
                 key={cust.id}
-                className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between"
+                className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-300 transition-colors flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-start justify-between pb-3 border-b border-slate-200 mb-3">
+                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200 mb-3">
                     <div>
-                      <h3 className="font-black text-slate-900 text-sm sm:text-base line-clamp-1">
+                      <h3 className="font-bold text-slate-900 text-sm sm:text-base line-clamp-1">
                         {cust.businessName}
                       </h3>
-                      <div className="text-xs text-slate-600 font-semibold">
+                      <div className="text-xs text-slate-500 font-medium">
                         {cust.contactPerson}
                       </div>
                     </div>
 
-                    <span className="text-[11px] font-bold text-amber-700">
+                    <span className="text-[11px] font-semibold font-mono tabular-nums text-amber-700 shrink-0">
                       خصم {cust.discountRate}%
                     </span>
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-slate-800 bg-slate-50 p-3 rounded-2xl border border-slate-200 mb-3">
+                  <div className="space-y-1.5 text-xs text-slate-700 py-2.5 border-b border-slate-100 mb-3">
                     <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-slate-900" />
-                      <span dir="ltr" className="font-mono text-[11px]">
+                      <Phone className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <span dir="ltr" className="font-mono tabular-nums text-[11px]">
                         {cust.phone}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-slate-900" />
+                      <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                       <span className="text-[11px] truncate">{cust.address}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-600 text-[10px]">
-                      <Clock className="h-3 w-3 text-slate-600" />
-                      <span>آخر معاملة: {cust.lastOrderDate}</span>
+                    <div className="flex items-center gap-2 text-slate-500 text-[11px]">
+                      <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+                      <span className="font-mono tabular-nums">آخر معاملة: {cust.lastOrderDate}</span>
                     </div>
                   </div>
 
                   <div className="space-y-1.5 mb-3 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-800 font-bold">المديونية المستحقة عليه:</span>
+                      <span className="text-slate-700 font-semibold">المديونية المستحقة عليه</span>
                       <span
-                        className={`font-mono font-black text-sm ${
-                          cust.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-800'
+                        className={`font-mono tabular-nums font-bold text-sm ${
+                          cust.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
                         }`}
                       >
                         {formatCurrency(cust.balanceDue, currency, dialect)}
                       </span>
                     </div>
 
-                    <div className="flex justify-between text-slate-600 text-[11px]">
-                      <span>الحد الائتماني المسموح:</span>
-                      <span className="font-mono">
+                    <div className="flex justify-between text-slate-500 text-[11px]">
+                      <span>الحد الائتماني المسموح</span>
+                      <span className="font-mono tabular-nums">
                         {formatCurrency(cust.creditLimit, currency, dialect)}
                       </span>
                     </div>
 
                     {isNearLimit && (
-                      <div className="text-[10px] text-rose-700 font-bold bg-rose-50 p-1.5 rounded-xl border border-rose-200 text-center">
+                      <div className="text-[11px] text-rose-700 font-semibold bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 text-center">
                         تنبيه: العميل اقترب من الحد الائتماني الأقصى
                       </div>
                     )}
@@ -613,7 +613,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                       }
                       setSelectedCustomerForSale(cust);
                     }}
-                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black transition-all shadow-sm"
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Package className="h-3.5 w-3.5" />
                     <span>فاتورة آجل</span>
@@ -622,7 +622,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setStatementCustomer(cust)}
-                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-100 hover:bg-[#0F4C5C] hover:text-white text-slate-800 text-[11px] font-black transition-all border border-slate-200"
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition-colors border border-slate-200 cursor-pointer whitespace-nowrap"
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5" />
                     <span>كشف حساب</span>
@@ -634,9 +634,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                       setSelectedCustomerForPayment(cust);
                     }}
                     disabled={cust.balanceDue <= 0}
-                    className={`flex items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-black transition-all ${
+                    className={`flex items-center justify-center gap-1 py-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
                       cust.balanceDue > 0
-                        ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                         : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                     }`}
                   >
@@ -654,11 +654,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           TAB 2: B2B QUOTATIONS & TAX INVOICES
       ===================================================================== */}
       {activeSubTab === 'quotations' && (
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-amber-600" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileCheck2 className="h-4 w-4 text-slate-700" />
                 <span>سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -670,7 +670,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-black">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                   <th className="p-3.5">رقم العرض</th>
                   <th className="p-3.5">الشركة / العميل</th>
                   <th className="p-3.5">بيان الأصناف والكمية</th>
@@ -684,33 +684,33 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               <tbody className="divide-y divide-slate-200 text-slate-800">
                 {quotations.map((q) => (
                   <tr key={q.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-3.5 font-mono font-black text-slate-900">
+                    <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
                       {q.quoteNumber}
                     </td>
-                    <td className="p-3.5 font-bold text-slate-900">{q.customerName}</td>
+                    <td className="p-3.5 font-semibold text-slate-900">{q.customerName}</td>
                     <td className="p-3.5">
-                      <div className="font-bold text-slate-800">{q.itemsSummary}</div>
-                      <div className="text-[11px] text-slate-500 font-mono">
+                      <div className="font-semibold text-slate-800">{q.itemsSummary}</div>
+                      <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                         الكمية: {q.quantity} · سعر الوحدة: {q.unitPrice} ج.م
                       </div>
                     </td>
-                    <td className="p-3.5 font-mono text-[11px] text-slate-600">
+                    <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-600">
                       خصم {q.discountPercent}% · ضريبة {q.vatPercent}%
                     </td>
-                    <td className="p-3.5 font-mono font-black text-sm text-slate-950">
+                    <td className="p-3.5 font-mono tabular-nums font-bold text-sm text-slate-900">
                       {formatCurrency(q.netTotalWithVat, currency, dialect)}
                     </td>
-                    <td className="p-3.5 font-mono text-[11px] text-slate-600">
+                    <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-600">
                       {q.validUntil}
                     </td>
                     <td className="p-3.5">
                       {q.status === 'converted_to_invoice' ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-black">
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>تم التحويل لفاتورة</span>
                         </span>
                       ) : (
-                        <span className="text-amber-700 font-black">عرض سعر ساري</span>
+                        <span className="text-amber-700 font-semibold">عرض سعر ساري</span>
                       )}
                     </td>
                     <td className="p-3.5">
@@ -719,7 +719,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleConvertQuoteToInvoice(q)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px]"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <ArrowRightLeft className="h-3 w-3" />
                             <span>تحويل لفاتورة</span>
@@ -728,7 +728,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setPrintableQuote(q)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Printer className="h-3.5 w-3.5" />
                           <span>طباعة</span>
@@ -745,17 +745,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Create New Official Quotation */}
       {showNewQuoteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <FileText className="h-4 w-4 text-amber-600" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileText className="h-4 w-4 text-slate-700" />
                 <span>إصدار عرض سعر رسمي للشركات والعملاء (Quotation)</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowNewQuoteModal(false)}
-                className="text-slate-500 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -763,13 +763,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
             <form onSubmit={handleCreateQuotation} className="space-y-3">
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   اختر العميل / الشركة:
                 </label>
                 <select
                   value={quoteCustomerId}
                   onChange={(e) => setQuoteCustomerId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -780,7 +780,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   بيان الأصناف والمواصفات في عرض السعر:
                 </label>
                 <input
@@ -788,70 +788,70 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   required
                   value={quoteItemsSummary}
                   onChange={(e) => setQuoteItemsSummary(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">الكمية:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">الكمية:</label>
                   <input
                     type="number"
                     min="1"
                     value={quoteQty}
                     onChange={(e) => setQuoteQty(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">سعر الوحدة:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">سعر الوحدة:</label>
                   <input
                     type="number"
                     min="1"
                     value={quoteUnitPrice}
                     onChange={(e) => setQuoteUnitPrice(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">الخصم %:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">الخصم %:</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
                     value={quoteDiscountPct}
                     onChange={(e) => setQuoteDiscountPct(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">الضريبة %:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">الضريبة %:</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
                     value={quoteVatPct}
                     onChange={(e) => setQuoteVatPct(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   تاريخ انتهاء صلاحية العرض:
                 </label>
                 <input
                   type="date"
                   value={quoteValidUntil}
                   onChange={(e) => setQuoteValidUntil(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                 />
               </div>
 
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
-                <span className="font-bold text-slate-700">الصافي النهائي شامل الضريبة:</span>
-                <span className="font-mono font-black text-base text-slate-950">
+              <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">الصافي النهائي شامل الضريبة:</span>
+                <span className="font-mono tabular-nums font-bold text-base text-slate-900">
                   {formatCurrency(
                     quoteQty *
                       quoteUnitPrice *
@@ -863,17 +863,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </span>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowNewQuoteModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
                 >
                   حفظ ومعاينة عرض السعر
                 </button>
@@ -885,68 +885,68 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Printable Quotation / B2B Tax Invoice */}
       {printableQuote && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl text-xs space-y-4">
-            <div className="flex items-start justify-between border-b-2 border-slate-200 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
               <div>
-                <div className="text-xs font-black text-amber-700">
+                <div className="text-xs font-semibold text-slate-600">
                   حِسبة للإدارة والمبيعات المؤسسية (B2B ERP)
                 </div>
-                <h3 className="text-base font-black text-slate-950 mt-0.5">
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">
                   {printableQuote.status === 'converted_to_invoice'
                     ? 'فاتورة ضريبية مبسطة للشركات (Tax Invoice)'
                     : 'عرض سعر رسمي معتمد (Official Quotation)'}
                 </h3>
-                <div className="font-mono text-slate-600 mt-0.5">
+                <div className="font-mono tabular-nums text-slate-500 mt-0.5">
                   رقم المستند: {printableQuote.quoteNumber} · التاريخ: {printableQuote.createdAt}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setPrintableQuote(null)}
-                className="text-slate-500 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
+            <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 space-y-2">
               <div className="flex justify-between">
-                <span className="text-slate-600 font-bold">مقدم إلى السادة:</span>
-                <span className="font-black text-slate-900">{printableQuote.customerName}</span>
+                <span className="text-slate-600 font-semibold">مقدم إلى السادة:</span>
+                <span className="font-bold text-slate-900">{printableQuote.customerName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600 font-bold">صالح حتى تاريخ:</span>
-                <span className="font-mono font-bold text-slate-800">{printableQuote.validUntil}</span>
+                <span className="text-slate-600 font-semibold">صالح حتى تاريخ:</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-800">{printableQuote.validUntil}</span>
               </div>
               <div className="pt-2 border-t border-slate-200">
-                <span className="text-slate-600 font-bold block mb-1">بيان التوريد:</span>
-                <div className="font-bold text-slate-900">{printableQuote.itemsSummary}</div>
-                <div className="font-mono text-slate-600 mt-1">
+                <span className="text-slate-600 font-semibold block mb-1">بيان التوريد:</span>
+                <div className="font-semibold text-slate-900">{printableQuote.itemsSummary}</div>
+                <div className="font-mono tabular-nums text-slate-600 mt-1">
                   الكمية: {printableQuote.quantity} × {printableQuote.unitPrice} ج.م ={' '}
                   {formatCurrency(printableQuote.subtotal, currency, dialect)}
                 </div>
               </div>
-              <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-slate-700">
+              <div className="pt-2 border-t border-slate-200 flex justify-between font-semibold text-slate-700">
                 <span>الخصم التجاري ({printableQuote.discountPercent}%) + الضريبة ({printableQuote.vatPercent}%):</span>
-                <span className="font-mono font-black text-base text-slate-950">
+                <span className="font-mono tabular-nums font-bold text-base text-slate-900">
                   {formatCurrency(printableQuote.netTotalWithVat, currency, dialect)}
                 </span>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setPrintableQuote(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة المستند الرسمي</span>
@@ -958,16 +958,16 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: New Wholesale Customer */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-slate-900" />
+                <Building2 className="h-4 w-4 text-slate-700" />
                 <span>تسجيل عميل جملة أو حساب آجل جديد</span>
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-600 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -975,7 +975,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="space-y-3">
               <div>
-                <label className="block text-slate-800 mb-1 font-bold">
+                <label className="block text-slate-700 mb-1 font-semibold">
                   اسم العميل أو الكافيه:
                 </label>
                 <input
@@ -984,13 +984,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   placeholder="مثال: كافيه سبوت هليوبوليس"
                   value={bizName}
                   onChange={(e) => setBizName(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     اسم المسؤول:
                   </label>
                   <input
@@ -998,11 +998,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="أ/ أحمد النجار"
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     رقم الهاتف:
                   </label>
                   <input
@@ -1010,13 +1010,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="010..."
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-800 mb-1 font-bold">
+                <label className="block text-slate-700 mb-1 font-semibold">
                   العنوان:
                 </label>
                 <input
@@ -1024,46 +1024,46 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="القاهرة - المعادي"
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     الحد الائتماني الآجل (ج.م):
                   </label>
                   <input
                     type="number"
                     value={creditLimit}
                     onChange={(e) => setCreditLimit(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     نسبة الخصم %:
                   </label>
                   <input
                     type="number"
                     value={discountRate}
                     onChange={(e) => setDiscountRate(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black hover:bg-amber-400"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                 >
                   حفظ العميل
                 </button>
@@ -1075,16 +1075,16 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Record Wholesale Sale */}
       {selectedCustomerForSale && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Package className="h-4 w-4 text-slate-900" />
+                <Package className="h-4 w-4 text-slate-700" />
                 <span>إصدار فاتورة جملة لـ {selectedCustomerForSale.businessName}</span>
               </h3>
               <button
                 onClick={() => setSelectedCustomerForSale(null)}
-                className="text-slate-600 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1093,7 +1093,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             <form onSubmit={handleSaleSubmit} className="space-y-3">
               {products.length > 0 && (
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     اختر من أصناف المخزن (يُخصم من الرصيد تلقائياً):
                   </label>
                   <select
@@ -1109,7 +1109,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                         }
                       }
                     }}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                   >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1122,21 +1122,21 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               )}
 
               <div>
-                <label className="block text-slate-800 mb-1 font-bold">
+                <label className="block text-slate-700 mb-1 font-semibold">
                   بيان الصنف / التوريد بالفاتورة:
                 </label>
                 <input
                   type="text"
                   value={saleBeanName}
                   onChange={(e) => setSaleBeanName(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     الكمية / العدد:
                   </label>
                   <input
@@ -1144,38 +1144,38 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     min="1"
                     value={saleWeightKg}
                     onChange={(e) => setSaleWeightKg(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     سعر الوحدة (ج.م):
                   </label>
                   <input
                     type="number"
                     value={pricePerKg}
                     onChange={(e) => setPricePerKg(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                     required
                   />
                 </div>
               </div>
 
-              <div className="bg-slate-100 p-3.5 rounded-2xl border border-slate-200 space-y-1 text-xs">
+              <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-1 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>الإجمالي قبل الخصم:</span>
-                  <span className="font-mono">{saleWeightKg * pricePerKg} ج.م</span>
+                  <span className="font-mono tabular-nums">{saleWeightKg * pricePerKg} ج.م</span>
                 </div>
-                <div className="flex justify-between text-emerald-800 font-bold">
+                <div className="flex justify-between text-emerald-800 font-semibold">
                   <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     -{(saleWeightKg * pricePerKg * selectedCustomerForSale.discountRate) / 100} ج.م
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-900 font-black text-sm pt-1.5 border-t border-slate-200">
+                <div className="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-200">
                   <span>الصافي المضاف لحساب العميل:</span>
-                  <span className="font-mono text-slate-900">
+                  <span className="font-mono tabular-nums text-slate-900">
                     {(
                       saleWeightKg *
                       pricePerKg *
@@ -1186,17 +1186,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerForSale(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black hover:bg-amber-400"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
                 >
                   تأكيد الفاتورة
                 </button>
@@ -1208,31 +1208,31 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Collect Payment */}
       {selectedCustomerForPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-slate-900" />
+                <DollarSign className="h-4 w-4 text-slate-700" />
                 <span>تحصيل دفعة من {selectedCustomerForPayment.businessName}</span>
               </h3>
               <button
                 onClick={() => setSelectedCustomerForPayment(null)}
-                className="text-slate-600 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="bg-slate-100 p-3 rounded-2xl border border-slate-200">
-              <div className="text-slate-600">المديونية الحالية:</div>
-              <div className="text-base font-black text-slate-900 font-mono">
+            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div className="text-slate-600 font-medium">المديونية الحالية:</div>
+              <div className="text-base font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                 {formatCurrency(selectedCustomerForPayment.balanceDue, currency, dialect)}
               </div>
             </div>
 
             <form onSubmit={handlePaymentSubmit} className="space-y-3">
               <div>
-                <label className="block text-slate-800 mb-1 font-bold">
+                <label className="block text-slate-700 mb-1 font-semibold">
                   المبلغ المحصل الآن (ج.م):
                 </label>
                 <input
@@ -1241,20 +1241,20 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   max={selectedCustomerForPayment.balanceDue}
                   value={collectAmount}
                   onChange={(e) => setCollectAmount(Number(e.target.value))}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono text-sm font-black"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums text-sm font-bold focus:outline-none focus:border-slate-900"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     طريقة التحصيل:
                   </label>
                   <select
                     value={collectPaymentMethod}
                     onChange={(e) => setCollectPaymentMethod(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                   >
                     <option value="نقدي بالخزينة">نقدي بالخزينة</option>
                     <option value="تحويل إنستا باي (InstaPay)">إنستا باي (InstaPay)</option>
@@ -1264,41 +1264,41 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     المتبقي بعد الدفعة:
                   </label>
-                  <div className="w-full rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-emerald-900 font-mono font-black text-center">
+                  <div className="w-full rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900 font-mono tabular-nums font-bold text-center">
                     {Math.max(0, selectedCustomerForPayment.balanceDue - collectAmount).toFixed(2)} ج.م
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-800 mb-1 font-bold">
+                <label className="block text-slate-700 mb-1 font-semibold">
                   ملاحظات الإيصال (تظهر في سند القبض):
                 </label>
                 <input
                   type="text"
                   value={collectNotes}
                   onChange={(e) => setCollectNotes(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerForPayment(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black hover:bg-emerald-700 flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  <span>تأكيد التحصيل وإصدار إيصال 80mm</span>
+                  <span>تأكيد وإصدار إيصال 80mm</span>
                 </button>
               </div>
             </form>
@@ -1308,16 +1308,16 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Official 80mm Thermal Collection Voucher (سند قبض / إيصال تحصيل دفعة) */}
       {printableVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900">
                     سند قبض / إيصال تحصيل دفعة (80mm)
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     تم خصم الدفعة من مديونية العميل وتحديث كشف الحساب
                   </p>
                 </div>
@@ -1325,18 +1325,18 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPrintableVoucher(null)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* 80mm Thermal Receipt Preview Card */}
-            <div className="rounded-2xl border-2 border-dashed border-slate-800 bg-[#FFFDF9] p-4 font-sans text-slate-900 space-y-2.5 shadow-inner">
+            <div className="rounded-lg border-2 border-dashed border-slate-700 bg-[#FFFDF9] p-4 font-sans text-slate-900 space-y-2.5">
               <div className="text-center border-b border-dashed border-slate-400 pb-2.5">
-                <div className="text-sm font-black">{storeName}</div>
-                <div className="text-[10px] font-bold text-slate-500">{actTheme.titleAr}</div>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded border border-slate-900 text-[11px] font-black">
+                <div className="text-sm font-bold">{storeName}</div>
+                <div className="text-[11px] font-medium text-slate-500">{actTheme.titleAr}</div>
+                <span className="inline-block mt-1 px-2.5 py-0.5 rounded border border-slate-900 text-[11px] font-bold">
                   إيصال استلام نقدية / دفعة آجل
                 </span>
               </div>
@@ -1344,11 +1344,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
                   <span className="text-slate-500">رقم السند:</span>
-                  <strong className="font-mono">{printableVoucher.voucherNumber}</strong>
+                  <strong className="font-mono tabular-nums">{printableVoucher.voucherNumber}</strong>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">التاريخ والوقت:</span>
-                  <strong className="font-mono">
+                  <strong className="font-mono tabular-nums">
                     {printableVoucher.date} · {printableVoucher.time}
                   </strong>
                 </div>
@@ -1362,28 +1362,28 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-xl bg-slate-100 p-2.5 border border-slate-300 space-y-1.5">
+              <div className="rounded-lg bg-slate-100 p-2.5 border border-slate-300 space-y-1.5">
                 <div className="flex justify-between text-[11px]">
-                  <span className="font-bold text-slate-600">الرصيد السابق قبل الدفعة:</span>
-                  <span className="font-mono font-bold">
+                  <span className="font-semibold text-slate-600">الرصيد السابق قبل الدفعة:</span>
+                  <span className="font-mono tabular-nums font-semibold">
                     {formatCurrency(printableVoucher.previousBalance, currency, dialect)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs font-black text-emerald-800 pt-1 border-t border-slate-200">
+                <div className="flex justify-between text-xs font-bold text-emerald-800 pt-1 border-t border-slate-200">
                   <span>المبلغ المحصل الآن:</span>
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     {formatCurrency(printableVoucher.paidAmount, currency, dialect)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs font-black text-rose-700 pt-1 border-t border-slate-200">
+                <div className="flex justify-between text-xs font-bold text-rose-700 pt-1 border-t border-slate-200">
                   <span>الرصيد المتبقي بذمة العميل:</span>
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     {formatCurrency(printableVoucher.remainingBalance, currency, dialect)}
                   </span>
                 </div>
               </div>
 
-              <div className="text-[10px] text-slate-600 pt-1">
+              <div className="text-[11px] text-slate-600 pt-1">
                 <strong>البيان:</strong> {printableVoucher.notes}
               </div>
             </div>
@@ -1392,7 +1392,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               <button
                 type="button"
                 onClick={() => printThermalVoucher80mm(printableVoucher)}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black flex items-center justify-center gap-1.5 shadow-sm"
+                className="flex-1 py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة بون تحصيل 80mm</span>
@@ -1416,7 +1416,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   link.rel = 'noopener noreferrer';
                   link.click();
                 }}
-                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm"
+                className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>واتساب</span>
@@ -1428,53 +1428,53 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Wholesale Customer Statement of Account (كشف حساب عميل آجل تفصيلي) */}
       {statementCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
             <div className="flex items-start justify-between pb-3 border-b border-slate-200">
               <div>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 font-black text-[10px]">
-                  كشف حساب عميل آجل وشركات ({actTheme.shortTitleAr})
+                <span className="text-[11px] font-semibold text-slate-500">
+                  كشف حساب عميل آجل وشركات · {actTheme.shortTitleAr}
                 </span>
-                <h3 className="text-base font-black text-slate-900 mt-1">
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">
                   {statementCustomer.businessName}
                 </h3>
-                <div className="text-[11px] text-slate-500 font-bold">
-                  المسؤول: {statementCustomer.contactPerson} · هاتف: {statementCustomer.phone} · خصم التعاقد: {statementCustomer.discountRate}%
+                <div className="text-[11px] text-slate-500 font-medium">
+                  المسؤول: {statementCustomer.contactPerson} · هاتف: <span className="font-mono tabular-nums">{statementCustomer.phone}</span> · خصم التعاقد: <span className="font-mono tabular-nums">{statementCustomer.discountRate}%</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setStatementCustomer(null)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900"
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
               <div>
-                <span className="text-slate-500 font-bold block">الحد الائتماني المسموح:</span>
-                <span className="font-mono font-black text-sm text-slate-900">
+                <span className="text-slate-500 font-medium block">الحد الائتماني المسموح</span>
+                <span className="font-mono tabular-nums font-bold text-sm text-slate-900">
                   {formatCurrency(statementCustomer.creditLimit, currency, dialect)}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 font-bold block">آخر معاملة مسجلة:</span>
-                <span className="font-mono font-black text-sm text-slate-800">
+                <span className="text-slate-500 font-medium block">آخر معاملة مسجلة</span>
+                <span className="font-mono tabular-nums font-bold text-sm text-slate-800">
                   {statementCustomer.lastOrderDate}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 font-bold block">المديونية المستحقة عليه:</span>
-                <span className="font-mono font-black text-base text-rose-700">
+                <span className="text-slate-500 font-medium block">المديونية المستحقة عليه</span>
+                <span className="font-mono tabular-nums font-bold text-base text-rose-700">
                   {formatCurrency(statementCustomer.balanceDue, currency, dialect)}
                 </span>
               </div>
             </div>
 
-            <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-72 overflow-y-auto">
+            <div className="border border-slate-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-right text-xs">
-                <thead className="bg-slate-100 text-slate-700 font-black">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">التاريخ</th>
                     <th className="p-2.5">رقم المستند</th>
@@ -1489,15 +1489,15 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     .filter((e) => e.customerId === statementCustomer.id)
                     .map((entry) => (
                       <tr key={entry.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono text-slate-600">{entry.date}</td>
-                        <td className="p-2.5 font-mono font-bold text-slate-900">
+                        <td className="p-2.5 font-mono tabular-nums text-slate-600">{entry.date}</td>
+                        <td className="p-2.5 font-mono tabular-nums font-bold text-slate-900">
                           {entry.refNumber}
                         </td>
-                        <td className="p-2.5 font-bold text-slate-900">{entry.description}</td>
-                        <td className="p-2.5 font-mono font-bold text-rose-700">
+                        <td className="p-2.5 font-medium text-slate-900">{entry.description}</td>
+                        <td className="p-2.5 font-mono tabular-nums font-bold text-rose-700">
                           {entry.debit > 0 ? `+${entry.debit.toFixed(0)} ج.م` : '—'}
                         </td>
-                        <td className="p-2.5 font-mono font-bold text-emerald-700">
+                        <td className="p-2.5 font-mono tabular-nums font-bold text-emerald-700">
                           {entry.credit > 0 ? `-${entry.credit.toFixed(0)} ج.م` : '—'}
                         </td>
                         <td className="p-2.5 text-center">
@@ -1522,7 +1522,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                                   notes: entry.description,
                                 })
                               }
-                              className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[10px] font-black inline-flex items-center gap-1 transition-colors"
+                              className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                             >
                               <Printer className="h-3 w-3" />
                               <span>إيصال 80mm</span>
@@ -1536,7 +1536,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   {customerLedger.filter((e) => e.customerId === statementCustomer.id).length ===
                     0 && (
                     <tr>
-                      <td colSpan={6} className="p-4 text-center text-slate-500 font-bold">
+                      <td colSpan={6} className="p-4 text-center text-slate-500 font-medium">
                         لا توجد حركات مسجلة بعد — أي فاتورة آجل أو تحصيل نقدي يظهر هنا بالتفصيل
                       </td>
                     </tr>
@@ -1545,18 +1545,18 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </table>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setStatementCustomer(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة كشف الحساب</span>

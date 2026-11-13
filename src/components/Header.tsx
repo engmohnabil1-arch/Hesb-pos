@@ -24,15 +24,24 @@ import {
   Package,
   Wallet,
   Flame,
-  Calendar,
   Menu,
   X,
   Terminal,
-  User,
-  Crown,
+  UtensilsCrossed,
+  Coffee,
+  Cake,
+  Wheat,
+  ShoppingBag,
+  Shirt,
+  Dumbbell,
+  Zap,
+  BookOpen,
+  Sparkles,
+  Carrot,
+  Scissors,
 } from 'lucide-react';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
-import { t, normalizeLang } from '../utils/i18n';
+import { normalizeLang } from '../utils/i18n';
 import {
   Branch,
   Currency,
@@ -109,8 +118,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenShiftClosing,
   onTakeBreakLock,
   onLogout,
-  currency = 'EGP',
-  onChangeCurrency,
   dialect = 'egyptian',
   onChangeDialect,
   userRole,
@@ -166,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const isCashier = userRole === 'cashier';
 
-  // Build activity-tailored smart notifications
+  // Activity-tailored smart notifications
   const notifications: Array<{
     id: string;
     title: string;
@@ -193,7 +200,7 @@ export const Header: React.FC<HeaderProps> = ({
           : businessType === 'bookstore_stationary'
           ? `نواقص كتب وأدوات مكتبية (${lowStockCount} صنف)`
           : `تنبيه نواقص المخزون (${lowStockCount} صنف)`,
-      subtitle: 'وصلت للحد الأدنى للطلب وتحتاج توريداً سريعا',
+      subtitle: 'وصلت للحد الأدنى للطلب وتحتاج توريداً سريعاً',
       badge: `${lowStockCount}`,
       tone: 'rose',
       targetTab: 'inventory',
@@ -296,104 +303,107 @@ export const Header: React.FC<HeaderProps> = ({
   });
   const hijriStr = formatHijriDate(now, isEn ? 'en' : 'ar');
 
+  const roleLabel =
+    userRole === 'admin'
+      ? isEn
+        ? 'Owner'
+        : 'مالك المنشأة'
+      : userRole === 'manager'
+      ? isEn
+        ? 'Branch Manager'
+        : 'مدير الفرع'
+      : userRole === 'accountant'
+      ? isEn
+        ? 'Accountant'
+        : 'محاسب مالي'
+      : isEn
+      ? 'Cashier'
+      : 'الكاشير';
+
+  const licenseLabel = !isLicenseActivated
+    ? isEn
+      ? 'Trial'
+      : 'معاينة تجريبية'
+    : isLicenseLifetime || licenseTrialDaysLeft === null
+    ? isEn
+      ? 'Lifetime License'
+      : 'ترخيص دائم'
+    : licenseTrialDaysLeft === 1
+    ? 'متبقي يوم'
+    : `متبقي ${licenseTrialDaysLeft} يوم`;
+
+  const renderSectorIcon = () => {
+    switch (businessType) {
+      case 'restaurant_cafe':
+      case 'both':
+        return <UtensilsCrossed className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'cafe_only':
+        return <Coffee className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'patisserie_sweets':
+        return <Cake className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'coffee_mill_only':
+        return <Wheat className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'supermarket':
+        return <ShoppingBag className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'retail_fashion':
+        return <Shirt className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'gym_fitness':
+      case 'general_commercial':
+        return <Dumbbell className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'electrical_hardware':
+        return <Zap className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'bookstore_stationary':
+        return <BookOpen className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'perfumery':
+        return <Sparkles className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'produce_market':
+        return <Carrot className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      case 'beauty_salon':
+        return <Scissors className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+      default:
+        return <Store className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+    }
+  };
+
   return (
-    <header className="relative z-20 border-t-4 border-[#0F4C5C] border-b border-slate-200 bg-white transition-colors">
-      <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2 sm:py-3">
-        {/* RIGHT: Brand Logo Lockup + Store Name + Branch & Activity Context */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <header className="relative z-20 border-b border-slate-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-5">
+        {/* RIGHT: Clean Institutional Brand + Store Context (Zero Pill Clutter) */}
+        <div className="flex items-center gap-3 min-w-0">
           <AppLogo size="sm" theme="crimson" />
 
-          <div className="h-7 w-px bg-slate-200 hidden sm:block shrink-0" />
+          <div className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className="text-xs sm:text-base font-black tracking-tight text-slate-900 truncate max-w-[130px] xs:max-w-[180px] sm:max-w-none">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 truncate max-w-[140px] sm:max-w-[260px] lg:max-w-none">
                 {cafeName || currentBrand.nameAr}
               </h1>
 
-              {/* Clean Sector Label (No technical codes, color notes, or dark badges) */}
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 shrink-0">
-                <span>{luxurySector.icon}</span>
-                <span>{luxurySector.shortAr}</span>
-              </span>
-
-              <span
-                className={`hidden md:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black shrink-0 border ${
-                  userRole === 'admin'
-                    ? 'bg-amber-50/80 border-amber-300/80 text-amber-950'
-                    : userRole === 'manager'
-                    ? 'bg-teal-50/80 border-teal-300/80 text-[#0F4C5C]'
-                    : 'bg-emerald-50/80 border-emerald-300/80 text-emerald-950'
-                }`}
-              >
-                {userRole === 'admin' ? (
-                  <>
-                    <Crown className="h-3 w-3 text-amber-600 shrink-0" />
-                    <span>مالك المنشأة</span>
-                  </>
-                ) : userRole === 'manager' ? (
-                  <>
-                    <ShieldCheck className="h-3 w-3 text-teal-600 shrink-0" />
-                    <span>مدير الفرع</span>
-                  </>
-                ) : (
-                  <>
-                    <User className="h-3 w-3 text-emerald-600 shrink-0" />
-                    <span>الكاشير</span>
-                  </>
-                )}
-              </span>
-
-              {/* Visible License Duration Badge for Owner/Admin Only */}
-              {userRole === 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => onOpenLicenseModal && onOpenLicenseModal()}
-                  className={`hidden lg:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black shrink-0 border transition cursor-pointer ${
-                    isLicenseActivated
-                      ? 'bg-emerald-50/80 hover:bg-emerald-100 border-emerald-300 text-emerald-950'
-                      : 'bg-amber-50/80 hover:bg-amber-100 border-amber-300 text-amber-950'
-                  }`}
-                  title={
-                    isLicenseActivated
-                      ? isLicenseLifetime
-                        ? 'الترخيص مفعل مدى الحياة'
-                        : `الترخيص مفعل حتى ${licenseExpiresAt || ''}`
-                      : 'اضغط لإدخال كود التفعيل'
-                  }
-                >
-                  <Key className="h-3 w-3 text-emerald-700 shrink-0" />
-                  <span className="font-mono tabular-nums">
-                    {!isLicenseActivated
-                      ? 'معاينة تجريبية'
-                      : isLicenseLifetime || licenseTrialDaysLeft === null
-                      ? 'ترخيص دائم مدى الحياة'
-                      : licenseTrialDaysLeft === 1
-                      ? 'متبقي: يوم واحد'
-                      : licenseTrialDaysLeft === 2
-                      ? 'متبقي: يومان'
-                      : licenseTrialDaysLeft >= 3 && licenseTrialDaysLeft <= 10
-                      ? `متبقي: ${licenseTrialDaysLeft} أيام`
-                      : licenseTrialDaysLeft >= 360 && licenseTrialDaysLeft <= 366
-                      ? `متبقي: سنة كاملة (${licenseTrialDaysLeft} يوم)`
-                      : `متبقي: ${licenseTrialDaysLeft} يوم`}
-                  </span>
-                </button>
-              )}
+              {/* Quiet Inline Typographic Metadata */}
+              <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-500 font-medium shrink-0">
+                <span className="text-slate-300">·</span>
+                <span className="inline-flex items-center gap-1 text-slate-600">
+                  {renderSectorIcon()}
+                  <span>{luxurySector.shortAr}</span>
+                </span>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-700 font-semibold">{roleLabel}</span>
+              </div>
             </div>
 
-            {/* Branch Info & Active User (Only shows branch dropdown if owner configured > 1 branch) */}
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 leading-tight">
               {!isCashier && branches.length > 1 ? (
                 <div className="flex items-center gap-1">
-                  <MapPin className="h-3 w-3 text-[#0F4C5C] shrink-0" />
+                  <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
                   <select
+                    aria-label={isEn ? 'Select branch' : 'اختيار الفرع'}
                     value={activeBranch.id}
                     onChange={(e) => {
                       const found = branches.find((b) => b.id === e.target.value);
                       if (found) onSelectBranch(found);
                     }}
-                    className="bg-transparent border-none text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer p-0"
+                    className="bg-transparent border-none text-[11px] font-semibold text-slate-600 focus:outline-none cursor-pointer p-0"
                   >
                     {branches.map((b) => (
                       <option key={b.id} value={b.id} className="text-slate-900">
@@ -403,50 +413,56 @@ export const Header: React.FC<HeaderProps> = ({
                   </select>
                 </div>
               ) : (
-                <span className="flex items-center gap-1 font-medium text-slate-600 truncate">
-                  <MapPin className="h-3 w-3 text-[#0F4C5C] shrink-0" />
+                <span className="flex items-center gap-1 font-medium text-slate-500 truncate">
+                  <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
                   <span>{activeBranch.name}</span>
                   {isCashier && (
                     <>
-                      <span>·</span>
-                      <strong className="text-slate-800">{cashierName}</strong>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-700 font-semibold">{cashierName}</span>
                     </>
                   )}
                 </span>
+              )}
+
+              {userRole === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => onOpenLicenseModal && onOpenLicenseModal()}
+                  className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-emerald-700 transition cursor-pointer whitespace-nowrap shrink-0"
+                  title={
+                    isLicenseActivated
+                      ? isLicenseLifetime
+                        ? 'الترخيص مفعل مدى الحياة'
+                        : `الترخيص مفعل حتى ${licenseExpiresAt || ''}`
+                      : 'اضغط لإدخال كود التفعيل'
+                  }
+                >
+                  <span className="text-slate-300" aria-hidden="true">·</span>
+                  <Key
+                    className={`h-3 w-3 shrink-0 ${
+                      isLicenseActivated ? 'text-emerald-600' : 'text-amber-600'
+                    }`}
+                  />
+                  <span className="font-mono tabular-nums">{licenseLabel}</span>
+                </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* LEFT: Streamlined Operational Controls (Spacious & Uncluttered Executive Layout) */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {/* Live Gregorian & Hijri Date Badge */}
-          <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">
-            <Calendar className="h-3.5 w-3.5 text-[#0F4C5C] shrink-0" />
+        {/* LEFT: Streamlined Institutional Operational Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Quiet Gregorian & Hijri Date */}
+          <div className="hidden 2xl:flex items-center gap-1.5 px-2 text-[11px] font-medium text-slate-500">
             <span>{gregorianStr}</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-emerald-800 font-black">{hijriStr}</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-700 font-semibold">{hijriStr}</span>
           </div>
 
-          {/* Language Switcher (عربي / English فقط) */}
-          {onChangeDialect && (
-            <div className="flex items-center rounded-xl bg-slate-100 border border-slate-200 px-2 py-1 text-xs">
-              <Globe className="h-3.5 w-3.5 text-slate-500 ml-1 shrink-0" />
-              <select
-                value={isEn ? 'en' : 'ar'}
-                onChange={(e) => onChangeDialect(e.target.value as Dialect)}
-                className="bg-transparent border-none text-[11px] font-black text-slate-800 focus:outline-none cursor-pointer py-0.5 px-0.5"
-                title="Language / لغة النظام"
-              >
-                <option value="ar">العربية (AR)</option>
-                <option value="en">English (EN)</option>
-              </select>
-            </div>
-          )}
-
-          {/* 1. Role Switcher */}
+          {/* Segmented POS / Management Switcher */}
           {userRole === 'admin' && dedicatedMode !== 'pos' && (
-            <div className="flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5">
+            <div className="flex items-center rounded-lg bg-slate-100 border border-slate-200/80 p-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -456,18 +472,14 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('cashier');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'pos'
-                    ? 'font-black bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'font-bold text-slate-600 hover:text-slate-900 hover:bg-white'
+                    ? 'font-bold bg-white text-slate-900 shadow-xs border border-slate-200/70'
+                    : 'font-medium text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <ShoppingCart
-                  className={`h-3.5 w-3.5 ${
-                    activeTab === 'pos' ? 'text-white' : 'text-[#0F4C5C]'
-                  }`}
-                />
-                <span className="hidden md:inline">{isEn ? 'Point of Sale' : 'نقطة البيع'}</span>
+                <ShoppingCart className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span className="hidden md:inline">{isEn ? 'POS' : 'نقطة البيع'}</span>
               </button>
 
               <button
@@ -479,45 +491,55 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('admin');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab !== 'pos'
-                    ? 'font-black bg-[#0F4C5C] text-white shadow-2xs'
-                    : 'font-bold text-slate-600 hover:text-slate-900 hover:bg-white'
+                    ? 'font-bold bg-white text-slate-900 shadow-xs border border-slate-200/70'
+                    : 'font-medium text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <ShieldCheck
-                  className={`h-3.5 w-3.5 ${
-                    activeTab !== 'pos' ? 'text-white' : 'text-[#0F4C5C]'
-                  }`}
-                />
-                <span className="hidden sm:inline">{isEn ? 'Owner Dashboard' : 'لوحة المالك'}</span>
+                <ShieldCheck className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                <span className="hidden sm:inline">{isEn ? 'Console' : 'الإدارة'}</span>
               </button>
             </div>
           )}
 
-          {/* Cashier Header has NO Manager/Owner login button — Manager PIN (2222) is requested only on cancel/edit/refund/discount, and Owner has his dedicated Management screen from Login */}
+          {/* Language Quick Toggle */}
+          {onChangeDialect && (
+            <button
+              type="button"
+              onClick={() => onChangeDialect(isEn ? 'egyptian' : 'en')}
+              aria-label={isEn ? 'Switch interface language' : 'تبديل لغة الواجهة'}
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-mono font-bold text-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+              title="تبديل لغة الواجهة (AR / EN)"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>{isEn ? 'EN' : 'AR'}</span>
+            </button>
+          )}
 
-          {/* 2. Cashier Sync Status */}
+          {/* Cashier Sync Status */}
           {isCashier && (
             <button
               type="button"
               onClick={onSyncNow}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 !isOnline
-                  ? 'bg-amber-50 border-amber-300 text-amber-900'
-                  : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-900'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
-              title={isEn ? "Sync data with management" : "مزامنة البيانات مع الإدارة"}
+              title={isEn ? 'Sync data with management' : 'مزامنة البيانات مع الإدارة'}
             >
               {!isOnline ? (
                 <>
-                  <WifiOff className="h-3.5 w-3.5 text-amber-600" />
-                  <span>{isEn ? `Offline (${offlineQueueCount})` : `أوفلاين (${offlineQueueCount})`}</span>
+                  <WifiOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                  <span className="font-mono tabular-nums">
+                    {isEn ? `Offline (${offlineQueueCount})` : `أوفلاين (${offlineQueueCount})`}
+                  </span>
                 </>
               ) : (
                 <>
                   <RefreshCw
-                    className={`h-3.5 w-3.5 text-emerald-600 ${
+                    className={`h-3.5 w-3.5 text-emerald-600 shrink-0 ${
                       isSyncingCloud ? 'animate-spin' : ''
                     }`}
                   />
@@ -527,35 +549,25 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          <div className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
-
-          {/* 2.5 Smart Notification Center (Spacious Pill + Full-Visibility Responsive Popover) */}
+          {/* Notifications Center Trigger */}
           <div className="relative" ref={notifMenuRef}>
             <button
               type="button"
+              aria-label={isEn ? 'Notification Center' : 'مركز التنبيهات والإشعارات'}
               onClick={() => {
                 setIsNotifOpen((prev) => !prev);
                 setIsToolsMenuOpen(false);
               }}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-black transition-all cursor-pointer ${
+              className={`relative flex items-center justify-center h-8 w-8 rounded-lg border transition-all cursor-pointer ${
                 isNotifOpen
-                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-sm'
-                  : totalNotifCount > 0
-                  ? 'bg-amber-50/90 hover:bg-amber-100 border-amber-200 text-amber-950'
-                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
               }`}
-              title={isEn ? "Smart Notification Center" : "مركز التنبيهات والإشعارات الذكي"}
+              title={isEn ? 'Notification Center' : 'مركز التنبيهات والإشعارات'}
             >
-              <Bell className="h-4 w-4 shrink-0" />
-              <span className="hidden lg:inline">{isEn ? 'Notifications' : 'الإشعارات'}</span>
+              <Bell className="h-4 w-4" />
               {totalNotifCount > 0 && (
-                <span
-                  className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-mono font-black shadow-2xs ${
-                    isNotifOpen
-                      ? 'bg-white text-[#0F4C5C]'
-                      : 'bg-rose-600 text-white'
-                  }`}
-                >
+                <span className="absolute -top-1 -left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-mono font-bold text-white tabular-nums">
                   {totalNotifCount}
                 </span>
               )}
@@ -563,39 +575,40 @@ export const Header: React.FC<HeaderProps> = ({
 
             {isNotifOpen && (
               <div
-                className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+                className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
                 onClick={() => setIsNotifOpen(false)}
                 dir="rtl"
               >
                 <div
-                  className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3.5 text-right"
+                  className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3.5 text-right"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2.5 text-sm font-black text-slate-900">
-                      <div className="h-9 w-9 rounded-xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <div className="flex items-center gap-2.5 text-sm font-bold text-slate-900">
+                      <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
                         <Bell className="h-4 w-4" />
                       </div>
                       <div>
-                        <div>مركز التنبيهات الذكي</div>
-                        <div className="text-[11px] font-bold text-slate-500">
+                        <div>مركز التنبيهات التشغيلية</div>
+                        <div className="text-[11px] font-medium text-slate-500">
                           {currentActivity.shortTitleAr}
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
+                      aria-label={isEn ? 'Close notifications' : 'إغلاق مركز التنبيهات'}
                       onClick={() => setIsNotifOpen(false)}
-                      className="rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 px-3 py-1.5 text-xs font-black text-slate-700 transition cursor-pointer"
+                      className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition cursor-pointer shrink-0"
                     >
-                      إغلاق ✕
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
 
                   {notifications.length === 0 ? (
                     <div className="py-8 text-center space-y-1.5">
-                      <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
-                      <div className="text-sm font-black text-slate-800">
+                      <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
+                      <div className="text-sm font-bold text-slate-800">
                         جميع مؤشرات التشغيل ممتازة
                       </div>
                       <div className="text-xs text-slate-500">
@@ -612,18 +625,18 @@ export const Header: React.FC<HeaderProps> = ({
                             setIsNotifOpen(false);
                             if (onNavigateTab) onNavigateTab(item.targetTab);
                           }}
-                          className="w-full flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 hover:border-[#0F4C5C]/40 bg-slate-50/80 hover:bg-teal-50/40 p-3.5 text-right transition cursor-pointer"
+                          className="w-full flex items-start justify-between gap-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-white p-3 text-right transition cursor-pointer"
                         >
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <span
-                              className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center shrink-0 ${
+                              className={`mt-0.5 h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
                                 item.tone === 'rose'
-                                  ? 'bg-rose-100 text-rose-700'
+                                  ? 'bg-rose-50 text-rose-600 border border-rose-200'
                                   : item.tone === 'amber'
-                                  ? 'bg-amber-100 text-amber-700'
+                                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
                                   : item.tone === 'purple'
-                                  ? 'bg-purple-100 text-purple-700'
-                                  : 'bg-teal-100 text-[#0F4C5C]'
+                                  ? 'bg-slate-100 text-slate-700 border border-slate-200'
+                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               }`}
                             >
                               {item.tone === 'rose' ? (
@@ -637,15 +650,15 @@ export const Header: React.FC<HeaderProps> = ({
                               )}
                             </span>
                             <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-xs font-black text-slate-900 leading-snug break-words">
+                              <div className="text-xs font-bold text-slate-900 leading-snug break-words">
                                 {item.title}
                               </div>
-                              <div className="text-[11px] font-bold text-slate-600 leading-relaxed break-words">
+                              <div className="text-[11px] font-medium text-slate-500 leading-relaxed break-words">
                                 {item.subtitle}
                               </div>
                             </div>
                           </div>
-                          <span className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 font-mono text-[10px] font-black text-slate-800 shrink-0 shadow-2xs">
+                          <span className="font-mono text-[11px] font-bold text-slate-700 shrink-0 tabular-nums">
                             {item.badge}
                           </span>
                         </button>
@@ -657,299 +670,285 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* 3. For Cashier: Direct Break Lock Button ONLY (Zero Admin System Tools Clutter). For Admin: Full System Tools Menu */}
+          {/* Break Lock (Cashier) OR System Tools (Admin/Manager) */}
           {isCashier ? (
             onTakeBreakLock && (
               <button
                 type="button"
                 onClick={onTakeBreakLock}
-                className="hidden sm:flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-black text-amber-900 transition-all cursor-pointer"
-                title={isEn ? "Temporary break screen lock" : "قفل الشاشة مؤقتاً للاستراحة"}
+                className="hidden sm:flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                title={isEn ? 'Temporary break screen lock' : 'قفل الشاشة مؤقتاً للاستراحة'}
               >
-                <PauseCircle className="h-3.5 w-3.5 text-amber-700" />
-                <span className="hidden sm:inline">{isEn ? 'Break Lock' : 'استراحة'}</span>
+                <PauseCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <span>{isEn ? 'Break' : 'استراحة'}</span>
               </button>
             )
           ) : (
-          <div className="relative hidden sm:block" ref={toolsMenuRef}>
-            <button
-              type="button"
-              onClick={() => {
-                setIsToolsMenuOpen((prev) => !prev);
-                setIsNotifOpen(false);
-              }}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition-all cursor-pointer ${
-                isToolsMenuOpen
-                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
-                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
-              }`}
-            >
-              <SlidersHorizontal
-                className={`h-3.5 w-3.5 ${
-                  isToolsMenuOpen ? 'text-white' : 'text-[#0F4C5C]'
+            <div className="relative hidden sm:block" ref={toolsMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsToolsMenuOpen((prev) => !prev);
+                  setIsNotifOpen(false);
+                }}
+                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  isToolsMenuOpen
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
                 }`}
-              />
-              <span className="hidden sm:inline">{isEn ? 'System Tools' : 'أدوات النظام'}</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-            </button>
-
-            {isToolsMenuOpen && (
-              <div
-                className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-                onClick={() => setIsToolsMenuOpen(false)}
-                dir="rtl"
               >
+                <SlidersHorizontal className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                <span>{isEn ? 'Tools' : 'أدوات النظام'}</span>
+                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+              </button>
+
+              {isToolsMenuOpen && (
                 <div
-                  className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl space-y-1.5 text-right"
-                  onClick={(e) => e.stopPropagation()}
+                  className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+                  onClick={() => setIsToolsMenuOpen(false)}
+                  dir="rtl"
                 >
-                  <div className="flex items-center justify-between px-3 py-2 text-xs font-black text-slate-900 border-b border-slate-100 mb-1">
-                    <span>أدوات وخدمات النظام السريعة</span>
-                    <button
-                      type="button"
-                      onClick={() => setIsToolsMenuOpen(false)}
-                      className="rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 px-2.5 py-1 text-[11px] font-black text-slate-600 transition cursor-pointer"
-                    >
-                      إغلاق ✕
-                    </button>
+                  <div
+                    className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-1.5 text-right"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between px-2 pb-2.5 text-xs font-bold text-slate-900 border-b border-slate-200 mb-1">
+                      <span>أدوات وخدمات النظام السريعة</span>
+                      <button
+                        type="button"
+                        aria-label={isEn ? 'Close tools menu' : 'إغلاق قائمة الأدوات'}
+                        onClick={() => setIsToolsMenuOpen(false)}
+                        className="h-7 w-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition cursor-pointer shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {onTakeBreakLock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onTakeBreakLock();
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50/70 hover:bg-amber-100/80 transition cursor-pointer"
+                      >
+                        <PauseCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                        <span>قفل الشاشة مؤقتاً (استراحة)</span>
+                      </button>
+                    )}
+
+                    {onOpenQrMenuModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenQrMenuModal('qr_menu');
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <QrCode className="h-4 w-4 text-slate-600 shrink-0" />
+                        <span>القائمة الرقمية للعملاء (QR)</span>
+                      </button>
+                    )}
+
+                    {!isCashier && onOpenReceiptSettings && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenReceiptSettings();
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <FileImage className="h-4 w-4 text-slate-600 shrink-0" />
+                        <span>إعدادات الفاتورة والشعار</span>
+                      </button>
+                    )}
+
+                    {!isCashier && onOpenDevicesModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenDevicesModal();
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <Smartphone className="h-4 w-4 text-slate-600 shrink-0" />
+                        <span>إدارة الأجهزة والتطبيقات</span>
+                      </button>
+                    )}
+
+                    {!isCashier && onOpenCloudModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenCloudModal();
+                        }}
+                        className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Cloud className="h-4 w-4 text-sky-600 shrink-0" />
+                          <span>المزامنة السحابية والنسخ الاحتياطي</span>
+                        </div>
+                        <span
+                          className={`text-[11px] font-semibold shrink-0 ${
+                            isCloudConnected ? 'text-emerald-700' : 'text-slate-500'
+                          }`}
+                        >
+                          {isCloudConnected ? 'متصل' : 'محلي'}
+                        </span>
+                      </button>
+                    )}
+
+                    {!isCashier && onOpenQrMenuModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenQrMenuModal('whatsapp_owner');
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <MessageCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>تقارير الإدارة الفورية (واتساب)</span>
+                      </button>
+                    )}
+
+                    {!isCashier && onOpenLicenseModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenLicenseModal();
+                        }}
+                        className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Key className="h-4 w-4 text-amber-600 shrink-0" />
+                          <span>حالة الترخيص والتفعيل</span>
+                        </div>
+                        <span
+                          className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                            isLicenseActivated ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
+                          {isLicenseActivated
+                            ? licenseTrialDaysLeft !== null && licenseTrialDaysLeft !== undefined
+                              ? `${licenseTrialDaysLeft} يوم`
+                              : 'مفعل'
+                            : 'تجريبي'}
+                        </span>
+                      </button>
+                    )}
+
+                    {onOpenLandingPage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenLandingPage();
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition border-t border-slate-100 mt-1 pt-2.5 cursor-pointer"
+                      >
+                        <Globe className="h-4 w-4 text-slate-600 shrink-0" />
+                        <span>الموقع التعريفي وباقات النظام</span>
+                      </button>
+                    )}
+
+                    {userRole === 'admin' && onOpenDeveloperApp && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsMenuOpen(false);
+                          onOpenDeveloperApp();
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 transition mt-1 cursor-pointer"
+                      >
+                        <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
+                        <span>كونسول التراخيص وتفعيل الأجهزة</span>
+                      </button>
+                    )}
                   </div>
-
-                {onTakeBreakLock && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onTakeBreakLock();
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-amber-900 bg-amber-50/60 hover:bg-amber-100/80 transition cursor-pointer"
-                  >
-                    <PauseCircle className="h-4 w-4 text-amber-700 shrink-0" />
-                    <span>قفل الشاشة مؤقتاً (استراحة)</span>
-                  </button>
-                )}
-
-                {onOpenQrMenuModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenQrMenuModal('qr_menu');
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <QrCode className="h-4 w-4 text-[#0F4C5C] shrink-0" />
-                    <span>القائمة الرقمية للعملاء (QR)</span>
-                  </button>
-                )}
-
-                {!isCashier && onOpenReceiptSettings && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenReceiptSettings();
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <FileImage className="h-4 w-4 text-[#0F4C5C] shrink-0" />
-                    <span>إعدادات الفاتورة والشعار</span>
-                  </button>
-                )}
-
-                {!isCashier && onOpenDevicesModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenDevicesModal();
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <Smartphone className="h-4 w-4 text-[#0F4C5C] shrink-0" />
-                    <span>إدارة الأجهزة والتطبيقات</span>
-                  </button>
-                )}
-
-                {!isCashier && onOpenCloudModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenCloudModal();
-                    }}
-                    className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Cloud className="h-4 w-4 text-sky-600 shrink-0" />
-                      <span>توصيل الأجهزة والنسخ الاحتياطي السحابي</span>
-                    </div>
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                        isCloudConnected
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {isCloudConnected ? 'متصل' : 'محلي'}
-                    </span>
-                  </button>
-                )}
-
-                {!isCashier && onOpenQrMenuModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenQrMenuModal('whatsapp_owner');
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <MessageCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>تقارير الإدارة الفورية (واتساب)</span>
-                  </button>
-                )}
-
-                {!isCashier && onOpenLicenseModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenLicenseModal();
-                    }}
-                    className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Key className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>حالة الترخيص والتفعيل</span>
-                    </div>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-black">
-                      {isLicenseActivated
-                        ? licenseTrialDaysLeft !== null && licenseTrialDaysLeft !== undefined
-                          ? `${licenseTrialDaysLeft} يوم`
-                          : 'مفعل'
-                        : 'تجريبي'}
-                    </span>
-                  </button>
-                )}
-
-                {onOpenLandingPage && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenLandingPage();
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition border-t border-slate-100 mt-1 pt-2 cursor-pointer"
-                  >
-                    <Globe className="h-4 w-4 text-cyan-600 shrink-0" />
-                    <span>الموقع التعريفي وباقات النظام</span>
-                  </button>
-                )}
-
-                {userRole === 'admin' && onOpenDeveloperApp && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onOpenDeveloperApp();
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 transition mt-1 cursor-pointer"
-                  >
-                    <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
-                    <span>كونسول التراخيص وتفعيل الأجهزة</span>
-                  </button>
-                )}
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
           )}
 
-          {/* Direct Website Quick-Launch Button on Header */}
-          {onOpenLandingPage && (
-            <button
-              type="button"
-              onClick={onOpenLandingPage}
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-900 transition-all cursor-pointer"
-              title="تصفح الموقع الرسمي والكتالوج التعريفي"
-            >
-              <Globe className="h-3.5 w-3.5 text-emerald-700" />
-              <span>الموقع الرسمي</span>
-            </button>
-          )}
-
-          <div className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
-
-          {/* 4. Close Shift (Z-Report) */}
+          {/* Close Shift (Z-Report) */}
           <button
             type="button"
             onClick={onOpenShiftClosing}
-            className="hidden sm:flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-2 text-xs font-black text-white transition-all cursor-pointer shadow-xs"
+            className="hidden sm:flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white hover:border-rose-600 px-3 py-1.5 text-xs font-bold text-rose-700 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>{isEn ? 'Close Shift' : 'إغلاق الوردية'}</span>
           </button>
 
-          {/* 5. Logout / Switch Account */}
+          {/* Logout / Switch Account */}
           {onLogout && (
             <button
               type="button"
+              aria-label={isEn ? 'Logout or switch account' : 'تسجيل الخروج أو تبديل الحساب'}
               onClick={onLogout}
-              className="hidden sm:flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 transition-all cursor-pointer"
-              title={isEn ? "Logout / Switch Account" : "تسجيل الخروج أو تبديل الحساب"}
+              className="hidden sm:flex items-center justify-center h-8 w-8 rounded-lg bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 border border-slate-200 text-slate-600 transition-all cursor-pointer shrink-0"
+              title={isEn ? 'Logout / Switch Account' : 'تسجيل الخروج أو تبديل الحساب'}
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">{isEn ? 'Logout' : 'خروج'}</span>
+              <LogOut className="h-4 w-4" />
             </button>
           )}
 
-          {/* Mobile Actions Menu Button */}
+          {/* Mobile Menu Trigger */}
           <button
             type="button"
+            aria-label={isEn ? 'Open navigation menu' : 'فتح القائمة والإجراءات'}
             onClick={() => setIsMobileMenuOpen(true)}
-            className="sm:hidden flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0c3e4b] px-3 py-1.5 text-xs font-black text-white transition-all cursor-pointer shadow-xs"
-            title={isEn ? "Quick Menu & Actions" : "القائمة السريعة والإجراءات"}
+            className="sm:hidden flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
+            title={isEn ? 'Menu & Actions' : 'القائمة والإجراءات'}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-4 w-4 shrink-0" />
             <span>{isEn ? 'Menu' : 'القائمة'}</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer / Full Screen Sheet */}
+      {/* Mobile Bottom Sheet Menu */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-[999] flex items-end sm:hidden bg-slate-950/70 backdrop-blur-xs"
+          className="fixed inset-0 z-[999] flex items-end sm:hidden bg-slate-950/60 backdrop-blur-xs"
           onClick={() => setIsMobileMenuOpen(false)}
           dir={isEn ? 'ltr' : 'rtl'}
         >
           <div
-            className="w-full max-h-[88vh] overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl space-y-4"
+            className="w-full max-h-[88vh] overflow-y-auto rounded-t-xl bg-white p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header of mobile sheet */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <AppLogo size="sm" theme="crimson" />
                 <div className="min-w-0">
-                  <div className="text-sm font-black text-slate-900 truncate">{cafeName || currentBrand.nameAr}</div>
-                  <div className="text-[11px] font-bold text-slate-500">
-                    {activeBranch.name} · {userRole === 'admin' ? 'مالك المنشأة' : userRole === 'manager' ? 'مدير الفرع' : 'الكاشير'}
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {cafeName || currentBrand.nameAr}
+                  </div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    {activeBranch.name} · {roleLabel}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label={isEn ? 'Close menu' : 'إغلاق القائمة'}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
+                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Quick Role & Mode Switcher on Mobile */}
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
                 <button
                   type="button"
                   onClick={() => {
@@ -957,13 +956,13 @@ export const Header: React.FC<HeaderProps> = ({
                     if (onNavigateTab) onNavigateTab('pos');
                     else onRequestSwitchRole('cashier');
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black transition ${
+                  className={`flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition whitespace-nowrap shrink-0 ${
                     activeTab === 'pos'
-                      ? 'bg-[#0F4C5C] text-white shadow-xs'
+                      ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-white'
                   }`}
                 >
-                  <ShoppingCart className="h-4 w-4" />
+                  <ShoppingCart className="h-4 w-4 shrink-0" />
                   <span>{isEn ? 'Point of Sale' : 'نقطة البيع'}</span>
                 </button>
                 <button
@@ -973,37 +972,35 @@ export const Header: React.FC<HeaderProps> = ({
                     if (onNavigateTab) onNavigateTab('dashboard');
                     else onRequestSwitchRole('admin');
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black transition ${
+                  className={`flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition whitespace-nowrap shrink-0 ${
                     activeTab !== 'pos'
-                      ? 'bg-[#0F4C5C] text-white shadow-xs'
+                      ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-white'
                   }`}
                 >
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>{isEn ? 'Owner Dashboard' : 'لوحة المالك'}</span>
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>{isEn ? 'Owner Dashboard' : 'لوحة الإدارة'}</span>
                 </button>
               </div>
             )}
 
-            {/* Quick Actions List */}
             <div className="space-y-2">
-              {/* Close Shift */}
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileMenuOpen(false);
                   onOpenShiftClosing();
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs transition shadow-xs cursor-pointer"
+                className="w-full flex items-center justify-between p-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer"
               >
                 <div className="flex items-center gap-2.5">
-                  <Lock className="h-4 w-4" />
-                  <span>{isEn ? 'Close Shift (Z-Report)' : 'إغلاق الوردية وتقفيل الحساب (Z-Report)'}</span>
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <span>
+                    {isEn ? 'Close Shift (Z-Report)' : 'إغلاق الوردية وتقفيل الحساب (Z-Report)'}
+                  </span>
                 </div>
-                <span>←</span>
               </button>
 
-              {/* Break Lock */}
               {onTakeBreakLock && (
                 <button
                   type="button"
@@ -1011,14 +1008,13 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onTakeBreakLock();
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-black text-xs transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs transition cursor-pointer"
                 >
-                  <PauseCircle className="h-4 w-4 text-amber-700" />
+                  <PauseCircle className="h-4 w-4 text-amber-700 shrink-0" />
                   <span>{isEn ? 'Temporary Break Screen Lock' : 'قفل الشاشة مؤقتاً للاستراحة'}</span>
                 </button>
               )}
 
-              {/* Cashier Sync Button */}
               {isCashier && (
                 <button
                   type="button"
@@ -1026,14 +1022,15 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     if (onSyncNow) onSyncNow();
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 font-black text-xs transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 font-bold text-xs transition cursor-pointer"
                 >
-                  <RefreshCw className="h-4 w-4 text-emerald-600" />
-                  <span>{isEn ? 'Sync Data with Cloud / Server' : 'مزامنة البيانات مع السيرفر والإدارة'}</span>
+                  <RefreshCw className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>
+                    {isEn ? 'Sync Data with Cloud / Server' : 'مزامنة البيانات مع السيرفر والإدارة'}
+                  </span>
                 </button>
               )}
 
-              {/* System Tools (Receipt, QR, Devices, License) */}
               {!isCashier && onOpenReceiptSettings && (
                 <button
                   type="button"
@@ -1041,9 +1038,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenReceiptSettings();
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
-                  <FileImage className="h-4 w-4 text-[#0F4C5C]" />
+                  <FileImage className="h-4 w-4 text-slate-600 shrink-0" />
                   <span>{isEn ? 'Receipt & Logo Settings' : 'إعدادات الفاتورة والشعار والطباعة'}</span>
                 </button>
               )}
@@ -1055,9 +1052,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenQrMenuModal('qr_menu');
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
-                  <QrCode className="h-4 w-4 text-[#0F4C5C]" />
+                  <QrCode className="h-4 w-4 text-slate-600 shrink-0" />
                   <span>{isEn ? 'QR Digital Menu' : 'المنيو الرقمي للزبائن (QR)'}</span>
                 </button>
               )}
@@ -1069,9 +1066,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenDevicesModal();
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
-                  <Smartphone className="h-4 w-4 text-[#0F4C5C]" />
+                  <Smartphone className="h-4 w-4 text-slate-600 shrink-0" />
                   <span>{isEn ? 'Connected Devices' : 'إدارة الأجهزة المتصلة'}</span>
                 </button>
               )}
@@ -1083,14 +1080,18 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenCloudModal();
                   }}
-                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Cloud className="h-4 w-4 text-sky-600" />
+                    <Cloud className="h-4 w-4 text-sky-600 shrink-0" />
                     <span>{isEn ? 'Cloud Sync & Backup' : 'المزامنة السحابية والنسخ الاحتياطي'}</span>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded font-black bg-slate-200 text-slate-700">
-                    {isCloudConnected ? (isEn ? 'Connected' : 'متصل') : (isEn ? 'Local' : 'محلي')}
+                  <span
+                    className={`text-[11px] font-semibold shrink-0 ${
+                      isCloudConnected ? 'text-emerald-700' : 'text-slate-500'
+                    }`}
+                  >
+                    {isCloudConnected ? (isEn ? 'Connected' : 'متصل') : isEn ? 'Local' : 'محلي'}
                   </span>
                 </button>
               )}
@@ -1102,14 +1103,18 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenLicenseModal();
                   }}
-                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold text-xs border border-amber-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Key className="h-4 w-4 text-amber-600" />
+                    <Key className="h-4 w-4 text-amber-600 shrink-0" />
                     <span>{isEn ? 'License Status' : 'حالة الترخيص والتفعيل'}</span>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded font-black bg-amber-200 text-amber-900">
-                    {isLicenseActivated ? (isEn ? 'Active ✓' : 'مفعل ✓') : (isEn ? 'Preview' : 'معاينة')}
+                  <span
+                    className={`text-[11px] font-semibold shrink-0 ${
+                      isLicenseActivated ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {isLicenseActivated ? (isEn ? 'Active' : 'مفعل') : isEn ? 'Preview' : 'معاينة'}
                   </span>
                 </button>
               )}
@@ -1121,13 +1126,14 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenLandingPage();
                   }}
-                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-cyan-50 hover:bg-cyan-100 text-cyan-950 font-bold text-xs border border-cyan-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Globe className="h-4 w-4 text-cyan-600" />
-                    <span>{isEn ? 'Official Website & Showcase' : 'الموقع الرسمي والكتالوج التعريفي'}</span>
+                    <Globe className="h-4 w-4 text-slate-600 shrink-0" />
+                    <span>
+                      {isEn ? 'Official Website & Showcase' : 'الموقع الرسمي والكتالوج التعريفي'}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-cyan-700 font-bold">عرض ←</span>
                 </button>
               )}
 
@@ -1138,17 +1144,17 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onOpenDeveloperApp();
                   }}
-                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold text-xs border border-slate-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Terminal className="h-4 w-4 text-purple-600" />
-                    <span>{isEn ? 'Developer Portal & Keygen' : 'صفحة المطور وتوليد التراخيص'}</span>
+                    <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
+                    <span>
+                      {isEn ? 'Developer Portal & Keygen' : 'صفحة المطور وتوليد التراخيص'}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-purple-700 font-bold">دخول ←</span>
                 </button>
               )}
 
-              {/* Logout Button */}
               {onLogout && (
                 <button
                   type="button"
@@ -1156,9 +1162,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onLogout();
                   }}
-                  className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-xs border border-rose-200 transition cursor-pointer mt-2"
+                  className="w-full flex items-center justify-center gap-2 p-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition cursor-pointer mt-2"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4 shrink-0" />
                   <span>{isEn ? 'Logout / Switch Account' : 'تسجيل الخروج / تبديل الحساب'}</span>
                 </button>
               )}

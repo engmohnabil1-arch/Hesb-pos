@@ -71,24 +71,30 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-6 overflow-y-auto">
-      <div className="w-full max-w-5xl rounded-[32px] border border-slate-200 bg-[#F4F5F8] shadow-2xl overflow-hidden my-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-6 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-5xl rounded-xl border border-slate-200 bg-[#F8FAFC] shadow-xl overflow-hidden my-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Top CDS Frame Bar */}
-        <div className="executive-dark-panel px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div className="bg-slate-900 px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
             <AppLogo size="sm" theme="crimson" />
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-black text-white">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs sm:text-sm font-bold text-white">
                   {isEn
                     ? 'Interactive Customer Display Screen (CDS)'
                     : 'شاشة عرض العميل التفاعلية (Customer Display Screen - CDS)'}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
-                  {isEn ? 'Live' : 'مباشر Live'}
+                <span className="text-xs font-semibold text-emerald-400">
+                  · {isEn ? 'Live' : 'مباشر Live'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 font-semibold">
+              <p className="text-[11px] text-slate-300 font-medium">
                 {virtualBrandName ? `${virtualBrandName} · ` : ''}
                 {branchName} —{' '}
                 {isEn
@@ -102,7 +108,7 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
             <button
               type="button"
               onClick={handleOpenPopoutWindow}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 text-xs font-black transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title={isEn ? 'Open as external window for 2nd monitor' : 'فتح كنافذة مستقلة للشاشة الثانية'}
             >
               <ExternalLink className="h-3.5 w-3.5" />
@@ -111,8 +117,9 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
 
             <button
               type="button"
+              aria-label={isEn ? 'Close' : 'إغلاق'}
               onClick={onClose}
-              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition cursor-pointer"
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
               title={isEn ? 'Close' : 'إغلاق شاشة العميل'}
             >
               <X className="h-4 w-4" />
@@ -123,37 +130,37 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
         {/* Main Dual-Column Customer Display */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 sm:p-6">
           {/* RIGHT COLUMN (7 cols): Live Itemized Customer Receipt */}
-          <div className="lg:col-span-7 rounded-3xl bg-white border border-slate-200 p-5 flex flex-col justify-between space-y-4 shadow-sm">
+          <div className="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     {customerName
                       ? isEn
-                        ? `Welcome, ${customerName} 👋`
-                        : `أهلاً بك يا ${customerName} 👋`
+                        ? `Welcome, ${customerName}`
+                        : `أهلاً بك يا ${customerName}`
                       : isEn
                       ? 'Welcome — Your Order Details'
                       : 'أهلاً بك — تفاصيل طلبك الحالي'}
                   </h3>
-                  <p className="text-xs text-slate-500 font-semibold">
+                  <p className="text-xs text-slate-500 font-medium">
                     {isEn
                       ? 'Please review your items and quantities on screen'
                       : 'يرجى مراجعة الأصناف والكميات المسجلة على الشاشة'}
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900 font-mono tabular-nums">
-                  {cart.length} {isEn ? 'Items' : 'أصناف'} ({totalPieces} {isEn ? 'Pcs' : 'قطع'})
+                <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 font-mono tabular-nums whitespace-nowrap shrink-0">
+                  {cart.length} {isEn ? 'Items' : 'أصناف'} · {totalPieces} {isEn ? 'Pcs' : 'قطع'}
                 </span>
               </div>
 
               {cart.length === 0 ? (
                 <div className="py-16 text-center space-y-2">
                   <ShoppingBag className="h-12 w-12 mx-auto text-slate-300" />
-                  <div className="text-base font-black text-slate-800">
+                  <div className="text-base font-bold text-slate-800">
                     {isEn ? `Welcome to ${branchName}` : `مرحباً بك في ${branchName}`}
                   </div>
-                  <p className="text-xs text-slate-500 font-semibold">
+                  <p className="text-xs text-slate-500 font-medium">
                     {isEn
                       ? 'Your order items and totals will appear here live as entered by cashier'
                       : 'ستظهر أصناف طلبك وتفاصيل الفاتورة هنا فور تسجيلها بواسطة الكاشير'}
@@ -167,19 +174,28 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                       className="pt-2.5 first:pt-0 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="h-6 w-6 rounded-lg bg-slate-100 text-slate-800 font-mono text-xs font-black flex items-center justify-center shrink-0 tabular-nums">
+                        <span className="h-6 w-6 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                           {index + 1}
                         </span>
-                        <img
-                          src={item.product.imageUrl}
-                          alt={item.product.nameEg}
-                          className="h-12 w-12 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0"
-                        />
+                        <div className="relative h-12 w-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden flex items-center justify-center">
+                          <ShoppingBag className="h-5 w-5 text-slate-400" />
+                          {item.product.imageUrl && (
+                            <img
+                              src={item.product.imageUrl}
+                              alt={item.product.nameEg}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                              className="absolute inset-0 h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                          <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                             {isEn ? item.product.nameEn || item.product.nameEg : item.product.nameEg}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 font-bold mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 font-medium mt-0.5">
                             <span className="font-mono tabular-nums">
                               {item.quantity} × {formatCurrency(item.product.price, currency, dialect)}
                             </span>
@@ -196,7 +212,7 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="font-mono font-black text-sm text-slate-900 tabular-nums shrink-0">
+                      <div className="font-mono font-bold text-sm text-slate-900 tabular-nums shrink-0">
                         {formatCurrency(item.product.price * item.quantity, currency, dialect)}
                       </div>
                     </div>
@@ -206,16 +222,16 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
             </div>
 
             {/* Totals Box */}
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600 font-bold">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-600 font-medium">
                 <span>{isEn ? 'Subtotal:' : 'المجموع الفرعي:'}</span>
-                <span className="font-mono font-black text-slate-900 tabular-nums">
+                <span className="font-mono font-bold text-slate-900 tabular-nums">
                   {formatCurrency(subtotal, currency, dialect)}
                 </span>
               </div>
 
               {discountAmount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-black">
+                <div className="flex justify-between text-emerald-700 font-semibold">
                   <span>{isEn ? 'Discount Applied:' : 'قيمة الخصم الممنوح:'}</span>
                   <span className="font-mono tabular-nums">
                     -{formatCurrency(discountAmount, currency, dialect)}
@@ -223,15 +239,15 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                 </div>
               )}
 
-              <div className="flex justify-between text-slate-600 font-bold">
+              <div className="flex justify-between text-slate-600 font-medium">
                 <span>{isEn ? 'VAT Tax:' : 'ضريبة القيمة المضافة:'}</span>
-                <span className="font-mono font-black text-slate-900 tabular-nums">
+                <span className="font-mono font-bold text-slate-900 tabular-nums">
                   +{formatCurrency(taxAmount, currency, dialect)}
                 </span>
               </div>
 
               {deliveryFee > 0 && (
-                <div className="flex justify-between text-sky-700 font-black">
+                <div className="flex justify-between text-sky-700 font-semibold">
                   <span>{isEn ? 'Delivery Fee:' : 'خدمة التوصيل:'}</span>
                   <span className="font-mono tabular-nums">
                     +{formatCurrency(deliveryFee, currency, dialect)}
@@ -240,18 +256,18 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
               )}
 
               <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between">
-                <span className="text-sm sm:text-base font-black text-slate-900">
+                <span className="text-sm sm:text-base font-bold text-slate-900">
                   {isEn ? 'Total Due:' : 'الإجمالي المطلوب سداده:'}
                 </span>
-                <span className="text-2xl font-black font-mono tabular-nums text-[#0F4C5C]">
+                <span className="text-2xl font-bold font-mono tabular-nums text-emerald-700">
                   {formatCurrency(total, currency, dialect)}
                 </span>
               </div>
 
               {paymentMethod === 'cash' && paidAmount > 0 && (
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-emerald-800 font-black">
-                  <span>{isEn ? 'Paid Cash:' : 'المستلم نقداً:'} {formatCurrency(paidAmount, currency, dialect)}</span>
-                  <span>{isEn ? 'Change:' : 'الباقي لك:'} {formatCurrency(changeAmount, currency, dialect)}</span>
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-emerald-800 font-semibold">
+                  <span>{isEn ? 'Paid Cash:' : 'المستلم نقداً:'} <span className="font-mono tabular-nums">{formatCurrency(paidAmount, currency, dialect)}</span></span>
+                  <span>{isEn ? 'Change:' : 'الباقي لك:'} <span className="font-mono tabular-nums">{formatCurrency(changeAmount, currency, dialect)}</span></span>
                 </div>
               )}
             </div>
@@ -260,13 +276,13 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
           {/* LEFT COLUMN (5 cols): QR Digital Payment & Customer Feedback */}
           <div className="lg:col-span-5 flex flex-col justify-between space-y-4">
             {/* Digital Payment & QR Box */}
-            <div className="rounded-3xl bg-white border border-slate-200 p-5 text-center space-y-3 shadow-sm">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-[11px] font-black text-amber-900">
-                <QrCode className="h-3.5 w-3.5 text-amber-600" />
+            <div className="rounded-xl bg-white border border-slate-200 p-5 text-center space-y-3">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-900">
+                <QrCode className="h-4 w-4 text-emerald-600" />
                 <span>{isEn ? 'Instant Digital Payment (InstaPay / Apple Pay)' : 'الدفع الإلكتروني السريع (InstaPay / Apple Pay)'}</span>
               </div>
 
-              <div className="mx-auto w-40 h-40 rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 flex flex-col items-center justify-center">
+              <div className="mx-auto w-40 h-40 rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center justify-center">
                 <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900">
                   <rect x="8" y="8" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="6" />
                   <rect x="15" y="15" width="12" height="12" fill="currentColor" />
@@ -278,7 +294,7 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                   <rect x="52" y="18" width="6" height="12" fill="currentColor" />
                   <rect x="42" y="34" width="14" height="6" fill="currentColor" />
                   <rect x="12" y="44" width="18" height="6" fill="currentColor" />
-                  <rect x="38" y="46" width="10" height="10" fill="#0F4C5C" />
+                  <rect x="38" y="46" width="10" height="10" fill="#059669" />
                   <rect x="56" y="42" width="8" height="16" fill="currentColor" />
                   <rect x="72" y="44" width="18" height="6" fill="currentColor" />
                   <rect x="42" y="64" width="6" height="14" fill="currentColor" />
@@ -290,45 +306,45 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
               </div>
 
               <div className="space-y-1">
-                <div className="text-xs font-black text-slate-900">
+                <div className="text-xs font-bold text-slate-900">
                   {isEn ? 'Scan QR Code to Pay ' : 'امسح الكود للدفع الفوري بقيمة '}
-                  <span className="font-mono text-[#0F4C5C]">
+                  <span className="font-mono tabular-nums text-emerald-700">
                     {formatCurrency(total, currency, dialect)}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 font-semibold">
+                <p className="text-[11px] text-slate-500 font-medium">
                   {isEn
                     ? 'We accept Cash, Cards, MADA, Apple Pay, InstaPay & Wallets'
                     : 'ندعم الدفع النقدي، البطاقات البنكية، إنستا باي، والمحافظ الذكية'}
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-black">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
+              <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-semibold">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
                   <Banknote className="h-3.5 w-3.5 text-emerald-600" />
                   <span>{isEn ? 'Cash' : 'نقدي'}</span>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
                   <CreditCard className="h-3.5 w-3.5 text-sky-600" />
                   <span>{isEn ? 'Card / MADA' : 'فيزا / مدى'}</span>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
-                  <Smartphone className="h-3.5 w-3.5 text-purple-600" />
+                <div className="rounded-lg bg-slate-50 border border-slate-200 py-2 px-2 flex items-center justify-center gap-1 text-slate-700">
+                  <Smartphone className="h-3.5 w-3.5 text-violet-600" />
                   <span>{isEn ? 'InstaPay' : 'إنستا باي'}</span>
                 </div>
               </div>
             </div>
 
             {/* Customer Instant Experience Rating */}
-            <div className="rounded-3xl bg-white border border-slate-200 p-5 text-center space-y-3 shadow-sm">
-              <div className="flex items-center justify-center gap-1.5 text-xs font-black text-slate-900">
+            <div className="rounded-xl bg-white border border-slate-200 p-5 text-center space-y-3">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-900">
                 <Star className="h-4 w-4 text-amber-500" />
                 <span>{isEn ? 'How was your experience today?' : 'كيف تقيّم سرعة وجودة الخدمة اليوم؟'}</span>
               </div>
 
               {selectedRating ? (
-                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>
                     {isEn
                       ? `Thank you for your rating! We are happy to serve you at ${branchName}.`
@@ -346,12 +362,12 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                       key={rate.id}
                       type="button"
                       onClick={() => setSelectedRating(rate.id)}
-                      className="rounded-2xl bg-slate-50 hover:bg-amber-500 border border-slate-200 p-2.5 text-center transition-all group cursor-pointer"
+                      className="rounded-lg bg-slate-50 hover:bg-slate-900 hover:text-white border border-slate-200 p-2.5 text-center transition-colors group cursor-pointer"
                     >
-                      <div className="text-xs font-black text-slate-900 group-hover:text-slate-950">
+                      <div className="text-xs font-bold text-slate-900 group-hover:text-white">
                         {rate.label}
                       </div>
-                      <div className="text-[10px] text-slate-500 group-hover:text-slate-950/80 font-semibold mt-0.5">
+                      <div className="text-[10px] text-slate-500 group-hover:text-slate-300 font-medium mt-0.5">
                         {rate.sub}
                       </div>
                     </button>

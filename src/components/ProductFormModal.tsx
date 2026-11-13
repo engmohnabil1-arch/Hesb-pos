@@ -7,90 +7,90 @@ import {
   Minus,
   X,
   Check,
-  Sparkles,
-  Barcode,
   RefreshCw,
   TrendingUp,
-  Trash2,
-  Coffee,
-  Scale,
-  CakeSlice,
   Package,
-  AlertTriangle
+  Store
 } from 'lucide-react';
 import { Product, Currency, Dialect, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
+import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
+import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
+import supermarketShowcaseImg from '../assets/images/supermarket_showcase_1791029910405.jpg';
+import fashionShowcaseImg from '../assets/images/fashion_pos_showcase_1791124353411.jpg';
+import hardwareSuiteImg from '../assets/images/hesba_hardware_suite_1791032220872.jpg';
 
 export const PRESET_PRODUCT_IMAGES = [
   {
-    label: '🍔 ساندوتش برجر / كومبو',
+    label: 'ساندوتش برجر / كومبو',
     category: 'espresso_drinks',
-    url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
+    url: restaurantShowcaseImg,
   },
   {
-    label: '🍗 مشويات ووجبات رئيسية',
+    label: 'مشويات ووجبات رئيسية',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
+    url: restaurantShowcaseImg,
   },
   {
-    label: '☕ قهوة ساخنة / لاتيه',
+    label: 'قهوة ساخنة / لاتيه',
     category: 'espresso_drinks',
-    url: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
+    url: cafeShowcaseImg,
   },
   {
-    label: '🧊 عصائر ومشروبات باردة',
+    label: 'عصائر ومشروبات باردة',
     category: 'cold_signature',
-    url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=600&auto=format&fit=crop&q=80',
+    url: cafeShowcaseImg,
   },
   {
-    label: '🍰 حلويات وتشيز كيك',
+    label: 'حلويات وتشيز كيك',
     category: 'pastries',
-    url: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=600&auto=format&fit=crop&q=80',
+    url: cafeShowcaseImg,
   },
   {
-    label: '🛒 بقالة وسلع سوبر ماركت',
+    label: 'بقالة وسلع سوبر ماركت',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&auto=format&fit=crop&q=80',
+    url: supermarketShowcaseImg,
   },
   {
-    label: '👕 تيشيرت / قميص كاجوال',
+    label: 'تيشيرت / قميص كاجوال',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80',
+    url: fashionShowcaseImg,
   },
   {
-    label: '🧥 جاكيت / هودي شتوي',
+    label: 'جاكيت / هودي شتوي',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=600&auto=format&fit=crop&q=80',
+    url: fashionShowcaseImg,
   },
   {
-    label: '👗 دريس وعبايات حريمي',
+    label: 'دريس وعبايات حريمي',
     category: 'espresso_drinks',
-    url: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=600&auto=format&fit=crop&q=80',
+    url: fashionShowcaseImg,
   },
   {
-    label: '👟 كوتشي وأحذية وحقائب',
+    label: 'كوتشي وأحذية وحقائب',
     category: 'pastries',
-    url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80',
+    url: fashionShowcaseImg,
   },
   {
-    label: '🍅 خضروات طازجة وورقيات',
+    label: 'خضروات طازجة وورقيات',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80',
+    url: supermarketShowcaseImg,
   },
   {
-    label: '🍎 فواكه موسمية ومستوردة',
+    label: 'فواكه موسمية ومستوردة',
     category: 'espresso_drinks',
-    url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=600&auto=format&fit=crop&q=80',
+    url: supermarketShowcaseImg,
   },
   {
-    label: '💇‍♀️ خدمات كوافير وبيوتي سنتر',
+    label: 'خدمات كوافير وبيوتي سنتر',
     category: 'espresso_drinks',
-    url: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=600&auto=format&fit=crop&q=80',
+    url: posHeroBannerImg,
   },
   {
-    label: '🌸 عطور وزيوت خام ومسك',
+    label: 'عطور وزيوت خام ومسك',
     category: 'specialty_beans',
-    url: 'https://images.unsplash.com/photo-1541643600914-78b084683601?w=600&auto=format&fit=crop&q=80',
+    url: hardwareSuiteImg,
   },
 ];
 
@@ -143,100 +143,100 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const activityPresets = isPatisserie
     ? [
         {
-          label: '🍯 كنافة وبقلاوة وبسبوسة شرقي',
+          label: 'كنافة وبقلاوة وبسبوسة شرقي',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1579372786545-d24232daf58c?w=600&auto=format&fit=crop&q=80',
+          url: cafeShowcaseImg,
         },
         {
-          label: '🎂 تورت وجاتوهات وتشيز كيك',
+          label: 'تورت وجاتوهات وتشيز كيك',
           category: 'espresso_drinks',
-          url: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&auto=format&fit=crop&q=80',
+          url: cafeShowcaseImg,
         },
         {
-          label: '🥐 كرواسون زبدة ومخبوزات وساليزون',
+          label: 'كرواسون زبدة ومخبوزات وساليزون',
           category: 'pastries',
-          url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&auto=format&fit=crop&q=80',
+          url: restaurantShowcaseImg,
         },
         {
-          label: '🍪 كحك وبسكويت وبيتي فور',
+          label: 'كحك وبسكويت وبيتي فور',
           category: 'cold_signature',
-          url: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=600&auto=format&fit=crop&q=80',
+          url: cafeShowcaseImg,
         },
         {
-          label: '🍨 آيس كريم وجيلاتو وكاسات',
+          label: 'آيس كريم وجيلاتو وكاسات',
           category: 'gear',
-          url: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&auto=format&fit=crop&q=80',
+          url: cafeShowcaseImg,
         },
         {
-          label: '🎁 علب حلويات مشكل فاخرة',
+          label: 'علب حلويات مشكل فاخرة',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=600&auto=format&fit=crop&q=80',
+          url: posHeroBannerImg,
         },
       ]
     : isProduce
     ? [
         {
-          label: '🍅 خضروات طازجة يومية',
+          label: 'خضروات طازجة يومية',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80',
+          url: supermarketShowcaseImg,
         },
         {
-          label: '🍎 فواكه موسمية ومستوردة',
+          label: 'فواكه موسمية ومستوردة',
           category: 'espresso_drinks',
-          url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=600&auto=format&fit=crop&q=80',
+          url: supermarketShowcaseImg,
         },
         {
-          label: '🥭 مانجو وفواكه استوائية',
+          label: 'مانجو وفواكه استوائية',
           category: 'espresso_drinks',
-          url: 'https://images.unsplash.com/photo-1553279768-865429fa0078?w=600&auto=format&fit=crop&q=80',
+          url: supermarketShowcaseImg,
         },
         {
-          label: '🥬 ورقيات وخضرة طازجة',
+          label: 'ورقيات وخضرة طازجة',
           category: 'pastries',
-          url: 'https://images.unsplash.com/photo-1622205313162-be1d5712a43f?w=600&auto=format&fit=crop&q=80',
+          url: supermarketShowcaseImg,
         },
         {
-          label: '🥔 بطاطس وبصل وتوم',
+          label: 'بطاطس وبصل وتوم',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600&auto=format&fit=crop&q=80',
+          url: supermarketShowcaseImg,
         },
         {
-          label: '🌴 تمور مجدول وفواكه مجففة',
+          label: 'تمور مجدول وفواكه مجففة',
           category: 'gear',
-          url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&auto=format&fit=crop&q=80',
+          url: posHeroBannerImg,
         },
       ]
     : isSalon
     ? [
         {
-          label: '💈 حلاقة رجالي وتدريج',
+          label: 'حلاقة رجالي وتدريج',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&auto=format&fit=crop&q=80',
+          url: fashionShowcaseImg,
         },
         {
-          label: '💇‍♀️ كوافير وتصفيف حريمي',
+          label: 'كوافير وتصفيف حريمي',
           category: 'specialty_beans',
-          url: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=600&auto=format&fit=crop&q=80',
+          url: posHeroBannerImg,
         },
         {
-          label: '🧖‍♀️ تنظيف بشرة هيدرافيشال',
+          label: 'تنظيف بشرة هيدرافيشال',
           category: 'espresso_drinks',
-          url: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=600&auto=format&fit=crop&q=80',
+          url: posHeroBannerImg,
         },
         {
-          label: '✨ بروتين وفيلر وصبغة',
+          label: 'بروتين وفيلر وصبغة',
           category: 'cold_signature',
-          url: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=600&auto=format&fit=crop&q=80',
+          url: fashionShowcaseImg,
         },
         {
-          label: '👰 باقة عروسة وميك آب',
+          label: 'باقة عروسة وميك آب',
           category: 'pastries',
-          url: 'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=600&auto=format&fit=crop&q=80',
+          url: fashionShowcaseImg,
         },
         {
-          label: '🧴 سيروم وشامبو عناية',
+          label: 'سيروم وشامبو عناية',
           category: 'gear',
-          url: 'https://images.unsplash.com/photo-1526947425960-945c6e72858f?w=600&auto=format&fit=crop&q=80',
+          url: hardwareSuiteImg,
         },
       ]
     : PRESET_PRODUCT_IMAGES;
@@ -265,6 +265,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [availableSizesText, setAvailableSizesText] = useState<string>('M, L, XL, XXL');
   const [availableColorsText, setAvailableColorsText] = useState<string>('أسود, أبيض, كحلي, بيج');
   const [imageUrl, setImageUrl] = useState<string>(activityPresets[0].url);
+  const [previewImgError, setPreviewImgError] = useState<boolean>(false);
   const [sku, setSku] = useState<string>('');
   const [barcode, setBarcode] = useState<string>('');
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -290,6 +291,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           : 'أسود, أبيض, كحلي, بيج'
       );
       setImageUrl(editingProduct.imageUrl || activityPresets[0].url);
+      setPreviewImgError(false);
       setSku(editingProduct.sku);
       setBarcode(editingProduct.barcode);
     } else {
@@ -506,21 +508,31 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const profitMarginPct = price > 0 ? Math.round(((price - cost) / price) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white shadow-2xl text-xs overflow-hidden my-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+      onClick={onClose}
+      dir="rtl"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={editingProduct ? `تعديل الصنف ${editingProduct.nameEg}` : 'إضافة صنف جديد'}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-xl text-xs overflow-hidden my-auto"
+      >
         {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-slate-100 border-b border-slate-200">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-slate-900">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
               <Boxes className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-black text-slate-900">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                 {editingProduct
                   ? `تعديل بيانات وصورة الصنف: ${editingProduct.nameEg}`
-                  : 'إضافة صنف جديد للمنيو والمخزن (بالصورة والكمية الحرة)'}
+                  : 'إضافة صنف جديد للمنيو والمخزن'}
               </h2>
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 ارفع صورة المنتج من جهازك أو اختر صورة جاهزة، وحدد السعر والكمية بحرية كاملة بالـ 1 أو كتابة مباشرة
               </p>
             </div>
@@ -528,8 +540,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
           <button
             type="button"
+            aria-label="إغلاق نافذة الصنف"
             onClick={onClose}
-            className="text-slate-600 hover:text-slate-900 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors"
+            className="text-slate-500 hover:text-slate-900 p-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 transition-colors shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -540,15 +553,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           className="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto no-scrollbar"
         >
           {/* SECTION 1: PRODUCT IMAGE UPLOAD & LIVE POS CARD PREVIEW */}
-          <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="text-slate-900 font-black text-xs sm:text-sm flex items-center gap-2">
-                <ImageIcon className="h-4 w-4" />
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 shrink-0" />
                 <span>1. صورة المنتج (رفع من الموبايل / الكمبيوتر أو اختيار سريع)</span>
               </label>
               {imageUrl.startsWith('data:image') && (
-                <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 text-[10px] font-bold">
-                  ✓ تم رفع صورة خاصة من جهازك
+                <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                  تم رفع صورة خاصة من جهازك
                 </span>
               )}
             </div>
@@ -560,6 +573,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  aria-label="رفع صورة الصنف"
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -573,27 +587,27 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`cursor-pointer rounded-2xl border-2 border-dashed p-3.5 transition-all flex flex-col sm:flex-row items-center justify-between gap-3 ${
+                  className={`cursor-pointer rounded-xl border-2 border-dashed p-3.5 transition-colors flex flex-col sm:flex-row items-center justify-between gap-3 ${
                     isDragging
-                      ? 'border-amber-400 bg-amber-500/15'
-                      : 'border-slate-200 bg-slate-100 hover:border-amber-500/50 hover:bg-slate-100'
+                      ? 'border-emerald-500 bg-emerald-50'
+                      : 'border-slate-300 bg-white hover:border-slate-400'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-md">
-                      <Upload className="h-5 w-5 stroke-[2.5]" />
+                    <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                      <Upload className="h-5 w-5" />
                     </div>
                     <div>
-                      <div className="font-black text-slate-900 text-xs sm:text-sm">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
                         اضغط هنا لرفع صورة المنتج من جهازك أو الموبايل
                       </div>
-                      <div className="text-[11px] text-slate-600 mt-0.5">
+                      <div className="text-xs text-slate-600 mt-0.5">
                         أو اسحب الصورة وأفلتها هنا مباشرة (يدعم JPG, PNG, WEBP)
                       </div>
                     </div>
                   </div>
 
-                  <span className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-slate-900 font-bold text-xs shrink-0">
+                  <span className="px-3.5 py-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-900 font-semibold text-xs whitespace-nowrap shrink-0">
                     اختيار صورة...
                   </span>
                 </div>
@@ -602,16 +616,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
+                    aria-label="رابط صورة مباشر"
                     placeholder="أو الصق رابط صورة مباشر (Image URL) هنا..."
                     value={imageUrl.startsWith('data:image') ? '' : imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-[11px] text-slate-800 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setPreviewImgError(false);
+                    }}
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                   />
                 </div>
 
                 {/* Ready-Made Gallery */}
                 <div>
-                  <span className="block text-[11px] text-slate-600 font-bold mb-1.5">
+                  <span className="block text-xs text-slate-600 font-semibold mb-1.5">
                     أو اختر صورة جاهزة عالية الجودة بضغطة واحدة:
                   </span>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
@@ -621,21 +639,28 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => setImageUrl(preset.url)}
+                          onClick={() => {
+                            setImageUrl(preset.url);
+                            setPreviewImgError(false);
+                          }}
                           title={preset.label}
-                          className={`group relative rounded-xl overflow-hidden border-2 transition-all p-0.5 bg-slate-100 flex flex-col items-center ${
+                          className={`group relative rounded-lg overflow-hidden border transition-colors p-0.5 bg-white flex flex-col items-center ${
                             isSelected
-                              ? 'border-amber-400 scale-105 shadow-md shadow-amber-500/20'
-                              : 'border-slate-200 hover:border-slate-200'
+                              ? 'border-slate-900 ring-1 ring-slate-900'
+                              : 'border-slate-200 hover:border-slate-400'
                           }`}
                         >
                           <img
                             src={preset.url}
                             alt={preset.label}
-                            className="h-11 w-full object-cover rounded-lg"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            className="h-11 w-full object-cover rounded"
                           />
-                          <span className="text-[8px] text-slate-800 font-bold truncate w-full text-center mt-0.5 px-0.5">
-                            {preset.label.replace(/^[^\s]+\s/, '')}
+                          <span className="text-[10px] text-slate-800 font-semibold truncate w-full text-center mt-0.5 px-0.5">
+                            {preset.label}
                           </span>
                         </button>
                       );
@@ -646,31 +671,37 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
               {/* Live POS Card Preview (4 cols) */}
               <div className="md:col-span-4 flex flex-col items-center">
-                <span className="text-[10px] font-bold text-slate-600 mb-1.5">
+                <span className="text-[11px] font-semibold text-slate-600 mb-1.5">
                   معاينة ظهور الصنف في الكاشير:
                 </span>
-                <div className="w-full max-w-[200px] rounded-2xl border border-amber-500/40 bg-white overflow-hidden shadow-lg">
-                  <div className="relative h-28 w-full bg-slate-100">
-                    <img
-                      src={imageUrl || activityPresets[0].url}
-                      alt={name || 'معاينة الصنف'}
-                      className="h-full w-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#161920] via-transparent to-transparent opacity-65" />
+                <div className="w-full max-w-[200px] rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+                  <div className="relative h-28 w-full bg-slate-100 flex items-center justify-center">
+                    {!previewImgError && (imageUrl || activityPresets[0].url) ? (
+                      <img
+                        src={imageUrl || activityPresets[0].url}
+                        alt={name || 'معاينة الصنف'}
+                        referrerPolicy="no-referrer"
+                        onError={() => setPreviewImgError(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Package className="h-8 w-8 text-slate-400" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent pointer-events-none" />
                   </div>
                   <div className="p-3">
                     <div className="font-bold text-slate-900 text-xs truncate">
                       {name.trim() || 'اسم الصنف الجديد'}
                     </div>
-                    <div className="text-[10px] text-slate-600 mt-0.5 truncate">
+                    <div className="text-[11px] text-slate-600 mt-0.5 truncate">
                       {unit || 'الوحدة / الوزن'}
                     </div>
                     <div className="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between">
-                      <span className="font-black text-xs font-mono text-slate-900">
+                      <span className="font-bold text-xs font-mono tabular-nums text-slate-900">
                         {formatCurrency(price || 0, currency, dialect)}
                       </span>
-                      <span className="h-6 w-6 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
-                        <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                      <span className="h-6 w-6 rounded-md bg-emerald-600 text-white flex items-center justify-center">
+                        <Plus className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </div>
@@ -680,88 +711,88 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* SECTION 2: CATEGORY, NAME & UNIT/WEIGHT */}
-          <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-4">
-            <label className="text-slate-900 font-black text-xs sm:text-sm flex items-center gap-2">
-              <Coffee className="h-4 w-4" />
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+            <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
+              <Store className="h-4 w-4 shrink-0" />
               <span>2. قسم الصنف، الاسم، والوحدة أو الوزن</span>
             </label>
 
             {/* Category Cards */}
             <div>
-              <span className="block text-slate-800 font-bold mb-1.5 text-xs">
+              <span className="block text-slate-800 font-semibold mb-1.5 text-xs">
                 اختر القسم الرئيسي للصنف:
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {(isPatisserie
                   ? [
-                      { id: 'specialty_beans', label: '🍯 حلويات شرقية بالوزن', sub: 'كنافة وبقلاوة وبسبوسة وبلح شام' },
-                      { id: 'espresso_drinks', label: '🎂 تورت وجاتوهات وغربي', sub: 'تورت مناسبات وجاتوه وتشيز كيك' },
-                      { id: 'pastries', label: '🥐 كرواسون ومخبوزات وساليزون', sub: 'باتيه ودانيش وميني بيتزا وفينو' },
-                      { id: 'cold_signature', label: '🍪 كحك وبسكويت وعلب مواسم', sub: 'كحك العيد وبيتي فور وغريبة' },
-                      { id: 'gear', label: '🍨 جيلاتو وإضافات وحفلات', sub: 'آيس كريم وشمع واستاندات' },
+                      { id: 'specialty_beans', label: 'حلويات شرقية بالوزن', sub: 'كنافة وبقلاوة وبسبوسة وبلح شام' },
+                      { id: 'espresso_drinks', label: 'تورت وجاتوهات وغربي', sub: 'تورت مناسبات وجاتوه وتشيز كيك' },
+                      { id: 'pastries', label: 'كرواسون ومخبوزات وساليزون', sub: 'باتيه ودانيش وميني بيتزا وفينو' },
+                      { id: 'cold_signature', label: 'كحك وبسكويت وعلب مواسم', sub: 'كحك العيد وبيتي فور وغريبة' },
+                      { id: 'gear', label: 'جيلاتو وإضافات وحفلات', sub: 'آيس كريم وشمع واستاندات' },
                     ]
                   : isProduce
                   ? [
-                      { id: 'specialty_beans', label: '🍅 خضروات طازجة', sub: 'طماطم وبطاطس وخيار' },
-                      { id: 'espresso_drinks', label: '🍎 فواكه موسمية', sub: 'تفاح وموز ومانجو وبرتقال' },
-                      { id: 'cold_signature', label: '🥬 ورقيات وأعشاب', sub: 'جرجير وبقدونس وخس ونعناع' },
-                      { id: 'pastries', label: '🌴 تمور وفواكه مجففة', sub: 'تمر مجدول وقراصيا وتين' },
-                      { id: 'gear', label: '🧺 بوكسات وشنط جاهزة', sub: 'شنطة الأسبوع وقفص وسلة' },
+                      { id: 'specialty_beans', label: 'خضروات طازجة', sub: 'طماطم وبطاطس وخيار' },
+                      { id: 'espresso_drinks', label: 'فواكه موسمية', sub: 'تفاح وموز ومانجو وبرتقال' },
+                      { id: 'cold_signature', label: 'ورقيات وأعشاب', sub: 'جرجير وبقدونس وخس ونعناع' },
+                      { id: 'pastries', label: 'تمور وفواكه مجففة', sub: 'تمر مجدول وقراصيا وتين' },
+                      { id: 'gear', label: 'بوكسات وشنط جاهزة', sub: 'شنطة الأسبوع وقفص وسلة' },
                     ]
                   : isSalon
                   ? [
-                      { id: 'espresso_drinks', label: '💇‍♀️ قص وتصفيف واستشوار', sub: 'قص وويفي وصبغة وحلاقة' },
-                      { id: 'specialty_beans', label: '✨ بروتين ومعالجة شعر', sub: 'فيلر وكافيار وبروتين برازيلي' },
-                      { id: 'cold_signature', label: '🧖‍♀️ عناية بالبشرة وسبا', sub: 'هيدرافيشل وتنظيف بشرة' },
-                      { id: 'pastries', label: '👰 باقات عروسة وعريس VIP', sub: 'باكدج الزفاف والخطوبة' },
-                      { id: 'gear', label: '🧴 منتجات عناية للبيع', sub: 'شامبو وسيروم ومستحضرات' },
+                      { id: 'espresso_drinks', label: 'قص وتصفيف واستشوار', sub: 'قص وويفي وصبغة وحلاقة' },
+                      { id: 'specialty_beans', label: 'بروتين ومعالجة شعر', sub: 'فيلر وكافيار وبروتين برازيلي' },
+                      { id: 'cold_signature', label: 'عناية بالبشرة وسبا', sub: 'هيدرافيشل وتنظيف بشرة' },
+                      { id: 'pastries', label: 'باقات عروسة وعريس VIP', sub: 'باكدج الزفاف والخطوبة' },
+                      { id: 'gear', label: 'منتجات عناية للبيع', sub: 'شامبو وسيروم ومستحضرات' },
                     ]
                   : isPerfumery
                   ? [
-                      { id: 'specialty_beans', label: '💎 زيوت عطرية خام (بالجرام)', sub: 'زيوت فرنسية وسويسرية' },
-                      { id: 'espresso_drinks', label: '🍾 عطور مركبة جاهزة', sub: '30 مل، 50 مل، 100 مل' },
-                      { id: 'cold_signature', label: '🪵 عود ومسك وعطور شرقية', sub: 'دهن عود ومسك طهارة وبخور' },
-                      { id: 'pastries', label: '🎁 مجموعات وبوكسات هدايا', sub: 'طقم عروسة وبوكس VIP' },
-                      { id: 'gear', label: '🧪 زجاجات فارغة ومثبتات', sub: 'زجاجات كريستال وكحول طبي' },
+                      { id: 'specialty_beans', label: 'زيوت عطرية خام (بالجرام)', sub: 'زيوت فرنسية وسويسرية' },
+                      { id: 'espresso_drinks', label: 'عطور مركبة جاهزة', sub: '30 مل، 50 مل، 100 مل' },
+                      { id: 'cold_signature', label: 'عود ومسك وعطور شرقية', sub: 'دهن عود ومسك طهارة وبخور' },
+                      { id: 'pastries', label: 'مجموعات وبوكسات هدايا', sub: 'طقم عروسة وبوكس VIP' },
+                      { id: 'gear', label: 'زجاجات فارغة ومثبتات', sub: 'زجاجات كريستال وكحول طبي' },
                     ]
                   : isFashion
                   ? [
-                      { id: 'specialty_beans', label: '👕 رجالي وكاجوال', sub: 'تيشيرت وقميص وجاكيت' },
-                      { id: 'espresso_drinks', label: '👗 حريمي وعبايات', sub: 'دريس وبلوزة وعباية' },
-                      { id: 'cold_signature', label: '👖 جينز وبناطيل', sub: 'جبردين وكارجو وترينج' },
-                      { id: 'pastries', label: '👟 أحذية وشنط', sub: 'كوتشي وجزم وحقائب' },
-                      { id: 'gear', label: '⌚ إكسسوارات', sub: 'أحزمة وساعات وشرابات' },
+                      { id: 'specialty_beans', label: 'رجالي وكاجوال', sub: 'تيشيرت وقميص وجاكيت' },
+                      { id: 'espresso_drinks', label: 'حريمي وعبايات', sub: 'دريس وبلوزة وعباية' },
+                      { id: 'cold_signature', label: 'جينز وبناطيل', sub: 'جبردين وكارجو وترينج' },
+                      { id: 'pastries', label: 'أحذية وشنط', sub: 'كوتشي وجزم وحقائب' },
+                      { id: 'gear', label: 'إكسسوارات', sub: 'أحزمة وساعات وشرابات' },
                     ]
                   : isSupermarket
                   ? [
-                      { id: 'specialty_beans', label: '🛒 بقالة جافة', sub: 'أرز وزيت ومكرونة' },
-                      { id: 'espresso_drinks', label: '🧀 ألبان وثلاجة', sub: 'جبن وحليب ومجمدات' },
-                      { id: 'cold_signature', label: '🥤 مشروبات وعصائر', sub: 'مياه غازية وعصائر' },
-                      { id: 'pastries', label: '🍫 حلويات وسناكس', sub: 'شيبسي وبسكويت وشوكولاتة' },
-                      { id: 'gear', label: '🧼 منظفات ومنزلية', sub: 'مساحيق وورقيات وعناية' },
+                      { id: 'specialty_beans', label: 'بقالة جافة', sub: 'أرز وزيت ومكرونة' },
+                      { id: 'espresso_drinks', label: 'ألبان وثلاجة', sub: 'جبن وحليب ومجمدات' },
+                      { id: 'cold_signature', label: 'مشروبات وعصائر', sub: 'مياه غازية وعصائر' },
+                      { id: 'pastries', label: 'حلويات وسناكس', sub: 'شيبسي وبسكويت وشوكولاتة' },
+                      { id: 'gear', label: 'منظفات ومنزلية', sub: 'مساحيق وورقيات وعناية' },
                     ]
                   : isBakery
                   ? [
-                      { id: 'specialty_beans', label: '🥖 مخبوزات طازجة وعيش وفينو', sub: 'فينو وتوست وعيش السن وباجيت' },
-                      { id: 'pastries', label: '🥐 كرواسون وباتيه ودانش فرنسي', sub: 'كرواسون زبدة وباتيه بالجبنة ودانش' },
-                      { id: 'espresso_drinks', label: '🍕 فطائر شرقي وبيتزا وساليزون', sub: 'فطير مشلتت وميني بيتزا وسمبوسك' },
-                      { id: 'cold_signature', label: '🥨 بقسماط وكعب غزال ونواشف', sub: 'بقسماط بالسمسم ومنين وباتون ساليه' },
-                      { id: 'gear', label: '🧺 بوكسات مخبوزات وإضافات إفطار', sub: 'بوكس فطار العيلة ومربى وجبن' },
+                      { id: 'specialty_beans', label: 'مخبوزات طازجة وعيش وفينو', sub: 'فينو وتوست وعيش السن وباجيت' },
+                      { id: 'pastries', label: 'كرواسون وباتيه ودانش فرنسي', sub: 'كرواسون زبدة وباتيه بالجبنة ودانش' },
+                      { id: 'espresso_drinks', label: 'فطائر شرقي وبيتزا وساليزون', sub: 'فطير مشلتت وميني بيتزا وسمبوسك' },
+                      { id: 'cold_signature', label: 'بقسماط وكعب غزال ونواشف', sub: 'بقسماط بالسمسم ومنين وباتون ساليه' },
+                      { id: 'gear', label: 'بوكسات مخبوزات وإضافات إفطار', sub: 'بوكس فطار العيلة ومربى وجبن' },
                     ]
                   : isCafe
                   ? [
-                      { id: 'espresso_drinks', label: '☕ قهوة وإسبريسو ساخن', sub: 'إسبريسو ولاتيه وقهوة تركي' },
-                      { id: 'cold_signature', label: '🧊 آيس كوفي وفرابيه وبارد', sub: 'سبانش لاتيه وفرابيه وموهيتو' },
-                      { id: 'specialty_beans', label: '🫘 محمصة البن وخلطات القهوة', sub: 'بن تركي محوج وإسبريسو بالوزن' },
-                      { id: 'pastries', label: '🧇 وافل وديسباسيتو وحلو الكافيه', sub: 'وافل نوتيلا ومولتن وتشيز كيك' },
-                      { id: 'gear', label: '🥤 إضافات باريستا وكبسولات ومياه', sub: 'حليب شوفان وكبسولات ومياه' },
+                      { id: 'espresso_drinks', label: 'قهوة وإسبريسو ساخن', sub: 'إسبريسو ولاتيه وقهوة تركي' },
+                      { id: 'cold_signature', label: 'آيس كوفي وفرابيه وبارد', sub: 'سبانش لاتيه وفرابيه وموهيتو' },
+                      { id: 'specialty_beans', label: 'محمصة البن وخلطات القهوة', sub: 'بن تركي محوج وإسبريسو بالوزن' },
+                      { id: 'pastries', label: 'وافل وديسباسيتو وحلو الكافيه', sub: 'وافل نوتيلا ومولتن وتشيز كيك' },
+                      { id: 'gear', label: 'إضافات باريستا وكبسولات ومياه', sub: 'حليب شوفان وكبسولات ومياه' },
                     ]
                   : [
-                      { id: 'specialty_beans', label: '🍖 وجبات ومشويات', sub: 'مشويات وأطباق رئيسية' },
-                      { id: 'espresso_drinks', label: '🍔 ساندوتشات وبيتزا', sub: 'برجر وشاورما وبيتزا' },
-                      { id: 'cold_signature', label: '🥤 مشروبات وعصائر', sub: 'ساخن وبارد وكانز' },
-                      { id: 'pastries', label: '🍰 حلويات وسناكس', sub: 'شرقي وغربي ومخبوزات' },
-                      { id: 'gear', label: '🍟 مقبلات وإضافات', sub: 'بطاطس وسلطات وصوصات' },
+                      { id: 'specialty_beans', label: 'وجبات ومشويات', sub: 'مشويات وأطباق رئيسية' },
+                      { id: 'espresso_drinks', label: 'ساندوتشات وبيتزا', sub: 'برجر وشاورما وبيتزا' },
+                      { id: 'cold_signature', label: 'مشروبات وعصائر', sub: 'ساخن وبارد وكانز' },
+                      { id: 'pastries', label: 'حلويات وسناكس', sub: 'شرقي وغربي ومخبوزات' },
+                      { id: 'gear', label: 'مقبلات وإضافات', sub: 'بطاطس وسلطات وصوصات' },
                     ]
                 ).map((cat) => {
                   const isSelected = category === cat.id;
@@ -770,16 +801,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       key={cat.id}
                       type="button"
                       onClick={() => handleCategoryChange(cat.id as Product['category'])}
-                      className={`p-2.5 rounded-xl text-right transition-all border flex flex-col justify-between ${
+                      className={`p-2.5 rounded-lg text-right transition-colors border flex flex-col justify-between ${
                         isSelected
-                          ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md'
-                          : 'bg-slate-100 border-slate-200 text-slate-800 hover:border-slate-200'
+                          ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
                       }`}
                     >
-                      <span className="text-xs font-black">{cat.label}</span>
+                      <span className="text-xs font-bold">{cat.label}</span>
                       <span
-                        className={`text-[10px] mt-0.5 ${
-                          isSelected ? 'text-slate-900 font-bold' : 'text-slate-600'
+                        className={`text-[11px] mt-0.5 ${
+                          isSelected ? 'text-slate-300 font-medium' : 'text-slate-500'
                         }`}
                       >
                         {cat.sub}
@@ -793,10 +824,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             {/* Name and Unit Inputs */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-slate-800 font-bold mb-1">
+                <label htmlFor="product-form-name" className="block text-slate-800 font-semibold mb-1">
                   اسم الصنف (كما يظهر في الكاشير والفاتورة):
                 </label>
                 <input
+                  id="product-form-name"
                   type="text"
                   required
                   placeholder={
@@ -820,20 +852,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   }
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-semibold focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label htmlFor="product-form-unit" className="block text-slate-800 font-semibold mb-1">
                   الوحدة أو الوزن (كتابة حرة أو اختيار):
                 </label>
                 <input
+                  id="product-form-unit"
                   type="text"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="قطعة / وجبة / عبوة / كجم..."
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-semibold focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
@@ -842,27 +875,29 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             {isFashion && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1 text-[11px]">
+                  <label htmlFor="product-form-sizes" className="block text-slate-800 font-semibold mb-1 text-xs">
                     المقاسات المتاحة للموديل (افصل بفاصلة):
                   </label>
                   <input
+                    id="product-form-sizes"
                     type="text"
                     value={availableSizesText}
                     onChange={(e) => setAvailableSizesText(e.target.value)}
                     placeholder="S, M, L, XL, XXL أو 40, 41, 42, 43"
-                    className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-bold focus:outline-none focus:border-amber-400"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-semibold focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1 text-[11px]">
+                  <label htmlFor="product-form-colors" className="block text-slate-800 font-semibold mb-1 text-xs">
                     الألوان المتاحة للموديل (افصل بفاصلة):
                   </label>
                   <input
+                    id="product-form-colors"
                     type="text"
                     value={availableColorsText}
                     onChange={(e) => setAvailableColorsText(e.target.value)}
                     placeholder="أسود, أبيض, كحلي, بيج, زيتي"
-                    className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-bold focus:outline-none focus:border-amber-400"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-semibold focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
@@ -870,7 +905,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
             {/* Quick Unit / Weight Suggestion Buttons */}
             <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              <span className="text-[11px] text-slate-600 font-bold">
+              <span className="text-xs text-slate-600 font-semibold">
                 اختيار سريع للوحدة / الوزن:
               </span>
               {(isPatisserie
@@ -896,10 +931,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   key={u}
                   type="button"
                   onClick={() => setUnit(u)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors border whitespace-nowrap ${
                     unit === u
-                      ? 'bg-amber-500 text-slate-950 border-amber-400 font-black'
-                      : 'bg-slate-100 text-slate-800 border-slate-200 hover:border-amber-400/50'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   {u}
@@ -908,18 +943,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
           </div>
 
-          {/* SECTION 3: FREE PRICE, COST, STOCK & LOW-STOCK THRESHOLD (NO FORCED +5!) */}
-          <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-4">
+          {/* SECTION 3: FREE PRICE, COST, STOCK & LOW-STOCK THRESHOLD */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="text-slate-900 font-black text-xs sm:text-sm flex items-center gap-2">
-                <TrendingUp className="h-4 w-4" />
+              <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 shrink-0" />
                 <span>3. السعر والتكلفة والرصيد (تعديل حر بالـ 1 أو اكتب أي رقم مباشرة)</span>
               </label>
 
               {/* Live Profit Margin Indicator */}
-              <div className="flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
-                <span className="text-[11px] text-slate-600">صافي ربح القطعة:</span>
-                <span className="font-mono font-black text-emerald-800 text-xs">
+              <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-slate-200 whitespace-nowrap">
+                <span className="text-xs text-slate-600">صافي ربح القطعة:</span>
+                <span className="font-mono tabular-nums font-bold text-emerald-700 text-xs">
                   +{formatCurrency(netProfitPerUnit, currency, dialect)} ({profitMarginPct}%)
                 </span>
               </div>
@@ -927,67 +962,73 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* 1. Selling Price */}
-              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5">
-                <label className="block text-slate-800 font-bold text-[11px]">
-                  سعر البيع للعميل (ج.م):
+              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                <label htmlFor="product-form-price" className="block text-slate-800 font-semibold text-xs">
+                  سعر البيع للعميل:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
                   <button
                     type="button"
+                    aria-label="نقص 1 من السعر"
                     onClick={() => setPrice((p) => Math.max(0, Number((p - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
-                    title="نقص 1 جنيه"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    title="نقص 1"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
                   <input
+                    id="product-form-price"
                     type="number"
                     min="0"
                     step="any"
                     required
                     value={price}
                     onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono font-black text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
+                    aria-label="زود 1 للسعر"
                     onClick={() => setPrice((p) => Number((p + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0"
-                    title="زود 1 جنيه"
+                    className="h-8 w-8 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-bold flex items-center justify-center shrink-0"
+                    title="زود 1"
                   >
-                    <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                    <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
 
               {/* 2. Cost Price */}
-              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5">
-                <label className="block text-slate-800 font-bold text-[11px]">
-                  التكلفة الفعلية علينا (ج.م):
+              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                <label htmlFor="product-form-cost" className="block text-slate-800 font-semibold text-xs">
+                  التكلفة الفعلية علينا:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
                   <button
                     type="button"
+                    aria-label="نقص 1 من التكلفة"
                     onClick={() => setCost((c) => Math.max(0, Number((c - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
-                    title="نقص 1 جنيه"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    title="نقص 1"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
                   <input
+                    id="product-form-cost"
                     type="number"
                     min="0"
                     step="any"
                     required
                     value={cost}
                     onChange={(e) => setCost(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
+                    aria-label="زود 1 للتكلفة"
                     onClick={() => setCost((c) => Number((c + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-600 text-slate-900 font-bold flex items-center justify-center shrink-0"
-                    title="زود 1 جنيه"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    title="زود 1"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -995,64 +1036,70 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {/* 3. Available Stock (Free +1 / -1 or Direct Input) */}
-              <div className="p-3 rounded-xl bg-slate-100 border border-emerald-500/30 space-y-1.5">
-                <label className="block text-emerald-800 font-bold text-[11px]">
+              <div className="p-3 rounded-lg bg-white border border-emerald-200 space-y-1.5">
+                <label htmlFor="product-form-stock" className="block text-emerald-800 font-semibold text-xs">
                   الرصيد المتاح بالمخزن (بالـ 1):
                 </label>
-                <div className="flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
                   <button
                     type="button"
+                    aria-label="نقص قطعة من الرصيد"
                     onClick={() => setStock((s) => Math.max(0, Number((s - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-rose-500/20 hover:text-rose-700 text-slate-700 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold flex items-center justify-center shrink-0"
                     title="نقص قطعة واحدة (-1)"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
                   <input
+                    id="product-form-stock"
                     type="number"
                     min="0"
                     step="any"
                     required
                     value={stock}
                     onChange={(e) => setStock(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-emerald-800 font-mono font-black text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-emerald-800 font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
+                    aria-label="زود قطعة للرصيد"
                     onClick={() => setStock((s) => Number((s + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center shrink-0"
                     title="زود قطعة واحدة (+1)"
                   >
-                    <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                    <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
 
               {/* 4. Low Stock Alert Threshold */}
-              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5">
-                <label className="block text-slate-800 font-bold text-[11px]">
+              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                <label htmlFor="product-form-threshold" className="block text-slate-800 font-semibold text-xs">
                   تنبيه النواقص عند رصيد:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
                   <button
                     type="button"
+                    aria-label="نقص حد التنبيه"
                     onClick={() => setLowStockThreshold((t) => Math.max(0, t - 1))}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
                   <input
+                    id="product-form-threshold"
                     type="number"
                     min="0"
                     step="1"
                     value={lowStockThreshold}
                     onChange={(e) => setLowStockThreshold(parseInt(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
+                    aria-label="زود حد التنبيه"
                     onClick={() => setLowStockThreshold((t) => t + 1)}
-                    className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-600 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -1062,28 +1109,30 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* SECTION 4: BARCODE & SKU */}
-          <div className="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-600 text-[11px] font-bold mb-1">
+                <label htmlFor="product-form-barcode" className="block text-slate-700 text-xs font-semibold mb-1">
                   رقم الباركود (Barcode):
                 </label>
                 <input
+                  id="product-form-barcode"
                   type="text"
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono text-xs focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums text-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
               <div>
-                <label className="block text-slate-600 text-[11px] font-bold mb-1">
+                <label htmlFor="product-form-sku" className="block text-slate-700 text-xs font-semibold mb-1">
                   كود الصنف بالمخزن (SKU):
                 </label>
                 <input
+                  id="product-form-sku"
                   type="text"
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono text-xs focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums text-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
@@ -1091,16 +1140,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             <button
               type="button"
               onClick={handleRegenerateCodes}
-              className="self-end sm:self-center flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-100 text-slate-800 font-bold text-xs transition-colors shrink-0"
+              className="self-end sm:self-center flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-slate-900" />
+              <RefreshCw className="h-3.5 w-3.5 text-slate-900 shrink-0" />
               <span>توليد باركود تلقائي</span>
             </button>
           </div>
 
           {/* Submit & Cancel Actions */}
           <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <span className="text-[11px] text-slate-600">
+            <span className="text-xs text-slate-600">
               يظهر الصنف بصورته فوراً في شاشة الكاشير وجدول المخزون بمجرد الحفظ.
             </span>
 
@@ -1108,17 +1157,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-100 text-slate-800 font-bold"
+                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold whitespace-nowrap shrink-0"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
-                className="flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
-                <Check className="h-4 w-4 stroke-[3]" />
+                <Check className="h-4 w-4 shrink-0" />
                 <span>
-                  {editingProduct ? 'حفظ التعديلات والصورة ✓' : 'إضافة الصنف للمنيو والمخزن ✓'}
+                  {editingProduct ? 'حفظ التعديلات والصورة' : 'إضافة الصنف للمنيو والمخزن'}
                 </span>
               </button>
             </div>

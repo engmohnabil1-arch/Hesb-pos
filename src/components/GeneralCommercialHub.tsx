@@ -29,6 +29,10 @@ import {
   Monitor,
   Usb,
   ShieldAlert,
+  Scale,
+  Scissors,
+  FlaskConical,
+  Users,
 } from 'lucide-react';
 import {
   BusinessActivityMode,
@@ -401,6 +405,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   });
   const [selectedPassMember, setSelectedPassMember] =
     useState<GymMemberSubscription | null>(null);
+  const [qrImageError, setQrImageError] = useState<boolean>(false);
   const [checkInSearch, setCheckInSearch] = useState('');
   const [gateAlertBanner, setGateAlertBanner] = useState<{
     status: 'green' | 'yellow' | 'red';
@@ -615,7 +620,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     const win = window.open('', '_blank', 'width=380,height=320');
     if (!win) {
       setDeductionToast(
-        `🏷️ تم تجهيز استيكر الزجاجة (${formula.formulaCode} · ${formula.bottleSizeMl}ml · ${formula.concentrationPct}%) للطباعة!`
+        `تم تجهيز استيكر الزجاجة (${formula.formulaCode} · ${formula.bottleSizeMl}ml · ${formula.concentrationPct}%) للطباعة`
       );
       setTimeout(() => setDeductionToast(null), 4000);
       window.print();
@@ -698,7 +703,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         status: 'yellow',
         member,
         daysLeft: member.frozenDaysRemaining || 0,
-        message: `❄️ اشتراك الكابتن «${member.name}» مجمّد حالياً (Freeze) — البوابة مغلقة لحين فك التجميد.`,
+        message: `اشتراك الكابتن «${member.name}» مجمّد حالياً — البوابة مغلقة لحين فك التجميد.`,
       });
       return;
     }
@@ -765,7 +770,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             totalAttendanceDays: newTotalCount,
           },
           daysLeft,
-          message: `🟢 البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — أهلاً بك يا ${member.name} | حضور الشهر: (${newMonthCount} يوم) · متبقي (${daysLeft} يوم)`,
+          message: `البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — أهلاً بك يا ${member.name} · حضور الشهر: ${newMonthCount} يوم · متبقي: ${daysLeft} يوم`,
         });
       } else {
         playGateTone('yellow');
@@ -777,7 +782,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             totalAttendanceDays: newTotalCount,
           },
           daysLeft,
-          message: `🟡 البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — تم تسجيل حضور «${member.name}» (${newMonthCount} يوم) · تنبيه: ينتهي خلال (${daysLeft} أيام)!`,
+          message: `البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث) — تم تسجيل حضور «${member.name}» (${newMonthCount} يوم) · تنبيه: ينتهي خلال ${daysLeft} أيام`,
         });
       }
     } else {
@@ -805,9 +810,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         status: 'red',
         member,
         daysLeft,
-        message: `🔴 البوابة مغلقة — انتهى اشتراك «${member.name}» منذ (${Math.abs(
+        message: `البوابة مغلقة — انتهى اشتراك «${member.name}» منذ ${Math.abs(
           daysLeft
-        )} أيام) — يرجى التجديد الآن لفتح البوابة.`,
+        )} أيام — يرجى التجديد الآن لفتح البوابة.`,
       });
     }
   };
@@ -820,7 +825,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       setGateRelayActivePulse(false);
       setDeductionToast(
         res.error ||
-          '❌ لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً بفتح البوابة!'
+          'لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً بفتح البوابة'
       );
       setTimeout(() => setDeductionToast(null), 4500);
       return;
@@ -928,7 +933,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     if (quotaType === 'pt') {
       if ((member.remainingPtSessions || 0) <= 0) {
         setDeductionToast(
-          `⚠️ رصيد حصص التدريب الشخصي (PT) للمشترك «${member.name}» (0) — يمكنك إضافة باكدج PT جديد للفاتورة الآن!`
+          `رصيد حصص التدريب الشخصي (PT) للمشترك «${member.name}» انتهى (0) — يمكنك إضافة باكدج PT جديد للفاتورة`
         );
         setTimeout(() => setDeductionToast(null), 4000);
         return;
@@ -946,9 +951,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       saveMembers(next);
       playGateTone('green');
       setDeductionToast(
-        `💪 تم خصم (1 حصة PT) للمشترك «${member.name}» مع (${
+        `تم خصم (1 حصة PT) للمشترك «${member.name}» مع (${
           member.assignedPtCaptain || 'كابتن الصالة'
-        }) — المتبقي الآن: (${nextCount} حصص PT)`
+        }) — المتبقي: ${nextCount} حصص`
       );
       setTimeout(() => setDeductionToast(null), 4000);
       return;
@@ -957,7 +962,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     if (quotaType === 'inbody') {
       if ((member.remainingInbodyCount || 0) <= 0) {
         setDeductionToast(
-          `⚠️ رصيد قياسات InBody للمشترك «${member.name}» انتهى (0) — يمكنك قطع تذكرة InBody منفردة بضغطة واحدة!`
+          `رصيد قياسات InBody للمشترك «${member.name}» انتهى (0) — يمكنك قطع تذكرة InBody منفردة بضغطة واحدة`
         );
         setTimeout(() => setDeductionToast(null), 4000);
         return;
@@ -969,7 +974,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       saveMembers(next);
       playGateTone('green');
       setDeductionToast(
-        `⚖️ تم خصم (1 قياس InBody) للمشترك «${member.name}» — المتبقي في باقته: (${nextCount} InBody)`
+        `تم خصم (1 قياس InBody) للمشترك «${member.name}» — المتبقي في الباقة: ${nextCount}`
       );
       setTimeout(() => setDeductionToast(null), 4000);
       return;
@@ -979,7 +984,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       const currentInv = member.invitationsRemaining ?? 2;
       if (currentInv <= 0) {
         setDeductionToast(
-          `⚠️ رصيد دعوات المرافقين (Guest Pass) للمشترك «${member.name}» انتهى — يمكن قطع تذكرة تمرينة يومية للمرافق!`
+          `رصيد دعوات المرافقين للمشترك «${member.name}» انتهى — يمكن قطع تذكرة تمرينة يومية للمرافق`
         );
         setTimeout(() => setDeductionToast(null), 4000);
         return;
@@ -991,7 +996,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       saveMembers(next);
       playGateTone('green');
       setDeductionToast(
-        `🎟️ تم تسجيل دخول مرافق (Guest Pass) على عضوية «${member.name}» — المتبقي: (${nextCount} دعوة)`
+        `تم تسجيل دخول مرافق على عضوية «${member.name}» — المتبقي: ${nextCount} دعوة`
       );
       setTimeout(() => setDeductionToast(null), 4000);
     }
@@ -1105,6 +1110,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     setNewMemberCardOrBioId('');
     setIsNewMemberModalOpen(false);
     setCardBindInput(created.rfidCardCode || created.biometricDeviceId || '');
+    setQrImageError(false);
     setSelectedPassMember(created);
   };
 
@@ -1127,37 +1133,37 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 1: GYM & FITNESS SMART GATE + WHATSAPP EXPIRY RADAR
          ===================================================================== */}
       {subMode === 'gym_fitness' && (
-        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
+        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
           {/* Compact Top Gym Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="h-8 w-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
                 <Dumbbell className="h-4 w-4" />
               </div>
-              <span className="text-xs sm:text-sm font-black text-slate-900">
+              <span className="text-xs sm:text-sm font-bold text-slate-900">
                 {isCashier
                   ? 'استقبال الجيم وتسجيل الحضور'
                   : `إدارة المشتركين وبوابة الدخول (${members.length} مشترك)`}
               </span>
 
-              {/* Live Turnstile Relay Indicator */}
+              {/* Live Turnstile Relay Indicator (Static Institutional Surface - No Animate Pulse) */}
               <span
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 border transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-colors font-mono tabular-nums whitespace-nowrap shrink-0 ${
                   gateRelayActivePulse
-                    ? 'bg-emerald-600 text-white border-emerald-700 animate-pulse'
-                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
                 }`}
                 title="حالة ذراع بوابة الجيم الإلكترونية أو القفل المغناطيسي للباب"
               >
                 {gateRelayActivePulse ? (
                   <>
-                    <Unlock className="h-3.5 w-3.5" />
-                    <span>البوابة: مفتوحة للدخول ({gateConfig.pulseDurationSeconds} ث)</span>
+                    <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>البوابة مفتوحة ({gateConfig.pulseDurationSeconds} ث)</span>
                   </>
                 ) : (
                   <>
                     <Lock className="h-3.5 w-3.5 text-slate-500" />
-                    <span>البوابة: مغلقة</span>
+                    <span>البوابة مغلقة</span>
                   </>
                 )}
               </span>
@@ -1168,10 +1174,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => handleManualGateOpen('فتح يدوي من شاشة الاستقبال')}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 title="إرسال نبضة فتح فورية للبوابة (تُسجل في تقرير الرقابة)"
               >
-                <Unlock className="h-3.5 w-3.5 text-emerald-700" />
+                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
                 <span>فتح البوابة</span>
               </button>
 
@@ -1184,7 +1190,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setKioskInputCode('');
                       setIsSelfKioskOpen(true);
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     title="فتح شاشة الكشك الذاتي للاعبين على مدخل الصالة (تمرير الكارت أو كود البصمة)"
                   >
                     <Monitor className="h-3.5 w-3.5 text-emerald-400" />
@@ -1194,17 +1200,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsGateAuditModalOpen(true)}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                     title="إعدادات ربط بوابة الجيم وقارئ الكروت وسجل الرقابة الأمنية"
                   >
-                    <Usb className="h-3.5 w-3.5 text-[#0F4C5C]" />
-                    <span>🔌 ربط البوابة وسجل الرقابة ({gateLogs.length})</span>
+                    <Usb className="h-3.5 w-3.5 text-slate-600" />
+                    <span>ربط البوابة وسجل الرقابة ({gateLogs.length})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsRadarModalOpen(true)}
-                    className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                   >
                     <BellRing className="h-3.5 w-3.5 text-amber-600" />
                     <span>
@@ -1217,21 +1223,20 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewMemberModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>مشترك جديد</span>
               </button>
             </div>
           </div>
-          {/* Morning Renewal Radar Strip (Admin configures threshold; Cashier only sees actionable renewals) */}
+
+          {/* Morning Renewal Radar Strip (Admin configures threshold) */}
           {!isCashier && (
-            <div className="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-black text-amber-950 flex-wrap">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 flex-wrap">
                 <BellRing className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
-                  إعدادات الإدارة — تنبيه قبل الانتهاء بـ
-                </span>
+                <span>إعدادات الإدارة — تنبيه قبل الانتهاء بـ</span>
                 <select
                   value={alertDaysThreshold}
                   onChange={(e) => {
@@ -1241,7 +1246,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       localStorage.setItem('hisba_gym_alert_days_v1', String(val));
                     } catch (_err) {}
                   }}
-                  className="rounded-lg bg-white border border-amber-400 px-2 py-0.5 text-xs font-black text-amber-950 cursor-pointer"
+                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-900 cursor-pointer"
                 >
                   <option value={1}>يوم واحد (24 ساعة)</option>
                   <option value={2}>يومين (48 ساعة)</option>
@@ -1249,14 +1254,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <option value={5}>5 أيام</option>
                   <option value={7}>7 أيام (أسبوع)</option>
                 </select>
-                <span>
-                  — ({expiringSoonMembers.length}) قارب على الانتهاء و ({expiredMembers.length}) منتهي
+                <span className="text-slate-600 font-mono tabular-nums">
+                  · {expiringSoonMembers.length} قارب على الانتهاء · {expiredMembers.length} منتهي
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRadarModalOpen(true)}
-                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>إرسال تذكير واتساب</span>
@@ -1290,20 +1295,20 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                 }}
                 placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0F4C5C]"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
               />
             </div>
 
             {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[10px] font-black text-slate-500 ml-1 shrink-0">
-                ⚡ قطع تذكرة فورية للكاشير:
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+              <span className="text-[11px] font-semibold text-slate-500 ml-1 shrink-0">
+                تذاكر فورية:
               </span>
               {[
-                { title: 'تمرينة يومية Walk-In Day Pass', price: 80, unit: 'حصة يومية', badge: '🏋️' },
-                { title: 'قياس InBody وتحليل عضلات ودهون', price: 70, unit: 'قياس InBody', badge: '⚖️' },
-                { title: 'جلسة ساونا وجاكوزي واستشفاء', price: 120, unit: 'جلسة استشفاء', badge: '🧖‍♂️' },
-                { title: 'باكدج 8 حصص تدريب شخصي PT', price: 1200, unit: 'باكدج 8 حصص', badge: '💪' },
+                { title: 'تمرينة يومية Walk-In Day Pass', price: 80, unit: 'حصة يومية' },
+                { title: 'قياس InBody وتحليل عضلات ودهون', price: 70, unit: 'قياس InBody' },
+                { title: 'جلسة ساونا وجاكوزي واستشفاء', price: 120, unit: 'جلسة استشفاء' },
+                { title: 'باكدج 8 حصص تدريب شخصي PT', price: 1200, unit: 'باكدج 8 حصص' },
               ].map((quickTicket) => (
                 <button
                   key={quickTicket.title}
@@ -1316,12 +1321,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: 'تذكرة سريعة من شاشة استقبال الجيم',
                     })
                   }
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-800 border border-slate-200 text-[10px] font-black transition shrink-0 cursor-pointer flex items-center gap-1"
+                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-900 hover:text-white text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono tabular-nums"
                 >
-                  <span>{quickTicket.badge}</span>
-                  <span>
-                    {quickTicket.unit} ({quickTicket.price} ج)
-                  </span>
+                  {quickTicket.unit} ({quickTicket.price} ج)
                 </button>
               ))}
             </div>
@@ -1329,14 +1331,15 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Instant PT / InBody / Guest Pass Deduction Toast */}
           {deductionToast && (
-            <div className="rounded-xl bg-emerald-950 text-white px-3.5 py-2.5 text-xs font-black flex items-center justify-between gap-2 shadow-sm">
+            <div className="rounded-xl bg-slate-900 text-white px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
               <span>{deductionToast}</span>
               <button
                 type="button"
                 onClick={() => setDeductionToast(null)}
-                className="text-emerald-300 hover:text-white text-xs font-black cursor-pointer"
+                aria-label="إغلاق"
+                className="p-1 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -1344,21 +1347,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Active Gate Audio/Color Feedback Banner */}
           {gateAlertBanner && (
             <div
-              className={`rounded-2xl p-3.5 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              className={`rounded-xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                 gateAlertBanner.status === 'green'
-                  ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                   : gateAlertBanner.status === 'yellow'
-                  ? 'bg-amber-50 border-amber-400 text-amber-950'
-                  : 'bg-rose-50 border-rose-400 text-rose-950'
+                  ? 'bg-amber-50 border-amber-200 text-amber-950'
+                  : 'bg-rose-50 border-rose-200 text-rose-950'
               }`}
             >
-              <div className="flex items-center gap-2.5 text-xs font-black">
+              <div className="flex items-center gap-2.5 text-xs font-semibold">
                 {gateAlertBanner.status === 'green' ? (
-                  <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 ) : gateAlertBanner.status === 'yellow' ? (
-                  <AlertTriangle className="h-6 w-6 text-amber-600 shrink-0" />
+                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
                 ) : (
-                  <XCircle className="h-6 w-6 text-rose-600 shrink-0" />
+                  <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
                 )}
                 <span>{gateAlertBanner.message}</span>
               </div>
@@ -1374,7 +1377,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           gateAlertBanner.daysLeft
                         )
                       }
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       <span>واتساب</span>
@@ -1384,7 +1387,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       onClick={() =>
                         handleRenewMemberNow(gateAlertBanner.member, 30, 600)
                       }
-                      className="px-3 py-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-[11px] font-black cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       تجديد فوري
                     </button>
@@ -1393,7 +1396,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <button
                   type="button"
                   onClick={() => setGateAlertBanner(null)}
-                  className="p-1.5 rounded-lg bg-white/80 text-slate-600 hover:text-slate-900 cursor-pointer"
+                  aria-label="إغلاق"
+                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1402,7 +1406,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           )}
 
           {/* Quick Member Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {filteredCheckInMembers.map((m) => {
               const days = calculateMemberDaysRemaining(m.endDate);
               const memberThreshold = m.reminderDaysBeforeExpiry || alertDaysThreshold;
@@ -1416,51 +1420,52 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               return (
                 <div
                   key={m.id}
-                  className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${
+                  className={`rounded-xl border p-3 flex flex-col justify-between gap-2.5 bg-white ${
                     m.isFrozen
-                      ? 'bg-sky-50/70 border-sky-200'
+                      ? 'border-sky-200'
                       : isExp
-                      ? 'bg-rose-50/70 border-rose-200'
+                      ? 'border-rose-200'
                       : isSoon
-                      ? 'bg-amber-50/80 border-amber-300'
-                      : 'bg-slate-50 border-slate-200'
+                      ? 'border-amber-200'
+                      : 'border-slate-200'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-black text-slate-900 truncate">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-900 truncate">
                           {m.name}
                         </span>
                         <span
-                          className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-black text-[#0F4C5C]"
+                          className="font-mono tabular-nums text-[11px] font-semibold text-slate-500"
                           dir="ltr"
                         >
                           {m.memberCode}
                         </span>
                       </div>
-                      <div className="text-[11px] font-bold mt-0.5 flex items-center gap-2 flex-wrap">
+                      <div className="text-[11px] font-semibold mt-0.5 flex items-center gap-2 flex-wrap font-mono tabular-nums">
                         {m.isFrozen ? (
                           <span className="text-sky-700">
-                            ❄️ مجمّد (متبقي {m.frozenDaysRemaining} يوم)
+                            مجمّد · متبقي {m.frozenDaysRemaining} يوم
                           </span>
                         ) : isExp ? (
                           <span className="text-rose-700">
-                            🔴 منتهي منذ {Math.abs(days)} يوم
+                            منتهي منذ {Math.abs(days)} يوم
                           </span>
                         ) : isSoon ? (
-                          <span className="text-amber-800">
-                            🟡 ينتهي خلال {days} أيام! (تنبيه قبل {memberThreshold} يوم)
+                          <span className="text-amber-700">
+                            ينتهي خلال {days} أيام · تنبيه قبل {memberThreshold} يوم
                           </span>
                         ) : (
                           <span className="text-emerald-700">
-                            🟢 ساري (متبقي {days} يوم)
+                            ساري · متبقي {days} يوم
                           </span>
                         )}
                         {m.lastWhatsappReminderSentIso && (
-                          <span className="text-[10px] text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                            تم التذكير واتساب ✓
-                          </span>
+                          <>
+                            <span aria-hidden="true" className="text-slate-300">·</span>
+                            <span className="text-emerald-700">تم التذكير واتساب</span>
+                          </>
                         )}
                       </div>
                     </div>
@@ -1469,7 +1474,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCheckInMember(m)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0F4C5C] hover:bg-[#092E38] text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                         title="تسجيل حضور المشترك على البوابة وزيادة عداد الحضور الشهري"
                       >
                         <UserCheck className="h-3.5 w-3.5" />
@@ -1481,7 +1486,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSendWhatsappReminder(m, days)}
-                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors"
                             title="إرسال تنبيه واتساب للمشترك"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
@@ -1490,7 +1495,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           <button
                             type="button"
                             onClick={() => handleToggleFreezeMember(m)}
-                            className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-sky-700 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-sky-700 cursor-pointer transition-colors"
                             title={
                               m.isFrozen
                                 ? 'فك تجميد الاشتراك (Unfreeze)'
@@ -1513,87 +1518,91 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             m.rfidCardCode || m.biometricDeviceId || ''
                           );
                           setCardBindSavedMsg('');
+                          setQrImageError(false);
                           setSelectedPassMember(m);
                         }}
-                        className="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                         title="عرض كارت الـ QR الرقمي للمشترك"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-[#0F4C5C]" />
+                        <QrCode className="h-3.5 w-3.5 text-slate-600" />
                         <span>QR العضوية</span>
                       </button>
                     </div>
                   </div>
 
                   {/* 1-Tap PT Session / InBody / Guest Pass Deduction & PT Captain Selector */}
-                  <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1">
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleDeductMemberQuota(m, 'pt')}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition cursor-pointer flex items-center gap-1 ${
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums ${
                           m.remainingPtSessions > 0
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
-                            : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
                         }`}
                         title="اضغط لخصم حصة تدريب شخصي PT واحدة من رصيد المشترك"
                       >
-                        <span>💪 حصة PT: {m.remainingPtSessions}</span>
-                        <span className="px-1 rounded bg-black/20 text-[9px]">-1</span>
+                        <span>حصة PT: {m.remainingPtSessions}</span>
+                        <span className="opacity-80">-1</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleDeductMemberQuota(m, 'inbody')}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-black transition cursor-pointer flex items-center gap-1 ${
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums border ${
                           m.remainingInbodyCount > 0
-                            ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs'
-                            : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border-slate-200'
                         }`}
                         title="اضغط لخصم قياس InBody واحد من رصيد المشترك"
                       >
-                        <span>⚖️ InBody: {m.remainingInbodyCount}</span>
-                        <span className="px-1 rounded bg-black/15 text-[9px]">-1</span>
+                        <span>InBody: {m.remainingInbodyCount}</span>
+                        <span className="opacity-75">-1</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleDeductMemberQuota(m, 'invitation')}
-                        className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-black transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                         title="خصم دعوة مرافق (Guest Pass) من رصيد العضوية"
                       >
-                        🎟️ دعوات: {invitationsLeft} (-1)
+                        دعوات: {invitationsLeft} (-1)
                       </button>
                     </div>
 
                     <select
                       value={m.assignedPtCaptain || 'كابتن سيف (PT)'}
                       onChange={(e) => handleAssignPtCaptain(m.id, e.target.value)}
-                      className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-black text-slate-700 cursor-pointer"
+                      className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
                       title="مدرب الـ PT المسؤول عن اللاعب"
                     >
-                      <option value="كابتن سيف (PT)">🏋️ كابتن سيف (PT)</option>
-                      <option value="كابتن مروان (تأهيل)">🏋️ كابتن مروان (تأهيل)</option>
-                      <option value="كابتن نورهان (فيتنس)">🏋️ كابتن نورهان (فيتنس)</option>
+                      <option value="كابتن سيف (PT)">كابتن سيف (PT)</option>
+                      <option value="كابتن مروان (تأهيل)">كابتن مروان (تأهيل)</option>
+                      <option value="كابتن نورهان (فيتنس)">كابتن نورهان (فيتنس)</option>
                       <option value="بدون مدرب خاص">بدون مدرب خاص</option>
                     </select>
                   </div>
 
-                  {/* Member History & Attendance Counters Strip (Admin sees full history; Cashier only sees current attendance) */}
+                  {/* Member History & Attendance Counters Strip (Unboxed typographic row) */}
                   {!isCashier && (
-                    <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-black text-slate-600">
-                      <span className="bg-white/90 px-2 py-0.5 rounded border border-slate-200/80">
-                        📅 أول اشتراك: <strong className="font-mono text-slate-900">{joinDate}</strong>
+                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500 font-mono tabular-nums">
+                      <span>
+                        أول اشتراك: <strong className="font-semibold text-slate-800">{joinDate}</strong>
                       </span>
-                      <span className="bg-white/90 px-2 py-0.5 rounded border border-slate-200/80">
-                        🔄 تجديدات السنة: <strong className="font-mono text-[#0F4C5C]">{renewalsThisYear} مرات</strong>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span>
+                        تجديدات السنة: <strong className="font-semibold text-slate-800">{renewalsThisYear} مرات</strong>
                       </span>
-                      <span className="bg-emerald-50 text-emerald-900 px-2 py-0.5 rounded border border-emerald-200">
-                        🏋️ حضور الشهر: <strong className="font-mono">{monthAttendance} يوم / 30</strong>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span className="text-emerald-700 font-semibold">
+                        حضور الشهر: {monthAttendance} / 30 يوم
                       </span>
                       {m.lastCheckInIso && (
-                        <span className="text-slate-500">
-                          آخر حضور: {m.lastCheckInIso}
-                        </span>
+                        <>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span>آخر حضور: {m.lastCheckInIso}</span>
+                        </>
                       )}
                     </div>
                   )}
@@ -1608,34 +1617,34 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 2: ELECTRICAL, HARDWARE & AUTO PARTS (Meter Sales + Warranty + Trade Discount)
          ===================================================================== */}
       {subMode === 'hardware_electrical' && (
-        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-              <Ruler className="h-4 w-4 text-[#0F4C5C]" />
-              <span>
-                حاسبة البيع بالمتر / اللفة + شهادة ضمان الصنف + خصم الفنيين والمقاولين
-              </span>
+        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <Ruler className="h-4 w-4" />
+              </div>
+              <span>حاسبة البيع بالمتر / اللفة وشهادة الضمان</span>
             </div>
-            <span className="text-[11px] font-bold text-emerald-700">
+            <span className="text-xs font-medium text-slate-500">
               يُطبع الضمان تلقائياً على البون الحراري
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 اسم السلك / الخرطوم / قطعة الغيار:
               </label>
               <input
                 type="text"
                 value={wireName}
                 onChange={(e) => setWireName(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الكمية بالمتر / القطعة:
               </label>
               <input
@@ -1644,12 +1653,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 step="0.5"
                 value={metersCount}
                 onChange={(e) => setMetersCount(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 <span>سعر المتر / الوحدة:</span>
               </label>
               <input
@@ -1661,7 +1670,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setMeterPrice(e.target.value);
                 }}
-                className={`w-full rounded-xl border px-3 py-2 text-center font-mono text-xs font-black ${
+                className={`w-full rounded-lg border px-3 py-2 text-center font-mono tabular-nums text-xs font-bold ${
                   isAdmin
                     ? 'bg-slate-50 border-slate-200 text-slate-900'
                     : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
@@ -1670,13 +1679,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 مدة الضمان على البون:
               </label>
               <select
                 value={warrantyMonths}
                 onChange={(e) => setWarrantyMonths(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
               >
                 <option value="0">بدون ضمان</option>
                 <option value="6">ضمان 6 شهور</option>
@@ -1687,10 +1696,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             {isAdmin ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-black text-slate-600">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-600">
                   خصم المقاول / الفني:
                 </span>
                 {[0, 5, 10, 15].map((pct) => (
@@ -1698,10 +1707,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     key={pct}
                     type="button"
                     onClick={() => setTradeDiscountPct(pct)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums ${
                       tradeDiscountPct === pct
-                        ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     {pct === 0 ? 'سعر جمهور' : `خصم فني ${pct}%`}
@@ -1709,7 +1718,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="text-[11px] font-bold text-slate-500">
+              <div className="text-xs font-medium text-slate-500">
                 السعر المعتمد للجمهور
               </div>
             )}
@@ -1734,7 +1743,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }`,
                 });
               }}
-              className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>إضافة للفاتورة مع شهادة الضمان</span>
@@ -1747,23 +1756,25 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 3: BOOKSTORE, STATIONERY & COPY CENTER (Instant Print/Copy Calculator)
          ===================================================================== */}
       {subMode === 'bookstore_stationary' && (
-        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-              <Printer className="h-4 w-4 text-[#0F4C5C]" />
-              <span>حاسبة خدمات التصوير والطباعة والتغليف الفورية للمكتبات</span>
+        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <Printer className="h-4 w-4" />
+              </div>
+              <span>حاسبة خدمات التصوير والطباعة والتغليف للمكتبات</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 نوع الخدمة الفورية:
               </label>
               <select
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
               >
                 <option value="تصوير ورق ليزر A4">تصوير ورق ليزر A4</option>
                 <option value="طباعة ألوان ليزر فاخرة">طباعة ألوان ليزر فاخرة</option>
@@ -1773,7 +1784,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 عدد الورق / النسخ:
               </label>
               <input
@@ -1781,12 +1792,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 min="1"
                 value={pagesCount}
                 onChange={(e) => setPagesCount(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 <span>سعر الورقة (ج.م):</span>
               </label>
               <input
@@ -1799,7 +1810,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setPageRate(e.target.value);
                 }}
-                className={`w-full rounded-xl border px-3 py-2 text-center font-mono text-xs font-black ${
+                className={`w-full rounded-lg border px-3 py-2 text-center font-mono tabular-nums text-xs font-bold ${
                   isAdmin
                     ? 'bg-slate-50 border-slate-200 text-slate-900'
                     : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
@@ -1808,13 +1819,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 إضافة تغليف / كعب سلك:
               </label>
               <select
                 value={bindingExtra}
                 onChange={(e) => setBindingExtra(parseInt(e.target.value, 10))}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
               >
                 <option value={0}>بدون تغليف (0 ج)</option>
                 <option value={15}>كعب سلك حلزوني (+15 ج)</option>
@@ -1823,10 +1834,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <div className="text-xs font-black text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="text-xs font-semibold text-slate-700">
               الإجمالي المحسوب:{' '}
-              <span className="text-[#0F4C5C] font-mono text-sm">
+              <span className="text-slate-900 font-mono tabular-nums text-sm font-bold">
                 {(
                   (parseFloat(pagesCount) || 1) * (parseFloat(pageRate) || 1) +
                   bindingExtra
@@ -1851,7 +1862,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       : undefined,
                 });
               }}
-              className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>إضافة الخدمة للفاتورة</span>
@@ -1864,27 +1875,27 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           5. PRODUCE MARKET (محلات الخضار والفاكهة والطازج): QUICK WEIGHT SCALE & DAILY BOARD
          ===================================================================== */}
       {subMode === 'produce_market' && (
-        <div className="bg-emerald-50/90 border-2 border-emerald-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-base shadow-sm">
-                🥬
-              </span>
+        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <Scale className="h-4 w-4" />
+              </div>
               <div>
-                <h4 className="text-xs font-black text-emerald-950">
-                  حاسبة الميزان الرقمي السريع وبورصة أسعار الخضار والفاكهة اليومية
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                  حاسبة الميزان الرقمي السريع وبورصة أسعار الخضار والفاكهة
                 </h4>
-                <p className="text-[11px] font-bold text-emerald-700">
-                  بيع بالوزن الحر (ربع كيلو / نصف كيلو / كيلو إلا ربع / بالجرام) أو بالمبلغ مباشرة («عايز بـ 30 جنيه») + تجهيز وتقطيع
+                <p className="text-[11px] font-medium text-slate-500">
+                  بيع بالوزن الحر أو بالمبلغ مباشرة مع خيارات التجهيز والتقطيع
                 </p>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-black">
+            <span className="text-[11px] font-medium text-slate-500">
               ميزان الكاشير السريع · يقبل الكسور والأوزان الدقيقة
             </span>
           </div>
 
-          {/* Quick Produce Items Preset Pills */}
+          {/* Quick Produce Items Preset Buttons */}
           <div className="flex flex-wrap gap-1.5">
             {[
               { name: 'طماطم بلدي صلصة وسلطة درجة أولى', price: 20 },
@@ -1908,10 +1919,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceKiloPrice(String(item.price));
                     setProduceTargetAmount('');
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                      : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100/70'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {item.name} ({item.price} ج/ك)
@@ -1920,21 +1931,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             })}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
             <div>
-              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الصنف الطازج (خضار / فاكهة)
               </label>
               <input
                 type="text"
                 value={produceSelectedItem}
                 onChange={(e) => setProduceSelectedItem(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 سعر الكيلو اليوم (ج.م)
               </label>
               <input
@@ -1944,12 +1955,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceKiloPrice(e.target.value);
                   setProduceTargetAmount('');
                 }}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الوزن بالجرام (1000 جرام = 1 كيلو)
               </label>
               <input
@@ -1960,17 +1971,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceWeightGrams(Math.max(50, parseInt(e.target.value, 10) || 0));
                   setProduceTargetAmount('');
                 }}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-emerald-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 أو بيع بالمبلغ مباشرة («عايز بـ كام جنيه؟»)
               </label>
               <input
                 type="number"
-                placeholder="مثال: بـ 25 جنيه..."
+                placeholder="مثال: 25 جنيه..."
                 value={produceTargetAmount}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1982,15 +1993,15 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(calcGrams);
                   }
                 }}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-amber-400 bg-amber-50/70 text-xs font-black text-slate-900 placeholder:text-amber-700/60"
+                className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-amber-50/50 text-xs font-mono tabular-nums font-bold text-slate-900 placeholder:text-slate-400"
               />
             </div>
           </div>
 
           {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] font-black text-emerald-900 ml-1">أوزان سريعة:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 ml-1">أوزان سريعة:</span>
               {[
                 { label: 'ربع كيلو (250 جم)', grams: 250 },
                 { label: 'نصف كيلو (500 جم)', grams: 500 },
@@ -2008,10 +2019,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(w.grams);
                     setProduceTargetAmount('');
                   }}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     produceWeightGrams === w.grams && !produceTargetAmount
-                      ? 'bg-emerald-700 text-white border-emerald-800'
-                      : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {w.label}
@@ -2020,11 +2031,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black text-emerald-900">تجهيز:</span>
+              <span className="text-[11px] font-semibold text-slate-600">تجهيز:</span>
               <select
                 value={produceCuttingOption}
                 onChange={(e) => setProduceCuttingOption(e.target.value)}
-                className="px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-black text-emerald-950"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
               >
                 <option value="بدون تجهيز (وزن صافي)">بدون تجهيز (وزن صافي)</option>
                 <option value="تقوير وتنظيف للمحشي (+10 ج)">تقوير وتنظيف للمحشي (+10 ج)</option>
@@ -2053,22 +2064,27 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 : `${produceWeightGrams} جرام`;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-emerald-200">
-                <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700 font-mono tabular-nums">
                   <span>
                     الوزن الصافي:{' '}
-                    <strong className="text-emerald-700">{weightLabel}</strong>
+                    <strong className="text-slate-900">{weightLabel}</strong>
                   </span>
+                  <span aria-hidden="true" className="text-slate-300">·</span>
                   <span>
-                    سعر الكيلو: <strong>{kPrice} ج.م</strong>
+                    سعر الكيلو: <strong className="text-slate-900">{kPrice} ج.م</strong>
                   </span>
                   {extraPrep > 0 && (
-                    <span className="text-amber-700">
-                      + خدمة تجهيز ({extraPrep} ج.م)
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span className="text-amber-700">
+                        تجهيز (+{extraPrep} ج.م)
+                      </span>
+                    </>
                   )}
-                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 text-sm">
-                    الإجمالي المطلوب: {finalPrice} ج.م
+                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span className="text-emerald-700 text-sm font-bold">
+                    الإجمالي: {finalPrice} ج.م
                   </span>
                 </div>
 
@@ -2084,10 +2100,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: `وزن الميزان: ${weightLabel} × ${kPrice} ج/كجم | ${produceCuttingOption}`,
                     });
                   }}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
-                  إضافة الصنف بالوزن للفاتورة ({finalPrice} ج.م)
+                  <span>إضافة الصنف بالوزن ({finalPrice} ج.م)</span>
                 </button>
               </div>
             );
@@ -2095,17 +2111,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Admin Spoilage & Tare Quick Tracker */}
           {isAdmin && (
-            <div className="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-black text-emerald-950">
-                  ♻️ سجل فرز الهالك والتوالف اليومي (لضبط جرد الأقفاص):
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-slate-600 font-mono tabular-nums">
+                <span className="font-semibold text-slate-900">
+                  سجل فرز الهالك والتوالف اليومي:
                 </span>
                 {produceSpoilageList.map((sp) => (
-                  <span
-                    key={sp.id}
-                    className="px-2 py-0.5 rounded-lg bg-amber-100/90 border border-amber-300 text-amber-950 font-bold"
-                  >
-                    {sp.item}: {sp.weightKg} كجم ({sp.reason})
+                  <span key={sp.id} className="text-[11px] font-medium text-amber-800">
+                    {sp.item} ({sp.weightKg} كجم · {sp.reason})
                   </span>
                 ))}
               </div>
@@ -2115,21 +2128,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={newSpoilageItem}
                   onChange={(e) => setNewSpoilageItem(e.target.value)}
                   placeholder="الصنف..."
-                  className="w-28 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                  className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
                 />
                 <input
                   type="number"
                   value={newSpoilageKg}
                   onChange={(e) => setNewSpoilageKg(e.target.value)}
                   placeholder="كجم"
-                  className="w-14 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                  className="w-16 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
                 />
                 <input
                   type="text"
                   value={newSpoilageReason}
                   onChange={(e) => setNewSpoilageReason(e.target.value)}
                   placeholder="السبب (فرز تاني / تالف)"
-                  className="w-32 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold"
+                  className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
                 />
                 <button
                   type="button"
@@ -2150,7 +2163,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       },
                     ]);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[10px] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   + تسجيل فرز/هالك
                 </button>
@@ -2164,23 +2177,23 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           6. BEAUTY SALON & BARBERSHOP (الكوافير الحريمي والرجالي والبيوتي سنتر)
          ===================================================================== */}
       {subMode === 'beauty_salon' && (
-        <div className="bg-fuchsia-50/90 border-2 border-fuchsia-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-fuchsia-700 text-white flex items-center justify-center font-black text-base shadow-sm">
-                💇‍♀️
-              </span>
+        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <Scissors className="h-4 w-4" />
+              </div>
               <div>
-                <h4 className="text-xs font-black text-fuchsia-950">
-                  لوحة إدارة كراسي الكوافير والبيوتي سنتر وحجوزات العرسان والعرائس وعمولة المختصين
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                  لوحة إدارة كراسي الكوافير والبيوتي سنتر وحجوزات المواعيد
                 </h4>
-                <p className="text-[11px] font-bold text-fuchsia-700">
-                  تخصيص الكابتن / الكوافيرة لكل جلسة + حساب العمولة الفورية + جدول مواعيد العرسان والعرائس وجلسات البروتين والصبغة
+                <p className="text-[11px] font-medium text-slate-500">
+                  تخصيص المختص لكل جلسة وحساب العمولة الفورية وجدول مواعيد العرسان والعرائس
                 </p>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 text-[10px] font-black">
-              حساب عمولة الكابتن/الكوافيرة تلقائياً · حجوزات مواعيد وعربون
+            <span className="text-[11px] font-medium text-slate-500">
+              حساب عمولة المختص تلقائياً · حجوزات مواعيد وعربون
             </span>
           </div>
 
@@ -2205,10 +2218,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setSalonServicePrice(String(srv.price));
                     setSalonCommissionPct(srv.comm);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-fuchsia-700 text-white border-fuchsia-800 shadow-sm'
-                      : 'bg-white text-fuchsia-950 border-fuchsia-200 hover:bg-fuchsia-100/70'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {srv.name} ({srv.price} ج)
@@ -2218,27 +2231,27 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           </div>
 
           {/* Stylist, Chair, Price, Commission, and Customer Inputs */}
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الخدمة أو الباقة المنفذة
               </label>
               <input
                 type="text"
                 value={salonServiceName}
                 onChange={(e) => setSalonServiceName(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الكابتن / الكوافيرة (المختص)
               </label>
               <select
                 value={salonStylistName}
                 onChange={(e) => setSalonStylistName(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
               >
                 <option value="كابتن إسلام (حلاقة وتدريج VIP)">كابتن إسلام (حلاقة وتدريج VIP)</option>
                 <option value="مدام سارة (صبغة وبروتين وعرائس)">مدام سارة (صبغة وبروتين وعرائس)</option>
@@ -2248,13 +2261,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الكرسي / الغرفة
               </label>
               <select
                 value={salonChairNumber}
                 onChange={(e) => setSalonChairNumber(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
               >
                 <option value="كرسي 1 - رجالي">كرسي 1 - رجالي</option>
                 <option value="كرسي 2 - رجالي">كرسي 2 - رجالي</option>
@@ -2265,19 +2278,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 سعر الخدمة (ج.م)
               </label>
               <input
                 type="number"
                 value={salonServicePrice}
                 onChange={(e) => setSalonServicePrice(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-fuchsia-300 bg-white text-xs font-black text-slate-900"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-fuchsia-900 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1 font-mono tabular-nums">
                 عمولة المختص ({salonCommissionPct}%)
               </label>
               <div className="flex items-center gap-1">
@@ -2286,10 +2299,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     key={pct}
                     type="button"
                     onClick={() => setSalonCommissionPct(pct)}
-                    className={`flex-1 py-1.5 rounded-lg text-[10px] font-black cursor-pointer border ${
+                    className={`flex-1 py-2 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors font-mono tabular-nums ${
                       salonCommissionPct === pct
-                        ? 'bg-fuchsia-700 text-white border-fuchsia-800'
-                        : 'bg-white text-fuchsia-900 border-fuchsia-200'
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     {pct}%
@@ -2306,27 +2319,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             const salonNetShare = sPrice - stylistCommissionVal;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-fuchsia-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     placeholder="اسم العميل / العريس / العروسة (اختياري)..."
                     value={salonCustomerName}
                     onChange={(e) => setSalonCustomerName(e.target.value)}
-                    className="w-48 px-2.5 py-1 rounded-lg border border-fuchsia-200 text-xs font-bold"
+                    className="w-48 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
                   />
                   <input
                     type="text"
                     placeholder="رقم الموبايل / واتساب..."
                     value={salonCustomerPhone}
                     onChange={(e) => setSalonCustomerPhone(e.target.value)}
-                    className="w-36 px-2.5 py-1 rounded-lg border border-fuchsia-200 text-xs font-bold"
+                    className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono tabular-nums font-medium"
                   />
-                  <div className="flex items-center gap-2 text-[11px] font-black text-slate-700">
-                    <span className="px-2 py-0.5 rounded-lg bg-fuchsia-100 text-fuchsia-900">
-                      عمولة المختص ({salonCommissionPct}%): {stylistCommissionVal} ج.م
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 font-mono tabular-nums">
+                    <span>
+                      عمولة المختص ({salonCommissionPct}%): <strong className="text-slate-900">{stylistCommissionVal} ج.م</strong>
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900">
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span className="text-emerald-700 font-bold">
                       صافي السنتر: {salonNetShare} ج.م
                     </span>
                   </div>
@@ -2344,64 +2358,64 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: salonCustomerPhone.trim() || undefined,
                     });
                   }}
-                  className="px-4 py-2 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-800 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
-                  إضافة الجلسة للفاتورة ({sPrice} ج.م)
+                  <span>إضافة الجلسة للفاتورة ({sPrice} ج.م)</span>
                 </button>
               </div>
             );
           })()}
 
           {/* Today's Salon & Bridal Appointments Radar */}
-          <div className="bg-white rounded-xl border border-fuchsia-200 p-2.5 space-y-2">
+          <div className="pt-3 border-t border-slate-100 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black text-fuchsia-950 flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-fuchsia-600" />
-                جدول مواعيد اليوم وحجوزات العرسان والعرائس والبروتين ({salonAppointments.length} حجز)
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 font-mono tabular-nums">
+                <Calendar className="w-4 h-4 text-slate-600" />
+                <span>جدول مواعيد اليوم وحجوزات العرسان والعرائس والبروتين ({salonAppointments.length} حجز)</span>
               </span>
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="text"
                   placeholder="اسم العميل/العروسة..."
                   value={newAptCustomer}
                   onChange={(e) => setNewAptCustomer(e.target.value)}
-                  className="w-32 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
                 />
                 <input
                   type="text"
                   placeholder="الموبايل..."
                   value={newAptPhone}
                   onChange={(e) => setNewAptPhone(e.target.value)}
-                  className="w-24 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-medium"
                 />
                 <input
                   type="text"
                   placeholder="الباقة/الخدمة..."
                   value={newAptService}
                   onChange={(e) => setNewAptService(e.target.value)}
-                  className="w-32 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
                 />
                 <input
                   type="text"
                   placeholder="الموعد (08:00 م)"
                   value={newAptTime}
                   onChange={(e) => setNewAptTime(e.target.value)}
-                  className="w-20 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-medium"
                 />
                 <input
                   type="number"
                   placeholder="الإجمالي"
                   value={newAptTotal}
                   onChange={(e) => setNewAptTotal(e.target.value)}
-                  className="w-16 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
                 />
                 <input
                   type="number"
                   placeholder="العربون"
                   value={newAptDeposit}
                   onChange={(e) => setNewAptDeposit(e.target.value)}
-                  className="w-16 px-2 py-1 rounded-lg border border-fuchsia-200 text-[11px] font-bold"
+                  className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
                 />
                 <button
                   type="button"
@@ -2424,43 +2438,43 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setNewAptCustomer('');
                     setNewAptPhone('');
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-[10px] font-black cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   + حجز موعد جديد
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               {salonAppointments.map((apt) => {
                 const remaining = Math.max(0, apt.totalPrice - apt.depositPaid);
                 return (
                   <div
                     key={apt.id}
-                    className={`p-2 rounded-xl border text-[11px] flex flex-col justify-between gap-1.5 ${
+                    className={`p-3 rounded-xl border text-xs flex flex-col justify-between gap-2 ${
                       apt.status === 'in_chair'
-                        ? 'bg-fuchsia-50 border-fuchsia-400'
+                        ? 'bg-slate-50 border-slate-300'
                         : apt.status === 'completed'
-                        ? 'bg-emerald-50 border-emerald-300'
-                        : 'bg-slate-50 border-slate-200'
+                        ? 'bg-emerald-50/50 border-emerald-200'
+                        : 'bg-white border-slate-200'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-black text-slate-900">{apt.customerName}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-fuchsia-700 text-white text-[10px] font-black">
-                          ⏰ {apt.timeSlot}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 truncate">{apt.customerName}</span>
+                        <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-600 shrink-0">
+                          {apt.timeSlot}
                         </span>
                       </div>
-                      <p className="text-[10px] font-bold text-slate-600 mt-0.5">{apt.serviceName}</p>
-                      <p className="text-[10px] font-black text-fuchsia-800 mt-0.5">
+                      <p className="text-[11px] font-medium text-slate-600 mt-1">{apt.serviceName}</p>
+                      <p className="text-[11px] font-semibold text-slate-800 mt-1">
                         المختص: {apt.stylistName}
                       </p>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/80">
-                      <span className="text-[10px] font-black text-slate-700">
-                        إجمالي: {apt.totalPrice} ج | عربون: {apt.depositPaid} ج |{' '}
-                        <strong className="text-rose-700">متبقي: {remaining} ج</strong>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-[11px] font-mono tabular-nums text-slate-600">
+                        {apt.totalPrice} ج · عربون {apt.depositPaid} ج ·{' '}
+                        <strong className="text-rose-700">متبقي {remaining} ج</strong>
                       </span>
                       <button
                         type="button"
@@ -2479,7 +2493,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             )
                           );
                         }}
-                        className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                       >
                         تحصيل المتبقي ({remaining} ج)
                       </button>
@@ -2577,17 +2591,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         };
 
         return (
-          <div className="rounded-2xl bg-white border border-pink-200 p-3.5 shadow-2xs space-y-3">
+          <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3.5">
             {/* Top Bar: Clean Mode Switcher (Single Perfume vs 2-Perfume Mix) + Quick Modals */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-rose-100">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-black text-[#9D174D] flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#9D174D]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <FlaskConical className="h-4 w-4 text-slate-700" />
                   <span>تركيب زجاجة عطر فورية</span>
                 </span>
 
                 {/* Single vs 2-Perfume Mix Toggle */}
-                <div className="inline-flex rounded-xl bg-rose-50 p-1 border border-rose-200">
+                <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
                   <button
                     type="button"
                     onClick={() => {
@@ -2595,13 +2609,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setManualPrimaryGrams(null);
                       setManualSecondaryGrams(null);
                     }}
-                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                       !isMixTwoOils
-                        ? 'bg-[#9D174D] text-white shadow-2xs'
-                        : 'text-slate-700 hover:text-[#9D174D]'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    🧴 عطر منفرد (صنف واحد)
+                    عطر منفرد (صنف واحد)
                   </button>
                   <button
                     type="button"
@@ -2614,27 +2628,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         setSecondaryOilGramPrice(String(foundSec.gramSellPrice));
                       }
                     }}
-                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                       isMixTwoOils
-                        ? 'bg-[#9D174D] text-white shadow-2xs'
-                        : 'text-slate-700 hover:text-[#9D174D]'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    🧪 ميكس عطرين (حساب كل صنف بسعره)
+                    ميكس عطرين (حساب كل صنف بسعره)
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsCustomerArchiveModalOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>
+                  <Users className="h-3.5 w-3.5 text-slate-500" />
+                  <span className="font-mono tabular-nums">
                     {canViewCustomerDatabase
-                      ? `📋 تركيبات العملاء (${savedFormulas.length})`
-                      : '📋 استرجاع تركيبة عميل'}
+                      ? `تركيبات العملاء (${savedFormulas.length})`
+                      : 'استرجاع تركيبة عميل'}
                   </span>
                 </button>
 
@@ -2643,31 +2658,35 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsOilDrumModalOpen(true)}
-                    className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#9D174D] border border-rose-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <span>🧪 جرد وتسعير الزيوت الخام ({oilDrums.length})</span>
+                    <FlaskConical className="h-3.5 w-3.5 text-slate-500" />
+                    <span className="font-mono tabular-nums">
+                      جرد وتسعير الزيوت الخام ({oilDrums.length})
+                    </span>
                   </button>
                 )}
               </div>
             </div>
 
             {deductionToast && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-black text-emerald-900 flex items-center justify-between">
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2">
                 <span>{deductionToast}</span>
                 <button
                   type="button"
+                  aria-label="إغلاق"
                   onClick={() => setDeductionToast(null)}
-                  className="text-emerald-700 hover:text-emerald-950"
+                  className="p-1 rounded-md text-emerald-700 hover:text-emerald-950 hover:bg-emerald-100 cursor-pointer shrink-0"
                 >
-                  ✕
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
             {/* Row 1: Bottle Size + Concentration + Bottle Type (Clean, Zero Verbose Text) */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   حجم الزجاجة / التولة:
                 </label>
                 <select
@@ -2679,7 +2698,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                     applyPackagingPreset(bottlePackagingTier, sz);
                   }}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
                 >
                   <option value={30}>زجاجة 30 مل</option>
                   <option value={50}>زجاجة 50 مل</option>
@@ -2691,7 +2710,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   درجة التركيز:
                 </label>
                 <select
@@ -2702,7 +2721,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                   }}
                   disabled={bottleSizeMl <= 12}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-[#9D174D] disabled:opacity-60"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900 disabled:opacity-60 focus:outline-none focus:border-slate-400"
                 >
                   <option value={20}>تركيز 20% خفيف</option>
                   <option value={30}>تركيز 30% قياسي</option>
@@ -2712,24 +2731,24 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-4">
-                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   نوع الزجاجة:
                 </label>
                 <div className="grid grid-cols-4 gap-1">
                   {[
-                    { id: 'refill_customer' as const, label: '♻️ إعادة ملء' },
-                    { id: 'standard_spray' as const, label: '🧴 عادية' },
-                    { id: 'crystal_gold' as const, label: '💎 كريستال' },
-                    { id: 'vip_gift_box' as const, label: '🎁 هدايا VIP' },
+                    { id: 'refill_customer' as const, label: 'إعادة ملء' },
+                    { id: 'standard_spray' as const, label: 'عادية' },
+                    { id: 'crystal_gold' as const, label: 'كريستال' },
+                    { id: 'vip_gift_box' as const, label: 'هدايا VIP' },
                   ].map((pkg) => (
                     <button
                       key={pkg.id}
                       type="button"
                       onClick={() => applyPackagingPreset(pkg.id, bottleSizeMl)}
-                      className={`py-2 px-1 rounded-xl border text-[11px] font-black text-center transition cursor-pointer truncate ${
+                      className={`py-2 px-1.5 rounded-lg border text-[11px] font-semibold text-center transition whitespace-nowrap shrink-0 cursor-pointer truncate ${
                         bottlePackagingTier === pkg.id
-                          ? 'bg-[#9D174D] text-white border-[#9D174D]'
-                          : 'bg-slate-50 hover:bg-rose-50 text-slate-800 border-slate-200'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                       }`}
                     >
                       {pkg.label}
@@ -2739,7 +2758,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-black text-slate-700 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   سعر الزجاجة (ج.م):
                 </label>
                 <input
@@ -2749,7 +2768,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={effectiveBottleCost}
                   onChange={(e) => setEmptyBottlePrice(parseFloat(e.target.value) || 0)}
                   title={isCashier ? 'السعر محدد من الإدارة' : 'تعديل سعر الزجاجة'}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-center font-mono text-xs font-black disabled:opacity-75"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:opacity-75"
                 />
               </div>
             </div>
@@ -2757,10 +2776,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Row 2: Perfume Oil Selection & Independent Gram Pricing */}
             {!isMixTwoOils ? (
               /* SINGLE PERFUME MODE */
-              <div className="rounded-xl bg-rose-50/40 border border-rose-200/80 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="rounded-lg bg-slate-50 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-6">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-black text-slate-800">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] font-semibold text-slate-700">
                       اختر الزيت العطري:
                     </label>
                     <div className="flex items-center gap-1">
@@ -2769,10 +2788,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           key={fam}
                           type="button"
                           onClick={() => setScentFamilyFilter(fam)}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-black cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                             scentFamilyFilter === fam
-                              ? 'bg-[#9D174D] text-white'
-                              : 'bg-white text-slate-600 border border-rose-200'
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                           }`}
                         >
                           {fam === 'all' ? 'الكل' : fam}
@@ -2788,7 +2807,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       const found = oilDrums.find((d) => d.oilName === val);
                       if (found) setOilGramPrice(String(found.gramSellPrice));
                     }}
-                    className="w-full rounded-xl bg-white border border-rose-200 px-3 py-2 text-xs font-black text-slate-900"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
                   >
                     {filteredOilsForSelect.map((o) => (
                       <option key={o.id} value={o.oilName}>
@@ -2800,7 +2819,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     وزن الزيت (جرام):
                   </label>
                   <input
@@ -2810,12 +2829,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     onChange={(e) =>
                       setManualPrimaryGrams(Math.max(1, parseInt(e.target.value, 10) || 1))
                     }
-                    className="w-full rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center font-mono text-xs font-black text-[#9D174D]"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-black text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                     سعر الجرام (ج.م):
                   </label>
                   <input
@@ -2825,14 +2844,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     value={oilGramPrice}
                     onChange={(e) => setOilGramPrice(e.target.value)}
                     title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                    className="w-full rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <div className="rounded-xl bg-white border border-rose-200 px-2.5 py-2 text-center">
-                    <div className="text-[10px] font-bold text-slate-500">حساب الزيت</div>
-                    <div className="font-mono text-xs font-black text-[#9D174D]">
+                  <div className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-center">
+                    <div className="text-[10px] font-medium text-slate-500">حساب الزيت</div>
+                    <div className="font-mono tabular-nums text-xs font-bold text-emerald-700">
                       {primaryOilCost} ج.م
                     </div>
                   </div>
@@ -2840,11 +2859,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
             ) : (
               /* TWO-PERFUME MIX MODE (Independent Grams & Price per Gram for Oil 1 and Oil 2!) */
-              <div className="rounded-xl bg-rose-50/50 border border-rose-200 p-3 space-y-2.5">
+              <div className="rounded-lg bg-slate-50 p-3 space-y-2.5">
                 {/* Quick Ratio Split Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-200/70">
-                  <span className="text-xs font-black text-[#9D174D]">
-                    ⚖️ تقسيم جرامات الميكس (إجمالي {computedOilGrams} جرام زيت):
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                  <span className="text-xs font-bold text-slate-900 font-mono tabular-nums">
+                    تقسيم جرامات الميكس (إجمالي {computedOilGrams} جرام زيت)
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {[
@@ -2861,12 +2880,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           setManualPrimaryGrams(null);
                           setManualSecondaryGrams(null);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                           primaryOilRatioPct === r.pct &&
                           manualPrimaryGrams === null &&
                           manualSecondaryGrams === null
-                            ? 'bg-[#9D174D] text-white'
-                            : 'bg-white text-slate-700 border border-rose-200 hover:bg-rose-100/50'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         {r.label}
@@ -2875,16 +2894,16 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   </div>
                 </div>
 
-                {/* Two Side-by-Side Perfume Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {/* Card 1: First Perfume */}
-                  <div className="rounded-xl bg-white border border-rose-200 p-2.5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-[#9D174D]">
-                        1️⃣ العطر الأول (الأساسي)
+                {/* Two Side-by-Side Perfume Panels */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* Panel 1: First Perfume */}
+                  <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        01. العطر الأول (الأساسي)
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 font-mono text-[11px] font-black text-[#9D174D]">
-                        {primaryGrams}g × {primaryRate}ج = {primaryOilCost} ج.م
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                        {primaryGrams}g × {primaryRate} ج = {primaryOilCost} ج.م
                       </span>
                     </div>
 
@@ -2896,7 +2915,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -2907,7 +2926,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                           جرامات العطر الأول:
                         </label>
                         <input
@@ -2919,11 +2938,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-[#9D174D]"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                           سعر جرام العطر الأول (ج.م):
                         </label>
                         <input
@@ -2933,20 +2952,20 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={oilGramPrice}
                           onChange={(e) => setOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* Card 2: Second Perfume */}
-                  <div className="rounded-xl bg-white border border-rose-200 p-2.5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-amber-800">
-                        2️⃣ العطر الثاني (المضاف للميكس)
+                  {/* Panel 2: Second Perfume */}
+                  <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        02. العطر الثاني (المضاف للميكس)
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 font-mono text-[11px] font-black text-amber-900">
-                        {secondaryGrams}g × {secondaryRate}ج = {secondaryOilCost} ج.م
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                        {secondaryGrams}g × {secondaryRate} ج = {secondaryOilCost} ج.م
                       </span>
                     </div>
 
@@ -2958,7 +2977,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setSecondaryOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black text-slate-900"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -2969,7 +2988,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                           جرامات العطر الثاني:
                         </label>
                         <input
@@ -2981,11 +3000,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-amber-800"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-black text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                           سعر جرام العطر الثاني (ج.م):
                         </label>
                         <input
@@ -2995,7 +3014,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={secondaryOilGramPrice}
                           onChange={(e) => setSecondaryOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
                         />
                       </div>
                     </div>
@@ -3004,32 +3023,36 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
             )}
 
-            {/* Row 3: Optional Customer Name/Phone + Summary Badges + Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              {/* Visual Recipe & Price Summary Pills */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <div className="px-3 py-1.5 rounded-xl bg-[#9D174D] text-white font-black text-xs flex items-center gap-1.5">
-                  <span>إجمالي الزجاجة:</span>
-                  <span className="font-mono text-sm text-amber-300">
+            {/* Row 3: Optional Customer Name/Phone + Summary + Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-200">
+              {/* Recipe & Price Summary */}
+              <div className="flex items-center gap-2.5 flex-wrap text-xs">
+                <div className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold flex items-center gap-2">
+                  <span>إجمالي الزجاجة</span>
+                  <span className="font-mono tabular-nums text-sm font-bold text-emerald-400">
                     {totalBottlePrice} ج.م
                   </span>
                 </div>
 
-                {isMixTwoOils ? (
-                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-black text-slate-800">
-                    عطر 1 ({primaryOilCost}ج) + عطر 2 ({secondaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-black text-slate-800">
-                    زيت {primaryGrams}g ({primaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
-                  </span>
-                )}
-
-                {bottleSizeMl > 12 && (
-                  <span className="px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700 font-mono">
-                    كحول {alcoholMl}ml · مثبت {fixativeDrops} نقط
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 font-mono tabular-nums">
+                  {isMixTwoOils ? (
+                    <span>
+                      عطر 1 ({primaryOilCost}ج) + عطر 2 ({secondaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
+                    </span>
+                  ) : (
+                    <span>
+                      زيت {primaryGrams}g ({primaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
+                    </span>
+                  )}
+                  {bottleSizeMl > 12 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        كحول {alcoholMl}ml · مثبت {fixativeDrops} نقط
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Optional Customer Save Inputs + Add to Cart */}
@@ -3039,7 +3062,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={perfumeCustName}
                   onChange={(e) => setPerfumeCustName(e.target.value)}
                   placeholder="اسم العميل (اختياري)"
-                  className="w-32 rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold"
+                  className="w-32 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-medium"
                 />
                 <input
                   type="tel"
@@ -3047,7 +3070,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={perfumeCustPhone}
                   onChange={(e) => setPerfumeCustPhone(e.target.value)}
                   placeholder="موبايل العميل"
-                  className="w-28 rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono text-xs font-bold"
+                  className="w-28 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-semibold"
                 />
 
                 <button
@@ -3063,10 +3086,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerName: perfumeCustName || undefined,
                     })
                   }
-                  className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1 cursor-pointer border border-slate-200"
+                  className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border border-slate-200"
                   title="طباعة استيكر الزجاجة"
                 >
-                  <Printer className="h-3.5 w-3.5 text-[#9D174D]" />
+                  <Printer className="h-3.5 w-3.5 text-slate-600" />
                   <span>استيكر</span>
                 </button>
 
@@ -3097,8 +3120,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     saveOilDrums(nextDrums);
                     setDeductionToast(
                       isMixTwoOils
-                        ? `✅ تم خصم (${primaryGrams}g من الصنف الأول + ${secondaryGrams}g من الصنف الثاني) وإضافة الزجاجة للفاتورة!`
-                        : `✅ تم خصم (${primaryGrams}g زيت خام) وإضافة الزجاجة للفاتورة!`
+                        ? `تم خصم (${primaryGrams}g من الصنف الأول + ${secondaryGrams}g من الصنف الثاني) وإضافة الزجاجة للفاتورة.`
+                        : `تم خصم (${primaryGrams}g زيت خام) وإضافة الزجاجة للفاتورة.`
                     );
 
                     if (perfumeCustName.trim() || perfumeCustPhone.trim()) {
@@ -3142,7 +3165,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: perfumeCustPhone.trim() || undefined,
                     });
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#9D174D] hover:bg-[#831843] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>إضافة للفاتورة</span>
@@ -3153,24 +3176,25 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* MODAL: Customer Scent Archive (Opened on demand so POS stays clean!) */}
             {isCustomerArchiveModalOpen && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
                 dir="rtl"
                 onClick={() => setIsCustomerArchiveModalOpen(false)}
               >
                 <div
-                  className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+                  className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="bg-[#831843] text-white px-5 py-4 flex items-center justify-between">
-                    <h3 className="text-sm sm:text-base font-black">
+                  <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 font-mono tabular-nums">
                       {canViewCustomerDatabase
-                        ? `📋 سجل تركيبات العملاء المحفوظة (${savedFormulas.length})`
-                        : '📋 البحث واسترجاع تركيبة عميل'}
+                        ? `سجل تركيبات العملاء المحفوظة (${savedFormulas.length})`
+                        : 'البحث واسترجاع تركيبة عميل'}
                     </h3>
                     <button
                       type="button"
+                      aria-label="إغلاق"
                       onClick={() => setIsCustomerArchiveModalOpen(false)}
-                      className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                      className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -3182,45 +3206,48 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       value={formulaSearch}
                       onChange={(e) => setFormulaSearch(e.target.value)}
                       placeholder="ابحث برقم موبايل العميل أو كود التركيبة..."
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-bold"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-medium focus:outline-none focus:border-slate-400"
                     />
 
-                    <div className="grid grid-cols-1 gap-2">
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
                       {!canViewCustomerDatabase && formulaSearch.trim().length < 4 && (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs font-bold text-slate-600">
+                        <div className="bg-slate-50 p-4 text-center text-xs font-medium text-slate-600">
                           أدخل رقم موبايل العميل أو كود التركيبة لاسترجاع بيانات العطر المحفوظة
                         </div>
                       )}
                       {filteredFormulas.map((f) => (
                         <div
                           key={f.id}
-                          className="rounded-xl bg-rose-50/60 border border-rose-200/80 p-3 flex items-center justify-between gap-2"
+                          className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-black text-slate-900 truncate">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900 truncate">
                                 {f.customerName}
                               </span>
-                              <span className="font-mono text-[11px] font-bold text-slate-600" dir="ltr">
-                                ({f.customerPhone})
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="font-mono tabular-nums text-[11px] font-medium text-slate-500" dir="ltr">
+                                {f.customerPhone}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-white border border-rose-200 font-mono text-[10px] font-black text-[#9D174D]">
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="font-mono tabular-nums text-[11px] font-semibold text-slate-700">
                                 {f.formulaCode}
                               </span>
                             </div>
-                            <div className="text-xs font-bold text-[#9D174D] truncate mt-0.5">
+                            <div className="text-xs font-semibold text-slate-800 truncate mt-0.5">
                               {f.primaryOilName}
                               {f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}
                             </div>
-                            <div className="text-[11px] font-black text-slate-600 mt-0.5">
+                            <div className="text-[11px] font-medium text-slate-500 mt-0.5 font-mono tabular-nums">
                               زجاجة {f.bottleSizeMl} مل · تركيز {f.concentrationPct}% ({f.oilGrams}g زيت) ·{' '}
-                              <span className="font-mono text-slate-900">{f.pricePaid} ج.م</span>
+                              <span className="text-slate-900 font-bold">{f.pricePaid} ج.م</span>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
+                              aria-label="إرسال رسالة واتساب للعميل"
                               onClick={() => {
                                 const clean = f.customerPhone.replace(/\D/g, '');
                                 const intl = clean.startsWith('2') ? clean : `2${clean}`;
@@ -3236,7 +3263,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                                   '_blank'
                                 );
                               }}
-                              className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                              className="p-2 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-emerald-700 cursor-pointer"
                               title="إرسال رسالة واتساب للعميل"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />
@@ -3244,8 +3271,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                             <button
                               type="button"
+                              aria-label="طباعة استيكر الزجاجة"
                               onClick={() => handlePrintPerfumeSticker(f)}
-                              className="p-2 rounded-lg bg-white hover:bg-slate-100 border border-rose-200 text-[#9D174D] cursor-pointer"
+                              className="p-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 cursor-pointer"
                               title="طباعة استيكر الزجاجة"
                             >
                               <Printer className="h-3.5 w-3.5" />
@@ -3264,9 +3292,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                                 });
                                 setIsCustomerArchiveModalOpen(false);
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-[#9D174D] hover:bg-[#831843] text-white text-xs font-black cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              + إضافة للفاتورة
+                              إضافة للفاتورة
                             </button>
                           </div>
                         </div>
@@ -3280,33 +3308,39 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* MODAL: Raw Oil Aluminum Drums Gram Inventory Tracker */}
             {isOilDrumModalOpen && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
                 dir="rtl"
                 onClick={() => setIsOilDrumModalOpen(false)}
               >
                 <div
-                  className="w-full max-w-3xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+                  className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="bg-[#831843] text-white px-5 py-4 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm sm:text-base font-black">
-                        🧪 جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام (Raw Oil Drums Inventory)
-                      </h3>
-                      <p className="text-[11px] text-pink-200 font-bold">
-                        متابعة الوزن المتبقي بالجرام في كل عبوة زيت سويسري/فرنسي وسعر التكلفة والبيع للجرام
-                      </p>
+                  <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                        <FlaskConical className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                          جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام
+                        </h3>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          متابعة الوزن المتبقي بالجرام في كل عبوة وسعر التكلفة والبيع للجرام
+                        </p>
+                      </div>
                     </div>
                     <button
                       type="button"
+                      aria-label="إغلاق"
                       onClick={() => setIsOilDrumModalOpen(false)}
-                      className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                      className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="p-4 max-h-[75vh] overflow-y-auto space-y-2.5">
+                  <div className="p-4 max-h-[75vh] overflow-y-auto divide-y divide-slate-100">
                     {oilDrums.map((drum) => {
                       const pctLeft = Math.round(
                         (drum.remainingGrams / drum.drumCapacityGrams) * 100
@@ -3315,45 +3349,45 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       return (
                         <div
                           key={drum.id}
-                          className={`rounded-2xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                            isLow
-                              ? 'bg-rose-50 border-rose-300'
-                              : 'bg-slate-50 border-slate-200'
+                          className={`py-3 px-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            isLow ? 'bg-rose-50/40' : ''
                           }`}
                         >
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs sm:text-sm font-black text-slate-900">
+                              <span className="text-xs sm:text-sm font-bold text-slate-900">
                                 {drum.oilName}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-black text-[#9D174D]">
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="text-[11px] font-medium text-slate-600">
                                 {drum.house}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-pink-100 text-[#9D174D] text-[10px] font-black">
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="text-[11px] font-medium text-slate-500">
                                 {drum.family} · {drum.season}
                               </span>
                             </div>
-                            <div className="text-[11px] font-bold text-slate-600">
-                              النوتة العطرية: {drum.topNotes} | تكلفة الجرام:{' '}
-                              <strong className="font-mono text-slate-900">
+                            <div className="text-[11px] font-medium text-slate-600">
+                              النوتة العطرية: {drum.topNotes} · تكلفة الجرام:{' '}
+                              <strong className="font-mono tabular-nums text-slate-900">
                                 {drum.gramCostPrice} ج
                               </strong>{' '}
                               · بيع الجرام:{' '}
-                              <strong className="font-mono text-emerald-700">
+                              <strong className="font-mono tabular-nums text-emerald-700">
                                 {drum.gramSellPrice} ج
                               </strong>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-3 shrink-0">
                             <div className="text-left">
-                              <div className="font-mono text-xs font-black text-slate-900">
+                              <div className="font-mono tabular-nums text-xs font-bold text-slate-900">
                                 متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
                               </div>
-                              <div className="w-32 h-2 bg-slate-200 rounded-full overflow-hidden mt-1">
+                              <div className="w-32 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
                                 <div
                                   className={`h-full ${
-                                    isLow ? 'bg-rose-600' : 'bg-[#9D174D]'
+                                    isLow ? 'bg-rose-600' : 'bg-slate-900'
                                   }`}
                                   style={{ width: `${Math.min(100, pctLeft)}%` }}
                                 />
@@ -3377,10 +3411,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                                 );
                                 saveOilDrums(next);
                               }}
-                              className="px-2.5 py-1.5 rounded-xl bg-[#9D174D] hover:bg-[#831843] text-white text-[11px] font-black cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                               title="تزويد رصيد العبوة بـ 250 جرام خام جديد"
                             >
-                              + تزويد 250g
+                              تزويد 250g
                             </button>
                           </div>
                         </div>
@@ -3399,132 +3433,139 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {isRadarModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
           dir="rtl"
           onClick={() => setIsRadarModalOpen(false)}
         >
           <div
-            className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <BellRing className="h-5 w-5 text-amber-400" />
+                <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                  <BellRing className="h-4 w-4" />
+                </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب
                   </h3>
-                  <p className="text-[11px] text-slate-300 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     اضغط «إرسال تذكير واتساب» أمام كل مشترك لتنبيهه قبل انتهاء باقته
                   </p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setIsRadarModalOpen(false)}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
               {/* Expiring within 3 days */}
               <div className="space-y-2">
-                <div className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                <div className="text-xs font-bold text-amber-800 flex items-center gap-1.5 font-mono tabular-nums">
                   <Clock className="h-4 w-4 text-amber-600" />
                   <span>
-                    مشتركون تنتهي باقتهم خلال 3 أيام ({expiringSoonMembers.length}):
+                    مشتركون تنتهي باقتهم خلال 3 أيام ({expiringSoonMembers.length})
                   </span>
                 </div>
 
-                {expiringSoonMembers.map(({ member, days }) => (
-                  <div
-                    key={member.id}
-                    className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="text-xs sm:text-sm font-black text-slate-900">
-                        {member.name}{' '}
-                        <span className="font-mono text-xs text-slate-600">
-                          ({member.phone})
-                        </span>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
+                  {expiringSoonMembers.map(({ member, days }) => (
+                    <div
+                      key={member.id}
+                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/30"
+                    >
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900">
+                          {member.name}{' '}
+                          <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
+                            ({member.phone})
+                          </span>
+                        </div>
+                        <div className="text-xs font-medium text-amber-800 mt-0.5 font-mono tabular-nums">
+                          باقي {days} أيام · ينتهي في {member.endDate} · {member.planName}
+                        </div>
                       </div>
-                      <div className="text-xs font-bold text-amber-800 mt-0.5">
-                        باقي {days} أيام — ينتهي في {member.endDate} ({member.planName})
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsappReminder(member, days)}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>
+                            {member.lastWhatsappReminderSentIso
+                              ? 'أُرسل (إعادة إرسال)'
+                              : 'إرسال تذكير واتساب'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRenewMemberNow(member, 30, 600)}
+                          className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          تجديد الآن
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleSendWhatsappReminder(member, days)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>
-                          {member.lastWhatsappReminderSentIso
-                            ? 'أُرسل ✓ (إعادة إرسال)'
-                            : 'إرسال تذكير واتساب'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRenewMemberNow(member, 30, 600)}
-                        className="px-3 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black cursor-pointer"
-                      >
-                        تجديد الآن
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
               {/* Already Expired */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <div className="text-xs font-bold text-rose-800 flex items-center gap-1.5 font-mono tabular-nums">
                   <XCircle className="h-4 w-4 text-rose-600" />
-                  <span>مشتركون انتهت باقتهم ({expiredMembers.length}):</span>
+                  <span>مشتركون انتهت باقتهم ({expiredMembers.length})</span>
                 </div>
 
-                {expiredMembers.map(({ member, days }) => (
-                  <div
-                    key={member.id}
-                    className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="text-xs sm:text-sm font-black text-slate-900">
-                        {member.name}{' '}
-                        <span className="font-mono text-xs text-slate-600">
-                          ({member.phone})
-                        </span>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
+                  {expiredMembers.map(({ member, days }) => (
+                    <div
+                      key={member.id}
+                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50/30"
+                    >
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900">
+                          {member.name}{' '}
+                          <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
+                            ({member.phone})
+                          </span>
+                        </div>
+                        <div className="text-xs font-medium text-rose-700 mt-0.5 font-mono tabular-nums">
+                          انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
+                        </div>
                       </div>
-                      <div className="text-xs font-bold text-rose-700 mt-0.5">
-                        انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsappReminder(member, days)}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>رسالة عرض تجديد واتساب</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRenewMemberNow(member, 30, 600)}
+                          className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          تجديد الآن
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleSendWhatsappReminder(member, days)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>رسالة عرض تجديد واتساب</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRenewMemberNow(member, 30, 600)}
-                        className="px-3 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black cursor-pointer"
-                      >
-                        تجديد الآن
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -3536,25 +3577,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {isNewMemberModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
           dir="rtl"
           onClick={() => setIsNewMemberModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Dumbbell className="h-5 w-5 text-teal-300" />
-                <h3 className="text-sm font-black">
+            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Dumbbell className="h-4 w-4" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">
                   تسجيل مشترك جيم جديد وإصدار كارت العضوية
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setIsNewMemberModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-800 text-white cursor-pointer"
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -3562,7 +3606,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             <form onSubmit={handleCreateNewMember} className="p-5 space-y-3.5">
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   اسم المشترك (الكابتن):
                 </label>
                 <input
@@ -3571,12 +3615,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={newMemberName}
                   onChange={(e) => setNewMemberName(e.target.value)}
                   placeholder="مثال: كابتن زياد محمود"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs font-medium focus:outline-none focus:border-slate-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   رقم الموبايل (لإرسال تنبيهات الواتساب وكارت العضوية):
                 </label>
                 <input
@@ -3586,15 +3630,15 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={newMemberPhone}
                   onChange={(e) => setNewMemberPhone(e.target.value)}
                   placeholder="010xxxxxxxx"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-center font-mono text-xs font-black"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-center font-mono tabular-nums text-xs font-bold focus:outline-none focus:border-slate-400"
                 />
               </div>
 
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3 space-y-1.5">
-                <label className="block text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                  <QrCode className="h-4 w-4 text-emerald-700" />
+              <div className="rounded-lg bg-slate-50 p-3 space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <QrCode className="h-4 w-4 text-slate-600" />
                   <span>
-                    ربط المشترك بالبوابة (مرر كارت الـ RFID الفارغ الآن أو اكتب رقم البصمة):
+                    ربط المشترك بالبوابة (مرر كارت الـ RFID أو اكتب رقم البصمة):
                   </span>
                 </label>
                 <input
@@ -3602,17 +3646,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   dir="ltr"
                   value={newMemberCardOrBioId}
                   onChange={(e) => setNewMemberCardOrBioId(e.target.value)}
-                  placeholder="اختياري: مرر الكارت على القارئ (مثال: 000849215) أو اتركه لإصدار QR تلقائي"
-                  className="w-full rounded-xl bg-white border border-emerald-300 px-3 py-2 text-center font-mono text-xs font-black text-slate-900"
+                  placeholder="اختياري: مرر الكارت (مثال: 000849215) أو اتركه لـ QR تلقائي"
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
                 />
-                <p className="text-[10px] font-bold text-emerald-800">
+                <p className="text-[11px] font-medium text-slate-500">
                   سيُصدر النظام تلقائياً كود عضوية وباركود QR قابل للمسح الضوئي على البوابة فور الحفظ.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-black text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     مدة الاشتراك:
                   </label>
                   <select
@@ -3625,7 +3669,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       if (d === 180) setNewMemberPrice('2600');
                       if (d === 365) setNewMemberPrice('4500');
                     }}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2.5 text-xs font-black"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2.5 text-xs font-semibold"
                   >
                     <option value={30}>شهر واحد (30 يوم)</option>
                     <option value={90}>3 شهور (90 يوم)</option>
@@ -3635,7 +3679,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     <span>قيمة الاشتراك (ج.م):</span>
                   </label>
                   <input
@@ -3646,7 +3690,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       if (!isAdmin) return;
                       setNewMemberPrice(e.target.value);
                     }}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-center font-mono text-xs font-black ${
+                    className={`w-full rounded-lg border px-3 py-2.5 text-center font-mono tabular-nums text-xs font-bold ${
                       isAdmin
                         ? 'bg-slate-50 border-slate-200 text-slate-900'
                         : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
@@ -3659,7 +3703,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-xs font-black text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
                         حصص التمرين الخاص (PT):
                       </label>
                       <input
@@ -3667,12 +3711,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         min="0"
                         value={newMemberPt}
                         onChange={(e) => setNewMemberPt(e.target.value)}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                        className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-black text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
                         قياسات InBody المجانية:
                       </label>
                       <input
@@ -3680,19 +3724,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         min="0"
                         value={newMemberInbody}
                         onChange={(e) => setNewMemberInbody(e.target.value)}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                        className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-black text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       إرسال تنبيه واتساب قبل انتهاء الاشتراك بـ:
                     </label>
                     <select
                       value={newMemberReminderDays}
                       onChange={(e) => setNewMemberReminderDays(parseInt(e.target.value, 10) || 3)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-black"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold"
                     >
                       <option value={1}>قبل الانتهاء بيوم واحد (24 ساعة)</option>
                       <option value={2}>قبل الانتهاء بيومين</option>
@@ -3706,9 +3750,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Sparkles className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 <span>تسجيل المشترك وإضافة الاشتراك للفاتورة</span>
               </button>
             </form>
@@ -3721,65 +3765,77 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {selectedPassMember && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
           dir="rtl"
           onClick={() => setSelectedPassMember(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[#0F172A] text-white border border-slate-800 p-5 shadow-2xl space-y-3.5 text-center my-auto"
+            className="w-full max-w-md rounded-xl bg-white text-slate-900 border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="text-xs font-black text-teal-300 flex items-center gap-1.5">
-                <QrCode className="h-4 w-4" />
+            <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-slate-700" />
                 <span>كارت العضوية الرقمي (QR) وربط بوابة الدخول</span>
               </span>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setSelectedPassMember(null)}
-                className="p-1 rounded-lg bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-white text-slate-900 p-4 space-y-2.5">
-              <div className="text-xs font-bold text-[#0F4C5C]">
+            <div className="p-5 space-y-3.5 text-center">
+              <div className="text-xs font-semibold text-slate-500">
                 {storeName || 'نادي وجيم حِسبة الرياضي'}
               </div>
-              <div className="text-base font-black">{selectedPassMember.name}</div>
+              <div className="text-base font-bold text-slate-900">{selectedPassMember.name}</div>
 
               {/* REAL SCANNABLE 2D QR CODE FOR GATE SCANNER */}
-              <div className="flex flex-col items-center justify-center py-2">
-                <div className="p-2.5 rounded-2xl bg-white border-2 border-slate-900 shadow-sm inline-block">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(
-                      selectedPassMember.memberCode
-                    )}`}
-                    alt={`QR ${selectedPassMember.memberCode}`}
-                    className="h-32 w-32 object-contain mx-auto"
-                  />
+              <div className="flex flex-col items-center justify-center py-1">
+                <div className="p-2.5 rounded-xl bg-white border border-slate-200 inline-block">
+                  {!qrImageError ? (
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(
+                        selectedPassMember.memberCode
+                      )}`}
+                      alt={`QR ${selectedPassMember.memberCode}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setQrImageError(true)}
+                      className="h-32 w-32 object-contain mx-auto"
+                    />
+                  ) : (
+                    <div className="h-32 w-32 flex flex-col items-center justify-center bg-slate-50 rounded-lg border border-slate-200 text-slate-500 gap-1">
+                      <QrCode className="h-10 w-10 text-slate-400" />
+                      <span className="font-mono tabular-nums text-[11px] font-bold">
+                        {selectedPassMember.memberCode}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div
-                  className="mt-2 inline-block px-4 py-1 rounded-xl bg-slate-900 text-amber-400 font-mono text-sm font-black tracking-widest"
+                  className="mt-2.5 inline-block px-4 py-1 rounded-lg bg-slate-900 text-white font-mono tabular-nums text-sm font-bold tracking-widest"
                   dir="ltr"
                 >
                   {selectedPassMember.memberCode}
                 </div>
-                <span className="text-[10px] font-bold text-slate-500 mt-0.5">
+                <span className="text-[11px] font-medium text-slate-500 mt-1">
                   يمرر المشترك هذا الـ QR من موبايله أمام قارئ البوابة للدخول الفوري
                 </span>
               </div>
 
-              <div className="text-xs font-bold text-slate-700">
+              <div className="text-xs font-semibold text-slate-700">
                 {selectedPassMember.planName}
               </div>
 
               {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
               {!isCashier && (
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-right space-y-1.5">
-                  <label className="block text-[11px] font-black text-emerald-950">
-                    🔗 ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
+                <div className="rounded-lg bg-slate-50 p-3 text-right space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-slate-800">
+                    ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -3787,8 +3843,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       dir="ltr"
                       value={cardBindInput}
                       onChange={(e) => setCardBindInput(e.target.value)}
-                      placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة (مثال: 105)..."
-                      className="flex-1 rounded-lg bg-white border border-emerald-300 px-2.5 py-1.5 text-center font-mono text-xs font-black text-slate-900"
+                      placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة..."
+                      className="flex-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
                     />
                     <button
                       type="button"
@@ -3811,87 +3867,88 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         });
                         setCardBindSavedMsg(
                           cleanCode
-                            ? `تم ربط الكارت/البصمة (${cleanCode}) بالمشترك على البوابة ✓`
-                            : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR ✓'
+                            ? `تم ربط الكارت/البصمة (${cleanCode}) بالمشترك على البوابة`
+                            : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR'
                         );
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       حفظ بالبوابة
                     </button>
                   </div>
                   {cardBindSavedMsg && (
-                    <div className="text-[11px] font-black text-emerald-800">
+                    <div className="text-[11px] font-semibold text-emerald-700">
                       {cardBindSavedMsg}
                     </div>
                   )}
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px] font-black">
-                <div className="bg-slate-50 p-2 rounded-lg">
-                  <div className="text-slate-400">تاريخ أول اشتراك</div>
-                  <div className="font-mono text-slate-900 mt-0.5">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-[11px] font-semibold">
+                <div className="bg-slate-50 p-2.5 rounded-lg">
+                  <div className="text-slate-500">تاريخ أول اشتراك</div>
+                  <div className="font-mono tabular-nums text-slate-900 mt-0.5 font-bold">
                     {selectedPassMember.firstJoinDate || selectedPassMember.startDate}
                   </div>
                 </div>
-                <div className="bg-slate-50 p-2 rounded-lg">
-                  <div className="text-slate-400">تاريخ انتهاء الباقة</div>
-                  <div className="font-mono text-emerald-700 mt-0.5">
+                <div className="bg-slate-50 p-2.5 rounded-lg">
+                  <div className="text-slate-500">تاريخ انتهاء الباقة</div>
+                  <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-bold">
                     {selectedPassMember.endDate}
                   </div>
                 </div>
-                <div className="bg-slate-50 p-2 rounded-lg">
-                  <div className="text-slate-400">مرات التجديد بالسنة</div>
-                  <div className="text-[#0F4C5C] mt-0.5">
+                <div className="bg-slate-50 p-2.5 rounded-lg">
+                  <div className="text-slate-500">مرات التجديد بالسنة</div>
+                  <div className="font-mono tabular-nums text-slate-900 mt-0.5 font-bold">
                     {selectedPassMember.renewalsCountThisYear ?? 1} مرات تجديد
                   </div>
                 </div>
-                <div className="bg-slate-50 p-2 rounded-lg">
-                  <div className="text-slate-400">حضور الشهر / الكلي</div>
-                  <div className="text-emerald-700 mt-0.5">
-                    {selectedPassMember.monthlyAttendanceCount ?? 12} يوم بالشهر ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
+                <div className="bg-slate-50 p-2.5 rounded-lg">
+                  <div className="text-slate-500">حضور الشهر / الكلي</div>
+                  <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-bold">
+                    {selectedPassMember.monthlyAttendanceCount ?? 12} يوم ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const days = calculateMemberDaysRemaining(
-                    selectedPassMember.endDate
-                  );
-                  handleSendWhatsappReminder(selectedPassMember, days);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>إرسال الكارت والـ QR واتساب</span>
-              </button>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const days = calculateMemberDaysRemaining(
+                      selectedPassMember.endDate
+                    );
+                    handleSendWhatsappReminder(selectedPassMember, days);
+                  }}
+                  className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>إرسال الكارت والـ QR واتساب</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-3.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                title="طباعة كارت العضوية والـ QR"
-              >
-                <Printer className="h-4 w-4" />
-                <span>طباعة</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3.5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  title="طباعة كارت العضوية والـ QR"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>طباعة</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(selectedPassMember.memberCode);
-                  setCopiedPassId(true);
-                  setTimeout(() => setCopiedPassId(false), 1800);
-                }}
-                className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer"
-              >
-                {copiedPassId ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              </button>
+                <button
+                  type="button"
+                  aria-label="نسخ كود العضوية"
+                  onClick={() => {
+                    navigator.clipboard.writeText(selectedPassMember.memberCode);
+                    setCopiedPassId(true);
+                    setTimeout(() => setCopiedPassId(false), 1800);
+                  }}
+                  className="px-3 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  {copiedPassId ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -3902,21 +3959,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {isSelfKioskOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#071318] text-white p-4 sm:p-8"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-white p-4 sm:p-8"
           dir="rtl"
         >
           <div className="w-full max-w-2xl space-y-6">
             {/* Top Bar */}
-            <div className="flex items-center justify-between border-b border-emerald-900/60 pb-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg">
+                <div className="h-11 w-11 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
                   <Dumbbell className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-xl font-black text-white">
+                  <h2 className="text-base sm:text-xl font-bold text-white">
                     بوابة الدخول الذاتي للاعبين — {storeName || 'نادي وجيم حِسبة'}
                   </h2>
-                  <p className="text-xs text-emerald-300 font-bold">
+                  <p className="text-xs text-slate-300 font-medium">
                     مرر كارت العضوية (RFID) أو امسح الـ QR أو أدخل رقم الموبايل / كود العضوية
                   </p>
                 </div>
@@ -3925,7 +3982,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSelfKioskOpen(false)}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <X className="h-4 w-4" />
                 <span>إغلاق الكشك</span>
@@ -3934,23 +3991,23 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             {/* Live Turnstile Gate Status Visual */}
             <div
-              className={`rounded-3xl p-6 border-2 text-center transition-all ${
+              className={`rounded-xl p-6 border text-center transition-colors ${
                 gateRelayActivePulse
-                  ? 'bg-emerald-950/90 border-emerald-400 shadow-2xl'
-                  : 'bg-slate-900/90 border-slate-800'
+                  ? 'bg-emerald-950 border-emerald-500'
+                  : 'bg-slate-900 border-slate-800'
               }`}
             >
-              <div className="mx-auto mb-3 h-16 w-16 rounded-2xl flex items-center justify-center bg-slate-800/90 border border-slate-700">
+              <div className="mx-auto mb-3 h-16 w-16 rounded-xl flex items-center justify-center bg-slate-800 border border-slate-700">
                 {gateRelayActivePulse ? (
-                  <Unlock className="h-9 w-9 text-emerald-400 animate-bounce" />
+                  <Unlock className="h-9 w-9 text-emerald-400" />
                 ) : (
-                  <Fingerprint className="h-9 w-9 text-teal-400" />
+                  <Fingerprint className="h-9 w-9 text-slate-300" />
                 )}
               </div>
 
-              <div className="text-lg sm:text-2xl font-black">
+              <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums">
                 {gateRelayActivePulse
-                  ? `🔓 البوابة مفتوحة الآن — تفضل بالدخول (${gateConfig.pulseDurationSeconds} ثوانٍ)`
+                  ? `البوابة مفتوحة الآن — تفضل بالدخول (${gateConfig.pulseDurationSeconds} ثوانٍ)`
                   : 'بانتظار تمرير الكارت أو البصمة لفتح البوابة...'}
               </div>
 
@@ -3975,7 +4032,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       status: 'red',
                       member: members[0],
                       daysLeft: -1,
-                      message: `🔴 الكود «${kioskInputCode}» غير مسجل في قاعدة بيانات المشتركين — راجع الاستقبال.`,
+                      message: `الكود «${kioskInputCode}» غير مسجل في قاعدة بيانات المشتركين — راجع الاستقبال.`,
                     });
                   }
                   setKioskInputCode('');
@@ -3988,11 +4045,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={kioskInputCode}
                   onChange={(e) => setKioskInputCode(e.target.value)}
                   placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
-                  className="flex-1 rounded-2xl bg-slate-950 border-2 border-emerald-500/60 px-4 py-3.5 text-center font-mono text-base font-black text-white focus:outline-none focus:border-emerald-400"
+                  className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-4 py-3 text-center font-mono tabular-nums text-base font-bold text-white focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="submit"
-                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black cursor-pointer shrink-0"
+                  className="px-6 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   تسجيل دخول
                 </button>
@@ -4001,7 +4058,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               {/* Quick Demo Buttons for Testing on Kiosk (Only shown if customer DB view is allowed) */}
               {canViewCustomerDatabase && (
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <span className="text-[11px] text-slate-400 font-bold">
+                  <span className="text-[11px] text-slate-400 font-medium">
                     تجربة تمرير كارت سريع:
                   </span>
                   {members.slice(0, 3).map((m) => (
@@ -4009,7 +4066,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => handleCheckInMember(m, 'kiosk')}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-black text-emerald-300 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {m.name} ({m.memberCode})
                     </button>
@@ -4021,19 +4078,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Active Result Card on Kiosk */}
             {gateAlertBanner && (
               <div
-                className={`rounded-3xl p-5 border-2 flex items-center justify-between gap-4 ${
+                className={`rounded-xl p-5 border flex items-center justify-between gap-4 ${
                   gateAlertBanner.status === 'green'
-                    ? 'bg-emerald-950 border-emerald-400 text-emerald-100'
+                    ? 'bg-emerald-950 border-emerald-500 text-emerald-100'
                     : gateAlertBanner.status === 'yellow'
-                    ? 'bg-amber-950 border-amber-400 text-amber-100'
+                    ? 'bg-amber-950 border-amber-500 text-amber-100'
                     : 'bg-rose-950 border-rose-500 text-rose-100'
                 }`}
               >
                 <div className="space-y-1">
-                  <div className="text-base sm:text-lg font-black">
+                  <div className="text-base sm:text-lg font-bold">
                     {gateAlertBanner.message}
                   </div>
-                  <div className="text-xs font-bold opacity-85">
+                  <div className="text-xs font-medium opacity-85 font-mono tabular-nums">
                     كود العضوية: {gateAlertBanner.member.memberCode} · رصيد PT:{' '}
                     {gateAlertBanner.member.remainingPtSessions} حصص · InBody:{' '}
                     {gateAlertBanner.member.remainingInbodyCount}
@@ -4050,30 +4107,33 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {isGateAuditModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
           dir="rtl"
           onClick={() => setIsGateAuditModalOpen(false)}
         >
           <div
-            className="w-full max-w-3xl rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Fingerprint className="h-5 w-5 text-emerald-400" />
+                <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Fingerprint className="h-4 w-4" />
+                </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     طريقة ربط البوابة الإلكترونية (Turnstile) وقارئ الكروت والـ QR بالبرنامج
                   </h3>
-                  <p className="text-[11px] text-slate-300 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     توصيل USB Relay أو بوابة الشبكة + خطوات إضافة كارت المشترك أو الـ QR للبوابة
                   </p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setIsGateAuditModalOpen(false)}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -4081,40 +4141,40 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
               {/* Step-by-Step Practical Guide for Gym Gate Setup */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
-                  <div className="text-xs font-black text-emerald-950">
-                    1️⃣ توصيل قارئ الـ QR / الكروت
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
+                  <div className="text-xs font-bold text-slate-900">
+                    01. توصيل قارئ الـ QR / الكروت
                   </div>
-                  <p className="text-[11px] font-bold text-emerald-800 leading-relaxed">
+                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
                     وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-teal-50 border border-teal-200 p-3 space-y-1">
-                  <div className="text-xs font-black text-teal-950">
-                    2️⃣ توصيل ذراع البوابة (Relay)
+                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
+                  <div className="text-xs font-bold text-slate-900">
+                    02. توصيل ذراع البوابة (Relay)
                   </div>
-                  <p className="text-[11px] font-bold text-teal-800 leading-relaxed">
-                    وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة **USB Relay** في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
+                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
+                    وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة USB Relay في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-1">
-                  <div className="text-xs font-black text-amber-950">
-                    3️⃣ إضافة المشترك للبوابة
+                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
+                  <div className="text-xs font-bold text-slate-900">
+                    03. إضافة المشترك للبوابة
                   </div>
-                  <p className="text-[11px] font-bold text-amber-900 leading-relaxed">
-                    اضغط زر **«QR / كارت البوابة»** أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
+                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
+                    اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
                   </p>
                 </div>
               </div>
 
               {/* Hardware Connection Box */}
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                    <Usb className="h-4 w-4 text-[#0F4C5C]" />
+                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Usb className="h-4 w-4 text-slate-700" />
                     <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
                   </div>
 
@@ -4125,30 +4185,30 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setUsbRelayConnectedState(res.connected);
                       setRelayStatusMsg(res.message);
                     }}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                       usbRelayConnectedState
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-[#0F4C5C] hover:bg-[#092E38] text-white'
+                        : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
                     <Usb className="h-3.5 w-3.5" />
                     <span>
                       {usbRelayConnectedState
-                        ? 'متصل بـ USB Relay ✓'
+                        ? 'متصل بـ USB Relay'
                         : 'توصيل قطعة USB Relay بالكمبيوتر'}
                     </span>
                   </button>
                 </div>
 
                 {relayStatusMsg && (
-                  <div className="rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800">
+                  <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800">
                     {relayStatusMsg}
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                       نوع توصيل البوابة:
                     </label>
                     <select
@@ -4161,7 +4221,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         setGateConfig(next);
                         saveGateHardwareConfig(next);
                       }}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-2.5 py-2 text-xs font-black"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs font-semibold"
                     >
                       <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
                       <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
@@ -4169,7 +4229,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                       عنوان IP للبوابة (في وضع الشبكة):
                     </label>
                     <input
@@ -4182,12 +4242,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         saveGateHardwareConfig(next);
                       }}
                       placeholder="192.168.1.205"
-                      className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-xs font-black"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-black text-slate-700 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                       زمن فتح الذراع (بالثواني):
                     </label>
                     <select
@@ -4200,7 +4260,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         setGateConfig(next);
                         saveGateHardwareConfig(next);
                       }}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-2.5 py-2 text-xs font-black"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs font-semibold"
                     >
                       <option value={2}>ثانيتان (2 ث)</option>
                       <option value={3}>3 ثوانٍ (القياسي للبوابات)</option>
@@ -4214,29 +4274,29 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <>
                   {/* Security Summary Counters (Admin Only) */}
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-center">
-                      <div className="text-[11px] font-black text-emerald-800">
+                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
+                      <div className="text-[11px] font-semibold text-slate-500">
                         دخول نظامي باشتراك ساري
                       </div>
-                      <div className="text-xl font-black font-mono text-emerald-700 mt-0.5">
+                      <div className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-0.5">
                         {gateLogs.filter((l) => l.eventType === 'allowed_member').length}
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-center">
-                      <div className="text-[11px] font-black text-rose-800">
+                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
+                      <div className="text-[11px] font-semibold text-slate-500">
                         محاولات مرفوضة (اشتراك منتهي)
                       </div>
-                      <div className="text-xl font-black font-mono text-rose-700 mt-0.5">
+                      <div className="text-xl font-bold font-mono tabular-nums text-rose-700 mt-0.5">
                         {gateLogs.filter((l) => l.eventType === 'denied_expired').length}
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3 text-center">
-                      <div className="text-[11px] font-black text-amber-900">
+                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
+                      <div className="text-[11px] font-semibold text-slate-500">
                         فتح يدوي من الاستقبال (بدون كارت)
                       </div>
-                      <div className="text-xl font-black font-mono text-amber-800 mt-0.5">
+                      <div className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-0.5">
                         {gateLogs.filter((l) => l.eventType === 'manual_override').length}
                       </div>
                     </div>
@@ -4244,44 +4304,48 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                   {/* Detailed Gate Log List */}
                   <div className="space-y-2">
-                    <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                      <ShieldAlert className="h-4 w-4 text-[#0F4C5C]" />
+                    <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <ShieldAlert className="h-4 w-4 text-slate-700" />
                       <span>سجل حركات البوابة التفصيلي (خاص بالإدارة لمراقبة الدخول والفتح اليدوي):</span>
                     </div>
 
-                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white max-h-64 overflow-y-auto">
                       {gateLogs.map((log) => (
                         <div
                           key={log.id}
-                          className={`rounded-xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                            log.eventType === 'allowed_member'
-                              ? 'bg-emerald-50/60 border-emerald-200'
-                              : log.eventType === 'denied_expired'
-                              ? 'bg-rose-50/70 border-rose-200'
-                              : 'bg-amber-50 border-amber-300'
+                          className={`px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                            log.eventType === 'denied_expired'
+                              ? 'bg-rose-50/40'
+                              : log.eventType === 'manual_override'
+                              ? 'bg-amber-50/40'
+                              : ''
                           }`}
                         >
                           <div>
-                            <div className="font-black text-slate-900 flex items-center gap-2">
+                            <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                               <span>{log.memberName}</span>
+                              <span aria-hidden="true" className="text-slate-300">·</span>
                               <span
-                                className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]"
+                                className="font-mono tabular-nums text-[11px] font-medium text-slate-500"
                                 dir="ltr"
                               >
                                 {log.memberCode}
                               </span>
                               {log.eventType === 'manual_override' && (
-                                <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-950 text-[10px] font-black">
-                                  ⚠️ فتح يدوي بدون كارت
-                                </span>
+                                <>
+                                  <span aria-hidden="true" className="text-slate-300">·</span>
+                                  <span className="text-amber-700 text-[11px] font-semibold">
+                                    فتح يدوي بدون كارت
+                                  </span>
+                                </>
                               )}
                             </div>
-                            <div className="text-[11px] font-bold text-slate-600 mt-0.5">
+                            <div className="text-[11px] font-medium text-slate-600 mt-0.5">
                               {log.notes}
                             </div>
                           </div>
 
-                          <div className="text-left font-mono text-[11px] font-black text-slate-500 shrink-0">
+                          <div className="text-left font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
                             <div>{log.timeFormatted}</div>
                             <div className="text-[10px]">
                               {log.triggeredByRole === 'kiosk_self_service'

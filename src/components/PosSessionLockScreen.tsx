@@ -140,35 +140,32 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
   }, [handlePinDigitPress, pinDigits, attemptUnlock]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#070A14] p-4 overflow-y-auto">
-      {/* Subtle radial glow backdrop */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.10),transparent_60%)]"
-      />
-
-      <div className="relative w-full max-w-sm rounded-3xl border border-white/10 bg-[#0C1220] p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950 p-4 overflow-y-auto">
+      <div className="relative w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-xl space-y-5 my-auto">
         {/* Header */}
-        <div className="flex flex-col items-center text-center space-y-2 pb-2">
-          <div className="h-14 w-14 rounded-3xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-950/40">
-            <Lock className="h-7 w-7" />
+        <div className="flex flex-col items-center text-center space-y-2 pb-1">
+          <div className="h-12 w-12 rounded-xl bg-emerald-950 border border-emerald-800 flex items-center justify-center text-emerald-400">
+            <Lock className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="text-base font-black text-white">قفل جلسة الكاشير</h3>
+            <h3 className="text-base font-bold text-white">قفل جلسة الكاشير</h3>
             <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
               الشاشة مقفولة — أدخل رمز الدخول (PIN) لفتح شاشة الكاشير
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-[10px] font-bold text-slate-300">
-              <UserRound className="h-3 w-3" />
-              {cashierName}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-medium text-slate-300">
+            <span className="inline-flex items-center gap-1">
+              <UserRound className="h-3.5 w-3.5 text-slate-400" />
+              <span>{cashierName}</span>
             </span>
             {branchName && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-[10px] font-bold text-slate-300">
-                <Store className="h-3 w-3" />
-                {branchName}
-              </span>
+              <>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Store className="h-3.5 w-3.5 text-slate-400" />
+                  <span>{branchName}</span>
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -176,8 +173,8 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
         {/* PIN Dots Indicator */}
         <div className="text-center py-1">
           <div
-            className={`inline-flex items-center justify-center gap-3.5 px-6 py-3 rounded-2xl bg-[#070A14] border border-white/10 shadow-inner ${
-              isPinShaking ? 'animate-shake border-rose-500 bg-rose-950/20' : ''
+            className={`inline-flex items-center justify-center gap-3.5 px-6 py-3 rounded-xl bg-slate-950 border border-slate-800 ${
+              isPinShaking ? 'animate-shake border-rose-500 bg-rose-950/30' : ''
             }`}
             dir="ltr"
           >
@@ -186,9 +183,9 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
               return (
                 <div
                   key={index}
-                  className={`h-4.5 w-4.5 rounded-full transition-all duration-200 ${
+                  className={`h-4 w-4 rounded-full transition-transform duration-150 ${
                     isFilled
-                      ? 'bg-emerald-400 scale-125 shadow-[0_0_14px_#34d399]'
+                      ? 'bg-emerald-500 scale-110'
                       : 'bg-slate-800 border border-slate-700'
                   }`}
                 />
@@ -197,12 +194,14 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           </div>
           <div className="min-h-[18px] mt-2">
             {errorMsg ? (
-              <p className="text-xs text-rose-400 font-bold flex items-center justify-center gap-1">
+              <p className="text-xs text-rose-400 font-semibold flex items-center justify-center gap-1">
                 <AlertCircle className="h-3.5 w-3.5" />
                 <span>{errorMsg}</span>
               </p>
             ) : (
-              <p className="text-[11px] text-slate-500">نفس رمز الدخول بتاع الوردية (4 أرقام)</p>
+              <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                نفس رمز الدخول بتاع الوردية (4 أرقام)
+              </p>
             )}
           </div>
         </div>
@@ -214,7 +213,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
               key={digit}
               type="button"
               onClick={() => handlePinDigitPress(digit)}
-              className="h-13 rounded-2xl bg-gradient-to-b from-[#18233C] to-[#10192C] hover:from-[#223254] hover:to-[#16223B] active:scale-95 border border-white/10 text-xl font-mono font-black text-white shadow-md flex items-center justify-center transition cursor-pointer select-none"
+              className="h-13 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xl font-mono tabular-nums font-bold text-white flex items-center justify-center transition cursor-pointer select-none"
             >
               {digit}
             </button>
@@ -223,7 +222,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           <button
             type="button"
             onClick={handlePinClear}
-            className="h-13 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 border border-rose-500/30 text-rose-300 font-black text-xs transition flex items-center justify-center cursor-pointer select-none"
+            className="h-13 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 active:scale-95 border border-rose-800 text-rose-300 font-semibold text-xs transition flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer select-none"
           >
             مسح C
           </button>
@@ -231,15 +230,16 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           <button
             type="button"
             onClick={() => handlePinDigitPress('0')}
-            className="h-13 rounded-2xl bg-gradient-to-b from-[#18233C] to-[#10192C] hover:from-[#223254] hover:to-[#16223B] active:scale-95 border border-white/10 text-xl font-mono font-black text-white shadow-md flex items-center justify-center transition cursor-pointer select-none"
+            className="h-13 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xl font-mono tabular-nums font-bold text-white flex items-center justify-center transition cursor-pointer select-none"
           >
             0
           </button>
 
           <button
             type="button"
+            aria-label="حذف رقم"
             onClick={handlePinBackspace}
-            className="h-13 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-slate-300 hover:text-white transition flex items-center justify-center cursor-pointer select-none"
+            className="h-13 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-slate-300 hover:text-white transition flex items-center justify-center cursor-pointer select-none"
             title="حذف رقم"
           >
             <Delete className="h-5 w-5" />
@@ -251,7 +251,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           type="button"
           onClick={() => attemptUnlock(pinDigits)}
           disabled={pinDigits.length === 0}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition active:scale-98 cursor-pointer"
+          className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 cursor-pointer"
         >
           <LogIn className="h-4 w-4" />
           <span>فتح شاشة الكاشير (Enter)</span>

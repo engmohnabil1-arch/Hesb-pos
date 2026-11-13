@@ -210,7 +210,7 @@ function stripUndefinedDeep<T>(value: T): T {
   }
   if (typeof value === 'string') {
     if (value.startsWith('data:image/') && value.length > 2000) {
-      return 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80' as unknown as T;
+      return '' as unknown as T;
     }
     return value;
   }

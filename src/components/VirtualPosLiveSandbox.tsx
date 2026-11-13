@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { parseScaleBarcodeEan13 } from '../utils/formatters';
 import { Product } from '../types';
+import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
+import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
+import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
+import supermarketShowcaseImg from '../assets/images/supermarket_showcase_1791029910405.jpg';
 
 interface SandboxItem {
   id: string;
@@ -34,16 +38,16 @@ const SANDBOX_CATALOG: SandboxItem[] = [
     price: 65,
     barcode: '6221001001',
     unit: 'كوب',
-    image: 'https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?w=400&auto=format&fit=crop&q=80',
+    image: cafeShowcaseImg,
   },
   {
     id: 'sb-2',
     nameAr: 'بن برازيلي سانتوس محمص (وزن)',
     category: 'محمصة',
     price: 180,
-    barcode: '2000001002505', // EAN-13 scale barcode (250g)
+    barcode: '2000001002505',
     unit: '250 جم',
-    image: 'https://images.unsplash.com/photo-1587734195503-904fca47e0e9?w=400&auto=format&fit=crop&q=80',
+    image: posHeroBannerImg,
   },
   {
     id: 'sb-3',
@@ -52,16 +56,16 @@ const SANDBOX_CATALOG: SandboxItem[] = [
     price: 175,
     barcode: '6222002002',
     unit: 'ساندوتش',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&auto=format&fit=crop&q=80',
+    image: restaurantShowcaseImg,
   },
   {
     id: 'sb-4',
     nameAr: 'جبن رومي قديم مبشور (ميزان)',
     category: 'سوبرماركت',
     price: 95,
-    barcode: '2000002003808', // EAN-13 scale barcode (380g)
+    barcode: '2000002003808',
     unit: '380 جم',
-    image: 'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=400&auto=format&fit=crop&q=80',
+    image: supermarketShowcaseImg,
   },
 ];
 
@@ -175,24 +179,20 @@ export const VirtualPosLiveSandbox: React.FC = () => {
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-700/80 rounded-3xl p-5 sm:p-7 shadow-2xl text-white relative overflow-hidden">
-      {/* Background Tech Glow */}
-      <div className="absolute top-0 right-0 w-72 h-72 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="bg-slate-900 border border-slate-700 rounded-xl p-5 sm:p-7 shadow-xl text-white relative overflow-hidden">
       {/* Header & Latency Indicator */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-5 border-b border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400">
+          <div className="w-10 h-10 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
             <Zap className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base sm:text-lg font-black text-white">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base sm:text-lg font-bold text-white">
                 معمل تجربة الكاشير التفاعلي الحي (Virtual POS Sandbox)
               </h3>
-              <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[10px] font-black border border-teal-500/30">
-                مباشر
+              <span className="text-xs font-semibold text-emerald-400">
+                · مباشر
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -201,11 +201,10 @@ export const VirtualPosLiveSandbox: React.FC = () => {
           </div>
         </div>
 
-        {/* Real-time Latency Badge */}
-        <div className="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+        {/* Real-time Latency Indicator */}
+        <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono">
           <span className="text-slate-400">زمن الاستجابة:</span>
-          <span className="text-emerald-400 font-black tabular-nums">{latencyMs}ms</span>
+          <span className="text-emerald-400 font-bold tabular-nums">{latencyMs}ms</span>
           <span className="text-slate-500 text-[10px]">(فائق السرعة)</span>
         </div>
       </div>
@@ -217,7 +216,7 @@ export const VirtualPosLiveSandbox: React.FC = () => {
           {/* Quick Hardware Scanner Actions */}
           <div className="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black text-slate-300 flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                 <Scan className="h-4 w-4 text-teal-400" />
                 محاكاة مسح الباركود والميزان الإلكتروني:
               </span>
@@ -250,9 +249,9 @@ export const VirtualPosLiveSandbox: React.FC = () => {
                     key={tare.g}
                     type="button"
                     onClick={() => setSelectedTareGrams(tare.g)}
-                    className={`py-1 px-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer text-center ${
+                    className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold transition cursor-pointer text-center whitespace-nowrap ${
                       selectedTareGrams === tare.g
-                        ? 'bg-amber-400 text-black font-black'
+                        ? 'bg-amber-400 text-black font-bold'
                         : 'bg-slate-800 text-white/70 hover:bg-slate-700'
                     }`}
                   >
@@ -271,7 +270,7 @@ export const VirtualPosLiveSandbox: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Scale className="h-4 w-4 text-amber-400 shrink-0" />
                   <div>
-                    <div className="font-black text-white group-hover:text-teal-300">
+                    <div className="font-bold text-white group-hover:text-teal-300">
                       ميزان 450 جم
                     </div>
                     <div className="text-[10px] text-slate-400 font-mono">EAN-13 باركود</div>
@@ -290,7 +289,7 @@ export const VirtualPosLiveSandbox: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Scan className="h-4 w-4 text-teal-400 shrink-0" />
                   <div>
-                    <div className="font-black text-white group-hover:text-teal-300">
+                    <div className="font-bold text-white group-hover:text-teal-300">
                       ليزر 2D قطعي
                     </div>
                     <div className="text-[10px] text-slate-400 font-mono">0.05 ثانية</div>
@@ -304,12 +303,12 @@ export const VirtualPosLiveSandbox: React.FC = () => {
               <button
                 type="button"
                 onClick={testBurstStressScan}
-                className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-teal-500/20 hover:from-amber-500/30 hover:to-teal-500/30 border border-amber-500/40 text-right text-xs font-bold transition-all cursor-pointer active:scale-95 group"
+                className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-amber-500/40 text-right text-xs font-semibold transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-400 shrink-0 animate-pulse" />
+                  <Zap className="h-4 w-4 text-amber-400 shrink-0" />
                   <div>
-                    <div className="font-black text-white group-hover:text-amber-300">
+                    <div className="font-bold text-white group-hover:text-amber-300">
                       ضغط كاشير 4x
                     </div>
                     <div className="text-[10px] text-slate-400 font-mono">ذروة فورية</div>
@@ -325,10 +324,10 @@ export const VirtualPosLiveSandbox: React.FC = () => {
           {/* Interactive Products List */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-slate-300">
+              <span className="text-xs font-bold text-slate-300">
                 أصناف نموذجية (اضغط لإضافتها للسلة فوراً):
               </span>
-              <span className="text-[11px] text-slate-400">4 أصناف قطاعية</span>
+              <span className="text-[11px] text-slate-400 font-mono tabular-nums">4 أصناف قطاعية</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-2 gap-2.5">
               {SANDBOX_CATALOG.map((item) => (
@@ -336,22 +335,29 @@ export const VirtualPosLiveSandbox: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => addItemToCart(item)}
-                  className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/90 hover:border-teal-500/70 text-right transition-all cursor-pointer active:scale-95 group"
+                  className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 border border-slate-700 hover:border-emerald-500/60 text-right transition-colors cursor-pointer group"
                 >
-                  <img
-                    src={item.image}
-                    alt={item.nameAr}
-                    className="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-700"
-                  />
+                  <div className="relative w-12 h-12 rounded-lg shrink-0 border border-slate-700 bg-slate-900 overflow-hidden flex items-center justify-center">
+                    <ShoppingCart className="h-4 w-4 text-slate-500" />
+                    <img
+                      src={item.image}
+                      alt={item.nameAr}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-black text-white group-hover:text-teal-300 truncate">
+                    <div className="text-xs font-bold text-white group-hover:text-emerald-300 truncate">
                       {item.nameAr}
                     </div>
                     <div className="flex items-center justify-between mt-1">
-                      <span className="text-xs font-mono font-bold text-amber-400">
+                      <span className="text-xs font-mono tabular-nums font-bold text-amber-400">
                         {item.price} ج.م
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-mono tabular-nums">
                         {item.unit}
                       </span>
                     </div>
@@ -363,13 +369,13 @@ export const VirtualPosLiveSandbox: React.FC = () => {
         </div>
 
         {/* Right: Real-time Dynamic POS Cart & Receipt (5 cols) */}
-        <div className="lg:col-span-5 bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div className="lg:col-span-5 bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4 text-teal-400" />
-                <span className="text-xs font-black text-white">سلة الفاتورة التجريبية</span>
-                <span className="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 font-mono text-[10px]">
+                <ShoppingCart className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-bold text-white">سلة الفاتورة التجريبية</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono tabular-nums text-[10px]">
                   {cart.reduce((s, i) => s + i.qty, 0)}
                 </span>
               </div>
@@ -377,7 +383,7 @@ export const VirtualPosLiveSandbox: React.FC = () => {
                 <button
                   type="button"
                   onClick={clearCart}
-                  className="text-[11px] font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>تفريغ</span>
@@ -385,25 +391,24 @@ export const VirtualPosLiveSandbox: React.FC = () => {
               )}
             </div>
 
-            {/* Cart Items List */}
             <div className="mt-3 space-y-2 max-h-48 overflow-y-auto no-scrollbar">
               {cart.length === 0 ? (
-                <div className="py-8 text-center text-slate-500 text-xs font-bold">
+                <div className="py-8 text-center text-slate-500 text-xs font-semibold">
                   السلة فارغة. اضغط على أي صنف أو جرب محاكاة مسح الباركود أعلاه!
                 </div>
               ) : (
                 cart.map((line, idx) => (
                   <div
                     key={`${line.item.id}-${idx}`}
-                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 text-xs"
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-200 truncate">{line.item.nameAr}</div>
-                      <div className="text-[10px] text-slate-500 font-mono">
+                      <div className="font-semibold text-slate-200 truncate">{line.item.nameAr}</div>
+                      <div className="text-[10px] text-slate-500 font-mono tabular-nums">
                         {line.qty} × {line.item.price} ج.م
                       </div>
                     </div>
-                    <div className="text-xs font-mono font-black text-amber-300">
+                    <div className="text-xs font-mono tabular-nums font-bold text-amber-300 shrink-0">
                       {(line.qty * line.item.price).toFixed(2)} ج.م
                     </div>
                   </div>
@@ -412,28 +417,27 @@ export const VirtualPosLiveSandbox: React.FC = () => {
             </div>
           </div>
 
-          {/* Totals & Fast Checkout Trigger */}
           <div className="pt-3 border-t border-slate-800 space-y-2">
-            <div className="flex justify-between text-xs text-slate-400 font-mono">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>المجموع قبل الضريبة:</span>
-              <span>{subtotal.toFixed(2)} ج.م</span>
+              <span className="font-mono tabular-nums">{subtotal.toFixed(2)} ج.م</span>
             </div>
-            <div className="flex justify-between text-xs text-slate-400 font-mono">
-              <span>ضريبة القيمة المضافة (14%):</span>
-              <span>{tax.toFixed(2)} ج.م</span>
+            <div className="flex justify-between text-xs text-slate-400">
+              <span>ضريبة القيمة المضافة (<span className="font-mono tabular-nums">14%</span>):</span>
+              <span className="font-mono tabular-nums">{tax.toFixed(2)} ج.م</span>
             </div>
-            <div className="flex justify-between text-sm font-black text-white font-mono pt-1 border-t border-slate-800">
+            <div className="flex justify-between text-sm font-bold text-white pt-1 border-t border-slate-800">
               <span>الإجمالي النهائي:</span>
-              <span className="text-emerald-400">{total.toFixed(2)} ج.م</span>
+              <span className="font-mono tabular-nums text-emerald-400">{total.toFixed(2)} ج.م</span>
             </div>
 
             <button
               type="button"
               disabled={cart.length === 0}
               onClick={triggerCheckout}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`w-full py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 cart.length > 0
-                  ? 'bg-gradient-to-l from-teal-500 to-emerald-500 text-slate-950 hover:from-teal-400 hover:to-emerald-400 shadow-lg shadow-teal-500/20 active:scale-95'
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
               }`}
             >
@@ -444,13 +448,15 @@ export const VirtualPosLiveSandbox: React.FC = () => {
         </div>
       </div>
 
-      {/* Generated Thermal Receipt Preview (When Checkout Triggered) */}
       {isReceiptGenerated && (
-        <div className="mt-5 p-4 rounded-2xl bg-slate-800/90 border border-teal-500/40 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-teal-300 flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              تم توليد الفاتورة برقم ({receiptNumber}) وتشفير الـ QR خلال {latencyMs}ms!
+        <div className="mt-5 p-4 rounded-xl bg-slate-800/90 border border-emerald-500/40 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span>
+                تم توليد الفاتورة برقم (<span className="font-mono tabular-nums">{receiptNumber}</span>) وتشفير الـ QR خلال{' '}
+                <span className="font-mono tabular-nums">{latencyMs}ms</span>!
+              </span>
             </span>
             <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded-md font-mono">
               معتمد ومشفّر ZATCA/ETA

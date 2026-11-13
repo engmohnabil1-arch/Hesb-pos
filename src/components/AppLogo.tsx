@@ -256,21 +256,21 @@ export const AppLogo: React.FC<AppLogoProps> = ({
 }) => {
   const containerClasses =
     size === 'sm'
-      ? 'h-9 px-2.5 gap-2 rounded-xl'
+      ? 'h-9 px-2.5 gap-2 rounded-lg'
       : size === 'lg'
-      ? 'h-14 px-4 gap-3 rounded-2xl'
+      ? 'h-14 px-4 gap-3 rounded-xl'
       : size === 'xl'
-      ? 'h-20 px-6 gap-3.5 rounded-3xl'
-      : 'h-11 px-3.5 gap-2.5 rounded-xl';
+      ? 'h-20 px-6 gap-3.5 rounded-xl'
+      : 'h-11 px-3.5 gap-2.5 rounded-lg';
 
   const iconBoxSize =
     size === 'sm'
-      ? 'h-6 w-6 rounded-lg text-xs'
+      ? 'h-6 w-6 rounded-md text-xs'
       : size === 'lg'
-      ? 'h-9 w-9 rounded-xl text-base'
+      ? 'h-9 w-9 rounded-lg text-base'
       : size === 'xl'
-      ? 'h-12 w-12 rounded-2xl text-xl'
-      : 'h-7 w-7 rounded-lg text-sm';
+      ? 'h-12 w-12 rounded-lg text-xl'
+      : 'h-7 w-7 rounded-md text-sm';
 
   const wordmarkSize =
     size === 'sm'
@@ -313,7 +313,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
                 border: '1px solid rgba(255, 255, 255, 0.3)',
               }
         }
-        className={`flex items-center justify-center shrink-0 font-black leading-none shadow-2xs ${iconBoxSize}`}
+        className={`flex items-center justify-center shrink-0 font-bold leading-none ${iconBoxSize}`}
       >
         <span>ح</span>
       </div>
@@ -322,7 +322,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
       <div className="flex flex-col items-start justify-center leading-none">
         <div className="flex items-center gap-1 leading-none">
           <span
-            className={`hesba-main-word ${wordmarkSize} font-black tracking-tight leading-none`}
+            className={`hesba-main-word ${wordmarkSize} font-bold tracking-tight leading-none`}
           >
             حِسبة
           </span>

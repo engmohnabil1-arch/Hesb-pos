@@ -15,6 +15,12 @@ import {
   BusinessActivityMode,
 } from '../types';
 import { hashCredential } from '../utils/securityEngine';
+import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
+import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
+import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
+import supermarketShowcaseImg from '../assets/images/supermarket_showcase_1791029910405.jpg';
+import fashionShowcaseImg from '../assets/images/fashion_pos_showcase_1791124353411.jpg';
+import hardwareSuiteImg from '../assets/images/hesba_hardware_suite_1791032220872.jpg';
 
 export const INITIAL_BRANCHES: Branch[] = [
   {
@@ -41,7 +47,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 60,
     unit: 'وجبة متكاملة',
     imageUrl:
-      'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -57,7 +63,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 85,
     unit: 'وجبة متكاملة',
     imageUrl:
-      'https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 12,
   },
   {
@@ -73,7 +79,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 110,
     unit: 'وجبة كومبو',
     imageUrl:
-      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -89,7 +95,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 70,
     unit: 'حجم كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -105,7 +111,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 90,
     unit: 'طبق رئيسي',
     imageUrl:
-      'https://images.unsplash.com/photo-1645112411341-6c4fd023714a?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 12,
   },
   {
@@ -121,7 +127,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 150,
     unit: 'كوب كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1546173159-315724a31696?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -137,7 +143,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'كوب كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -153,7 +159,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'قطعة فاخرة',
     imageUrl:
-      'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -169,7 +175,7 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
     stock: 200,
     unit: 'باكت كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1576107232684-1279f3908594?w=600&auto=format&fit=crop&q=80',
+      restaurantShowcaseImg,
     lowStockThreshold: 20,
   },
 ];
@@ -190,7 +196,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 120,
     unit: 'عبوة 5 كجم',
     imageUrl:
-      'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 15,
     expiryDate: '2027-06-30',
   },
@@ -207,7 +213,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 85,
     unit: 'زجاجة 2.2 لتر',
     imageUrl:
-      'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 12,
     expiryDate: '2027-04-15',
   },
@@ -224,7 +230,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 150,
     unit: 'عبوة 1.5 لتر',
     imageUrl:
-      'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 20,
     expiryDate: '2026-12-10',
   },
@@ -241,7 +247,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 95,
     unit: 'عبوة 250 جم',
     imageUrl:
-      'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 15,
     expiryDate: '2026-11-25',
   },
@@ -258,7 +264,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'باكت 6 عبوات',
     imageUrl:
-      'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 18,
     expiryDate: '2027-03-01',
   },
@@ -275,7 +281,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 180,
     unit: 'قطعة 150 جم',
     imageUrl:
-      'https://images.unsplash.com/photo-1549007994-cb92caebd54b?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 20,
     expiryDate: '2027-02-20',
   },
@@ -292,7 +298,7 @@ export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
     stock: 50,
     unit: 'عبوة 4 كجم',
     imageUrl:
-      'https://images.unsplash.com/photo-1583947215259-38e31be8751f?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 8,
   },
 ];
@@ -313,7 +319,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     roastDegree: 'وسط (Medium)',
     origin: 'توليفة برازيلي وكولومبي',
     imageUrl:
-      'https://images.unsplash.com/photo-1559525839-b184a4d698c7?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -331,7 +337,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     roastDegree: 'اسبريسو كلاسيك',
     origin: 'كولومبي وإثيوبي مختص',
     imageUrl:
-      'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -347,7 +353,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 200,
     unit: 'كوب كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 25,
   },
   {
@@ -363,7 +369,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 160,
     unit: 'كوب ساخن',
     imageUrl:
-      'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -379,7 +385,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 180,
     unit: 'كوب بارد',
     imageUrl:
-      'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -395,7 +401,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'كوب كبير',
     imageUrl:
-      'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -411,7 +417,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 75,
     unit: 'طبق حلو',
     imageUrl:
-      'https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -427,7 +433,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 55,
     unit: 'قطعة فاخرة',
     imageUrl:
-      'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -443,7 +449,7 @@ export const INITIAL_CAFE_PRODUCTS: Product[] = [
     stock: 150,
     unit: 'إضافة',
     imageUrl:
-      'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 15,
   },
 ];
@@ -464,7 +470,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['S', 'M', 'L', 'XL', 'XXL'],
     availableColors: ['أبيض', 'كحلي', 'لبني', 'أسود'],
     imageUrl:
-      'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 6,
   },
   {
@@ -482,7 +488,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['30', '32', '34', '36', '38', '40'],
     availableColors: ['أزرق داكن', 'أسود فحمي', 'ثلجي'],
     imageUrl:
-      'https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -500,7 +506,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['M', 'L', 'XL', 'XXL', '3XL'],
     availableColors: ['كحلي', 'زيتي', 'نبيتي', 'أبيض'],
     imageUrl:
-      'https://images.unsplash.com/photo-1581655353564-df123a1eb820?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -518,7 +524,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['S', 'M', 'L', 'XL', 'XXL'],
     availableColors: ['بيج', 'أوف وايت', 'زيتي', 'أسود'],
     imageUrl:
-      'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -536,7 +542,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['M', 'L', 'XL', 'XXL'],
     availableColors: ['أسود', 'جملي', 'كحلي', 'أبيض'],
     imageUrl:
-      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -554,7 +560,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['4 سنوات', '6 سنوات', '8 سنوات', '10 سنوات', '12 سنة'],
     availableColors: ['كحلي × بيج', 'أبيض × جينز', 'أصفر × كحلي'],
     imageUrl:
-      'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 6,
   },
   {
@@ -572,7 +578,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['40', '41', '42', '43', '44', '45'],
     availableColors: ['أبيض × رمادي', 'أسود كامل', 'كحلي'],
     imageUrl:
-      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -590,7 +596,7 @@ export const INITIAL_FASHION_PRODUCTS: Product[] = [
     availableSizes: ['مقاس موحد (One Size)'],
     availableColors: ['هافان جملي', 'أسود', 'بني داكن'],
     imageUrl:
-      'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
 ];
@@ -610,7 +616,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'اشتراك 30 يوم',
     imageUrl:
-      'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   {
@@ -626,7 +632,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'اشتراك 90 يوم',
     imageUrl:
-      'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   {
@@ -642,7 +648,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'اشتراك 365 يوم',
     imageUrl:
-      'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   // 2. Private Training PT, InBody & Day-Use Sessions (espresso_drinks)
@@ -659,7 +665,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'باقة 12 حصة',
     imageUrl:
-      'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   {
@@ -675,7 +681,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'جلسة وتقرير مطبوع',
     imageUrl:
-      'https://images.unsplash.com/photo-1576678927484-cc907957088c?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   {
@@ -691,7 +697,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'تذكرة يومية',
     imageUrl:
-      'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 5,
   },
   // 3. Protein Bar & Energy Drinks (cold_signature)
@@ -708,7 +714,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'شيكر 30 جم بروتين',
     imageUrl:
-      'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 15,
   },
   {
@@ -724,7 +730,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 160,
     unit: 'مشروب طاقة',
     imageUrl:
-      'https://images.unsplash.com/photo-1622543925917-763c34d1a86e?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 20,
   },
   // 4. Supplement Tubs & Nutrition (pastries)
@@ -741,7 +747,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 35,
     unit: 'عبوة 60 حصة',
     imageUrl:
-      'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 6,
   },
   // 5. Gym Gear & Accessories (gear)
@@ -758,7 +764,7 @@ export const INITIAL_GYM_PRODUCTS: Product[] = [
     stock: 42,
     unit: 'طقم رياضي',
     imageUrl:
-      'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=600&auto=format&fit=crop&q=80',
+      posHeroBannerImg,
     lowStockThreshold: 8,
   },
 ];
@@ -778,7 +784,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'لفة 100 متر',
     imageUrl:
-      'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 8,
   },
   {
@@ -794,7 +800,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 30,
     unit: 'لفة 100 متر',
     imageUrl:
-      'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 6,
   },
   // 2. LED Lighting, Spotlights & Chandeliers (espresso_drinks)
@@ -811,7 +817,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 160,
     unit: 'قطعة بالضمان',
     imageUrl:
-      'https://images.unsplash.com/photo-1565814329452-e1efa11c5b89?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 20,
   },
   {
@@ -827,7 +833,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 240,
     unit: 'لمبة بالضمان',
     imageUrl:
-      'https://images.unsplash.com/photo-1532007271951-c487760934ae?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 30,
   },
   {
@@ -843,7 +849,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 75,
     unit: 'بكرة 5 متر',
     imageUrl:
-      'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 12,
   },
   // 3. Breakers, Panels & Switches (cold_signature)
@@ -860,7 +866,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 80,
     unit: 'قاطع أصلي',
     imageUrl:
-      'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 10,
   },
   {
@@ -876,7 +882,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 300,
     unit: 'طقم كامل',
     imageUrl:
-      'https://images.unsplash.com/photo-1558002038-1055907df827?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 35,
   },
   // 4. Power Tools & Motors (pastries)
@@ -893,7 +899,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 18,
     unit: 'جهاز بالضمان',
     imageUrl:
-      'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 4,
   },
   // 5. Hand Tools & Installation Hardware (gear)
@@ -910,7 +916,7 @@ export const INITIAL_ELECTRICAL_PRODUCTS: Product[] = [
     stock: 32,
     unit: 'طقم فني متكامل',
     imageUrl:
-      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 6,
   },
 ];
@@ -930,7 +936,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 90,
     unit: 'رزمة 500 ورقة',
     imageUrl:
-      'https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 12,
   },
   {
@@ -946,7 +952,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'خدمة فورية',
     imageUrl:
-      'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 5,
   },
   // 2. College Notebooks & Copybooks (espresso_drinks)
@@ -963,7 +969,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 150,
     unit: 'كشكول سلك',
     imageUrl:
-      'https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 20,
   },
   {
@@ -979,7 +985,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 130,
     unit: 'باكت 10 كراسات',
     imageUrl:
-      'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 15,
   },
   // 3. Study Guides, External Books & Novels (cold_signature)
@@ -996,7 +1002,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 110,
     unit: 'نسخة أصلية',
     imageUrl:
-      'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 15,
   },
   {
@@ -1012,7 +1018,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'مجلد فاخر',
     imageUrl:
-      'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 8,
   },
   // 4. Pens, Calculators & Engineering Tools (pastries)
@@ -1029,7 +1035,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 180,
     unit: 'علبة 12 قلم',
     imageUrl:
-      'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 20,
   },
   {
@@ -1045,7 +1051,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 28,
     unit: 'آلة أصلية',
     imageUrl:
-      'https://images.unsplash.com/photo-1594980596870-8aa52a78d8cd?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 5,
   },
   // 5. Art Supplies, Folders & Backpacks (gear)
@@ -1062,7 +1068,7 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     stock: 65,
     unit: 'طقم فني',
     imageUrl:
-      'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600&auto=format&fit=crop&q=80',
+      hardwareSuiteImg,
     lowStockThreshold: 10,
   },
 ];
@@ -1176,7 +1182,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     attendanceStatus: 'present',
     checkInTime: '07:55 ص',
     photoUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+      '',
     monthlyOrdersHandled: 420,
   },
   {
@@ -1194,7 +1200,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     attendanceStatus: 'present',
     checkInTime: '08:45 ص',
     photoUrl:
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+      '',
     monthlyOrdersHandled: 890,
   },
   {
@@ -1212,7 +1218,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     attendanceStatus: 'present',
     checkInTime: '03:50 م',
     photoUrl:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+      '',
     monthlyOrdersHandled: 1140,
   },
   {
@@ -1230,7 +1236,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     attendanceStatus: 'present',
     checkInTime: '08:50 ص',
     photoUrl:
-      'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+      '',
     monthlyOrdersHandled: 340,
   },
 ];
@@ -1695,7 +1701,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 85,
     unit: 'قطعة مخبوزة طازجة',
     imageUrl:
-      'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 12,
   },
   {
@@ -1711,7 +1717,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 110,
     unit: 'قطعة مخبوزة طازجة',
     imageUrl:
-      'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -1727,7 +1733,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 40,
     unit: 'فطيرة طازجة ساخنة',
     imageUrl:
-      'https://images.unsplash.com/photo-1579372786545-d24232daf58c?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 6,
   },
   {
@@ -1743,7 +1749,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'باكت مخبوز يومياً',
     imageUrl:
-      'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -1759,7 +1765,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 6,
   },
   {
@@ -1775,7 +1781,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 55,
     unit: 'طبق مخبوزات ساخن',
     imageUrl:
-      'https://images.unsplash.com/photo-1509365465985-25d11c17e812?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -1791,7 +1797,7 @@ export const INITIAL_COFFEE_MILL_PRODUCTS: Product[] = [
     stock: 50,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 6,
   },
 ];
@@ -1810,7 +1816,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'زجاجة 50 مل مركبة',
     imageUrl:
-      'https://images.unsplash.com/photo-1594035910387-fea47794261f?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -1826,7 +1832,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 35,
     unit: 'زجاجة 50 مل مركبة',
     imageUrl:
-      'https://images.unsplash.com/photo-1541643600914-78b084683601?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -1842,7 +1848,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 30,
     unit: 'زجاجة 100 مل مركبة',
     imageUrl:
-      'https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 4,
   },
   {
@@ -1858,7 +1864,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 25,
     unit: 'تولة 12 مل',
     imageUrl:
-      'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 4,
   },
   {
@@ -1874,7 +1880,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 60,
     unit: 'تولة 12 جرام',
     imageUrl:
-      'https://images.unsplash.com/photo-1615634260167-c8cdede054de?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 10,
   },
   {
@@ -1890,7 +1896,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 500,
     unit: '10 جرام زيت خام',
     imageUrl:
-      'https://images.unsplash.com/photo-1608528577891-eb055944f2e7?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 50,
   },
   {
@@ -1906,7 +1912,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 32,
     unit: 'علبة فاخرة',
     imageUrl:
-      'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -1922,7 +1928,7 @@ export const INITIAL_PERFUMERY_PRODUCTS: Product[] = [
     stock: 120,
     unit: 'زجاجة بعلبة هدايا',
     imageUrl:
-      'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 15,
   },
 ];
@@ -1941,7 +1947,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 250,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 30,
   },
   {
@@ -1957,7 +1963,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 320,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 40,
   },
   {
@@ -1973,7 +1979,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 140,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1604977042946-1eecc30f269e?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -1989,7 +1995,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 95,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1553279768-865429fa0078?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -2005,7 +2011,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 110,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 15,
   },
   {
@@ -2021,7 +2027,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 180,
     unit: 'كيلو (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -2037,7 +2043,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 50,
     unit: 'طبق كيلو جاهز',
     imageUrl:
-      'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 8,
   },
   {
@@ -2053,7 +2059,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 90,
     unit: 'باكت 4 ربطات',
     imageUrl:
-      'https://images.unsplash.com/photo-1622205313162-be1d5712a43f?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 12,
   },
   {
@@ -2069,7 +2075,7 @@ export const INITIAL_PRODUCE_MARKET_PRODUCTS: Product[] = [
     stock: 40,
     unit: 'علبة 1 كجم',
     imageUrl:
-      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&auto=format&fit=crop&q=80',
+      supermarketShowcaseImg,
     lowStockThreshold: 5,
   },
 ];
@@ -2091,7 +2097,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'حلاقة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2107,7 +2113,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'حلاقة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1621607512214-68297480165e?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2123,7 +2129,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'حلاقة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2139,7 +2145,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'عناية بشرة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1512690459411-b9245aed614b?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2155,7 +2161,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'فرد وصبغة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2171,7 +2177,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'فرد وصبغة رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1517832607067-4db24a2ae47c?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2187,7 +2193,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'باقة عريس رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2203,7 +2209,7 @@ export const INITIAL_BEAUTY_SALON_MEN_PRODUCTS: Product[] = [
     stock: 45,
     unit: 'منتجات عناية رجالي 💈',
     imageUrl:
-      'https://images.unsplash.com/photo-1626808642875-0aa545482dfb?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
 ];
@@ -2225,7 +2231,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'كوافير حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2241,7 +2247,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'كوافير حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2257,7 +2263,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'بيوتي سنتر حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2273,7 +2279,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'بيوتي سنتر حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1604654894610-df63bc536371?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2289,7 +2295,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'بروتين وصبغة حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2305,7 +2311,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'بروتين وصبغة حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2321,7 +2327,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'باقة عروسة وميكب 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2337,7 +2343,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 999,
     unit: 'باقة عروسة وميكب 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2353,7 +2359,7 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
     stock: 35,
     unit: 'منتجات عناية حريمي 💇‍♀️',
     imageUrl:
-      'https://images.unsplash.com/photo-1526947425960-945c6e72858f?w=600&auto=format&fit=crop&q=80',
+      fashionShowcaseImg,
     lowStockThreshold: 5,
   },
 ];
@@ -2378,7 +2384,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 42,
     unit: 'كيلو صافي (بدون وزن العلبة)',
     imageUrl:
-      'https://images.unsplash.com/photo-1579372786545-d24232daf58c?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 6,
   },
   {
@@ -2394,7 +2400,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 28,
     unit: 'كيلو صافي (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1519676867240-f03562e64548?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 4,
   },
   {
@@ -2410,7 +2416,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 25,
     unit: 'كيلو صافي (يباع بالوزن)',
     imageUrl:
-      'https://images.unsplash.com/photo-1598110750624-207050c4f28c?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 4,
   },
   // 2. Western Cakes, Gateaux & Upcycled Cups (espresso_drinks)
@@ -2427,7 +2433,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 18,
     unit: 'تورتة مقاس 24 (شامل الكتابة)',
     imageUrl:
-      'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 3,
   },
   {
@@ -2443,7 +2449,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 30,
     unit: 'دستة 12 قطعة (أو نصف دستة)',
     imageUrl:
-      'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2459,7 +2465,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 55,
     unit: 'كاس / طاجن فردي طازج',
     imageUrl:
-      'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 8,
   },
   // 3. Assorted Boxes, Belgian Chocolate, Sebou' & Seasonal Kahk/Mawlid (cold_signature)
@@ -2476,7 +2482,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 35,
     unit: 'علبة هدايا 1.5 كجم صافي',
     imageUrl:
-      'https://images.unsplash.com/photo-1548907040-4baa42d10919?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 5,
   },
   {
@@ -2492,7 +2498,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 22,
     unit: 'كيلو (يباع بالجرام والعلبة)',
     imageUrl:
-      'https://images.unsplash.com/photo-1549007994-cb92caebd54b?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 3,
   },
   {
@@ -2508,7 +2514,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 40,
     unit: 'علبة مشكل 2 كجم (8 باكت داخلي)',
     imageUrl:
-      'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 6,
   },
   // 4. Fresh Bakery, Croissant & Salizon (pastries)
@@ -2525,7 +2531,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 75,
     unit: 'قطعة مخبوزة طازجة اليوم',
     imageUrl:
-      'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 12,
   },
   {
@@ -2541,7 +2547,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 30,
     unit: 'كيلو مشكل للحفلات',
     imageUrl:
-      'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 5,
   },
   // 5. Gelato, Ice Cream & Party Supplies (gear)
@@ -2558,7 +2564,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 150,
     unit: 'بولة 85 جم (أو علبة فوم حراري)',
     imageUrl:
-      'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 20,
   },
   {
@@ -2574,7 +2580,7 @@ export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
     stock: 200,
     unit: 'باكدج حفلة كامل',
     imageUrl:
-      'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=600&auto=format&fit=crop&q=80',
+      cafeShowcaseImg,
     lowStockThreshold: 25,
   },
 ];

@@ -1,20 +1,16 @@
 import React, { useState, useRef } from 'react';
-import { 
-  Plus, 
+import {
+  Plus,
   Minus,
-  Search, 
-  Flame, 
-  Boxes, 
-  AlertTriangle, 
-  ArrowUpDown, 
-  Check, 
+  Search,
+  Boxes,
+  AlertTriangle,
+  ArrowUpDown,
+  Check,
   Send,
   Scale,
   Upload,
-  Image as ImageIcon,
   Edit3,
-  Coffee,
-  CakeSlice,
   Package,
   X,
   ClipboardCheck,
@@ -22,9 +18,8 @@ import {
   FileSpreadsheet,
   Barcode,
   Printer,
-  Calendar,
   Download,
-  Database
+  Database,
 } from 'lucide-react';
 import { Product, RoastingBatch, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
@@ -60,33 +55,6 @@ interface InventoryViewProps {
   onOpenCloudModal?: () => void;
 }
 
-const PRESET_PRODUCT_IMAGES = [
-  {
-    label: '☕ قهوة ساخنة / لاتيه',
-    url: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    label: '🧊 سبانش لاتيه / بارد',
-    url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    label: '⚖️ كيس بن مختص / أوزان',
-    url: 'https://images.unsplash.com/photo-1587734195503-904fca47e0e9?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    label: '🫘 حبوب بن محمصة',
-    url: 'https://images.unsplash.com/photo-1559525839-b184a4d698c7?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    label: '🍰 كيك وتشيز كيك',
-    url: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    label: '🥐 كرواسون ومخبوزات',
-    url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&auto=format&fit=crop&q=80',
-  },
-];
-
 export const InventoryView: React.FC<InventoryViewProps> = ({
   products,
   batches,
@@ -113,6 +81,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
 
   // Daily Wastage & Spoilage Log State (إذن الهالك والتالف اليومي)
   const [wasteProductId, setWasteProductId] = useState<string>(products[0]?.id || '');
@@ -239,7 +208,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         products
       );
       if (addedCount === 0 && updatedCount === 0) {
-        setExcelImportBanner('⚠️ لم يتم العثور على أصناف صالحة بالملف — استخدم قالب إكسل النشاط');
+        setExcelImportBanner('لم يتم العثور على أصناف صالحة بالملف — استخدم قالب إكسل النشاط');
         setTimeout(() => setExcelImportBanner(null), 4000);
         return;
       }
@@ -252,7 +221,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         }
       });
       setExcelImportBanner(
-        `✅ تم استيراد ملف الإكسل بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف!`
+        `تم استيراد ملف الإكسل بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف`
       );
       setTimeout(() => setExcelImportBanner(null), 5000);
     };
@@ -456,25 +425,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Sub Tabs Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1">
+      {/* Sub Tabs & Action Toolbar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
           <button
             onClick={() => setActiveSubTab('products')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'products'
-                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
-                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Boxes className="h-4 w-4" />
-            <span>
+            <Boxes className="h-3.5 w-3.5" />
+            <span className="tabular-nums">
               {isPatisserie
                 ? `الأصناف والصواني والتورت والمخزن (${products.length})`
                 : isProduce
                 ? `الخضار والفاكهة والأقفاص والمخزن (${products.length})`
                 : isSalon
-                ? `خدمات الكوافير والصبغات والعناية والمخزن (${products.length})`
+                ? `خدمات الكوافير والصبغات والعناية (${products.length})`
                 : isGym
                 ? `باقات الاشتراكات والمكملات والمخزن (${products.length})`
                 : isElectrical
@@ -482,7 +451,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 : isBookstore
                 ? `الكتب والقرطاسية والورق والمخزن (${products.length})`
                 : isPerfumery
-                ? `الزيوت الخام والزجاجات والعطور والمخزن (${products.length})`
+                ? `الزيوت الخام والزجاجات والعطور (${products.length})`
                 : isCoffeeMill
                 ? `البن والتوليفات والتوابل والمخزن (${products.length})`
                 : isFashion
@@ -495,29 +464,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <button
             onClick={() => setActiveSubTab('stocktake')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'stocktake'
-                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
-                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ClipboardCheck className="h-4 w-4" />
+            <ClipboardCheck className="h-3.5 w-3.5" />
             <span>الجرد الفعلي وكشف العجز والزيادة</span>
           </button>
 
           {showRecipesTab && (
             <button
               onClick={() => setActiveSubTab('recipes')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeSubTab === 'recipes'
-                  ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
-                  : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Scale className="h-4 w-4" />
-              <span>
+              <Scale className="h-3.5 w-3.5" />
+              <span className="tabular-nums">
                 {isPatisserie
-                  ? `الريسبي وعيارات الصواني والشربات والتورت (${recipes.length})`
+                  ? `الريسبي وعيارات الصواني والتورت (${recipes.length})`
                   : `الريسبي وتكلفة الوجبات والمشروبات (${recipes.length})`}
               </span>
             </button>
@@ -525,26 +494,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <button
             onClick={() => setActiveSubTab('transfer')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'transfer'
-                ? 'bg-[#0F4C5C] text-white shadow-sm font-black'
-                : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ArrowUpDown className="h-4 w-4" />
+            <ArrowUpDown className="h-3.5 w-3.5" />
             <span>تحويل بضاعة بين الفروع</span>
           </button>
 
           <button
             onClick={() => setActiveSubTab('wastage')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'wastage'
-                ? 'bg-rose-600 text-white shadow-sm font-black'
-                : 'bg-rose-50 text-rose-900 border border-rose-200 hover:bg-rose-100'
+                ? 'bg-rose-600 text-white'
+                : 'text-rose-700 hover:bg-rose-50'
             }`}
           >
-            <AlertTriangle className="h-4 w-4" />
-            <span>إذن الهالك والتالف اليومي ({wastageHistory.length})</span>
+            <AlertTriangle className="h-3.5 w-3.5" />
+            <span className="tabular-nums">إذن الهالك والتالف اليومي ({wastageHistory.length})</span>
           </button>
         </div>
 
@@ -552,21 +521,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <button
             type="button"
             onClick={() => downloadMenuCsvTemplate(businessType)}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-2 text-xs font-black text-slate-900 active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             title="تحميل نموذج إكسل فارغ مخصص لنشاطك لملء الأصناف والأسعار"
           >
-            <Download className="h-4 w-4 text-[#0F4C5C]" />
-            <span>قالب إكسل للنشاط</span>
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>قالب إكسل</span>
           </button>
 
           <button
             type="button"
             onClick={() => directCsvInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             title="رفع ملف إكسل (CSV) لإضافة أو تحديث الأصناف دفعة واحدة"
           >
-            <Upload className="h-4 w-4" />
-            <span>استيراد أصناف Excel</span>
+            <Upload className="h-3.5 w-3.5 text-emerald-600" />
+            <span>استيراد Excel</span>
           </button>
           <input
             ref={directCsvInputRef}
@@ -579,10 +548,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <button
             type="button"
             onClick={() => exportProductsToCsv(products, businessType)}
-            className="flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>تصدير جرد Excel</span>
+            <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
+            <span>تصدير جرد</span>
           </button>
 
           <button
@@ -592,26 +561,27 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 businessType,
                 branch: currentBranch.name,
               });
-              setExcelImportBanner('✅ تم تحميل ملف النسخة الاحتياطية الشاملة للنظام (.json) بنجاح!');
+              setExcelImportBanner('تم تحميل ملف النسخة الاحتياطية الشاملة للنظام (.json) بنجاح');
               setTimeout(() => setExcelImportBanner(null), 4000);
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             title="حفظ نسخة احتياطية كاملة لجميع بيانات النظام في ملف واحد"
           >
-            <Database className="h-4 w-4 text-amber-400" />
-            <span>نسخة احتياطية (.json)</span>
+            <Database className="h-3.5 w-3.5 text-slate-500" />
+            <span>نسخة احتياطية</span>
           </button>
 
           {onOpenCloudModal && (
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-300" />
-              <span>النسخ والاستعادة والمزامنة</span>
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
+              <span>المزامنة والاستعادة</span>
             </button>
           )}
+
           <button
             type="button"
             onClick={() => {
@@ -620,37 +590,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               }
             }}
             disabled={products.length === 0}
-            className="flex items-center gap-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:bg-slate-200 disabled:text-slate-400 px-3.5 py-2 text-xs font-black text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             title="فتح استوديو طباعة ملصقات الباركود والتسعير الحراري (40×25 مم)"
           >
-            <Barcode className="h-4 w-4" />
+            <Barcode className="h-3.5 w-3.5 text-slate-600" />
             <span>طباعة ستيكر باركود</span>
           </button>
 
           {activeSubTab === 'products' && (
             <button
               onClick={openNewProductModal}
-              className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 active:scale-95 transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>
                 {isPatisserie
-                  ? 'إضافة صنف حلواني أو تورتة أو مخبوزات'
+                  ? 'إضافة صنف حلواني أو تورتة'
                   : isProduce
-                  ? 'إضافة صنف خضار أو فاكهة جديد'
+                  ? 'إضافة صنف خضار أو فاكهة'
                   : isSalon
-                  ? 'إضافة خدمة تجميل أو منتج عناية جديد'
+                  ? 'إضافة خدمة تجميل أو منتج'
                   : isPerfumery
-                  ? 'إضافة عطر أو زيت خام جديد'
+                  ? 'إضافة عطر أو زيت خام'
                   : isGym
-                  ? 'إضافة باقة اشتراك أو مكمل جديد'
+                  ? 'إضافة باقة اشتراك أو مكمل'
                   : isElectrical
-                  ? 'إضافة صنف كابلات أو عدد جديد'
+                  ? 'إضافة صنف كابلات أو عدد'
                   : isBookstore
-                  ? 'إضافة كتاب أو صنف مكتبي جديد'
+                  ? 'إضافة كتاب أو صنف مكتبي'
                   : isFashion
                   ? 'إضافة موديل أو قطعة جديدة'
-                  : 'إضافة صنف جديد للمنيو والمخزون'}
+                  : 'إضافة صنف جديد للمخزون'}
               </span>
             </button>
           )}
@@ -658,14 +628,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {excelImportBanner && (
-        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 px-4 py-3 text-xs font-black text-emerald-900 flex items-center justify-between">
-          <span>{excelImportBanner}</span>
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+            <span>{excelImportBanner}</span>
+          </span>
           <button
             type="button"
             onClick={() => setExcelImportBanner(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-black"
+            className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
           >
-            ✕
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -673,19 +646,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {/* Tab 1: Products and Stock List */}
       {activeSubTab === 'products' && (
         <div className="space-y-4">
-          {/* Search & Clear Main Category Filter Bar */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1">
+          {/* Search & Main Category Filter Bar */}
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1 md:pb-0">
               {[
                 { id: 'all', label: 'كل الأصناف', count: products.length },
                 {
                   id: 'specialty_beans',
                   label: isPatisserie
-                    ? '🍯 شرقي بالوزن وسمن بلدي'
+                    ? 'شرقي بالوزن وسمن بلدي'
                     : isProduce
-                    ? '🍅 خضروات يومية طازجة'
+                    ? 'خضروات يومية طازجة'
                     : isSalon
-                    ? '✂️ قص وتصفيف واستشوار'
+                    ? 'قص وتصفيف واستشوار'
                     : isGym
                     ? 'باقات واشتراكات العضوية'
                     : isElectrical
@@ -708,11 +681,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {
                   id: 'drinks',
                   label: isPatisserie
-                    ? '🎂 تورت وجاتوهات وكحك ونواعم'
+                    ? 'تورت وجاتوهات وكحك ونواعم'
                     : isProduce
-                    ? '🥭 فواكه الموسم وخضار مجهز'
+                    ? 'فواكه الموسم وخضار مجهز'
                     : isSalon
-                    ? '💆‍♀️ تنظيف بشرة وبروتين وصبغات'
+                    ? 'تنظيف بشرة وبروتين وصبغات'
                     : isGym
                     ? 'تدريب PT ومكملات'
                     : isElectrical
@@ -735,11 +708,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {
                   id: 'pastries',
                   label: isPatisserie
-                    ? '🥐 كرواسون ومخبوزات وساليزون'
+                    ? 'كرواسون ومخبوزات وساليزون'
                     : isProduce
-                    ? '🌿 ورقيات وخضرة محشي وسلطة'
+                    ? 'ورقيات وخضرة محشي وسلطة'
                     : isSalon
-                    ? '👑 باقات العريس والعروسة والميكب'
+                    ? 'باقات العريس والعروسة والميكب'
                     : isGym
                     ? 'حصص يومية وInBody'
                     : isElectrical
@@ -760,11 +733,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {
                   id: 'gear',
                   label: isPatisserie
-                    ? '🍨 بولات جيلاتو وإضافات وحفلات'
+                    ? 'بولات جيلاتو وإضافات وحفلات'
                     : isProduce
-                    ? '📦 تمور وبوكسات وشنط التوفير'
+                    ? 'تمور وبوكسات وشنط التوفير'
                     : isSalon
-                    ? '🧴 سيروم وواكس وعناية منزلية'
+                    ? 'سيروم وواكس وعناية منزلية'
                     : isGym
                     ? 'إكسسوارات ومستلزمات رياضية'
                     : isElectrical
@@ -786,238 +759,246 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                     categoryFilter === cat.id
-                      ? 'bg-[#0F4C5C] text-white shadow-xs font-black'
-                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-slate-900'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900'
                   }`}
                 >
                   <span>{cat.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
-                      categoryFilter === cat.id
-                        ? 'bg-white/20 text-white font-black'
-                        : 'bg-white text-slate-600'
+                    className={`font-mono tabular-nums text-[11px] ${
+                      categoryFilter === cat.id ? 'text-slate-300' : 'text-slate-500'
                     }`}
                   >
-                    {cat.count}
+                    ({cat.count})
                   </span>
                 </button>
               ))}
             </div>
 
-            <div className="relative w-full md:w-72">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" />
+            <div className="relative w-full md:w-72 shrink-0">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث بالاسم أو الباركود..."
-                className="w-full rounded-xl bg-slate-100 border border-slate-200 pr-9 pl-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-400"
+                className="w-full rounded-lg bg-white border border-slate-200 pr-9 pl-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
               />
             </div>
           </div>
 
-          {/* Table in Egyptian Arabic */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-lg">
+          {/* Inventory Ledger Table */}
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-600 bg-slate-100 font-bold">
+                <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                   <th className="p-3.5">الصورة واسم الصنف</th>
                   <th className="p-3.5">القسم والوحدة</th>
                   <th className="p-3.5">سعر البيع</th>
                   <th className="p-3.5">التكلفة</th>
                   <th className="p-3.5">حالة المخزون</th>
-                  <th className="p-3.5 text-center">تعديل حر للرصيد (بالـ 1 أو أي رقم)</th>
+                  <th className="p-3.5 text-center">تعديل الرصيد</th>
                   <th className="p-3.5 text-center">بيانات الصنف</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70 text-slate-800">
+              <tbody className="divide-y divide-slate-200 text-slate-800">
                 {filteredProducts.slice(0, visibleProductCount).map((p) => {
                   const isLow = p.stock <= p.lowStockThreshold;
+                  const showImgFallback = !p.imageUrl || imgErrorIds[p.id];
                   const categoryBadge = isPatisserie
                     ? p.category === 'specialty_beans'
-                      ? '🍯 شرقي بالوزن وسمن بلدي'
+                      ? 'شرقي بالوزن وسمن بلدي'
                       : p.category === 'espresso_drinks'
-                      ? '🎂 تورت وجاتوهات وغربي'
+                      ? 'تورت وجاتوهات وغربي'
                       : p.category === 'cold_signature'
-                      ? '🍪 كحك وبسكويت وعلب مواسم'
+                      ? 'كحك وبسكويت وعلب مواسم'
                       : p.category === 'pastries'
-                      ? '🥐 كرواسون ومخبوزات وساليزون'
-                      : '🍨 بولات جيلاتو وإضافات وحفلات'
+                      ? 'كرواسون ومخبوزات وساليزون'
+                      : 'بولات جيلاتو وإضافات وحفلات'
                     : isProduce
                     ? p.category === 'specialty_beans'
-                      ? '🍅 خضروات يومية طازجة'
+                      ? 'خضروات يومية طازجة'
                       : p.category === 'espresso_drinks'
-                      ? '🥭 فواكه الموسم والمانجو'
+                      ? 'فواكه الموسم والمانجو'
                       : p.category === 'cold_signature'
-                      ? '🫑 خضار مجهز ومقور للطبخ'
+                      ? 'خضار مجهز ومقور للطبخ'
                       : p.category === 'pastries'
-                      ? '🌿 ورقيات وخضرة طازجة'
-                      : '📦 تمور وبوكسات التوفير'
+                      ? 'ورقيات وخضرة طازجة'
+                      : 'تمور وبوكسات التوفير'
                     : isSalon
                     ? p.category === 'specialty_beans'
-                      ? '✂️ قص وتصفيف واستشوار'
+                      ? 'قص وتصفيف واستشوار'
                       : p.category === 'espresso_drinks'
-                      ? '💆‍♀️ عناية بالبشرة والأظافر'
+                      ? 'عناية بالبشرة والأظافر'
                       : p.category === 'cold_signature'
-                      ? '✨ بروتين وفيلر وصبغات'
+                      ? 'بروتين وفيلر وصبغات'
                       : p.category === 'pastries'
-                      ? '👑 باقات العريس والعروسة'
-                      : '🧴 سيروم ومنتجات عناية'
+                      ? 'باقات العريس والعروسة'
+                      : 'سيروم ومنتجات عناية'
                     : isPerfumery
                     ? p.category === 'specialty_beans'
-                      ? '🌸 عطور تركيب فاخرة'
+                      ? 'عطور تركيب فاخرة'
                       : p.category === 'espresso_drinks'
-                      ? '👑 دهن عود ومسك أصلي'
+                      ? 'دهن عود ومسك أصلي'
                       : p.category === 'cold_signature'
-                      ? '🧪 زيوت عطرية خام'
+                      ? 'زيوت عطرية خام'
                       : p.category === 'pastries'
-                      ? '🔥 بخور ومعطرات'
-                      : '💎 زجاجات وعلب هدايا'
+                      ? 'بخور ومعطرات'
+                      : 'زجاجات وعلب هدايا'
                     : isGym
                     ? p.category === 'specialty_beans'
-                      ? '🏋️ باقات العضوية'
+                      ? 'باقات العضوية'
                       : p.category === 'espresso_drinks'
-                      ? '💪 تدريب شخصي PT'
+                      ? 'تدريب شخصي PT'
                       : p.category === 'cold_signature'
-                      ? '🥤 مكملات وبروتين'
+                      ? 'مكملات وبروتين'
                       : p.category === 'pastries'
-                      ? '⚡ حصص وInBody'
-                      : '🧤 إكسسوارات رياضية'
+                      ? 'حصص وInBody'
+                      : 'إكسسوارات رياضية'
                     : isElectrical
                     ? p.category === 'specialty_beans'
-                      ? '🔌 أسلاك وكابلات'
+                      ? 'أسلاك وكابلات'
                       : p.category === 'espresso_drinks'
-                      ? '💡 إضاءة ليد وكشافات'
+                      ? 'إضاءة ليد وكشافات'
                       : p.category === 'cold_signature'
-                      ? '🌀 شفاطات وتركيبات'
+                      ? 'شفاطات وتركيبات'
                       : p.category === 'pastries'
-                      ? '🎛️ مفاتيح وبرايز'
-                      : '🔧 عدد ومعدات'
+                      ? 'مفاتيح وبرايز'
+                      : 'عدد ومعدات'
                     : isBookstore
                     ? p.category === 'specialty_beans'
-                      ? '📚 كتب ومناهج'
+                      ? 'كتب ومناهج'
                       : p.category === 'espresso_drinks'
-                      ? '🖨️ تصوير وطباعة'
+                      ? 'تصوير وطباعة'
                       : p.category === 'cold_signature'
-                      ? '📐 أدوات هندسية وفنية'
+                      ? 'أدوات هندسية وفنية'
                       : p.category === 'pastries'
-                      ? '📓 كشاكيل وأقلام'
-                      : '🎒 شنط وآلات حاسبة'
+                      ? 'كشاكيل وأقلام'
+                      : 'شنط وآلات حاسبة'
                     : isCoffeeMill
                     ? p.category === 'specialty_beans'
-                      ? '🫘 بن محمص وتوليفات'
+                      ? 'بن محمص وتوليفات'
                       : p.category === 'espresso_drinks'
-                      ? '☕ مشروبات تذوق'
+                      ? 'مشروبات تذوق'
                       : p.category === 'cold_signature'
-                      ? '🌿 حبهان وتوابل'
+                      ? 'حبهان وتوابل'
                       : p.category === 'pastries'
-                      ? '🍫 تمور ومكسرات'
-                      : '⚙️ معدات وكنك'
+                      ? 'تمور ومكسرات'
+                      : 'معدات وكنك'
                     : isFashion
                     ? p.category === 'specialty_beans'
-                      ? '👔 رجالي وكاجوال'
+                      ? 'رجالي وكاجوال'
                       : p.category === 'espresso_drinks'
-                      ? '👗 حريمي وفساتين'
+                      ? 'حريمي وفساتين'
                       : p.category === 'cold_signature'
-                      ? '👖 بناطيل وجينز'
+                      ? 'بناطيل وجينز'
                       : p.category === 'pastries'
-                      ? '👟 أحذية وشنط'
-                      : '⌚ إكسسوارات'
+                      ? 'أحذية وشنط'
+                      : 'إكسسوارات'
                     : isSupermarket
                     ? p.category === 'specialty_beans'
-                      ? '🛒 بقالة وتموين'
+                      ? 'بقالة وتموين'
                       : p.category === 'espresso_drinks'
-                      ? '🧀 ألبان ومجمدات'
+                      ? 'ألبان ومجمدات'
                       : p.category === 'cold_signature'
-                      ? '🥤 عصائر ومشروبات'
+                      ? 'عصائر ومشروبات'
                       : p.category === 'pastries'
-                      ? '🍫 سناكس ومخبوزات'
-                      : '🧼 منظفات وعناية'
+                      ? 'سناكس ومخبوزات'
+                      : 'منظفات وعناية'
                     : isCafe
                     ? p.category === 'specialty_beans'
-                      ? '🥐 مخبوزات وفطار'
+                      ? 'مخبوزات وفطار'
                       : p.category === 'espresso_drinks'
-                      ? '☕ قهوة ومشروبات ساخنة'
+                      ? 'قهوة ومشروبات ساخنة'
                       : p.category === 'cold_signature'
-                      ? '🧊 آيس كوفي وسموزي'
+                      ? 'آيس كوفي وسموزي'
                       : p.category === 'pastries'
-                      ? '🍰 وافل وتشيز كيك'
-                      : '🍨 آيس كريم وإضافات'
+                      ? 'وافل وتشيز كيك'
+                      : 'آيس كريم وإضافات'
                     : p.category === 'specialty_beans'
-                    ? '🍖 مشويات وأطباق رئيسية'
+                    ? 'مشويات وأطباق رئيسية'
                     : p.category === 'espresso_drinks'
-                    ? '🍔 برجر وساندوتشات'
+                    ? 'برجر وساندوتشات'
                     : p.category === 'cold_signature'
-                    ? '🥤 عصائر ومشروبات'
+                    ? 'عصائر ومشروبات'
                     : p.category === 'pastries'
-                    ? '🍰 حلويات'
-                    : '🍟 مقبلات وإضافات';
+                    ? 'حلويات'
+                    : 'مقبلات وإضافات';
 
                   return (
-                    <tr key={p.id} className="hover:bg-slate-100 transition-colors">
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="p-3.5">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={p.imageUrl}
-                            alt={p.nameEg}
-                            className="h-12 w-12 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0"
-                          />
+                          {showImgFallback ? (
+                            <div className="h-11 w-11 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400">
+                              <Package className="h-5 w-5" />
+                            </div>
+                          ) : (
+                            <img
+                              src={p.imageUrl}
+                              alt={p.nameEg}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setImgErrorIds((prev) => ({ ...prev, [p.id]: true }))
+                              }
+                              className="h-11 w-11 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
+                            />
+                          )}
                           <div>
-                            <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                            <div className="font-semibold text-slate-900 text-xs sm:text-sm">
                               {p.nameEg}
                             </div>
-                            <div className="text-[10px] text-slate-600 font-mono">
-                              {p.sku} • {p.barcode}
+                            <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                              {p.sku} · {p.barcode}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="p-3.5">
-                        <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-100 text-slate-900 font-bold text-[10px] mb-1">
+                        <div className="text-[11px] font-semibold text-slate-800">
                           {categoryBadge}
-                        </span>
-                        <div className="text-[11px] text-slate-600">
-                          الوحدة: <strong className="text-slate-800">{p.unit}</strong>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          الوحدة: <span className="font-semibold text-slate-700">{p.unit}</span>
                         </div>
                         {p.availableSizes && p.availableSizes.length > 0 && (
-                          <div className="text-[10px] text-amber-700 font-bold mt-0.5">
+                          <div className="text-[10px] text-amber-700 font-medium mt-0.5">
                             المقاسات: {p.availableSizes.join(' · ')}
                           </div>
                         )}
                         {p.availableColors && p.availableColors.length > 0 && (
-                          <div className="text-[10px] text-slate-500 font-semibold">
+                          <div className="text-[10px] text-slate-500">
                             الألوان: {p.availableColors.join('، ')}
                           </div>
                         )}
                       </td>
-                      <td className="p-3.5 font-black font-mono text-slate-900 text-sm">
+                      <td className="p-3.5 font-bold font-mono tabular-nums text-slate-900 text-sm">
                         {formatCurrency(p.price, currency, dialect)}
                       </td>
-                      <td className="p-3.5 font-mono text-slate-600">
+                      <td className="p-3.5 font-mono tabular-nums text-slate-600">
                         {formatCurrency(p.cost, currency, dialect)}
                       </td>
                       <td className="p-3.5">
                         {isLow ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-800">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 border border-rose-200 whitespace-nowrap font-mono tabular-nums">
                             <AlertTriangle className="h-3 w-3" />
-                            رصيد منخفض ({p.stock})
+                            <span>منخفض ({p.stock})</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-800">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200 whitespace-nowrap font-mono tabular-nums">
                             <Check className="h-3 w-3" />
-                            متوفر ({p.stock})
+                            <span>متوفر ({p.stock})</span>
                           </span>
                         )}
                       </td>
                       <td className="p-3.5 text-center">
-                        {/* Free Stock Controls: -1, Direct Input, +1 (No forced +5!) */}
-                        <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                        <div className="inline-flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
                           <button
                             type="button"
                             onClick={() => onUpdateProductStock(p.id, Math.max(0, p.stock - 1))}
-                            className="h-7 w-7 rounded-lg bg-slate-100 text-slate-800 hover:bg-rose-500/20 hover:text-rose-700 flex items-center justify-center font-bold transition-colors"
+                            className="h-7 w-7 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer"
                             title="نقص 1"
                           >
                             <Minus className="h-3.5 w-3.5" />
@@ -1032,14 +1013,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               const val = parseFloat(e.target.value);
                               onUpdateProductStock(p.id, isNaN(val) ? 0 : Math.max(0, val));
                             }}
-                            className="w-16 text-center bg-transparent font-mono font-bold text-slate-900 text-xs focus:outline-none focus:bg-slate-100 rounded py-1"
+                            className="w-16 text-center bg-transparent font-mono tabular-nums font-bold text-slate-900 text-xs focus:outline-none rounded py-1"
                             title="اكتب أي كمية مباشرة"
                           />
 
                           <button
                             type="button"
                             onClick={() => onUpdateProductStock(p.id, p.stock + 1)}
-                            className="h-7 w-7 rounded-lg bg-amber-500/20 text-slate-900 hover:bg-amber-500 hover:text-slate-950 flex items-center justify-center font-bold transition-colors"
+                            className="h-7 w-7 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 flex items-center justify-center transition-colors cursor-pointer"
                             title="زود 1"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -1051,29 +1032,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setBinCardProduct(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#0F4C5C] hover:text-white text-slate-800 font-bold text-[11px] transition-all"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                             title="كارت حركة الصنف التفصيلي (وارد / منصرف / رصيد)"
                           >
-                            <FileSpreadsheet className="h-3.5 w-3.5" />
+                            <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
                             <span>كارت الصنف</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setBarcodeLabelProduct(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#159A9C] hover:text-white text-slate-800 font-bold text-[11px] transition-all"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                             title="طباعة ملصقات باركود وتسعير حراري"
                           >
-                            <Barcode className="h-3.5 w-3.5" />
+                            <Barcode className="h-3.5 w-3.5 text-slate-500" />
                             <span>باركود</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => openEditProductModal(p)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-500 hover:text-slate-950 text-slate-800 font-bold text-[11px] transition-all"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                           >
-                            <Edit3 className="h-3.5 w-3.5" />
+                            <Edit3 className="h-3.5 w-3.5 text-slate-500" />
                             <span>تعديل</span>
                           </button>
                         </div>
@@ -1088,11 +1069,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleProductCount((c) => c + 200)}
-                  className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white font-bold text-sm hover:bg-[#159A9C] transition-all"
+                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold text-xs hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   عرض المزيد ({filteredProducts.length - visibleProductCount} صنف متبقٍ)
                 </button>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 font-mono tabular-nums">
                   معروض {Math.min(visibleProductCount, filteredProducts.length)} من {filteredProducts.length}
                 </span>
               </div>
@@ -1143,41 +1124,41 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className="space-y-4">
             {/* Top Summary & Action Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
-                <div className="text-xs font-bold text-slate-500">إجمالي الأصناف الخاضعة للجرد</div>
-                <div className="text-2xl font-black font-mono text-slate-900 mt-1">
+              <div className="rounded-xl bg-white border border-slate-200 p-4">
+                <div className="text-xs font-semibold text-slate-500">إجمالي الأصناف الخاضعة للجرد</div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {rows.length} صنف
                 </div>
-                <div className="text-[11px] font-bold text-slate-500 mt-0.5">
+                <div className="text-[11px] font-medium text-slate-500 mt-0.5 tabular-nums">
                   مطابق حالياً: {rows.length - shortageRows.length - surplusRows.length} صنف
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-rose-50/80 border border-rose-200 p-4 shadow-xs">
-                <div className="text-xs font-black text-rose-800">إجمالي العجز المكتشف (نواقص جرد)</div>
-                <div className="text-2xl font-black font-mono text-rose-700 mt-1">
+              <div className="rounded-xl bg-white border border-slate-200 p-4">
+                <div className="text-xs font-semibold text-slate-500">إجمالي العجز المكتشف (نواقص جرد)</div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-rose-700 mt-1">
                   -{formatCurrency(totalShortageValue, currency, dialect)}
                 </div>
-                <div className="text-[11px] font-bold text-rose-700 mt-0.5">
+                <div className="text-[11px] font-semibold text-rose-700 mt-0.5 tabular-nums">
                   عدد الأصناف التي بها عجز: {shortageRows.length} أصناف
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 shadow-xs">
-                <div className="text-xs font-black text-emerald-800">إجمالي الزيادة الفائضة بالجرد</div>
-                <div className="text-2xl font-black font-mono text-emerald-700 mt-1">
+              <div className="rounded-xl bg-white border border-slate-200 p-4">
+                <div className="text-xs font-semibold text-slate-500">إجمالي الزيادة الفائضة بالجرد</div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
                   +{formatCurrency(totalSurplusValue, currency, dialect)}
                 </div>
-                <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                <div className="text-[11px] font-semibold text-emerald-700 mt-0.5 tabular-nums">
                   عدد الأصناف التي بها فائض: {surplusRows.length} أصناف
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+              <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
                 <div>
-                  <div className="text-xs font-bold text-slate-500">صافي الانحراف المالي للجرد</div>
+                  <div className="text-xs font-semibold text-slate-500">صافي الانحراف المالي للجرد</div>
                   <div
-                    className={`text-xl font-black font-mono mt-1 ${
+                    className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                       netVarianceValue < 0
                         ? 'text-rose-700'
                         : netVarianceValue > 0
@@ -1193,7 +1174,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhysicalCounts({})}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>إعادة ضبط</span>
@@ -1201,7 +1182,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCommitStocktake}
-                    className="flex-1 py-1.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-xs"
+                    className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>اعتماد الجرد وتحديث المخزن</span>
@@ -1211,8 +1192,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {stocktakeSavedBanner && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-black flex items-center gap-2">
-                <Check className="h-4 w-4 text-emerald-700" />
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+                <Check className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span>
                   تم اعتماد محضر الجرد الفعلي وتحديث كافة أرصدة الأصناف في المخزن بنجاح!
                 </span>
@@ -1220,10 +1201,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             )}
 
             {/* Stocktake Audit Table */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600 bg-slate-100 font-black">
+                  <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                     <th className="p-3.5">الصنف والكود</th>
                     <th className="p-3.5">تكلفة الوحدة</th>
                     <th className="p-3.5 text-center">الرصيد الدفتري (بالنظام)</th>
@@ -1245,23 +1226,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             ? 'bg-rose-50/40'
                             : isSurplus
                             ? 'bg-emerald-50/40'
-                            : 'hover:bg-slate-50'
+                            : 'hover:bg-slate-50/80'
                         }
                       >
                         <td className="p-3.5">
-                          <div className="font-black text-slate-900">{r.product.nameEg}</div>
-                          <div className="text-[10px] text-slate-500 font-mono">
+                          <div className="font-semibold text-slate-900">{r.product.nameEg}</div>
+                          <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
                             {r.product.sku} · الوحدة: {r.product.unit}
                           </div>
                         </td>
-                        <td className="p-3.5 font-mono font-bold text-slate-700">
+                        <td className="p-3.5 font-mono tabular-nums font-semibold text-slate-700">
                           {formatCurrency(r.product.cost, currency, dialect)}
                         </td>
-                        <td className="p-3.5 text-center font-mono font-black text-slate-900 text-sm">
+                        <td className="p-3.5 text-center font-mono tabular-nums font-bold text-slate-900 text-sm">
                           {r.bookStock}
                         </td>
                         <td className="p-3.5 text-center">
-                          <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl border border-slate-200 p-1">
+                          <div className="inline-flex items-center gap-1 bg-slate-100 rounded-lg border border-slate-200 p-1">
                             <button
                               type="button"
                               onClick={() =>
@@ -1270,7 +1251,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   [r.product.id]: Math.max(0, r.actualStock - 1),
                                 }))
                               }
-                              className="h-7 w-7 rounded-lg bg-white text-slate-800 hover:bg-rose-100 font-black flex items-center justify-center"
+                              className="h-7 w-7 rounded-md bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-700 font-semibold flex items-center justify-center cursor-pointer transition-colors"
                             >
                               -
                             </button>
@@ -1286,7 +1267,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   [r.product.id]: isNaN(val) ? 0 : Math.max(0, val),
                                 }));
                               }}
-                              className="w-16 text-center bg-white rounded-lg border border-slate-200 py-1 font-mono font-black text-slate-900"
+                              className="w-16 text-center bg-white rounded-md border border-slate-200 py-1 font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
                             />
                             <button
                               type="button"
@@ -1296,7 +1277,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   [r.product.id]: r.actualStock + 1,
                                 }))
                               }
-                              className="h-7 w-7 rounded-lg bg-white text-slate-800 hover:bg-emerald-100 font-black flex items-center justify-center"
+                              className="h-7 w-7 rounded-md bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 font-semibold flex items-center justify-center cursor-pointer transition-colors"
                             >
                               +
                             </button>
@@ -1304,22 +1285,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </td>
                         <td className="p-3.5 text-center">
                           {r.diffQty === 0 ? (
-                            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px] font-mono tabular-nums">
                               مطابق (0)
                             </span>
                           ) : isShortage ? (
-                            <span className="px-2.5 py-1 rounded-full bg-rose-100 border border-rose-300 text-rose-800 font-mono font-black text-xs">
+                            <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-mono tabular-nums font-semibold text-xs">
                               عجز {r.diffQty}
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 font-mono font-black text-xs">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono tabular-nums font-semibold text-xs">
                               زيادة +{r.diffQty}
                             </span>
                           )}
                         </td>
-                        <td className="p-3.5 text-center font-mono font-black">
+                        <td className="p-3.5 text-center font-mono tabular-nums font-semibold">
                           {r.diffValue === 0 ? (
-                            <span className="text-slate-400">0.00 ج.م</span>
+                            <span className="text-slate-400">0.00</span>
                           ) : (
                             <span className={isShortage ? 'text-rose-700' : 'text-emerald-700'}>
                               {r.diffValue > 0 ? '+' : ''}
@@ -1336,7 +1317,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 [r.product.id]: e.target.value,
                               }))
                             }
-                            className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 focus:outline-none"
+                            className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-800 focus:outline-none focus:border-slate-400"
                           >
                             <option value="هدر تشغيل طبيعي">هدر تشغيل طبيعي</option>
                             <option value="تلف أثناء التحضير أو التخزين">تلف أثناء التحضير أو التخزين</option>
@@ -1372,38 +1353,38 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="space-y-5">
           {/* Multi-Warehouse Overview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span className="text-[11px] font-bold text-slate-500 block">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <span className="text-[11px] font-semibold text-slate-500 block">
                 المخزن الرئيسي المركزي (التموين)
               </span>
-              <div className="text-base font-black text-slate-900 mt-1">
+              <div className="text-base font-bold text-slate-900 mt-1">
                 مخزن الإمداد والتوريدات العامة
               </div>
-              <div className="text-xs text-emerald-700 font-bold mt-1">
+              <div className="text-xs text-emerald-700 font-semibold mt-1">
                 متصل وجاهز للتحويل المباشر
               </div>
             </div>
 
-            <div className="rounded-3xl border border-amber-300 bg-amber-50/40 p-4 shadow-sm">
-              <span className="text-[11px] font-bold text-amber-800 block">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <span className="text-[11px] font-semibold text-slate-500 block">
                 مخزن الفرع النشط حالياً
               </span>
-              <div className="text-base font-black text-slate-900 mt-1">
+              <div className="text-base font-bold text-slate-900 mt-1">
                 {currentBranch.name}
               </div>
-              <div className="text-xs text-slate-600 font-bold mt-1">
+              <div className="text-xs text-slate-600 font-medium mt-1 tabular-nums">
                 إجمالي الأصناف المسجلة: {products.length} صنف
               </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span className="text-[11px] font-bold text-slate-500 block">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <span className="text-[11px] font-semibold text-slate-500 block">
                 إجمالي أذون التحويل المخزني
               </span>
-              <div className="text-xl font-black font-mono text-slate-950 mt-1">
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                 {transferHistory.length} إذن تحويل
               </div>
-              <div className="text-xs text-slate-500 font-semibold mt-1">
+              <div className="text-xs text-slate-500 font-medium mt-1">
                 موثقة بالسيريال وتوقيع المستلم
               </div>
             </div>
@@ -1411,23 +1392,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Transfer Form (5 Cols) */}
-            <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-200">
-                <ArrowUpDown className="h-5 w-5 text-amber-600" />
-                <h3 className="text-sm font-black text-slate-900">
+                <ArrowUpDown className="h-5 w-5 text-slate-700" />
+                <h3 className="text-sm font-bold text-slate-900">
                   إصدار إذن تحويل وصرف مخزني بين الفروع والمخازن
                 </h3>
               </div>
 
               {transferSuccess && (
-                <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-bold">
-                  <Check className="h-4 w-4" />
+                <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold">
+                  <Check className="h-4 w-4 shrink-0" />
                   <span>تم اعتماد إذن التحويل المخزني وخصم الكمية بنجاح!</span>
                 </div>
               )}
 
               {transferError && (
-                <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 font-bold">
+                <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 font-semibold">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{transferError}</span>
                 </div>
@@ -1436,13 +1417,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <form onSubmit={handleTransfer} className="space-y-3.5 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-800 mb-1 font-bold">
+                    <label className="block text-slate-700 mb-1 font-semibold">
                       من مخزن / فرع (المصدر):
                     </label>
                     <select
                       value={transferSourceWarehouse}
                       onChange={(e) => setTransferSourceWarehouse(e.target.value)}
-                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                     >
                       <option value={`مخزن ${currentBranch.name}`}>
                         مخزن {currentBranch.name}
@@ -1454,13 +1435,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-slate-800 mb-1 font-bold">
+                    <label className="block text-slate-700 mb-1 font-semibold">
                       إلى مخزن / فرع (المستلم):
                     </label>
                     <select
                       value={transferTargetBranch}
                       onChange={(e) => setTransferTargetBranch(e.target.value)}
-                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                     >
                       {branches
                         .filter((b) => b.id !== currentBranch.id)
@@ -1480,13 +1461,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     الصنف المراد تحويله:
                   </label>
                   <select
                     value={transferProductId}
                     onChange={(e) => setTransferProductId(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                   >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1498,7 +1479,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-800 mb-1 font-bold">
+                    <label className="block text-slate-700 mb-1 font-semibold">
                       الكمية المحولة:
                     </label>
                     <input
@@ -1507,37 +1488,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       step="any"
                       value={transferQty}
                       onChange={(e) => setTransferQty(Number(e.target.value))}
-                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-400"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-800 mb-1 font-bold">
+                    <label className="block text-slate-700 mb-1 font-semibold">
                       المندوب / مسؤول النقل:
                     </label>
                     <input
                       type="text"
                       value={transferDriverName}
                       onChange={(e) => setTransferDriverName(e.target.value)}
-                      className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-400"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-800 mb-1 font-bold">
+                  <label className="block text-slate-700 mb-1 font-semibold">
                     ملاحظات إذن التحويل:
                   </label>
                   <input
                     type="text"
                     value={transferNotes}
                     onChange={(e) => setTransferNotes(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 py-3 text-xs font-black text-slate-950 shadow-md"
+                  className="w-full mt-2 flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 py-3 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Send className="h-4 w-4" />
                   <span>اعتماد إذن التحويل وطباعة المستند المخزني</span>
@@ -1546,9 +1527,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* Transfer Ledger Table (7 Cols) */}
-            <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
               <div className="p-4 sm:p-5 border-b border-slate-200">
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900">
                   سجل أذون التحويل والصرف المخزني بين الفروع ({transferHistory.length})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1559,9 +1540,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-black">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <th className="p-3">رقم الإذن</th>
-                      <th className="p-3">من ← إلى</th>
+                      <th className="p-3">من / إلى</th>
                       <th className="p-3">الصنف والكمية</th>
                       <th className="p-3">قيمة البضاعة</th>
                       <th className="p-3">التاريخ</th>
@@ -1570,33 +1551,33 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-slate-800">
                     {transferHistory.map((slip) => (
-                      <tr key={slip.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-mono font-black text-slate-900">
+                      <tr key={slip.id} className="hover:bg-slate-50/80">
+                        <td className="p-3 font-mono tabular-nums font-semibold text-slate-900">
                           {slip.slipNumber}
                         </td>
                         <td className="p-3">
-                          <div className="font-bold text-slate-900">{slip.sourceWarehouse}</div>
-                          <div className="text-[11px] text-amber-700 font-bold">
-                            ← {slip.targetWarehouse}
+                          <div className="font-semibold text-slate-900">{slip.sourceWarehouse}</div>
+                          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                            إلى: {slip.targetWarehouse}
                           </div>
                         </td>
                         <td className="p-3">
-                          <div className="font-bold text-slate-900">{slip.productName}</div>
-                          <div className="font-mono text-[11px] text-slate-500">
+                          <div className="font-semibold text-slate-900">{slip.productName}</div>
+                          <div className="font-mono tabular-nums text-[11px] text-slate-500">
                             الكمية: {slip.quantity} {slip.unit}
                           </div>
                         </td>
-                        <td className="p-3 font-mono font-black text-slate-900">
+                        <td className="p-3 font-mono tabular-nums font-semibold text-slate-900">
                           {formatCurrency(slip.quantity * slip.unitCost, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono text-[11px] text-slate-500">
+                        <td className="p-3 font-mono tabular-nums text-[11px] text-slate-500">
                           {slip.date}
                         </td>
                         <td className="p-3">
                           <button
                             type="button"
                             onClick={() => setPrintableTransferSlip(slip)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
                             <Printer className="h-3.5 w-3.5" />
                             <span>طباعة</span>
@@ -1612,71 +1593,71 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           {/* Printable Stock Transfer Slip Modal */}
           {printableTransferSlip && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
-                <div className="text-center border-b-2 border-dashed border-slate-300 pb-3 space-y-1">
-                  <div className="text-xs font-black text-amber-700">
-                    إدارة المخازن والإمداد — حِسبة ERP
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
+                  <div className="text-xs font-semibold text-slate-600">
+                    إدارة المخازن والإمداد · حِسبة ERP
                   </div>
-                  <h3 className="text-base font-black text-slate-950">
+                  <h3 className="text-base font-bold text-slate-900">
                     إذن تحويل وصرف مخزني بين الفروع
                   </h3>
-                  <div className="font-mono text-slate-600">
+                  <div className="font-mono tabular-nums text-slate-500">
                     رقم الإذن: {printableTransferSlip.slipNumber} · {printableTransferSlip.date}
                   </div>
                 </div>
 
-                <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 font-bold">من مخزن (المصدر):</span>
-                    <span className="font-black text-slate-900">
+                <div className="divide-y divide-slate-100 border-y border-slate-200 text-xs">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-slate-600 font-medium">من مخزن (المصدر):</span>
+                    <span className="font-semibold text-slate-900">
                       {printableTransferSlip.sourceWarehouse}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 font-bold">إلى مخزن (المستلم):</span>
-                    <span className="font-black text-amber-700">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-slate-600 font-medium">إلى مخزن (المستلم):</span>
+                    <span className="font-semibold text-slate-900">
                       {printableTransferSlip.targetWarehouse}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-slate-200 pt-2">
-                    <span className="text-slate-600 font-bold">الصنف المحول:</span>
-                    <span className="font-black text-slate-900">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-slate-600 font-medium">الصنف المحول:</span>
+                    <span className="font-semibold text-slate-900">
                       {printableTransferSlip.productName} ({printableTransferSlip.sku})
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 font-bold">الكمية المحولة:</span>
-                    <span className="font-mono font-black text-base text-slate-950">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-slate-600 font-medium">الكمية المحولة:</span>
+                    <span className="font-mono tabular-nums font-bold text-base text-slate-900">
                       {printableTransferSlip.quantity} {printableTransferSlip.unit}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 font-bold">مسؤول النقل:</span>
-                    <span className="font-bold text-slate-800">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-slate-600 font-medium">مسؤول النقل:</span>
+                    <span className="font-semibold text-slate-800">
                       {printableTransferSlip.driverName}
                     </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-slate-600">
-                  <div className="border-t border-slate-300 pt-1 font-bold">أمين مخزن الصرف</div>
-                  <div className="border-t border-slate-300 pt-1 font-bold">مندوب النقل</div>
-                  <div className="border-t border-slate-300 pt-1 font-bold">أمين مخزن الاستلام</div>
+                  <div className="border-t border-slate-300 pt-1.5 font-semibold">أمين مخزن الصرف</div>
+                  <div className="border-t border-slate-300 pt-1.5 font-semibold">مندوب النقل</div>
+                  <div className="border-t border-slate-300 pt-1.5 font-semibold">أمين مخزن الاستلام</div>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setPrintableTransferSlip(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer whitespace-nowrap shrink-0"
                   >
                     إغلاق
                   </button>
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Printer className="h-4 w-4" />
                     <span>طباعة إذن التحويل</span>
@@ -1692,14 +1673,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeSubTab === 'wastage' && (
         <div className="space-y-4">
           {wasteSavedBanner && (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 text-xs font-black text-emerald-900 flex items-center justify-between shadow-2xs">
-              <span>✓ {wasteSavedBanner}</span>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-900 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-emerald-700 shrink-0" />
+                <span>{wasteSavedBanner}</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setWasteSavedBanner(null)}
-                className="text-emerald-800 font-black"
+                className="text-emerald-800 hover:text-emerald-950 p-1 rounded-md cursor-pointer"
+                aria-label="إغلاق"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -1708,30 +1693,30 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {/* Left Form: Record New Wastage Voucher */}
             <form
               onSubmit={handleRecordWastageSubmit}
-              className="lg:col-span-5 rounded-3xl border border-rose-200 bg-white p-5 shadow-sm space-y-3.5 text-xs"
+              className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 space-y-3.5 text-xs"
             >
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
-                <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="h-5 w-5" />
+                <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900">
                     تسجيل إذن هالك / تالف مخزني جديد
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     يتم خصم الكمية التالفة فوراً من الرصيد الفعلي وتوثيق قيمتها المالية بالتكلفة
                   </p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-800 font-black mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   1. اختر الصنف التالف / الهالك:
                 </label>
                 <select
                   value={wasteProductId}
                   onChange={(e) => setWasteProductId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -1743,7 +1728,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-800 font-black mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     2. الكمية الهالكة:
                   </label>
                   <input
@@ -1752,15 +1737,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     step="any"
                     value={wasteQty}
                     onChange={(e) => setWasteQty(Math.max(0.1, Number(e.target.value) || 0))}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono font-black"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-400"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-black mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     قيمة الخسارة بالتكلفة:
                   </label>
-                  <div className="w-full rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-rose-700 font-mono font-black">
+                  <div className="w-full rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-rose-700 font-mono tabular-nums font-bold">
                     {formatCurrency(
                       (products.find((p) => p.id === wasteProductId)?.cost || 0) * wasteQty,
                       currency,
@@ -1771,13 +1756,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-800 font-black mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   3. سبب الهالك / الإعدام:
                 </label>
                 <select
                   value={wasteReason}
                   onChange={(e) => setWasteReason(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                 >
                   {isProduce ? (
                     <>
@@ -1836,7 +1821,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-800 font-black mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     المسؤول المبلغ:
                   </label>
                   <input
@@ -1844,11 +1829,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     value={wasteReportedBy}
                     onChange={(e) => setWasteReportedBy(e.target.value)}
                     placeholder="اسم الشيف أو مسؤول المخزن..."
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-black mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     ملاحظات إضافية:
                   </label>
                   <input
@@ -1856,29 +1841,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     value={wasteNotes}
                     onChange={(e) => setWasteNotes(e.target.value)}
                     placeholder="تفاصيل محضر الإعدام..."
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-400"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-sm transition-all"
+                className="w-full py-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 اعتماد إذن الهالك وخصم الرصيد الآن
               </button>
             </form>
 
             {/* Right Table: Wastage History Ledger */}
-            <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:p-5 border-b border-slate-200">
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900">
                     سجل أذونات الهالك والتالف المعتمدة
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                     إجمالي تكلفة الهالك المسجل:{' '}
-                    <strong className="font-mono text-rose-700">
+                    <strong className="font-mono tabular-nums text-rose-700">
                       {formatCurrency(
                         wastageHistory.reduce((s, w) => s + w.totalLoss, 0),
                         currency,
@@ -1891,39 +1876,39 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
-                      <th className="p-2.5">رقم الإذن</th>
-                      <th className="p-2.5">الصنف والكمية</th>
-                      <th className="p-2.5">سبب الهالك</th>
-                      <th className="p-2.5">قيمة الخسارة</th>
-                      <th className="p-2.5">التاريخ والمسؤول</th>
+                      <th className="p-3">رقم الإذن</th>
+                      <th className="p-3">الصنف والكمية</th>
+                      <th className="p-3">سبب الهالك</th>
+                      <th className="p-3">قيمة الخسارة</th>
+                      <th className="p-3">التاريخ والمسؤول</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {wastageHistory.map((w) => (
-                      <tr key={w.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono font-black text-slate-900">
+                      <tr key={w.id} className="hover:bg-slate-50/80">
+                        <td className="p-3 font-mono tabular-nums font-semibold text-slate-900">
                           {w.voucherNo}
                         </td>
-                        <td className="p-2.5">
-                          <div className="font-black text-slate-900">{w.productName}</div>
-                          <div className="text-[11px] font-mono text-rose-700 font-bold">
+                        <td className="p-3">
+                          <div className="font-semibold text-slate-900">{w.productName}</div>
+                          <div className="text-[11px] font-mono tabular-nums text-rose-700 font-semibold">
                             -{w.quantity} {w.unit}
                           </div>
                         </td>
-                        <td className="p-2.5">
-                          <div className="font-bold text-slate-800">{w.reason}</div>
+                        <td className="p-3">
+                          <div className="font-medium text-slate-800">{w.reason}</div>
                           {w.notes && (
                             <div className="text-[10px] text-slate-500">{w.notes}</div>
                           )}
                         </td>
-                        <td className="p-2.5 font-mono font-black text-rose-700">
+                        <td className="p-3 font-mono tabular-nums font-semibold text-rose-700">
                           {formatCurrency(w.totalLoss, currency, dialect)}
                         </td>
-                        <td className="p-2.5 text-[11px] text-slate-600">
-                          <div className="font-bold text-slate-800">{w.reportedBy}</div>
-                          <div className="font-mono text-[10px]">{w.date}</div>
+                        <td className="p-3 text-[11px] text-slate-600">
+                          <div className="font-semibold text-slate-800">{w.reportedBy}</div>
+                          <div className="font-mono tabular-nums text-[10px] text-slate-500">{w.date}</div>
                         </td>
                       </tr>
                     ))}
@@ -1937,18 +1922,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Modal: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}
       {binCardProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-xl bg-[#0F4C5C]/10 border border-[#0F4C5C]/20 text-[#0F4C5C] flex items-center justify-center">
-                  <FileSpreadsheet className="h-5 w-5" />
+                <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-[#172026]">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     كارت حركة الصنف التفصيلي (Stock Bin Card) — {binCardProduct.nameEg}
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-bold">
+                  <p className="text-[11px] text-slate-500 font-medium font-mono tabular-nums">
                     كود الصنف: {binCardProduct.sku} · الباركود: {binCardProduct.barcode} · وحدة القياس: {binCardProduct.unit}
                   </p>
                 </div>
@@ -1956,7 +1941,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBinCardProduct(null)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900"
+                className="p-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer transition-colors"
+                aria-label="إغلاق"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1964,44 +1950,44 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             {/* Bin Card Summary KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                <span className="text-[10px] text-slate-500 font-bold block">
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <span className="text-[11px] text-slate-500 font-semibold block">
                   الرصيد الدفتري الحالي
                 </span>
-                <span className="text-lg font-black text-[#0F4C5C] font-mono">
+                <span className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
                   {binCardProduct.stock} {binCardProduct.unit}
                 </span>
               </div>
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                <span className="text-[10px] text-slate-500 font-bold block">
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <span className="text-[11px] text-slate-500 font-semibold block">
                   متوسط التكلفة المرجح (WAC)
                 </span>
-                <span className="text-lg font-black text-slate-900 font-mono">
+                <span className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5 block">
                   {formatCurrency(binCardProduct.cost, currency, dialect)}
                 </span>
               </div>
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                <span className="text-[10px] text-slate-500 font-bold block">
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <span className="text-[11px] text-slate-500 font-semibold block">
                   سعر البيع الحالي
                 </span>
-                <span className="text-lg font-black text-emerald-700 font-mono">
+                <span className="text-lg font-bold text-emerald-700 font-mono tabular-nums mt-0.5 block">
                   {formatCurrency(binCardProduct.price, currency, dialect)}
                 </span>
               </div>
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
-                <span className="text-[10px] text-emerald-800 font-bold block">
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <span className="text-[11px] text-slate-500 font-semibold block">
                   تاريخ صلاحية الدفعة (FEFO)
                 </span>
-                <span className="text-sm font-black text-emerald-800 font-mono mt-0.5 block">
+                <span className="text-sm font-bold text-emerald-700 font-mono tabular-nums mt-1 block">
                   2027-03-30 (صالحة)
                 </span>
               </div>
             </div>
 
             {/* Chronological Ledger Table */}
-            <div className="rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="rounded-xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-right text-xs">
-                <thead className="bg-slate-100 text-slate-700 font-black">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">التاريخ والوقت</th>
                     <th className="p-2.5">نوع الحركة</th>
@@ -2013,37 +1999,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
-                  <tr>
-                    <td className="p-2.5 font-mono text-slate-600">2026-09-01 09:00</td>
-                    <td className="p-2.5 font-bold text-slate-800">رصيد أول المدة</td>
-                    <td className="p-2.5 font-mono">OPEN-2026</td>
-                    <td className="p-2.5 font-mono font-bold text-emerald-700">
+                  <tr className="hover:bg-slate-50/80">
+                    <td className="p-2.5 font-mono tabular-nums text-slate-600">2026-09-01 09:00</td>
+                    <td className="p-2.5 font-semibold text-slate-800">رصيد أول المدة</td>
+                    <td className="p-2.5 font-mono tabular-nums">OPEN-2026</td>
+                    <td className="p-2.5 font-mono tabular-nums font-semibold text-emerald-700">
                       +{Math.max(10, binCardProduct.stock - 5)}
                     </td>
-                    <td className="p-2.5 font-mono text-slate-400">0</td>
-                    <td className="p-2.5 font-mono font-black">
+                    <td className="p-2.5 font-mono tabular-nums text-slate-400">0</td>
+                    <td className="p-2.5 font-mono tabular-nums font-bold text-slate-900">
                       {Math.max(10, binCardProduct.stock - 5)}
                     </td>
                     <td className="p-2.5 text-slate-600">جرد افتتاحي معتمد</td>
                   </tr>
-                  <tr>
-                    <td className="p-2.5 font-mono text-slate-600">2026-09-18 14:20</td>
-                    <td className="p-2.5 font-bold text-emerald-800">إذن إضافة مشتريات (GRN)</td>
-                    <td className="p-2.5 font-mono text-[#0F4C5C] font-bold">GRN-2026-089</td>
-                    <td className="p-2.5 font-mono font-bold text-emerald-700">+15</td>
-                    <td className="p-2.5 font-mono text-slate-400">0</td>
-                    <td className="p-2.5 font-mono font-black">
+                  <tr className="hover:bg-slate-50/80">
+                    <td className="p-2.5 font-mono tabular-nums text-slate-600">2026-09-18 14:20</td>
+                    <td className="p-2.5 font-semibold text-emerald-700">إذن إضافة مشتريات (GRN)</td>
+                    <td className="p-2.5 font-mono tabular-nums text-slate-900 font-semibold">GRN-2026-089</td>
+                    <td className="p-2.5 font-mono tabular-nums font-semibold text-emerald-700">+15</td>
+                    <td className="p-2.5 font-mono tabular-nums text-slate-400">0</td>
+                    <td className="p-2.5 font-mono tabular-nums font-bold text-slate-900">
                       {Math.max(10, binCardProduct.stock - 5) + 15}
                     </td>
                     <td className="p-2.5 text-slate-600">توريد بضاعة من المورد المعتمد</td>
                   </tr>
-                  <tr>
-                    <td className="p-2.5 font-mono text-slate-600">2026-09-28 11:45</td>
-                    <td className="p-2.5 font-bold text-rose-700">منصرف مبيعات الكاشير</td>
-                    <td className="p-2.5 font-mono">POS-DAILY</td>
-                    <td className="p-2.5 font-mono text-slate-400">0</td>
-                    <td className="p-2.5 font-mono font-bold text-rose-700">-10</td>
-                    <td className="p-2.5 font-mono font-black text-[#0F4C5C]">
+                  <tr className="hover:bg-slate-50/80">
+                    <td className="p-2.5 font-mono tabular-nums text-slate-600">2026-09-28 11:45</td>
+                    <td className="p-2.5 font-semibold text-rose-700">منصرف مبيعات الكاشير</td>
+                    <td className="p-2.5 font-mono tabular-nums">POS-DAILY</td>
+                    <td className="p-2.5 font-mono tabular-nums text-slate-400">0</td>
+                    <td className="p-2.5 font-mono tabular-nums font-semibold text-rose-700">-10</td>
+                    <td className="p-2.5 font-mono tabular-nums font-bold text-slate-900">
                       {binCardProduct.stock}
                     </td>
                     <td className="p-2.5 text-slate-600">خصم آلي من فواتير نقطة البيع</td>
@@ -2056,14 +2042,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBinCardProduct(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-[#0F4C5C] text-white font-black flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة كارت الصنف</span>
@@ -2075,13 +2061,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Modal: Thermal Barcode Sticker Studio (طباعة ملصقات الباركود والتسعير حسب النشاط) */}
       {barcodeLabelProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <Barcode className="h-5 w-5 text-[#0F4C5C]" />
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                  <Barcode className="h-4 w-4" />
+                </div>
                 <div>
-                  <h3 className="text-sm font-black text-[#172026]">
+                  <h3 className="text-sm font-bold text-slate-900">
                     استوديو طباعة ستيكرات الباركود والتسعير الحراري (40×25 / 50×30 مم)
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -2092,7 +2080,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBarcodeLabelProduct(null)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+                className="p-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer transition-colors"
+                aria-label="إغلاق"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2100,7 +2089,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             {/* Product Selector inside Barcode Studio */}
             <div>
-              <label className="block text-slate-700 font-bold mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 اختر الصنف المراد طباعة ستيكر الباركود له:
               </label>
               <select
@@ -2109,7 +2098,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   const found = products.find((p) => p.id === e.target.value);
                   if (found) setBarcodeLabelProduct(found);
                 }}
-                className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-black text-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -2122,20 +2111,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {/* Activity-Adapted Settings */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-slate-700 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   مقاس الاستيكر:
                 </label>
                 <select
                   value={labelSize}
                   onChange={(e) => setLabelSize(e.target.value as any)}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium focus:outline-none focus:border-slate-400"
                 >
                   <option value="38x25">40 × 25 مم (قياسي)</option>
                   <option value="50x30">50 × 30 مم (كبير)</option>
                 </select>
               </div>
               <div>
-                <label className="block text-slate-700 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   عدد الملصقات:
                 </label>
                 <input
@@ -2144,20 +2133,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   max="200"
                   value={labelCopies}
                   onChange={(e) => setLabelCopies(Math.max(1, Number(e.target.value)))}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono font-black text-center"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-mono tabular-nums font-semibold text-center focus:outline-none focus:border-slate-400"
                 />
               </div>
               <div>
                 {isFashion ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       المقاس واللون:
                     </label>
                     <div className="flex gap-1">
                       <select
                         value={labelFashionSize}
                         onChange={(e) => setLabelFashionSize(e.target.value)}
-                        className="w-16 rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono font-black text-center"
+                        className="w-16 rounded-lg bg-slate-50 border border-slate-200 p-2 font-mono tabular-nums font-semibold text-center focus:outline-none focus:border-slate-400"
                       >
                         {['S', 'M', 'L', 'XL', '2XL', '3XL', '40', '42', '44'].map((sz) => (
                           <option key={sz} value={sz}>
@@ -2170,104 +2159,104 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         value={labelFashionColor}
                         onChange={(e) => setLabelFashionColor(e.target.value)}
                         placeholder="اللون"
-                        className="flex-1 min-w-0 rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                        className="flex-1 min-w-0 rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                       />
                     </div>
                   </>
                 ) : isElectrical ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       بيان الضمان / الماركة:
                     </label>
                     <input
                       type="text"
                       value={labelElectricalWarranty}
                       onChange={(e) => setLabelElectricalWarranty(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isBookstore ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       الطبعة / المرحلة الدراسية:
                     </label>
                     <input
                       type="text"
                       value={labelBookPublisher}
                       onChange={(e) => setLabelBookPublisher(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isGym ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       صلاحية العضوية / الباقة:
                     </label>
                     <input
                       type="text"
                       value={labelGymDuration}
                       onChange={(e) => setLabelGymDuration(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isCoffeeMill ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       درجة التحميص والطحن:
                     </label>
                     <input
                       type="text"
                       value={labelRoastLevel}
                       onChange={(e) => setLabelRoastLevel(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isProduce ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       درجة الفرز / تاريخ القطف:
                     </label>
                     <input
                       type="text"
                       value={labelProduceGrade}
                       onChange={(e) => setLabelProduceGrade(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isSalon ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       القسم / بيان الخدمة أو المنتج:
                     </label>
                     <input
                       type="text"
                       value={labelSalonSpecialist}
                       onChange={(e) => setLabelSalonSpecialist(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : isPerfumery ? (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       نسبة التركيز / الثبات:
                     </label>
                     <input
                       type="text"
                       value={labelPerfumeConc}
                       onChange={(e) => setLabelPerfumeConc(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-bold text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-medium text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 ) : (
                   <>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       تاريخ الصلاحية (EXP):
                     </label>
                     <input
                       type="date"
                       value={labelExpiryDate}
                       onChange={(e) => setLabelExpiryDate(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono text-[11px]"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-mono tabular-nums text-[11px] focus:outline-none focus:border-slate-400"
                     />
                   </>
                 )}
@@ -2275,17 +2264,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* Live Thermal Sticker Preview */}
-            <div className="bg-slate-100 p-5 rounded-2xl border border-slate-200 flex flex-col items-center justify-center">
+            <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 flex flex-col items-center justify-center">
               <div
-                className={`bg-white border-2 border-dashed border-slate-400 rounded-xl p-4 ${
+                className={`bg-white border border-dashed border-slate-400 rounded-lg p-4 ${
                   labelSize === '50x30' ? 'w-80' : 'w-72'
-                } text-center shadow-md space-y-1.5`}
+                } text-center space-y-1.5`}
               >
-                <div className="flex items-center justify-between text-[10px] font-black text-[#0F4C5C] border-b border-slate-200 pb-1">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 border-b border-slate-200 pb-1">
                   <span>{currentBranch.name}</span>
-                  <span className="font-mono">{barcodeLabelProduct.sku}</span>
+                  <span className="font-mono tabular-nums">{barcodeLabelProduct.sku}</span>
                 </div>
-                <div className="font-black text-slate-900 text-sm truncate">
+                <div className="font-bold text-slate-900 text-sm truncate">
                   {barcodeLabelProduct.nameEg}
                 </div>
                 {/* Simulated Crisp Barcode Bars */}
@@ -2300,11 +2289,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     )
                   )}
                 </div>
-                <div className="font-mono font-bold text-[11px] tracking-widest text-slate-800">
+                <div className="font-mono tabular-nums font-semibold text-[11px] tracking-widest text-slate-800">
                   {barcodeLabelProduct.barcode}
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-slate-200">
-                  <span className="text-[10px] text-slate-700 font-black truncate max-w-[140px]">
+                  <span className="text-[10px] text-slate-700 font-semibold truncate max-w-[140px]">
                     {isFashion
                       ? `مقاس: ${labelFashionSize} · ${labelFashionColor}`
                       : isElectrical
@@ -2323,7 +2312,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ? labelPerfumeConc
                       : `EXP: ${labelExpiryDate}`}
                   </span>
-                  <span className="font-mono font-black text-base text-slate-950">
+                  <span className="font-mono tabular-nums font-bold text-base text-slate-900">
                     {barcodeLabelProduct.price.toFixed(2)} ج.م
                   </span>
                 </div>
@@ -2334,7 +2323,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBarcodeLabelProduct(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 إغلاق
               </button>
@@ -2487,7 +2476,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     }, 250);
                   }
                 }}
-                className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white font-black flex items-center gap-1.5 shadow-md"
+                className="px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة ({labelCopies}) ملصق باركود حراري الآن</span>

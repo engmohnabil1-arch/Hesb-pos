@@ -24,7 +24,8 @@ import {
   AlertTriangle,
   RefreshCw,
   MapPin,
-  Plus
+  Plus,
+  X
 } from 'lucide-react';
 import {
   AppPermissions,
@@ -211,13 +212,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           persistPrinterConfig('network_ip', res.discoveredIp, networkPrinterPort);
         }
         setBtStatusMessage(
-          `✅ تم الاتصال الفعلي بطابعة الشبكة (${finalIp}:${cleanPort}) وطباعة صفحة الاختبار بنجاح!`
+          `تم الاتصال الفعلي بطابعة الشبكة (${finalIp}:${cleanPort}) وطباعة صفحة الاختبار بنجاح.`
         );
       } else {
         setBtPrinterConnected(false);
         localStorage.setItem('hisba_printer_verified_ok', 'false');
         setBtStatusMessage(
-          `❌ فشل الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — لا توجد طابعة متصلة بهذا العنوان حالياً أو أن موصل الطباعة للويندوز غير مشغل! تأكد من توصيل الطابعة بالراوتر، أو حمّل موصل الشبكة من الزر بالأسفل.`
+          `فشل الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — لا توجد طابعة متصلة بهذا العنوان حالياً أو أن موصل الطباعة للويندوز غير مشغل! تأكد من توصيل الطابعة بالراوتر، أو حمّل موصل الشبكة من الزر بالأسفل.`
         );
       }
       return;
@@ -238,7 +239,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         setBtPrinterConnected(true);
         localStorage.setItem('hisba_bt_printer_name', pName);
         localStorage.setItem('hisba_printer_verified_ok', 'true');
-        setBtStatusMessage(`✅ تم الاتصال الفعلي بطابعة الكابل (${pName}) وطباعة فاتورة الاختبار بنجاح!`);
+        setBtStatusMessage(`تم الاتصال الفعلي بطابعة الكابل (${pName}) وطباعة فاتورة الاختبار بنجاح.`);
         return;
       }
       try {
@@ -247,7 +248,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         setBtPrinterConnected(true);
         localStorage.setItem('hisba_bt_printer_name', usbRes.deviceName);
         localStorage.setItem('hisba_printer_verified_ok', 'true');
-        setBtStatusMessage(`✅ تم توصيل طابعة الكابل المباشر USB بنجاح: ${usbRes.deviceName}`);
+        setBtStatusMessage(`تم توصيل طابعة الكابل المباشر USB بنجاح: ${usbRes.deviceName}`);
         return;
       } catch {}
       try {
@@ -256,13 +257,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         setBtPrinterConnected(true);
         localStorage.setItem('hisba_bt_printer_name', serRes.deviceName);
         localStorage.setItem('hisba_printer_verified_ok', 'true');
-        setBtStatusMessage(`✅ تم توصيل طابعة كابل USB/Serial المباشر بنجاح`);
+        setBtStatusMessage('تم توصيل طابعة كابل USB/Serial المباشر بنجاح.');
         return;
       } catch {}
       setBtPrinterConnected(false);
       localStorage.setItem('hisba_printer_verified_ok', 'false');
       setBtStatusMessage(
-        '❌ لم يتم العثور على طابعة كابل USB متصلة حالياً! تأكد من توصيل كابل الطابعة بالجهاز، أو استخدم زر «طباعة صفحة اختبار عبر نافذة النظام».'
+        'لم يتم العثور على طابعة كابل USB متصلة حالياً! تأكد من توصيل كابل الطابعة بالجهاز، أو استخدم زر «طباعة صفحة اختبار فورية».'
       );
       return;
     }
@@ -273,7 +274,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       setBtPrinterConnected(false);
       localStorage.setItem('hisba_bt_printer_name', sysName);
       setBtStatusMessage(
-        '🖨️ تم الضبط على نافذة طباعة النظام القياسية — اضغط «طباعة صفحة اختبار فورية» لفتح نافذة اختيار الطابعة.'
+        'تم الضبط على نافذة طباعة النظام القياسية — اضغط «طباعة صفحة اختبار فورية» لفتح نافذة اختيار الطابعة.'
       );
       return;
     }
@@ -292,17 +293,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           setBtPrinterConnected(true);
           localStorage.setItem('hisba_bt_printer_name', name);
           localStorage.setItem('hisba_printer_verified_ok', 'true');
-          setBtStatusMessage(`✅ تم الاقتران الفعلي بنجاح مع طابعة البلوتوث: ${name}`);
+          setBtStatusMessage(`تم الاقتران الفعلي بنجاح مع طابعة البلوتوث: ${name}`);
           return;
         }
       }
       setBtPrinterConnected(false);
       localStorage.setItem('hisba_printer_verified_ok', 'false');
-      setBtStatusMessage('❌ متصفحك الحالي لا يدعم البلوتوث المباشر أو لم يتم العثور على طابعة بلوتوث.');
+      setBtStatusMessage('متصفحك الحالي لا يدعم البلوتوث المباشر أو لم يتم العثور على طابعة بلوتوث.');
     } catch (_err) {
       setBtPrinterConnected(false);
       localStorage.setItem('hisba_printer_verified_ok', 'false');
-      setBtStatusMessage('❌ لم يتم اختيار أي طابعة بلوتوث — تأكد من تشغيل الطابعة والبلوتوث.');
+      setBtStatusMessage('لم يتم اختيار أي طابعة بلوتوث — تأكد من تشغيل الطابعة والبلوتوث.');
     }
   };
 
@@ -324,7 +325,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     if (!hasActiveDirectHardware()) {
       printTestReceiptViaCleanIframe(modeLabel, btPrinterName, btPaperWidth);
       setBtStatusMessage(
-        `🖨️ تم فتح نافذة طباعة الاختبار (${btPaperWidth}) فوراً — اختر طابعتك المتصلة واضغط Print!`
+        `تم فتح نافذة طباعة الاختبار (${btPaperWidth}) فوراً — اختر طابعتك المتصلة واضغط Print.`
       );
       return;
     }
@@ -347,12 +348,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           persistPrinterConfig('network_ip', res.discoveredIp, networkPrinterPort);
         }
         setBtStatusMessage(
-          `✅ تمت طباعة فاتورة الاختبار مباشرة على طابعة الشبكة (${finalIp}:${cleanPort}) بنجاح!`
+          `تمت طباعة فاتورة الاختبار مباشرة على طابعة الشبكة (${finalIp}:${cleanPort}) بنجاح.`
         );
         return;
       }
       if (res.error && res.error !== 'BRIDGE_NOT_RUNNING') {
-        setBtStatusMessage(`⚠️ ${res.error}`);
+        setBtStatusMessage(`تنبيه: ${res.error}`);
         return;
       }
       setBtStatusMessage(
@@ -372,13 +373,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       const bridgeUsb = await sendToUsbPrinterViaBridge(testBytes);
       if (bridgeUsb.ok) {
         setBtStatusMessage(
-          `✅ تمت طباعة فاتورة الاختبار مباشرة عبر كابل USB (${bridgeUsb.printerName || 'USB'}) بنجاح!`
+          `تمت طباعة فاتورة الاختبار مباشرة عبر كابل USB (${bridgeUsb.printerName || 'USB'}) بنجاح.`
         );
         return;
       }
     }
 
-    setBtStatusMessage(`✅ تم إرسال صفحة الاختبار (${btPaperWidth}) عبر (${modeLabel}) إلى ${btPrinterName}`);
+    setBtStatusMessage(`تم إرسال صفحة الاختبار (${btPaperWidth}) عبر (${modeLabel}) إلى ${btPrinterName}`);
     printTestReceiptViaCleanIframe(modeLabel, btPrinterName, btPaperWidth);
   };
 
@@ -477,23 +478,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
       {/* Top Section Header */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-slate-900">
-            <Settings className="h-6 w-6" />
+          <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+            <Settings className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
               إعدادات النظام الشاملة (خاصة بالمالك فقط)
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              مقسمة إلى 4 أقسام واضحة للتحكم في البون واللوجو، الضرائب والدرج، صلاحيات الكاشير، وأرقام الدخول
+            <p className="text-xs text-slate-500 mt-0.5">
+              مقسمة إلى أقسام واضحة للتحكم في البون واللوجو، الضرائب والدرج، صلاحيات الكاشير، وأرقام الدخول والطابعات
             </p>
           </div>
         </div>
 
         {saveSuccess && (
-          <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-800 text-xs font-bold">
+          <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold whitespace-nowrap shrink-0">
             <Check className="h-4 w-4" />
             <span>تم حفظ الإعدادات تلقائياً</span>
           </div>
@@ -541,32 +542,32 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveSettingsTab(tab.id as any)}
-              className={`text-right p-3.5 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
+              className={`text-right p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
                 isActive
-                  ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-md'
-                  : 'bg-white text-slate-800 border-slate-200 hover:border-[#0F4C5C]/40'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
               }`}
             >
               <div
-                className={`p-2 rounded-xl shrink-0 ${
+                className={`p-2 rounded-lg shrink-0 ${
                   isActive
-                    ? 'bg-white/15 text-amber-300'
-                    : 'bg-teal-50 text-[#0F4C5C]'
+                    ? 'bg-slate-800 text-emerald-400'
+                    : 'bg-slate-100 text-slate-700'
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="h-4 w-4" />
               </div>
               <div className="min-w-0">
                 <div
-                  className={`font-black text-xs sm:text-sm truncate ${
+                  className={`font-bold text-xs sm:text-sm truncate ${
                     isActive ? 'text-white' : 'text-slate-900'
                   }`}
                 >
                   {tab.label}
                 </div>
                 <div
-                  className={`text-[10px] mt-0.5 truncate ${
-                    isActive ? 'text-teal-100 font-bold' : 'text-slate-500'
+                  className={`text-[11px] mt-0.5 truncate ${
+                    isActive ? 'text-slate-300' : 'text-slate-500'
                   }`}
                 >
                   {tab.sub}
@@ -581,30 +582,30 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       {activeSettingsTab === 'branding_printers' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Receipt Logo & Cafe Info (5 Cols) */}
-          <div className="lg:col-span-5 rounded-3xl border border-amber-500/30 bg-white p-5 shadow-xl flex flex-col justify-between space-y-4">
+          <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
-                <div className="h-9 w-9 rounded-xl bg-amber-500/15 text-slate-900 border border-amber-500/30 flex items-center justify-center">
-                  <FileImage className="h-5 w-5" />
+                <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                  <FileImage className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900">
                     لوجو وبيانات البون المطبوع (حصرياً للمالك)
                   </h3>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-slate-500">
                     تم إخفاء تعديل اللوجو تماماً من واجهة الكاشير لمنع أي عبث
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+              <div className="space-y-3 text-xs">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-slate-800 font-black">
-                      اسم المكان / النشاط التجاري (يظهر في الهيدر وشاشة الدخول وعلى الفاتورة):
+                    <label className="block text-slate-800 font-semibold">
+                      اسم المكان / النشاط التجاري:
                     </label>
-                    <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                      حفظ فوري وتلقائي ✓
+                    <span className="text-[11px] font-semibold text-emerald-700">
+                      حفظ فوري وتلقائي
                     </span>
                   </div>
                   <input
@@ -612,13 +613,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     value={draftReceipt.cafeName || ''}
                     placeholder="اكتب اسم مطعمك أو محلك أو شركتك هنا..."
                     onChange={(e) => updateDraftReceiptField('cafeName', e.target.value)}
-                    className="w-full rounded-xl bg-white border-2 border-slate-300 px-3 py-2.5 text-slate-900 font-black text-sm focus:outline-none focus:border-[#0F4C5C]"
+                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold text-sm focus:outline-none focus:border-slate-900"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       عنوان الفرع على الفاتورة:
                     </label>
                     <input
@@ -626,12 +627,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       value={draftReceipt.storeAddress || ''}
                       onChange={(e) => updateDraftReceiptField('storeAddress', e.target.value)}
                       placeholder="مثال: ش التسعين - التجمع الخامس"
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-[#0F4C5C]"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">
-                      أرقام الهاتف / المبيعات / الدليفري:
+                    <label className="block text-slate-700 font-semibold mb-1">
+                      أرقام الهاتف / الدليفري:
                     </label>
                     <input
                       type="text"
@@ -639,45 +640,45 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       value={draftReceipt.storePhone || ''}
                       onChange={(e) => updateDraftReceiptField('storePhone', e.target.value)}
                       placeholder="01151586158 - 01018657101"
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono font-bold focus:outline-none focus:border-[#0F4C5C]"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       الرقم الضريبي:
                     </label>
                     <input
                       type="text"
                       value={draftReceipt.taxNumber || ''}
                       onChange={(e) => updateDraftReceiptField('taxNumber', e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono font-bold focus:outline-none focus:border-[#0F4C5C]"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       السجل التجاري:
                     </label>
                     <input
                       type="text"
                       value={draftReceipt.commercialRecord || ''}
                       onChange={(e) => updateDraftReceiptField('commercialRecord', e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-[#0F4C5C]"
+                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     رسالة الترحيب أسفل الفاتورة:
                   </label>
                   <input
                     type="text"
                     value={draftReceipt.footerNote || ''}
                     onChange={(e) => updateDraftReceiptField('footerNote', e.target.value)}
-                    className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-[#0F4C5C]"
+                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
                   />
                 </div>
 
@@ -689,18 +690,18 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     }
                     triggerSavedBanner();
                   }}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 transition shadow-xs cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Check className="h-4 w-4 stroke-[3]" />
-                  <span>حفظ وتثبيت اسم وبيانات المكان ✓</span>
+                  <Check className="h-4 w-4" />
+                  <span>حفظ وتثبيت اسم وبيانات المكان</span>
                 </button>
 
-                {/* Branch Count & Multi-Branch Configuration (Default: Single Branch Only) */}
+                {/* Branch Count & Multi-Branch Configuration */}
                 {onUpdateBranches && (
                   <div className="pt-3 border-t border-slate-200 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-slate-900 font-black text-xs flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-[#0F4C5C]" />
+                      <label className="text-slate-900 font-bold text-xs flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-slate-700" />
                         <span>نظام الفروع للمنشأة ({branches.length === 1 ? 'فرع واحد فقط' : `${branches.length} فروع`}):</span>
                       </label>
                       {branches.length > 1 && (
@@ -712,22 +713,22 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                             if (onSelectBranch && branches[0]) onSelectBranch(branches[0]);
                             triggerSavedBanner();
                           }}
-                          className="text-[10px] font-black text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-lg cursor-pointer"
+                          className="text-[11px] font-semibold text-rose-700 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           إبقاء فرع واحد فقط
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-600">
-                      الافتراضي هو <strong>فرع رئيسي واحد فقط</strong> (بدون ظهور قائمة فروع). إذا كان لديك أكثر من فرع يمكنك إضافتها هنا:
+                    <p className="text-[11px] text-slate-500">
+                      الافتراضي هو <strong>فرع رئيسي واحد فقط</strong>. إذا كان لديك أكثر من فرع يمكنك إضافتها هنا:
                     </p>
                     <div className="space-y-1.5">
                       {branches.map((b, idx) => (
                         <div
                           key={b.id}
-                          className="flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-2.5 py-1.5"
+                          className="flex items-center gap-2 bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5"
                         >
-                          <span className="text-[10px] font-black text-slate-500 shrink-0">
+                          <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-500 shrink-0">
                             فرع #{idx + 1}:
                           </span>
                           <input
@@ -743,11 +744,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 onSelectBranch({ ...b, name: val });
                               }
                             }}
-                            className="flex-1 text-xs font-black text-slate-900 bg-transparent focus:outline-none"
+                            className="flex-1 text-xs font-bold text-slate-900 bg-transparent focus:outline-none"
                           />
                           {branches.length > 1 && (
                             <button
                               type="button"
+                              aria-label="حذف هذا الفرع"
                               onClick={() => {
                                 const filtered = branches.filter((item) => item.id !== b.id);
                                 if (filtered.length > 0) {
@@ -772,8 +774,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         type="text"
                         value={newBranchNameInput}
                         onChange={(e) => setNewBranchNameInput(e.target.value)}
-                        placeholder="إضافة فرع إضافي (اختياري - مثال: فرع 2)..."
-                        className="flex-1 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0F4C5C]"
+                        placeholder="إضافة فرع إضافي (مثال: فرع 2)..."
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
                       />
                       <button
                         type="button"
@@ -792,7 +794,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                           setNewBranchNameInput('');
                           triggerSavedBanner();
                         }}
-                        className="rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white font-black text-xs px-3 py-1.5 flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3 py-1.5 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>إضافة فرع</span>
@@ -801,25 +803,25 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   </div>
                 )}
 
-                {/* Owner-Only Salon Activity Specialization Lock (Strictly Men Barber OR Women Beauty Salon — Never Mixed!) */}
+                {/* Owner-Only Salon Activity Specialization Lock */}
                 {currentSetup.businessType === 'beauty_salon' && (
                   <div className="pt-3 border-t border-slate-200 space-y-2">
-                    <label className="block text-slate-900 font-black text-xs">
-                      ✂️ تخصيص هوية المحل (يفصل شاشة الكاشير والمنيو والكباتن/الكوافيرات والفواتير بالكامل):
+                    <label className="block text-slate-900 font-bold text-xs">
+                      تخصيص هوية المحل (يفصل شاشة الكاشير والمنيو والمختصين والفواتير بالكامل):
                     </label>
-                    <p className="text-[11px] text-slate-600">
-                      اختر تخصص المحل من هنا مرة واحدة؛ وسيدخل الكاشير مباشرة على واجهته المخصصة دون اختلاط بين الرجالي والحريمي:
+                    <p className="text-[11px] text-slate-500">
+                      اختر تخصص المحل من هنا مرة واحدة؛ وسيدخل الكاشير مباشرة على واجهته المخصصة دون اختلاط:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {[
                         {
                           id: 'men_barber' as const,
-                          label: '💈 صالون حلاقة رجالي فقط',
+                          label: 'صالون حلاقة رجالي فقط',
                           sub: 'قص، تدريج، ذقن، تنظيف بشرة رجالي، باكدج عريس VIP',
                         },
                         {
                           id: 'women_salon' as const,
-                          label: '💇‍♀️ كوافير وبيوتي سنتر حريمي فقط',
+                          label: 'كوافير وبيوتي سنتر حريمي فقط',
                           sub: 'قص وسشوار، صبغة، بروتين، هيدرافيشال، عروسة، باديكير',
                         },
                       ].map((opt) => {
@@ -847,15 +849,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 triggerSavedBanner();
                               }
                             }}
-                            className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                            className={`p-3 rounded-lg border text-right transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-xs'
-                                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400'
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
                             }`}
                           >
-                            <div className="text-xs font-black">{opt.label}</div>
+                            <div className="text-xs font-bold">{opt.label}</div>
                             <div
-                              className={`text-[10px] mt-0.5 ${
+                              className={`text-[11px] mt-0.5 ${
                                 isSelected ? 'text-slate-300' : 'text-slate-500'
                               }`}
                             >
@@ -874,7 +876,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenReceiptSettings}
-                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+                className="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Upload className="h-4 w-4" />
                 <span>رفع اللوجو ومعاينة شكل البون الحراري</span>
@@ -883,13 +885,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           </div>
 
           {/* Printers & Kitchen Routing (7 Cols) */}
-          <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-emerald-800 flex items-center gap-2">
-                <Printer className="h-4 w-4" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Printer className="h-4 w-4 text-slate-700" />
                 <span>نظام الطابعات وإرسال الطلبات للبار والمطبخ</span>
               </h3>
-              <p className="text-xs text-slate-600 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 يعمل تلقائياً عند ضغط الكاشير على زر الدفع
               </p>
             </div>
@@ -899,7 +901,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 {
                   id: 'dual_printers' as KitchenWorkflowMode,
                   title: 'نظام طابعتين (طابعة للعميل + طابعة للمطبخ/البار)',
-                  desc: 'يطبع فاتورة بالأسعار للعميل + بون تحضير بدون أسعار للمسؤول تحضير.',
+                  desc: 'يطبع فاتورة بالأسعار للعميل + بون تحضير بدون أسعار لمسؤول التحضير.',
                   icon: Layers,
                 },
                 {
@@ -933,20 +935,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className={`w-full text-right p-3.5 rounded-2xl border-2 transition-all flex items-start justify-between gap-3 ${
+                    className={`w-full text-right p-3.5 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                       selected
-                        ? 'bg-emerald-500/15 border-emerald-400'
-                        : 'bg-slate-100 border-slate-200 hover:border-slate-200'
+                        ? 'bg-emerald-50/50 border-emerald-500'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       <Icon
                         className={`h-5 w-5 mt-0.5 shrink-0 ${
-                          selected ? 'text-emerald-800' : 'text-slate-600'
+                          selected ? 'text-emerald-700' : 'text-slate-600'
                         }`}
                       />
                       <div>
-                        <div className="font-black text-slate-900 text-xs sm:text-sm">
+                        <div className="font-bold text-slate-900 text-xs sm:text-sm">
                           {wf.title}
                         </div>
                         <div className="text-[11px] text-slate-600 mt-0.5">
@@ -955,8 +957,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                     </div>
                     {selected && (
-                      <span className="h-6 w-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                      <span className="h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="h-3.5 w-3.5" />
                       </span>
                     )}
                   </button>
@@ -969,23 +971,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
       {/* TAB 2: TAX, SHIFT FLOAT & BLIND CLOSING */}
       {activeSettingsTab === 'financial_rules' && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-5">
-          <div className="pb-3 border-b border-slate-200">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <Calculator className="h-4 w-4" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+          <div className="pb-3.5 border-b border-slate-200">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Calculator className="h-4 w-4 text-slate-700" />
               <span>قواعد الحسابات، الضرائب، ورقابة درج النقدية</span>
             </h3>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               ضبط نسبة الضريبة، رسوم التوصيل، عهدة الفكة الافتراضية، ونظام الجرد الأعمى
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
-              <label className="block font-bold text-slate-900 text-xs sm:text-sm">
-                نسبة ضريبة القيمة المضافة (%):
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
+              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+                نسبة ضريبة القيمة المضافة (%)
               </label>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-slate-500">
                 تُضاف تلقائياً على الفاتورة (الافتراضي في مصر 14%، أو 0% لإلغائها)
               </p>
               <input
@@ -1003,15 +1005,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono font-black text-sm focus:outline-none focus:border-amber-400"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
               />
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
-              <label className="block font-bold text-slate-900 text-xs sm:text-sm">
-                عهدة الفكة الافتراضية بداية الوردية (ج.م):
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
+              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+                عهدة الفكة الافتراضية بداية الوردية (ج.م)
               </label>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-slate-500">
                 المبلغ الافتراضي الذي يستلمه الكاشير كفكة عند فتح الوردية
               </p>
               <input
@@ -1028,74 +1030,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-emerald-800 font-mono font-black text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-emerald-700 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-emerald-500"
               />
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2 md:col-span-2">
-              <label className="block font-bold text-slate-900 text-xs sm:text-sm">
-                ساعات تشغيل المحل (بتتحكم في توقع إقفال اليوم):
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
+              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+                رسوم خدمة التوصيل الافتراضية (ج.م)
               </label>
-              <p className="text-[11px] text-slate-600">
-                بنظام 24 ساعة — مثال: من 9 إلى 23 يعني من 9 الصبح لـ 11 بالليل. كارت «ملخص يومك» في لوحة المالك
-                بيحسب معدل البيع على الساعات دي.
-              </p>
-              <div className="flex items-center gap-3">
-                <div className="flex-1">
-                  <span className="block text-[10px] font-bold text-slate-500 mb-1">من ساعة (الفتح)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="23"
-                    step="1"
-                    value={currentSetup.shiftOpenHour ?? 9}
-                    onChange={(e) => {
-                      if (onUpdateSystemSetup) {
-                        const raw = parseInt(e.target.value, 10);
-                        onUpdateSystemSetup({
-                          ...currentSetup,
-                          shiftOpenHour: isNaN(raw) ? 9 : Math.min(23, Math.max(0, raw)),
-                        });
-                        triggerSavedBanner();
-                      }
-                    }}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono font-black text-sm focus:outline-none focus:border-sky-400"
-                  />
-                </div>
-                <div className="flex-1">
-                  <span className="block text-[10px] font-bold text-slate-500 mb-1">إلى ساعة (الإقفال)</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="24"
-                    step="1"
-                    value={currentSetup.shiftCloseHour ?? 23}
-                    onChange={(e) => {
-                      if (onUpdateSystemSetup) {
-                        const raw = parseInt(e.target.value, 10);
-                        onUpdateSystemSetup({
-                          ...currentSetup,
-                          shiftCloseHour: isNaN(raw) ? 23 : Math.min(24, Math.max(1, raw)),
-                        });
-                        triggerSavedBanner();
-                      }
-                    }}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-900 font-mono font-black text-sm focus:outline-none focus:border-sky-400"
-                  />
-                </div>
-              </div>
-              {(currentSetup.shiftCloseHour ?? 23) <= (currentSetup.shiftOpenHour ?? 9) && (
-                <p className="text-[11px] text-rose-700 font-bold">
-                  ساعة الإقفال لازم تكون بعد ساعة الفتح — لحد ما تصلّحها التوقع شغال على 9 ص – 11 م.
-                </p>
-              )}
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
-              <label className="block font-bold text-slate-900 text-xs sm:text-sm">
-                رسوم خدمة التوصيل الافتراضية (ج.م):
-              </label>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-slate-500">
                 تظهر تلقائياً عند اختيار طلب دليفري في شاشة الكاشير
               </p>
               <input
@@ -1112,21 +1055,79 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-sky-800 font-mono font-black text-sm focus:outline-none focus:border-sky-400"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
               />
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2 md:col-span-3">
+              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+                ساعات تشغيل المحل (تتحكم في توقع إقفال اليوم)
+              </label>
+              <p className="text-[11px] text-slate-500">
+                بنظام 24 ساعة — مثال: من 9 إلى 23 يعني من 9 صباحاً حتى 11 مساءً لاحتساب معدل البيع في لوحة المالك.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md pt-1">
+                <div>
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">من ساعة (الفتح)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="23"
+                    step="1"
+                    value={currentSetup.shiftOpenHour ?? 9}
+                    onChange={(e) => {
+                      if (onUpdateSystemSetup) {
+                        const raw = parseInt(e.target.value, 10);
+                        onUpdateSystemSetup({
+                          ...currentSetup,
+                          shiftOpenHour: isNaN(raw) ? 9 : Math.min(23, Math.max(0, raw)),
+                        });
+                        triggerSavedBanner();
+                      }
+                    }}
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">إلى ساعة (الإقفال)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="1"
+                    value={currentSetup.shiftCloseHour ?? 23}
+                    onChange={(e) => {
+                      if (onUpdateSystemSetup) {
+                        const raw = parseInt(e.target.value, 10);
+                        onUpdateSystemSetup({
+                          ...currentSetup,
+                          shiftCloseHour: isNaN(raw) ? 23 : Math.min(24, Math.max(1, raw)),
+                        });
+                        triggerSavedBanner();
+                      }
+                    }}
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+              </div>
+              {(currentSetup.shiftCloseHour ?? 23) <= (currentSetup.shiftOpenHour ?? 9) && (
+                <p className="text-[11px] text-rose-700 font-semibold">
+                  ساعة الإقفال يجب أن تكون بعد ساعة الفتح — يعمل التوقع افتراضياً على 9 ص – 11 م لحين التعديل.
+                </p>
+              )}
             </div>
           </div>
 
           {/* Blind Shift Closing Toggle */}
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <EyeOff className="h-5 w-5 text-slate-900 shrink-0 mt-0.5" />
+              <EyeOff className="h-5 w-5 text-slate-700 shrink-0 mt-0.5" />
               <div>
-                <div className="font-black text-slate-900 text-xs sm:text-sm">
-                  تفعيل تقفيل الوردية الأعمى (Blind Shift Closing) لمنع سرقة الدرج
+                <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                  تفعيل تقفيل الوردية الأعمى (Blind Shift Closing) لمنع التلاعب بالدرج
                 </div>
-                <p className="text-[11px] text-slate-800 mt-0.5">
-                  عند التفعيل: يخفي النظام إجمالي الكاش المتوقع عن الكاشير وقت التقفيل ويجبره على عدّ الفلوس الفعلية أولاً، ثم يظهر العجز أو الزيادة في تقرير المالك.
+                <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                  عند التفعيل: يخفي النظام إجمالي الكاش المتوقع عن الكاشير وقت التقفيل ويجبره على عدّ النقدية الفعلية أولاً، ثم يظهر العجز أو الزيادة في تقرير المالك.
                 </p>
               </div>
             </div>
@@ -1146,7 +1147,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 }}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-100 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
             </label>
           </div>
         </div>
@@ -1154,19 +1155,19 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
       {/* TAB 3: CASHIER & BRANCH MANAGER PERMISSIONS MATRIX */}
       {activeSettingsTab === 'permissions' && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl space-y-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-900">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
                 مصفوفة تحديد الصلاحيات المخصصة (للكاشير · ومدير الفرع)
               </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
-                تحكم كامل بضغطة زر في ما يقدر الكاشير أو مدير الفرع يعمله مباشرة (مثل تعديل المنيو، الإلغاء، الخصم، المخزن، أو رؤية التقارير)
+              <p className="text-xs text-slate-500 mt-0.5">
+                تحكم كامل بضغطة زر في صلاحيات الكاشير ومدير الفرع (تعديل المنيو، الإلغاء، الخصم، المخزن، والتقارير)
               </p>
             </div>
 
             {/* Quick Presets */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1196,9 +1197,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   onUpdatePermissions(strictPerms);
                   triggerSavedBanner();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
               >
-                🔒 وضع الرقابة المشددة (الافتراضي)
+                <Lock className="h-3.5 w-3.5" />
+                <span>وضع الرقابة المشددة (الافتراضي)</span>
               </button>
               <button
                 type="button"
@@ -1219,9 +1221,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   onUpdatePermissions(flexibleCashierPerms);
                   triggerSavedBanner();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-950 border border-amber-400/50 text-[11px] font-black transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer"
               >
-                🔓 فتح الإلغاء وتعديل المنيو للكاشير
+                فتح الإلغاء وتعديل المنيو للكاشير
               </button>
               <button
                 type="button"
@@ -1242,24 +1244,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   onUpdatePermissions(fullManagerPerms);
                   triggerSavedBanner();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-300 text-[11px] font-black transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
               >
-                🛡️ فتح تعديل المنيو والمخزن لمدير الفرع
+                <ShieldCheck className="h-3.5 w-3.5 text-slate-600" />
+                <span>فتح تعديل المنيو والمخزن لمدير الفرع</span>
               </button>
             </div>
           </div>
 
           {/* SECTION 1: CASHIER PERMISSIONS */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs">
-                  👤 أولاً: صلاحيات الكاشير (نقطة البيع)
-                </span>
-                <span className="text-[11px] font-bold text-slate-500">
-                  حدد ما يستطيع الكاشير تنفيذه أو الاطلاع عليه بنفسه بدون باسورد المدير
-                </span>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                أولاً: صلاحيات الكاشير (نقطة البيع)
               </h4>
+              <span className="text-[11px] text-slate-500">
+                حدد ما يستطيع الكاشير تنفيذه أو الاطلاع عليه بنفسه بدون باسورد المدير
+              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -1309,17 +1310,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               ].map((item) => (
                 <div
                   key={item.field}
-                  className={`flex items-center justify-between p-4 rounded-2xl border gap-3 transition-all ${
+                  className={`flex items-center justify-between p-4 rounded-xl border gap-3 transition-colors ${
                     item.checked
-                      ? 'bg-emerald-50/60 border-emerald-300'
-                      : 'bg-slate-100 border-slate-200'
+                      ? 'bg-emerald-50/40 border-emerald-200'
+                      : 'bg-slate-50/70 border-slate-200'
                   }`}
                 >
                   <div>
-                    <div className="font-black text-slate-900 text-xs sm:text-sm">
+                    <div className="font-semibold text-slate-900 text-xs sm:text-sm">
                       {item.title}
                     </div>
-                    <div className="text-[11px] text-slate-600 mt-0.5">
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                       {item.desc}
                     </div>
                   </div>
@@ -1335,16 +1336,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
               ))}
 
-              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-300 flex items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-slate-900 font-black block text-xs sm:text-sm">
-                    سقف نسبة الخصم المسموح بها للكاشير (%):
+                  <span className="text-slate-900 font-semibold block text-xs sm:text-sm">
+                    سقف نسبة الخصم المسموح بها للكاشير (%)
                   </span>
-                  <span className="text-[11px] text-slate-700">
+                  <span className="text-[11px] text-slate-500">
                     أقصى نسبة خصم يقدر الكاشير يطبقها على الفاتورة
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-amber-300 shrink-0">
+                <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-slate-200 shrink-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -1352,7 +1353,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         Math.max(1, localPerms.cashier.maxDiscountPercent - 1)
                       )
                     }
-                    className="h-7 w-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold flex items-center justify-center"
+                    className="h-7 w-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-900 font-mono font-semibold flex items-center justify-center cursor-pointer"
                   >
                     -1
                   </button>
@@ -1367,9 +1368,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         Math.min(100, Math.max(1, Number(e.target.value) || 1))
                       )
                     }
-                    className="w-14 text-center bg-transparent font-mono font-black text-slate-900 text-xs focus:outline-none"
+                    className="w-14 text-center bg-transparent font-mono tabular-nums font-bold text-slate-900 text-xs focus:outline-none"
                   />
-                  <span className="text-slate-900 font-bold text-xs">%</span>
+                  <span className="text-slate-500 font-mono font-semibold text-xs">%</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1377,7 +1378,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         Math.min(100, localPerms.cashier.maxDiscountPercent + 1)
                       )
                     }
-                    className="h-7 w-7 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center"
+                    className="h-7 w-7 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-mono font-semibold flex items-center justify-center cursor-pointer"
                   >
                     +1
                   </button>
@@ -1388,15 +1389,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
           {/* SECTION 2: BRANCH / SHIFT MANAGER PERMISSIONS */}
           <div className="pt-5 border-t border-slate-200 space-y-3">
-            <div>
-              <h4 className="text-xs sm:text-sm font-black text-indigo-950 flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 border border-indigo-300 text-xs">
-                  🛡️ ثانياً: صلاحيات مدير الفرع / الصالة المناوب
-                </span>
-                <span className="text-[11px] font-bold text-slate-500">
-                  حدد الأقسام والعمليات المسموحة لمدير الفرع عند دخوله بباسورده ({getOwnerDisplayPin(managerPin, 'manager')})
-                </span>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                ثانياً: صلاحيات مدير الفرع / الصالة المناوب
               </h4>
+              <span className="text-[11px] text-slate-500">
+                العمليات المسموحة عند الدخول برمز المدير (<span className="font-mono tabular-nums font-semibold text-slate-700">{getOwnerDisplayPin(managerPin, 'manager')}</span>)
+              </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {[
@@ -1439,17 +1438,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               ].map((mItem) => (
                 <div
                   key={mItem.field}
-                  className={`flex items-center justify-between p-4 rounded-2xl border gap-3 transition-all ${
+                  className={`flex items-center justify-between p-4 rounded-xl border gap-3 transition-colors ${
                     mItem.checked
-                      ? 'bg-indigo-50/60 border-indigo-300'
-                      : 'bg-slate-100 border-slate-200'
+                      ? 'bg-emerald-50/40 border-emerald-200'
+                      : 'bg-slate-50/70 border-slate-200'
                   }`}
                 >
                   <div>
-                    <div className="font-black text-slate-900 text-xs sm:text-sm">
+                    <div className="font-semibold text-slate-900 text-xs sm:text-sm">
                       {mItem.title}
                     </div>
-                    <div className="text-[11px] text-slate-600 mt-0.5">
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                       {mItem.desc}
                     </div>
                   </div>
@@ -1460,7 +1459,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       onChange={(e) => handleToggle('manager', mItem.field, e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-900"></div>
                   </label>
                 </div>
               ))}
@@ -1473,47 +1472,47 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       {activeSettingsTab === 'security_themes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* PIN Management (5 Cols) */}
-          <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
-              <div className="h-10 w-10 rounded-2xl bg-amber-500/15 text-slate-900 border border-amber-500/30 flex items-center justify-center">
-                <Key className="h-5 w-5" />
+          <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex items-center gap-3 pb-3.5 border-b border-slate-200">
+              <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                <Key className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900">
                   أرقام الدخول السرية المشفرة (المالك · مدير الفرع · الكاشير)
                 </h3>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-500">
                   مشفرة ومربوطة بسيريال الجهاز — 3 مستويات صلاحيات منفصلة تماماً
                 </p>
               </div>
             </div>
 
             {/* 1. Owner Master PIN */}
-            <form onSubmit={handleAdminPinSubmit} className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-300 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-slate-900 flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-amber-600" />
-                  <span>1. باسورد مالك النشاط (الأونر - تحكم كامل):</span>
+            <form onSubmit={handleAdminPinSubmit} className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                  <span>1. باسورد مالك النشاط (الأونر - تحكم كامل)</span>
                 </span>
-                <span className="font-mono font-black text-sm text-slate-900 bg-white px-3 py-0.5 rounded-lg border border-amber-300">
+                <span className="font-mono tabular-nums font-bold text-sm text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
                   {getOwnerDisplayPin(adminPin, 'admin')}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-600 font-bold">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
                 يفتح لوحة الأرباح الصافية، تعديل الأسعار والتكاليف، جرد المخازن، وإعدادات النظام.
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 pt-0.5">
                 <input
                   type="password"
                   maxLength={4}
                   value={newAdminPin}
                   onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, ''))}
                   placeholder="PIN المالك الجديد (4 أرقام)"
-                  className="flex-1 rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-slate-900 focus:outline-none focus:border-amber-400"
+                  className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-400"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ
                 </button>
@@ -1521,31 +1520,31 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             </form>
 
             {/* 2. Branch / Shift Manager PIN */}
-            <form onSubmit={handleManagerPinSubmit} className="p-3.5 rounded-2xl bg-teal-50/60 border border-teal-300 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-[#0F4C5C] flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#0F4C5C]" />
-                  <span>2. باسورد مدير الفرع / الصالة (للإلغاء والتعديل):</span>
+            <form onSubmit={handleManagerPinSubmit} className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                  <span>2. باسورد مدير الفرع / الصالة (للإلغاء والتعديل)</span>
                 </span>
-                <span className="font-mono font-black text-sm text-[#0F4C5C] bg-white px-3 py-0.5 rounded-lg border border-teal-300">
+                <span className="font-mono tabular-nums font-bold text-sm text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
                   {getOwnerDisplayPin(managerPin, 'manager')}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-600 font-bold">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
                 يُسلّم لمدير الصالة لاعتماد (حذف صنف، تعديل بون مطبوع، خصم، مرتجع، نثرية) بدون كشف أرباح المالك.
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 pt-0.5">
                 <input
                   type="password"
                   maxLength={4}
                   value={newManagerPin}
                   onChange={(e) => setNewManagerPin(e.target.value.replace(/\D/g, ''))}
                   placeholder="PIN المدير الجديد (4 أرقام)"
-                  className="flex-1 rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-slate-900 focus:outline-none focus:border-teal-500"
+                  className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-400"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white font-black cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ
                 </button>
@@ -1553,31 +1552,31 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             </form>
 
             {/* 3. Cashier PIN */}
-            <form onSubmit={handleCashierPinSubmit} className="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-emerald-800 flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5" />
-                  <span>3. رمز دخول الكاشير (للبيع فقط):</span>
+            <form onSubmit={handleCashierPinSubmit} className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                  <span>3. رمز دخول الكاشير (للبيع فقط)</span>
                 </span>
-                <span className="font-mono font-black text-sm text-emerald-800 bg-white px-3 py-0.5 rounded-lg border border-slate-200">
+                <span className="font-mono tabular-nums font-bold text-sm text-emerald-700 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
                   {getOwnerDisplayPin(cashierPin, 'cashier')}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-600 font-bold">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
                 يفتح شاشة البيع والطاولات والدليفري فقط، ولا يملك صلاحية الحذف أو التعديل أو الخصم.
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 pt-0.5">
                 <input
                   type="password"
                   maxLength={4}
                   value={newCashierPin}
                   onChange={(e) => setNewCashierPin(e.target.value.replace(/\D/g, ''))}
                   placeholder="PIN الكاشير الجديد (4 أرقام)"
-                  className="flex-1 rounded-xl bg-white border border-slate-200 px-3 py-2 text-center font-mono text-slate-900 focus:outline-none focus:border-emerald-400"
+                  className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ
                 </button>
@@ -1585,21 +1584,21 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             </form>
 
             {pinChangeSuccess && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-800 text-emerald-800 text-xs flex items-center gap-2 font-bold">
-                <Check className="h-4 w-4" />
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold">
+                <Check className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>{pinChangeSuccess}</span>
               </div>
             )}
           </div>
 
           {/* Device Role & Business Activity Configuration (7 Cols) */}
-          <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
-            <div className="pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-[#0F4C5C]" />
+          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="pb-3.5 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-slate-700" />
                 <span>تخصيص وظيفة هذا الجهاز على الأندرويد (Device Edition)</span>
               </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 حدد هل هذا التابلت أو الموبايل مخصص للكاشير في المحل أم لجهاز المالك للمتابعة أم لشاشة المطبخ
               </p>
             </div>
@@ -1633,23 +1632,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className={`text-right p-4 rounded-2xl border-2 transition-all flex items-start justify-between gap-3 ${
+                    className={`text-right p-4 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                       isSelected
-                        ? 'border-[#0F4C5C] bg-teal-50/60 shadow-xs'
-                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                        ? 'border-slate-900 bg-slate-50'
+                        : 'border-slate-200 bg-white hover:bg-slate-50/70'
                     }`}
                   >
                     <div>
-                      <div className="font-black text-slate-900 text-xs sm:text-sm">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
                         {ed.title}
                       </div>
-                      <div className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                      <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                         {ed.desc}
                       </div>
                     </div>
                     {isSelected && (
-                      <span className="h-6 w-6 rounded-full bg-[#0F4C5C] text-white flex items-center justify-center shrink-0">
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                      <span className="h-6 w-6 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0">
+                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                       </span>
                     )}
                   </button>
@@ -1661,460 +1660,476 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       )}
 
       {/* TAB 5: UNIVERSAL PRINTER ENGINE & GOOGLE PLAY STORE COMPLIANCE */}
-      {activeSettingsTab === 'android_google_play' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Universal Printer Engine (6 Cols) */}
-            <div className="lg:col-span-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center">
-                    <Printer className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      محرك الطباعة الشامل لجميع أنواع الطابعات (Universal Print Engine)
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      يعمل مع كافة الماركات العالمية (Epson, Star, Bixolon, Xprinter, Rongta, HPRT, Zebra, HP, Canon)
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-xs font-black ${
-                    btPrinterConnected ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {btPrinterConnected ? 'متصل وجاهز' : 'غير مقترن'}
-                </span>
-              </div>
+      {activeSettingsTab === 'android_google_play' && (() => {
+        const isPrinterMsgError =
+          btStatusMessage.startsWith('فشل') ||
+          btStatusMessage.startsWith('لم يتم') ||
+          btStatusMessage.startsWith('متصفحك') ||
+          btStatusMessage.startsWith('تنبيه:');
 
-              {/* 4 Connection Mode Selector */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                {[
-                  { id: 'bluetooth', label: 'بلوتوث (Bluetooth)', sub: 'للموبايل والتابلت' },
-                  { id: 'network_ip', label: 'واي فاي / شبكة IP', sub: 'Port 9100 LAN' },
-                  { id: 'usb_otg', label: 'كابل USB / OTG', sub: 'توصيل مباشر' },
-                  { id: 'system_print', label: 'طابعة النظام / A4', sub: 'أندرويد وويندوز' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setPrinterConnectionMode(m.id as any);
-                      persistPrinterConfig(m.id as any);
-                    }}
-                    className={`p-2.5 rounded-xl border text-right transition-all ${
-                      printerConnectionMode === m.id
-                        ? 'border-sky-500 bg-sky-50 text-sky-950 font-black'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 font-bold hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="truncate">{m.label}</div>
-                    <div className="text-[10px] text-slate-500 font-normal mt-0.5">{m.sub}</div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-600 font-bold">الطابعة النشطة حالياً:</span>
-                  <span className="font-mono font-black text-slate-900">{btPrinterName}</span>
-                </div>
-
-                {printerConnectionMode === 'network_ip' && (
-                  <div className="space-y-2.5 pt-1">
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="col-span-2">
-                        <label className="block text-slate-700 font-bold mb-1">
-                          عنوان IP لطابعة الشبكة / الواي فاي:
-                        </label>
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={networkPrinterIp}
-                          onChange={(e) => {
-                            setNetworkPrinterIp(e.target.value);
-                            persistPrinterConfig(
-                              printerConnectionMode,
-                              e.target.value,
-                              networkPrinterPort
-                            );
-                          }}
-                          placeholder="192.168.1.200"
-                          className="w-full rounded-xl bg-white border border-slate-200 p-2 font-mono font-bold text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-slate-700 font-bold mb-1">المنفذ (Port):</label>
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={networkPrinterPort}
-                          onChange={(e) => {
-                            setNetworkPrinterPort(e.target.value);
-                            persistPrinterConfig(
-                              printerConnectionMode,
-                              networkPrinterIp,
-                              e.target.value
-                            );
-                          }}
-                          placeholder="9100"
-                          className="w-full rounded-xl bg-white border border-slate-200 p-2 font-mono font-bold text-slate-900"
-                        />
-                      </div>
+        return (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Universal Printer Engine (6 Cols) */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-200">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <Printer className="h-4 w-4" />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        persistPrinterConfig();
-                        downloadWindowsPrinterBridgeInstaller(
-                          networkPrinterIp,
-                          parseInt(networkPrinterPort || '9100', 10) || 9100,
-                          btPaperWidth,
-                          'network_ip'
-                        );
-                        setBtStatusMessage(
-                          `✅ تم تنزيل موصل طابعة الشبكة (${networkPrinterIp}:${networkPrinterPort}) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً ويفعل الطباعة الصامتة!`
-                        );
-                      }}
-                      className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>
-                        ⚡ تحميل وتشغيل موصل طابعة الشبكة الفوري ({networkPrinterIp}:{networkPrinterPort})
-                      </span>
-                    </button>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">
+                        محرك الطباعة الشامل لجميع أنواع الطابعات (Universal Print Engine)
+                      </h3>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        يعمل مع كافة الماركات العالمية (Epson, Star, Bixolon, Xprinter, Rongta, HPRT, Zebra, HP, Canon)
+                      </p>
+                    </div>
                   </div>
-                )}
-
-                {printerConnectionMode === 'usb_otg' && (
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        persistPrinterConfig();
-                        downloadWindowsPrinterBridgeInstaller(
-                          networkPrinterIp,
-                          9100,
-                          btPaperWidth,
-                          'usb'
-                        );
-                        setBtStatusMessage(
-                          '✅ تم تنزيل موصل طابعة الكابل (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً على طابعة الكابل ويفعل الطباعة الصامتة!'
-                        );
-                      }}
-                      className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>
-                        ⚡ تحميل وتشغيل موصل طابعة الكابل المباشر للويندوز (USB RAW Direct)
-                      </span>
-                    </button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label className="block text-slate-700 font-bold mb-1">
-                      مقاس الورق المدعوم:
-                    </label>
-                    <select
-                      value={btPaperWidth}
-                      onChange={(e) => setBtPaperWidth(e.target.value as any)}
-                      className="w-full rounded-xl bg-white border border-slate-200 p-2 font-bold text-slate-900"
-                    >
-                      <option value="80mm">80 مم (جميع طابعات الكاشير المكتبية)</option>
-                      <option value="58mm">58 مم (جميع الطابعات المحمولة والماكينات)</option>
-                      <option value="A4">ورق A4 عادي (طابعات الليزر والألوان HP/Canon)</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col justify-end gap-1.5">
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={btAutoCut}
-                        onChange={(e) => setBtAutoCut(e.target.checked)}
-                        className="rounded border-slate-300"
-                      />
-                      <span>قص الورق تلقائياً (Auto-Cutter)</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={btCashDrawerKick}
-                        onChange={(e) => setBtCashDrawerKick(e.target.checked)}
-                        className="rounded border-slate-300"
-                      />
-                      <span>فتح درج النقدية تلقائياً (RJ11 Pulse)</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {btStatusMessage && (
-                <div
-                  className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                    btStatusMessage.startsWith('❌') || btStatusMessage.startsWith('⚠️')
-                      ? 'bg-rose-50 border-rose-200 text-rose-800'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  }`}
-                >
-                  {btStatusMessage.startsWith('❌') || btStatusMessage.startsWith('⚠️') ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  )}
-                  <span>{btStatusMessage}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handlePairBluetoothPrinter}
-                  className="py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm"
-                >
-                  <Bluetooth className="h-4 w-4" />
-                  <span>
-                    {printerConnectionMode === 'bluetooth'
-                      ? 'بحث واقتران بأي طابعة بلوتوث'
-                      : printerConnectionMode === 'network_ip'
-                      ? 'حفظ وربط طابعة الشبكة IP'
-                      : printerConnectionMode === 'usb_otg'
-                      ? 'تفعيل طابعة كابل USB / OTG'
-                      : 'تفعيل طابعة النظام الافتراضية'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleTestBluetoothPrint}
-                  className="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm"
-                >
-                  <Printer className="h-4 w-4" />
-                  <span>طباعة صفحة اختبار فورية</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Data Safety & Privacy Compliance Pack (6 Cols) */}
-            <div className="lg:col-span-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      أمان البيانات وسياسة الخصوصية
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      معايير التشفير والأمان المالي وحماية بيانات المنشأة والمبيعات
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Data Safety Info Box */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                <span className="font-black text-slate-900">
-                  الحماية والخصوصية المحلية (Offline-First Privacy):
-                </span>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  يتم حفظ جميع سجلات المبيعات، الفواتير، المخزون، وحسابات العملاء والموردين محلياً على جهازك وفق أعلى معايير الخصوصية، ولا تتم مشاركة أي بيانات مع أي جهة خارجية.
-                </p>
-              </div>
-
-              {/* Privacy Policy & Account Reset Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowPrivacyModal(true)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <FileText className="h-4 w-4 text-slate-700 shrink-0" />
-                  <span>سياسة الخصوصية</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem('hisba_clean_empty_mode_v1', 'true');
-                      localStorage.setItem('roastery_products_v10', '[]');
-                      localStorage.setItem('roastery_orders_v10', '[]');
-                      localStorage.setItem('roastery_expenses_v10', '[]');
-                      localStorage.setItem('roastery_suppliers_v10', '[]');
-                      localStorage.setItem('roastery_wholesale_v10', '[]');
-                      localStorage.setItem('roastery_loyalty_v10', '[]');
-                      localStorage.setItem('roastery_shifts_v10', '[]');
-                      localStorage.removeItem('hisba_commercial_hub_v2');
-                      localStorage.removeItem('hisba_gym_members_v2');
-                      localStorage.removeItem('hisba_gym_Trainers_v2');
-                      localStorage.removeItem('hisba_gym_pt_v2');
-                      localStorage.removeItem('hisba_gym_classes_v2');
-                      localStorage.removeItem('hisba_gym_checkins_v2');
-                      localStorage.removeItem('hisba_gym_diet_v1');
-                      localStorage.removeItem('hisba_gym_inbody_v2');
-                      localStorage.removeItem('hisba_gym_lockers_v2');
-                      window.location.reload();
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  className="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className="h-4 w-4 shrink-0" />
-                  <span>تصفير الداتا التجريبية (برنامج فاضي للعميل)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteAccountConfirm(true)}
-                  className="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4 shrink-0" />
-                  <span>إعادة ضبط المصنع بالكامل</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Privacy Policy Modal */}
-          {showPrivacyModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-              <div className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl text-xs space-y-4 max-h-[85vh] overflow-y-auto">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    سياسة الخصوصية وأمان البيانات المعتمدة
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowPrivacyModal(false)}
-                    className="p-1.5 rounded-xl bg-slate-100 text-slate-700"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="space-y-3 text-slate-700 leading-relaxed">
-                  <p className="font-bold text-slate-900">
-                    1. التزام الخصوصية وحماية البيانات التجارية:
-                  </p>
-                  <p>
-                    يعمل نظام «حِسبة» (Hesba POS & ERP) وفق معايير التشفير والحفظ الآمن لبيانات المبيعات، الفواتير، المخزون، وحسابات العملاء والموردين الخاصة بالمنشأة التجارية، ولا تتم مشاركة أي بيانات مالية أو تجارية مع أي طرف ثالث.
-                  </p>
-                  <p className="font-bold text-slate-900">
-                    2. أذونات التشغيل والأجهزة المتصلة:
-                  </p>
-                  <ul className="list-disc pr-5 space-y-1">
-                    <li>
-                      <strong>الكاميرا (CAMERA):</strong> تُستخدم حصرياً لقراءة الباركود (Barcode / QR Scanner) للأصناف والفواتير.
-                    </li>
-                    <li>
-                      <strong>البلوتوث والشبكة (BLUETOOTH / USB / LAN):</strong> تُستخدم حصرياً للاقتران بالطابعات الحرارية (ESC/POS Thermal Printers) لطباعة الفواتير وفتح درج النقدية.
-                    </li>
-                    <li>
-                      <strong>التخزين المحلي والسحابي:</strong> لحفظ قواعد البيانات المحلية ومزامنتها بين أجهزة الكاشير ولوحة تحكم الإدارة.
-                    </li>
-                  </ul>
-                  <p className="font-bold text-slate-900">
-                    3. إدارة وتصفير البيانات:
-                  </p>
-                  <p>
-                    يحق لمالك المنشأة في أي وقت تصفير سجلات الفواتير والعملاء والمخزون أو إعادة ضبط المصنع بالكامل من خلال قسم «إعدادات النظام ← حذف الحساب وتصفير البيانات».
-                  </p>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowPrivacyModal(false)}
-                    className="px-5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black"
-                  >
-                    موافق وإغلاق
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Account & Data Reset Modal */}
-          {showDeleteAccountConfirm && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl text-xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                  <h3 className="text-sm font-black text-rose-700 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4" />
-                    <span>تصفير كافة البيانات وإعادة ضبط المصنع</span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDeleteAccountConfirm(false);
-                      setDeletionSubmittedMsg('');
-                    }}
-                    className="text-slate-500 hover:text-slate-900"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <p className="text-slate-700 leading-relaxed">
-                  يسمح هذا الخيار لمالك المنشأة بمسح كافة الفواتير والسجلات التشغيلية وإعادة ضبط النظام بالكامل. اكتب كلمة <strong>حذف</strong> للتأكيد:
-                </p>
-
-                <input
-                  type="text"
-                  value={deleteConfirmInput}
-                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                  placeholder="اكتب كلمة: حذف"
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-center font-bold text-slate-900"
-                />
-
-                {deletionSubmittedMsg && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
-                    {deletionSubmittedMsg}
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDeleteAccountConfirm(false);
-                      setDeleteConfirmInput('');
-                      setDeletionSubmittedMsg('');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleteConfirmInput.trim() !== 'حذف'}
-                    onClick={() => {
-                      localStorage.clear();
-                      setDeletionSubmittedMsg(
-                        'تم مسح كافة البيانات المسجلة محلياً وتنفيذ طلب حذف بيانات الحساب بنجاح.'
-                      );
-                    }}
-                    className={`px-4 py-2 rounded-xl font-black ${
-                      deleteConfirmInput.trim() === 'حذف'
-                        ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  <span
+                    className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
+                      btPrinterConnected ? 'text-emerald-700' : 'text-amber-700'
                     }`}
                   >
-                    تأكيد الحذف النهائي للبيانات
+                    {btPrinterConnected ? 'متصل وجاهز' : 'غير مقترن'}
+                  </span>
+                </div>
+
+                {/* 4 Connection Mode Selector */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  {[
+                    { id: 'bluetooth', label: 'بلوتوث (Bluetooth)', sub: 'للموبايل والتابلت' },
+                    { id: 'network_ip', label: 'واي فاي / شبكة IP', sub: 'Port 9100 LAN' },
+                    { id: 'usb_otg', label: 'كابل USB / OTG', sub: 'توصيل مباشر' },
+                    { id: 'system_print', label: 'طابعة النظام / A4', sub: 'أندرويد وويندوز' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setPrinterConnectionMode(m.id as any);
+                        persistPrinterConfig(m.id as any);
+                      }}
+                      className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer ${
+                        printerConnectionMode === m.id
+                          ? 'border-slate-900 bg-slate-900 text-white font-semibold'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-700 font-medium hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="truncate">{m.label}</div>
+                      <div
+                        className={`text-[10px] mt-0.5 ${
+                          printerConnectionMode === m.id ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {m.sub}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 font-semibold shrink-0">الطابعة النشطة حالياً:</span>
+                    <span className="font-mono font-bold text-slate-900 truncate">{btPrinterName}</span>
+                  </div>
+
+                  {printerConnectionMode === 'network_ip' && (
+                    <div className="space-y-2.5 pt-1">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="col-span-2">
+                          <label className="block text-slate-700 font-semibold mb-1">
+                            عنوان IP لطابعة الشبكة / الواي فاي
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={networkPrinterIp}
+                            onChange={(e) => {
+                              setNetworkPrinterIp(e.target.value);
+                              persistPrinterConfig(
+                                printerConnectionMode,
+                                e.target.value,
+                                networkPrinterPort
+                              );
+                            }}
+                            placeholder="192.168.1.200"
+                            className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-700 font-semibold mb-1">المنفذ (Port)</label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={networkPrinterPort}
+                            onChange={(e) => {
+                              setNetworkPrinterPort(e.target.value);
+                              persistPrinterConfig(
+                                printerConnectionMode,
+                                networkPrinterIp,
+                                e.target.value
+                              );
+                            }}
+                            placeholder="9100"
+                            className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-400"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          persistPrinterConfig();
+                          downloadWindowsPrinterBridgeInstaller(
+                            networkPrinterIp,
+                            parseInt(networkPrinterPort || '9100', 10) || 9100,
+                            btPaperWidth,
+                            'network_ip'
+                          );
+                          setBtStatusMessage(
+                            `تم تنزيل موصل طابعة الشبكة (${networkPrinterIp}:${networkPrinterPort}) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً ويفعل الطباعة الصامتة.`
+                          );
+                        }}
+                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Printer className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          تحميل وتشغيل موصل طابعة الشبكة الفوري ({networkPrinterIp}:{networkPrinterPort})
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  {printerConnectionMode === 'usb_otg' && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          persistPrinterConfig();
+                          downloadWindowsPrinterBridgeInstaller(
+                            networkPrinterIp,
+                            9100,
+                            btPaperWidth,
+                            'usb'
+                          );
+                          setBtStatusMessage(
+                            'تم تنزيل موصل طابعة الكابل (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً على طابعة الكابل ويفعل الطباعة الصامتة.'
+                          );
+                        }}
+                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Printer className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          تحميل وتشغيل موصل طابعة الكابل المباشر للويندوز (USB RAW Direct)
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">
+                        مقاس الورق المدعوم
+                      </label>
+                      <select
+                        value={btPaperWidth}
+                        onChange={(e) => setBtPaperWidth(e.target.value as any)}
+                        className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
+                      >
+                        <option value="80mm">80 مم (جميع طابعات الكاشير المكتبية)</option>
+                        <option value="58mm">58 مم (جميع الطابعات المحمولة والماكينات)</option>
+                        <option value="A4">ورق A4 عادي (طابعات الليزر والألوان HP/Canon)</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col justify-end gap-2">
+                      <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={btAutoCut}
+                          onChange={(e) => setBtAutoCut(e.target.checked)}
+                          className="rounded border-slate-300"
+                        />
+                        <span>قص الورق تلقائياً (Auto-Cutter)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={btCashDrawerKick}
+                          onChange={(e) => setBtCashDrawerKick(e.target.checked)}
+                          className="rounded border-slate-300"
+                        />
+                        <span>فتح درج النقدية تلقائياً (RJ11 Pulse)</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {btStatusMessage && (
+                  <div
+                    className={`p-3 rounded-lg border text-xs font-semibold flex items-center gap-2 ${
+                      isPrinterMsgError
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    {isPrinterMsgError ? (
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    )}
+                    <span>{btStatusMessage}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handlePairBluetoothPrinter}
+                    className="py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Bluetooth className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {printerConnectionMode === 'bluetooth'
+                        ? 'بحث واقتران بأي طابعة بلوتوث'
+                        : printerConnectionMode === 'network_ip'
+                        ? 'حفظ وربط طابعة الشبكة IP'
+                        : printerConnectionMode === 'usb_otg'
+                        ? 'تفعيل طابعة كابل USB / OTG'
+                        : 'تفعيل طابعة النظام الافتراضية'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTestBluetoothPrint}
+                    className="py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4 shrink-0" />
+                    <span>طباعة صفحة اختبار فورية</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Data Safety & Privacy Compliance Pack (6 Cols) */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+                <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        أمان البيانات وسياسة الخصوصية
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        معايير التشفير والأمان المالي وحماية بيانات المنشأة والمبيعات
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Data Safety Info Box */}
+                <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-1.5 text-xs">
+                  <span className="font-bold text-slate-900 block">
+                    الحماية والخصوصية المحلية (Offline-First Privacy)
+                  </span>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    يتم حفظ جميع سجلات المبيعات، الفواتير، المخزون، وحسابات العملاء والموردين محلياً على جهازك وفق أعلى معايير الخصوصية، ولا تتم مشاركة أي بيانات مع أي جهة خارجية.
+                  </p>
+                </div>
+
+                {/* Privacy Policy & Account Reset Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPrivacyModal(true)}
+                    className="py-2.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <FileText className="h-4 w-4 text-slate-600 shrink-0" />
+                    <span>سياسة الخصوصية</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem('hisba_clean_empty_mode_v1', 'true');
+                        localStorage.setItem('roastery_products_v10', '[]');
+                        localStorage.setItem('roastery_orders_v10', '[]');
+                        localStorage.setItem('roastery_expenses_v10', '[]');
+                        localStorage.setItem('roastery_suppliers_v10', '[]');
+                        localStorage.setItem('roastery_wholesale_v10', '[]');
+                        localStorage.setItem('roastery_loyalty_v10', '[]');
+                        localStorage.setItem('roastery_shifts_v10', '[]');
+                        localStorage.removeItem('hisba_commercial_hub_v2');
+                        localStorage.removeItem('hisba_gym_members_v2');
+                        localStorage.removeItem('hisba_gym_Trainers_v2');
+                        localStorage.removeItem('hisba_gym_pt_v2');
+                        localStorage.removeItem('hisba_gym_classes_v2');
+                        localStorage.removeItem('hisba_gym_checkins_v2');
+                        localStorage.removeItem('hisba_gym_diet_v1');
+                        localStorage.removeItem('hisba_gym_inbody_v2');
+                        localStorage.removeItem('hisba_gym_lockers_v2');
+                        window.location.reload();
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="h-4 w-4 shrink-0" />
+                    <span className="truncate">تصفير الداتا التجريبية</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteAccountConfirm(true)}
+                    className="py-2.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">إعادة ضبط المصنع بالكامل</span>
                   </button>
                 </div>
               </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Privacy Policy Modal */}
+            {showPrivacyModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+                <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4 max-h-[85vh] overflow-y-auto">
+                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                      سياسة الخصوصية وأمان البيانات المعتمدة
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowPrivacyModal(false)}
+                      aria-label="إغلاق"
+                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-3 text-slate-700 leading-relaxed">
+                    <p className="font-bold text-slate-900">
+                      1. التزام الخصوصية وحماية البيانات التجارية:
+                    </p>
+                    <p>
+                      يعمل نظام «حِسبة» (Hesba POS & ERP) وفق معايير التشفير والحفظ الآمن لبيانات المبيعات، الفواتير، المخزون، وحسابات العملاء والموردين الخاصة بالمنشأة التجارية، ولا تتم مشاركة أي بيانات مالية أو تجارية مع أي طرف ثالث.
+                    </p>
+                    <p className="font-bold text-slate-900">
+                      2. أذونات التشغيل والأجهزة المتصلة:
+                    </p>
+                    <ul className="list-disc pr-5 space-y-1">
+                      <li>
+                        <strong>الكاميرا (CAMERA):</strong> تُستخدم حصرياً لقراءة الباركود (Barcode / QR Scanner) للأصناف والفواتير.
+                      </li>
+                      <li>
+                        <strong>البلوتوث والشبكة (BLUETOOTH / USB / LAN):</strong> تُستخدم حصرياً للاقتران بالطابعات الحرارية (ESC/POS Thermal Printers) لطباعة الفواتير وفتح درج النقدية.
+                      </li>
+                      <li>
+                        <strong>التخزين المحلي والسحابي:</strong> لحفظ قواعد البيانات المحلية ومزامنتها بين أجهزة الكاشير ولوحة تحكم الإدارة.
+                      </li>
+                    </ul>
+                    <p className="font-bold text-slate-900">
+                      3. إدارة وتصفير البيانات:
+                    </p>
+                    <p>
+                      يحق لمالك المنشأة في أي وقت تصفير سجلات الفواتير والعملاء والمخزون أو إعادة ضبط المصنع بالكامل من خلال قسم «إعدادات النظام ← إعادة ضبط المصنع بالكامل».
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPrivacyModal(false)}
+                      className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      موافق وإغلاق
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Account & Data Reset Modal */}
+            {showDeleteAccountConfirm && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+                <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4">
+                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
+                    <h3 className="text-sm font-bold text-rose-700 flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>تصفير كافة البيانات وإعادة ضبط المصنع</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteAccountConfirm(false);
+                        setDeletionSubmittedMsg('');
+                      }}
+                      aria-label="إغلاق"
+                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-slate-700 leading-relaxed">
+                    يسمح هذا الخيار لمالك المنشأة بمسح كافة الفواتير والسجلات التشغيلية وإعادة ضبط النظام بالكامل. اكتب كلمة <strong>حذف</strong> للتأكيد:
+                  </p>
+
+                  <input
+                    type="text"
+                    value={deleteConfirmInput}
+                    onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                    placeholder="اكتب كلمة: حذف"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-center font-bold text-slate-900 focus:outline-none focus:border-rose-400"
+                  />
+
+                  {deletionSubmittedMsg && (
+                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                      {deletionSubmittedMsg}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteAccountConfirm(false);
+                        setDeleteConfirmInput('');
+                        setDeletionSubmittedMsg('');
+                      }}
+                      className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteConfirmInput.trim() !== 'حذف'}
+                      onClick={() => {
+                        localStorage.clear();
+                        setDeletionSubmittedMsg(
+                          'تم مسح كافة البيانات المسجلة محلياً وتنفيذ طلب حذف بيانات الحساب بنجاح.'
+                        );
+                      }}
+                      className={`px-4 py-2 rounded-lg font-semibold whitespace-nowrap shrink-0 ${
+                        deleteConfirmInput.trim() === 'حذف'
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+                          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      تأكيد الحذف النهائي للبيانات
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

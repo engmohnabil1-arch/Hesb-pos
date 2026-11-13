@@ -367,6 +367,7 @@ export interface Order {
   id: string;
   orderNumber: string;
   timestamp: string;
+  createdAtIso?: string;
   branch: string;
   cashierName: string;
   orderType: OrderType;

@@ -3450,9 +3450,7 @@ export default function App() {
         const slimProducts = filtered.map((p) => ({
           ...p,
           imageUrl:
-            p.imageUrl && p.imageUrl.length > 60000
-              ? 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=600&auto=format&fit=crop&q=80'
-              : p.imageUrl,
+            p.imageUrl && p.imageUrl.length > 60000 ? undefined : p.imageUrl,
         }));
         writeEncryptedJson(storageKey, slimProducts, licenseState.deviceSerial);
       } catch (_e2) {
@@ -3879,12 +3877,39 @@ export default function App() {
     isPosSessionArmed && isAuthenticated && activeTab === 'pos' && !isPosSessionUnlocked;
 
   // 2. AUTHENTICATED APP VIEW
+  const useManagementSidebar = userRole !== 'cashier' && activeTab !== 'pos';
+
+  const resolvedNavTab: ActiveTab =
+    userRole === 'cashier' &&
+    activeTab !== 'pos' &&
+    activeTab !== 'tables' &&
+    activeTab !== 'delivery' &&
+    activeTab !== 'kds' &&
+    !(activeTab === 'inventory' && permissions.cashier.canEditPrices)
+      ? 'pos'
+      : activeTab;
+
+  const handleNavTabSelect = (tab: ActiveTab) => {
+    if (
+      userRole === 'cashier' &&
+      tab !== 'pos' &&
+      tab !== 'tables' &&
+      tab !== 'delivery' &&
+      tab !== 'kds' &&
+      !(tab === 'inventory' && permissions.cashier.canEditPrices)
+    ) {
+      setActiveTab('pos');
+      return;
+    }
+    setActiveTab(tab);
+  };
+
   const renderInnerApp = () => (
     <div
-      className={`flex flex-col bg-[var(--hesba-bg)] text-[#1E293B] activity-${
+      className={`flex flex-col bg-[#F8FAFC] text-[#0F172A] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
-        activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-full overflow-y-auto'
+        activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* POS Session Lock — PIN gate covering the whole session while the POS screen is open */}
@@ -3897,14 +3922,12 @@ export default function App() {
         />
       )}
 
-      {/* Unified Top Sticky Bar (Header + Navigation Stacked Cleanly Without Any Overlap) */}
-      <div className="shrink-0 bg-white shadow-2xs z-40">
+      {/* Unified Top Sticky Bar */}
+      <div className="shrink-0 bg-white z-40">
         {!licenseState.isActivated && (
-          <div className="bg-amber-500 text-slate-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-black border-b border-amber-600/30">
+          <div className="bg-amber-50 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-slate-950 text-amber-400 text-[11px] shrink-0">
-                🔒
-              </span>
+              <span className="hisba-status-pip pending shrink-0" />
               <span>
                 وضع العرض والمعاينة فقط: يمكنك استكشاف الواجهات بحرية، ولكن إصدار الفواتير وتقفيل الورديات والحفظ الفعلي يتطلب كود تفعيل رسمي من المطور (م. محمد نبيل: 01151586158).
               </span>
@@ -3912,9 +3935,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsLicenseModalOpen(true)}
-              className="px-3 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 text-white font-black text-[11px] transition cursor-pointer shrink-0"
+              className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition cursor-pointer shrink-0"
             >
-              إدخال كود التفعيل ←
+              إدخال كود التفعيل
             </button>
           </div>
         )}
@@ -3984,68 +4007,72 @@ export default function App() {
           onNavigateTab={(tab) => setActiveTab(tab)}
         />
 
-        {/* Main Navigation Tabs */}
-        <Navigation
-          activeTab={
-            userRole === 'cashier' &&
-            activeTab !== 'pos' &&
-            activeTab !== 'tables' &&
-            activeTab !== 'delivery' &&
-            activeTab !== 'kds' &&
-            !(activeTab === 'inventory' && permissions.cashier.canEditPrices)
-              ? 'pos'
-              : activeTab
-          }
-          onSelectTab={(tab) => {
-            if (
-              userRole === 'cashier' &&
-              tab !== 'pos' &&
-              tab !== 'tables' &&
-              tab !== 'delivery' &&
-              tab !== 'kds' &&
-              !(tab === 'inventory' && permissions.cashier.canEditPrices)
-            ) {
-              setActiveTab('pos');
-              return;
-            }
-            setActiveTab(tab);
-          }}
-          dialect={dialect}
-          lowStockCount={lowStockCount}
-          kdsCount={activeKdsCount}
-          userRole={userRole}
-          occupiedTablesCount={occupiedTablesCount}
-          activeDeliveriesCount={activeDeliveriesCount}
-          kitchenWorkflow={systemSetup.kitchenWorkflow}
-          businessType={systemSetup.businessType}
-          permissions={permissions}
-          onOpenShiftClosing={() => {
-            if (!requireActivatedLicenseForOperation()) return;
-            setIsShiftClosingOpen(true);
-          }}
-        />
+        {/* Top Navigation Rail (Shown always on POS/Cashier, or on Mobile/Tablet for Back-Office) */}
+        <div className={useManagementSidebar ? 'lg:hidden' : ''}>
+          <Navigation
+            variant="topbar"
+            activeTab={resolvedNavTab}
+            onSelectTab={handleNavTabSelect}
+            dialect={dialect}
+            lowStockCount={lowStockCount}
+            kdsCount={activeKdsCount}
+            userRole={userRole}
+            occupiedTablesCount={occupiedTablesCount}
+            activeDeliveriesCount={activeDeliveriesCount}
+            kitchenWorkflow={systemSetup.kitchenWorkflow}
+            businessType={systemSetup.businessType}
+            permissions={permissions}
+            onOpenShiftClosing={() => {
+              if (!requireActivatedLicenseForOperation()) return;
+              setIsShiftClosingOpen(true);
+            }}
+          />
+        </div>
       </div>
 
-      {/* Viewport Content Area */}
-      <main
-        className={`w-full flex-1 min-h-0 ${
-          activeTab === 'pos'
-            ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full'
-            : 'p-3 sm:p-5 lg:p-6 pb-24 max-w-[1600px] mx-auto overflow-y-auto'
-        }`}
-      >
+      {/* Workspace Body: Enterprise Sidebar (lg+ Back-Office) + Main Viewport */}
+      <div className="flex-1 flex min-h-0">
+        {useManagementSidebar && (
+          <Navigation
+            variant="sidebar"
+            activeTab={resolvedNavTab}
+            onSelectTab={handleNavTabSelect}
+            dialect={dialect}
+            lowStockCount={lowStockCount}
+            kdsCount={activeKdsCount}
+            userRole={userRole}
+            occupiedTablesCount={occupiedTablesCount}
+            activeDeliveriesCount={activeDeliveriesCount}
+            kitchenWorkflow={systemSetup.kitchenWorkflow}
+            businessType={systemSetup.businessType}
+            permissions={permissions}
+            onOpenShiftClosing={() => {
+              if (!requireActivatedLicenseForOperation()) return;
+              setIsShiftClosingOpen(true);
+            }}
+          />
+        )}
+
+        {/* Viewport Content Area */}
+        <main
+          className={`flex-1 min-w-0 ${
+            activeTab === 'pos'
+              ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full'
+              : 'p-4 sm:p-6 pb-24 max-w-[1480px] mx-auto w-full'
+          }`}
+        >
         {/* Live KDS Order Ready Notification Banner with Sound */}
         {kdsReadyBannerTicket && (
-          <div className="mb-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-3.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <BellRing className="h-5 w-5 animate-bounce" />
+              <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <BellRing className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-xs sm:text-sm font-black text-slate-900">
-                  🔔 طلب جاهز للاستلام: {kdsReadyBannerTicket.customerName || `طلب رقم ${kdsReadyBannerTicket.orderNumber.replace(/^#/, '')}`}
+                <div className="text-xs sm:text-sm font-bold text-slate-900">
+                  طلب جاهز للاستلام: {kdsReadyBannerTicket.customerName || `طلب رقم ${kdsReadyBannerTicket.orderNumber.replace(/^#/, '')}`}
                 </div>
-                <div className="text-[11px] font-bold text-emerald-800 mt-0.5">
+                <div className="text-[11px] font-medium text-emerald-800 mt-0.5">
                   الأصناف: {kdsReadyBannerTicket.items.map((it) => `${it.quantity}× ${it.name}`).join(' ، ')}
                 </div>
               </div>
@@ -4058,15 +4085,15 @@ export default function App() {
                   handleUpdateKdsStatus(kdsReadyBannerTicket.id, 'delivered');
                   setKdsReadyBannerTicket(null);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                <span>تم التسليم للعميل ✓</span>
+                <span>تم التسليم للعميل</span>
               </button>
               <button
                 type="button"
                 onClick={() => setKdsReadyBannerTicket(null)}
-                className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600"
+                className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
                 title="إخفاء التنبيه"
               >
                 <X className="h-4 w-4" />
@@ -4083,18 +4110,18 @@ export default function App() {
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
             {userRole === 'admin' && (
-              <div className="mb-3 rounded-xl bg-slate-900 text-white px-4 py-2 flex items-center justify-between text-xs font-bold shadow-xs">
+              <div className="mb-2 rounded-lg bg-slate-900 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
-                  <span>👑 معاينة نقطة البيع من شاشة المالك (الأونر — صلاحية مطلقة)</span>
+                  <span className="hisba-status-pip online" />
+                  <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('dashboard')}
-                  className="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-black text-xs transition cursor-pointer flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span>العودة لشاشة إدارة المالك ←</span>
+                  <span>العودة للوحة الإدارة</span>
                 </button>
               </div>
             )}
@@ -4467,7 +4494,8 @@ export default function App() {
             }}
           />
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Thermal Receipt Modal */}
       <ThermalReceiptModal

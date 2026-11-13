@@ -946,12 +946,58 @@ export function printHtmlDocumentViaIframe(docHtml: string): void {
       window.electronAPI.kickCashDrawer();
       return;
     } catch (_electronErr) {
-      console.warn('Native silent print call failed, falling back to popup', _electronErr);
+      console.warn('Native silent print call failed, falling back to iframe', _electronErr);
     }
   }
 
+  // 1. PRIMARY BULLETPROOF METHOD: Dedicated hidden <iframe>
+  // Completely isolated document context — immune to parent CSS, popup blockers, and protocol restrictions.
   try {
-    // 1. Try opening a clean print popup window (guaranteed no blank page)
+    let oldIframe = document.getElementById('hesba-thermal-dedicated-print-frame');
+    if (oldIframe && oldIframe.parentNode) {
+      oldIframe.parentNode.removeChild(oldIframe);
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'hesba-thermal-dedicated-print-frame';
+    iframe.setAttribute('style', 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;z-index:-999;');
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (frameDoc && iframe.contentWindow) {
+      frameDoc.open();
+      frameDoc.write(docHtml);
+      frameDoc.close();
+
+      const triggerFramePrint = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch (_printErr) {
+          // If frame print threw, fallback to popup
+          triggerPopupFallback(docHtml);
+        }
+      };
+
+      // Trigger print as soon as loaded or within 100ms
+      if (iframe.contentWindow.document.readyState === 'complete') {
+        setTimeout(triggerFramePrint, 80);
+      } else {
+        iframe.onload = () => setTimeout(triggerFramePrint, 80);
+        setTimeout(triggerFramePrint, 250);
+      }
+      return;
+    }
+  } catch (_frameErr) {
+    console.warn('Iframe print failed, falling back to popup:', _frameErr);
+  }
+
+  // 2. SECONDARY METHOD: Direct Popup Window
+  triggerPopupFallback(docHtml);
+}
+
+function triggerPopupFallback(docHtml: string): void {
+  try {
     const printWindow = window.open('', '_blank', 'width=420,height=750,scrollbars=yes');
     if (printWindow) {
       printWindow.document.open();
@@ -962,12 +1008,12 @@ export function printHtmlDocumentViaIframe(docHtml: string): void {
           printWindow.focus();
           printWindow.print();
         } catch (_e) {}
-      }, 250);
+      }, 150);
       return;
     }
-  } catch (_err) {}
+  } catch (_e) {}
 
-  // 2. Fallback: visible print overlay container in DOM if popup blocked
+  // 3. TERTIARY METHOD: Embedded Modal Fallback
   try {
     let container = document.getElementById('hesba-fallback-print-container');
     if (!container) {
@@ -976,16 +1022,18 @@ export function printHtmlDocumentViaIframe(docHtml: string): void {
       container.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:20px;';
       document.body.appendChild(container);
     }
+    const cleanBody = docHtml.replace(/<!DOCTYPE html>/gi, '').replace(/<\/?(html|head|body)[^>]*>/gi, '');
     container.innerHTML = `
       <div style="background:#fff;width:340px;max-height:90vh;overflow-y:auto;padding:20px;border-radius:20px;position:relative;box-shadow:0 25px 30px -5px rgb(0 0 0 / 0.6);text-align:right;direction:rtl;">
-        <div style="font-weight:900;font-size:15px;margin-bottom:12px;color:#0F4C5C;">🖨️ طباعة الفاتورة الحرارية</div>
-        <div style="margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:12px;background:#f8fafc;">${docHtml}</div>
-        <button onclick="document.getElementById('hesba-fallback-print-container').style.display='none';window.print();" style="width:100%;background:#0F4C5C;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;cursor:pointer;margin-bottom:8px;">🖨️ تأكيد الطباعة الآن</button>
+        <div style="font-weight:900;font-size:15px;margin-bottom:12px;color:#0F4C5C;">🖨️ معاينة وطباعة الفاتورة الحرارية</div>
+        <div style="margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:12px;background:#fff;">${cleanBody}</div>
+        <button onclick="window.print();" style="width:100%;background:#0F4C5C;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;cursor:pointer;margin-bottom:8px;">🖨️ تأكيد الطباعة الآن</button>
         <button onclick="document.getElementById('hesba-fallback-print-container').style.display='none';" style="width:100%;background:#e2e8f0;color:#1e293b;border:0;padding:8px;border-radius:12px;font-weight:700;cursor:pointer;">إغلاق</button>
       </div>
     `;
+    container.style.display = 'flex';
   } catch (err) {
-    console.warn('Fallback print container failed:', err);
+    console.warn('All print methods failed:', err);
   }
 }
 

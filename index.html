@@ -17,15 +17,15 @@
     <meta property="og:type" content="website" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- الخطوط بتتحمّل من غير ما تمنع الرسم (non-blocking) عشان أول ظهور للّاندنج يكون سريع -->
+    <!-- تحميل الخطوط المؤسسية (IBM Plex Sans Arabic + IBM Plex Mono) بدون تعطيل الرسم الأولي -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@500;700;800&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
-      <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
     </noscript>
     <meta property="og:locale" content="ar_EG" />
     <meta property="og:site_name" content="حِسبة — كل شغلك محسوب" />
@@ -60,7 +60,7 @@
       }
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-slate-900 font-['Tajawal',sans-serif] antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
+  <body class="bg-[#F8FAFC] text-slate-900 font-['IBM_Plex_Sans_Arabic','Tajawal',sans-serif] antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

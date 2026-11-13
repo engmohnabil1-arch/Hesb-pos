@@ -28,6 +28,7 @@ import {
   Loader2,
   Share2,
   Code2,
+  X,
 } from 'lucide-react';
 import { BusinessActivityMode } from '../types';
 import {
@@ -356,18 +357,18 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
   // Bundle Lock Check
   if (isClientBundleLocked()) {
     return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-4 font-sans select-none" dir="rtl">
-        <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
-          <div className="w-16 h-16 rounded-2xl bg-slate-700 flex items-center justify-center mx-auto text-amber-400">
-            <Lock className="w-8 h-8" />
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 font-sans select-none" dir="rtl">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-xl p-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto text-amber-400">
+            <Lock className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-black">الكونسول مغلق ومحمي</h2>
-          <p className="text-xs text-slate-300 font-bold leading-relaxed">
+          <h2 className="text-lg font-bold">الكونسول مغلق ومحمي</h2>
+          <p className="text-xs text-slate-300 font-medium leading-relaxed">
             هذه الحزمة مخصصة للمنشأة ونقاط البيع الميدانية فقط، ولا تحتوي على أدوات التفعيل للمطورين.
           </p>
           <button
             onClick={onExitToMainProgram}
-            className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs transition cursor-pointer"
+            className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap cursor-pointer"
           >
             العودة لشاشة الكاشير
           </button>
@@ -377,19 +378,18 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
   }
 
   // =========================================================================
-  // SINGLE ELEGANT UNLOCK GATE (EXECUTIVE SLATE & EMERALD)
-  // Accepts Developer Password OR Admin PIN
+  // SINGLE UNLOCK GATE
   // =========================================================================
   if (!isUnlocked) {
     return (
-      <div className="min-h-screen bg-slate-900 text-slate-100 flex items-center justify-center p-4 font-sans select-none" dir="rtl">
-        <div className="w-full max-w-md bg-slate-800/95 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans select-none" dir="rtl">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-xl p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-700 text-white flex items-center justify-center font-black text-xl shadow-lg border border-emerald-500/30">
+            <div className="w-12 h-12 mx-auto rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xl">
               حـ
             </div>
-            <h1 className="text-lg font-black text-white">بوابة المهندس وتراخيص المنظومة</h1>
-            <p className="text-xs text-emerald-400 font-bold">م. محمد نبيل — استشاري ومطور الأنظمة</p>
+            <h1 className="text-lg font-bold text-white">بوابة المهندس وتراخيص المنظومة</h1>
+            <p className="text-xs text-emerald-400 font-semibold">م. محمد نبيل — استشاري ومطور الأنظمة</p>
             <p className="text-[11px] text-slate-400 font-medium">
               أدخل كلمة مرور المطور أو الرقم السري للإدارة لفتح الكونسول مباشرة
             </p>
@@ -413,11 +413,12 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                   setLoginError('');
                 }}
                 autoFocus
-                className="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-center text-base font-mono font-black text-emerald-400 tracking-widest placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-4 py-3 text-center text-base font-mono font-bold text-emerald-400 tracking-widest placeholder-slate-600 focus:outline-none focus:border-emerald-500 tabular-nums"
               />
               <button
                 type="button"
                 onClick={() => setShowPin(!showPin)}
+                aria-label={showPin ? 'إخفاء رمز الدخول' : 'إظهار رمز الدخول'}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1 cursor-pointer"
               >
                 {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -425,16 +426,16 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
             </div>
 
             {loginError && (
-              <div className="text-xs font-bold text-rose-400 text-center bg-rose-950/40 border border-rose-900/60 rounded-xl p-2.5">
+              <div className="text-xs font-semibold text-rose-400 text-center bg-rose-950/40 border border-rose-900/60 rounded-lg p-2.5">
                 {loginError}
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs transition shadow-lg shadow-emerald-900/40 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <Key className="w-4 h-4" />
+              <Key className="w-4 h-4 shrink-0" />
               <span>دخول كونسول المهندس المباشر</span>
             </button>
           </form>
@@ -442,7 +443,7 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
           <button
             type="button"
             onClick={onExitToMainProgram}
-            className="w-full py-2.5 rounded-xl bg-slate-700/60 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold transition cursor-pointer"
+            className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             العودة للبرنامج الرئيسي (الكاشير)
           </button>
@@ -452,35 +453,37 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
   }
 
   // =========================================================================
-  // MAIN EXECUTIVE COCKPIT (ORGANIZED, CORPORATE, NO EMOJIS, CLEAN TABS)
+  // MAIN EXECUTIVE COCKPIT
   // =========================================================================
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans select-none" dir="rtl">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none" dir="rtl">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-emerald-800 text-white text-xs font-black shadow-2xl border border-emerald-600 flex items-center gap-2 animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-emerald-700 text-white text-xs font-bold shadow-lg border border-emerald-500 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-200 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Video Preview Modal */}
       {videoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-800 border border-slate-700 rounded-3xl max-w-3xl w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-3xl w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <Video className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-sm font-black text-white">معاينة الفيديو التعريفي الرسمي لمنظومة حِسبة (HD)</h3>
+                <Video className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h3 className="text-sm font-bold text-white">معاينة الفيديو التعريفي الرسمي لمنظومة حِسبة (HD)</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setVideoModalOpen(false)}
-                className="text-xs px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold transition cursor-pointer"
+                aria-label="إغلاق"
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
               >
-                إغلاق
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="rounded-2xl overflow-hidden bg-black aspect-video border border-slate-700">
+            <div className="rounded-lg overflow-hidden bg-black aspect-video border border-slate-800">
               <video
                 src="/hesba-promo.mp4"
                 controls
@@ -491,12 +494,13 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
               </video>
             </div>
             <div className="flex items-center justify-between text-xs text-slate-300">
-              <span>دقة الفيديو: 1280x720 HD — صوت استوديو نقي بدون أي تشويش</span>
+              <span className="font-mono tabular-nums">دقة الفيديو: 1280x720 HD — صوت استوديو نقي</span>
               <button
+                type="button"
                 onClick={() => handleDownloadFile('/hesba-promo.mp4', 'Hesba-Promo-Video.mp4')}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 shrink-0" />
                 <span>تحميل ملف الفيديو (MP4)</span>
               </button>
             </div>
@@ -505,37 +509,32 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
       )}
 
       {/* EXECUTIVE TOP BAR */}
-      <header className="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30 px-4 sm:px-8 py-3.5 backdrop-blur-md">
+      <header className="border-b border-slate-800 bg-slate-900 sticky top-0 z-30 px-4 sm:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
           {/* Brand & Engineer Title */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-lg shadow-md border border-emerald-500/30">
+            <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shrink-0">
               حـ
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-black text-white tracking-wide">
-                  حِسبة — كل شغلك محسوب
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold font-mono">
-                  v2026 PRO
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 font-medium">
-                بوابة المهندس وتراخيص المنظومة — م. محمد نبيل (01151586158)
+              <span className="text-sm font-bold text-white tracking-wide block">
+                حِسبة — كل شغلك محسوب
+              </span>
+              <p className="text-xs text-slate-400 font-medium font-mono tabular-nums">
+                بوابة المهندس وتراخيص المنظومة · م. محمد نبيل (01151586158)
               </p>
             </div>
           </div>
 
           {/* Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {onOpenLandingPage && (
               <button
                 type="button"
                 onClick={onOpenLandingPage}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <ExternalLink className="w-3.5 h-3.5 text-emerald-400" />
+                <ExternalLink className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>الموقع التعريفي</span>
               </button>
             )}
@@ -543,16 +542,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
             <button
               type="button"
               onClick={onExitToMainProgram}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Laptop className="w-3.5 h-3.5" />
+              <Laptop className="w-3.5 h-3.5 shrink-0" />
               <span>العودة للكاشير</span>
             </button>
 
             <button
               type="button"
               onClick={handleLogoutConsole}
-              className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
+              aria-label="قفل الكونسول"
+              className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               title="قفل الكونسول"
             >
               <LogOut className="w-4 h-4" />
@@ -565,52 +565,52 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('keygen')}
-            className={`px-4 py-2 rounded-xl font-black transition flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'keygen'
-                ? 'bg-emerald-700 text-white shadow-md'
+                ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <Key className="w-3.5 h-3.5" />
+            <Key className="w-3.5 h-3.5 shrink-0" />
             <span>توليد التراخيص وتفعيل الأجهزة</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('downloads')}
-            className={`px-4 py-2 rounded-xl font-black transition flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'downloads'
-                ? 'bg-emerald-700 text-white shadow-md'
+                ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <FolderDown className="w-3.5 h-3.5" />
+            <FolderDown className="w-3.5 h-3.5 shrink-0" />
             <span>مركز تحميل الحزم والملفات للفلاشة (USB Hub)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('crm')}
-            className={`px-4 py-2 rounded-xl font-black transition flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeTab === 'crm'
-                ? 'bg-emerald-700 text-white shadow-md'
+                ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <Building className="w-3.5 h-3.5" />
+            <Building className="w-3.5 h-3.5 shrink-0" />
             <span>سجل اشتراكات وتراخيص العملاء ({issuedList.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('scripts')}
-            className={`px-4 py-2 rounded-xl font-black transition flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'scripts'
-                ? 'bg-emerald-700 text-white shadow-md'
+                ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <Code2 className="w-3.5 h-3.5" />
+            <Code2 className="w-3.5 h-3.5 shrink-0" />
             <span>أدوات التثبيت والهاردوير</span>
           </button>
         </div>
@@ -618,31 +618,29 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-8 space-y-6">
-        {/* =================================================================== */}
         {/* TAB 1: KEYGEN & INSTANT HARDWARE ACTIVATION */}
-        {/* =================================================================== */}
         {activeTab === 'keygen' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Right: Input Parameters */}
-            <div className="lg:col-span-7 bg-slate-800/90 border border-slate-700 rounded-3xl p-6 sm:p-7 space-y-5 shadow-xl">
+            <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
               <div>
-                <h2 className="text-base font-black text-white flex items-center gap-2">
-                  <Key className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Key className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>مولد تراخيص الأجهزة والقطاعات (Hardware Keygen)</span>
                 </h2>
-                <p className="text-xs text-slate-400 font-bold mt-1">
+                <p className="text-xs text-slate-400 font-medium mt-1">
                   توليد كود تفعيل مشفر مقترن ببصمة عتاد الجهاز (HWID) ومخصص لأحد القطاعات الـ 12
                 </p>
               </div>
 
               {/* Step 1: Customer Details */}
-              <div className="space-y-3 pt-2 border-t border-slate-700/80">
-                <span className="text-xs font-black text-emerald-400">
-                  الخطوة الأولى: بيانات العميل والجهاز
+              <div className="space-y-3 pt-3 border-t border-slate-800">
+                <span className="text-xs font-bold text-emerald-400 block">
+                  01. بيانات العميل والجهاز
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                       اسم المنشأة / العميل:
                     </label>
                     <input
@@ -650,11 +648,11 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       value={clientName}
                       onChange={(e) => setClientName(e.target.value)}
                       placeholder="مثال: مطعم ومشويات الشام"
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-xs font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                       رقم هاتف / واتساب العميل:
                     </label>
                     <input
@@ -663,22 +661,22 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       value={clientPhone}
                       onChange={(e) => setClientPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-bold text-white placeholder-slate-500 text-left focus:outline-none focus:border-emerald-500"
+                      className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-xs font-mono font-semibold text-white placeholder-slate-500 text-left focus:outline-none focus:border-emerald-500 tabular-nums"
                     />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-slate-300">
+                    <label className="text-[11px] font-semibold text-slate-300">
                       سيريال الجهاز المستهدف (Hardware ID):
                     </label>
                     <button
                       type="button"
                       onClick={() => setTargetSerial(currentDeviceSerial)}
-                      className="text-[10px] text-emerald-400 hover:underline font-bold cursor-pointer"
+                      className="text-[11px] text-emerald-400 hover:underline font-semibold cursor-pointer font-mono"
                     >
-                      استخدام سيريال هذا الجهاز الحالي ({currentDeviceSerial})
+                      استخدام سيريال هذا الجهاز ({currentDeviceSerial})
                     </button>
                   </div>
                   <input
@@ -687,15 +685,15 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                     value={targetSerial}
                     onChange={(e) => setTargetSerial(e.target.value)}
                     placeholder="HSB-2026-PRO1"
-                    className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-xs font-mono font-bold text-emerald-300 uppercase focus:outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-xs font-mono font-bold text-emerald-300 uppercase focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               {/* Step 2: Sector Selection */}
-              <div className="space-y-3 pt-3 border-t border-slate-700/80">
-                <span className="text-xs font-black text-emerald-400">
-                  الخطوة الثانية: اختيار القطاع التجاري (12 قطاع مجهز)
+              <div className="space-y-3 pt-3 border-t border-slate-800">
+                <span className="text-xs font-bold text-emerald-400 block">
+                  02. اختيار القطاع التجاري (12 قطاع مجهز)
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {SECTORS_LIST.map((sector) => {
@@ -705,19 +703,19 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                         key={sector.id}
                         type="button"
                         onClick={() => setSelectedSector(sector.id)}
-                        className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex flex-col justify-between ${
+                        className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-emerald-950/80 border-emerald-500 text-white'
-                            : 'bg-slate-900/60 border-slate-700/80 text-slate-300 hover:border-slate-600'
+                            ? 'bg-emerald-950 border-emerald-500 text-white'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-600'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-black">{sector.name}</span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-bold truncate">{sector.name}</span>
+                          <span className="text-[10px] font-mono text-slate-400 shrink-0">
                             {sector.code}
                           </span>
                         </div>
-                        <span className="text-[9px] text-slate-400 font-bold mt-1 block">
+                        <span className="text-[10px] text-slate-400 font-medium mt-1 block truncate">
                           {sector.tag}
                         </span>
                       </button>
@@ -727,9 +725,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
               </div>
 
               {/* Step 3: Duration Presets */}
-              <div className="space-y-3 pt-3 border-t border-slate-700/80">
-                <span className="text-xs font-black text-emerald-400">
-                  الخطوة الثالثة: مدة الترخيص
+              <div className="space-y-3 pt-3 border-t border-slate-800">
+                <span className="text-xs font-bold text-emerald-400 block">
+                  03. مدة الترخيص
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {DURATION_PRESETS.map((dur) => (
@@ -737,10 +735,10 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       key={dur.id}
                       type="button"
                       onClick={() => setSelectedDuration(dur.id)}
-                      className={`p-2.5 rounded-xl border text-center transition cursor-pointer text-xs font-bold ${
+                      className={`p-2.5 rounded-lg border text-center transition-colors cursor-pointer text-xs font-bold whitespace-nowrap ${
                         selectedDuration === dur.id
-                          ? 'bg-emerald-700 text-white border-emerald-500'
-                          : 'bg-slate-900/60 border-slate-700/80 text-slate-300 hover:border-slate-600'
+                          ? 'bg-emerald-600 text-white border-emerald-500'
+                          : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-600'
                       }`}
                     >
                       {dur.label}
@@ -752,30 +750,30 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
 
             {/* Left: Generated Key Result Card */}
             <div className="lg:col-span-5 flex flex-col space-y-4">
-              <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 sm:p-7 space-y-5 shadow-xl">
-                <div className="border-b border-slate-700 pb-3">
-                  <span className="text-xs font-black text-emerald-400">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
+                <div className="border-b border-slate-800 pb-3">
+                  <span className="text-xs font-bold text-emerald-400">
                     كود التفعيل الصادر والبطاقة الرقمية
                   </span>
-                  <h3 className="text-sm font-black text-white mt-1">
+                  <h3 className="text-sm font-bold text-white mt-1">
                     جاهز للإرسال والتفعيل المباشر
                   </h3>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-700 space-y-2 text-center">
-                  <span className="text-[10px] text-slate-400 font-bold block">
+                <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-center">
+                  <span className="text-[11px] text-slate-400 font-medium block">
                     كود التفعيل المشفر (HSB-V1)
                   </span>
                   <div
                     dir="ltr"
-                    className="font-mono text-sm sm:text-base font-black text-emerald-400 break-all select-all py-2 px-3 bg-slate-950 rounded-xl border border-slate-800 tracking-wider"
+                    className="font-mono text-sm sm:text-base font-bold text-emerald-400 break-all select-all py-2 px-3 bg-slate-900 rounded-lg border border-slate-800 tracking-wider tabular-nums"
                   >
                     {activeGeneratedKey.key}
                   </div>
-                  <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pt-1 font-bold">
+                  <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pt-1 font-medium">
                     <span>النشاط: {getActivityArabicTitle(selectedSector)}</span>
-                    <span>•</span>
-                    <span className="text-emerald-300">{activeGeneratedKey.summary}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-emerald-300 font-semibold">{activeGeneratedKey.summary}</span>
                   </div>
                 </div>
 
@@ -784,34 +782,34 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyKey}
-                    className="w-full py-3 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Copy className="w-4 h-4 text-emerald-300" />
+                    <Copy className="w-4 h-4 text-emerald-300 shrink-0" />
                     <span>نسخ كود التفعيل للحافظة</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleSendWhatsApp}
-                    className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-lg shadow-emerald-950/50"
+                    className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <MessageCircle className="w-4 h-4" />
+                    <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>إرسال تفاصيل التفعيل عبر واتساب</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleActivateCurrentDevice}
-                    className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-950 border border-emerald-600/80 text-emerald-300 font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-lg bg-slate-950 hover:bg-slate-800 border border-emerald-600 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>تفعيل هذا الجهاز الحالي فوراً</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleSaveToCrm}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>حفظ في سجل العملاء والتراخيص</span>
                   </button>
@@ -819,62 +817,55 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
               </div>
 
               {/* Quick Info Box */}
-              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700 text-xs text-slate-400 space-y-1.5 font-medium">
-                <div className="text-slate-300 font-bold">إرشادات المهندس الميدانية:</div>
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400 space-y-1.5 font-medium">
+                <div className="text-slate-200 font-bold">إرشادات المهندس الميدانية:</div>
                 <p>
-                  • الكود مقترن فقط بسيريال الجهاز المدخل، ولا يمكن تشغيله على جهاز كمبيوتر آخر.
+                  الكود مقترن فقط بسيريال الجهاز المدخل، ولا يمكن تشغيله على جهاز كمبيوتر آخر.
                 </p>
                 <p>
-                  • عند اختيار "مدى الحياة"، سيعمل البرنامج بشكل مفتوح ودائم بدون أي اتصال بالإنترنت.
+                  عند اختيار "مدى الحياة"، سيعمل البرنامج بشكل مفتوح ودائم بدون أي اتصال بالإنترنت.
                 </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 2: DOWNLOADS HUB - CATEGORIZED, DIRECT, COMPLETE */}
-        {/* =================================================================== */}
+        {/* TAB 2: DOWNLOADS HUB */}
         {activeTab === 'downloads' && (
           <div className="space-y-8">
-            {/* Header intro */}
-            <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 shadow-xl space-y-2">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-2">
               <div className="flex items-center gap-2">
-                <FolderDown className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-base font-black text-white">
+                <FolderDown className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h2 className="text-base font-bold text-white">
                   مركز تحميل حزم وملفات المنظومة الميدانية للفلاشة USB
                 </h2>
               </div>
-              <p className="text-xs text-slate-300 font-bold leading-relaxed">
+              <p className="text-xs text-slate-300 font-medium leading-relaxed">
                 جميع الملفات محدثة وجاهزة للنقل المباشر على فلاشة USB وتثبيتها على أجهزة العملاء.
                 اضغط على زر التحميل المباشر أسفل أي ملف وسيتم تنزيله فوراً إلى جهازك.
               </p>
             </div>
 
-            {/* CATEGORY 1: ALL-IN-ONE USB MASTER BUNDLES */}
+            {/* CATEGORY 1 */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-black">
-                  1
-                </span>
-                <h3 className="text-sm font-black text-white">
-                  الحزم الشاملة الكبرى للفلاشة USB (All-in-One Master Bundles)
+              <div className="pb-2 border-b border-slate-800">
+                <h3 className="text-sm font-bold text-white">
+                  01. الحزم الشاملة الكبرى للفلاشة USB (All-in-One Master Bundles)
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Bundle 1: Windows Master ZIP */}
-                <div className="bg-gradient-to-br from-slate-800 via-slate-800 to-emerald-950/40 border-2 border-emerald-600/80 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
+                <div className="bg-slate-900 border border-emerald-600/80 rounded-xl p-6 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-md bg-emerald-700 text-white text-[11px] font-black">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-emerald-400 font-bold">
                         حزمة الفلاشة الشاملة (Windows ZIP)
                       </span>
-                      <span className="text-xs font-mono font-bold text-emerald-300">
+                      <span className="font-mono font-bold text-emerald-300 tabular-nums">
                         3.3 MB
                       </span>
                     </div>
-                    <h4 className="text-sm font-black text-white">
+                    <h4 className="text-sm font-bold text-white">
                       Hesba-POS-Windows-USB-Bundle.zip
                     </h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
@@ -891,29 +882,28 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                         'Hesba-POS-Windows-USB-Bundle.zip'
                       )
                     }
-                    className="w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer disabled:opacity-50"
+                    className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     {downloadingFile === 'Hesba-POS-Windows-USB-Bundle.zip' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                     ) : (
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4 shrink-0" />
                     )}
                     <span>تحميل حزمة الويندوز الكاملة للفلاشة (ZIP)</span>
                   </button>
                 </div>
 
-                {/* Bundle 2: Android / POS Terminal ZIP */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-md bg-slate-700 text-slate-200 text-[11px] font-black">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-300 font-bold">
                         حزمة التابلت والموبايل (Android ZIP)
                       </span>
-                      <span className="text-xs font-mono font-bold text-slate-300">
+                      <span className="font-mono font-bold text-slate-300 tabular-nums">
                         1.2 MB
                       </span>
                     </div>
-                    <h4 className="text-sm font-black text-white">
+                    <h4 className="text-sm font-bold text-white">
                       Hesba-POS-APK-Package.zip
                     </h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
@@ -927,12 +917,12 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                     onClick={() =>
                       handleDownloadFile('/Hesba-POS-APK-Package.zip', 'Hesba-POS-APK-Package.zip')
                     }
-                    className="w-full py-3.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                    className="w-full py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     {downloadingFile === 'Hesba-POS-APK-Package.zip' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                     ) : (
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4 shrink-0" />
                     )}
                     <span>تحميل حزمة أجهزة الأندرويد (ZIP)</span>
                   </button>
@@ -940,30 +930,26 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
               </div>
             </div>
 
-            {/* CATEGORY 2: STANDALONE OFFLINE HTML FILES */}
+            {/* CATEGORY 2 */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-black">
-                  2
-                </span>
-                <h3 className="text-sm font-black text-white">
-                  ملفات الـ HTML الأوفلاين المستقلة (تعمل دبل كليك بدون نت أو سيرفر)
+              <div className="pb-2 border-b border-slate-800">
+                <h3 className="text-sm font-bold text-white">
+                  02. ملفات الـ HTML الأوفلاين المستقلة (تعمل دبل كليك بدون نت أو سيرفر)
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* HTML 1: Cashier POS Standalone */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-400">
+                      <span className="text-[11px] font-bold text-emerald-400">
                         شاشة الكاشير المستقلة
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-[11px] font-mono font-bold text-slate-400 tabular-nums">
                         1.7 MB
                       </span>
                     </div>
-                    <h4 className="text-sm font-black text-white">Hesba-POS-Standalone.html</h4>
+                    <h4 className="text-sm font-bold text-white">Hesba-POS-Standalone.html</h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
                       ملف واحد خفيف يفتح مباشرة على شاشة البيع بدون أي وصول للتقارير أو الأرباح.
                     </p>
@@ -979,16 +965,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                           'Hesba-POS-Cashier-Standalone.html'
                         )
                       }
-                      className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 shrink-0" />
                       <span>تحميل</span>
                     </button>
                     <a
                       href="/Hesba-POS-Standalone.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-950 text-slate-300 text-xs font-bold transition flex items-center justify-center"
+                      aria-label="معاينة الملف في تبويب جديد"
+                      className="p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition-colors flex items-center justify-center shrink-0"
                       title="معاينة الملف في تبويب جديد"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -996,18 +983,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                   </div>
                 </div>
 
-                {/* HTML 2: Full System (Admin + POS) */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-400">
+                      <span className="text-[11px] font-bold text-emerald-400">
                         النظام المزدوج الشامل
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-[11px] font-mono font-bold text-slate-400 tabular-nums">
                         1.7 MB
                       </span>
                     </div>
-                    <h4 className="text-sm font-black text-white">Hesba-Full-System.html</h4>
+                    <h4 className="text-sm font-bold text-white">Hesba-Full-System.html</h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
                       النظام الكامل: يجمع بين لوحة المالك والمخازن والتقارير المالية وشاشة الكاشير.
                     </p>
@@ -1020,16 +1006,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       onClick={() =>
                         handleDownloadFile('/Hesba-Full-System.html', 'Hesba-Full-System.html')
                       }
-                      className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 shrink-0" />
                       <span>تحميل</span>
                     </button>
                     <a
                       href="/Hesba-Full-System.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-950 text-slate-300 text-xs font-bold transition flex items-center justify-center"
+                      aria-label="معاينة الملف في تبويب جديد"
+                      className="p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition-colors flex items-center justify-center shrink-0"
                       title="معاينة الملف في تبويب جديد"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -1037,18 +1024,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                   </div>
                 </div>
 
-                {/* HTML 3: Developer Keygen Standalone */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-5 flex flex-col justify-between space-y-4 shadow-lg">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-400">
+                      <span className="text-[11px] font-bold text-emerald-400">
                         كونسول المطور المحمول
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-[11px] font-mono font-bold text-slate-400 tabular-nums">
                         54 KB
                       </span>
                     </div>
-                    <h4 className="text-sm font-black text-white">developer.html</h4>
+                    <h4 className="text-sm font-bold text-white">developer.html</h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
                       أداة المهندس المحمولة لتوليد التراخيص وإدارة اشتراكات العملاء بدون نت على الفلاشة.
                     </p>
@@ -1059,16 +1045,17 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       type="button"
                       disabled={downloadingFile === 'developer.html'}
                       onClick={() => handleDownloadFile('/developer.html', 'hesba-developer.html')}
-                      className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 shrink-0" />
                       <span>تحميل</span>
                     </button>
                     <a
                       href="/developer.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-950 text-slate-300 text-xs font-bold transition flex items-center justify-center"
+                      aria-label="معاينة الملف في تبويب جديد"
+                      className="p-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition-colors flex items-center justify-center shrink-0"
                       title="معاينة الملف في تبويب جديد"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -1078,26 +1065,24 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
               </div>
             </div>
 
-            {/* CATEGORY 3: MARKETING & SHOWCASE WEBSITE */}
+            {/* CATEGORY 3 */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-black">
-                  3
-                </span>
-                <h3 className="text-sm font-black text-white">
-                  الموقع التعريفي والتسويقي للمنظومة (Showcase & Marketing)
+              <div className="pb-2 border-b border-slate-800">
+                <h3 className="text-sm font-bold text-white">
+                  03. الموقع التعريفي والتسويقي للمنظومة (Showcase & Marketing)
                 </h3>
               </div>
 
-              <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row items-center justify-between gap-5">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-5">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black text-emerald-400">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-emerald-400">
                       الموقع الرسمي المستقل (12 قطاع + حاسبة التكلفة + مقارنات)
                     </span>
-                    <span className="text-xs font-mono font-bold text-emerald-400">2.8 MB (مدمج ذاتياً بالكامل)</span>
+                    <span className="text-slate-600" aria-hidden="true">·</span>
+                    <span className="font-mono font-semibold text-emerald-400 tabular-nums">2.8 MB (مدمج ذاتياً بالكامل)</span>
                   </div>
-                  <h4 className="text-sm font-black text-white">Hesba-Official-Website.html</h4>
+                  <h4 className="text-sm font-bold text-white">Hesba-Official-Website.html</h4>
                   <p className="text-xs text-slate-300 font-medium leading-relaxed max-w-2xl">
                     الموقع الكامل لعرض المنظومة للعملاء: حزمة ذاتية التشغيل ومدمجة بالكامل (Self-Contained) تعمل بالنقر المزدوج في أي متصفح أوفلاين بدون نت أو سيرفر أو رفعها لأي دومين. يضم معرض الشاشات الحقيقية، مُخطط ومقايسة النشاط والعتاد، وطرق التواصل مع م. محمد نبيل.
                   </p>
@@ -1108,9 +1093,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                     <button
                       type="button"
                       onClick={onOpenLandingPage}
-                      className="w-full sm:w-auto px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      <ExternalLink className="w-4 h-4 shrink-0" />
                       <span>تصفح الموقع في البرنامج الآن</span>
                     </button>
                   )}
@@ -1123,37 +1108,33 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                         'Hesba-Official-Website.html'
                       )
                     }
-                    className="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-4 h-4 shrink-0" />
                     <span>تحميل ملف الموقع (.HTML)</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* CATEGORY 4: DOCUMENTATION & PROMOTIONAL MEDIA */}
+            {/* CATEGORY 4 */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-black">
-                  4
-                </span>
-                <h3 className="text-sm font-black text-white">
-                  التوثيق التشغيلي والفيديو الإعلاني عالي الدقة (Documentation & Media)
+              <div className="pb-2 border-b border-slate-800">
+                <h3 className="text-sm font-bold text-white">
+                  04. التوثيق التشغيلي والفيديو الإعلاني عالي الدقة (Documentation & Media)
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Media 1: Promo Video */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-400">
+                      <span className="text-[11px] font-bold text-emerald-400">
                         الفيديو الإعلاني والتعريفي الرسمي
                       </span>
-                      <span className="text-xs font-mono font-bold text-slate-300">1.7 MB</span>
+                      <span className="text-xs font-mono font-bold text-slate-300 tabular-nums">1.7 MB</span>
                     </div>
-                    <h4 className="text-sm font-black text-white">hesba-promo.mp4</h4>
+                    <h4 className="text-sm font-bold text-white">hesba-promo.mp4</h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
                       فيديو استعراض المنظومة الرسمي بدقة HD 720p بصوت التعليق المصري البشري الواضح بدون أي تشويش، يغطي شاشات الكاشير، الطاولات، التقارير، والطباعة.
                     </p>
@@ -1163,9 +1144,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                     <button
                       type="button"
                       onClick={() => setVideoModalOpen(true)}
-                      className="flex-1 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Video className="w-4 h-4" />
+                      <Video className="w-4 h-4 shrink-0" />
                       <span>معاينة وتشغيل الفيديو</span>
                     </button>
                     <button
@@ -1174,24 +1155,23 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       onClick={() =>
                         handleDownloadFile('/hesba-promo.mp4', 'Hesba-Promo-Video.mp4')
                       }
-                      className="px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4 shrink-0" />
                       <span>تحميل</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Media 2: Operations Manual */}
-                <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-400">
+                      <span className="text-[11px] font-bold text-emerald-400">
                         كتيب التشغيل والدليل الميداني
                       </span>
-                      <span className="text-xs font-mono font-bold text-slate-300">33 KB</span>
+                      <span className="text-xs font-mono font-bold text-slate-300 tabular-nums">33 KB</span>
                     </div>
-                    <h4 className="text-sm font-black text-white">Hesba-Operations-Manual.html</h4>
+                    <h4 className="text-sm font-bold text-white">Hesba-Operations-Manual.html</h4>
                     <p className="text-xs text-slate-300 font-medium leading-relaxed">
                       الدليل الإرشادي الشامل مقسم للأقسام الأربعة (الكاشير، لوحة المالك، إعدادات الطباعة، إدارة التراخيص) ومجهز للطباعة المباشرة ككتيب تدريب A4 أو PDF.
                     </p>
@@ -1202,9 +1182,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       href="/Hesba-Operations-Manual.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="flex-1 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Printer className="w-4 h-4" />
+                      <Printer className="w-4 h-4 shrink-0" />
                       <span>فتح الدليل والطباعة</span>
                     </a>
                     <button
@@ -1216,9 +1196,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                           'Hesba-Operations-Manual.html'
                         )
                       }
-                      className="px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-4 h-4 shrink-0" />
                       <span>تحميل</span>
                     </button>
                   </div>
@@ -1228,29 +1208,27 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
           </div>
         )}
 
-        {/* =================================================================== */}
         {/* TAB 3: CLIENTS CRM & EXPIRATION LEDGER */}
-        {/* =================================================================== */}
         {activeTab === 'crm' && (
-          <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 sm:p-7 space-y-5 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700 pb-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
-                <h2 className="text-base font-black text-white flex items-center gap-2">
-                  <Building className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Building className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>سجل تراخيص واشتراكات العملاء الميداني</span>
                 </h2>
-                <p className="text-xs text-slate-400 font-bold mt-0.5">
+                <p className="text-xs text-slate-400 font-medium mt-0.5">
                   متابعة مواعيد تجديد الاشتراكات وأرقام هواتف العملاء وتصدير النسخ الاحتياطية
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleExportCrmJson}
-                  className="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5 text-emerald-300" />
+                  <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>تصدير نسخة JSON</span>
                 </button>
               </div>
@@ -1264,35 +1242,37 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                 value={crmSearch}
                 onChange={(e) => setCrmSearch(e.target.value)}
                 placeholder="بحث باسم العميل، رقم الهاتف، أو سيريال الجهاز..."
-                className="w-full rounded-xl bg-slate-900 border border-slate-700 pr-10 pl-4 py-2.5 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 pr-10 pl-4 py-2.5 text-xs font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             {/* Clients List */}
             {filteredCrm.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 text-xs font-bold bg-slate-900/40 rounded-2xl border border-slate-800">
+              <div className="py-12 text-center text-slate-400 text-xs font-medium bg-slate-950/60 rounded-lg border border-slate-800">
                 لا توجد اشتراكات محفوظة حالياً في السجل. عند توليد أي ترخيص وتفعيله سيتم حفظه تلقائياً هنا.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg bg-slate-950/60">
                 {filteredCrm.map((item) => (
                   <div
                     key={item.id}
-                    className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-600 transition"
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-900/60 transition-colors"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-black text-white">{item.customerName}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-white">{item.customerName}</span>
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span className="text-xs font-semibold text-emerald-400">
                           {getActivityArabicTitle(item.activity)}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-bold">
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span className="text-xs font-medium text-slate-300 tabular-nums">
                           {item.durationLabel}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-slate-400 font-mono" dir="ltr">
+                      <div className="flex items-center gap-2 text-xs text-slate-400 font-mono tabular-nums" dir="ltr">
                         <span>{item.deviceSerial}</span>
-                        <span>•</span>
+                        <span aria-hidden="true">·</span>
                         <span className="text-emerald-400">{item.licenseKey}</span>
                       </div>
                     </div>
@@ -1311,9 +1291,9 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                               '_blank'
                             );
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" />
+                          <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>تذكير واتساب</span>
                         </button>
                       )}
@@ -1321,7 +1301,8 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteCrmItem(item.id)}
-                        className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/40 transition cursor-pointer"
+                        aria-label="حذف من السجل"
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/40 transition-colors cursor-pointer"
                         title="حذف من السجل"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1334,26 +1315,24 @@ export const DeveloperKeygenApp: React.FC<DeveloperKeygenAppProps> = ({
           </div>
         )}
 
-        {/* =================================================================== */}
         {/* TAB 4: DEPLOYMENT SCRIPTS & HARDWARE CONFIGS */}
-        {/* =================================================================== */}
         {activeTab === 'scripts' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Script 1: Inno Setup Windows Installer */}
-            <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-xl">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
               <div>
-                <h3 className="text-sm font-black text-white flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>سكريبت تجميع برنامج التثبيت (Inno Setup ISS Script)</span>
                 </h3>
-                <p className="text-xs text-slate-400 font-bold mt-1">
+                <p className="text-xs text-slate-400 font-medium mt-1">
                   كود ملف `.iss` لإنشاء ملف تثبيت رسمي `Hesba-POS-Setup.exe` لأجهزة ويندوز بضغطة واحدة
                 </p>
               </div>
 
               <div
                 dir="ltr"
-                className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-60"
+                className="bg-slate-950 p-4 rounded-lg border border-slate-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-60"
               >
                 <pre>{`[Setup]
 AppName=Hesba POS & ERP
@@ -1396,30 +1375,30 @@ Source: "Hesba-Operations-Manual.html"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autodesktop}\\حِسبة - نقطة البيع"; Filename: "{app}\\Hesba-POS-Standalone.html"
 Name: "{autodesktop}\\حِسبة - نظام الإدارة الشامل"; Filename: "{app}\\Hesba-Full-System.html"`);
-                  showToast('تم نسخ كود Inno Setup للحافظة بنجاح ✓');
+                  showToast('تم نسخ كود Inno Setup للحافظة بنجاح');
                 }}
-                className="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Copy className="w-3.5 h-3.5 text-emerald-300" />
+                <Copy className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>نسخ كود Inno Setup</span>
               </button>
             </div>
 
             {/* Script 2: Silent USB Auto-Launcher */}
-            <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-xl">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
               <div>
-                <h3 className="text-sm font-black text-white flex items-center gap-2">
-                  <HardDrive className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <HardDrive className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>ملف التشغيل الصامت للفلاشة (autorun.bat / start.cmd)</span>
                 </h3>
-                <p className="text-xs text-slate-400 font-bold mt-1">
+                <p className="text-xs text-slate-400 font-medium mt-1">
                   ملف باتش لفتح شاشة الكاشير في وضع ملء الشاشة كشك (Kiosk Mode) بدون شريط متصفح
                 </p>
               </div>
 
               <div
                 dir="ltr"
-                className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-60"
+                className="bg-slate-950 p-4 rounded-lg border border-slate-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-60"
               >
                 <pre>{`@echo off
 title Hesba POS Launcher
@@ -1436,11 +1415,11 @@ title Hesba POS Launcher
 echo Starting Hesba POS in Dedicated Kiosk Mode...
 start msedge --app="%~dp0Hesba-POS-Standalone.html" --start-fullscreen
 exit`);
-                  showToast('تم نسخ سكريبت التشغيل التلقائي للحافظة بنجاح ✓');
+                  showToast('تم نسخ سكريبت التشغيل التلقائي للحافظة بنجاح');
                 }}
-                className="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Copy className="w-3.5 h-3.5 text-emerald-300" />
+                <Copy className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>نسخ كود ملف الباتش</span>
               </button>
             </div>

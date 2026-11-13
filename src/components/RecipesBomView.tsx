@@ -120,13 +120,13 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-teal-50 text-[#0F4C5C] border border-teal-200 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
             <ChefHat className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900">
               تكاليف الريسبي والتصنيع المعياري (BOM Costing)
             </h3>
             <p className="text-xs text-slate-500">
@@ -138,7 +138,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
         <button
           type="button"
           onClick={handleOpenNewRecipe}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0D9488] px-4 py-2.5 text-xs font-black text-white shadow-xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>إضافة ريسبي جديد</span>
@@ -146,8 +146,8 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
       </div>
 
       {syncedBanner && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-black flex items-center gap-2">
-          <Check className="h-4 w-4 text-emerald-700" />
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+          <Check className="h-4 w-4 text-emerald-700 shrink-0" />
           <span>{syncedBanner}</span>
         </div>
       )}
@@ -164,23 +164,23 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
           return (
             <div
               key={rec.id}
-              className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4"
+              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
                   <div>
-                    <h4 className="font-black text-slate-900 text-sm">
+                    <h4 className="font-bold text-slate-900 text-sm">
                       {rec.productName}
                     </h4>
-                    <span className="text-[11px] font-bold text-slate-500">
+                    <span className="text-[11px] font-medium text-slate-500">
                       سعر البيع:{' '}
-                      <strong className="font-mono text-slate-900">
+                      <strong className="font-mono tabular-nums text-slate-900">
                         {formatCurrency(rec.sellingPrice, currency, dialect)}
                       </strong>
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-mono font-black text-emerald-800">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-mono tabular-nums font-semibold text-emerald-800">
                       <TrendingUp className="h-3 w-3" />
                       ربح {rec.profitMargin}%
                     </span>
@@ -188,7 +188,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteRecipe(rec.id)}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-700 transition-colors"
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-700 transition-colors cursor-pointer"
                         title="حذف الريسبي"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -198,33 +198,35 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-black text-slate-600 flex items-center gap-1">
-                    <Layers className="h-3.5 w-3.5 text-[#0F4C5C]" />
-                    <span>المكونات المعيارية للوحدة ({rec.ingredients.length}):</span>
+                  <div className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 pb-1">
+                    <Layers className="h-3.5 w-3.5 text-slate-700" />
+                    <span>المكونات المعيارية للوحدة ({rec.ingredients.length})</span>
                   </div>
-                  {rec.ingredients.map((ing, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-xs border border-slate-100"
-                    >
-                      <span className="font-bold text-slate-800">
-                        {ing.name}{' '}
-                        <span className="text-[10px] text-slate-500 font-mono">
-                          ({ing.amount} {ing.unit})
+                  <div className="divide-y divide-slate-100 border-t border-slate-100">
+                    {rec.ingredients.map((ing, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between py-1.5 text-xs"
+                      >
+                        <span className="font-medium text-slate-800">
+                          {ing.name}{' '}
+                          <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                            ({ing.amount} {ing.unit})
+                          </span>
                         </span>
-                      </span>
-                      <span className="font-mono font-black text-slate-700">
-                        {formatCurrency(ing.cost, currency, dialect)}
-                      </span>
-                    </div>
-                  ))}
+                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          {formatCurrency(ing.cost, currency, dialect)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="pt-3 border-t border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-600">إجمالي التكلفة المباشرة:</span>
-                  <span className="font-mono font-black text-sm text-rose-700">
+                  <span className="font-semibold text-slate-600">إجمالي التكلفة المباشرة</span>
+                  <span className="font-mono tabular-nums font-bold text-sm text-rose-700">
                     {formatCurrency(rec.totalCost, currency, dialect)}
                   </span>
                 </div>
@@ -235,11 +237,11 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                     onClick={() => {
                       effectiveSyncCost(matchedProduct.id, rec.totalCost);
                       setSyncedBanner(
-                        `تم تحديث تكلفة صنف «${matchedProduct.nameEg}» في المخزن إلى ${rec.totalCost} ج.م بنجاح!`
+                        `تم تحديث تكلفة صنف «${matchedProduct.nameEg}» في المخزن إلى ${rec.totalCost} ج.م بنجاح`
                       );
                       setTimeout(() => setSyncedBanner(null), 4000);
                     }}
-                    className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-[#0F4C5C] hover:text-white text-slate-800 font-black text-[11px] flex items-center justify-center gap-1.5 transition-all"
+                    className="w-full py-2 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-800 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>اعتماد التكلفة في كارت الصنف بالمنيو</span>
@@ -252,16 +254,16 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 my-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 تسجيل ريسبي ومكونات صنف معياري (BOM)
               </h3>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-500 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -270,7 +272,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-3">
               {products.length > 0 && (
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
+                  <label className="block font-semibold text-slate-700 mb-1">
                     اختر الصنف من المنيو (لتحديث تكلفته تلقائياً):
                   </label>
                   <select
@@ -286,7 +288,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                         }
                       }
                     }}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                   >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -300,7 +302,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
+                  <label className="block font-semibold text-slate-700 mb-1">
                     اسم الوجبة / المشروب:
                   </label>
                   <input
@@ -309,11 +311,11 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                     value={drinkName}
                     onChange={(e) => setDrinkName(e.target.value)}
                     placeholder="مثال: ساندوتش زنجر سوبر"
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
+                  <label className="block font-semibold text-slate-700 mb-1">
                     سعر البيع للعميل (ج.م):
                   </label>
                   <input
@@ -322,18 +324,18 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                     step="any"
                     value={sellingPrice}
                     onChange={(e) => setSellingPrice(e.target.value)}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-2 font-mono font-black text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-black text-slate-800">مكونات وخامات الوجبة:</span>
+                  <span className="font-bold text-slate-800">مكونات وخامات الوجبة:</span>
                   <button
                     type="button"
                     onClick={handleAddIngredientRow}
-                    className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#0F4C5C] hover:bg-[#0F4C5C] hover:text-white font-black text-[11px] flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-900 hover:text-white font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
                     <span>إضافة خامة</span>
@@ -343,7 +345,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                 {ingredientsList.map((ing, index) => (
                   <div
                     key={index}
-                    className="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-xl border border-slate-200"
+                    className="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-lg border border-slate-200"
                   >
                     <input
                       type="text"
@@ -357,7 +359,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                           )
                         )
                       }
-                      className="col-span-5 rounded-lg bg-white border border-slate-200 p-1.5 text-slate-900 font-bold"
+                      className="col-span-5 rounded-md bg-white border border-slate-200 p-1.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
                     />
                     <input
                       type="number"
@@ -371,7 +373,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                           )
                         )
                       }
-                      className="col-span-2 rounded-lg bg-white border border-slate-200 p-1.5 font-mono text-center"
+                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-mono tabular-nums text-center focus:outline-none focus:border-slate-900"
                     />
                     <select
                       value={ing.unit}
@@ -382,7 +384,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                           )
                         )
                       }
-                      className="col-span-2 rounded-lg bg-white border border-slate-200 p-1.5 font-bold"
+                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-medium focus:outline-none focus:border-slate-900"
                     >
                       <option value="جرام">جرام</option>
                       <option value="مل">مل</option>
@@ -401,14 +403,14 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                           )
                         )
                       }
-                      className="col-span-2 rounded-lg bg-white border border-slate-200 p-1.5 font-mono font-black text-rose-700 text-center"
+                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-mono tabular-nums font-bold text-rose-700 text-center focus:outline-none focus:border-slate-900"
                     />
                     <div className="col-span-1 text-center">
                       {ingredientsList.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveIngredientRow(index)}
-                          className="text-slate-400 hover:text-rose-600 p-1"
+                          className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -418,17 +420,17 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                 ))}
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#0F4C5C] text-white font-black flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Check className="h-4 w-4" />
                   <span>حفظ الريسبي وتحديث التكلفة</span>

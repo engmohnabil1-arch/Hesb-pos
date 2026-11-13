@@ -372,15 +372,15 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Executive Switcher Bar */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full sm:w-fit">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full sm:w-fit">
           <button
             type="button"
             onClick={() => setActiveFinanceTab('treasury')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeFinanceTab === 'treasury'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
-                : 'text-slate-700 hover:text-slate-950'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Landmark className="h-4 w-4" />
@@ -390,28 +390,28 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveFinanceTab('expenses')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeFinanceTab === 'expenses'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
-                : 'text-slate-700 hover:text-slate-950'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Receipt className="h-4 w-4" />
-            <span>سجل المصروفات التشغيلية ({expenses.length})</span>
+            <span className="tabular-nums">سجل المصروفات التشغيلية ({expenses.length})</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap pb-1 sm:pb-0">
           <button
             type="button"
             onClick={() => {
               setVoucherModalType('receipt');
               setVoucherVault('main_safe');
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <ArrowDownLeft className="h-4 w-4" />
-            <span>+ سند قبض / إيداع</span>
+            <span>سند قبض / إيداع</span>
           </button>
 
           <button
@@ -420,10 +420,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               setVoucherModalType('payment');
               setVoucherVault('main_safe');
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <ArrowUpRight className="h-4 w-4" />
-            <span>- سند صرف نقدية</span>
+            <span>سند صرف نقدية</span>
           </button>
 
           <button
@@ -433,7 +433,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               setVoucherVault('cashier_drawer');
               setVoucherTargetVault('main_safe');
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <ArrowLeftRight className="h-4 w-4" />
             <span>تحويل بين الخزنة والبنك</span>
@@ -442,7 +442,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2.5 text-xs font-black text-slate-950 shadow-sm transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>تسجيل مصروف تشغيلي</span>
@@ -451,7 +451,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <button
             type="button"
             onClick={handleExportFinanceCsv}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3.5 py-2.5 text-xs font-black text-slate-800 transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
             <span>تصدير Excel</span>
@@ -465,30 +465,30 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
           {/* Total Liquidity Hero Bar */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold text-slate-500 block">
-                إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة ({currentBranch.name})
+              <span className="text-xs font-medium text-slate-500 block">
+                إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة · {currentBranch.name}
               </span>
-              <div className="text-2xl sm:text-3xl font-black font-mono text-slate-950 mt-1">
+              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                 {formatCurrency(totalCompanyLiquidity, currency, dialect)}
               </div>
-              <p className="text-xs text-slate-600 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 يتم التحديث تلقائياً مع كل فاتورة كاشير، تحصيل عملاء، مصروفات، أو سندات خزينة
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-xs text-slate-600 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
+            <div className="flex items-center gap-5 text-xs text-slate-600 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
               <div>
-                <span className="block text-[11px] font-semibold">مبيعات الكاشير (نقدي):</span>
-                <span className="font-mono font-black text-emerald-700 text-sm">
+                <span className="block text-[11px] font-medium text-slate-500">مبيعات الكاشير (نقدي)</span>
+                <span className="font-mono tabular-nums font-bold text-emerald-700 text-sm">
                   +{formatCurrency(posCashSales, currency, dialect)}
                 </span>
               </div>
-              <span aria-hidden="true">·</span>
+              <span className="text-slate-300" aria-hidden="true">|</span>
               <div>
-                <span className="block text-[11px] font-semibold">إجمالي المصروفات المخصومة:</span>
-                <span className="font-mono font-black text-rose-700 text-sm">
+                <span className="block text-[11px] font-medium text-slate-500">إجمالي المصروفات المخصومة</span>
+                <span className="font-mono tabular-nums font-bold text-rose-700 text-sm">
                   -{formatCurrency(totalExpenseAmount, currency, dialect)}
                 </span>
               </div>
@@ -524,23 +524,23 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               return (
                 <div
                   key={vault.id}
-                  className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4"
+                  className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-black text-slate-900">{cfg.name}</h3>
+                      <h3 className="text-sm font-bold text-slate-900">{cfg.name}</h3>
                       <p className="text-[11px] text-slate-500 mt-0.5">{cfg.sub}</p>
                     </div>
-                    <div className={`h-10 w-10 rounded-2xl border flex items-center justify-center shrink-0 ${cfg.color}`}>
-                      <Icon className="h-5 w-5" />
+                    <div className={`h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 ${cfg.color}`}>
+                      <Icon className="h-4 w-4" />
                     </div>
                   </div>
 
-                  <div>
-                    <div className="text-xl font-black font-mono text-slate-950">
+                  <div className="pt-2 border-t border-slate-100">
+                    <div className="text-xl font-bold font-mono tabular-nums text-slate-900">
                       {formatCurrency(vault.balance, currency, dialect)}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-semibold mt-1">
+                    <div className="text-[11px] text-slate-500 font-medium font-mono tabular-nums mt-1">
                       {vault.meta}
                     </div>
                   </div>
@@ -550,12 +550,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Unified Treasury Vouchers Ledger */}
-          <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-amber-600" />
-                  <span>دفتر سندات القبض والصرف والتحويلات المالية ({vouchers.length})</span>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-slate-700" />
+                  <span className="tabular-nums">دفتر سندات القبض والصرف والتحويلات المالية ({vouchers.length})</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   سجل محاسبي موثق لكل حركة إيداع أو سحب أو تغذية بين الخزائن والبنوك مع إمكانية طباعة السند الرسمي
@@ -566,7 +566,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-black">
+                  <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                     <th className="p-3.5">رقم السند</th>
                     <th className="p-3.5">نوع الحركة</th>
                     <th className="p-3.5">الخزينة / الحساب</th>
@@ -582,31 +582,31 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
                     return (
                       <tr key={v.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-3.5 font-mono font-black text-slate-900">
+                        <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
                           {v.voucherNumber}
                         </td>
-                        <td className="p-3.5 font-black">
+                        <td className="p-3.5 font-semibold">
                           {v.type === 'receipt' && (
-                            <span className="text-emerald-700">سند قبض / إيداع (+)</span>
+                            <span className="text-emerald-700">سند قبض / إيداع</span>
                           )}
                           {v.type === 'payment' && (
-                            <span className="text-rose-700">سند صرف / سحب (-)</span>
+                            <span className="text-rose-700">سند صرف / سحب</span>
                           )}
                           {v.type === 'transfer' && (
-                            <span className="text-sky-700">تحويل سيولة داخلي (⇄)</span>
+                            <span className="text-sky-700">تحويل سيولة داخلي</span>
                           )}
                         </td>
-                        <td className="p-3.5 text-slate-700 font-semibold">
+                        <td className="p-3.5 text-slate-700 font-medium">
                           {v.type === 'transfer'
                             ? `من: ${sourceName} ← إلى: ${targetName}`
                             : sourceName}
                         </td>
                         <td className="p-3.5">
-                          <div className="font-bold text-slate-900">{v.partyName}</div>
+                          <div className="font-semibold text-slate-900">{v.partyName}</div>
                           <div className="text-[11px] text-slate-500">{v.description}</div>
                         </td>
                         <td
-                          className={`p-3.5 font-mono font-black text-sm ${
+                          className={`p-3.5 font-mono tabular-nums font-bold text-sm ${
                             v.type === 'receipt'
                               ? 'text-emerald-700'
                               : v.type === 'payment'
@@ -617,14 +617,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                           {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
                           {formatCurrency(v.amount, currency, dialect)}
                         </td>
-                        <td className="p-3.5 font-mono text-[11px] text-slate-500">
+                        <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-500">
                           {v.date}
                         </td>
                         <td className="p-3.5">
                           <button
                             type="button"
                             onClick={() => setPrintableVoucher(v)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Printer className="h-3.5 w-3.5" />
                             <span>طباعة السند</span>
@@ -646,7 +646,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'expenses' && (
         <div className="space-y-5">
           {/* Category breakdown visual */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="text-xs font-bold text-slate-800 mb-2.5">
               تصفية المصروفات حسب البند:
             </h3>
@@ -664,17 +664,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onClick={() =>
                       setSelectedCategoryFilter(active ? 'all' : key)
                     }
-                    className={`text-right p-2.5 rounded-xl border transition-all ${
+                    className={`text-right p-2.5 rounded-lg border transition-colors cursor-pointer ${
                       active
-                        ? 'border-amber-400 bg-amber-500/15'
-                        : 'border-slate-200 bg-slate-100 hover:border-slate-200'
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-slate-600 text-[10px] mb-1">
-                      <Icon className="h-3.5 w-3.5 text-slate-900" />
-                      <span className="truncate font-bold text-slate-800">{cfg.label}</span>
+                    <div className={`flex items-center gap-1.5 text-[11px] mb-1 ${active ? 'text-slate-200' : 'text-slate-600'}`}>
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate font-semibold">{cfg.label}</span>
                     </div>
-                    <div className="font-black text-xs text-slate-900 font-mono">
+                    <div className={`font-bold text-xs font-mono tabular-nums ${active ? 'text-white' : 'text-slate-900'}`}>
                       {formatCurrency(catSum, currency, dialect)}
                     </div>
                   </button>
@@ -684,10 +684,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Expenses Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-600 bg-slate-100 font-bold">
+                <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                   <th className="p-3.5">بيان المصروف</th>
                   <th className="p-3.5">نوع البند</th>
                   <th className="p-3.5">المبلغ المدفوع</th>
@@ -709,39 +709,40 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     exp.id.startsWith('exp-close-');
                   return (
                     <tr key={exp.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="p-3.5 font-bold text-slate-900 max-w-xs">
+                      <td className="p-3.5 font-semibold text-slate-900 max-w-xs">
                         <div>{exp.title}</div>
                         {isFromDrawer && (
-                          <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black">
-                            💵 مخصوم من درج الكاشير
+                          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold">
+                            <Wallet className="h-3 w-3" />
+                            <span>مخصوم من درج الكاشير</span>
                           </span>
                         )}
                         {exp.isEdited && exp.originalAmount !== undefined && (
-                          <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-black">
-                            ✏️ تم تصحيح المبلغ (كان {exp.originalAmount} ج.م ← أصبح {exp.amount} ج.م)
+                          <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
+                            تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
                             {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
                           </div>
                         )}
                       </td>
                       <td className="p-3.5">
-                        <span className="text-[11px] font-bold text-slate-900">
+                        <span className="text-[11px] font-semibold text-slate-700">
                           {cfg.label}
                         </span>
                       </td>
-                      <td className="p-3.5 font-bold font-mono text-rose-700">
+                      <td className="p-3.5 font-bold font-mono tabular-nums text-rose-700">
                         -{formatCurrency(exp.amount, currency, dialect)}
                       </td>
                       <td className="p-3.5 text-slate-800">{exp.paidTo || '—'}</td>
-                      <td className="p-3.5 font-mono text-slate-600 text-[11px]">
+                      <td className="p-3.5 font-mono tabular-nums text-slate-600 text-[11px]">
                         {exp.receiptNumber || '—'}
                       </td>
                       <td className="p-3.5 text-slate-600">
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-bold">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-semibold">
                           <CheckCircle className="h-3 w-3" />
                           {exp.approvedBy}
                         </span>
                       </td>
-                      <td className="p-3.5 text-slate-600 font-mono text-[11px]">
+                      <td className="p-3.5 text-slate-600 font-mono tabular-nums text-[11px]">
                         {exp.date}
                       </td>
                       <td className="p-3.5 text-center">
@@ -755,7 +756,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                                 setEditExpAmount(String(exp.amount));
                                 setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
                               }}
-                              className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-500 text-amber-900 hover:text-white font-black text-[11px] flex items-center gap-1 transition cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                               title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
@@ -772,7 +773,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                                   'إدارة الفرع / الأونر'
                                 );
                               }}
-                              className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-black text-[11px] flex items-center gap-1 transition cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                               title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -790,30 +791,30 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
           {/* Modal: Edit / Correct Expense Amount */}
           {editingExp && onEditExpense && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                    <Edit3 className="h-4 w-4 text-amber-600" />
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Edit3 className="h-4 w-4 text-slate-700" />
                     <span>تصحيح مبلغ أو بيان مصروف مسجل</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setEditingExp(null)}
-                    className="text-slate-500 hover:text-slate-900"
+                    className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 font-bold text-[11px]">
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 font-medium text-[11px]">
                   المبلغ المسجل حالياً:{' '}
-                  <strong className="font-mono font-black">{editingExp.amount} ج.م</strong> — أي تعديل سيُحدث الخزينة ورصيد درج الكاشير وتقارير الأرباح آلياً.
+                  <strong className="font-mono tabular-nums font-bold">{editingExp.amount} ج.م</strong> — أي تعديل سيُحدث الخزينة ورصيد درج الكاشير وتقارير الأرباح آلياً.
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-slate-800 font-black mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       المبلغ الصحيح بعد التعديل (ج.م):
                     </label>
                     <input
@@ -822,36 +823,36 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       step="any"
                       value={editExpAmount}
                       onChange={(e) => setEditExpAmount(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border-2 border-amber-400 p-2.5 text-slate-900 font-mono font-black text-sm"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-300 p-2.5 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-800 font-black mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       بيان المصروف:
                     </label>
                     <input
                       type="text"
                       value={editExpTitle}
                       onChange={(e) => setEditExpTitle(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-300 p-2.5 text-slate-900 font-bold"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-800 font-black mb-1">
+                    <label className="block text-slate-700 font-semibold mb-1">
                       سبب التصحيح:
                     </label>
                     <input
                       type="text"
                       value={editExpReason}
                       onChange={(e) => setEditExpReason(e.target.value)}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-300 p-2.5 text-slate-900 font-bold"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 pt-2">
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                     <button
                       type="button"
                       onClick={() => setEditingExp(null)}
-                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                      className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                     >
                       إلغاء
                     </button>
@@ -869,9 +870,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         );
                         setEditingExp(null);
                       }}
-                      className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer"
+                      className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                     >
-                      ✓ حفظ التصحيح وتحديث الرصيد
+                      حفظ التصحيح وتحديث الرصيد
                     </button>
                   </div>
                 </div>
@@ -883,10 +884,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: Create Treasury Voucher (Receipt / Payment / Internal Transfer) */}
       {voucherModalType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-black text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 {voucherModalType === 'receipt'
                   ? 'إصدار سند قبض نقدية / إيداع خزينة (RV)'
                   : voucherModalType === 'payment'
@@ -896,7 +897,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVoucherModalType(null)}
-                className="text-slate-500 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -904,7 +905,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
             <form onSubmit={handleCreateVoucher} className="space-y-3">
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   {voucherModalType === 'transfer'
                     ? 'التحويل من خزينة / حساب:'
                     : 'الخزينة أو الحساب المالي:'}
@@ -912,7 +913,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 <select
                   value={voucherVault}
                   onChange={(e) => setVoucherVault(e.target.value as any)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                 >
                   <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
                   <option value="cashier_drawer">درج نقدية الكاشير (الوردية)</option>
@@ -923,13 +924,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
               {voucherModalType === 'transfer' && (
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     إلى خزينة / حساب (المستلم):
                   </label>
                   <select
                     value={voucherTargetVault}
                     onChange={(e) => setVoucherTargetVault(e.target.value as any)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-bold"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
                   >
                     <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
                     <option value="bank_account">الحساب البنكي التجاري / الفيزا</option>
@@ -940,7 +941,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               )}
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   المبلغ (ج.م):
                 </label>
                 <input
@@ -950,12 +951,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   step="any"
                   value={voucherAmount}
                   onChange={(e) => setVoucherAmount(Number(e.target.value))}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono font-black text-sm"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   {voucherModalType === 'receipt'
                     ? 'مستلم من السيد / الجهة:'
                     : voucherModalType === 'payment'
@@ -968,12 +969,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   placeholder="مثال: توريد إيراد الوردية الصباحية / دفعة إيجار"
                   value={voucherParty}
                   onChange={(e) => setVoucherParty(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   البيان والتفاصيل المحاسبية:
                 </label>
                 <input
@@ -981,21 +982,21 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   placeholder="وذلك قيمة..."
                   value={voucherDesc}
                   onChange={(e) => setVoucherDesc(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setVoucherModalType(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                 >
                   اعتماد وحفظ السند
                 </button>
@@ -1007,73 +1008,73 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: Printable Official Treasury Voucher */}
       {printableVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="text-center border-b-2 border-dashed border-slate-300 pb-3 space-y-1">
-              <div className="text-xs font-black text-amber-700">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
+              <div className="text-xs font-semibold text-slate-600">
                 نظام حِسبة المالي — {currentBranch.name}
               </div>
-              <h3 className="text-base font-black text-slate-950">
+              <h3 className="text-base font-bold text-slate-900">
                 {printableVoucher.type === 'receipt'
                   ? 'سند قبض نقدية / شيكات (Receipt Voucher)'
                   : printableVoucher.type === 'payment'
                   ? 'سند صرف نقدية معتمد (Payment Voucher)'
                   : 'إذن تحويل سيولة بين الخزائن (Transfer Slip)'}
               </h3>
-              <div className="font-mono font-bold text-slate-600">
+              <div className="font-mono tabular-nums text-slate-500">
                 رقم السند: {printableVoucher.voucherNumber} · التاريخ: {printableVoucher.date}
               </div>
             </div>
 
-            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 space-y-2.5">
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
-                <span className="text-slate-600 font-bold">المبلغ المعتمد:</span>
-                <span className="font-mono font-black text-lg text-slate-950">
+                <span className="text-slate-600 font-semibold">المبلغ المعتمد:</span>
+                <span className="font-mono tabular-nums font-bold text-lg text-slate-900">
                   {formatCurrency(printableVoucher.amount, currency, dialect)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600 font-bold">الخزينة / الحساب:</span>
-                <span className="font-bold text-slate-900">
+                <span className="text-slate-600 font-semibold">الخزينة / الحساب:</span>
+                <span className="font-semibold text-slate-900">
                   {vaultLabels[printableVoucher.vaultId]?.name}
                 </span>
               </div>
               {printableVoucher.targetVaultId && (
                 <div className="flex justify-between">
-                  <span className="text-slate-600 font-bold">إلى حساب:</span>
-                  <span className="font-bold text-slate-900">
+                  <span className="text-slate-600 font-semibold">إلى حساب:</span>
+                  <span className="font-semibold text-slate-900">
                     {vaultLabels[printableVoucher.targetVaultId]?.name}
                   </span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-600 font-bold">الطرف / الجهة:</span>
-                <span className="font-bold text-slate-900">{printableVoucher.partyName}</span>
+                <span className="text-slate-600 font-semibold">الطرف / الجهة:</span>
+                <span className="font-semibold text-slate-900">{printableVoucher.partyName}</span>
               </div>
               <div className="pt-1 border-t border-slate-200">
-                <span className="text-slate-600 font-bold block mb-0.5">البيان:</span>
+                <span className="text-slate-600 font-semibold block mb-0.5">البيان:</span>
                 <p className="text-slate-800">{printableVoucher.description}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-slate-600">
-              <div className="border-t border-slate-300 pt-1 font-bold">أمين الخزينة</div>
-              <div className="border-t border-slate-300 pt-1 font-bold">المستلم</div>
-              <div className="border-t border-slate-300 pt-1 font-bold">اعتماد المدير</div>
+              <div className="border-t border-slate-300 pt-1 font-semibold">أمين الخزينة</div>
+              <div className="border-t border-slate-300 pt-1 font-semibold">المستلم</div>
+              <div className="border-t border-slate-300 pt-1 font-semibold">اعتماد المدير</div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setPrintableVoucher(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة السند الرسمي</span>
@@ -1085,16 +1086,16 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: New Expense */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-slate-900" />
+                <Receipt className="h-4 w-4 text-slate-800" />
                 <span>تسجيل إيصال صرف مصروفات جديدة</span>
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-600 hover:text-slate-900"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1102,7 +1103,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
             <form onSubmit={handleSubmitExpense} className="space-y-3">
               <div>
-                <label className="block text-slate-800 font-bold mb-1">
+                <label className="block text-slate-700 font-semibold mb-1">
                   بيان المصروف:
                 </label>
                 <input
@@ -1111,17 +1112,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   placeholder="مثال: شراء خامات أو صيانة دورية"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">بند الصرف:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">بند الصرف:</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                   >
                     <option value="raw_materials">خامات أساسية وبضاعة</option>
                     <option value="packaging">أكياس وتغليف وعبوات</option>
@@ -1133,7 +1134,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     المبلغ (ج.م):
                   </label>
                   <input
@@ -1143,46 +1144,46 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     step="any"
                     value={amount}
                     onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">المستلم:</label>
+                  <label className="block text-slate-700 font-semibold mb-1">المستلم:</label>
                   <input
                     type="text"
                     value={paidTo}
                     onChange={(e) => setPaidTo(e.target.value)}
                     placeholder="اسم الشركة أو الفني"
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-800 font-bold mb-1">
+                  <label className="block text-slate-700 font-semibold mb-1">
                     رقم الإيصال:
                   </label>
                   <input
                     type="text"
                     value={receiptNumber}
                     onChange={(e) => setReceiptNumber(e.target.value)}
-                    className="w-full rounded-xl bg-slate-100 border border-slate-200 p-2.5 text-slate-900 font-mono"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold"
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black hover:bg-amber-400"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
                 >
                   حفظ المصروف وخصمه من الخزينة
                 </button>

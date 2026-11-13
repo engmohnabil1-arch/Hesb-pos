@@ -593,6 +593,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
   const [simReceipt, setSimReceipt] = useState<{ no: number; lines: SimLine[]; total: number } | null>(
     null
   );
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const markImageFailed = useCallback((key: string) => {
+    setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }, []);
 
   const simSubtotal = simLines.reduce((sum, line) => sum + line.price * line.qty, 0);
   const simDiscountValue = simDiscount ? Math.round(simSubtotal * SIM_DISCOUNT_RATE) : 0;
@@ -701,29 +705,35 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       >
         <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/icon.svg"
-              alt="شعار حِسبة — كل شغلك محسوب"
-              className="w-10 h-10 object-contain drop-shadow-xs rounded-xl shrink-0"
-              width={40}
-              height={40}
-            />
+            {failedImages['header-logo'] ? (
+              <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white font-bold text-lg flex items-center justify-center shrink-0">
+                ح
+              </div>
+            ) : (
+              <img
+                src="/icon.svg"
+                alt="شعار حِسبة — كل شغلك محسوب"
+                onError={() => markImageFailed('header-logo')}
+                className="w-10 h-10 object-contain rounded-lg shrink-0"
+                width={40}
+                height={40}
+              />
+            )}
             <div className="leading-tight min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-black text-[19px] sm:text-[20px] tracking-tight text-slate-900 leading-none">
+                <span className="font-bold text-[19px] sm:text-[20px] tracking-tight text-slate-900 leading-none">
                   حِسبة
                 </span>
-                <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md leading-none">
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded leading-none">
                   POS &amp; ERP
                 </span>
               </div>
-              <div className="text-[11.5px] font-extrabold text-emerald-700 tracking-wide mt-1 leading-none">
+              <div className="text-[11.5px] font-bold text-emerald-700 tracking-wide mt-1 leading-none">
                 كل شغلك محسوب
               </div>
             </div>
-            <span className="hidden lg:inline-flex items-center gap-1.5 mr-2 px-3 py-1 rounded-full border border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-800 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-              تشغيل محلي أوفلاين ١٠٠٪ • ١٢ قطاعاً تجارياً
+            <span className="hidden lg:inline-block mr-2 text-[11px] font-semibold text-emerald-800 whitespace-nowrap shrink-0">
+              تشغيل محلي أوفلاين ١٠٠٪ · ١٢ قطاعاً تجارياً
             </span>
           </div>
 
@@ -744,7 +754,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => scrollToId(item.id)}
-                className="hover:text-emerald-800 hover:bg-emerald-50/80 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                className="hover:text-emerald-800 hover:bg-emerald-50/80 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 {item.label}
               </button>
@@ -756,23 +766,23 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن تفاصيل منظومة حِسبة وتجهيزها لنشاطي')}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex h-9 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[12px] font-bold items-center gap-1.5 hover:border-emerald-300 hover:text-emerald-800 hover:bg-emerald-50/60 transition shadow-2xs"
+              className="hidden sm:inline-flex h-9 px-3.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-[12px] font-bold items-center gap-1.5 hover:border-emerald-300 hover:text-emerald-800 hover:bg-emerald-50/60 transition-colors whitespace-nowrap shrink-0"
             >
-              <MessageCircle size={14} className="text-[#25D366]" />
+              <MessageCircle size={14} className="text-[#25D366] shrink-0" />
               استشارة واتساب
             </a>
             <button
               type="button"
               onClick={() => scrollToId('hero-sim')}
-              className="h-9 px-4 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 text-white text-[12.5px] font-extrabold flex items-center gap-1.5 shadow-[0_2px_12px_rgba(4,120,87,0.25)] hover:shadow-[0_4px_16px_rgba(4,120,87,0.35)] transition-all cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               تجربة الكاشير
-              <ArrowLeft size={13} />
+              <ArrowLeft size={13} className="shrink-0" />
             </button>
             <button
               type="button"
               onClick={() => setMobileNav((v) => !v)}
-              className="xl:hidden w-9 h-9 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 transition cursor-pointer shadow-2xs"
+              className="xl:hidden w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
               aria-label={mobileNav ? 'إغلاق القائمة' : 'فتح القائمة'}
               aria-expanded={mobileNav}
               aria-controls="soul-mobile-nav"
@@ -836,23 +846,21 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <>
           <section className="relative mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 pt-8 lg:pt-14 pb-10 overflow-hidden">
             <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-10 items-start">
-              <div className="rise">
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 shadow-2xs">
-                  <span className="hisba-status-pip online" />
-                  <span className="text-[12px] font-extrabold">منظومة كاشير ومخازن ذكية · تشغيل محلي أوفلاين ١٠٠٪ بدون انقطاع</span>
+              <div>
+                <div className="text-[12px] font-bold text-emerald-700">
+                  منظومة كاشير ومخازن ذكية · تشغيل محلي أوفلاين ١٠٠٪ بدون انقطاع
                 </div>
 
-                <h1 className="mt-5 text-[32px] sm:text-[42px] lg:text-[48px] font-black leading-[1.18] tracking-tight text-slate-900">
+                <h1 className="mt-3 text-[32px] sm:text-[42px] lg:text-[48px] font-bold leading-[1.18] tracking-tight text-slate-900">
                   <span className="block text-slate-900">
                     حِسبة — كل شغلك محسوب
                   </span>
-                  <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800">
+                  <span className="block mt-1 text-emerald-700">
                     منظومة إدارة نقاط البيع والمخازن
                   </span>
                 </h1>
 
-                {/* سطر القيمة المؤسسية */}
-                <p className="mt-4 text-[15px] sm:text-[16px] font-extrabold text-slate-800 leading-7">
+                <p className="mt-4 text-[15px] sm:text-[16px] font-bold text-slate-800 leading-7">
                   نظام كاشير و ERP متكامل للأندرويد والويندوز — يعمل محلياً 100% بدون إنترنت، فوترة إلكترونية معتمدة، تقارير أرباح وتكاليف فورية، وترخيص جهاز دائم مدى الحياة.
                 </p>
 
@@ -864,43 +872,41 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => scrollToId('hero-sim')}
-                    className="group h-[50px] px-7 rounded-xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-700 text-white font-extrabold text-[14.5px] flex items-center gap-2 shadow-[0_4px_20px_rgba(4,120,87,0.25)] hover:shadow-[0_6px_26px_rgba(4,120,87,0.4)] hover:-translate-y-0.5 transition-all cursor-pointer"
+                    className="h-12 px-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[14px] flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    تجربة الكاشير التفاعلي
-                    <span className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:bg-white group-hover:text-emerald-900 transition">
-                      <ArrowLeft size={13} />
-                    </span>
+                    <span>تجربة الكاشير التفاعلي</span>
+                    <ArrowLeft size={14} className="shrink-0" />
                   </button>
                   <button
                     type="button"
                     onClick={() => scrollToId('gallery')}
-                    className="h-[50px] px-5 rounded-xl bg-white border border-slate-300 text-slate-800 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 hover:border-emerald-500 transition shadow-2xs cursor-pointer"
+                    className="h-12 px-5 rounded-lg bg-white border border-slate-300 text-slate-800 text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 hover:border-emerald-600 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Monitor size={15} className="text-emerald-700" />
-                    معرض الشاشات الحقيقية
+                    <Monitor size={15} className="text-emerald-700 shrink-0" />
+                    <span>معرض الشاشات الحقيقية</span>
                   </button>
                   <a
                     href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن تفاصيل منظومة حِسبة وتجهيزها لنشاطي')}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-[50px] px-5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-[13px] font-extrabold flex items-center gap-2 hover:bg-emerald-100 transition shadow-2xs"
+                    className="h-12 px-5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] font-bold flex items-center gap-2 hover:bg-emerald-100 transition-colors whitespace-nowrap"
                   >
-                    <MessageCircle size={16} className="text-[#25D366]" />
-                    طلب تسعير ومقايسة لنشاطك
+                    <MessageCircle size={16} className="text-[#25D366] shrink-0" />
+                    <span>طلب تسعير ومقايسة لنشاطك</span>
                   </a>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center gap-2.5 text-[12px] font-bold text-slate-700 pt-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <ShieldCheck size={13} className="text-emerald-700" />
+                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-semibold text-slate-700 pt-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-emerald-700 shrink-0" />
                     فاتورة مشفرة وموثقة ضريبياً
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <Store size={13} className="text-emerald-700" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Store size={14} className="text-emerald-700 shrink-0" />
                     ١٢ نشاطاً تجارياً مسبق التهيئة
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <WifiOff size={13} className="text-emerald-700" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <WifiOff size={14} className="text-emerald-700 shrink-0" />
                     ترخيص دائم يعمل محلياً 100%
                   </span>
                 </div>
@@ -909,7 +915,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold text-slate-500 hover:text-slate-900 transition cursor-pointer"
+                    className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                   >
                     <ArrowLeft size={13} className="rotate-180" />
                     رجوع للمنظومة
@@ -919,7 +925,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onLaunchDemo(null)}
-                      className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 hover:text-emerald-800 transition cursor-pointer underline underline-offset-4"
+                      className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer underline underline-offset-4"
                     >
                       <ArrowLeft size={13} className="rotate-180" />
                       افتح المنظومة كاملة
@@ -928,32 +934,24 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 )}
               </div>
 
-              {/* جهاز الكاشير التفاعلي الحي (Interactive Live POS Device Simulator) */}
-              <div id="hero-sim" className="relative lg:sticky lg:top-[85px] rise">
-                <div className="relative bg-slate-900 rounded-[28px] border border-slate-700/80 p-3.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.3)]">
-                  {/* شاشة التابلت */}
-                  <div className="rounded-[20px] overflow-hidden border border-slate-800 bg-[#070B13] relative flex flex-col">
-                    {/* شريط حالة الجهاز */}
-                    <div className="h-8 bg-[#0D1526] border-b border-white/10 flex items-center justify-between px-3 text-[11px] text-slate-300">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                        <span className="w-2 h-2 rounded-full bg-amber-400" />
-                        <span className="font-bold text-white mr-1">حِسبة POS — كاونتر المبيعات السريع</span>
-                      </div>
-                      <span className="text-[9.5px] font-black bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full">
-                        تشغيل محلي أوفلاين ١٠٠٪
+              {/* جهاز الكاشير التفاعلي الحي */}
+              <div id="hero-sim" className="relative lg:sticky lg:top-[85px]">
+                <div className="relative bg-slate-900 rounded-xl border border-slate-800 p-3 shadow-lg">
+                  <div className="rounded-lg overflow-hidden border border-slate-800 bg-[#070B13] relative flex flex-col">
+                    <div className="h-9 bg-[#0D1526] border-b border-white/10 flex items-center justify-between px-3 text-[11px] text-slate-300">
+                      <span className="font-bold text-white">حِسبة POS — كاونتر المبيعات السريع</span>
+                      <span className="text-[10px] font-semibold text-emerald-300">
+                        أوفلاين ١٠٠٪
                       </span>
                     </div>
 
-                    {/* جسم المحاكي التفاعلي */}
-                    <div className="p-3 sm:p-4 bg-gradient-to-b from-[#070B13] to-[#0D1526] text-white">
+                    <div className="p-3 sm:p-4 bg-[#070B13] text-white">
                       {simReceipt ? (
-                        /* الفاتورة المطبوعة بنمط الإيصال الحراري المعتمد */
-                        <div className="bg-white text-slate-900 rounded-2xl p-4 sm:p-5 shadow-2xl rise border border-slate-200">
+                        <div className="bg-white text-slate-900 rounded-lg p-4 sm:p-5 border border-slate-200">
                           <div className="text-center border-b border-dashed border-slate-300 pb-3">
-                            <div className="text-[14px] font-black text-slate-900">سوبرماركت / مطعم حِسبة</div>
-                            <div className="text-[11px] font-bold text-slate-500 mt-0.5">فاتورة ضريبية مبسطة رقم #{arNum(simReceipt.no)}</div>
-                            <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
+                            <div className="text-[14px] font-bold text-slate-900">سوبرماركت / مطعم حِسبة</div>
+                            <div className="text-[11px] font-semibold text-slate-500 mt-0.5 tabular-nums">فاتورة ضريبية مبسطة رقم #{arNum(simReceipt.no)}</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 font-mono tabular-nums">
                               {new Date().toLocaleDateString('ar-EG')} · {new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
                             </div>
                           </div>
@@ -962,18 +960,17 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                             {simReceipt.lines.map((l) => (
                               <div key={l.id} className="flex justify-between items-center gap-2">
                                 <span className="font-bold truncate">{l.name} ×{arNum(l.qty)}</span>
-                                <span className="font-mono font-black text-slate-900 shrink-0">{arNum(l.price * l.qty)} ج.م</span>
+                                <span className="font-mono font-bold text-slate-900 shrink-0 tabular-nums">{arNum(l.price * l.qty)} ج.م</span>
                               </div>
                             ))}
-                            <div className="border-t-2 border-dashed border-slate-300 pt-2 mt-2 flex justify-between items-center text-[15px] font-black text-slate-900">
+                            <div className="border-t-2 border-dashed border-slate-300 pt-2 mt-2 flex justify-between items-center text-[15px] font-bold text-slate-900">
                               <span>الصافي المدفوع:</span>
-                              <span className="text-emerald-700 font-mono text-[17px]">{money(simReceipt.total)} ج.م</span>
+                              <span className="text-emerald-700 font-mono text-[17px] tabular-nums">{money(simReceipt.total)} ج.م</span>
                             </div>
                           </div>
 
-                          {/* رمز الاستجابة السريع TLV */}
-                          <div className="mt-3 pt-2.5 border-t border-slate-200 flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl">
-                            <div className="text-[10.5px] leading-4 text-slate-600 font-bold">
+                          <div className="mt-3 pt-2.5 border-t border-slate-200 flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-lg">
+                            <div className="text-[10.5px] leading-4 text-slate-600 font-semibold">
                               معتمد وموقع رقمياً (TLV)<br />
                               غير قابل للتكرار أو التلاعب
                             </div>
@@ -994,23 +991,21 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSimReceipt(null)}
-                            className="mt-3.5 w-full h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[12.5px] font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+                            className="mt-3.5 w-full h-10 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[12.5px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                           >
                             <ArrowLeft size={13} className="rotate-180" />
                             بدء معاملة جديدة
                           </button>
                         </div>
                       ) : (
-                        /* كاونتر البيع السريع */
                         <div>
-                          {/* شريط الأصناف السريعة */}
                           <div className="flex items-center justify-between mb-2">
                             <span className="text-[11.5px] font-bold text-slate-300">أصناف سريعة (انقر للإضافة):</span>
                             {simLines.length > 0 && (
                               <button
                                 type="button"
                                 onClick={clearSimCart}
-                                className="text-[10.5px] text-red-400 hover:text-red-300 underline cursor-pointer"
+                                className="text-[10.5px] text-rose-400 hover:text-rose-300 underline cursor-pointer"
                               >
                                 مسح السلة
                               </button>
@@ -1022,23 +1017,22 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                                 key={p.id}
                                 type="button"
                                 onClick={() => addSimProduct(p)}
-                                className="bg-[#111C31] hover:bg-[#162544] border border-white/10 hover:border-emerald-500/50 rounded-xl p-2.5 text-right transition-all cursor-pointer active:scale-95 group"
+                                className="bg-[#111C31] hover:bg-[#162544] border border-white/10 hover:border-emerald-500/60 rounded-lg p-2.5 text-right transition-colors cursor-pointer active:scale-95 group"
                               >
                                 <div className="text-[11.5px] font-bold text-slate-200 group-hover:text-white truncate">
                                   {p.name}
                                 </div>
-                                <div className="text-[12px] font-black text-emerald-400 font-mono mt-1">
+                                <div className="text-[12px] font-bold text-emerald-400 font-mono mt-1 tabular-nums">
                                   {arNum(p.price)} ج.م
                                 </div>
                               </button>
                             ))}
                           </div>
 
-                          {/* تذكرة الطلب الحالية */}
-                          <div className="bg-[#080D18] border border-white/10 rounded-xl p-2.5 mb-3 min-h-[110px] max-h-[140px] overflow-y-auto">
+                          <div className="bg-[#080D18] border border-white/10 rounded-lg p-2.5 mb-3 min-h-[110px] max-h-[140px] overflow-y-auto">
                             {simLines.length === 0 ? (
-                              <div className="h-full py-5 text-center text-slate-500 text-[11.5px] font-medium flex flex-col items-center justify-center">
-                                <Sparkles size={16} className="text-emerald-500/40 mb-1" />
+                              <div className="h-full py-5 text-center text-slate-400 text-[11.5px] font-medium flex flex-col items-center justify-center">
+                                <Sparkles size={16} className="text-emerald-500/60 mb-1" />
                                 انقر على أي صنف لإضافته للتذكرة فورياً
                               </div>
                             ) : (
@@ -1049,20 +1043,22 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                                     <div className="flex items-center gap-1.5">
                                       <button
                                         type="button"
+                                        aria-label={`إنقاص ${line.name}`}
                                         onClick={() => changeSimQty(line.id, -1)}
-                                        className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center text-[10px]"
+                                        className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center text-[10px] cursor-pointer"
                                       >
                                         -
                                       </button>
-                                      <span className="font-mono font-bold text-white w-4 text-center">{arNum(line.qty)}</span>
+                                      <span className="font-mono font-bold text-white w-4 text-center tabular-nums">{arNum(line.qty)}</span>
                                       <button
                                         type="button"
+                                        aria-label={`زيادة ${line.name}`}
                                         onClick={() => changeSimQty(line.id, 1)}
-                                        className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center text-[10px]"
+                                        className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center text-[10px] cursor-pointer"
                                       >
                                         +
                                       </button>
-                                      <span className="font-mono font-black text-emerald-400 mr-2 w-12 text-left">
+                                      <span className="font-mono font-bold text-emerald-400 mr-2 w-12 text-left tabular-nums">
                                         {arNum(line.price * line.qty)} ج
                                       </span>
                                     </div>
@@ -1072,11 +1068,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                             )}
                           </div>
 
-                          {/* شريط الإجمالي وزر التحصيل الفوري */}
-                          <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                          <div className="flex items-center justify-between pt-2 border-t border-white/10">
                             <div>
-                              <div className="text-[10px] text-slate-400 font-bold">الإجمالي المستحق</div>
-                              <div className="text-[17px] font-black text-emerald-400 font-mono">
+                              <div className="text-[10px] text-slate-400 font-semibold">الإجمالي المستحق</div>
+                              <div className="text-[17px] font-bold text-emerald-400 font-mono tabular-nums">
                                 {money(simTotal)} ج.م
                               </div>
                             </div>
@@ -1085,9 +1080,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                               type="button"
                               onClick={printSimInvoice}
                               disabled={simLines.length === 0}
-                              className={`h-10 px-5 rounded-xl font-black text-[12.5px] flex items-center gap-2 transition-all cursor-pointer ${
+                              className={`h-10 px-5 rounded-lg font-bold text-[12.5px] flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                                 simLines.length > 0
-                                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-[0_4px_16px_rgba(16,185,129,0.4)] active:scale-95'
+                                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                   : 'bg-white/5 border border-white/10 text-slate-500 cursor-not-allowed'
                               }`}
                             >
@@ -1105,7 +1100,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       <Zap size={13} className="text-emerald-400" />
                       محاكي الكاشير التفاعلي باللمس
                     </div>
-                    <div className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
+                    <div className="text-[11px] font-semibold text-emerald-300 tabular-nums">
                       سرعة إنجاز ٠٫٢ ثانية
                     </div>
                   </div>
@@ -1125,13 +1120,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               ].map((item) => (
                 <div
                   key={item.t}
-                  className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-center gap-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] hover:border-emerald-300 hover:shadow-md transition-all"
+                  className="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3.5 hover:border-emerald-400 transition-colors"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
                     <item.icon size={20} className="text-emerald-700" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[13.5px] font-black text-slate-900 truncate">{item.t}</div>
+                    <div className="text-[13.5px] font-bold text-slate-900 truncate">{item.t}</div>
                     <div className="text-[11.5px] text-slate-500 font-medium truncate">{item.s}</div>
                   </div>
                 </div>
@@ -1144,20 +1139,29 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       {/* ---------------- STORY ---------------- */}
       {isSectionVisible('story') && (
         <section id="story" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10 lg:py-14">
-          <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 items-center bg-white border border-slate-200/90 rounded-[28px] p-6 sm:p-8 lg:p-10 shadow-[0_4px_24px_rgba(15,23,42,0.05)] relative overflow-hidden">
+          <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 items-center bg-white border border-slate-200 rounded-xl p-6 sm:p-8 lg:p-10 relative overflow-hidden">
             <div className="relative">
-              <div className="aspect-[4/3] rounded-[18px] bg-slate-100 border border-slate-200 overflow-hidden relative shadow-md">
-                <img
-                  src={heroBannerImg}
-                  alt="كاشير ونقطة بيع متطورة في متجر تجاري"
-                  className="w-full h-full object-cover"
-                  width={900}
-                  height={502}
-                  loading="lazy"
-                  decoding="async"
-                />
+              <div className="aspect-[4/3] rounded-lg bg-slate-100 border border-slate-200 overflow-hidden relative">
+                {failedImages['story-banner'] ? (
+                  <div className="w-full h-full bg-slate-900 text-white flex flex-col items-center justify-center p-6 text-center gap-2">
+                    <Store size={36} className="text-emerald-400" />
+                    <div className="text-sm font-bold">نقطة بيع حِسبة المتكاملة</div>
+                    <div className="text-xs text-slate-400">تشغيل محلي بدون إنترنت</div>
+                  </div>
+                ) : (
+                  <img
+                    src={heroBannerImg}
+                    alt="كاشير ونقطة بيع متطورة في متجر تجاري"
+                    onError={() => markImageFailed('story-banner')}
+                    className="w-full h-full object-cover"
+                    width={900}
+                    height={502}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
               </div>
-              <div className="absolute -bottom-2 -left-2 bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-3.5 py-1 rounded-full text-[11px] font-bold shadow-md border border-emerald-600/30">
+              <div className="mt-2.5 text-[11px] font-bold text-emerald-800">
                 هندسة برمجية مصرية بمعايير عالمية
               </div>
             </div>
@@ -1211,18 +1215,18 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <section id="features" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
-              <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+              <span className="text-[12px] font-bold text-emerald-800">
                 المزايا التشغيلية والهندسية
               </span>
-              <h2 className="mt-2 text-[24px] lg:text-[30px] font-extrabold leading-tight text-slate-900">
+              <h2 className="mt-1.5 text-[24px] lg:text-[30px] font-bold leading-tight text-slate-900">
                 معايير محاسبية وتشغيلية متقدمة
                 <br />
                 تضمن استقرار ونمو تجارتك
               </h2>
             </div>
-            <div className="flex items-center gap-2 text-[12px] font-bold text-slate-500">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-slate-500">
               <span>تجربة واقعية</span>
-              <span className="w-8 h-px bg-slate-300" />
+              <span className="w-6 h-px bg-slate-300" />
               <span className="text-[13px] text-emerald-800 font-bold">بساطة في الاستخدام وقوة في الأداء</span>
             </div>
           </div>
@@ -1231,22 +1235,22 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             {VALUE_CARDS.map((card) => (
               <div
                 key={card.title}
-                className="group bg-white border border-slate-200/90 rounded-2xl p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] hover:border-emerald-300 transition-all flex flex-col"
+                className="group bg-white border border-slate-200 rounded-xl p-6 shadow-xs hover:border-emerald-300 transition-colors flex flex-col"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
-                    <card.icon size={20} className="text-emerald-700" />
+                  <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                    <card.icon size={19} className="text-emerald-700" />
                   </div>
-                  <span className="text-[11px] font-black px-3 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200 whitespace-nowrap">
+                  <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                     {card.tag}
                   </span>
                 </div>
-                <h3 className="mt-4 text-[17px] font-extrabold leading-[1.4] text-slate-900">{card.title}</h3>
+                <h3 className="mt-4 text-[17px] font-bold leading-[1.4] text-slate-900">{card.title}</h3>
                 <p className="mt-2.5 text-[13px] leading-6 text-slate-600 font-medium flex-1">{card.desc}</p>
                 <button
                   type="button"
                   onClick={() => scrollToId('gallery')}
-                  className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2 text-[12.5px] font-bold text-emerald-800 hover:text-emerald-900 cursor-pointer"
+                  className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2 text-[12.5px] font-bold text-emerald-800 hover:text-emerald-900 cursor-pointer whitespace-nowrap"
                 >
                   معاينة الشاشات الفعلية
                   <ArrowLeft size={13} className="group-hover:-translate-x-1 transition-transform" />
@@ -1262,11 +1266,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <section id="gallery" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
-              <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1.5">
+              <span className="text-[12px] font-bold text-emerald-800 inline-flex items-center gap-1.5">
                 <Eye size={13} className="text-emerald-700" />
-                معرض شاشات المنظومة الحقيقية • صور فعلية من داخل البرنامج
+                معرض شاشات المنظومة الحقيقية · صور فعلية من داخل البرنامج
               </span>
-              <h2 className="mt-2 text-[24px] lg:text-[32px] font-black leading-tight text-slate-900">
+              <h2 className="mt-1.5 text-[24px] lg:text-[30px] font-bold leading-tight text-slate-900">
                 واجهات تشغيل عملية من داخل منظومة «حِسبة»
               </h2>
               <p className="mt-2 text-[14px] text-slate-600 max-w-[70ch] leading-7 font-medium">
@@ -1277,7 +1281,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               href={waLink('مرحباً م. محمد نبيل، أود طلب معاينة حية لشاشات منظومة حِسبة لنشاطي')}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-10 px-4 rounded-xl bg-white border border-slate-300 text-slate-800 text-[12.5px] font-extrabold flex items-center gap-2 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 transition shadow-2xs self-start sm:self-end"
+              className="h-10 px-4 rounded-lg bg-white border border-slate-300 text-slate-800 text-[12.5px] font-bold flex items-center gap-2 hover:bg-slate-50 hover:border-emerald-400 hover:text-emerald-800 transition-colors self-start sm:self-end whitespace-nowrap shrink-0"
             >
               <MessageCircle size={15} className="text-[#25D366]" />
               طلب معاينة حية مباشرة
@@ -1299,20 +1303,16 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setGalleryTab(tab.id as any)}
-                  className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-[13px] font-black transition-all shrink-0 cursor-pointer border ${
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-bold transition-colors shrink-0 whitespace-nowrap cursor-pointer border ${
                     active
-                      ? 'bg-gradient-to-r from-emerald-700 to-teal-700 text-white border-emerald-600 shadow-md scale-[1.02]'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-900'
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-slate-50 hover:text-emerald-900'
                   }`}
                 >
-                  <tab.icon size={16} className={active ? 'text-white' : 'text-emerald-700'} />
+                  <tab.icon size={15} className={active ? 'text-white' : 'text-emerald-700'} />
                   <span>{tab.label}</span>
-                  <span
-                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {tab.tag}
+                  <span className={`text-[11px] font-medium ${active ? 'text-emerald-100' : 'text-slate-400'}`}>
+                    · {tab.tag}
                   </span>
                 </button>
               );
@@ -1320,34 +1320,43 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
 
           {/* المحتوى التفصيلي للشاشة الحالية */}
-          <div className="bg-white border border-slate-200/90 rounded-[28px] p-6 lg:p-8 shadow-[0_4px_24px_rgba(15,23,42,0.06)]">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 lg:p-8 shadow-xs">
             {galleryTab === 'cashier' && (
               <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center rise">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-lg group">
-                  <img
-                    src={posTerminalImg}
-                    alt="شاشة الكاشير السريعة ونقطة البيع باللمس لمنظومة حِسبة"
-                    className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between text-white">
-                    <div>
-                      <div className="text-[13px] font-black">شاشة كاشير تعمل باللمس والأزرار السريعة</div>
-                      <div className="text-[11px] text-emerald-300 font-medium">أوفلاين ١٠٠٪ • تدريب الموظف في ٥ دقائق</div>
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group">
+                  {!failedImages['gallery-cashier'] ? (
+                    <img
+                      src={posTerminalImg}
+                      alt="شاشة الكاشير السريعة ونقطة البيع باللمس لمنظومة حِسبة"
+                      onError={() => markImageFailed('gallery-cashier')}
+                      className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-[360px] sm:h-[420px] flex flex-col items-center justify-center bg-slate-900 text-slate-300 p-6 text-center gap-3">
+                      <Monitor size={40} className="text-emerald-400" />
+                      <div className="text-sm font-bold text-white">شاشة الكاشير السريعة ونقطة البيع</div>
+                      <div className="text-xs text-slate-400 max-w-xs">واجهة تشغيل باللمس تدعم طابعات الإيصالات وقارئ الباركود</div>
                     </div>
-                    <span className="text-[11px] font-bold bg-emerald-600 px-3 py-1 rounded-full">
-                      زمن استجابة ٠٫٠٥ ثانية
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 text-white">
+                    <div>
+                      <div className="text-[13px] font-bold">شاشة كاشير تعمل باللمس والأزرار السريعة</div>
+                      <div className="text-[11px] text-emerald-300 font-medium">أوفلاين ١٠٠٪ · تدريب الموظف في ٥ دقائق</div>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-700 px-2.5 py-1 rounded-md tabular-nums whitespace-nowrap shrink-0">
+                      استجابة ٠٫٠٥ ث
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11.5px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-800 text-[12px] font-bold">
                     <Zap size={13} className="text-emerald-700" />
-                    واجهة الكاشير المباشرة — صُممت لضغط الكاونتر
+                    واجهة الكاشير المباشرة · صُممت لضغط الكاونتر
                   </div>
-                  <h3 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+                  <h3 className="text-[22px] sm:text-[26px] font-bold text-slate-900 leading-snug">
                     إصدار البون وإنهاء المعاملة في أقل من 3 ثوانٍ
                   </h3>
                   <p className="text-[14px] leading-7 text-slate-600 font-medium">
@@ -1361,10 +1370,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       'دعم مباشر لطابعات الإيصالات 80mm و 58mm ودرج النقدية وقارئ الباركود',
                       'استقرار تام أوفلاين لا يتأثر إطلاقاً بضعف أو انقطاع شبكة الإنترنت',
                     ].map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-bold text-slate-800">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={12} />
-                        </span>
+                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800">
+                        <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                         <span>{point}</span>
                       </div>
                     ))}
@@ -1374,7 +1381,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => scrollToId('hero-sim')}
-                      className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-extrabold flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm cursor-pointer"
+                      className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       جرّب الكاشير التفاعلي الآن
                       <ArrowLeft size={13} />
@@ -1383,7 +1390,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن كاشير اللمس لمنظومة حِسبة')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-4 rounded-xl bg-slate-50 border border-slate-300 text-slate-800 text-[12px] font-bold flex items-center gap-2 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 transition"
+                      className="h-10 px-4 rounded-lg bg-slate-50 border border-slate-300 text-slate-800 text-[12px] font-bold flex items-center gap-2 hover:bg-white hover:text-emerald-800 hover:border-emerald-400 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle size={14} className="text-[#25D366]" />
                       استشر المهندس على واتساب
@@ -1395,31 +1402,40 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
             {galleryTab === 'reports' && (
               <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center rise">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-lg group">
-                  <img
-                    src={ownerCloudImg}
-                    alt="لوحة تحكم المالك وتقارير الأرباح والمبيعات لمنظومة حِسبة"
-                    className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between text-white">
-                    <div>
-                      <div className="text-[13px] font-black">لوحة تحكم وتقارير الأرباح والسيولة</div>
-                      <div className="text-[11px] text-emerald-300 font-medium">كشف صافي الأرباح اليومية • تقرير إغلاق الوردية Z-Report</div>
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group">
+                  {!failedImages['gallery-reports'] ? (
+                    <img
+                      src={ownerCloudImg}
+                      alt="لوحة تحكم المالك وتقارير الأرباح والمبيعات لمنظومة حِسبة"
+                      onError={() => markImageFailed('gallery-reports')}
+                      className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-[360px] sm:h-[420px] flex flex-col items-center justify-center bg-slate-900 text-slate-300 p-6 text-center gap-3">
+                      <BarChart3 size={40} className="text-emerald-400" />
+                      <div className="text-sm font-bold text-white">لوحة تحكم وتقارير الأرباح والسيولة</div>
+                      <div className="text-xs text-slate-400 max-w-xs">كشف صافي الأرباح اليومية وتقارير إغلاق الوردية</div>
                     </div>
-                    <span className="text-[11px] font-bold bg-emerald-600 px-3 py-1 rounded-full">
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 text-white">
+                    <div>
+                      <div className="text-[13px] font-bold">لوحة تحكم وتقارير الأرباح والسيولة</div>
+                      <div className="text-[11px] text-emerald-300 font-medium">كشف صافي الأرباح اليومية · تقرير إغلاق الوردية Z-Report</div>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-700 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
                       تحديث فوري
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11.5px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-800 text-[12px] font-bold">
                     <BarChart3 size={13} className="text-emerald-700" />
-                    تقارير مالية تنفيذية — أرباحك الحقيقية بدقة الجنيه
+                    تقارير مالية تنفيذية · أرباحك الحقيقية بدقة الجنيه
                   </div>
-                  <h3 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+                  <h3 className="text-[22px] sm:text-[26px] font-bold text-slate-900 leading-snug">
                     معرفة فورية بربح كل صنف، وكل وردية، وحركة الخزينة
                   </h3>
                   <p className="text-[14px] leading-7 text-slate-600 font-medium">
@@ -1433,10 +1449,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       'رسم بياني لتحليل ساعات الذروة لمساعدة الإدارة في جدولة الموظفين',
                       'تصدير فوري لكافة التقارير بصيغ PDF و Excel بضغطة زر واحدة',
                     ].map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-bold text-slate-800">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={12} />
-                        </span>
+                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800">
+                        <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                         <span>{point}</span>
                       </div>
                     ))}
@@ -1447,7 +1461,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       href={waLink('مرحباً م. محمد نبيل، أود معرفة تفاصيل تقارير الأرباح والخزينة في منظومة حِسبة')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-extrabold flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm"
+                      className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle size={15} className="text-[#25D366]" />
                       طلب نموذج من تقارير المنظومة
@@ -1459,31 +1473,40 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
             {galleryTab === 'inventory' && (
               <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center rise">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-lg group">
-                  <img
-                    src={supermarketImg}
-                    alt="إدارة المخازن والجرد وتنبيهات النواقص لمنظومة حِسبة"
-                    className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between text-white">
-                    <div>
-                      <div className="text-[13px] font-black">إدارة المخزون والباركود والتحويلات</div>
-                      <div className="text-[11px] text-emerald-300 font-medium">جرد بالباركود • تنبيهات حد النواقص وتواريخ الصلاحية</div>
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group">
+                  {!failedImages['gallery-inventory'] ? (
+                    <img
+                      src={supermarketImg}
+                      alt="إدارة المخازن والجرد وتنبيهات النواقص لمنظومة حِسبة"
+                      onError={() => markImageFailed('gallery-inventory')}
+                      className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-[360px] sm:h-[420px] flex flex-col items-center justify-center bg-slate-900 text-slate-300 p-6 text-center gap-3">
+                      <Boxes size={40} className="text-emerald-400" />
+                      <div className="text-sm font-bold text-white">إدارة المخزون والباركود والتحويلات</div>
+                      <div className="text-xs text-slate-400 max-w-xs">جرد بالباركود وتنبيهات حد النواقص وتواريخ الصلاحية</div>
                     </div>
-                    <span className="text-[11px] font-bold bg-emerald-600 px-3 py-1 rounded-full">
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 text-white">
+                    <div>
+                      <div className="text-[13px] font-bold">إدارة المخزون والباركود والتحويلات</div>
+                      <div className="text-[11px] text-emerald-300 font-medium">جرد بالباركود · تنبيهات حد النواقص وتواريخ الصلاحية</div>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-700 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
                       دقة محاسبية
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11.5px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-800 text-[12px] font-bold">
                     <Boxes size={13} className="text-emerald-700" />
-                    المخازن والرقابة الذكية — حماية رأس المال من الهدر
+                    المخازن والرقابة الذكية · حماية رأس المال من الهدر
                   </div>
-                  <h3 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+                  <h3 className="text-[22px] sm:text-[26px] font-bold text-slate-900 leading-snug">
                     جرد لحظي وتتبع دقيق للمشتريات والموردين
                   </h3>
                   <p className="text-[14px] leading-7 text-slate-600 font-medium">
@@ -1497,10 +1520,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       'دعم موازين الباركود EAN-13 مع قراءة الوزن والسعر المشفر تلقائياً',
                       'إدارة فواتير الشراء، حسابات الموردين، والتحويل بين المخازن والفروع',
                     ].map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-bold text-slate-800">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={12} />
-                        </span>
+                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800">
+                        <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                         <span>{point}</span>
                       </div>
                     ))}
@@ -1511,7 +1532,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن إدارة المخازن والباركود في حِسبة')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-extrabold flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm"
+                      className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle size={15} className="text-[#25D366]" />
                       استشر م. محمد نبيل حول مخازن نشاطك
@@ -1523,31 +1544,40 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
             {galleryTab === 'kitchen' && (
               <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center rise">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-lg group">
-                  <img
-                    src={restaurantImg}
-                    alt="شاشات المطبخ KDS وأوامر التشغيل لمنظومة حِسبة"
-                    className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between text-white">
-                    <div>
-                      <div className="text-[13px] font-black">شاشة مطبخ تفاعلية KDS وأوامر التحضير</div>
-                      <div className="text-[11px] text-emerald-300 font-medium">توزيع الطلبات على الأقسام • مؤقتات زمنية ملونة</div>
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group">
+                  {!failedImages['gallery-kitchen'] ? (
+                    <img
+                      src={restaurantImg}
+                      alt="شاشات المطبخ KDS وأوامر التشغيل لمنظومة حِسبة"
+                      onError={() => markImageFailed('gallery-kitchen')}
+                      className="w-full h-[360px] sm:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-[360px] sm:h-[420px] flex flex-col items-center justify-center bg-slate-900 text-slate-300 p-6 text-center gap-3">
+                      <Utensils size={40} className="text-emerald-400" />
+                      <div className="text-sm font-bold text-white">شاشة مطبخ تفاعلية KDS وأوامر التحضير</div>
+                      <div className="text-xs text-slate-400 max-w-xs">توزيع الطلبات على الأقسام بمؤقتات زمنية دقيقة</div>
                     </div>
-                    <span className="text-[11px] font-bold bg-emerald-600 px-3 py-1 rounded-full">
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 text-white">
+                    <div>
+                      <div className="text-[13px] font-bold">شاشة مطبخ تفاعلية KDS وأوامر التحضير</div>
+                      <div className="text-[11px] text-emerald-300 font-medium">توزيع الطلبات على الأقسام · مؤقتات زمنية ملونة</div>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-700 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
                       تنسيق فوري
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11.5px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-800 text-[12px] font-bold">
                     <Utensils size={13} className="text-emerald-700" />
-                    شاشات المطبخ KDS — انضباط تشغيلي بدون فوضى الأوراق
+                    شاشات المطبخ KDS · انضباط تشغيلي بدون فوضى الأوراق
                   </div>
-                  <h3 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+                  <h3 className="text-[22px] sm:text-[26px] font-bold text-slate-900 leading-snug">
                     توجيه الطلبات لخطوط الطهي وتنبيهات التأخير الفورية
                   </h3>
                   <p className="text-[14px] leading-7 text-slate-600 font-medium">
@@ -1561,10 +1591,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       'تحديث حالة الطلب بلمسة واحدة ليظهر فوراً لكاشير الصالة وموظف التسليم',
                       'دعم ملاحظات العملاء وتعديلات الوجبات (بدون بصل، صوص إضافي، درجة التسوية)',
                     ].map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-bold text-slate-800">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={12} />
-                        </span>
+                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800">
+                        <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                         <span>{point}</span>
                       </div>
                     ))}
@@ -1575,7 +1603,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       href={waLink('مرحباً م. محمد نبيل، أود معرفة كيفية ربط شاشة المطبخ KDS لمنظومة حِسبة')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-extrabold flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm"
+                      className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle size={15} className="text-[#25D366]" />
                       استشر م. محمد نبيل حول نظام المطاعم
@@ -1587,30 +1615,39 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
             {galleryTab === 'einvoice' && (
               <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-center rise">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-lg group flex items-center justify-center p-4">
-                  <img
-                    src="/assets/aistudio/Screenshot_20261024-121050_f4755680.png"
-                    alt="واجهة تطبيق منظومة حِسبة الفعلية للهاتف المحمول والفاتورة المعتمدة"
-                    className="max-h-[420px] w-auto object-contain rounded-xl shadow-2xl group-hover:scale-[1.02] transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between text-white bg-slate-900/90 backdrop-blur-md p-3 rounded-xl border border-slate-700">
-                    <div>
-                      <div className="text-[12.5px] font-black">واجهة التطبيق الفعلية على هاتف المحمول</div>
-                      <div className="text-[11px] text-emerald-300 font-medium">متابعة الفواتير والخزينة • ختم QR معتمد مشفر</div>
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group flex items-center justify-center p-4 min-h-[360px] sm:min-h-[420px]">
+                  {!failedImages['gallery-einvoice'] ? (
+                    <img
+                      src="/assets/aistudio/Screenshot_20261024-121050_f4755680.png"
+                      alt="واجهة تطبيق منظومة حِسبة الفعلية للهاتف المحمول والفاتورة المعتمدة"
+                      onError={() => markImageFailed('gallery-einvoice')}
+                      className="max-h-[400px] w-auto object-contain rounded-lg shadow-lg group-hover:scale-[1.02] transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-slate-300 p-6 text-center gap-3">
+                      <Smartphone size={40} className="text-emerald-400" />
+                      <div className="text-sm font-bold text-white">تطبيق الموبايل والفاتورة الإلكترونية المعتمدة</div>
+                      <div className="text-xs text-slate-400 max-w-xs">رمز QR مشفر متوافق مع مصلحة الضرائب و ZATCA</div>
                     </div>
-                    <span className="text-[10.5px] font-bold bg-emerald-600 px-2.5 py-1 rounded-full">
+                  )}
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 text-white bg-slate-900/95 p-3 rounded-lg border border-slate-700">
+                    <div>
+                      <div className="text-[12.5px] font-bold">واجهة التطبيق الفعلية على هاتف المحمول</div>
+                      <div className="text-[11px] text-emerald-300 font-medium">متابعة الفواتير والخزينة · ختم QR معتمد مشفر</div>
+                    </div>
+                    <span className="text-[10.5px] font-bold bg-emerald-700 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
                       تطبيق معتمد
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11.5px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 text-emerald-800 text-[12px] font-bold">
                     <Smartphone size={13} className="text-emerald-700" />
-                    الفوترة الإلكترونية وتطبيق الموبايل — راحة بال للمالك
+                    الفوترة الإلكترونية وتطبيق الموبايل · راحة بال للمالك
                   </div>
-                  <h3 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+                  <h3 className="text-[22px] sm:text-[26px] font-bold text-slate-900 leading-snug">
                     فواتير رقمية معتمدة ضريبياً ومتابعة فورية لنشاطك
                   </h3>
                   <p className="text-[14px] leading-7 text-slate-600 font-medium">
@@ -1624,10 +1661,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       'تطبيق مراقبة فوري للمالك على الهاتف لمتابعة المبيعات والوردية لحظة بلحظة',
                       'متوافق مع طابعات البلوتوث والـ USB المحمولة ونقاط البيع الذكية POS الحقلية',
                     ].map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-bold text-slate-800">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={12} />
-                        </span>
+                      <div key={point} className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800">
+                        <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                         <span>{point}</span>
                       </div>
                     ))}
@@ -1638,7 +1673,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن الفوترة الإلكترونية وتطبيق الموبايل لحِسبة')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-extrabold flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm"
+                      className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle size={15} className="text-[#25D366]" />
                       استشر المهندس حول الفوترة والموبايل
@@ -1656,31 +1691,28 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <section id="video" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
-              <span className="text-[12px] font-black text-emerald-300 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30 inline-flex items-center gap-1.5">
-                <Film size={13} className="text-emerald-400" />
-                عرض مرئي تشغيلي • جولة سريعة في دقيقة
+              <span className="text-[12px] font-bold text-emerald-800 inline-flex items-center gap-1.5">
+                <Film size={13} className="text-emerald-700" />
+                عرض مرئي تشغيلي · جولة سريعة في دقيقة
               </span>
-              <h2 className="mt-2 text-[24px] lg:text-[30px] font-extrabold text-white leading-tight">
+              <h2 className="mt-2 text-[24px] lg:text-[30px] font-bold text-slate-900 leading-tight">
                 شاهد منظومة «حِسبة» تعمل في بيئة التشغيل الحقيقية
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <a
                 href="/hesba-promo.mp4"
                 download="hesba-promo.mp4"
-                className="h-9 px-4 rounded-full bg-white/5 border border-white/15 text-slate-200 text-[12px] font-bold inline-flex items-center gap-1.5 hover:bg-white/10 hover:border-emerald-500/40 transition shadow-xs"
+                className="h-9 px-4 rounded-lg bg-white border border-slate-300 text-slate-800 text-[12px] font-bold inline-flex items-center gap-1.5 hover:bg-slate-50 hover:border-emerald-500 transition-colors whitespace-nowrap"
               >
-                <Download size={13} className="text-emerald-400" />
+                <Download size={13} className="text-emerald-700 shrink-0" />
                 تحميل الفيديو MP4
               </a>
-              <span className="hidden sm:inline-block text-[12px] text-slate-500 font-bold">•</span>
-              <span className="text-[12px] font-bold text-emerald-400">تشغيل محلي ١٠٠٪ بدون إنترنت</span>
+              <span className="text-[12px] font-semibold text-emerald-800">تشغيل محلي ١٠٠٪ بدون إنترنت</span>
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-[28px] border border-slate-800 p-4 sm:p-6 lg:p-7 text-white shadow-2xl relative overflow-hidden">
-            <div className="absolute right-0 top-0 w-[400px] h-[400px] bg-emerald-500/10 rounded-full blur-[80px] pointer-events-none" />
-
+          <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 sm:p-6 lg:p-7 text-white shadow-lg relative overflow-hidden">
             {/* مشغل الفيديو والتحكم التفاعلي */}
             <div className="relative grid lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
               {/* المشغل الفعلي */}
@@ -1761,9 +1793,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-400">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    تسجيل حقيقي بدقة 720p H.264 • يعمل بكفاءة على كافة الأجهزة والشاشات
+                  <span className="font-semibold text-slate-300 tabular-nums">
+                    تسجيل حقيقي بدقة 720p H.264 · يعمل بكفاءة على كافة الأجهزة والشاشات
                   </span>
                   <button
                     type="button"
@@ -1777,11 +1808,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </div>
 
               {/* قائمة المشاهد والفصول السريعة */}
-              <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-full">
+              <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 sm:p-5 flex flex-col justify-between h-full">
                 <div>
-                  <div className="text-[13px] font-black text-emerald-400 flex items-center justify-between pb-3 border-b border-slate-700">
+                  <div className="text-[13px] font-bold text-emerald-400 flex items-center justify-between pb-3 border-b border-slate-700">
                     <span>مشاهد الجولة السريعة (اختر المشهد للمعاينة)</span>
-                    <span className="text-[11px] text-slate-400 font-medium">٦ محطات</span>
+                    <span className="text-[11px] text-slate-400 font-medium tabular-nums">٦ محطات</span>
                   </div>
 
                   <div className="mt-3 space-y-2">
@@ -1790,13 +1821,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         key={ch.title}
                         type="button"
                         onClick={() => jumpToChapter(ch.time, idx)}
-                        className={`w-full text-right p-2.5 rounded-xl border text-[12px] transition flex items-start gap-2.5 cursor-pointer ${
+                        className={`w-full text-right p-2.5 rounded-lg border text-[12px] transition-colors flex items-start gap-2.5 cursor-pointer ${
                           activeChapter === idx
-                            ? 'bg-emerald-950/70 border-emerald-500 text-white shadow-xs'
+                            ? 'bg-emerald-950/70 border-emerald-500 text-white'
                             : 'bg-slate-900/60 border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white'
                         }`}
                       >
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                           activeChapter === idx ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-emerald-400'
                         }`}>
                           {ch.code}
@@ -1816,7 +1847,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     href={waLink('مرحباً م. محمد نبيل، شفت الفيديو التعريفي ومحتاج فيديو مخصص لنشاطي')}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11.5px] font-black text-emerald-400 hover:text-emerald-300 underline underline-offset-4"
+                    className="text-[11.5px] font-bold text-emerald-400 hover:text-emerald-300 underline underline-offset-4 whitespace-nowrap"
                   >
                     اطلب استشارة واتساب
                   </a>
@@ -1833,11 +1864,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           {/* الترويسة التنفيذية */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
-              <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1.5">
+              <span className="text-[12px] font-bold text-emerald-800 inline-flex items-center gap-1.5">
                 <Layers size={13} className="text-emerald-700" />
-                التهيئة القطاعية الجاهزة • ١٢ نشاطاً تجارياً مفصلاً هندسياً
+                التهيئة القطاعية الجاهزة · ١٢ نشاطاً تجارياً مفصلاً هندسياً
               </span>
-              <h2 className="mt-2 text-[24px] lg:text-[32px] font-black text-slate-900 leading-tight">
+              <h2 className="mt-1.5 text-[24px] lg:text-[30px] font-bold text-slate-900 leading-tight">
                 أنظمة كاشير وإدارة متخصصة — مفصلة لطبيعة نشاطك
               </h2>
             </div>
@@ -1863,10 +1894,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 key={cat.key}
                 type="button"
                 onClick={() => setActiveSectorCategory(cat.key)}
-                className={`px-3.5 py-1.5 rounded-full text-[12px] font-bold transition cursor-pointer border ${
+                className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${
                   activeSectorCategory === cat.key
-                    ? 'bg-gradient-to-r from-emerald-700 to-teal-700 text-white border-emerald-600 shadow-sm'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-900'
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-slate-50 hover:text-emerald-900'
                 }`}
               >
                 {cat.label}
@@ -1885,14 +1916,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   key={sector.id}
                   type="button"
                   onClick={() => pickSector(indexInFull)}
-                  className={`px-3.5 py-2 rounded-xl border text-[12.5px] font-bold transition flex items-center gap-2 cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-lg border text-[12.5px] font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-gradient-to-r from-emerald-700 to-teal-700 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-500/20'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-900'
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-slate-50 hover:text-emerald-900'
                   }`}
                 >
-                  <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  <span className={`font-mono text-[11px] font-bold tabular-nums ${
+                    isSelected ? 'text-emerald-100' : 'text-slate-400'
                   }`}>
                     {sector.code}
                   </span>
@@ -1904,26 +1935,28 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
 
           {/* ================= قمرة التشغيل التفاعلية للنشاط المختار (DAYLIGHT COCKPIT) ================= */}
-          <div className="bg-white border border-slate-200/90 rounded-[28px] p-6 lg:p-8 shadow-[0_4px_24px_rgba(15,23,42,0.06)] relative overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 lg:p-8 shadow-xs relative overflow-hidden">
             {/* شريط النشاط المختار */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200">
               <div className="flex items-center gap-3.5">
-                <div className="w-13 h-13 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
-                  <activeSectorItem.icon size={26} />
+                <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                  <activeSectorItem.icon size={24} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      القطاع رقم {activeSectorItem.code}
+                  <div className="flex items-center gap-2 flex-wrap text-[11.5px]">
+                    <span className="font-bold text-emerald-800 tabular-nums">
+                      القطاع {activeSectorItem.code}
                     </span>
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="font-semibold text-slate-600">
                       {activeSectorItem.categoryLabel}
                     </span>
-                    <span className="text-[11px] font-bold text-emerald-800">
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="font-semibold text-emerald-700">
                       {activeSectorItem.highlight}
                     </span>
                   </div>
-                  <h3 className="mt-1 text-[20px] sm:text-[24px] font-black text-slate-900">
+                  <h3 className="mt-1 text-[20px] sm:text-[24px] font-bold text-slate-900">
                     {activeSectorItem.name}
                   </h3>
                 </div>
@@ -1933,7 +1966,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => trySector(activeSector)}
-                  className="h-10 px-5 rounded-full bg-gradient-to-r from-emerald-700 to-teal-700 text-white text-[12.5px] font-black inline-flex items-center gap-2 hover:from-emerald-600 hover:to-teal-600 transition shadow-sm cursor-pointer"
+                  className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   فتح التجربة الحية لـ «{activeSectorItem.name}»
                   <ArrowLeft size={13} />
@@ -1942,7 +1975,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   href={waLink(`مرحباً م. محمد نبيل، أود الاستفسار عن تهيئة وتجهيز منظومة حِسبة لنشاط: ${activeSectorItem.name}`)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="h-10 px-4 rounded-full bg-slate-50 border border-slate-300 text-slate-700 text-[12px] font-bold inline-flex items-center gap-1.5 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 transition shadow-xs"
+                  className="h-10 px-4 rounded-lg bg-slate-50 border border-slate-300 text-slate-700 text-[12px] font-bold inline-flex items-center gap-1.5 hover:bg-white hover:border-emerald-400 hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0"
                 >
                   <MessageCircle size={14} className="text-[#25D366]" />
                   طلب تجهيز النشاط
@@ -1955,31 +1988,31 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               {/* العمود الأيمن: هندسة التشغيل ودورة العمل */}
               <div className="space-y-4">
                 <div>
-                  <span className="text-[11.5px] font-black text-slate-500 block mb-1">وصف المنظومة لهذا النشاط</span>
+                  <span className="text-[11.5px] font-bold text-slate-500 block mb-1">وصف المنظومة لهذا النشاط</span>
                   <p className="text-[14px] leading-7 text-slate-700 font-medium">
                     {activeSectorItem.summary}
                   </p>
                 </div>
 
                 {/* صندوق دورة العمل التشغيلية المعتمدة */}
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4">
-                  <div className="flex items-center gap-2 text-[12px] font-black text-emerald-900 mb-2">
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+                  <div className="flex items-center gap-2 text-[12px] font-bold text-emerald-900 mb-2">
                     <CheckCircle2 size={15} className="text-emerald-700" />
                     دورة العمل المعتمدة (Operational Workflow)
                   </div>
-                  <div className="text-[13px] leading-6 text-slate-800 font-bold bg-white p-3 rounded-xl border border-emerald-200/80">
+                  <div className="text-[13px] leading-6 text-slate-800 font-semibold bg-white p-3 rounded-lg border border-emerald-200/80">
                     {activeSectorItem.workflow}
                   </div>
                 </div>
 
                 {/* الأجهزة والعتاد المتوافق */}
                 <div>
-                  <span className="text-[11.5px] font-black text-slate-500 block mb-2">الهاردوير والأجهزة المتوافقة لهذا النشاط</span>
+                  <span className="text-[11.5px] font-bold text-slate-500 block mb-2">الهاردوير والأجهزة المتوافقة لهذا النشاط</span>
                   <div className="flex flex-wrap gap-2">
                     {activeSectorItem.hardware.map((hw) => (
                       <span
                         key={hw}
-                        className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] font-bold text-slate-700 inline-flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] font-semibold text-slate-700 inline-flex items-center gap-1.5"
                       >
                         <Printer size={12} className="text-emerald-700" />
                         {hw}
@@ -1989,19 +2022,18 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 </div>
 
                 {/* السياسة الضريبية */}
-                <div className="pt-2 text-[12px] font-bold text-slate-500 flex items-center gap-2 border-t border-slate-100">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                  <span>الامتثال المالي: {activeSectorItem.pricingRules}</span>
+                <div className="pt-2 text-[12px] font-semibold text-slate-600 border-t border-slate-100">
+                  الامتثال المالي: {activeSectorItem.pricingRules}
                 </div>
               </div>
 
               {/* العمود الأيسر: أبرز ٤ أدوات كاشير وإدارة متخصصة */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[12.5px] font-black text-slate-900">
+                  <span className="text-[12.5px] font-bold text-slate-900">
                     أبرز الأدوات التخصصية في شاشة الكاشير والإدارة
                   </span>
-                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-bold text-emerald-800 tabular-nums">
                     ٤ أدوات مدمجة
                   </span>
                 </div>
@@ -2010,14 +2042,12 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   {activeSectorItem.tools.map((tool) => (
                     <div
                       key={tool.title}
-                      className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 hover:border-emerald-300 transition-colors shadow-2xs"
+                      className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 hover:border-emerald-300 transition-colors"
                     >
                       <div className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                          <Check size={10} />
-                        </span>
+                        <Check size={13} className="text-emerald-700 shrink-0 mt-1" />
                         <div className="min-w-0">
-                          <div className="text-[12.5px] font-black text-slate-900 leading-tight">
+                          <div className="text-[12.5px] font-bold text-slate-900 leading-tight">
                             {tool.title}
                           </div>
                           <div className="text-[11.5px] text-slate-600 mt-1.5 leading-5 font-medium">
@@ -2036,14 +2066,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           <div className="mt-12">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
               <div>
-                <h3 className="text-[20px] lg:text-[24px] font-black text-slate-900">
+                <h3 className="text-[20px] lg:text-[24px] font-bold text-slate-900">
                   كتالوج الأنشطة الـ ١٢ الشامل — بطاقات المواصفات والتشغيل
                 </h3>
                 <p className="text-[13px] text-slate-600 font-medium mt-1">
                   تصفح كافة الأنشطة واضغط على أي نشاط لمعاينته في قمرة التشغيل أعلاه أو فتح تجربته الفورية
                 </p>
               </div>
-              <span className="text-[12px] font-bold text-slate-500">
+              <span className="text-[12px] font-bold text-slate-500 tabular-nums">
                 معروض: {arNum(filteredSectors.length)} من ١٢ نشاطاً
               </span>
             </div>
@@ -2057,33 +2087,33 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 return (
                   <div
                     key={sector.id}
-                    className={`bg-white border rounded-2xl p-5 transition-all shadow-xs flex flex-col justify-between ${
+                    className={`bg-white border rounded-xl p-5 transition-colors flex flex-col justify-between ${
                       isCurrent
-                        ? 'border-emerald-600 ring-2 ring-emerald-500/20 shadow-md'
-                        : 'border-slate-200 hover:border-emerald-300 hover:shadow-lg'
+                        ? 'border-emerald-600 ring-1 ring-emerald-500/30 shadow-sm'
+                        : 'border-slate-200 hover:border-emerald-300'
                     }`}
                   >
                     <div>
                       {/* رأس البطاقة */}
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
+                      <div className="flex items-center justify-between gap-2 mb-3 text-[11px]">
+                        <span className="font-mono font-bold text-slate-500 tabular-nums">
                           نشاط #{sector.code}
                         </span>
-                        <span className="text-[10.5px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="font-bold text-emerald-800">
                           {sector.categoryLabel}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-3 mb-2">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                        <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
                           <SectorIcon size={20} />
                         </div>
-                        <h4 className="text-[16px] font-black text-slate-900 leading-snug">
+                        <h4 className="text-[16px] font-bold text-slate-900 leading-snug">
                           {sector.name}
                         </h4>
                       </div>
 
-                      <p className="text-[12px] text-emerald-800 font-bold mb-3 leading-5">
+                      <p className="text-[12px] text-emerald-800 font-semibold mb-3 leading-5">
                         {sector.tagline}
                       </p>
 
@@ -2103,9 +2133,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => pickSector(fullIndex)}
-                        className={`h-9 px-3.5 rounded-xl text-[11.5px] font-black flex items-center gap-1.5 transition cursor-pointer ${
+                        className={`h-9 px-3.5 rounded-lg text-[11.5px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                           isCurrent
-                            ? 'bg-gradient-to-r from-emerald-700 to-teal-700 text-white'
+                            ? 'bg-emerald-700 text-white'
                             : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 hover:border-emerald-200'
                         }`}
                       >
@@ -2116,7 +2146,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => trySector(fullIndex)}
-                        className="text-[11.5px] font-bold text-emerald-800 hover:underline underline-offset-4 inline-flex items-center gap-1 cursor-pointer"
+                        className="text-[11.5px] font-bold text-emerald-800 hover:underline underline-offset-4 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         تجربة الكاشير
                         <ArrowLeft size={11} />
@@ -2134,18 +2164,17 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       <section id="screen" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-8 items-center">
           <div className="relative order-2 lg:order-1">
-            <div className="relative rounded-[22px] overflow-hidden border border-slate-800 bg-[#0B1220] shadow-xl">
-              <div className="h-[34px] bg-[#070B13] text-slate-300 border-b border-white/10 flex items-center px-4 gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                <span className="mr-auto text-[11px] font-bold text-slate-200">نظام حِسبة POS — واجهة كاشير سريعة باللمس</span>
+            <div className="relative rounded-xl overflow-hidden border border-slate-800 bg-[#0B1220] shadow-lg">
+              <div className="h-[34px] bg-[#070B13] text-slate-300 border-b border-white/10 flex items-center justify-between px-4">
+                <span className="text-[11px] font-bold text-slate-200">نظام حِسبة POS — واجهة كاشير سريعة باللمس</span>
+                <span className="text-[10px] font-mono text-emerald-400">تشغيل محلي</span>
               </div>
               <div className="bg-[#0D1526] p-3 sm:p-4">
                 <div className="flex gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center justify-between bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg px-3 py-2 shadow-xs">
+                    <div className="flex items-center justify-between bg-emerald-700 text-white rounded-lg px-3 py-2">
                       <span className="font-bold text-[12px]">قائمة الأصناف النشطة</span>
-                      <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">وردية مبيعات نشطة</span>
+                      <span className="text-[10px] text-emerald-100">وردية نشطة</span>
                     </div>
                     <div className="mt-2.5 grid grid-cols-3 gap-2">
                       {[
@@ -2156,17 +2185,17 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         { n: 'سلطة سيزر', p: '٣٥ ج' },
                         { n: 'حلوى شرقية', p: '٢٥ ج' },
                       ].map((item) => (
-                        <div key={item.n} className="bg-[#111C31] border border-white/10 rounded-lg p-2 text-center shadow-xs">
+                        <div key={item.n} className="bg-[#111C31] border border-white/10 rounded-lg p-2 text-center">
                           <div className="text-[10.5px] font-bold text-slate-200 truncate">{item.n}</div>
-                          <div className="text-[11.5px] font-black text-emerald-400 mt-1 font-mono">{item.p}</div>
+                          <div className="text-[11.5px] font-bold text-emerald-400 mt-1 font-mono tabular-nums">{item.p}</div>
                         </div>
                       ))}
                     </div>
                   </div>
-                  <div className="w-[40%] bg-[#111C31] border border-white/10 rounded-xl p-3 shadow-xs flex flex-col justify-between">
+                  <div className="w-[40%] bg-[#111C31] border border-white/10 rounded-xl p-3 flex flex-col justify-between">
                     <div>
-                      <div className="text-[11.5px] font-black border-b border-white/10 pb-1.5 text-white">سلة البيع الحالية</div>
-                      <div className="mt-2 space-y-1.5 text-[10.5px] text-slate-300">
+                      <div className="text-[11.5px] font-bold border-b border-white/10 pb-1.5 text-white">سلة البيع الحالية</div>
+                      <div className="mt-2 space-y-1.5 text-[10.5px] text-slate-300 tabular-nums">
                         <div className="flex justify-between">
                           <span>وجبة كومبو ×١</span>
                           <span className="font-bold text-white font-mono">٧٥ ج</span>
@@ -2175,14 +2204,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                           <span>عصير برتقال ×١</span>
                           <span className="font-bold text-white font-mono">٣٠ ج</span>
                         </div>
-                        <div className="flex justify-between font-black border-t border-white/10 mt-2 pt-2 text-white">
+                        <div className="flex justify-between font-bold border-t border-white/10 mt-2 pt-2 text-white">
                           <span>الإجمالي</span>
-                          <span className="text-emerald-400 font-black font-mono">١٠٥ ج</span>
+                          <span className="text-emerald-400 font-bold font-mono">١٠٥ ج</span>
                         </div>
                       </div>
                     </div>
                     <div className="mt-3">
-                      <div className="w-full h-8 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[11px] font-bold flex items-center justify-center shadow-xs">
+                      <div className="w-full h-8 rounded-lg bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center">
                         حفظ وطباعة الفاتورة
                       </div>
                       <div className="mt-1.5 text-[9px] text-center text-slate-400 font-medium">فاتورة رقمية مشفرة بختم معتمد</div>
@@ -2191,58 +2220,59 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 </div>
               </div>
             </div>
-            <div className="absolute -right-2 -bottom-2 bg-white text-emerald-800 px-3.5 py-1.5 rounded-full text-[11px] font-bold shadow-md border border-emerald-300">
-              واجهة تشغيل محلية 100%
-            </div>
           </div>
 
           <div className="order-1 lg:order-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-bold">
-              <Sparkles size={13} className="text-emerald-700" />
+            <div className="text-[12px] font-bold text-emerald-800">
               واجهة مصممة هندسياً لبيئة العمل الشاقة
             </div>
-            <h2 className="mt-4 text-[26px] sm:text-[28px] font-black leading-[1.3] text-slate-900">
+            <h2 className="mt-2 text-[26px] sm:text-[28px] font-bold leading-[1.3] text-slate-900">
               تصميم كاشير مباشر
               <br />
-              يقلل أخطاء الإدخال بنسبة 95%
+              يقلل أخطاء الإدخال بنسبة <span className="font-mono tabular-nums">95%</span>
             </h2>
             <p className="mt-3 text-[14px] leading-7 text-slate-600 font-medium">
               تم توزيع عناصر الشاشة بعناية لتمكين المشغلين من إتمام المعاملات بثوانٍ معدودة. خطوط عريضة، أزرار واضحة، وأسعار محددة بدقة تجعل تدريب الموظف الجديد يستغرق دقائق معدودة.
             </p>
-            <div className="mt-5 space-y-3 text-[13px] font-bold text-slate-800">
+            <div className="mt-5 space-y-3 text-[13px] font-semibold text-slate-800">
               {[
                 'خط عريض وأيقونات واضحة تضمن سهولة القراءة السريعة',
                 'لوحة ألوان مدروسة هندسياً لراحة العين أثناء العمل المتواصل حتى 16 ساعة',
                 'إتمام الفاتورة والطباعة التلقائية بنقرة زر واحدة سريعة ومباشرة',
               ].map((item) => (
                 <div key={item} className="flex gap-2 items-start">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={12} />
-                  </span>
+                  <Check size={14} className="text-emerald-700 shrink-0 mt-1" />
                   <span>{item}</span>
                 </div>
               ))}
             </div>
 
             {/* صور معدات توضيحية */}
-            <div className="mt-6 grid grid-cols-3 gap-2">
+            <div className="mt-6 grid grid-cols-3 gap-2.5">
               {[
-                { src: printerImg, label: 'طابعة 80mm حرارية', icon: Printer },
-                { src: scannerImg, label: 'قارئ باركود ليزري', icon: ScanLine },
-                { src: scaleImg, label: 'ميزان إلكتروني ودرج', icon: Scale },
+                { key: 'hw-printer', src: printerImg, label: 'طابعة 80mm حرارية', icon: Printer },
+                { key: 'hw-scanner', src: scannerImg, label: 'قارئ باركود ليزري', icon: ScanLine },
+                { key: 'hw-scale', src: scaleImg, label: 'ميزان إلكتروني ودرج', icon: Scale },
               ].map((item) => (
-                <div key={item.label} className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs hover:border-emerald-300 transition">
-                  <img
-                    src={item.src}
-                    alt={`${item.label} (صورة توضيحية)`}
-                    className="w-full h-16 object-cover"
-                    width={900}
-                    height={672}
-                    loading="lazy"
-                    decoding="async"
-                  />
+                <div key={item.label} className="bg-white border border-slate-200 rounded-lg overflow-hidden hover:border-emerald-300 transition-colors">
+                  {!failedImages[item.key] ? (
+                    <img
+                      src={item.src}
+                      alt={`${item.label} (صورة توضيحية)`}
+                      onError={() => markImageFailed(item.key)}
+                      className="w-full h-16 object-cover"
+                      width={900}
+                      height={672}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className="w-full h-16 bg-slate-100 flex items-center justify-center">
+                      <item.icon size={20} className="text-emerald-700" />
+                    </div>
+                  )}
                   <div className="px-2 py-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-800 bg-slate-50 border-t border-slate-200">
-                    <item.icon size={12} className="text-emerald-700" />
+                    <item.icon size={12} className="text-emerald-700 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </div>
                 </div>
@@ -2256,10 +2286,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       <section id="try" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-12">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
           <div>
-            <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+            <span className="text-[12px] font-bold text-emerald-800">
               معاينة تشغيلية فورية
             </span>
-            <h2 className="mt-2 text-[24px] lg:text-[28px] font-extrabold text-slate-900">
+            <h2 className="mt-1.5 text-[24px] lg:text-[28px] font-bold text-slate-900">
               محاكاة تفاعلية فورية لنقطة البيع
             </h2>
           </div>
@@ -2270,32 +2300,27 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           تمكنك هذه المحاكاة من تجربة سرعة إدخال الفواتير بنفس بيئة العمل الفعلية: اختر الأصناف، عدّل الكميات، طبّق الخصم التجاري، وأغلق الفاتورة لمعاينة الإيصال الفوري برمز الاستجابة السريع.
         </p>
 
-        <div className="mt-4 mb-6 flex flex-wrap items-center gap-2.5 text-[11.5px] font-bold">
-          <span className="px-3 py-1 rounded-full bg-white text-slate-700 border border-slate-200 shadow-xs">
-            عرض تجريبي تفاعلي • بيانات للاختبار
-          </span>
-          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-            تشغيل فوري بدون اشتراك أو تسجيل
-          </span>
-          <span className="px-3 py-1 rounded-full bg-white text-slate-700 border border-slate-200 shadow-xs">
-            متوافق مع الشاشات اللمسية والكمبيوتر
-          </span>
+        <div className="mt-4 mb-6 flex flex-wrap items-center gap-2 text-[12px] font-semibold text-slate-600">
+          <span>عرض تجريبي تفاعلي · بيانات للاختبار</span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span className="text-emerald-800">تشغيل فوري بدون اشتراك أو تسجيل</span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span>متوافق مع الشاشات اللمسية والكمبيوتر</span>
         </div>
 
-        <div className="rounded-[24px] border border-slate-200 bg-white shadow-xl overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-black text-[13px] flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-bold text-[13px]">
               حِسبة POS — واجهة الكاشير التفاعلية المباشرة
             </span>
-            <span className="text-[11px] bg-emerald-950 text-emerald-300 px-3 py-0.5 rounded-full border border-emerald-500/40 font-bold">وردية مبيعات تجريبية نشطة</span>
+            <span className="text-[11px] text-emerald-300 font-semibold">وردية مبيعات تجريبية نشطة</span>
           </div>
 
           <div className="p-4 sm:p-6 grid lg:grid-cols-[1.15fr_0.85fr] gap-6 bg-slate-50/70">
             {/* الأصناف */}
             <div>
               <div className="flex items-center justify-between mb-3 gap-2">
-                <span className="text-[12.5px] font-black text-slate-900">الأصناف المتاحة — انقر للإضافة المباشرة</span>
+                <span className="text-[12.5px] font-bold text-slate-900">الأصناف المتاحة — انقر للإضافة المباشرة</span>
                 <button
                   type="button"
                   onClick={clearSimCart}
@@ -2310,10 +2335,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     key={product.id}
                     type="button"
                     onClick={() => addSimProduct(product)}
-                    className="bg-white border border-slate-200 rounded-xl p-3 text-center hover:border-emerald-500 hover:shadow-md active:scale-[0.98] transition-all cursor-pointer shadow-xs group"
+                    className="bg-white border border-slate-200 rounded-lg p-3 text-center hover:border-emerald-500 active:scale-[0.98] transition-colors cursor-pointer group"
                   >
                     <span className="block text-[12px] font-bold leading-5 text-slate-800 group-hover:text-emerald-700 truncate">{product.name}</span>
-                    <span className="block text-[13px] font-black text-emerald-700 font-mono mt-1.5">
+                    <span className="block text-[13px] font-bold text-emerald-700 font-mono tabular-nums mt-1.5">
                       {arNum(product.price)} ج.م
                     </span>
                   </button>
@@ -2322,14 +2347,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </div>
 
             {/* السلة / الفاتورة المقفلة */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col">
               {simReceipt ? (
                 <div>
                   <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-3 gap-2">
-                    <span className="text-[13.5px] font-black text-slate-900">فاتورة بيع رقم #{arNum(simReceipt.no)}</span>
-                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">معاينة موثقة</span>
+                    <span className="text-[13.5px] font-bold text-slate-900 tabular-nums">فاتورة بيع رقم #{arNum(simReceipt.no)}</span>
+                    <span className="text-[11px] font-bold text-emerald-800">معاينة موثقة</span>
                   </div>
-                  <div className="mt-3 space-y-2 text-[12.5px] text-slate-700">
+                  <div className="mt-3 space-y-2 text-[12.5px] text-slate-700 tabular-nums">
                     {simReceipt.lines.map((line) => (
                       <div key={line.id} className="flex justify-between gap-2">
                         <span className="truncate">
@@ -2338,23 +2363,23 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         <span className="font-bold shrink-0 font-mono text-slate-900">{arNum(line.price * line.qty)} ج.م</span>
                       </div>
                     ))}
-                    <div className="flex justify-between border-t border-dashed border-slate-200 pt-2.5 mt-2.5 text-[15.5px] font-black gap-2 text-slate-900">
+                    <div className="flex justify-between border-t border-dashed border-slate-200 pt-2.5 mt-2.5 text-[15.5px] font-bold gap-2 text-slate-900">
                       <span>إجمالي الفاتورة</span>
                       <span className="text-emerald-700 font-mono">{money(simReceipt.total)} ج.م</span>
                     </div>
                   </div>
-                  <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-center">
-                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-700">
+                  <div className="mt-4 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-3 text-center">
+                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700">
                       <Check size={16} />
                     </div>
-                    <p className="mt-2 text-[12px] font-bold text-slate-700 leading-6">
+                    <p className="mt-2 text-[12px] font-semibold text-slate-700 leading-6">
                       في بيئة العمل الفعلية، تصدر الفاتورة فورياً وتطبع حرارياً ومزودة برمز استجابة سريع TLV مشفر يمنع التكرار تماماً.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSimReceipt(null)}
-                    className="mt-4 w-full h-11 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold transition cursor-pointer shadow-sm"
+                    className="mt-4 w-full h-11 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold transition-colors cursor-pointer"
                   >
                     بدء معاملة جديدة
                   </button>
@@ -2362,8 +2387,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               ) : (
                 <div className="flex flex-col h-full">
                   <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-3 gap-2">
-                    <span className="text-[13.5px] font-black text-slate-900">سلة البيع الحالية</span>
-                    <span className="text-[11.5px] font-mono font-bold text-slate-500">رقم الفاتورة: #{arNum(simInvoiceNo)}</span>
+                    <span className="text-[13.5px] font-bold text-slate-900">سلة البيع الحالية</span>
+                    <span className="text-[11.5px] font-mono font-bold text-slate-500 tabular-nums">رقم الفاتورة: #{arNum(simInvoiceNo)}</span>
                   </div>
 
                   <div
@@ -2371,7 +2396,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     aria-live="polite"
                   >
                     {simLines.length === 0 ? (
-                      <p className="text-[12.5px] text-slate-500 text-center py-8 border border-dashed border-slate-200 rounded-xl bg-slate-50 font-medium">
+                      <p className="text-[12.5px] text-slate-500 text-center py-8 border border-dashed border-slate-200 rounded-lg bg-slate-50 font-medium">
                         السلة فارغة — انقر على أي صنف من القائمة لإضافته فوراً
                       </p>
                     ) : (
@@ -2387,7 +2412,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                             >
                               -
                             </button>
-                            <span className="w-5 text-center font-mono font-black text-slate-900">{arNum(line.qty)}</span>
+                            <span className="w-5 text-center font-mono font-bold tabular-nums text-slate-900">{arNum(line.qty)}</span>
                             <button
                               type="button"
                               aria-label={`زيادة ${line.name}`}
@@ -2397,7 +2422,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                               +
                             </button>
                           </span>
-                          <span className="w-16 text-left font-mono font-black shrink-0 text-emerald-700">
+                          <span className="w-16 text-left font-mono font-bold tabular-nums shrink-0 text-emerald-700">
                             {arNum(line.price * line.qty)} ج
                           </span>
                         </div>
@@ -2405,7 +2430,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-3 border-t border-dashed border-slate-200 pt-2.5 space-y-2 text-[12.5px] text-slate-600">
+                  <div className="mt-3 border-t border-dashed border-slate-200 pt-2.5 space-y-2 text-[12.5px] text-slate-600 tabular-nums">
                     <div className="flex justify-between gap-2">
                       <span>الإجمالي قبل الخصم</span>
                       <span className="font-mono font-bold text-slate-900">{money(simSubtotal)} ج.م</span>
@@ -2414,7 +2439,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       type="button"
                       onClick={() => setSimDiscount((value) => !value)}
                       aria-pressed={simDiscount}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-[11.5px] font-bold cursor-pointer transition ${
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-[11.5px] font-bold cursor-pointer transition-colors ${
                         simDiscount
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
@@ -2423,7 +2448,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       <span>خصم تجاري ١٠٪ — انقر للتطبيق</span>
                       <span className="font-mono font-bold">{simDiscount ? `خصم ${arNum(simDiscountValue)} ج` : 'بدون خصم'}</span>
                     </button>
-                    <div className="flex justify-between gap-2 text-[16px] font-black pt-1 text-slate-900">
+                    <div className="flex justify-between gap-2 text-[16px] font-bold pt-1 text-slate-900">
                       <span>إجمالي الفاتورة</span>
                       <span className="text-emerald-700 font-mono">{money(simTotal)} ج.م</span>
                     </div>
@@ -2433,7 +2458,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     type="button"
                     onClick={printSimInvoice}
                     disabled={!simLines.length}
-                    className="mt-4 w-full h-11 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[13.5px] font-black disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-md"
+                    className="mt-4 w-full h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[13.5px] font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     حفظ وإصدار الفاتورة التجريبية
                   </button>
@@ -2451,15 +2476,15 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       <section id="proof" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
           <div>
-            <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+            <span className="text-[12px] font-bold text-emerald-800">
               القيمة التشغيلية المحققة
             </span>
-            <h2 className="mt-2 text-[22px] lg:text-[26px] font-extrabold text-slate-900">تجارب واقعية ونماذج تشغيلية</h2>
+            <h2 className="mt-1.5 text-[22px] lg:text-[26px] font-bold text-slate-900">تجارب واقعية ونماذج تشغيلية</h2>
           </div>
           <span className="text-[13px] text-slate-600 font-bold">حلول ميدانية أثبتت كفاءتها واستقرارها</span>
         </div>
 
-        <div className="mb-6 text-[12.5px] font-bold text-slate-700 bg-white border border-slate-200 rounded-xl px-4 py-3 inline-flex items-start gap-2.5 max-w-full shadow-xs">
+        <div className="mb-6 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl px-4 py-3 inline-flex items-start gap-2.5 max-w-full">
           <ShieldCheck size={18} className="text-emerald-700 shrink-0 mt-0.5" />
           <span>
             هذه النماذج تعكس الأثر التشغيلي والمحاسبي الذي تحققه منظومة «حِسبة» عبر قطاعات متنوعة من حيث سرعة البيع ودقة الجرد وضبط الصناديق.
@@ -2470,31 +2495,31 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           {[
             {
               shop: 'قطاع المطاعم والمقاهي',
-              owner: 'نموذج تشغيلي — القاهرة',
+              owner: 'نموذج تشغيلي · القاهرة',
               text: 'انتقال كامل من تسجيل الفواتير اليدوي إلى دورة آلية تربط الكاشير بطابعات المطبخ والطلبات الخارجية، مما وفّر أكثر من ساعتين في تقفيل الوردية اليومية وتدقيق الصناديق.',
             },
             {
               shop: 'قطاع التجزئة والمحامص',
-              owner: 'نموذج تشغيلي — الجيزة',
+              owner: 'نموذج تشغيلي · الجيزة',
               text: 'ضبط أوزان الجرامات والخلطات بأسعار متغيرة وربط ميزان الباركود الإلكتروني مباشرة بنقطة البيع، مما أنهى تماماً أي فروق في المخزون أو عجز في حسابات نهاية اليوم.',
             },
             {
               shop: 'قطاع الملابس والمتاجر',
-              owner: 'نموذج تشغيلي — الإسكندرية',
+              owner: 'نموذج تشغيلي · الإسكندرية',
               text: 'إدارة متكاملة للألوان والمقاسات وسياسات الاستبدال بالباركود، مع واجهة مبسطة تمكن الموظف الجديد من بدء البيع خلال 10 دقائق دون الحاجة لتدريب معقد.',
             },
           ].map((item, index) => (
             <div
               key={index}
-              className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between border-t-4 border-t-emerald-600"
+              className="bg-white border border-slate-200 rounded-xl p-6 hover:border-emerald-300 transition-colors flex flex-col justify-between"
             >
               <div className="text-[13px] leading-7 font-medium text-slate-700 min-h-[75px]">{item.text}</div>
               <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-3.5">
-                <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center text-[13px] font-black shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center text-[13px] font-bold shrink-0">
                   {item.shop.charAt(5) || 'م'}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-black text-[13.5px] text-slate-900 truncate">{item.shop}</div>
+                  <div className="font-bold text-[13.5px] text-slate-900 truncate">{item.shop}</div>
                   <div className="text-[11.5px] text-slate-500 font-medium">{item.owner}</div>
                 </div>
               </div>
@@ -2505,13 +2530,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
       {/* ---------------- CALCULATOR & COMPARISON MATRIX (مقايسة النشاط والعتاد) ---------------- */}
       <section id="calculator" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-12">
-        <div className="bg-white border border-slate-200 rounded-[28px] p-6 sm:p-8 lg:p-10 shadow-xl space-y-10">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 lg:p-10 shadow-sm space-y-10">
           <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 items-start">
             <div>
-              <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+              <span className="text-[12px] font-bold text-emerald-800">
                 مُخطط ومقايسة النشاط والعتاد
               </span>
-              <h2 className="mt-2 text-[24px] lg:text-[30px] font-extrabold leading-[1.3] text-slate-900">
+              <h2 className="mt-1.5 text-[24px] lg:text-[30px] font-bold leading-[1.3] text-slate-900">
                 مقايسة هندسية مخصصة
                 <br />
                 حسب طبيعة نشاطك التجاري
@@ -2539,9 +2564,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         key={sec.id}
                         type="button"
                         onClick={() => setCalcSector(sec.id)}
-                        className={`py-2.5 px-3 rounded-xl text-[12.5px] font-bold border transition cursor-pointer text-center ${
+                        className={`py-2.5 px-3 rounded-lg text-[12.5px] font-bold border transition-colors cursor-pointer text-center ${
                           calcSector === sec.id
-                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                            ? 'bg-emerald-700 text-white border-emerald-700'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-white'
                         }`}
                       >
@@ -2555,7 +2580,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 <div>
                   <div className="flex justify-between text-[13px] font-bold mb-2 text-slate-900">
                     <span>٢. عدد نقاط الكاشير المطلوبة:</span>
-                    <span className="font-mono font-black text-emerald-700 tabular-nums">{arNum(calcDevices)} {calcDevices === 1 ? 'جهاز رئيسي' : 'أجهزة تشغيل'}</span>
+                    <span className="font-mono font-bold text-emerald-700 tabular-nums">{arNum(calcDevices)} {calcDevices === 1 ? 'جهاز رئيسي' : 'أجهزة تشغيل'}</span>
                   </div>
                   <div className="grid grid-cols-5 gap-2">
                     {[1, 2, 3, 5, 10].map((num) => (
@@ -2563,9 +2588,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         key={num}
                         type="button"
                         onClick={() => setCalcDevices(num)}
-                        className={`py-2 rounded-xl text-[13px] font-mono font-black border transition cursor-pointer tabular-nums ${
+                        className={`py-2 rounded-lg text-[13px] font-mono font-bold border transition-colors cursor-pointer tabular-nums ${
                           calcDevices === num
-                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                            ? 'bg-emerald-700 text-white border-emerald-700'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-white'
                         }`}
                       >
@@ -2598,7 +2623,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                               prev.includes(hw.id) ? prev.filter((x) => x !== hw.id) : [...prev, hw.id]
                             );
                           }}
-                          className={`w-full text-right p-3 rounded-xl border text-[12.5px] font-bold flex items-center justify-between transition cursor-pointer ${
+                          className={`w-full text-right p-3 rounded-lg border text-[12.5px] font-bold flex items-center justify-between transition-colors cursor-pointer ${
                             isSelected
                               ? 'bg-emerald-50/70 border-emerald-400 text-emerald-900'
                               : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-white'
@@ -2606,13 +2631,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                         >
                           <span>{hw.label}</span>
                           <span
-                            className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black border shrink-0 ${
+                            className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold border shrink-0 ${
                               isSelected
                                 ? 'bg-emerald-700 text-white border-emerald-700'
                                 : 'bg-white border-slate-300 text-transparent'
                             }`}
                           >
-                            ✓
+                            <Check size={12} />
                           </span>
                         </button>
                       );
@@ -2623,18 +2648,18 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </div>
 
             {/* بطاقة مواصفات المقايسة */}
-            <div className="bg-slate-50 border border-slate-200 rounded-[24px] p-6 lg:p-7 shadow-sm relative overflow-hidden">
-              <div className="text-[12px] font-black text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-md inline-block mb-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 lg:p-7 relative overflow-hidden">
+              <div className="text-[12px] font-bold text-emerald-800 mb-2">
                 ملخص دراسة التجهيز والجدوى
               </div>
-              <div className="text-[18px] font-black text-slate-900 leading-snug">
+              <div className="text-[18px] font-bold text-slate-900 leading-snug">
                 ترخيص دائم مدى الحياة لكل جهاز
               </div>
-              <div className="mt-1 text-[13px] text-slate-500 font-bold">
+              <div className="mt-1 text-[13px] text-slate-500 font-semibold">
                 بدون أي اشتراكات شهرية إجبارية نهائياً
               </div>
 
-              <div className="mt-4 p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-[12.5px]">
+              <div className="mt-4 p-4 rounded-lg bg-white border border-slate-200 space-y-2.5 text-[12.5px]">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">النشاط المحدد:</span>
                   <span className="font-bold text-slate-900">
@@ -2648,15 +2673,15 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 </div>
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">عدد نقاط الكاشير:</span>
-                  <span className="font-mono font-bold text-slate-900">{arNum(calcDevices)} جهاز</span>
+                  <span className="font-mono font-bold tabular-nums text-slate-900">{arNum(calcDevices)} جهاز</span>
                 </div>
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">ملحقات العتاد:</span>
-                  <span className="font-bold text-emerald-700">{arNum(calcSelectedHardware.length)} ملحقات مختارة</span>
+                  <span className="font-bold tabular-nums text-emerald-700">{arNum(calcSelectedHardware.length)} ملحقات مختارة</span>
                 </div>
                 <div className="flex justify-between items-center pt-1">
                   <span className="text-slate-500 font-medium">الاشتراك الشهري:</span>
-                  <span className="font-mono font-black text-emerald-700 text-[14px]">٠ ج.م / شهر (وفر تشغيلي)</span>
+                  <span className="font-mono font-bold tabular-nums text-emerald-700 text-[14px]">٠ ج.م / شهر (وفر تشغيلي)</span>
                 </div>
               </div>
 
@@ -2667,7 +2692,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   'فاتورة إلكترونية معتمدة برمز QR مشفر متوافق مع هيئة الضرائب',
                 ].map((item) => (
                   <li key={item} className="flex gap-2 items-start">
-                    <span className="text-emerald-700 font-black shrink-0">✓</span>
+                    <Check size={13} className="text-emerald-700 shrink-0 mt-1" />
                     <span className="leading-5">{item}</span>
                   </li>
                 ))}
@@ -2687,12 +2712,12 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-6 w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-[13px] flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                className="mt-6 w-full h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <MessageCircle size={16} />
                 اطلب المقايسة الهندسية المخصصة على واتساب
               </a>
-              <div className="mt-2.5 text-[11px] text-slate-500 text-center font-bold">
+              <div className="mt-2.5 text-[11px] text-slate-500 text-center font-semibold">
                 دراسة فنية مجانية · معاينة وتجربة عملية قبل الشراء
               </div>
             </div>
@@ -2700,42 +2725,42 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
           {/* B2B Executive Comparison Matrix — بدون أسماء منافسين إطلاقاً وبألوان نهارية */}
           <div className="pt-6 border-t border-slate-200">
-            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-4">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-4">
               مقارنة معمارية واقتصادية: منظومة «حِسبة» مقابل الأنظمة السحابية بنظام الاشتراكات
             </h3>
-            <div className="overflow-x-auto no-scrollbar border border-slate-200 rounded-2xl shadow-xs">
+            <div className="overflow-x-auto no-scrollbar border border-slate-200 rounded-xl">
               <table className="w-full text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-800 font-black">
-                    <th className="py-3.5 px-4 rounded-tr-2xl">معيار المقارنة</th>
-                    <th className="py-3.5 px-4 bg-emerald-50 text-emerald-900 font-black border-x border-emerald-200">منظومة حِسبة (ترخيص دائم · تشغيل محلي 100%)</th>
-                    <th className="py-3.5 px-4 rounded-tl-2xl text-slate-600">الأنظمة السحابية التقليدية بنظام الاشتراكات الشهرية</th>
+                  <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-800 font-bold">
+                    <th className="py-3.5 px-4">معيار المقارنة</th>
+                    <th className="py-3.5 px-4 bg-emerald-50 text-emerald-900 font-bold border-x border-emerald-200">منظومة حِسبة (ترخيص دائم · تشغيل محلي 100%)</th>
+                    <th className="py-3.5 px-4 text-slate-600">الأنظمة السحابية التقليدية بنظام الاشتراكات الشهرية</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700 bg-white">
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">نموذج الدفع والتكاليف</td>
-                    <td className="py-3.5 px-4 bg-emerald-50/50 font-black text-emerald-900 border-x border-emerald-200">ترخيص دائم لمرة واحدة لكل جهاز (بدون اشتراك شهري إجباري)</td>
+                    <td className="py-3.5 px-4 bg-emerald-50/50 font-bold text-emerald-900 border-x border-emerald-200">ترخيص دائم لمرة واحدة لكل جهاز (بدون اشتراك شهري إجباري)</td>
                     <td className="py-3.5 px-4 text-slate-500">اشتراكات متكررة كل شهر وسنة تتضاعف بتوسع نشاطك وتكلفك آلافاً سنوياً</td>
                   </tr>
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">الاعتماد على الإنترنت</td>
-                    <td className="py-3.5 px-4 bg-emerald-50/50 font-black text-emerald-900 border-x border-emerald-200">تشغيل محلي أوفلاين 100% دون الحاجة لأي اتصال نهائياً</td>
+                    <td className="py-3.5 px-4 bg-emerald-50/50 font-bold text-emerald-900 border-x border-emerald-200">تشغيل محلي أوفلاين 100% دون الحاجة لأي اتصال نهائياً</td>
                     <td className="py-3.5 px-4 text-slate-500">يتوقف الكاشير أو يعاني من بطء شديد وتعطيل للزبائن عند ضعف الشبكة</td>
                   </tr>
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">سرية وأمان البيانات</td>
-                    <td className="py-3.5 px-4 bg-emerald-50/50 font-black text-emerald-900 border-x border-emerald-200">البيانات مشفرة محلياً على أجهزتك ومملوكة لك بالكامل مدى الحياة</td>
+                    <td className="py-3.5 px-4 bg-emerald-50/50 font-bold text-emerald-900 border-x border-emerald-200">البيانات مشفرة محلياً على أجهزتك ومملوكة لك بالكامل مدى الحياة</td>
                     <td className="py-3.5 px-4 text-slate-500">البيانات على سيرفرات خارجية وفي حال التوقف تفقد سجلاتك التاريخية</td>
                   </tr>
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">ربط العتاد والملحقات</td>
-                    <td className="py-3.5 px-4 bg-emerald-50/50 font-black text-emerald-900 border-x border-emerald-200">دعم مباشر لطابعات ESC/POS، موازين الباركود، وشاشات المطبخ KDS</td>
+                    <td className="py-3.5 px-4 bg-emerald-50/50 font-bold text-emerald-900 border-x border-emerald-200">دعم مباشر لطابعات ESC/POS، موازين الباركود، وشاشات المطبخ KDS</td>
                     <td className="py-3.5 px-4 text-slate-500">يتطلب شراء أجهزة وموديلات محددة ورسوم ترخيص إضافية لكل شاشة أو طابعة</td>
                   </tr>
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">الاعتماد الضريبي</td>
-                    <td className="py-3.5 px-4 bg-emerald-50/50 font-black text-emerald-900 border-x border-emerald-200">تشفير QR متوافق مع مصلحة الضرائب المصرية و ZATCA المرحلة الثانية</td>
+                    <td className="py-3.5 px-4 bg-emerald-50/50 font-bold text-emerald-900 border-x border-emerald-200">تشفير QR متوافق مع مصلحة الضرائب المصرية و ZATCA المرحلة الثانية</td>
                     <td className="py-3.5 px-4 text-slate-500">رسوم تكامل إضافية ومحدودية في تخصيص بنود الفاتورة والشعار</td>
                   </tr>
                 </tbody>
@@ -2748,10 +2773,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       {/* ---------------- PRICING (خطط الترخيص والتجهيز) ---------------- */}
       <section id="pricing" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-12">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+          <span className="text-[12px] font-bold text-emerald-800">
             خطط الترخيص والتجهيز الهندسي
           </span>
-          <h2 className="mt-2 text-[26px] sm:text-[30px] font-extrabold leading-[1.3] text-slate-900">
+          <h2 className="mt-1.5 text-[26px] sm:text-[30px] font-bold leading-[1.3] text-slate-900">
             ترخيص دائم لكل جهاز — بدون أي اشتراك شهري
           </h2>
           <p className="mt-3 text-[14px] text-slate-600 leading-7 font-medium">
@@ -2804,36 +2829,26 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           ].map((pkg) => (
             <div
               key={pkg.name}
-              className={`rounded-[24px] p-6 sm:p-7 flex flex-col border-2 transition ${
+              className={`rounded-xl p-6 sm:p-7 flex flex-col border transition-colors ${
                 pkg.popular
-                  ? 'bg-white border-emerald-600 shadow-xl relative'
-                  : 'bg-white border-slate-200 shadow-sm hover:shadow-md'
+                  ? 'bg-white border-emerald-600 ring-1 ring-emerald-600/20 shadow-md relative'
+                  : 'bg-white border-slate-200 hover:border-emerald-300'
               }`}
             >
-              {pkg.popular && (
-                <div className="absolute -top-3.5 right-6 bg-emerald-700 text-white text-[11px] font-black px-3.5 py-1 rounded-full shadow-sm">
-                  الخيار الهندسي الأكثر طلباً
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-black ${
-                    pkg.popular ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  باقة تشغيل معتمدة
+              <div className="flex items-center justify-between gap-2 mb-3 text-[11.5px]">
+                <span className={`font-bold ${pkg.popular ? 'text-emerald-800' : 'text-slate-500'}`}>
+                  {pkg.popular ? 'الخيار الهندسي الأكثر طلباً' : 'باقة تشغيل معتمدة'}
                 </span>
-                <span className="text-[12px] font-bold text-emerald-700">ترخيص دائم لمرة واحدة</span>
+                <span className="font-semibold text-emerald-700">ترخيص دائم لمرة واحدة</span>
               </div>
 
-              <h3 className="text-[20px] font-extrabold leading-[1.35] text-slate-900">{pkg.name}</h3>
-              <p className="mt-1 text-[12.5px] text-slate-500 font-bold">{pkg.tag}</p>
+              <h3 className="text-[20px] font-bold leading-[1.35] text-slate-900">{pkg.name}</h3>
+              <p className="mt-1 text-[12.5px] text-slate-500 font-semibold">{pkg.tag}</p>
 
               {/* بطاقة التسعير المخصص حسب النشاط والعتاد */}
-              <div className="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="mt-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="text-[11px] font-bold text-slate-500">التكلفة والتقدير المالي:</div>
-                <div className="text-[15px] font-black text-emerald-800 mt-0.5">
+                <div className="text-[15px] font-bold text-emerald-800 mt-0.5">
                   {pkg.quoteText}
                 </div>
                 <div className="text-[11.5px] text-slate-600 mt-1">
@@ -2856,7 +2871,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 href={waLink(`مرحباً م. محمد نبيل، أود طلب دراسة هندسية وعرض أسعار مخصص لباقة «${pkg.name}» لمنظومة حِسبة وطريقة تفعيلها لنشاطي.`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`mt-6 w-full h-11 rounded-xl text-[13px] font-black flex items-center justify-center gap-2 transition shadow-sm ${
+                className={`mt-6 w-full h-11 rounded-lg text-[13px] font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                   pkg.popular
                     ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
                     : 'bg-slate-900 hover:bg-slate-800 text-white'
@@ -2869,14 +2884,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           ))}
         </div>
 
-        <div className="mt-8 bg-emerald-50 border border-emerald-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="text-[13.5px] font-bold text-slate-800">
-            <span className="text-emerald-800 font-black">جلسة تجربة حية واستشارة هندسية مجانية</span> — نختبر فيها توافق المنظومة مع معداتك ودورة عملك قبل أي التزام مالي.
+        <div className="mt-8 bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="text-[13.5px] font-semibold text-slate-800">
+            <span className="text-emerald-800 font-bold">جلسة تجربة حية واستشارة هندسية مجانية</span> — نختبر فيها توافق المنظومة مع معداتك ودورة عملك قبل أي التزام مالي.
           </div>
           <button
             type="button"
             onClick={() => scrollToId('hero-sim')}
-            className="h-10 px-5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-black flex items-center gap-2 transition cursor-pointer shadow-sm"
+            className="h-10 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[12.5px] font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             جرّب شاشة البيع الآن
             <ArrowLeft size={14} />
@@ -2888,10 +2903,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       <section id="faq" className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-12">
         <div className="grid lg:grid-cols-[0.85fr_1.15fr] gap-8 items-start">
           <div>
-            <span className="text-[12px] font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+            <span className="text-[12px] font-bold text-emerald-800">
               الدعم والاستشارات الفنية
             </span>
-            <h2 className="mt-2 text-[24px] lg:text-[28px] font-extrabold leading-[1.3] text-slate-900">
+            <h2 className="mt-1.5 text-[24px] lg:text-[28px] font-bold leading-[1.3] text-slate-900">
               الأسئلة الشائعة
               <br />
               والاستشارات الهندسية
@@ -2903,7 +2918,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               href={waLink('مرحباً م. محمد نبيل، لدي استفسار فني بخصوص منظومة حِسبة')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex h-11 px-6 rounded-full bg-[#25D366] text-white text-[13px] font-black items-center gap-2 hover:bg-[#20ba5a] transition shadow-sm"
+              className="mt-6 inline-flex h-11 px-6 rounded-lg bg-[#25D366] text-white text-[13px] font-bold items-center gap-2 hover:bg-[#20ba5a] transition-colors whitespace-nowrap"
             >
               <MessageCircle size={16} />
               استشارة مباشرة على واتساب
@@ -2912,7 +2927,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
           <div className="space-y-3">
             {FAQS.map((faq, index) => (
-              <div key={faq.q} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+              <div key={faq.q} className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-emerald-300 transition-colors">
                 <button
                   type="button"
                   id={`faq-btn-${index}`}
@@ -2921,7 +2936,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   aria-controls={`faq-panel-${index}`}
                   className="w-full flex items-center justify-between gap-3 px-5 py-4 text-right cursor-pointer"
                 >
-                  <span className="text-[14px] font-black leading-6 text-slate-900">{faq.q}</span>
+                  <span className="text-[14px] font-bold leading-6 text-slate-900">{faq.q}</span>
                   <ChevronDown
                     size={16}
                     className={`shrink-0 text-slate-400 transition-transform ${openFaq === index ? 'rotate-180 text-emerald-700' : ''}`}
@@ -2948,21 +2963,28 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-12 grid lg:grid-cols-[1.1fr_0.9fr] gap-10">
           <div>
             <div className="flex items-center gap-3.5">
-              <img
-                src="/icon.svg"
-                alt="شعار حِسبة — كل شغلك محسوب"
-                className="w-12 h-12 object-contain drop-shadow-md rounded-xl shrink-0 bg-white p-1"
-                width={48}
-                height={48}
-              />
+              {!failedImages['footer-logo'] ? (
+                <img
+                  src="/icon.svg"
+                  alt="شعار حِسبة — كل شغلك محسوب"
+                  onError={() => markImageFailed('footer-logo')}
+                  className="w-12 h-12 object-contain rounded-lg shrink-0 bg-white p-1"
+                  width={48}
+                  height={48}
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-lg bg-emerald-700 text-white font-bold text-xl flex items-center justify-center shrink-0">
+                  ح
+                </div>
+              )}
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[21px] text-white tracking-tight">حِسبة</span>
-                  <span className="text-[10px] font-extrabold text-emerald-300 bg-emerald-950/90 border border-emerald-500/40 px-2 py-0.5 rounded-md">
+                  <span className="font-bold text-[21px] text-white tracking-tight">حِسبة</span>
+                  <span className="text-[11px] font-mono text-emerald-300">
                     POS &amp; ERP
                   </span>
                 </div>
-                <div className="text-[12.5px] text-emerald-400 font-extrabold tracking-wide mt-0.5">
+                <div className="text-[12.5px] text-emerald-400 font-bold tracking-wide mt-0.5">
                   كل شغلك محسوب
                 </div>
               </div>
@@ -2972,13 +2994,13 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </p>
 
             {/* بطاقة توقيع واعتماد المهندس المعماري */}
-            <div className="mt-5 p-4 rounded-2xl bg-slate-800/90 border border-emerald-500/30 max-w-[480px]">
+            <div className="mt-5 p-4 rounded-xl bg-slate-800/90 border border-slate-700 max-w-[480px]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0">
                   <ShieldCheck size={20} />
                 </div>
                 <div>
-                  <div className="text-[14px] font-black text-white">
+                  <div className="text-[14px] font-bold text-white">
                     تصميم وتنفيذ وبرمجة: م/ محمد نبيل
                   </div>
                   <div className="text-[11.5px] text-emerald-400 font-medium">
@@ -2988,15 +3010,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-[11.5px] font-bold text-slate-300">
-              فواتير مشفرة وموقعة • ١٢ قطاعاً تجارياً معتمداً • ترخيص جهاز مدى الحياة
+            <div className="mt-4 text-[12px] font-medium text-slate-400">
+              فواتير مشفرة وموقعة · ١٢ قطاعاً تجارياً معتمداً · ترخيص جهاز مدى الحياة
             </div>
           </div>
 
           {/* بطاقة الاتصال المباشر والمعلومات الرسمية */}
-          <div className="bg-slate-800/80 border border-slate-700 rounded-[22px] p-6 shadow-xl">
-            <div className="font-bold text-[16px] text-white flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-6">
+            <div className="font-bold text-[16px] text-white">
               تواصل مباشر مع الإدارة والاستشارات الهندسية
             </div>
             <p className="mt-2 text-[12.5px] leading-6 text-slate-300">
@@ -3007,14 +3028,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 href={waLink('مرحباً م. محمد نبيل، أود الاستفسار عن منظومة حِسبة وتفعيلها لنشاطي التجاري')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-w-[140px] h-11 rounded-xl bg-[#25D366] text-white font-bold text-[12.5px] flex items-center justify-center gap-2 hover:bg-[#20ba5a] transition shadow-sm"
+                className="flex-1 min-w-[140px] h-11 rounded-lg bg-[#25D366] text-white font-bold text-[12.5px] flex items-center justify-center gap-2 hover:bg-[#20ba5a] transition-colors whitespace-nowrap"
               >
                 <MessageCircle size={15} />
                 محادثة واتساب
               </a>
               <a
                 href={`tel:${PHONE_DISPLAY}`}
-                className="h-11 px-5 rounded-xl bg-slate-700/80 border border-slate-600 text-white font-bold text-[12.5px] flex items-center gap-2 hover:bg-slate-700 transition font-mono"
+                className="h-11 px-5 rounded-lg bg-slate-700/80 border border-slate-600 text-white font-bold text-[12.5px] flex items-center gap-2 hover:bg-slate-700 transition-colors font-mono tabular-nums whitespace-nowrap"
                 dir="ltr"
               >
                 <Phone size={13} />
@@ -3066,7 +3087,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               <a href="/terms.html" className="hover:text-emerald-400 hover:underline underline-offset-4">
                 شروط الاستخدام
               </a>
-              <span className="text-slate-500">•</span>
+              <span className="text-slate-500">·</span>
               <a href="https://www.hesbapos.com" target="_blank" rel="noopener noreferrer" className="font-mono text-emerald-400 hover:underline underline-offset-4">
                 www.hesbapos.com
               </a>
@@ -3080,7 +3101,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-emerald-700 text-white px-5 py-3 rounded-full text-[12.5px] font-bold shadow-[0_12px_30px_rgba(0,0,0,0.5)] border border-emerald-400/40 text-center max-w-[92vw]"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-emerald-700 text-white px-5 py-3 rounded-lg text-[12.5px] font-bold shadow-lg border border-emerald-500/40 text-center max-w-[92vw]"
         >
           {toast}
         </div>

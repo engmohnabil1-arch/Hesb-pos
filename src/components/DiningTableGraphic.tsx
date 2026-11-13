@@ -173,13 +173,13 @@ export const DiningTableGraphic: React.FC<DiningTableGraphicProps> = ({
           badgeText: '#FFFFFF',
         }
       : {
-          tableFill: '#F0FDFA',
-          tableStroke: '#0F4C5C',
-          tableInner: '#CCFBF1',
-          activeChairFill: '#0F4C5C',
-          activeChairStroke: '#0B3946',
-          textPrimary: '#0F4C5C',
-          badgeBg: '#0F4C5C',
+          tableFill: '#ECFDF5',
+          tableStroke: '#059669',
+          tableInner: '#D1FAE5',
+          activeChairFill: '#0F172A',
+          activeChairStroke: '#0F172A',
+          textPrimary: '#0F172A',
+          badgeBg: '#0F172A',
           badgeText: '#FFFFFF',
         };
 
@@ -321,7 +321,7 @@ export const DiningTableGraphic: React.FC<DiningTableGraphicProps> = ({
           textAnchor="middle"
           fill={palette.badgeText}
           fontSize="12"
-          fontWeight="900"
+          fontWeight="700"
           fontFamily="monospace"
         >
           {tableNumber}
