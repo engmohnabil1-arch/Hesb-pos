@@ -1,6 +1,10 @@
 User-agent: *
 Allow: /
 Sitemap: https://www.hesbapos.com/sitemap.xml
+
+# --- حزم التوزيع الموقّعة (offline bundles للعميل) ---
+# ملفات تنفيذ كاملة للعميل، مش صفحات عامة. ممنوعة الأرشفة والفهرسة،
+# لأنها تحتوي على محرك الترخيص نفسه.
 Disallow: /Hesba-WebApp-Full.html
 Disallow: /Hesba-Full-System.html
 Disallow: /Hesba-POS-Standalone.html
@@ -8,3 +12,16 @@ Disallow: /Hesba-Admin-Standalone.html
 Disallow: /Hesba-Official-Website.html
 Disallow: /Hesba-Website-Standalone.html
 Disallow: /Bunni-POS-Standalone.html
+
+# --- بوابة المطور (مولّد التراخيص) ---
+# ملك المالك فقط. ممنوع الأرشفة والفهرسة.
+# الوصول مسموح بالتسليم اليدوي للعميل فقط، ومع ذلك يتطلّب تسجيل دخول
+# من جهة الخادم. نشر الملف ده علناً = انهيار نموذج «رخصة دائمة» بالكامل.
+Disallow: /Hesba-Developer-Keygen.html
+Disallow: /Hesba-Operations-Manual.html
+
+# --- حزم التحميل (APK / Windows USB) ---
+# ملفات ثنائية كبيرة تُوزَّع برابط مباشر للعميل، وليست للمحتوى القابل للفهرسة.
+Disallow: /*.zip
+Disallow: /*.apk
+Disallow: /*.gz
