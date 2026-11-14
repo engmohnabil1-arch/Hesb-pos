@@ -286,6 +286,45 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
   };
 }
 
+/**
+ * Files that must NEVER reach the published site.
+ *
+ * The developer keygen contains the master license salt and the full
+ * key-signing routine. Shipping it under public/ turned the marketing site
+ * into a public keygen: anyone could mint a LIFETIME customer license that
+ * the client bundle accepted. The keygen is generated on demand by
+ * src/utils/standaloneKeygenBuilder.ts and handed over manually, so it has
+ * no reason to live in the deployed output at all.
+ */
+const HESBA_NON_PUBLISHABLE = [
+  'Hesba-Developer-Keygen.html',
+  'Hesba-Developer-Keygen.html.gz',
+];
+
+function hesbaPublishGuardPlugin(): Plugin {
+  return {
+    name: 'hesba-publish-guard',
+    apply: 'build',
+    closeBundle() {
+      try {
+        const distDir = path.resolve(__dirname, 'dist');
+        const publicDir = path.resolve(__dirname, 'public');
+        for (const name of HESBA_NON_PUBLISHABLE) {
+          for (const dir of [distDir, publicDir]) {
+            const target = path.join(dir, name);
+            if (fs.existsSync(target)) {
+              fs.unlinkSync(target);
+              console.log(`[hesba-publish-guard] removed non-publishable file: ${target}`);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[hesba-publish-guard] failed to clean non-publishable files:', err);
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -293,6 +332,9 @@ export default defineConfig(() => {
       tailwindcss(),
       hesbaHardwareProxyPlugin(),
       hesbaStandaloneBundleUpdaterPlugin(),
+      // Runs last: the standalone bundle updater rewrites public/, the guard
+      // then strips whatever must not be published.
+      hesbaPublishGuardPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -343,6 +385,7 @@ export default defineConfig(() => {
           globIgnores: [
             '**/*Standalone*.html',
             '**/*WebApp-Full*.html',
+            '**/*Developer-Keygen*.html',
             // حزم التسليم للعميل (٢ ميجا للواحدة) مش محتاجة تتخبّط مع كل زيارة للاندنج
             '**/Hesba-Full-System.html',
             '**/Hesba-Official-Website.html',
@@ -355,6 +398,7 @@ export default defineConfig(() => {
             /^\/Bunni-POS-Standalone\.html$/,
             /^\/Hesba-Website-Standalone\.html$/,
             /^\/Hesba-WebApp-Full\.html$/,
+            /^\/Hesba-Developer-Keygen\.html$/,
             /^\/\.well-known\/.*/,
           ],
           runtimeCaching: [
@@ -413,8 +457,14 @@ export default defineConfig(() => {
       },
     },
     define: {
+      // Baking the AI provider key into the client bundle leaks it to every
+      // customer, because the bundle is a public, downloadable file. The key
+      // is now opt-in for local development only; production must proxy the
+      // provider call through a server function instead.
       'process.env.OPENROUTER_API_KEY': JSON.stringify(
-        process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
+        process.env.VITE_ALLOW_CLIENT_AI_KEY === 'true'
+          ? process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
+          : ''
       ),
     },
     optimizeDeps: {
