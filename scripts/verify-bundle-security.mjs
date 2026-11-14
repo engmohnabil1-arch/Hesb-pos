@@ -78,14 +78,19 @@ function listFiles(dir) {
 /**
  * Standalone bundles embed the application as gzip+base64 inside an atob()
  * call. Decode those so the scan sees the real code.
+ *
+ * A gzip member needs at least 10 bytes of header plus the deflate stream, so
+ * any real payload encodes to well over 32 base64 characters. The threshold is
+ * kept low on purpose: a high one would silently skip smaller embedded
+ * payloads and give a false "all clear".
  */
 function decodeEmbeddedPayloads(text) {
   const payloads = [];
-  const pattern = /atob\("([A-Za-z0-9+/=]{500,})"\)/g;
+  const pattern = /atob\(\s*"([A-Za-z0-9+/=\s]{32,})"\s*\)/g;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     try {
-      const raw = Buffer.from(match[1], 'base64');
+      const raw = Buffer.from(match[1].replace(/\s+/g, ''), 'base64');
       if (raw[0] === 0x1f && raw[1] === 0x8b) {
         payloads.push(zlib.gunzipSync(raw).toString('utf8'));
       }
