@@ -791,8 +791,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
           {/* Modal: Edit / Correct Expense Amount */}
           {editingExp && onEditExpense && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+              onClick={() => setEditingExp(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="تصحيح مبلغ أو بيان مصروف مسجل"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+              >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Edit3 className="h-4 w-4 text-slate-700" />
@@ -800,6 +809,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   </h3>
                   <button
                     type="button"
+                    aria-label="إغلاق"
                     onClick={() => setEditingExp(null)}
                     className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
                   >
@@ -884,8 +894,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: Create Treasury Voucher (Receipt / Payment / Internal Transfer) */}
       {voucherModalType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setVoucherModalType(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إصدار سند خزينة"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900">
                 {voucherModalType === 'receipt'
@@ -896,6 +915,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </h3>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setVoucherModalType(null)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1008,8 +1028,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: Printable Official Treasury Voucher */}
       {printableVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setPrintableVoucher(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="معاينة وطباعة السند المالي"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+          >
             <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
               <div className="text-xs font-semibold text-slate-600">
                 نظام حِسبة المالي — {currentBranch.name}
@@ -1086,14 +1115,25 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* Modal: New Expense */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل إيصال صرف مصروفات جديدة"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Receipt className="h-4 w-4 text-slate-800" />
                 <span>تسجيل إيصال صرف مصروفات جديدة</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowAddModal(false)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >

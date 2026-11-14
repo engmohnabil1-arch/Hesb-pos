@@ -11,7 +11,6 @@ import {
   Palette,
   Monitor,
   Layers,
-  Sparkles,
   Calculator,
   EyeOff,
   Lock,
@@ -109,7 +108,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         cafeSubName: 'الفرع الرئيسي',
         taxNumber: '310-894-221',
         commercialRecord: 'ت.س 99421 القاهرة',
-        footerNote: 'شكراً لزيارتكم.. نسعد بخدمتكم دائماً ✨',
+        footerNote: 'شكراً لزيارتكم.. نسعد بخدمتكم دائماً',
       }
     );
   });
@@ -914,7 +913,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   id: 'hybrid_printers_kds' as KitchenWorkflowMode,
                   title: 'النظام المزدوج (طابعتين + شاشة مسؤول تحضير معاً)',
                   desc: 'يطبع بون العميل وبون المطبخ ورقياً، ويعرض الطلب على شاشة المطبخ (KDS) في نفس الوقت.',
-                  icon: Sparkles,
+                  icon: CheckCircle2,
                 },
                 {
                   id: 'single_customer_print' as KitchenWorkflowMode,
@@ -1996,8 +1995,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
             {/* Privacy Policy Modal */}
             {showPrivacyModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-                <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4 max-h-[85vh] overflow-y-auto">
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+                onClick={() => setShowPrivacyModal(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="سياسة الخصوصية وأمان البيانات المعتمدة"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4 max-h-[85vh] overflow-y-auto"
+                >
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
                     <h3 className="text-sm sm:text-base font-bold text-slate-900">
                       سياسة الخصوصية وأمان البيانات المعتمدة
@@ -2056,8 +2064,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
             {/* Account & Data Reset Modal */}
             {showDeleteAccountConfirm && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-                <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4">
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+                onClick={() => {
+                  setShowDeleteAccountConfirm(false);
+                  setDeletionSubmittedMsg('');
+                }}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="تصفير كافة البيانات وإعادة ضبط المصنع"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4"
+                >
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
                     <h3 className="text-sm font-bold text-rose-700 flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 shrink-0" />

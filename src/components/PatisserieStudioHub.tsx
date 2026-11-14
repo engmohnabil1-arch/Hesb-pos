@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Scale,
-  Sparkles,
   Cake,
   RefreshCw,
   Gift,
@@ -241,7 +240,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       linePrice: singleLineCalculatedPrice,
     };
     setMixedBoxLines((prev) => [...prev, newLine]);
-    showToast(`تم إضافة ${netWeightGramsAfterTare} جرام صافي إلى العلبة المشكلة ✓`);
+    showToast(`تم إضافة ${netWeightGramsAfterTare} جرام صافي إلى العلبة المشكلة`);
   };
 
   const totalMixedGrams = mixedBoxLines.reduce((s, l) => s + l.grams, 0);
@@ -259,7 +258,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       unit: `${currentTareObj.label} (خصم فارغ ${currentTareObj.tareGrams}جم)`,
       notes: `مكونات العلبة: ${breakdownText} • خصم وزن العلبة الفارغة (${currentTareObj.tareGrams} جم) تلقائياً • تجهيز: ${selectedSalesperson}`,
     });
-    showToast('تم إرسال العلبة المشكلة الصافية إلى الفاتورة بنجاح ✓');
+    showToast('تم إرسال العلبة المشكلة الصافية إلى الفاتورة بنجاح');
   };
 
   const handlePushSingleWeighedItemToCart = () => {
@@ -274,7 +273,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
         currentTareObj.tareGrams
       } جم) = صافي ${netWeightGramsAfterTare} جم • تجهيز: ${selectedSalesperson}`,
     });
-    showToast('تم إضافة الوزن الصافي للفاتورة بعد خصم وزن العلبة الفارغة ✓');
+    showToast('تم إضافة الوزن الصافي للفاتورة بعد خصم وزن العلبة الفارغة');
   };
 
   // ============================================================================
@@ -383,9 +382,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     * { box-sizing: border-box; font-family: 'Cairo', Tahoma, sans-serif; }
     body { margin: 0; padding: 6px; width: 76mm; color: #000; background: #fff; font-size: 12px; }
     .box { border: 2px solid #000; border-radius: 6px; padding: 6px; margin-bottom: 8px; }
-    .title { font-size: 14px; font-weight: 900; text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 4px; margin-bottom: 5px; }
+    .title { font-size: 14px; font-weight: 700; text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 4px; margin-bottom: 5px; }
     .row { display: flex; justify-content: space-between; margin: 3px 0; font-size: 11px; }
-    .cut { border-top: 2px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; font-weight: 900; padding-top: 4px; }
+    .cut { border-top: 2px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; font-weight: 700; padding-top: 4px; }
   </style>
 </head>
 <body>
@@ -406,9 +405,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
         : ''
     }
   </div>
-  <div class="cut">✂️ يُفصل ويرسل لمعمل الحلواني والتزيين ✂️</div>
+  <div class="cut">--- يُفصل ويرسل لمعمل الحلواني والتزيين ---</div>
   <div class="box">
-    <div class="title">👨‍🍳 أمر تشغيل معمل التورت (${rec.orderCode})</div>
+    <div class="title">أمر تشغيل معمل التورت (${rec.orderCode})</div>
     <div class="row"><span>تاريخ التسليم:</span><strong>${rec.deliveryDateTime}</strong></div>
     <div class="row"><span>المقاس:</span><strong>${rec.cakeSizeLabel}</strong></div>
     <div class="row"><span>الحشو:</span><strong>${rec.cakeFlavorLabel}</strong></div>
@@ -461,7 +460,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
         customerPhone: newRec.customerPhone,
       });
     }
-    showToast(`تم تسجيل حجز التورتة (${newRec.orderCode}) وأمر تشغيل المعمل بنجاح ✓`);
+    showToast(`تم تسجيل حجز التورتة (${newRec.orderCode}) وأمر تشغيل المعمل بنجاح`);
   };
 
   // ============================================================================
@@ -536,7 +535,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     };
     setTrayLogs((prev) => [newTray, ...prev]);
     showToast(
-      `تم استلام ${count} صاج (${totalKg} كجم صافي) مع اعتماد ${allowanceGrams} جم سماحية تبخير شربات طبيعية ✓`
+      `تم استلام ${count} صاج (${totalKg} كجم صافي) مع اعتماد ${allowanceGrams} جم سماحية تبخير شربات طبيعية`
     );
   };
 
@@ -562,7 +561,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       });
     }
     showToast(
-      `تم تحويل ${parsedUpcycleGrams} جم بواقي إلى ${producedUpcycleUnits}× (${currentUpcycleRecipe.outputName}) بصافي ربح مسترد +${netRecoveredProfit} ج.م ✓`
+      `تم تحويل ${parsedUpcycleGrams} جم بواقي إلى ${producedUpcycleUnits}× (${currentUpcycleRecipe.outputName}) بصافي ربح مسترد +${netRecoveredProfit} ج.م`
     );
   };
 
@@ -571,7 +570,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   // ============================================================================
   const [sebouBabyName, setSebouBabyName] = useState<string>('المولود: زين');
   const [sebouGenderTheme, setSebouGenderTheme] = useState<string>(
-    '👶 مولود ولد (شريط ستان لبني وذهبي)'
+    'مولود ولد (شريط لبني وذهبي)'
   );
   const [sebouBoxStyle, setSebouBoxStyle] = useState<{ label: string; unitBoxCost: number }>({
     label: 'بونبونيرة أكريليك كريستال بالشمعة',
@@ -1464,13 +1463,13 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     onChange={(e) => setSebouGenderTheme(e.target.value)}
                     className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
                   >
-                    <option value="👶 مولود ولد (شريط ستان لبني وذهبي)">
+                    <option value="مولود ولد (شريط لبني وذهبي)">
                       مولود ولد (شريط لبني وذهبي)
                     </option>
-                    <option value="🎀 مولودة بنت (شريط ستان روز وذهبي)">
+                    <option value="مولودة بنت (شريط روز وذهبي)">
                       مولودة بنت (شريط روز وذهبي)
                     </option>
-                    <option value="💍 بونبونيرة خطوبة وزفاف (أبيض وذهبي)">
+                    <option value="خطوبة وزفاف (أبيض وذهبي)">
                       خطوبة وزفاف (أبيض وذهبي)
                     </option>
                   </select>
@@ -1552,7 +1551,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               {/* Left Column: Seasonal Kahk El-Eid & Mawlid Box Assembler (6 cols) */}
               <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
                 <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-slate-700" />
+                  <Gift className="h-4 w-4 text-slate-700" />
                   <span>
                     2. تجميع علب المواسم (كحك العيد بالسمن البلدي / حلاوة المولد)
                   </span>

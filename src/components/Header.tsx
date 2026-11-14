@@ -26,7 +26,6 @@ import {
   Flame,
   Menu,
   X,
-  Terminal,
   UtensilsCrossed,
   Coffee,
   Cake,
@@ -36,7 +35,7 @@ import {
   Dumbbell,
   Zap,
   BookOpen,
-  Sparkles,
+  Droplets,
   Carrot,
   Scissors,
 } from 'lucide-react';
@@ -100,7 +99,6 @@ interface HeaderProps {
   offlineQueueCount?: number;
   onOpenQrMenuModal?: (tab?: 'qr_menu' | 'customer_preview' | 'whatsapp_owner') => void;
   onOpenLandingPage?: () => void;
-  onOpenDeveloperApp?: () => void;
   lowStockCount?: number;
   activeKdsCount?: number;
   occupiedTablesCount?: number;
@@ -142,7 +140,6 @@ export const Header: React.FC<HeaderProps> = ({
   offlineQueueCount = 0,
   onOpenQrMenuModal,
   onOpenLandingPage,
-  onOpenDeveloperApp,
   lowStockCount = 0,
   activeKdsCount = 0,
   occupiedTablesCount = 0,
@@ -355,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({
       case 'bookstore_stationary':
         return <BookOpen className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
       case 'perfumery':
-        return <Sparkles className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
+        return <Droplets className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
       case 'produce_market':
         return <Carrot className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
       case 'beauty_salon':
@@ -575,11 +572,14 @@ export const Header: React.FC<HeaderProps> = ({
 
             {isNotifOpen && (
               <div
-                className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+                className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
                 onClick={() => setIsNotifOpen(false)}
                 dir="rtl"
               >
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="مركز التنبيهات التشغيلية"
                   className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3.5 text-right"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -704,11 +704,14 @@ export const Header: React.FC<HeaderProps> = ({
 
               {isToolsMenuOpen && (
                 <div
-                  className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+                  className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
                   onClick={() => setIsToolsMenuOpen(false)}
                   dir="rtl"
                 >
                   <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="أدوات وخدمات النظام السريعة"
                     className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-1.5 text-right"
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -857,20 +860,6 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>الموقع التعريفي وباقات النظام</span>
                       </button>
                     )}
-
-                    {userRole === 'admin' && onOpenDeveloperApp && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          onOpenDeveloperApp();
-                        }}
-                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 transition mt-1 cursor-pointer"
-                      >
-                        <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
-                        <span>كونسول التراخيص وتفعيل الأجهزة</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}
@@ -917,11 +906,14 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Mobile Bottom Sheet Menu */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-[999] flex items-end sm:hidden bg-slate-950/60 backdrop-blur-xs"
+          className="fixed inset-0 z-[999] flex items-end sm:hidden bg-slate-900/50 backdrop-blur-[2px]"
           onClick={() => setIsMobileMenuOpen(false)}
           dir={isEn ? 'ltr' : 'rtl'}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isEn ? 'Navigation and quick actions menu' : 'القائمة والإجراءات السريعة'}
             className="w-full max-h-[88vh] overflow-y-auto rounded-t-xl bg-white p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1132,24 +1124,6 @@ export const Header: React.FC<HeaderProps> = ({
                     <Globe className="h-4 w-4 text-slate-600 shrink-0" />
                     <span>
                       {isEn ? 'Official Website & Showcase' : 'الموقع الرسمي والكتالوج التعريفي'}
-                    </span>
-                  </div>
-                </button>
-              )}
-
-              {userRole === 'admin' && onOpenDeveloperApp && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onOpenDeveloperApp();
-                  }}
-                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Terminal className="h-4 w-4 text-emerald-700 shrink-0" />
-                    <span>
-                      {isEn ? 'Developer Portal & Keygen' : 'صفحة المطور وتوليد التراخيص'}
                     </span>
                   </div>
                 </button>

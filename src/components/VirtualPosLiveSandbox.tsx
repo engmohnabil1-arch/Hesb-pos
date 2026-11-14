@@ -3,7 +3,6 @@ import {
   ShoppingCart,
   Scan,
   Scale,
-  Sparkles,
   CheckCircle2,
   Trash2,
   Printer,

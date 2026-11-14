@@ -852,8 +852,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: New Purchase Order / GRN */}
       {showGrnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
+          onClick={() => setShowGrnModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل فاتورة مشتريات وإذن إضافة مخزني"
+            className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
@@ -870,6 +879,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowGrnModal(false)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
@@ -1102,8 +1112,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: Preview / Print GRN */}
       {previewGrn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setPreviewGrn(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="معاينة إذن إضافة مخزني معتمد"
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
                 <span className="text-[11px] font-semibold text-emerald-700">
@@ -1115,6 +1134,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setPreviewGrn(null)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
@@ -1220,14 +1240,25 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: New Supplier */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إضافة مورد جديد"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Truck className="h-4 w-4 text-slate-700" />
                 <span>إضافة مورد جديد</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowAddModal(false)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1324,11 +1355,22 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: Pay Supplier */}
       {selectedSupplierForPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setSelectedSupplierForPayment(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="سداد دفعة للمورد"
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900">سداد دفعة للمورد</h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setSelectedSupplierForPayment(null)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1403,8 +1445,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: Official 80mm Supplier Payment Voucher (سند صرف نقدية لمورد) */}
       {printableSupplierVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setPrintableSupplierVoucher(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="سند صرف نقدية لمورد"
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -1419,6 +1470,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setPrintableSupplierVoucher(null)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
@@ -1518,8 +1570,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: Purchase Return / Debit Note (إشعار مرتجع مشتريات للمورد) */}
       {showReturnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowReturnModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إذن مرتجع مشتريات للمورد"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <RotateCcw className="h-5 w-5 text-rose-600" />
@@ -1529,6 +1590,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowReturnModal(false)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1638,8 +1700,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
       {/* Modal: Supplier Statement of Account (كشف حساب مورد تفصيلي) */}
       {statementSupplier && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
+          onClick={() => setStatementSupplier(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`كشف حساب مورد: ${statementSupplier.name}`}
+            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between pb-3 border-b border-slate-200">
               <div>
                 <span className="text-[11px] font-semibold text-slate-500">
@@ -1654,6 +1725,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setStatementSupplier(null)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >

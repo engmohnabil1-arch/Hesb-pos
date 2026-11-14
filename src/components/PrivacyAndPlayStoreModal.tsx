@@ -13,7 +13,7 @@ import {
   Printer,
   Trash2,
   Key,
-  Sparkles,
+  Layers,
 } from 'lucide-react';
 
 interface PrivacyAndPlayStoreModalProps {
@@ -111,29 +111,37 @@ Password: 1234`;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-6 backdrop-blur-[2px] overflow-y-auto"
       dir="rtl"
+      onClick={onClose}
     >
-      <div className="w-full max-w-4xl rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="privacy-modal-title"
+        className="w-full max-w-4xl rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="bg-[#0F4C5C] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-white border-b border-slate-200 text-slate-900 px-5 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-white/15 flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5 text-amber-300" />
+            <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black">
+              <h2 id="privacy-modal-title" className="text-base sm:text-lg font-bold text-slate-900">
                 سياسة الخصوصية وشروط الاستخدام وأمان البيانات
               </h2>
-              <p className="text-xs text-teal-100 font-semibold">
-                حِسبة — كل شغلك محسوب (Hesba POS & ERP) · م. محمد نبيل
+              <p className="text-xs text-slate-500 font-medium">
+                حِسبة — كل شغلك محسوب (Hesba POS &amp; ERP) · م. محمد نبيل
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
+            aria-label="إغلاق النافذة"
+            className="h-9 w-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -141,13 +149,13 @@ Password: 1234`;
 
         {/* Sub-navigation Tabs */}
         {showPlayStoreGuideTab && (
-          <div className="flex items-center gap-2 px-5 pt-3 pb-2 bg-slate-50 border-b border-slate-200 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-2 px-5 pt-3 pb-2.5 bg-slate-50 border-b border-slate-200 shrink-0 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('privacy')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'privacy'
-                  ? 'bg-[#0F4C5C] text-white shadow-sm'
+                  ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
@@ -158,9 +166,9 @@ Password: 1234`;
             <button
               type="button"
               onClick={() => setActiveTab('playstore')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'playstore'
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
@@ -175,15 +183,15 @@ Password: 1234`;
           {activeTab === 'privacy' ? (
             <>
               {/* Direct Privacy Policy Document Link */}
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                  <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     <span>وثيقة سياسة الخصوصية وحماية البيانات المعتمدة:</span>
                   </div>
                   <div
                     dir="ltr"
-                    className="font-mono text-xs font-bold text-emerald-800 break-all"
+                    className="font-mono text-xs font-semibold text-emerald-800 break-all"
                   >
                     {publicPrivacyUrl}
                   </div>
@@ -192,7 +200,7 @@ Password: 1234`;
                   <button
                     type="button"
                     onClick={() => handleCopy('privacy_url', publicPrivacyUrl)}
-                    className="flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 text-xs font-black transition"
+                    className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {copiedId === 'privacy_url' ? (
                       <>
@@ -210,7 +218,7 @@ Password: 1234`;
                     href="/privacy-policy.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 rounded-xl bg-white border border-emerald-300 text-emerald-900 px-3 py-2 text-xs font-black hover:bg-emerald-100 transition"
+                    className="flex items-center gap-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 px-3 py-2 text-xs font-bold hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>فتح الوثيقة المستقلة</span>
@@ -220,9 +228,9 @@ Password: 1234`;
 
               {/* Arabic Privacy Policy Sections */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#0F4C5C]">
-                    <Lock className="h-4 w-4" />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                    <Lock className="h-4 w-4 text-emerald-600" />
                     <span>1. ملكية وحفظ البيانات</span>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
@@ -230,9 +238,9 @@ Password: 1234`;
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#0F4C5C]">
-                    <Camera className="h-4 w-4" />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                    <Camera className="h-4 w-4 text-emerald-600" />
                     <span>2. إذن الكاميرا والباركود</span>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
@@ -240,9 +248,9 @@ Password: 1234`;
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#0F4C5C]">
-                    <Printer className="h-4 w-4" />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                    <Printer className="h-4 w-4 text-emerald-600" />
                     <span>3. الطابعات والأجهزة</span>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
@@ -252,13 +260,13 @@ Password: 1234`;
               </div>
 
               {/* Detailed Legal Text */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 text-xs leading-relaxed">
-                <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 text-xs leading-relaxed">
+                <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
                   بنود سياسة الخصوصية وشروط الاستخدام المعتمدة
                 </h3>
                 <ul className="list-disc pr-5 space-y-1.5 text-slate-700">
                   <li>
-                    <strong>السرية التامة وعدم مشاركة البيانات:</strong> يلتزم نظام «حِسبة POS & ERP» بعدم بيع أو تأجير أو مشاركة أي بيانات تجارية أو مالية أو قوائم عملاء أو موردين مع أي جهات خارجية تحت أي ظرف.
+                    <strong>السرية التامة وعدم مشاركة البيانات:</strong> يلتزم نظام «حِسبة POS &amp; ERP» بعدم بيع أو تأجير أو مشاركة أي بيانات تجارية أو مالية أو قوائم عملاء أو موردين مع أي جهات خارجية تحت أي ظرف.
                   </li>
                   <li>
                     <strong>التشفير والرقابة المالية:</strong> يتم نقل البيانات السحابية عبر بروتوكول HTTPS/TLS المشفر، وتُحمى الصلاحيات الحساسة داخل النظام برمز المدير العام (Owner PIN) وسجل الرقابة الفوري (Audit Log).
@@ -270,13 +278,13 @@ Password: 1234`;
               </div>
 
               {/* Account & Data Reset Request Section */}
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 space-y-3">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black text-rose-900">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-900">
                     <Trash2 className="h-4 w-4 text-rose-700" />
                     <span>طلب مسح البيانات السحابية أو إنهاء التعاقد</span>
                   </div>
-                  <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-semibold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
                     حق حصري لمالك المنشأة
                   </span>
                 </div>
@@ -284,7 +292,7 @@ Password: 1234`;
                   يحق لمالك المنشأة في أي وقت طلب مسح نسخة البيانات السحابية الخاصة بفرعه نهائياً، أو التواصل المباشر مع الدعم الفني عبر البريد الرسمي: <span className="font-mono font-bold">engmohnabil1@gmail.com</span>
                 </p>
                 {deletionRequestSent ? (
-                  <div className="rounded-xl bg-emerald-100 border border-emerald-300 px-3.5 py-2.5 text-xs font-black text-emerald-900 flex items-center gap-2">
+                  <div className="rounded-lg bg-emerald-100 border border-emerald-300 px-3.5 py-2.5 text-xs font-bold text-emerald-900 flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     <span>
                       تم تسجيل طلبك بنجاح، وسيتم التواصل معك لتأكيد الإجراء خلال 24 ساعة.
@@ -292,13 +300,17 @@ Password: 1234`;
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row gap-2">
+                    <label htmlFor="privacy-deletion-contact" className="sr-only">
+                      رقم الهاتف أو البريد الإلكتروني للمنشأة
+                    </label>
                     <input
+                      id="privacy-deletion-contact"
                       type="text"
                       dir="ltr"
                       value={deletionEmailOrPhone}
                       onChange={(e) => setDeletionEmailOrPhone(e.target.value)}
                       placeholder="أدخل رقم الهاتف أو البريد الإلكتروني المسجل للمنشأة..."
-                      className="flex-1 rounded-xl bg-white border border-rose-200 px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-rose-500"
+                      className="flex-1 rounded-lg bg-white border border-rose-200 px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-rose-500"
                     />
                     <button
                       type="button"
@@ -306,7 +318,7 @@ Password: 1234`;
                         if (!deletionEmailOrPhone.trim()) return;
                         setDeletionRequestSent(true);
                       }}
-                      className="rounded-xl bg-rose-700 hover:bg-rose-800 text-white px-4 py-2 text-xs font-black transition shrink-0"
+                      className="rounded-lg bg-rose-700 hover:bg-rose-800 text-white px-4 py-2 text-xs font-bold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                     >
                       إرسال الطلب
                     </button>
@@ -318,19 +330,19 @@ Password: 1234`;
             /* TAB 2: GOOGLE PLAY STORE PUBLISHING & AAB KIT */
             <div className="space-y-5">
               {/* Step-by-Step Summary Banner */}
-              <div className="rounded-2xl bg-gradient-to-r from-[#0F4C5C] to-[#159A9C] text-white p-5 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-black text-amber-300">
-                  <Sparkles className="h-4 w-4" />
+              <div className="rounded-xl bg-slate-900 text-white p-5 space-y-2 border border-slate-800">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                  <Layers className="h-4 w-4" />
                   <span>الخطوات العملية لرفع التطبيق على Google Play في 10 دقائق</span>
                 </div>
-                <ol className="list-decimal pr-5 text-xs space-y-1.5 font-semibold leading-relaxed">
+                <ol className="list-decimal pr-5 text-xs space-y-1.5 font-medium leading-relaxed text-slate-200">
                   <li>
                     انسخ <strong>رابط التطبيق المنشور (HTTPS)</strong> وافتح موقع{' '}
                     <span className="font-mono underline">PWABuilder.com</span> واضغط{' '}
                     <strong>Package for Stores &rarr; Android (Google Play)</strong>.
                   </li>
                   <li>
-                    أدخل اسم الحزمة <span className="font-mono bg-black/25 px-1.5 py-0.5 rounded">com.hesbapos.erp</span> وحمّل ملف{' '}
+                    أدخل اسم الحزمة <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">com.hesbapos.erp</span> وحمّل ملف{' '}
                     <strong>Android App Bundle (.aab)</strong> الجاهز للرفع في Google Play Console.
                   </li>
                   <li>
@@ -339,10 +351,10 @@ Password: 1234`;
                 </ol>
               </div>
 
-              {/* 1. Reviewer Login Credentials (CRITICAL FOR PLAY STORE APPROVAL) */}
-              <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 space-y-2.5">
+              {/* 1. Reviewer Login Credentials */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs font-black text-amber-950">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
                     <Key className="h-4 w-4 text-amber-700" />
                     <span>
                       1. بيانات دخول فريق مراجعة جوجل (Google Play App Access — مهم جداً لعدم الرفض!)
@@ -351,11 +363,11 @@ Password: 1234`;
                   <button
                     type="button"
                     onClick={() => handleCopy('reviewer_creds', reviewerAccessInstructions)}
-                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 text-xs font-black transition"
+                    className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {copiedId === 'reviewer_creds' ? (
                       <>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                         <span>تم النسخ</span>
                       </>
                     ) : (
@@ -366,68 +378,89 @@ Password: 1234`;
                     )}
                   </button>
                 </div>
-                <p className="text-[11px] text-amber-900 font-semibold">
+                <p className="text-[11px] text-amber-900 font-medium">
                   في Google Play Console تحت قسم <strong>App Content &rarr; App Access</strong> اختر &quot;All or some functionality is restricted&quot; والصق النص التالي لكي يتمكن مراجع جوجل من تجربة التطبيق:
                 </p>
                 <pre
                   dir="ltr"
-                  className="rounded-xl bg-white border border-amber-200 p-3 text-[11px] font-mono text-slate-800 overflow-x-auto"
+                  className="rounded-lg bg-white border border-amber-200 p-3 text-[11px] font-mono text-slate-800 overflow-x-auto"
                 >
                   {reviewerAccessInstructions}
                 </pre>
               </div>
 
               {/* 2. Store Listing Copy (Name, Short Desc, Full Desc) */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <h3 className="text-sm font-black text-slate-900">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900">
                   2. نصوص صفحة المتجر الجاهزة للنسخ (Store Listing Metadata)
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-500">
+                      <span className="text-[11px] font-semibold text-slate-500">
                         اسم التطبيق في المتجر (أقل من 30 حرفاً):
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopy('store_title', storeTitleText)}
-                        className="text-xs font-black text-[#0F4C5C] hover:underline flex items-center gap-1"
+                        className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                       >
-                        {copiedId === 'store_title' ? 'تم النسخ ✓' : 'نسخ'}
+                        {copiedId === 'store_title' ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>تم النسخ</span>
+                          </>
+                        ) : (
+                          'نسخ'
+                        )}
                       </button>
                     </div>
-                    <div className="text-xs font-black text-slate-900">{storeTitleText}</div>
+                    <div className="text-xs font-bold text-slate-900">{storeTitleText}</div>
                   </div>
 
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-500">
+                      <span className="text-[11px] font-semibold text-slate-500">
                         الوصف القصير (أقل من 80 حرفاً):
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopy('store_short', storeShortDescText)}
-                        className="text-xs font-black text-[#0F4C5C] hover:underline flex items-center gap-1"
+                        className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                       >
-                        {copiedId === 'store_short' ? 'تم النسخ ✓' : 'نسخ'}
+                        {copiedId === 'store_short' ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>تم النسخ</span>
+                          </>
+                        ) : (
+                          'نسخ'
+                        )}
                       </button>
                     </div>
-                    <div className="text-xs font-bold text-slate-800">{storeShortDescText}</div>
+                    <div className="text-xs font-semibold text-slate-800">{storeShortDescText}</div>
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-500">
+                    <span className="text-[11px] font-semibold text-slate-500">
                       الوصف الكامل للتطبيق (Full Description):
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCopy('store_full', storeFullDescText)}
-                      className="text-xs font-black text-[#0F4C5C] hover:underline flex items-center gap-1"
+                      className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
                     >
-                      {copiedId === 'store_full' ? 'تم النسخ ✓' : 'نسخ الوصف الكامل'}
+                      {copiedId === 'store_full' ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>تم النسخ</span>
+                        </>
+                      ) : (
+                        'نسخ الوصف الكامل'
+                      )}
                     </button>
                   </div>
                   <pre className="text-xs font-sans text-slate-700 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
@@ -437,10 +470,10 @@ Password: 1234`;
               </div>
 
               {/* 3. Digital Asset Links (assetlinks.json) Generator */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900">
+                    <h3 className="text-sm font-bold text-slate-900">
                       3. مولد ملف التحقق الرقمي للأندرويد (Digital Asset Links — assetlinks.json)
                     </h3>
                     <p className="text-[11px] text-slate-600">
@@ -451,7 +484,7 @@ Password: 1234`;
                     <button
                       type="button"
                       onClick={() => handleCopy('assetlinks', generatedAssetLinksJson)}
-                      className="flex items-center gap-1 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-black text-slate-800 hover:bg-slate-100"
+                      className="flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {copiedId === 'assetlinks' ? (
                         <>
@@ -468,7 +501,7 @@ Password: 1234`;
                     <button
                       type="button"
                       onClick={handleDownloadAssetLinks}
-                      className="flex items-center gap-1 rounded-xl bg-[#0F4C5C] hover:bg-[#0b3946] text-white px-3.5 py-1.5 text-xs font-black transition"
+                      className="flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>تحميل assetlinks.json</span>
@@ -478,27 +511,29 @@ Password: 1234`;
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label htmlFor="playstore-pkg-name" className="block text-[11px] font-bold text-slate-700 mb-1">
                       معرف الحزمة (Package Name):
                     </label>
                     <input
+                      id="playstore-pkg-name"
                       type="text"
                       dir="ltr"
                       value={packageName}
                       onChange={(e) => setPackageName(e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-mono font-bold text-slate-900"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-slate-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label htmlFor="playstore-sha256" className="block text-[11px] font-bold text-slate-700 mb-1">
                       بصمة التوقيع الرقمي من جوجل بلاي (SHA-256 Fingerprint):
                     </label>
                     <input
+                      id="playstore-sha256"
                       type="text"
                       dir="ltr"
                       value={sha256Fingerprint}
                       onChange={(e) => setSha256Fingerprint(e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900"
+                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-slate-500"
                     />
                   </div>
                 </div>
@@ -513,13 +548,13 @@ Password: 1234`;
 
         {/* Footer */}
         <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <span className="text-xs font-bold text-slate-600">
-            منظومة حِسبة الذكية (Hesba POS & ERP) — وثيقة الخصوصية والأمان المعتمدة 2026
+          <span className="text-xs font-semibold text-slate-600">
+            منظومة حِسبة الذكية (Hesba POS &amp; ERP) — وثيقة الخصوصية والأمان المعتمدة 2026
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 text-xs font-black transition"
+            className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             إغلاق
           </button>

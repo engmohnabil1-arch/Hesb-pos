@@ -3,7 +3,6 @@ import {
   X,
   QrCode,
   FileText,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -171,7 +170,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
     }
 
     setParsedPreviewItems(matchedItems);
-    setFeedbackMsg(`✓ تم استخراج ${matchedItems.length} صنف من نص البون تلقائياً`);
+    setFeedbackMsg(`تم استخراج ${matchedItems.length} صنف من نص البون تلقائياً`);
   };
 
   const loadPresetSimulator = (type: 'drinks' | 'meals' | 'dessert') => {
@@ -234,6 +233,9 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="سحب واستيراد أوردر خارجي"
         className="relative w-full max-w-2xl rounded-xl border border-slate-200 bg-white text-slate-900 p-5 sm:p-6 shadow-xl space-y-5 my-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -286,7 +288,11 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                         : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-xl">{platform.icon}</span>
+                    <span
+                      className="h-3 w-3 rounded-full shrink-0"
+                      style={{ backgroundColor: platform.color }}
+                      aria-hidden="true"
+                    />
                     <span className="text-[11px] font-bold truncate max-w-full">
                       {platform.nameEn}
                     </span>
@@ -368,7 +374,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <FileText className="h-3.5 w-3.5" />
                 <span>نماذج فورية جاهزة</span>
               </button>
             </div>

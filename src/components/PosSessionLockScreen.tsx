@@ -140,7 +140,12 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
   }, [handlePinDigitPress, pinDigits, attemptUnlock]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950 p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="قفل جلسة الكاشير"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950 p-4 overflow-y-auto"
+    >
       <div className="relative w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-xl space-y-5 my-auto">
         {/* Header */}
         <div className="flex flex-col items-center text-center space-y-2 pb-1">

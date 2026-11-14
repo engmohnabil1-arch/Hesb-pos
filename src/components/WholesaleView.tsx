@@ -745,8 +745,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Create New Official Quotation */}
       {showNewQuoteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowNewQuoteModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إصدار عرض سعر رسمي للشركات والعملاء"
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <FileText className="h-4 w-4 text-slate-700" />
@@ -754,6 +763,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </h3>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowNewQuoteModal(false)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -885,8 +895,21 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Printable Quotation / B2B Tax Invoice */}
       {printableQuote && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setPrintableQuote(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              printableQuote.status === 'converted_to_invoice'
+                ? 'فاتورة ضريبية مبسطة للشركات'
+                : 'عرض سعر رسمي معتمد'
+            }
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between border-b border-slate-200 pb-3">
               <div>
                 <div className="text-xs font-semibold text-slate-600">
@@ -903,6 +926,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setPrintableQuote(null)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -958,14 +982,25 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: New Wholesale Customer */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل عميل جملة أو حساب آجل جديد"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-slate-700" />
                 <span>تسجيل عميل جملة أو حساب آجل جديد</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowAddModal(false)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1075,14 +1110,25 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Record Wholesale Sale */}
       {selectedCustomerForSale && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setSelectedCustomerForSale(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`إصدار فاتورة جملة لـ ${selectedCustomerForSale.businessName}`}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Package className="h-4 w-4 text-slate-700" />
                 <span>إصدار فاتورة جملة لـ {selectedCustomerForSale.businessName}</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setSelectedCustomerForSale(null)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1208,14 +1254,25 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Collect Payment */}
       {selectedCustomerForPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setSelectedCustomerForPayment(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`تحصيل دفعة من ${selectedCustomerForPayment.businessName}`}
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <DollarSign className="h-4 w-4 text-slate-700" />
                 <span>تحصيل دفعة من {selectedCustomerForPayment.businessName}</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setSelectedCustomerForPayment(null)}
                 className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
@@ -1308,8 +1365,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Official 80mm Thermal Collection Voucher (سند قبض / إيصال تحصيل دفعة) */}
       {printableVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setPrintableVoucher(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="سند قبض وإيصال تحصيل دفعة"
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -1324,6 +1390,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setPrintableVoucher(null)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >
@@ -1428,8 +1495,17 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
       {/* Modal: Wholesale Customer Statement of Account (كشف حساب عميل آجل تفصيلي) */}
       {statementCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
+          onClick={() => setStatementCustomer(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`كشف حساب عميل آجل: ${statementCustomer.businessName}`}
+            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between pb-3 border-b border-slate-200">
               <div>
                 <span className="text-[11px] font-semibold text-slate-500">
@@ -1444,6 +1520,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setStatementCustomer(null)}
                 className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
               >

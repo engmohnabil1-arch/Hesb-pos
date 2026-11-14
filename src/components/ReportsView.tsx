@@ -4,7 +4,7 @@ import {
   Printer,
   FileSpreadsheet,
   TrendingUp,
-  Sparkles,
+  PieChart,
   AlertTriangle,
   History,
   Calculator,
@@ -903,7 +903,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
     setIsSendingEmail(false);
     setEmailSentToast(
-      `✅ تم إرسال البونات المحددة مباشرة في الخلفية إلى (${ownerEmail}) بنجاح!`
+      `تم إرسال البونات المحددة مباشرة في الخلفية إلى (${ownerEmail}) بنجاح!`
     );
     setTimeout(() => setEmailSentToast(null), 5000);
   };
@@ -1089,7 +1089,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {
             id: 'menu_engineering',
             label: 'تحليل ربحية الأصناف',
-            icon: Sparkles,
+            icon: PieChart,
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -2784,8 +2784,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* 5 RECEIPTS EMAIL VIEWER & BACKGROUND DISPATCH MODAL */}
       {showEmailPreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
-          <div className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-slate-900 my-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
+          onClick={() => setShowEmailPreviewModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="معاينة البونات المرسلة لإيميل الإدارة"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-5 text-slate-900 my-auto"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">

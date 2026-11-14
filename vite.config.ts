@@ -343,7 +343,6 @@ export default defineConfig(() => {
           globIgnores: [
             '**/*Standalone*.html',
             '**/*WebApp-Full*.html',
-            '**/*Developer-Keygen*.html',
             // حزم التسليم للعميل (٢ ميجا للواحدة) مش محتاجة تتخبّط مع كل زيارة للاندنج
             '**/Hesba-Full-System.html',
             '**/Hesba-Official-Website.html',
@@ -356,7 +355,6 @@ export default defineConfig(() => {
             /^\/Bunni-POS-Standalone\.html$/,
             /^\/Hesba-Website-Standalone\.html$/,
             /^\/Hesba-WebApp-Full\.html$/,
-            /^\/Hesba-Developer-Keygen\.html$/,
             /^\/\.well-known\/.*/,
           ],
           runtimeCaching: [

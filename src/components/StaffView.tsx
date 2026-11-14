@@ -1135,8 +1135,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Record Advance / Bonus / Penalty */}
       {showAdjustmentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowAdjustmentModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل سلفة أو مكافأة أو جزاء لموظف"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Banknote className="h-4 w-4 text-slate-700" />
@@ -1144,6 +1153,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </h3>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowAdjustmentModal(false)}
                 className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >
@@ -1244,11 +1254,20 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Detailed Payslip */}
       {selectedPayslipEmp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setSelectedPayslipEmp(null)}
+        >
           {(() => {
             const p = getEmployeePayroll(selectedPayslipEmp);
             return (
-              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="قسيمة مفردات راتب الموظف"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+              >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-slate-700" />
@@ -1257,6 +1276,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     </span>
                   </div>
                   <button
+                    type="button"
+                    aria-label="إغلاق"
                     onClick={() => setSelectedPayslipEmp(null)}
                     className="text-slate-500 hover:text-slate-900 cursor-pointer"
                   >
@@ -1347,14 +1368,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: New Staff */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إضافة موظف جديد"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Users className="h-4 w-4 text-slate-700" />
                 <span>إضافة موظف جديد</span>
               </h3>
               <button
+                type="button"
+                aria-label="إغلاق"
                 onClick={() => setShowAddModal(false)}
                 className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >
@@ -1459,8 +1491,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
       {/* Modal: Edit Existing Employee Details, Salary, Role, and Shift */}
       {editingEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setEditingEmployee(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تعديل بيانات الموظف"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-slate-700" />
@@ -1468,6 +1509,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </h3>
               <button
                 type="button"
+                aria-label="إغلاق"
                 onClick={() => setEditingEmployee(null)}
                 className="text-slate-500 hover:text-slate-900 cursor-pointer"
               >

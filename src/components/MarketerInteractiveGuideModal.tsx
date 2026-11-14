@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import {
   X,
-  Sparkles,
+  Droplets,
+  Scissors,
   CheckCircle2,
   Printer,
   Copy,
@@ -422,7 +423,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'منيو QR ذكي لكل طاولة + برنامج نقاط ولاء وكاش باك برقم موبايل العميل.',
     ],
     exclusiveButtonsInPos: [
-      'زر «🎂 حجز تورتة مناسبات وعربون»',
+      'زر «حجز تورتة مناسبات وعربون»',
       'تخصيص المشروب (سكر / حليب / إضافات)',
       'محفظة نقاط ولاء العملاء (Loyalty)',
       'منيو QR للطاولات مع الـ Wi-Fi',
@@ -434,7 +435,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
     id: 'patisserie_sweets',
     titleAr: '3. منظومة الحلواني والباتيسري والمخبوزات (الشرقي والغربي الشامل)',
     shortTitleAr: 'الحلواني والباتيسري',
-    icon: Sparkles,
+    icon: Award,
     customerPainPoints: [
       'حساب وزن العلبة الكرتون أو الطبق الفويل بسعر البقلاوة والكنافة بالمكسرات (أو نسيان خصم وزن الفارغ Tare Weight).',
       'العميل يطلب «علبة حلويات شرقي مشكل كيلو» فيها 5 أصناف بأسعار مختلفة والكاشير يحتار في التسعير وخصم المخزن.',
@@ -473,7 +474,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
     exclusiveButtonsInPos: [
       'أزرار الأوزان السريعة (ثمن / ربع / نصف / كيلو)',
       'اختيار درجة الطحن والتحويجة (سادة / محوج / دوبل)',
-      'زر «🔥 سجل دفعات التحميص والهدر»',
+      'زر «سجل دفعات التحميص والهدر»',
       'مبيعات الجملة والآجل للكافيهات',
     ],
     closingPitch:
@@ -543,8 +544,8 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'إدارة تجميد العضوية (Freeze) + كاشير متكامل لبيع المكملات والـ InBody والمشروبات.',
     ],
     exclusiveButtonsInPos: [
-      'زر «🏋️ سجل المشتركين وبوابة الدخول QR»',
-      'زر «📲 رادار واتساب لتجديد الاشتراكات»',
+      'زر «سجل المشتركين وبوابة الدخول QR»',
+      'زر «رادار واتساب لتجديد الاشتراكات»',
       'زر فتح بوابة الجيم (Turnstile Gate)',
       'تجميد العضوية (Freeze) وطباعة كارت العضو QR',
     ],
@@ -567,7 +568,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'إدارة فواتير المقاولين والآجل وكشوف الحساب التفصيلية.',
     ],
     exclusiveButtonsInPos: [
-      'زر «🛡️ سجل الضمان وسيريال المعدات»',
+      'زر «سجل الضمان وسيريال المعدات»',
       'أزرار البيع بالمتر / اللفة / الكرتونة',
       'حسابات المقاولين ومبيعات الجملة',
       'استرجاع جزئي بباسورد المدير',
@@ -591,7 +592,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'خصم استهلاك الورق والخامات ومتابعة الأرباح اليومية.',
     ],
     exclusiveButtonsInPos: [
-      'زر «🖨️ أوامر التصوير والطباعة والعربون»',
+      'زر «أوامر التصوير والطباعة والعربون»',
       'أزرار الكميات (ورقة / مذكرة / دستة / رزمة 500 ورقة)',
       'تتبع حالة تسليم المذكرات والرسائل العلمية',
     ],
@@ -602,7 +603,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
     id: 'perfumery',
     titleAr: '10. منظومة محلات البرفانات والعطور التركيب والبخور',
     shortTitleAr: 'البرفانات والعطور التركيب',
-    icon: Sparkles,
+    icon: Droplets,
     customerPainPoints: [
       'العميل يرجع بعد شهر يقول «اعمل لي نفس التركيبة اللي أخذتها المرة اللي فاتت بالظبط» ولا يتذكر البائع النسب.',
       'سرقة أو هدر الزيوت العطرية السويسرية والفرنسية الغالية جداً بالجرام.',
@@ -614,7 +615,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'خصم الزيت العطري بالجرام والزجاجة الفارغة من المخزن تلقائياً مع كل عملية بيع.',
     ],
     exclusiveButtonsInPos: [
-      'زر «🧪 معمل تركيبات العطور وسجل العملاء»',
+      'زر «معمل تركيبات العطور وسجل العملاء»',
       'أزرار الجرامات الدقيقة وحجم الزجاجة (30ml / 50ml / 100ml)',
       'تحديد درجة التركيز (Eau de Parfum / Elixir)',
     ],
@@ -638,7 +639,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
     ],
     exclusiveButtonsInPos: [
       'حاسبة الميزان السريعة (ربع / نصف / كيلو / بمبلغ محدد)',
-      'زر «🥬 تجهيز بوكسات الخضار والفاكهة وسجل الهالك»',
+      'زر «تجهيز بوكسات الخضار والفاكهة وسجل الهالك»',
       'دعم باركود الميزان الإلكتروني (20-29)',
       'إدارة دليفري المنازل وحسابات تجار الجملة',
     ],
@@ -649,7 +650,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
     id: 'beauty_salon',
     titleAr: '12. منظومة الكوافير الحريمي والبيوتي سنتر + صالون الحلاقة الرجالي (فصل تام)',
     shortTitleAr: 'الكوافير والحلاق الرجالي',
-    icon: Sparkles,
+    icon: Scissors,
     customerPainPoints: [
       'الصنايعي أو المتخصصة آخر اليوم يقولك «أنا عملت 10 زباين» وإنت مش عارف حقيقة الشغل اللي اتعمل على كل كرسي ولا عمولة كل واحد كام بالظبط.',
       'الكاشير بيبقى شايف تفاصيل وأسرار المفروض ميشوفهاش، أو يلعب في الفاتورة ويعمل مرتجع من وراك بعد ما الزبون يمشي.',
@@ -661,7 +662,7 @@ const SECTOR_GUIDES: SectorGuideItem[] = [
       'دفتر عربون العرسان والعرايس + تذكير واتساب بالمواعيد + خصم جرامات البروتين والصبغة من المخزن أوتوماتيك.',
     ],
     exclusiveButtonsInPos: [
-      'تبديل فوري (حلاق رجالي 💈 / بيوتي سنتر حريمي 💇‍♀️)',
+      'تبديل فوري (حلاق رجالي / بيوتي سنتر حريمي)',
       'ربط كل خدمة بالكرسي أو الصنايعي بدون كشف نسبته للكاشير',
       'دفتر حجوزات وعربون باكيدج العريس والعروسة',
       'إلغاء تام للمرتجع من شاشة الكاشير لمنع التلاعب',
@@ -911,21 +912,28 @@ export const MarketerInteractiveGuideModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       dir="rtl"
+      onClick={onClose}
     >
-      <div className="w-full max-w-6xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="marketer-guide-title"
+        className="w-full max-w-6xl bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[94vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* TOP EXECUTIVE HEADER */}
-        <div className="bg-[#0F172A] text-white px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 shrink-0">
+        <div className="bg-white text-slate-900 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 shrink-0">
           <div className="flex items-center gap-3">
-            <AppLogo size="md" theme="white" className="shrink-0" />
+            <AppLogo size="md" theme="dark" className="shrink-0" />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-black text-amber-400">
+                <span className="text-[11px] font-bold text-emerald-700">
                   دليل المسوقين التفاعلي ونقاط القوة البيعية (Sales Playbook & Value Propositions)
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-black text-white mt-0.5">
+              <h2 id="marketer-guide-title" className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
                 شرح شاشات منظومة «حِسبة» والـ 12 قطاعاً باللهجة الطبيعية — كيف تقنع العميل وتغلق البيعة؟
               </h2>
             </div>
@@ -935,17 +943,18 @@ export const MarketerInteractiveGuideModal: React.FC<
             <button
               type="button"
               onClick={handlePrintPlaybook}
-              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               title="طباعة دليل المسوقين الكامل على ورق A4"
             >
-              <Printer className="h-3.5 w-3.5 shrink-0" />
+              <Printer className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>طباعة الدليل الكامل</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+              aria-label="إغلاق دليل المسوقين"
+              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
               title="إغلاق"
             >
               <X className="h-5 w-5" />
@@ -954,15 +963,15 @@ export const MarketerInteractiveGuideModal: React.FC<
         </div>
 
         {/* NAVIGATION TABS BAR */}
-        <div className="bg-slate-100 px-4 sm:px-6 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="bg-slate-50 px-4 sm:px-6 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveTab('screens')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'screens'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               <Monitor className="h-3.5 w-3.5 shrink-0" />
@@ -972,10 +981,10 @@ export const MarketerInteractiveGuideModal: React.FC<
             <button
               type="button"
               onClick={() => setActiveTab('sectors')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'sectors'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               <Layers className="h-3.5 w-3.5 shrink-0" />
@@ -985,10 +994,10 @@ export const MarketerInteractiveGuideModal: React.FC<
             <button
               type="button"
               onClick={() => setActiveTab('objections')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'objections'
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
@@ -998,9 +1007,9 @@ export const MarketerInteractiveGuideModal: React.FC<
             <button
               type="button"
               onClick={() => setActiveTab('printable_text')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'printable_text'
-                  ? 'bg-emerald-700 text-white shadow-xs'
+                  ? 'bg-emerald-600 text-white'
                   : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
               }`}
             >
@@ -1009,19 +1018,19 @@ export const MarketerInteractiveGuideModal: React.FC<
             </button>
           </div>
 
-          <div className="text-[11px] font-bold text-slate-500 hidden lg:block">
+          <div className="text-[11px] font-medium text-slate-500 hidden lg:block">
             اضغط على أي شاشة أو قطاع لقراءة نقاط البيع أو فتحه عملياً أمام العميل
           </div>
         </div>
 
         {/* MODAL BODY CONTENT */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#F8FAFC]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50">
           {/* TAB 1: SCREENS & VALUE PROPOSITIONS */}
           {activeTab === 'screens' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Left Sidebar: List of All Screens */}
-              <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5">
-                <div className="px-2 py-1.5 text-xs font-black text-slate-500 border-b border-slate-100 mb-1">
+              <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-3 space-y-1.5">
+                <div className="px-2 py-1.5 text-xs font-bold text-slate-500 border-b border-slate-100 mb-1">
                   اختر الشاشة لعرض شرحها ونقاط قوتها البيعية:
                 </div>
                 {SCREEN_GUIDES.map((sc, idx) => {
@@ -1032,29 +1041,29 @@ export const MarketerInteractiveGuideModal: React.FC<
                       key={sc.id}
                       type="button"
                       onClick={() => setSelectedScreenId(sc.id)}
-                      className={`w-full text-right p-2.5 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full text-right p-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         isSelected
-                          ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
-                          : 'bg-slate-50/70 hover:bg-slate-100 text-slate-800 border-slate-200/80'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50/70 hover:bg-slate-100 text-slate-800 border-slate-200'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
                           className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
                             isSelected
-                              ? 'bg-white/15 text-amber-300'
-                              : 'bg-white text-[#0F4C5C] border border-slate-200'
+                              ? 'bg-slate-800 text-emerald-400'
+                              : 'bg-white text-slate-700 border border-slate-200'
                           }`}
                         >
                           <IconComp className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-black truncate">
-                            {idx + 1}. {sc.titleAr.replace(/^شاشة\s+/, '')}
+                          <div className="text-xs font-bold truncate">
+                            <span className="tabular-nums">{idx + 1}.</span> {sc.titleAr.replace(/^شاشة\s+/, '')}
                           </div>
                           <div
-                            className={`text-[10px] font-bold truncate ${
-                              isSelected ? 'text-teal-200' : 'text-slate-500'
+                            className={`text-[10px] font-medium truncate ${
+                              isSelected ? 'text-slate-300' : 'text-slate-500'
                             }`}
                           >
                             {sc.badge}
@@ -1063,7 +1072,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                       </div>
                       <ArrowLeft
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          isSelected ? 'text-amber-300' : 'text-slate-400'
+                          isSelected ? 'text-emerald-400' : 'text-slate-400'
                         }`}
                       />
                     </button>
@@ -1074,20 +1083,20 @@ export const MarketerInteractiveGuideModal: React.FC<
               {/* Right Content: Detailed Breakdown of Selected Screen */}
               <div className="lg:col-span-8 space-y-4">
                 {/* Screen Header Card */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                     <div className="flex items-start gap-3">
-                      <div className="h-12 w-12 rounded-2xl bg-[#0F4C5C] text-amber-300 flex items-center justify-center shrink-0">
-                        <ActiveScreenIcon className="h-6 w-6" />
+                      <div className="h-11 w-11 rounded-lg bg-slate-900 text-emerald-400 flex items-center justify-center shrink-0">
+                        <ActiveScreenIcon className="h-5 w-5" />
                       </div>
                       <div>
-                        <div className="text-xs font-black text-[#0F4C5C]">
+                        <div className="text-xs font-semibold text-emerald-700">
                           {activeScreenGuide.badge}
                         </div>
-                        <h3 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
                           {activeScreenGuide.titleAr}
                         </h3>
-                        <p className="text-xs font-bold text-slate-500 mt-0.5">
+                        <p className="text-xs font-medium text-slate-500 mt-0.5">
                           {activeScreenGuide.subtitleAr}
                         </p>
                       </div>
@@ -1100,7 +1109,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                           onNavigateToScreen(activeScreenGuide.tabTarget!);
                           onClose();
                         }}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                       >
                         <Eye className="h-4 w-4 shrink-0" />
                         <span>افتح هذه الشاشة الآن أمام العميل</span>
@@ -1109,19 +1118,19 @@ export const MarketerInteractiveGuideModal: React.FC<
                   </div>
 
                   {/* Simple Explanation */}
-                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4">
-                    <div className="text-xs font-black text-slate-900 mb-1 flex items-center gap-1.5">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                    <div className="text-xs font-bold text-slate-900 mb-1 flex items-center gap-1.5">
                       <Zap className="h-4 w-4 text-amber-600 shrink-0" />
                       <span>الشرح المبسط للشاشة (بتعمل إيه بالظبط؟):</span>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-700 font-bold leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
                       {activeScreenGuide.whatItDoes}
                     </p>
                   </div>
 
                   {/* Value Propositions (Selling Points) */}
-                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2.5">
-                    <div className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
+                  <div className="rounded-xl bg-emerald-50/50 border border-emerald-200 p-4 space-y-2.5">
+                    <div className="text-xs sm:text-sm font-bold text-emerald-950 flex items-center gap-1.5">
                       <Target className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span>
                         نقاط القوة البيعية (Value Propositions — ليه العميل يشتري عشان الشاشة دي؟):
@@ -1131,10 +1140,10 @@ export const MarketerInteractiveGuideModal: React.FC<
                       {activeScreenGuide.valuePropositions.map((vp, i) => (
                         <div
                           key={i}
-                          className="flex items-start gap-2 bg-white rounded-xl p-2.5 border border-emerald-100"
+                          className="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-emerald-100"
                         >
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span className="text-xs font-black text-slate-800 leading-relaxed">
+                          <span className="text-xs font-semibold text-slate-800 leading-relaxed">
                             {vp}
                           </span>
                         </div>
@@ -1144,17 +1153,17 @@ export const MarketerInteractiveGuideModal: React.FC<
 
                   {/* Detailed Buttons & Tools inside the Screen */}
                   <div className="space-y-2.5">
-                    <div className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
-                      <Layers className="h-4 w-4 text-[#0F4C5C] shrink-0" />
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <Layers className="h-4 w-4 text-slate-700 shrink-0" />
                       <span>شرح كل الزراير والأدوات الموجودة داخل هذه الشاشة:</span>
                     </div>
                     <div className="grid grid-cols-1 gap-2">
                       {activeScreenGuide.detailedButtonsAndTools.map((btn, i) => (
                         <div
                           key={i}
-                          className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-800 leading-relaxed flex items-start gap-2"
+                          className="rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 leading-relaxed flex items-start gap-2"
                         >
-                          <span className="font-mono font-black text-[#0F4C5C] shrink-0">
+                          <span className="font-mono font-bold text-slate-700 shrink-0 tabular-nums">
                             {i + 1}.
                           </span>
                           <span>{btn}</span>
@@ -1164,22 +1173,23 @@ export const MarketerInteractiveGuideModal: React.FC<
                   </div>
 
                   {/* Competitive Advantage & Sales Pitch Quote */}
-                  <div className="rounded-2xl bg-[#0F172A] text-white p-4 space-y-3">
+                  <div className="rounded-xl bg-slate-900 text-white p-4 space-y-3">
                     <div>
-                      <div className="text-[11px] font-black text-amber-400">
-                        ★ إيه اللي بيميزنا عن أي سيستم تاني في الشاشة دي؟
+                      <div className="text-[11px] font-bold text-amber-400">
+                        إيه اللي بيميزنا عن أي سيستم تاني في الشاشة دي؟
                       </div>
-                      <p className="text-xs text-slate-200 font-bold mt-1 leading-relaxed">
+                      <p className="text-xs text-slate-200 font-medium mt-1 leading-relaxed">
                         {activeScreenGuide.competitiveEdge}
                       </p>
                     </div>
 
                     <div className="border-t border-slate-800 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
-                        <div className="text-[11px] font-black text-emerald-400">
-                          💬 جملة الإقناع السحرية للمسوق (قول إيه للعميل بالحرف؟):
+                        <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
+                          <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>جملة الإقناع السحرية للمسوق (قول إيه للعميل بالحرف؟):</span>
                         </div>
-                        <p className="text-xs sm:text-sm font-black text-white leading-relaxed">
+                        <p className="text-xs sm:text-sm font-semibold text-white leading-relaxed">
                           {activeScreenGuide.salesPitchQuote}
                         </p>
                       </div>
@@ -1188,7 +1198,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                         onClick={() =>
                           handleCopyText(activeScreenGuide.salesPitchQuote, false)
                         }
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-black flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+                        className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {copiedPitch ? (
                           <>
@@ -1213,8 +1223,8 @@ export const MarketerInteractiveGuideModal: React.FC<
           {activeTab === 'sectors' && (
             <div className="space-y-5">
               {/* 9 Sector Buttons Bar */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-3.5">
-                <div className="text-xs font-black text-slate-700 mb-2.5">
+              <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                <div className="text-xs font-bold text-slate-700 mb-2.5">
                   اختر النشاط التجاري لمعرفة نقاط الألم عند العميل وكيف تغلق البيعة معه:
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
@@ -1226,18 +1236,18 @@ export const MarketerInteractiveGuideModal: React.FC<
                         key={sec.id}
                         type="button"
                         onClick={() => setSelectedSectorId(sec.id)}
-                        className={`p-2.5 rounded-xl border text-right flex items-center gap-2 transition cursor-pointer ${
+                        className={`p-2.5 rounded-lg border text-right flex items-center gap-2 transition cursor-pointer ${
                           active
-                            ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                             : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
                         }`}
                       >
                         <SecIcon
                           className={`h-4 w-4 shrink-0 ${
-                            active ? 'text-amber-300' : 'text-[#0F4C5C]'
+                            active ? 'text-emerald-400' : 'text-emerald-700'
                           }`}
                         />
-                        <span className="text-xs font-black truncate">
+                        <span className="text-xs font-bold truncate">
                           {sec.shortTitleAr}
                         </span>
                       </button>
@@ -1247,17 +1257,17 @@ export const MarketerInteractiveGuideModal: React.FC<
               </div>
 
               {/* Active Sector Sales Breakdown */}
-              <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 rounded-2xl bg-[#0F4C5C] text-amber-300 flex items-center justify-center shrink-0">
+                    <div className="h-12 w-12 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center shrink-0">
                       <ActiveSectorIcon className="h-6 w-6" />
                     </div>
                     <div>
-                      <div className="text-xs font-black text-emerald-700">
+                      <div className="text-xs font-bold text-emerald-700">
                         دليل تسويق القطاع المتخصص
                       </div>
-                      <h3 className="text-base sm:text-lg font-black text-slate-900">
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
                         {activeSectorGuide.titleAr}
                       </h3>
                     </div>
@@ -1273,7 +1283,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                         }
                         onClose();
                       }}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                      className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                     >
                       <Eye className="h-4 w-4 shrink-0" />
                       <span>
@@ -1285,14 +1295,14 @@ export const MarketerInteractiveGuideModal: React.FC<
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Pain Points */}
-                  <div className="rounded-2xl bg-rose-50/70 border border-rose-200 p-4 space-y-2.5">
-                    <div className="text-xs sm:text-sm font-black text-rose-950">
+                  <div className="rounded-xl bg-rose-50/70 border border-rose-200 p-4 space-y-2.5">
+                    <div className="text-xs sm:text-sm font-bold text-rose-950">
                       1. المشاكل اللي بيعاني منها صاحب النشاط ده (المس فيها الوجع):
                     </div>
                     {activeSectorGuide.customerPainPoints.map((pain, i) => (
                       <div
                         key={i}
-                        className="bg-white rounded-xl p-3 border border-rose-100 text-xs font-bold text-slate-800 leading-relaxed"
+                        className="bg-white rounded-lg p-3 border border-rose-100 text-xs font-semibold text-slate-800 leading-relaxed"
                       >
                         • {pain}
                       </div>
@@ -1300,14 +1310,14 @@ export const MarketerInteractiveGuideModal: React.FC<
                   </div>
 
                   {/* Unique Solutions */}
-                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2.5">
-                    <div className="text-xs sm:text-sm font-black text-emerald-950">
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2.5">
+                    <div className="text-xs sm:text-sm font-bold text-emerald-950">
                       2. الحل الحصري في منظومة «حِسبة» (نقاط القوة البيعية):
                     </div>
                     {activeSectorGuide.uniqueSolutions.map((sol, i) => (
                       <div
                         key={i}
-                        className="bg-white rounded-xl p-3 border border-emerald-100 text-xs font-black text-slate-800 leading-relaxed flex items-start gap-2"
+                        className="bg-white rounded-lg p-3 border border-emerald-100 text-xs font-semibold text-slate-800 leading-relaxed flex items-start gap-2"
                       >
                         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                         <span>{sol}</span>
@@ -1317,29 +1327,30 @@ export const MarketerInteractiveGuideModal: React.FC<
                 </div>
 
                 {/* Exclusive Buttons in POS */}
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
-                  <div className="text-xs font-black text-slate-900 mb-2">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <div className="text-xs font-bold text-slate-900 mb-2">
                     3. أهم الزراير الحصرية التي تظهر في شاشة الكاشير لهذا القطاع تحديداً:
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {activeSectorGuide.exclusiveButtonsInPos.map((b, i) => (
                       <span
                         key={i}
-                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-black text-[#0F4C5C]"
+                        className="px-3 py-1.5 rounded-md bg-white border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap shrink-0 flex items-center gap-1.5"
                       >
-                        ✓ {b}
+                        <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>{b}</span>
                       </span>
                     ))}
                   </div>
                 </div>
 
                 {/* Closing Pitch */}
-                <div className="rounded-2xl bg-[#0F172A] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl bg-slate-900 text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="text-[11px] font-black text-amber-400">
-                      🎯 جملة قفل البيعة (Closing Pitch) لصاحب هذا النشاط:
+                    <div className="text-[11px] font-bold text-emerald-400">
+                      جملة قفل البيعة (Closing Pitch) لصاحب هذا النشاط:
                     </div>
-                    <p className="text-xs sm:text-sm font-black text-white mt-1 leading-relaxed">
+                    <p className="text-xs sm:text-sm font-semibold text-white mt-1 leading-relaxed">
                       {activeSectorGuide.closingPitch}
                     </p>
                   </div>
@@ -1348,7 +1359,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                     onClick={() =>
                       handleCopyText(activeSectorGuide.closingPitch, false)
                     }
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-black flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     <span>نسخ</span>
@@ -1361,9 +1372,9 @@ export const MarketerInteractiveGuideModal: React.FC<
           {/* TAB 3: COMPETITIVE ADVANTAGES & OBJECTION HANDLING */}
           {activeTab === 'objections' && (
             <div className="space-y-4">
-              <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
-                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <Award className="h-5 w-5 text-amber-600" />
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Award className="h-5 w-5 text-emerald-600" />
                   <span>
                     الرد النموذجي على أشهر 5 اعتراضات يواجهها المسوق مع أصحاب المحلات والمطاعم
                   </span>
@@ -1372,12 +1383,12 @@ export const MarketerInteractiveGuideModal: React.FC<
                   {OBJECTION_HANDLING.map((item, idx) => (
                     <div
                       key={idx}
-                      className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2"
+                      className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2"
                     >
-                      <div className="text-xs sm:text-sm font-black text-rose-700">
+                      <div className="text-xs sm:text-sm font-bold text-rose-700">
                         {item.q}
                       </div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white rounded-xl p-3 border border-emerald-200 leading-relaxed">
+                      <div className="text-xs sm:text-sm font-semibold text-slate-800 bg-white rounded-lg p-3 border border-emerald-200 leading-relaxed">
                         {item.a}
                       </div>
                     </div>
@@ -1389,13 +1400,13 @@ export const MarketerInteractiveGuideModal: React.FC<
 
           {/* TAB 4: FULL PRINTABLE & COPYABLE TEXTAREA PLAYBOOK */}
           {activeTab === 'printable_text' && (
-            <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     مربع النص الشامل لدليل المسوقين (جاهز للنسخ أو الطباعة الورقية الكاملة)
                   </h3>
-                  <p className="text-xs text-slate-500 font-bold mt-0.5">
+                  <p className="text-xs text-slate-500 font-semibold mt-0.5">
                     يحتوي على شرح كل الشاشات، كل الزراير، نقاط القوة البيعية، الـ 12 قطاعاً، والرد على الاعتراضات في نص واحد مرتب
                   </p>
                 </div>
@@ -1406,12 +1417,12 @@ export const MarketerInteractiveGuideModal: React.FC<
                     onClick={() =>
                       handleCopyText(fullPrintablePlaybookText, true)
                     }
-                    className="px-4 py-2.5 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                   >
                     {copiedFullText ? (
                       <>
-                        <Check className="h-4 w-4 text-emerald-300" />
-                        <span>تم نسخ الدليل بالكامل ✓</span>
+                        <Check className="h-4 w-4 text-emerald-400" />
+                        <span>تم نسخ الدليل بالكامل</span>
                       </>
                     ) : (
                       <>
@@ -1424,7 +1435,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                   <button
                     type="button"
                     onClick={handlePrintPlaybook}
-                    className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Printer className="h-4 w-4" />
                     <span>طباعة ورقية (A4)</span>
@@ -1433,7 +1444,7 @@ export const MarketerInteractiveGuideModal: React.FC<
                   <button
                     type="button"
                     onClick={handleDownloadTxt}
-                    className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Download className="h-4 w-4" />
                     <span>تنزيل ملف نصي (.txt)</span>
@@ -1443,9 +1454,10 @@ export const MarketerInteractiveGuideModal: React.FC<
 
               <textarea
                 readOnly
+                aria-label="النص الشامل لدليل المسوقين"
                 value={fullPrintablePlaybookText}
                 rows={18}
-                className="w-full rounded-2xl bg-slate-50 border border-slate-300 p-4 text-xs sm:text-sm font-bold text-slate-900 leading-relaxed focus:outline-none focus:border-[#0F4C5C] font-sans"
+                className="w-full rounded-xl bg-slate-50 border border-slate-300 p-4 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed focus:outline-none focus:border-emerald-600 font-sans"
               />
             </div>
           )}
@@ -1453,10 +1465,10 @@ export const MarketerInteractiveGuideModal: React.FC<
 
         {/* FOOTER BAR */}
         <div className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="text-xs font-bold text-slate-600 flex items-center gap-2">
+          <div className="text-xs font-semibold text-slate-600 flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>
-              منظومة حِسبة الذكية — دليل المبيعات والتسويق المعتمد (م. محمد نبيل: 01151586158)
+              منظومة حِسبة الذكية — دليل المبيعات والتسويق المعتمد (م. محمد نبيل: <span className="tabular-nums">01151586158</span>)
             </span>
           </div>
 
@@ -1464,14 +1476,14 @@ export const MarketerInteractiveGuideModal: React.FC<
             <button
               type="button"
               onClick={() => setActiveTab('printable_text')}
-              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
             >
               فتح مربع النص للطباعة
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#092E38] text-white text-xs font-black transition cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
             >
               إغلاق والعودة للنظام
             </button>

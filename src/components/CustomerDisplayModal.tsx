@@ -76,6 +76,9 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="شاشة عرض العميل التفاعلية"
         className="w-full max-w-5xl rounded-xl border border-slate-200 bg-[#F8FAFC] shadow-xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >

@@ -75,7 +75,7 @@
 <li>4.1 شاشة الصلاحيات وقفل النظام بالـ PIN السري</li>
 <li>4.2 استخراج بصمة العتاد (Hardware Fingerprint) وطلب كود التفعيل</li>
 <li>4.3 تفعيل الترخيص الدائم بدون إنترنت</li>
-<li>4.4 بوابة المطور ومولد التراخيص الهندسي للمهندس محمد نبيل (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">DeveloperKeygenApp</code>)</li>
+<li>4.4 التفعيل بملف الشهادة الرقمية (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">.hesbalic</code>) والتفعيل السحابي الفوري</li>
 <li>4.5 النسخ الاحتياطي الذاتي، الحفظ على فلاشة خارجية، واسترجاع البيانات</li>
 </ul>
 <hr class="my-6 border-slate-200" />
@@ -318,18 +318,11 @@
 <p class="text-slate-700 text-sm leading-relaxed mb-2">1. يستلم العميل "مفتاح الترخيص الرقمي (Activation License Key)" من المهندس محمد نبيل.</p>
 <p class="text-slate-700 text-sm leading-relaxed mb-2">2. يفتح العميل نافذة «تفعيل الترخيص»، ويلصق المفتاح في الخانة المخصصة، ثم يضغط «تثبيت وتفعيل الترخيص».</p>
 <p class="text-slate-700 text-sm leading-relaxed mb-2">3. يتحول النظام فوراً إلى <strong>نسخة مرخصة ومدفوعة مدى الحياة (Activated Lifetime License)</strong> دون الحاجة للاتصال بالإنترنت مطلقاً، وتعمل المنظومة بكامل طاقتها للأبد على هذا الجهاز.</p>
-<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.4 بوابة المطور ومولد التراخيص الهندسي للمهندس محمد نبيل (`DeveloperKeygenApp`)</h3>
-<p class="text-slate-700 text-sm leading-relaxed mb-2">هذه البوابة خاصة وحصرية بالمهندس محمد نبيل لإصدار التراخيص للعملاء:</p>
-<p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>طريقة الدخول السرية</strong>:</p>
+<h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.4 التفعيل بملف الشهادة الرقمية (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">.hesbalic</code>) والتفعيل السحابي الفوري</h3>
+<p class="text-slate-700 text-sm leading-relaxed mb-2">تعتمد المنظومة على تشفير لا متماثل (<strong>Ed25519 Verify-Only</strong>) يضمن عدم إمكانية تزوير التراخيص ويعمل أوفلاين وأونلاين:</p>
 <ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
-<li>محمية بكلمة مرور مشفرة خاصة بالمطور لمنع وصول أي مستخدم عادي إليها.</li>
-</ul>
-<p class="text-slate-700 text-sm leading-relaxed mb-2">2. <strong>خطوات توليد كود التفعيل للعميل</strong>:</p>
-<ul class="space-y-1.5 mr-4 list-disc text-slate-700 text-sm leading-relaxed mb-4">
-<li>إدخال بصمة العتاد الخاصة بجهاز العميل (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">Hardware Machine ID</code>).</li>
-<li>اختيار القطاع التجاري المطلوب ترخيصه من بين الـ 12 قطاعاً متاحاً.</li>
-<li>تحديد صلاحية الترخيص (ترخيص دائم مدى الحياة Lifetime).</li>
-<li>الضغط على «توليد مفتاح التفعيل المشفر (Generate Cryptographic Key)» لإنتاج كود التفعيل المعتمد وإرساله للعميل عبر واتساب.</li>
+<li><strong>التفعيل السحابي بضغطة زر</strong>: فور إتمام التعاقد وإرسال سيريال الجهاز، يمكن الضغط على «التحقق والتفعيل السحابي التلقائي» لجلب الشهادة الموقّعة رقمياً وتثبيتها مباشرة.</li>
+<li><strong>التفعيل أوفلاين بملف الشهادة</strong>: يمكن استيراد ملف <code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">.hesbalic</code> أو لصق التوكن الموقّع (<code class="bg-slate-100 text-emerald-700 px-1 py-0.5 rounded text-xs font-mono">HSB2....</code>) لتنشيط القطاع التجاري المحدد دون الحاجة للإنترنت.</li>
 </ul>
 <h3 class="text-lg font-black text-emerald-800 mt-6 mb-2">4.5 النسخ الاحتياطي الذاتي، الحفظ على فلاشة، واسترجاع البيانات (`Backup &amp; Restore`)</h3>
 <p class="text-slate-700 text-sm leading-relaxed mb-2">1. <strong>النسخ الاحتياطي اليدوي بضغطة زر</strong>:</p>

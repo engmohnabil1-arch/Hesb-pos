@@ -447,3 +447,56 @@ export function subscribeToWorkspaceCloud(
     }
   );
 }
+
+export interface CloudDeviceActivationResult {
+  found: boolean;
+  revoked: boolean;
+  signedToken?: string;
+  activityCode?: string;
+  offline?: boolean;
+  error?: string;
+}
+
+/**
+ * Queries `/device_activations/{deviceSerial}` directly from server (Zero-PII lookup).
+ * Returns the Ed25519-signed license token if provisioned, or `revoked: true` if remotely suspended.
+ */
+export async function fetchCloudDeviceActivation(
+  deviceSerial: string
+): Promise<CloudDeviceActivationResult> {
+  const cleanSerial = (deviceSerial || '').trim().toUpperCase();
+  if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cleanSerial)) {
+    return { found: false, revoked: false, error: 'صيغة سيريال الجهاز غير صالحة' };
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { found: false, revoked: false, offline: true, error: 'الجهاز غير متصل بالإنترنت' };
+  }
+  const docPath = `device_activations/${cleanSerial}`;
+  try {
+    const snap = await getDocFromServer(doc(db, 'device_activations', cleanSerial));
+    if (!snap.exists()) {
+      return { found: false, revoked: false };
+    }
+    const data = snap.data() as {
+      signedToken?: string;
+      activityCode?: string;
+      revoked?: boolean;
+    };
+    return {
+      found: true,
+      revoked: Boolean(data?.revoked),
+      signedToken: typeof data?.signedToken === 'string' ? data.signedToken : undefined,
+      activityCode: typeof data?.activityCode === 'string' ? data.activityCode : undefined,
+    };
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      return { found: false, revoked: false, offline: true, error: 'تعذر الوصول للسحابة (أوفلاين)' };
+    }
+    return {
+      found: false,
+      revoked: false,
+      error: error instanceof Error ? error.message : 'تعذر التحقق السحابي',
+    };
+  }
+}
+

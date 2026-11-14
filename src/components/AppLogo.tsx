@@ -63,12 +63,12 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     subtitleAr: 'صالة وطاولات، شاشة مطبخ KDS، تيك أواي ودليفري وريسبي تصنيع',
     badgeColor: 'amber',
     themeNameAr: 'مطعم ومشويات وتيك أواي',
-    primaryHex: '#0F4C5C',
-    secondaryHex: '#D9532F',
+    primaryHex: '#0F172A',
+    secondaryHex: '#059669',
     canvasHex: '#F8FAFC',
-    tintHex: '#F0FDFA',
-    borderHex: '#99F6E4',
-    textHex: '#0F4C5C',
+    tintHex: '#F8FAFC',
+    borderHex: '#E2E8F0',
+    textHex: '#0F172A',
   },
   {
     id: 'cafe_only',
@@ -304,7 +304,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
           isWhiteSurface
             ? {
                 backgroundColor:
-                  theme === 'thermal' ? '#000000' : 'var(--hesba-primary, #0F4C5C)',
+                  theme === 'thermal' ? '#000000' : 'var(--hesba-primary, #0F172A)',
                 color: '#FFFFFF',
               }
             : {
@@ -332,7 +332,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
                 theme === 'thermal'
                   ? '#000000'
                   : isWhiteSurface
-                  ? 'var(--hesba-secondary, #159A9C)'
+                  ? 'var(--hesba-secondary, #059669)'
                   : '#FBBF24',
             }}
             className="h-1.5 w-1.5 rounded-full shrink-0"

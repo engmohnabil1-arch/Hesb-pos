@@ -14,7 +14,7 @@ export const DEFAULT_DELIVERY_AGGREGATORS: DeliveryAggregatorConfig[] = [
     nameEn: 'Direct In-House',
     icon: '🛵',
     defaultCommissionPercent: 0,
-    color: '#0F4C5C',
+    color: '#0F172A',
   },
   {
     id: 'talabat',
@@ -80,14 +80,14 @@ export const DEFAULT_VIRTUAL_BRANDS: VirtualBrand[] = [
     nameAr: 'جميع الماركات والبراندات',
     nameEn: 'All Virtual Brands',
     logoEmoji: '🏷️',
-    color: '#0F4C5C',
+    color: '#0F172A',
   },
   {
     id: 'brand_main',
     nameAr: 'العلامة التجارية الرئيسية',
     nameEn: 'Main Store Brand',
     logoEmoji: '👑',
-    color: '#0F4C5C',
+    color: '#0F172A',
     receiptHeader: 'الفرع والمطبخ الرئيسي',
   },
   {

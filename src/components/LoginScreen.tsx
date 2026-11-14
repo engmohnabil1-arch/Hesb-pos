@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   AlertCircle,
   MapPin,
@@ -6,7 +6,6 @@ import {
   Key,
   CheckCircle2,
   Lock,
-  Sparkles,
   User,
   Eye,
   EyeOff,
@@ -38,10 +37,7 @@ import {
   getActivityThemeConfig,
   AppLogo,
 } from './AppLogo';
-import {
-  verifyDeveloperMasterCredentials,
-  DeviceLicenseState,
-} from '../utils/licenseManager';
+import { DeviceLicenseState } from '../utils/licenseManager';
 import { PrivacyAndPlayStoreModal } from './PrivacyAndPlayStoreModal';
 import { AboutSoftwareView } from './AboutSoftwareView';
 import { verifyPinInput } from '../utils/securityEngine';
@@ -69,7 +65,6 @@ interface LoginScreenProps {
   isDeviceActivated?: boolean;
   licenseState?: DeviceLicenseState;
   onOpenLicenseModal?: () => void;
-  onOpenDeveloperPortal?: () => void;
   dedicatedMode?: AppDedicatedMode | null;
   onChangeDedicatedMode?: (mode: AppDedicatedMode | null) => void;
   pairedDevices?: PairedPosDevice[];
@@ -95,7 +90,6 @@ interface LoginScreenProps {
 const ACTIVITY_LOGIN_META: Record<
   string,
   {
-    emoji: string;
     cashierTitle: string;
     cashierSubtitle: string;
     adminTitle: string;
@@ -105,7 +99,6 @@ const ACTIVITY_LOGIN_META: Record<
   }
 > = {
   restaurant_cafe: {
-    emoji: '🍽️',
     cashierTitle: 'نقطة البيع (الكاشير السريع)',
     cashierSubtitle: 'المبيعات، الطاولات والطلبات المباشرة',
     adminTitle: 'لوحة تحكم الإدارة والأرباح',
@@ -114,7 +107,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
   cafe_only: {
-    emoji: '☕',
     cashierTitle: 'نقطة البيع (الكاشير والبار)',
     cashierSubtitle: 'طلبات البار، المشروبات والبن بالوزن',
     adminTitle: 'الإدارة العامة والمشتريات',
@@ -123,7 +115,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير البار)',
   },
   patisserie_sweets: {
-    emoji: '🧁',
     cashierTitle: 'نقطة البيع والميزان (الكاشير)',
     cashierSubtitle: 'المبيعات، علب المشكل، وحجوزات التورت',
     adminTitle: 'الإدارة ومعمل الحلواني',
@@ -132,7 +123,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير الحلواني)',
   },
   coffee_mill_only: {
-    emoji: '🥐',
     cashierTitle: 'نقطة البيع والفرن (الكاشير)',
     cashierSubtitle: 'بيع المخبوزات والمعجنات والوزن',
     adminTitle: 'الإدارة العامة والإنتاج',
@@ -141,7 +131,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير المخبوزات)',
   },
   supermarket: {
-    emoji: '🛒',
     cashierTitle: 'نقطة البيع والباركود السريع',
     cashierSubtitle: 'المسح الضوئي، الميزان ومبيعات الأرفف',
     adminTitle: 'الإدارة وجرد المخازن',
@@ -150,7 +139,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
   retail_fashion: {
-    emoji: '👔',
     cashierTitle: 'نقطة البيع ومصفوفة المقاسات',
     cashierSubtitle: 'باركود الملابس، الألوان وتجهيز الفاتورة',
     adminTitle: 'الإدارة والمخازن وموسم الأزياء',
@@ -159,7 +147,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير المعرض)',
   },
   gym_fitness: {
-    emoji: '🏋️',
     cashierTitle: 'استقبال الجيم وبار المكملات',
     cashierSubtitle: 'الاشتراكات، باركود الدخول والبروتين',
     adminTitle: 'إدارة الصالة والاشتراكات',
@@ -168,7 +155,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كابتن كريم (استقبال)',
   },
   beauty_salon: {
-    emoji: '✂️',
     cashierTitle: 'استقبال الصالون وجلسات العناية',
     cashierSubtitle: 'حجوزات الكراسي، الباقات ومنتجات العناية',
     adminTitle: 'إدارة الصالون وعمولات الكوافير',
@@ -177,7 +163,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'أحمد سعيد (كاشير)',
   },
   produce_market: {
-    emoji: '🥬',
     cashierTitle: 'كاشير بورصة الخضار والفاكهة',
     cashierSubtitle: 'الميزان الإلكتروني، الشكائر والقفص',
     adminTitle: 'إدارة البورصة والتوالف اليومية',
@@ -186,7 +171,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير)',
   },
   perfumery: {
-    emoji: '🧪',
     cashierTitle: 'نقطة بيع وتركيب العطور بالجرام',
     cashierSubtitle: 'الزيوت الخام، الزجاجات والبخور',
     adminTitle: 'إدارة المعمل ومخزون الزيوت',
@@ -195,7 +179,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير المعمل)',
   },
   bookstore_stationary: {
-    emoji: '📚',
     cashierTitle: 'كاشير المكتبة وخدمات التصوير',
     cashierSubtitle: 'الكتب، القرطاسية، تغليف الملازم والتصوير',
     adminTitle: 'إدارة المكتبة ومطبعة المذكرات',
@@ -204,7 +187,6 @@ const ACTIVITY_LOGIN_META: Record<
     defaultCashierDisplay: 'كريم عاشور (كاشير المكتبة)',
   },
   electrical_hardware: {
-    emoji: '⚡',
     cashierTitle: 'كاشير معرض الكهرباء والعدد',
     cashierSubtitle: 'الأسلاك، اللمبات، مفاتيح الكهرباء والمتر',
     adminTitle: 'إدارة المعرض وتوريدات المقاولات',
@@ -258,7 +240,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   isDeviceActivated = false,
   licenseState,
   onOpenLicenseModal,
-  onOpenDeveloperPortal,
   dedicatedMode = null,
   onChangeDedicatedMode,
   pairedDevices = [],
@@ -362,27 +343,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // Modals
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
-
-  // Secret 5-tap developer portal trigger on brand logo (discreet engineer access)
-  const secretTapCountRef = useRef<number>(0);
-  const secretTapTimerRef = useRef<number | null>(null);
-
-  const handleSecretFooterTap = () => {
-    secretTapCountRef.current += 1;
-    if (secretTapTimerRef.current) {
-      window.clearTimeout(secretTapTimerRef.current);
-    }
-    if (secretTapCountRef.current >= 5) {
-      secretTapCountRef.current = 0;
-      if (onOpenDeveloperPortal) {
-        onOpenDeveloperPortal();
-      }
-      return;
-    }
-    secretTapTimerRef.current = window.setTimeout(() => {
-      secretTapCountRef.current = 0;
-    }, 1500);
-  };
 
   const triggerError = (msg: string) => {
     setErrorMsg(msg);
@@ -655,30 +615,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
-    const typedUser = adminUsername.trim().toLowerCase();
     const cleanPass = adminPassword.trim();
 
     if (!cleanPass) {
       triggerError('يرجى إدخال كلمة المرور');
-      return;
-    }
-
-    // Developer Master Credentials
-    const isExplicitDevUser = ['developer', 'nabil', 'eng', 'engineer', 'dev', 'hesba_dev'].includes(typedUser);
-    if (
-      isExplicitDevUser &&
-      (verifyDeveloperMasterCredentials(typedUser, cleanPass) ||
-       verifyDeveloperMasterCredentials('developer', cleanPass))
-    ) {
-      setAdminPassword('');
-      try {
-        sessionStorage.setItem('hisba_dev_app_unlocked_v1', '1');
-      } catch (_e) {}
-      if (onOpenDeveloperPortal) {
-        onOpenDeveloperPortal();
-      } else if (onOpenLicenseModal) {
-        onOpenLicenseModal();
-      }
       return;
     }
 
@@ -816,8 +756,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               {/* Brand Header */}
               <div className="flex items-center gap-3">
                 <div
-                  onClick={handleSecretFooterTap}
-                  className="cursor-pointer transition-transform active:scale-95 shrink-0"
+                  className="shrink-0"
                   title="نظام حِسبة لإدارة المنشآت التجارية"
                 >
                   <AppLogo size="md" theme="crimson" />
@@ -1091,7 +1030,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           >
             <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
-              <span>تسجيل الدخول النصي (للمدير أو المطور)</span>
+              <span>تسجيل الدخول النصي (للإدارة والمالك)</span>
             </div>
             <div>
               <input
@@ -1147,8 +1086,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* About Modal */}
       {isAboutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]">
-          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 relative border border-slate-200 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
+          onClick={() => setIsAboutModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="عن منظومة حِسبة"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 relative border border-slate-200 shadow-xl"
+          >
             <button
               type="button"
               onClick={() => setIsAboutModalOpen(false)}

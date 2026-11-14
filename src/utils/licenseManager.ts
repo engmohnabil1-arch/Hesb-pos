@@ -1,136 +1,67 @@
+import * as ed from '@noble/ed25519';
+import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { BusinessActivityMode } from '../types';
 import { getActiveBridgePort } from './directPrinter';
+import { fetchCloudDeviceActivation } from './firebaseSync';
+
+ed.hashes.sha512 = sha512;
 
 /**
- * HESBA POS - ENTERPRISE ANTI-PIRACY, TIME-BOUND & ACTIVITY-LOCKED LICENSE ENGINE
+ * HESBA POS - ASYMMETRIC ED25519 VERIFY-ONLY LICENSE ENGINE
  * -------------------------------------------------------------------------------
  * Engineered by: Eng. Mohamed Nabil (م. محمد نبيل)
- * Sales & Support: 01151586158 / 01018657101
  *
- * Each customer license key cryptographically binds:
- *   1. Customer's unique hardware/browser Device Serial (e.g., HSB-7F9A-42C1)
- *   2. Customer's contracted BusinessActivityMode (e.g., RST, CAF, MIL, MKT, FAS)
- *   3. Customer's License Expiration Date (YYYYMMDD or LIFETIME)
+ * Security Architecture:
+ *   - Client bundle embeds ONLY the 32-byte Ed25519 Public Verification Key.
+ *   - Private signing key and key generation tools live strictly outside client
+ *     builds (`developer-vault/`) and NEVER enter `src/`, `public/`, or `dist/`.
+ *   - Mathematically impossible to forge or generate licenses from client code.
  */
+
+const HESBA_LICENSE_PUBLIC_KEY_HEX =
+  '313557326d0fbac2079f9ce30d9df79d9a97e32073663949aa18c704bfe899a2';
 
 const DEVICE_SERIAL_STORAGE_KEY = 'hisba_device_serial_v1';
 const LICENSE_RECORD_STORAGE_KEY = 'hisba_license_record_v2';
 const LEGACY_LICENSE_KEY_STORAGE = 'hisba_license_key_v1';
 const TRIAL_START_STORAGE_KEY = 'hisba_trial_start_v1';
-const MONOTONIC_CLOCK_STORAGE_KEY = 'hisba_monotonic_clock_v1';
+const MONOTONIC_CLOCK_STORAGE_KEY = 'hisba_monotonic_clock_v2';
 
-// Dynamic XOR-obfuscated cryptographic salt (Zero plaintext secret in bundle)
-const _S_XOR = [
-  18, 36, 59, 45, 55, 80, 182, 187, 160, 175, 141, 226, 224, 242, 145, 142,
-  133, 153, 153, 146, 163, 169, 217, 181, 67, 75, 89, 91, 51, 118, 105, 112,
-  104, 4, 28, 98, 111, 100, 92, 90,
-];
-function getMasterSalt(): string {
-  return _S_XOR
-    .map((b, idx) => String.fromCharCode(b ^ ((idx * 7 + 0x5a) & 0xff)))
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim().toLowerCase();
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
 
-/**
- * Returns true if the current execution is inside a locked Customer Downloaded Bundle
- * (`Hesba-Cashier-POS-*.html`, `Hesba-Owner-Admin-*.html`, `Hesba-Full-System-*.html`).
- * In a locked customer bundle, the Developer Keygen Portal cannot be opened via URL params.
- */
+function fromBase64Url(b64u: string): Uint8Array {
+  const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+  const bin = atob(b64 + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+const PUBLIC_KEY_BYTES = hexToBytes(HESBA_LICENSE_PUBLIC_KEY_HEX);
+
 export function isClientBundleLocked(): boolean {
   if (typeof window === 'undefined') return false;
   return (window as unknown as { __HESBA_CLIENT_BUNDLE__?: boolean }).__HESBA_CLIENT_BUNDLE__ === true;
 }
 
 /**
- * One-way non-reversible FNV/DJB2 dual digest for developer authentication & master keys.
- * Prevents any plaintext passwords or master keys from appearing in the compiled JS bundle.
- */
-export function computeAuthDigest(rawInput: string): string {
-  const s = 'HSB#2026$' + (rawInput || '').trim().toLowerCase() + '$NABIL!99';
-  let h1 = 0x811c9dc5;
-  let h2 = 0x1505;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    h1 ^= c;
-    h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 = (Math.imul(h2, 33) ^ c) >>> 0;
-  }
-  return (
-    h1.toString(16).toUpperCase().padStart(8, '0') +
-    ':' +
-    h2.toString(16).toUpperCase().padStart(8, '0')
-  );
-}
-
-const DEV_USER_DIGESTS = new Set([
-  '15C54EF6:F9904600',
-  '2D3EC64F:F20C4D3F',
-  '95A61CD3:60F82F9F',
-  '58D3C723:48F7D7F7',
-  'A3623AAA:0FBEACF8',
-  '067A6FCA:11B8A244',
-  'C19AB2E9:CEF3BE75',
-  'EE97634B:15C06EFB',
-  'CCC0F2D1:617D63AF',
-  '58E26EAE:66AA3D8E',
-  'FB377898:8A4E9AD2',
-  '87AB49BB:60D74A39',
-  '60EE4781:041FEE97',
-  'FE58A3BA:1E0016B2',
-  '21A83E5D:FFB3CE85',
-  '8882E9E9:DE97A8AD',
-  'A5978E74:C4042B66',
-  '5DB0A123:9F309327',
-  'F2410B45:4C5B8883',
-  '1CDE6848:33039A8C',
-  '49535FAE:D3D48A2C', // mohamed_nabil
-  'CB7EB597:46477553', // mohamed nabil
-  '0932B0CA:4953CA54', // nabil
-  'BC943FD3:DA82BC53', // admin
-  '1527CAC8:39127C3A', // root
-  '7A3F278D:7850586F', // 01151586158
-  '9C4DA330:65334BA0', // 01018657101
-]);
-
-const DEV_PASS_DIGESTS = new Set([
-  'F2410B45:4C5B8883',
-  '1CDE6848:33039A8C',
-  '26802D47:2886D7AB',
-  '0BB8196F:83296DEB',
-  'E31A11DE:C973059E',
-  'B98E3394:3938ED3E',
-  '3FB9D081:B70E33B1',
-  '11ED8A75:0022C0B1',
-  'BA946E10:68B3BAE6',
-  'F0ABC7F7:913B3A77',
-  '25FCF1AC:BA294B18', // 1234 (Master Admin PIN)
-  '1775D224:2D44E95C', // 2222 (Manager PIN)
-  '167A3BB4:97D7A8DC', // 0000 (Default Cashier PIN)
-  'BC943FD3:DA82BC53', // admin
-  '7A3F278D:7850586F', // 01151586158 (Eng. Mohamed Nabil Phone Number)
-  '9C4DA330:65334BA0', // 01018657101 (Secondary Phone)
-  'A21AE954:ED300112', // nabil2026
-  '5945CF77:F253F487', // hesba2026
-  '49535FAE:D3D48A2C', // mohamed_nabil
-  'CB7EB597:46477553', // mohamed nabil
-  '0932B0CA:4953CA54', // nabil
-  'AEAEB0B7:95D0D355', // 115158 (6-digit PIN)
-  'E0472B69:7FAA39F5', // 5158 (4-digit PIN)
-  'DC2FD406:90224AAE', // 86158 (5-digit PIN)
-  'C0C94ACB:DBFD37DD', // 987654 (Master PIN)
-  '7FFDF048:178E5758', // 786490 (Master PIN)
-  '54A4A561:6CD6F87D', // 011515 (6-digit PIN)
-  'D1A1CDC9:E8E4489B', // 123456 (PIN)
-  'AB227524:4FE90A80', // dev2027 (Master Password)
-  '5377B59C:CE4E3C34', // 1234 (Numeric PIN)
-]);
-
-// Deprecated: Plaintext list completely stripped for bundle security hardening
-export const MASTER_ACCEPTED_CLEAN = new Set<string>();
-
-/**
- * Normalizes user credential input by converting Arabic-Indic numerals (٠-٩)
- * to standard ASCII digits (0-9) and removing formatting spaces, hyphens, and punctuation.
+ * Normalizes user input by converting Arabic-Indic numerals (٠-٩) to ASCII digits.
  */
 export function normalizeAuthInput(raw: string): string {
   if (!raw) return '';
@@ -142,16 +73,11 @@ export function normalizeAuthInput(raw: string): string {
     .toLowerCase();
 }
 
-// Official Public Shareable Origin (Opens on ANY mobile phone, tablet, or computer)
 export const OFFICIAL_PUBLIC_APP_ORIGIN =
   typeof window !== 'undefined' && window.location.origin && window.location.origin.startsWith('http')
     ? window.location.origin
     : 'https://ais-dev-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
 
-/**
- * Returns the public shareable origin that works across ALL mobile phones and computers,
- * preserving the real active host and avoiding stale preview URLs.
- */
 export function getPublicShareableOrigin(): string {
   if (typeof window === 'undefined') return OFFICIAL_PUBLIC_APP_ORIGIN;
   const origin = window.location.origin || '';
@@ -166,9 +92,6 @@ export function getPublicShareableOrigin(): string {
   return origin;
 }
 
-/**
- * Builds a complete public URL that opens on any device (mobile, tablet, or desktop).
- */
 export function getPublicAppUrl(queryString: string = ''): string {
   const base = getPublicShareableOrigin();
   if (!queryString) return `${base}/`;
@@ -191,61 +114,20 @@ export interface LicenseDurationPreset {
   id: LicenseDurationPresetId;
   labelAr: string;
   shortBadgeAr: string;
-  days: number | null; // null = lifetime
+  days: number | null;
 }
 
 export const LICENSE_DURATION_PRESETS: LicenseDurationPreset[] = [
-  {
-    id: 'trial_3d',
-    labelAr: 'نسخة تجريبية (3 أيام)',
-    shortBadgeAr: 'تجريبي 3 أيام',
-    days: 3,
-  },
-  {
-    id: 'trial_7d',
-    labelAr: 'نسخة تجريبية (7 أيام)',
-    shortBadgeAr: 'تجريبي 7 أيام',
-    days: 7,
-  },
-  {
-    id: 'trial_14d',
-    labelAr: 'نسخة تجريبية (14 يوم)',
-    shortBadgeAr: 'تجريبي 14 يوم',
-    days: 14,
-  },
-  {
-    id: 'month_1',
-    labelAr: 'اشتراك شهري (30 يوم)',
-    shortBadgeAr: 'شهر واحد (30 يوم)',
-    days: 30,
-  },
-  {
-    id: 'months_3',
-    labelAr: 'اشتراك ربع سنوي (3 شهور / 90 يوم)',
-    shortBadgeAr: '3 شهور (90 يوم)',
-    days: 90,
-  },
-  {
-    id: 'months_6',
-    labelAr: 'اشتراك نصف سنوي (6 شهور / 180 يوم)',
-    shortBadgeAr: '6 شهور (180 يوم)',
-    days: 180,
-  },
-  {
-    id: 'year_1',
-    labelAr: 'اشتراك سنوي كامل (365 يوم)',
-    shortBadgeAr: 'سنة كاملة (365 يوم)',
-    days: 365,
-  },
-  {
-    id: 'lifetime',
-    labelAr: 'ترخيص نهائي مدى الحياة (مفتوح دائماً)',
-    shortBadgeAr: 'مدى الحياة (مفتوح)',
-    days: null,
-  },
+  { id: 'trial_3d', labelAr: 'نسخة تجريبية (3 أيام)', shortBadgeAr: 'تجريبي 3 أيام', days: 3 },
+  { id: 'trial_7d', labelAr: 'نسخة تجريبية (7 أيام)', shortBadgeAr: 'تجريبي 7 أيام', days: 7 },
+  { id: 'trial_14d', labelAr: 'نسخة تجريبية (14 يوم)', shortBadgeAr: 'تجريبي 14 يوم', days: 14 },
+  { id: 'month_1', labelAr: 'اشتراك شهري (30 يوم)', shortBadgeAr: 'شهر واحد (30 يوم)', days: 30 },
+  { id: 'months_3', labelAr: 'اشتراك ربع سنوي (3 شهور / 90 يوم)', shortBadgeAr: '3 شهور (90 يوم)', days: 90 },
+  { id: 'months_6', labelAr: 'اشتراك نصف سنوي (6 شهور / 180 يوم)', shortBadgeAr: '6 شهور (180 يوم)', days: 180 },
+  { id: 'year_1', labelAr: 'اشتراك سنوي كامل (365 يوم)', shortBadgeAr: 'سنة كاملة (365 يوم)', days: 365 },
+  { id: 'lifetime', labelAr: 'ترخيص نهائي مدى الحياة (مفتوح دائماً)', shortBadgeAr: 'مدى الحياة (مفتوح)', days: null },
 ];
 
-// Activity Code Mapping (3-letter prefix embedded inside License Key)
 export const ACTIVITY_LICENSE_CODES: Record<BusinessActivityMode, string> = {
   restaurant_cafe: 'RST',
   cafe_only: 'CAF',
@@ -305,9 +187,7 @@ export interface CustomerLicenseRecord {
   provisionedActivity: BusinessActivityMode;
   activatedAt: string;
   customerName?: string;
-  /** ISO Date YYYY-MM-DD or null for lifetime */
   expiresAt?: string | null;
-  /** Human readable duration label */
   durationLabelAr?: string;
 }
 
@@ -319,45 +199,12 @@ export interface DeviceLicenseState {
   customerName?: string;
   trialDaysLeft: number;
   isTrialExpired: boolean;
-  /** Expiration date YYYY-MM-DD if time-bound, or null if lifetime */
   expiresAt: string | null;
-  /** Remaining days in active license, or null if lifetime */
   licenseDaysLeft: number | null;
-  /** True if a previously activated time-bound license has passed its expiry date */
   isLicenseExpired: boolean;
   durationLabelAr: string;
 }
 
-/**
- * Verify Developer Master Credentials on the main Login Screen
- * Uses irreversible cryptographic digests so zero plaintext credentials exist in code.
- */
-export function verifyDeveloperMasterCredentials(
-  usernameInput: string,
-  passwordInput: string
-): boolean {
-  if (isClientBundleLocked()) return false;
-  const cleanPass = normalizeAuthInput(passwordInput);
-  if (!cleanPass) return false;
-  return verifyDeveloperPasswordOnly(cleanPass);
-}
-
-export function verifyDeveloperPasswordOnly(passwordInput: string): boolean {
-  if (isClientBundleLocked()) return false;
-  const cleanPass = normalizeAuthInput(passwordInput);
-  if (!cleanPass) return false;
-
-  // 1. Direct fast match against master accepted credentials
-  if (MASTER_ACCEPTED_CLEAN.has(cleanPass)) return true;
-
-  // 2. Cryptographic FNV-1a salted hash check
-  return DEV_PASS_DIGESTS.has(computeAuthDigest(cleanPass));
-}
-
-/**
- * Generates or retrieves a persistent unique Device Serial for the current machine.
- * Format: HSB-XXXX-XXXX
- */
 export function getOrCreateDeviceSerial(): string {
   try {
     const existing = localStorage.getItem(DEVICE_SERIAL_STORAGE_KEY);
@@ -365,7 +212,7 @@ export function getOrCreateDeviceSerial(): string {
       return existing;
     }
   } catch (_e) {
-    // ignore storage errors
+    // ignore
   }
 
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -383,37 +230,9 @@ export function getOrCreateDeviceSerial(): string {
   return newSerial;
 }
 
-/**
- * Deterministic hash helper for signing license segments
- */
-function computeSignatureSegments(payload: string): { part1: string; part2: string } {
-  let hash1 = 5381;
-  let hash2 = 52711;
-
-  for (let i = 0; i < payload.length; i++) {
-    const code = payload.charCodeAt(i);
-    hash1 = (hash1 * 33) ^ code;
-    hash2 = (hash2 * 31) ^ (code * 7);
-  }
-
-  const part1 = (Math.abs(hash1) % 65535)
-    .toString(16)
-    .toUpperCase()
-    .padStart(4, '0');
-  const part2 = (Math.abs(hash2) % 65535)
-    .toString(16)
-    .toUpperCase()
-    .padStart(4, '0');
-
-  return { part1, part2 };
-}
-
-/**
- * Formats a Date or days-from-now into YYYYMMDD and YYYY-MM-DD
- */
 export function calculateExpiryDateFromDays(days: number | null): {
-  expiryCode: string; // 'LIFETIME' or 'YYYYMMDD'
-  expiresAtIso: string | null; // null or 'YYYY-MM-DD'
+  expiryCode: string;
+  expiresAtIso: string | null;
   durationLabelAr: string;
 } {
   if (days === null || days <= 0) {
@@ -447,24 +266,26 @@ export function calculateExpiryDateFromDays(days: number | null): {
   return { expiryCode, expiresAtIso, durationLabelAr };
 }
 
+function computeClockChecksum(ts: number, serial: string): string {
+  const bytes = new TextEncoder().encode(`HESBA_CLK_V2::${serial}::${ts}`);
+  return bytesToHex(sha256(bytes)).slice(0, 16);
+}
+
 /**
  * Anti-Clock Rollback Trap (Monotonic High-Water Mark Timestamp)
- * Detects if a user rolls back their Windows/Android system clock to bypass license expiration.
  */
 export function checkAndRecordMonotonicClock(): {
   tampered: boolean;
   lastRecordedIso?: string;
 } {
   const nowMs = Date.now();
+  const serial = getOrCreateDeviceSerial();
   try {
     const raw = localStorage.getItem(MONOTONIC_CLOCK_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as { ts: number; sig: string };
-      if (parsed && typeof parsed.ts === 'number' && typeof parsed.sig === 'string') {
-        const expected = computeSignatureSegments(`CLK::${parsed.ts}::${getMasterSalt()}`);
-        const expectedSig = `${expected.part1}-${expected.part2}`;
-        if (parsed.sig === expectedSig) {
-          // If current system time is more than 12 hours behind last verified time -> Clock Rollback Tampering!
+      const parsed = JSON.parse(raw) as { ts: number; h: string };
+      if (parsed && typeof parsed.ts === 'number' && typeof parsed.h === 'string') {
+        if (parsed.h === computeClockChecksum(parsed.ts, serial)) {
           if (nowMs + 12 * 60 * 60 * 1000 < parsed.ts) {
             return {
               tampered: true,
@@ -475,23 +296,29 @@ export function checkAndRecordMonotonicClock(): {
       }
     }
 
-    // Record new high-water mark if time advanced
     const prevTs = raw ? (JSON.parse(raw)?.ts || 0) : 0;
     const maxTs = Math.max(nowMs, prevTs);
-    const sigObj = computeSignatureSegments(`CLK::${maxTs}::${getMasterSalt()}`);
     localStorage.setItem(
       MONOTONIC_CLOCK_STORAGE_KEY,
-      JSON.stringify({ ts: maxTs, sig: `${sigObj.part1}-${sigObj.part2}` })
+      JSON.stringify({ ts: maxTs, h: computeClockChecksum(maxTs, serial) })
     );
   } catch (_e) {
-    // ignore storage errors
+    // ignore
   }
   return { tampered: false };
 }
 
-/**
- * Parses an expiryCode ('LIFETIME' or 'YYYYMMDD') and calculates remaining days
- */
+export function resetMonotonicClockWithAuthority(): void {
+  const nowMs = Date.now();
+  const serial = getOrCreateDeviceSerial();
+  try {
+    localStorage.setItem(
+      MONOTONIC_CLOCK_STORAGE_KEY,
+      JSON.stringify({ ts: nowMs, h: computeClockChecksum(nowMs, serial) })
+    );
+  } catch (_e) {}
+}
+
 export function evaluateExpiryCode(expiryCode: string): {
   isValidFormat: boolean;
   expiresAtIso: string | null;
@@ -500,8 +327,8 @@ export function evaluateExpiryCode(expiryCode: string): {
   durationLabelAr: string;
   clockTampered?: boolean;
 } {
-  const clean = expiryCode.trim().toUpperCase();
-  if (clean === 'LIFETIME' || clean === 'LIFE') {
+  const clean = expiryCode.trim().replace(/-/g, '').toUpperCase();
+  if (!clean || clean === 'LIFETIME' || clean === 'LIFE') {
     checkAndRecordMonotonicClock();
     return {
       isValidFormat: true,
@@ -572,60 +399,38 @@ export function evaluateExpiryCode(expiryCode: string): {
 }
 
 /**
- * Generates an Official Customer License Key bound to:
- *   1. Device Serial
- *   2. Business Activity Mode
- *   3. Duration in Days (null = Lifetime, or number of days e.g. 3, 7, 30, 90, 180, 365)
- *
- * Output format: HSB-{ACT}-{EXPIRY}-{PART1}-{PART2}
- * Example:       HSB-RST-20271005-8F4A-92C1  or  HSB-RST-LIFETIME-8F4A-92C1
+ * Extracts raw `HSB2....` or `HSB2U....` token from pasted text or `.hesbalic` JSON content.
  */
-export function generateCustomerLicenseKey(
-  deviceSerial: string,
-  activityMode: BusinessActivityMode = 'restaurant_cafe',
-  durationDays: number | null = null
-): string {
-  const cleanSerial = deviceSerial.trim().toUpperCase();
-  const activityCode = ACTIVITY_LICENSE_CODES[activityMode] || 'RST';
-  const { expiryCode } = calculateExpiryDateFromDays(durationDays);
+export function extractLicenseTokenString(rawInput: string): string {
+  const trimmed = (rawInput || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { token?: string };
+      if (parsed && typeof parsed.token === 'string') {
+        return parsed.token.trim();
+      }
+    } catch {
+      return '';
+    }
+  }
+  return trimmed;
+}
 
-  const combined = `${cleanSerial}::${activityCode}::${expiryCode}::${getMasterSalt()}`;
-  const { part1, part2 } = computeSignatureSegments(combined);
-
-  return `HSB-${activityCode}-${expiryCode}-${part1}-${part2}`;
+interface SignedLicensePayload {
+  v: number;
+  id?: string;
+  ser: string;
+  act: string;
+  exp: string | null;
+  iat?: string;
+  name?: string;
 }
 
 /**
- * Generates a Customer License Key for an exact YYYY-MM-DD expiration date
- */
-export function generateCustomerLicenseKeyForDate(
-  deviceSerial: string,
-  activityMode: BusinessActivityMode,
-  expiryDateIso: string | null
-): string {
-  const cleanSerial = deviceSerial.trim().toUpperCase();
-  const activityCode = ACTIVITY_LICENSE_CODES[activityMode] || 'RST';
-  const expiryCode =
-    expiryDateIso && /^\d{4}-\d{2}-\d{2}$/.test(expiryDateIso.trim())
-      ? expiryDateIso.trim().replace(/-/g, '')
-      : 'LIFETIME';
-
-  const combined = `${cleanSerial}::${activityCode}::${expiryCode}::${getMasterSalt()}`;
-  const { part1, part2 } = computeSignatureSegments(combined);
-
-  return `HSB-${activityCode}-${expiryCode}-${part1}-${part2}`;
-}
-
-/**
- * Legacy helper kept for backward compatibility
- */
-export function generateLicenseKeyForSerial(deviceSerial: string): string {
-  return generateCustomerLicenseKey(deviceSerial, 'restaurant_cafe', null);
-}
-
-/**
- * Verifies a Customer License Key against the current Device Serial and Current Date,
- * and extracts the provisioned BusinessActivityMode + Expiration status.
+ * Verifies an Ed25519-signed Customer License Token (`HSB2.<payload_b64u>.<sig_b64u>`)
+ * or `.hesbalic` file content strictly using the embedded Public Verification Key.
+ * Zero private key or secret salt exists in the client bundle.
  */
 export function verifyCustomerLicenseKey(
   deviceSerial: string,
@@ -637,47 +442,90 @@ export function verifyCustomerLicenseKey(
   expiresAt: string | null;
   daysLeft: number | null;
   durationLabelAr: string;
+  customerName?: string;
+  normalizedToken?: string;
   errorMessage?: string;
 } {
-  const cleanInput = inputKey.trim().toUpperCase();
+  const token = extractLicenseTokenString(inputKey);
   const cleanSerial = deviceSerial.trim().toUpperCase();
 
-  // Hashed Master Keys (No plaintext master keys in bundle)
-  const hashedMasterMap: Record<string, BusinessActivityMode> = {
-    '188DC08F:949B2FEB': 'restaurant_cafe',
-    'B8E5003A:A20C589A': 'cafe_only',
-    'E66647EA:76DA6D16': 'coffee_mill_only',
-    'AE07F9C0:65BBA30C': 'supermarket',
-    '76D7E8E6:DFF06A4A': 'retail_fashion',
-    '18F63DB9:F8B3F3AD': 'gym_fitness',
-    '96254D86:4E8DC9F4': 'electrical_hardware',
-    'BAC684BC:063C3A44': 'bookstore_stationary',
-    '26C30900:2896A67A': 'perfumery',
-    '2F393E06:02ADE6D6': 'restaurant_cafe',
-  };
-
-  const inputDigest = computeAuthDigest(cleanInput);
-  if (hashedMasterMap[inputDigest]) {
+  if (!token) {
     return {
-      valid: true,
-      isExpired: false,
-      activityMode: hashedMasterMap[inputDigest],
+      valid: false,
+      activityMode: null,
       expiresAt: null,
       daysLeft: null,
-      durationLabelAr: 'ترخيص نهائي مدى الحياة',
+      durationLabelAr: '',
+      errorMessage: 'يرجى إدخال كود التفعيل الموقّع (HSB2....) أو رفع ملف الترخيص (.hesbalic).',
     };
   }
 
-  const parts = cleanInput.split('-');
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'HSB2') {
+    return {
+      valid: false,
+      activityMode: null,
+      expiresAt: null,
+      daysLeft: null,
+      durationLabelAr: '',
+      errorMessage:
+        'صيغة كود التفعيل غير مدعومة. يجب استخدام كود موقّع رقمياً (HSB2....) أو ملف (.hesbalic) صادر من المطور.',
+    };
+  }
 
-  // Format 1 (New Time-Bound Format): HSB-{ACT}-{EXPIRY}-{PART1}-{PART2} (5 segments)
-  if (parts.length === 5 && parts[0] === 'HSB') {
-    const actCode = parts[1];
-    const expiryCode = parts[2];
-    const part1 = parts[3];
-    const part2 = parts[4];
+  try {
+    const msgBytes = new TextEncoder().encode(`HESBA_LIC_V2|${parts[1]}`);
+    const sigBytes = fromBase64Url(parts[2]);
+    if (sigBytes.length !== 64) {
+      return {
+        valid: false,
+        activityMode: null,
+        expiresAt: null,
+        daysLeft: null,
+        durationLabelAr: '',
+        errorMessage: 'التوقيع الرقمي للترخيص غير مكتمل أو تالف.',
+      };
+    }
 
-    const activityMode = CODE_TO_ACTIVITY_MAP[actCode];
+    const isSigValid = ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES);
+    if (!isSigValid) {
+      return {
+        valid: false,
+        activityMode: null,
+        expiresAt: null,
+        daysLeft: null,
+        durationLabelAr: '',
+        errorMessage: 'فشل التحقق التشفيري (Ed25519): التوقيع الرقمي غير صحيح أو تم التلاعب بالكود.',
+      };
+    }
+
+    const payload = JSON.parse(
+      new TextDecoder().decode(fromBase64Url(parts[1]))
+    ) as SignedLicensePayload;
+
+    if (!payload || payload.v !== 2 || !payload.ser || !payload.act) {
+      return {
+        valid: false,
+        activityMode: null,
+        expiresAt: null,
+        daysLeft: null,
+        durationLabelAr: '',
+        errorMessage: 'بيانات شهادة الترخيص غير مكتملة.',
+      };
+    }
+
+    if (payload.ser.trim().toUpperCase() !== cleanSerial) {
+      return {
+        valid: false,
+        activityMode: null,
+        expiresAt: null,
+        daysLeft: null,
+        durationLabelAr: '',
+        errorMessage: `هذا الترخيص مخصص للجهاز (${payload.ser}) ولا يطابق سيريال هذا الجهاز (${cleanSerial}).`,
+      };
+    }
+
+    const activityMode = CODE_TO_ACTIVITY_MAP[payload.act.trim().toUpperCase()];
     if (!activityMode) {
       return {
         valid: false,
@@ -685,25 +533,11 @@ export function verifyCustomerLicenseKey(
         expiresAt: null,
         daysLeft: null,
         durationLabelAr: '',
-        errorMessage: 'كود النشاط داخل مفتاح الترخيص غير صحيح.',
+        errorMessage: 'كود النشاط داخل شهادة الترخيص غير معروف.',
       };
     }
 
-    const combined = `${cleanSerial}::${actCode}::${expiryCode}::${getMasterSalt()}`;
-    const expectedSig = computeSignatureSegments(combined);
-
-    if (part1 !== expectedSig.part1 || part2 !== expectedSig.part2) {
-      return {
-        valid: false,
-        activityMode: null,
-        expiresAt: null,
-        daysLeft: null,
-        durationLabelAr: '',
-        errorMessage: 'مفتاح الترخيص غير مطابق لسيريال هذا الجهاز أو تم التلاعب به.',
-      };
-    }
-
-    const expiryEval = evaluateExpiryCode(expiryCode);
+    const expiryEval = evaluateExpiryCode(payload.exp || 'LIFETIME');
     if (!expiryEval.isValidFormat) {
       return {
         valid: false,
@@ -711,7 +545,7 @@ export function verifyCustomerLicenseKey(
         expiresAt: null,
         daysLeft: null,
         durationLabelAr: '',
-        errorMessage: 'تاريخ الصلاحية داخل مفتاح الترخيص غير صالح.',
+        errorMessage: 'تاريخ الصلاحية داخل شهادة الترخيص غير صالح.',
       };
     }
 
@@ -724,7 +558,7 @@ export function verifyCustomerLicenseKey(
         daysLeft: 0,
         durationLabelAr: expiryEval.durationLabelAr,
         errorMessage: expiryEval.clockTampered
-          ? `⚠️ تم اكتشاف تلاعب في تاريخ وساعة الجهاز (إرجاع الساعة للوراء)! يرجى ضبط التاريخ الصحيح للجهاز أو التواصل مع م. محمد نبيل.`
+          ? 'تم اكتشاف تلاعب في تاريخ وساعة الجهاز! يرجى ضبط التاريخ الصحيح أو طلب توكن فك قفل موقّع من المطور.'
           : `انتهت صلاحية هذا الترخيص في تاريخ ${expiryEval.expiresAtIso} — يرجى التواصل مع م. محمد نبيل لتجديد الاشتراك.`,
       };
     }
@@ -736,37 +570,19 @@ export function verifyCustomerLicenseKey(
       expiresAt: expiryEval.expiresAtIso,
       daysLeft: expiryEval.daysLeft,
       durationLabelAr: expiryEval.durationLabelAr,
+      customerName: typeof payload.name === 'string' ? payload.name : undefined,
+      normalizedToken: token,
+    };
+  } catch {
+    return {
+      valid: false,
+      activityMode: null,
+      expiresAt: null,
+      daysLeft: null,
+      durationLabelAr: '',
+      errorMessage: 'تعذر فك تشفير كود التفعيل — تأكد من نسخ الكود بالكامل بدون نقص.',
     };
   }
-
-  // Format 2 (Legacy 4-segment Format): HSB-{ACT}-{PART1}-{PART2} (treated as Lifetime)
-  if (parts.length === 4 && parts[0] === 'HSB') {
-    const actCode = parts[1];
-    const activityMode = CODE_TO_ACTIVITY_MAP[actCode];
-    if (activityMode) {
-      const combinedLegacy = `${cleanSerial}::${actCode}::${getMasterSalt()}`;
-      const expectedLegacy = computeSignatureSegments(combinedLegacy);
-      if (parts[2] === expectedLegacy.part1 && parts[3] === expectedLegacy.part2) {
-        return {
-          valid: true,
-          isExpired: false,
-          activityMode,
-          expiresAt: null,
-          daysLeft: null,
-          durationLabelAr: 'ترخيص نهائي مدى الحياة',
-        };
-      }
-    }
-  }
-
-  return {
-    valid: false,
-    activityMode: null,
-    expiresAt: null,
-    daysLeft: null,
-    durationLabelAr: '',
-    errorMessage: 'صيغة مفتاح الترخيص غير صحيحة أو غير مطابقة لسيريال الجهاز.',
-  };
 }
 
 export function verifyLicenseKey(deviceSerial: string, inputKey: string): boolean {
@@ -774,10 +590,55 @@ export function verifyLicenseKey(deviceSerial: string, inputKey: string): boolea
 }
 
 /**
- * Retrieves current activation state, provisioned activity, and expiration countdown
- * strictly isolated for the requested targetActivity (if provided).
- * A license for Perfumery (PRF) will NEVER mark Restaurant (RST) as activated!
+ * Verifies a signed Developer Unlock / Emergency Reset Token (`HSB2U.<payload>.<sig>`).
  */
+export function verifySignedUnlockToken(
+  deviceSerial: string,
+  rawToken: string
+): { valid: boolean; errorMessage?: string } {
+  const token = extractLicenseTokenString(rawToken);
+  const cleanSerial = deviceSerial.trim().toUpperCase();
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'HSB2U') {
+    return {
+      valid: false,
+      errorMessage: 'صيغة توكن فك القفل غير صحيحة (يجب أن يبدأ بـ HSB2U.).',
+    };
+  }
+
+  try {
+    const msgBytes = new TextEncoder().encode(`HESBA_UNLOCK_V2|${parts[1]}`);
+    const sigBytes = fromBase64Url(parts[2]);
+    if (sigBytes.length !== 64 || !ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES)) {
+      return { valid: false, errorMessage: 'التوقيع الرقمي لتوكن فك القفل غير صحيح.' };
+    }
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[1]))) as {
+      v: number;
+      type: string;
+      ser: string;
+      exp: string | null;
+    };
+    if (payload.v !== 2 || payload.type !== 'unlock') {
+      return { valid: false, errorMessage: 'نوع التوكن غير صالح لفك القفل.' };
+    }
+    if ((payload.ser || '').trim().toUpperCase() !== cleanSerial) {
+      return {
+        valid: false,
+        errorMessage: `توكن فك القفل صادر لجهاز آخر (${payload.ser}) ولا يطابق هذا الجهاز.`,
+      };
+    }
+    if (payload.exp) {
+      const expEnd = new Date(`${payload.exp}T23:59:59.999`);
+      if (Date.now() > expEnd.getTime()) {
+        return { valid: false, errorMessage: 'انتهت صلاحية توكن فك القفل المؤقت.' };
+      }
+    }
+    return { valid: true };
+  } catch {
+    return { valid: false, errorMessage: 'تعذر التحقق من توكن فك القفل.' };
+  }
+}
+
 export function getSavedLicenseState(
   targetActivity?: BusinessActivityMode
 ): DeviceLicenseState {
@@ -792,7 +653,6 @@ export function getSavedLicenseState(
   let trialStartMs = Date.now();
 
   try {
-    // 1. If a specific sector is requested, check its dedicated sector license slot first
     if (normalizedTarget) {
       const sectorRaw = localStorage.getItem(
         `${LICENSE_RECORD_STORAGE_KEY}_${normalizedTarget}`
@@ -802,7 +662,6 @@ export function getSavedLicenseState(
       }
     }
 
-    // 2. Fallback to general record ONLY if it matches normalizedTarget (or if no target was specified)
     if (!savedRecord) {
       const rawRecord = localStorage.getItem(LICENSE_RECORD_STORAGE_KEY);
       if (rawRecord) {
@@ -855,7 +714,7 @@ export function getSavedLicenseState(
         isActivated: true,
         licenseKey: savedRecord.licenseKey,
         provisionedActivity: verification.activityMode,
-        customerName: savedRecord.customerName,
+        customerName: savedRecord.customerName || verification.customerName,
         trialDaysLeft: 30,
         isTrialExpired: false,
         expiresAt: verification.expiresAt,
@@ -911,19 +770,71 @@ export function getSavedLicenseState(
     durationLabelAr: clockCheck.tampered
       ? 'تم إيقاف المنظومة لاكتشاف تلاعب بتاريخ الجهاز'
       : wasExplicitlyRevoked
-      ? `تم إلغاء وسحب الترخيص — المنظومة موقوفة لحين إدخال كود تفعيل رسمي جديد`
+      ? 'تم إلغاء وسحب الترخيص — المنظومة موقوفة لحين إدخال كود تفعيل رسمي جديد'
       : otherLicensedActivity
       ? `غير مرخص لقطاع «${sectorTitle}» (الترخيص المسجل على الجهاز مخصص لقطاع «${getActivityArabicTitle(
           otherLicensedActivity
         )}» فقط)`
-      : 'غير مفعل — يرجى إدخال كود التفعيل الرسمي لتشغيل المنظومة',
+      : 'غير مفعل — يرجى إدخال كود التفعيل الموقّع أو ملف الترخيص لتشغيل المنظومة',
   };
 }
 
 /**
- * Installs Anti-Inspect & Source Protection Shield on the document.
- * Blocks F12, Ctrl+Shift+I/J/C, Ctrl+U (View Source), Ctrl+S (Save HTML), and Right-Click Inspect.
+ * Syncs activation/revocation state from Firestore `/device_activations/{deviceSerial}` when online.
+ * Any fetched token is still strictly verified offline via Ed25519 Public Key before acceptance.
  */
+export async function syncCloudActivationForDevice(
+  deviceSerial: string,
+  targetActivity?: BusinessActivityMode
+): Promise<{
+  status: 'activated' | 'revoked' | 'not_found' | 'offline' | 'invalid';
+  state?: DeviceLicenseState;
+  activityMode?: BusinessActivityMode;
+  message?: string;
+}> {
+  const cloudRes = await fetchCloudDeviceActivation(deviceSerial);
+  if (cloudRes.offline) {
+    return { status: 'offline', message: cloudRes.error || 'الجهاز غير متصل بالإنترنت' };
+  }
+  if (!cloudRes.found) {
+    return { status: 'not_found', message: 'لا يوجد ترخيص سحابي منشور لهذا السيريال بعد.' };
+  }
+  if (cloudRes.revoked) {
+    clearActivatedCustomerLicense(targetActivity);
+    return {
+      status: 'revoked',
+      state: getSavedLicenseState(targetActivity),
+      message: 'تم إيقاف هذا الترخيص سحابياً من قبل إدارة المنظومة.',
+    };
+  }
+  if (!cloudRes.signedToken) {
+    return { status: 'invalid', message: 'سجل التفعيل السحابي غير مكتمل.' };
+  }
+
+  const verified = verifyCustomerLicenseKey(deviceSerial, cloudRes.signedToken);
+  if (!verified.valid || !verified.activityMode) {
+    return {
+      status: 'invalid',
+      message: verified.errorMessage || 'التوقيع الرقمي للترخيص السحابي غير صالح.',
+    };
+  }
+
+  saveActivatedCustomerLicense(
+    verified.normalizedToken || cloudRes.signedToken,
+    verified.activityMode,
+    verified.customerName,
+    verified.expiresAt,
+    verified.durationLabelAr
+  );
+
+  return {
+    status: 'activated',
+    activityMode: verified.activityMode,
+    state: getSavedLicenseState(verified.activityMode),
+    message: `تم تفعيل المنظومة سحابياً لقطاع «${getActivityArabicTitle(verified.activityMode)}» (${verified.durationLabelAr})`,
+  };
+}
+
 let _shieldInstalled = false;
 export function installAntiPiracyDomShield(): void {
   if (typeof window === 'undefined' || _shieldInstalled) return;
@@ -946,21 +857,18 @@ export function installAntiPiracyDomShield(): void {
       const key = (e.key || '').toUpperCase();
       const ctrlOrCmd = e.ctrlKey || e.metaKey;
 
-      // Block F12 DevTools
       if (e.key === 'F12') {
         e.preventDefault();
         e.stopPropagation();
         return false;
       }
 
-      // Block Ctrl+Shift+I / J / C (Inspect / Console)
       if (ctrlOrCmd && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) {
         e.preventDefault();
         e.stopPropagation();
         return false;
       }
 
-      // Block Ctrl+U (View Source) & Ctrl+S (Save Webpage)
       if (ctrlOrCmd && (key === 'U' || key === 'S')) {
         e.preventDefault();
         e.stopPropagation();
@@ -975,9 +883,6 @@ const DEVICE_LOCKED_ACTIVITY_KEY = 'hisba_device_locked_activity_v1';
 const DEVICE_PROVISIONED_FLAG_KEY = 'hisba_device_provisioned_v1';
 const CUSTOM_STORE_NAME_PREFIX = 'hisba_custom_store_name_v1';
 
-/**
- * Returns the permanently locked sector chosen in the Setup Wizard (or activated via License Key).
- */
 export function getLockedDeviceActivity(): BusinessActivityMode | null {
   try {
     const locked = localStorage.getItem(DEVICE_LOCKED_ACTIVITY_KEY);
@@ -990,9 +895,6 @@ export function getLockedDeviceActivity(): BusinessActivityMode | null {
   return null;
 }
 
-/**
- * Returns true if this device has completed the Setup Wizard or has an active license or explicit sector bundle.
- */
 export function isDeviceSetupProvisioned(): boolean {
   try {
     if (localStorage.getItem(DEVICE_PROVISIONED_FLAG_KEY) === '1') return true;
@@ -1062,9 +964,6 @@ export function setCustomStoreNameForActivity(
   } catch (_e) {}
 }
 
-/**
- * Permanently locks the device to the selected sector, role, and store name via the Setup Wizard.
- */
 export function saveDeviceSetupWizardLock(params: {
   activityMode: BusinessActivityMode;
   salonGenderMode?: 'men_barber' | 'women_salon';
@@ -1124,13 +1023,11 @@ export function saveDeviceSetupWizardLock(params: {
   } catch (_e) {}
 }
 
-/**
- * Unlocks the device sector lock (Protected by Developer Password in UI).
- */
 export function unlockDeviceSetupForReconfiguration(): void {
   try {
     localStorage.removeItem(DEVICE_PROVISIONED_FLAG_KEY);
     localStorage.removeItem(DEVICE_LOCKED_ACTIVITY_KEY);
+    resetMonotonicClockWithAuthority();
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
@@ -1145,11 +1042,6 @@ export function unlockDeviceSetupForReconfiguration(): void {
   } catch (_e) {}
 }
 
-/**
- * Pushes the current device serial, activated license record, and active business activity
- * to the local Windows Bridge (`127.0.0.1:19100/device-state`) if running, so all standalone
- * `.html` files on the PC (`Full`, `Cashier POS`, `Owner Admin`) share the exact same state.
- */
 export function pushDeviceStateToLocalBridge(overwriteStoreName: boolean = false): void {
   if (typeof window === 'undefined') return;
   try {
@@ -1186,11 +1078,6 @@ export function pushDeviceStateToLocalBridge(overwriteStoreName: boolean = false
   }
 }
 
-/**
- * Pulls shared device state from the local Windows Bridge (`127.0.0.1:PORT/device-state`)
- * so opening `Cashier POS.html`, `Owner Admin.html`, or `Full System.html` from any folder
- * on the PC automatically shares the activated license and selected business activity.
- */
 export async function pullDeviceStateFromLocalBridge(): Promise<{
   synced: boolean;
   businessType?: BusinessActivityMode;
@@ -1206,8 +1093,6 @@ export async function pullDeviceStateFromLocalBridge(): Promise<{
     const localLockedAct = getLockedDeviceActivity();
     const localActivatedAct = getActivatedDeviceActivity();
 
-    // If this file was downloaded specifically for a non-default sector (e.g. CAF, SWT, MKT)
-    // or locked via Setup Wizard / License Key, keep that lock priority.
     const explicitSectorLock: BusinessActivityMode | null =
       urlExplicitAct ||
       localLockedAct ||
@@ -1322,7 +1207,6 @@ export async function pullDeviceStateFromLocalBridge(): Promise<{
       localStorage.setItem('hisba_business_activity_mode', resolvedMode);
     }
 
-    // If this bundle has an explicit sector lock that differs from the bridge's old state, update the bridge!
     if (explicitSectorLock && data.businessActivityMode !== explicitSectorLock) {
       pushDeviceStateToLocalBridge();
     }
@@ -1337,9 +1221,6 @@ export async function pullDeviceStateFromLocalBridge(): Promise<{
   }
 }
 
-/**
- * Returns the provisioned BusinessActivityMode if this device currently has an active valid license.
- */
 export function getActivatedDeviceActivity(): BusinessActivityMode | null {
   try {
     const rawRecord = localStorage.getItem(LICENSE_RECORD_STORAGE_KEY);
@@ -1357,9 +1238,6 @@ export function getActivatedDeviceActivity(): BusinessActivityMode | null {
   return null;
 }
 
-/**
- * Saves a verified Customer License Key and locks the app to the provisioned Activity Mode & Expiry Date.
- */
 export function saveActivatedCustomerLicense(
   licenseKey: string,
   provisionedActivity: BusinessActivityMode,
@@ -1367,8 +1245,9 @@ export function saveActivatedCustomerLicense(
   expiresAt?: string | null,
   durationLabelAr?: string
 ): void {
+  const cleanToken = extractLicenseTokenString(licenseKey);
   const record: CustomerLicenseRecord = {
-    licenseKey: licenseKey.trim().toUpperCase(),
+    licenseKey: cleanToken,
     provisionedActivity,
     activatedAt: new Date().toISOString(),
     customerName: customerName?.trim() || undefined,
@@ -1395,8 +1274,6 @@ export function saveActivatedCustomerLicense(
       localStorage.setItem(CUSTOM_STORE_NAME_PREFIX, customerName.trim());
     }
 
-    // Also persist directly inside royal_system_setup and window.__HESBA_BOOT_ACTIVITY__
-    // so reopening any downloaded file NEVER reverts back to restaurant_cafe!
     try {
       const prevSetupRaw = localStorage.getItem('royal_system_setup');
       const prevSetup = prevSetupRaw ? JSON.parse(prevSetupRaw) : {};
@@ -1424,10 +1301,9 @@ export function clearActivatedCustomerLicense(
   targetLicenseKey?: string
 ): void {
   try {
-    const cleanTargetKey = targetLicenseKey?.trim().toUpperCase();
+    const cleanTargetKey = targetLicenseKey?.trim();
     const allActivities = Object.keys(ACTIVITY_LICENSE_CODES) as BusinessActivityMode[];
 
-    // Check general slot
     const generalRaw = localStorage.getItem(LICENSE_RECORD_STORAGE_KEY);
     if (generalRaw) {
       try {
@@ -1435,7 +1311,7 @@ export function clearActivatedCustomerLicense(
         if (
           (!targetActivity && !cleanTargetKey) ||
           (targetActivity && parsed.provisionedActivity === targetActivity) ||
-          (cleanTargetKey && parsed.licenseKey?.toUpperCase() === cleanTargetKey)
+          (cleanTargetKey && parsed.licenseKey === cleanTargetKey)
         ) {
           localStorage.removeItem(LICENSE_RECORD_STORAGE_KEY);
         }
@@ -1448,7 +1324,6 @@ export function clearActivatedCustomerLicense(
 
     localStorage.removeItem(LEGACY_LICENSE_KEY_STORAGE);
 
-    // Clear sector-specific license slots
     for (const act of allActivities) {
       const slotKey = `${LICENSE_RECORD_STORAGE_KEY}_${act}`;
       const slotRaw = localStorage.getItem(slotKey);
@@ -1466,7 +1341,7 @@ export function clearActivatedCustomerLicense(
           const parsedSlot = JSON.parse(slotRaw) as CustomerLicenseRecord;
           if (
             (targetActivity && act === targetActivity) ||
-            (cleanTargetKey && parsedSlot.licenseKey?.toUpperCase() === cleanTargetKey)
+            (cleanTargetKey && parsedSlot.licenseKey === cleanTargetKey)
           ) {
             localStorage.removeItem(slotKey);
             localStorage.setItem(`hisba_license_revoked_v1_${act}`, '1');
@@ -1484,7 +1359,6 @@ export function clearActivatedCustomerLicense(
       localStorage.setItem('hisba_license_revoked_v1', '1');
     }
 
-    // Explicitly tell local Windows Bridge to wipe its stored licenseRecord so it never restores it!
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
@@ -1511,12 +1385,11 @@ export function saveActivatedLicenseKey(key: string): void {
   const check = verifyCustomerLicenseKey(serial, key);
   if (check.valid && check.activityMode) {
     saveActivatedCustomerLicense(
-      key,
+      check.normalizedToken || key,
       check.activityMode,
-      undefined,
+      check.customerName,
       check.expiresAt,
       check.durationLabelAr
     );
   }
 }
-

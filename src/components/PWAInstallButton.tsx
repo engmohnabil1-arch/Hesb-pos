@@ -203,6 +203,9 @@ const ApkGeneratorModal: React.FC<{
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="تجهيز وتسليم البرنامج المقفول للعميل"
         className="w-full max-w-xl rounded-xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xl space-y-4 text-right my-auto max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >

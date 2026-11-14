@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Play,
   CheckCheck,
-  Sparkles,
   History,
   RotateCcw,
   Volume2,
@@ -578,7 +577,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                       onClick={() => onUpdateTicketStatus(ticket.id, 'ready')}
                       className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Sparkles className="h-4 w-4" />
+                      <CheckCircle2 className="h-4 w-4" />
                       <span>الطلب جاهز على الكاونتر</span>
                     </button>
                   )}

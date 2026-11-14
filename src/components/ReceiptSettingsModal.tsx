@@ -790,7 +790,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
 
               {/* Header */}
               <div className="text-center space-y-0.5 border-b border-dashed border-stone-300 pb-2">
-                <div className="font-black text-xs text-stone-900">{localSettings.cafeName || 'اسم المنشأة'}</div>
+                <div className="font-bold text-xs text-stone-900">{localSettings.cafeName || 'اسم المنشأة'}</div>
                 <div className="text-[8px] text-stone-600">{localSettings.cafeSubName}</div>
                 {localSettings.storeAddress && (
                   <div className="text-[8px]">{localSettings.storeAddress}</div>
@@ -841,7 +841,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                   <span>ضريبة القيمة المضافة ({sampleTaxRate}%):</span>
                   <span>{sampleTaxAmount.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between font-black text-xs pt-1 border-t border-stone-900 text-stone-950">
+                <div className="flex justify-between font-bold text-xs pt-1 border-t border-stone-900 text-stone-950">
                   <span>الإجمالي الصافي:</span>
                   <span>{sampleTotal.toFixed(2)} {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ر.س' : 'ج.م'}</span>
                 </div>

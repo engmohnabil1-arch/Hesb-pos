@@ -1547,6 +1547,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           onClick={() => setIsCustomerModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              editingCustomer
+                ? `تعديل بيانات العميل: ${editingCustomer.name}`
+                : 'إضافة عميل دليفري جديد'
+            }
             className="relative w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1722,6 +1729,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           onClick={() => setSettlementDriver(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="كشف تسوية عهدة طيار دليفري"
             className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1829,6 +1839,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           onClick={() => setIsAddDriverOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل كابتن دليفري جديد"
             className="relative w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >

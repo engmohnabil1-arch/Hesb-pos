@@ -434,10 +434,13 @@ export const Navigation: React.FC<NavigationProps> = ({
         {/* Clean All-Modules Modal */}
         {isServicesHubOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
             onClick={() => setIsServicesHubOpen(false)}
           >
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="فهرس شاشات وإدارات منظومة حِسبة"
               className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 text-slate-900"
               onClick={(e) => e.stopPropagation()}
             >
@@ -561,10 +564,13 @@ export const Navigation: React.FC<NavigationProps> = ({
 
       {isServicesHubOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
           onClick={() => setIsServicesHubOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="فهرس شاشات وإدارات منظومة حِسبة"
             className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 text-slate-900"
             onClick={(e) => e.stopPropagation()}
           >

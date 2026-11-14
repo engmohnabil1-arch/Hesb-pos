@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Download, Copy, Check, Sparkles, Smartphone, QrCode, Globe, Printer, ShieldCheck } from 'lucide-react';
+import { X, Download, Copy, Check, Smartphone, QrCode, Globe, Printer, ShieldCheck } from 'lucide-react';
 import { downloadStandaloneDeliveryAggregatorBridge } from '../utils/standaloneKeygenBuilder';
 import {
   broadcastAggregatorOrder,
@@ -135,6 +135,9 @@ export const DeliveryAggregatorBridgeModal: React.FC<DeliveryAggregatorBridgeMod
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="وحدة ربط ماكينات وتطبيقات الطلبات والتوصيل الخارجي"
         className="relative w-full max-w-[880px] rounded-xl bg-white border border-slate-200 shadow-xl p-5 sm:p-7 text-slate-900 my-auto max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >

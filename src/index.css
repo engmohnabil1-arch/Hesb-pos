@@ -15,17 +15,17 @@ html, body {
   :root,
   .activity-restaurant_cafe {
     color-scheme: light;
-    --hesba-primary: #0F4C5C;
-    --hesba-secondary: #159A9C;
+    --hesba-primary: #0F172A;
+    --hesba-secondary: #059669;
     --hesba-bg: #F8FAFC;
     --hesba-card: #FFFFFF;
     --hesba-text: #0F172A;
-    --hesba-tint: #F0FDFA;
-    --hesba-tint-border: #99F6E4;
-    --hesba-banner-start: #F0FDFA;
-    --hesba-banner-end: #CCFBF1;
-    --hesba-banner-text: #0F4C5C;
-    --hesba-shadow-rgb: 15, 76, 92;
+    --hesba-tint: #F8FAFC;
+    --hesba-tint-border: #E2E8F0;
+    --hesba-banner-start: #F8FAFC;
+    --hesba-banner-end: #F1F5F9;
+    --hesba-banner-text: #0F172A;
+    --hesba-shadow-rgb: 15, 23, 42;
     --hesba-success: #059669;
     --hesba-warning: #D97706;
     --hesba-danger: #E11D48;
@@ -337,20 +337,20 @@ html, body {
 
 /* 7. Executive Panels & Hero Surfaces */
 .executive-dark-panel {
-  background: linear-gradient(135deg, #0F4C5C 0%, #0B313C 100%) !important;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
   color: #FFFFFF !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .hesba-primary-surface {
-  background: linear-gradient(135deg, #F0FDFA 0%, #E6FFFA 100%);
-  color: #0F4C5C;
-  border: 1px solid #99F6E4;
+  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
 }
 
 .eand-hero-card {
-  background-color: var(--hesba-primary, #0F4C5C) !important;
-  background-image: linear-gradient(135deg, var(--hesba-primary, #0F4C5C) 0%, var(--hesba-secondary, #159A9C) 100%) !important;
+  background-color: var(--hesba-primary, #0F172A) !important;
+  background-image: linear-gradient(135deg, var(--hesba-primary, #0F172A) 0%, var(--hesba-secondary, #059669) 100%) !important;
   color: #FFFFFF !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
@@ -417,23 +417,23 @@ button:not(:disabled):active {
 /* Official Hesba Brand Logo Badge Styles (Dynamically adopts each Activity's Theme) */
 .hesba-logo-badge.hesba-theme-white {
   background: #FFFFFF !important;
-  border: 1.5px solid var(--hesba-tint-border, #99F6E4) !important;
-  box-shadow: 0 6px 16px -4px rgba(var(--hesba-shadow-rgb, 15, 76, 92), 0.16) !important;
+  border: 1.5px solid var(--hesba-tint-border, #E2E8F0) !important;
+  box-shadow: 0 6px 16px -4px rgba(var(--hesba-shadow-rgb, 15, 23, 42), 0.12) !important;
 }
 
 .hesba-logo-badge.hesba-theme-white .hesba-main-word {
-  color: var(--hesba-primary, #0F4C5C) !important;
+  color: var(--hesba-primary, #0F172A) !important;
 }
 
 .hesba-logo-badge.hesba-theme-white .hesba-sub-word {
-  color: var(--hesba-secondary, #0D9488) !important;
+  color: var(--hesba-secondary, #059669) !important;
 }
 
 .hesba-logo-badge.hesba-theme-crimson,
 .hesba-logo-badge.hesba-theme-dark {
-  background: linear-gradient(135deg, var(--hesba-primary, #0F4C5C) 0%, var(--hesba-secondary, #0D9488) 100%) !important;
+  background: linear-gradient(135deg, var(--hesba-primary, #0F172A) 0%, var(--hesba-secondary, #059669) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow: 0 4px 12px -2px rgba(var(--hesba-shadow-rgb, 15, 76, 92), 0.22) !important;
+  box-shadow: 0 4px 12px -2px rgba(var(--hesba-shadow-rgb, 15, 23, 42), 0.22) !important;
 }
 
 .hesba-logo-badge.hesba-theme-crimson .hesba-main-word,
@@ -448,17 +448,17 @@ button:not(:disabled):active {
 
 /* Dynamic Activity Color Adaptation for Primary Buttons, Active Tabs & Accents */
 [class*="activity-"] .bg-\[\#0F4C5C\] {
-  background-color: var(--hesba-primary, #0F4C5C) !important;
+  background-color: var(--hesba-primary, #0F172A) !important;
 }
 
 [class*="activity-"] .from-\[\#0F4C5C\] {
-  background-color: var(--hesba-primary, #0F4C5C) !important;
-  background-image: linear-gradient(to left, var(--hesba-primary, #0F4C5C), var(--hesba-secondary, #159A9C)) !important;
-  --tw-gradient-from: var(--hesba-primary, #0F4C5C) !important;
+  background-color: var(--hesba-primary, #0F172A) !important;
+  background-image: linear-gradient(to left, var(--hesba-primary, #0F172A), var(--hesba-secondary, #059669)) !important;
+  --tw-gradient-from: var(--hesba-primary, #0F172A) !important;
 }
 
 [class*="activity-"] .to-\[\#159A9C\] {
-  --tw-gradient-to: var(--hesba-secondary, #159A9C) !important;
+  --tw-gradient-to: var(--hesba-secondary, #059669) !important;
 }
 
 [class*="activity-"] .text-\[\#0F4C5C\] {

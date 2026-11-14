@@ -170,7 +170,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       a.download = `ZATCA-UBL2.1-${order.orderNumber}.xml`;
       a.click();
       URL.revokeObjectURL(url);
-      setSharedFeedback('✓ تم تصدير ملف فاتورة زاتكا بصيغة XML UBL 2.1 بنجاح!');
+      setSharedFeedback('تم تصدير ملف فاتورة زاتكا بصيغة XML UBL 2.1 بنجاح!');
       setTimeout(() => setSharedFeedback(''), 4000);
     } catch (_e) {
       setSharedFeedback('حدث خطأ أثناء تصدير XML');
@@ -187,7 +187,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       a.download = `ETA-Receipt-${order.orderNumber}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setSharedFeedback('✓ تم تصدير هيكل JSON القياسي لمنظومة الإيصال الإلكتروني المصري ETA!');
+      setSharedFeedback('تم تصدير هيكل JSON القياسي لمنظومة الإيصال الإلكتروني المصري ETA!');
       setTimeout(() => setSharedFeedback(''), 4000);
     } catch (_e) {
       setSharedFeedback('حدث خطأ أثناء تصدير JSON');
@@ -336,6 +336,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="معاينة وطباعة الفاتورة الحرارية"
         className={`relative w-full ${
           printMode === 'both_printers' ? 'max-w-2xl' : 'max-w-sm'
         } rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xl space-y-4 my-auto transition-all`}
@@ -593,15 +596,15 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <div className={`${
               activePaperWidth === '58mm' ? 'w-[220px] p-2.5 text-[9.5px]' : 'w-[290px] p-4 text-[11px]'
             } rounded-lg bg-white text-black shadow-inner font-mono leading-tight select-none border-y-4 border-dashed border-stone-300 transition-all`}>
-              <div className="bg-white text-black border-2 border-black text-center py-1 px-2 rounded text-[9px] font-black mb-1.5 flex items-center justify-between">
+              <div className="bg-white text-black border-2 border-black text-center py-1 px-2 rounded text-[9px] font-bold mb-1.5 flex items-center justify-between">
                 <span>برنتر (1): فاتورة العميل</span>
                 <span className="font-mono text-[8px] bg-black text-white px-1 rounded">{activePaperWidth}</span>
               </div>
 
               {/* Credit Note (إشعار دائن رسمي) or Normal Copy Stamp */}
               {order.creditNoteNumber ? (
-                <div className="mb-2 py-1.5 px-2 border-2 border-dashed border-red-600 bg-red-50 text-red-900 text-center font-black text-[10px] rounded space-y-0.5">
-                  <div className="text-red-700">🔴 إشعار دائن ضريبي معتمد (CREDIT NOTE)</div>
+                <div className="mb-2 py-1.5 px-2 border-2 border-dashed border-red-600 bg-red-50 text-red-900 text-center font-bold text-[10px] rounded space-y-0.5">
+                  <div className="text-red-700">إشعار دائن ضريبي معتمد (CREDIT NOTE)</div>
                   <div className="font-mono text-[9px]">رقم الإشعار: {order.creditNoteNumber}</div>
                   {order.originalInvoiceNumber && (
                     <div className="text-[8.5px] text-stone-600">مرتبط بالفاتورة رقم: {order.originalInvoiceNumber}</div>
@@ -611,14 +614,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   )}
                 </div>
               ) : isDuplicateCopy ? (
-                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-black text-[10px] rounded uppercase">
-                  ⚠️ نسخة مكررة (COPY) - طبعة رقم ({printCount})
+                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-bold text-[10px] rounded uppercase">
+                  نسخة مكررة (COPY) - طبعة رقم ({printCount})
                 </div>
               ) : (
                 <div className="mb-2 py-0.5 px-2 border border-stone-400 text-stone-700 text-center font-bold text-[9px] rounded flex items-center justify-between">
                   <span>نسخة أصلية معتمدة (طبعة رقم 1)</span>
                   {effectiveSettings.lockAfterPrint && (
-                    <span className="text-[8px] text-amber-900 font-bold">🔒 مقفلة ضريبياً</span>
+                    <span className="text-[8px] text-amber-900 font-bold">مقفلة ضريبياً</span>
                   )}
                 </div>
               )}
@@ -647,7 +650,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   </div>
                 )}
 
-                <div className="text-base font-black tracking-wider uppercase">
+                <div className="text-base font-bold tracking-wider uppercase">
                   {cafeName}
                 </div>
                 <div className="text-[10px] font-bold text-stone-700">
@@ -660,7 +663,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 <div className="text-[9px] font-bold">رقم التسجيل الضريبي: {taxNumber}</div>
                 <div className="text-[9px]">سجل تجاري: {commercialRecord}</div>
                 {hijriDate && (
-                  <div className="text-[9px] font-black text-emerald-800 pt-0.5 border-t border-dashed border-stone-200 mt-1">
+                  <div className="text-[9px] font-bold text-emerald-800 pt-0.5 border-t border-dashed border-stone-200 mt-1">
                     تقويم أم القرى: {hijriDate}
                   </div>
                 )}
@@ -679,7 +682,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Invoice Meta */}
               <div className="py-2 space-y-0.5 border-b border-dashed border-stone-400 text-[10px]">
                 <div className="pb-1.5 text-center">
-                  <span className="inline-block px-2.5 py-0.5 border border-black font-black text-[11px] rounded uppercase">
+                  <span className="inline-block px-2.5 py-0.5 border border-black font-bold text-[11px] rounded uppercase">
                     {isProduce
                       ? order.orderType === 'delivery'
                         ? '[ طلب توصيل منازل - خضار وفاكهة طازجة ]'
@@ -871,7 +874,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     <span>+{order.deliveryDetails.deliveryFee.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
                   </div>
                 )}
-                <div className="flex justify-between font-black text-xs pt-1 border-t border-stone-300">
+                <div className="flex justify-between font-bold text-xs pt-1 border-t border-stone-300">
                   <span>الإجمالي الصافي:</span>
                   <span>{order.total.toFixed(2)} {isZatca ? 'ر.س' : 'ج.م'}</span>
                 </div>
@@ -894,7 +897,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       <span>المدفوع نقداً الآن:</span>
                       <span>{(order.paidAmount || 0).toFixed(2)} ج.م</span>
                     </div>
-                    <div className="flex justify-between font-black">
+                    <div className="flex justify-between font-bold">
                       <span>المتبقي آجل على العميل:</span>
                       <span>{(order.creditDueAmount || 0).toFixed(2)} ج.م</span>
                     </div>
@@ -905,7 +908,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       <span>المبلغ المدفوع:</span>
                       <span>{(order.paidAmount ?? order.total).toFixed(2)} ج.م</span>
                     </div>
-                    <div className="flex justify-between font-black">
+                    <div className="flex justify-between font-bold">
                       <span>الباقي للعميل:</span>
                       <span>{(order.changeAmount ?? 0).toFixed(2)} ج.م</span>
                     </div>
@@ -940,13 +943,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <div className={`${
               activePaperWidth === '58mm' ? 'w-[220px] p-2.5 text-[9.5px]' : 'w-[290px] p-4 text-[11px]'
             } rounded-lg bg-white text-black shadow-inner font-mono leading-tight select-none border-y-4 border-dashed border-stone-400 transition-all`}>
-              <div className="bg-white text-black border-2 border-black text-center py-1.5 px-2 rounded text-[10px] font-black mb-2 tracking-wide flex items-center justify-between">
+              <div className="bg-white text-black border-2 border-black text-center py-1.5 px-2 rounded text-[10px] font-bold mb-2 tracking-wide flex items-center justify-between">
                 <span>برنتر (2): بون تحضير البار والمطبخ</span>
                 <span className="font-mono text-[8px] bg-black text-white px-1 rounded">{activePaperWidth}</span>
               </div>
 
               {isDuplicateCopy && (
-                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-black text-[10px] rounded">
+                <div className="mb-2 py-1 px-2 border-2 border-black bg-stone-200 text-black text-center font-bold text-[10px] rounded">
                   نسخة مكررة للبار #{printCount}
                 </div>
               )}
@@ -954,8 +957,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Giant Order Number for Barista */}
               <div className="text-center border-2 border-black rounded-lg py-2 px-3 mb-2.5 bg-stone-100">
                 <div className="text-[10px] font-bold text-stone-600">رقم أوردر التحضير</div>
-                <div className="text-2xl font-black tracking-wider">{shortOrderNum}</div>
-                <div className="mt-1 inline-block px-2 py-0.5 bg-black text-white text-[11px] font-black rounded">
+                <div className="text-2xl font-bold tracking-wider">{shortOrderNum}</div>
+                <div className="mt-1 inline-block px-2 py-0.5 bg-black text-white text-[11px] font-bold rounded">
                   {order.orderType === 'dine_in'
                     ? `صالة - طاولة (${order.tableNumber || 'T1'})`
                     : order.orderType === 'delivery'
@@ -990,7 +993,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
               {/* Large Font Prep Items List (NO PRICES) */}
               <div className="py-2.5 border-b-2 border-dashed border-black space-y-2.5">
-                <div className="flex justify-between font-black text-[11px] pb-1 border-b border-black">
+                <div className="flex justify-between font-bold text-[11px] pb-1 border-b border-black">
                   <span>الكمية × الصنف المطلوب تحضيره</span>
                   <span>النوع</span>
                 </div>
@@ -999,10 +1002,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   <div key={idx} className="pb-2 border-b border-dotted border-stone-300 last:border-none last:pb-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-start gap-1.5">
-                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-black text-white font-black text-xs rounded">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-black text-white font-bold text-xs rounded">
                           {item.quantity}×
                         </span>
-                        <span className="font-black text-xs leading-snug">
+                        <span className="font-bold text-xs leading-snug">
                           {item.product.nameEg}
                         </span>
                       </div>
@@ -1017,7 +1020,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       </div>
                     )}
                     {item.notes && (
-                      <div className="mt-1 mr-6 p-1 bg-amber-100 border border-black text-[10px] font-black">
+                      <div className="mt-1 mr-6 p-1 bg-amber-100 border border-black text-[10px] font-bold">
                         ملاحظة: {item.notes}
                       </div>
                     )}
@@ -1027,7 +1030,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
               {/* Total Items Count & Checkboxes for Barista */}
               <div className="pt-2.5 space-y-2 text-[10px]">
-                <div className="flex justify-between font-black text-xs">
+                <div className="flex justify-between font-bold text-xs">
                   <span>إجمالي عدد القطع / الأكواب:</span>
                   <span className="px-2 py-0.5 bg-black text-white rounded">
                     {order.items.reduce((sum, i) => sum + i.quantity, 0)} قطع

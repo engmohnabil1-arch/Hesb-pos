@@ -1593,8 +1593,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           {/* Printable Stock Transfer Slip Modal */}
           {printableTransferSlip && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-              <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+              onClick={() => setPrintableTransferSlip(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="إذن تحويل مخزني"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+              >
                 <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
                   <div className="text-xs font-semibold text-slate-600">
                     إدارة المخازن والإمداد · حِسبة ERP
@@ -1922,8 +1931,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Modal: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}
       {binCardProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
+          onClick={() => setBinCardProduct(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="كارت حركة الصنف التفصيلي"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
@@ -2061,8 +2079,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Modal: Thermal Barcode Sticker Studio (طباعة ملصقات الباركود والتسعير حسب النشاط) */}
       {barcodeLabelProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setBarcodeLabelProduct(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="استوديو طباعة ستيكرات الباركود والتسعير الحراري"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">

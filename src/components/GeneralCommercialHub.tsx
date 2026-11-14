@@ -16,7 +16,6 @@ import {
   UserCheck,
   Clock,
   Calendar,
-  Sparkles,
   ShieldCheck,
   Ruler,
   Printer,
@@ -53,6 +52,7 @@ import {
   saveGateHardwareConfig,
   triggerTurnstileRelayPulse,
 } from '../utils/biometricAndGateController';
+import { DeterministicQrSvg } from './SmartQrMenuModal';
 
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
@@ -405,7 +405,6 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   });
   const [selectedPassMember, setSelectedPassMember] =
     useState<GymMemberSubscription | null>(null);
-  const [qrImageError, setQrImageError] = useState<boolean>(false);
   const [checkInSearch, setCheckInSearch] = useState('');
   const [gateAlertBanner, setGateAlertBanner] = useState<{
     status: 'green' | 'yellow' | 'red';
@@ -638,8 +637,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   <style>
     @page { size: 50mm 30mm; margin: 1mm; }
     * { box-sizing: border-box; font-family: 'Tajawal', Tahoma, sans-serif; }
-    body { margin: 0; padding: 4px; text-align: center; border: 2px double #9D174D; border-radius: 6px; }
-    .brand { font-size: 10px; font-weight: 900; color: #9D174D; }
+    body { margin: 0; padding: 4px; text-align: center; border: 2px double #0F172A; border-radius: 6px; }
+    .brand { font-size: 10px; font-weight: 800; color: #0F172A; }
     .scent { font-size: 11px; font-weight: 900; margin: 2px 0; color: #000; }
     .meta { font-size: 9px; font-weight: 800; color: #333; font-family: monospace; }
   </style>
@@ -1110,7 +1109,6 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     setNewMemberCardOrBioId('');
     setIsNewMemberModalOpen(false);
     setCardBindInput(created.rfidCardCode || created.biometricDeviceId || '');
-    setQrImageError(false);
     setSelectedPassMember(created);
   };
 
@@ -1518,7 +1516,6 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             m.rfidCardCode || m.biometricDeviceId || ''
                           );
                           setCardBindSavedMsg('');
-                          setQrImageError(false);
                           setSelectedPassMember(m);
                         }}
                         className="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
@@ -3181,6 +3178,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 onClick={() => setIsCustomerArchiveModalOpen(false)}
               >
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="سجل تركيبات العملاء المحفوظة"
                   className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -3313,6 +3313,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 onClick={() => setIsOilDrumModalOpen(false)}
               >
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام"
                   className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -3438,6 +3441,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           onClick={() => setIsRadarModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب"
             className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -3582,6 +3588,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           onClick={() => setIsNewMemberModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل مشترك جيم جديد وإصدار كارت العضوية"
             className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -3770,6 +3779,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           onClick={() => setSelectedPassMember(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="كارت العضوية الرقمي وربط بوابة الدخول"
             className="w-full max-w-md rounded-xl bg-white text-slate-900 border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -3794,27 +3806,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
               <div className="text-base font-bold text-slate-900">{selectedPassMember.name}</div>
 
-              {/* REAL SCANNABLE 2D QR CODE FOR GATE SCANNER */}
+              {/* REAL SCANNABLE 2D OFFLINE QR CODE FOR GATE SCANNER */}
               <div className="flex flex-col items-center justify-center py-1">
                 <div className="p-2.5 rounded-xl bg-white border border-slate-200 inline-block">
-                  {!qrImageError ? (
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(
-                        selectedPassMember.memberCode
-                      )}`}
-                      alt={`QR ${selectedPassMember.memberCode}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setQrImageError(true)}
-                      className="h-32 w-32 object-contain mx-auto"
-                    />
-                  ) : (
-                    <div className="h-32 w-32 flex flex-col items-center justify-center bg-slate-50 rounded-lg border border-slate-200 text-slate-500 gap-1">
-                      <QrCode className="h-10 w-10 text-slate-400" />
-                      <span className="font-mono tabular-nums text-[11px] font-bold">
-                        {selectedPassMember.memberCode}
-                      </span>
-                    </div>
-                  )}
+                  <DeterministicQrSvg value={selectedPassMember.memberCode} size={136} color="#0F172A" />
                 </div>
                 <div
                   className="mt-2.5 inline-block px-4 py-1 rounded-lg bg-slate-900 text-white font-mono tabular-nums text-sm font-bold tracking-widest"
@@ -3959,6 +3954,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {isSelfKioskOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="بوابة الدخول الذاتي للاعبين"
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-white p-4 sm:p-8"
           dir="rtl"
         >
@@ -4112,6 +4110,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           onClick={() => setIsGateAuditModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="طريقة ربط البوابة الإلكترونية وقارئ الكروت"
             className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >

@@ -73,7 +73,6 @@ import {
 } from './data/initialData';
 import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
-import { DeveloperKeygenApp } from './components/DeveloperKeygenApp';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { DashboardView } from './components/DashboardView';
@@ -112,6 +111,7 @@ import {
   getSavedLicenseState,
   pullDeviceStateFromLocalBridge,
   pushDeviceStateToLocalBridge,
+  syncCloudActivationForDevice,
 } from './utils/licenseManager';
 import {
   auth,
@@ -180,8 +180,6 @@ export default function App() {
   );
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState<boolean>(false);
-  const [openLicenseInDevMode, setOpenLicenseInDevMode] = useState<boolean>(false);
-  const [preUnlockDevPortal, setPreUnlockDevPortal] = useState<boolean>(false);
 
   // Authentication & Session State (Auto-authenticates for dedicated standalone bundles & landing website)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -270,24 +268,6 @@ export default function App() {
   };
 
   const [isDevicesModalOpen, setIsDevicesModalOpen] = useState<boolean>(false);
-  const [isDeveloperAppOpen, setIsDeveloperAppOpen] = useState<boolean>(() => {
-    try {
-      if ((window as unknown as { __HESBA_CLIENT_BUNDLE__?: boolean }).__HESBA_CLIENT_BUNDLE__ === true) {
-        return false;
-      }
-      const params = new URLSearchParams(window.location.search);
-      const appParam = params.get('app') || params.get('view') || '';
-      const hash = window.location.hash || '';
-      return (
-        appParam === 'developer' ||
-        appParam === 'keygen' ||
-        hash.includes('developer') ||
-        hash.includes('keygen')
-      );
-    } catch (_e) {
-      return false;
-    }
-  });
   const [isLandingPageOpen, setIsLandingPageOpen] = useState<boolean>(() => {
     try {
       const win = window as any;
@@ -339,18 +319,7 @@ export default function App() {
       try {
         const params = new URLSearchParams(window.location.search);
         const v = params.get('view') || params.get('landing') || params.get('page');
-        const appParam = params.get('app') || '';
         const hash = window.location.hash || '';
-        if (
-          !(window as unknown as { __HESBA_CLIENT_BUNDLE__?: boolean }).__HESBA_CLIENT_BUNDLE__ &&
-          (appParam === 'developer' ||
-            appParam === 'keygen' ||
-            hash.includes('developer') ||
-            hash.includes('keygen'))
-        ) {
-          setIsDeveloperAppOpen(true);
-          return;
-        }
         if (
           v === 'landing' ||
           v === 'website' ||
@@ -365,14 +334,7 @@ export default function App() {
     };
 
     const handleGlobalDevShortcut = (e: KeyboardEvent) => {
-      // 1. Secret Developer Keygen Portal Shortcut (Ctrl+Shift+M / Ctrl+Shift+K)
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'M' || e.key === 'm' || e.key === 'K' || e.key === 'k' || e.key === 'م')) {
-        e.preventDefault();
-        setIsDeveloperAppOpen(true);
-        return;
-      }
-
-      // 2. Anti-DevTools Guard: Block F12 (unless handled in POS as drawer kick)
+      // 1. Anti-DevTools Guard: Block F12 (unless handled in POS as drawer kick)
       if (e.key === 'F12') {
         e.preventDefault();
         return;
@@ -1496,6 +1458,33 @@ export default function App() {
     localStorage.setItem('royal_system_setup', JSON.stringify(updated));
   };
 
+  const selectBusinessTypeRef = React.useRef(handleSelectBusinessType);
+  selectBusinessTypeRef.current = handleSelectBusinessType;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return;
+    }
+    let cancelled = false;
+    const serial = licenseState.deviceSerial;
+    syncCloudActivationForDevice(serial, systemSetup.businessType)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.status === 'activated' && res.state && res.activityMode) {
+          setLicenseState(res.state);
+          if (res.activityMode !== systemSetup.businessType) {
+            selectBusinessTypeRef.current(res.activityMode, undefined, true);
+          }
+        } else if (res.status === 'revoked' && res.state) {
+          setLicenseState(res.state);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const getDefaultReceiptBrandingForMode = (
     mode: BusinessActivityMode,
     salonGender?: 'men_barber' | 'women_salon'
@@ -2459,7 +2448,7 @@ export default function App() {
   const handleFinalCashierShiftLogout = () => {
     setIsTemporaryBreakLock(false);
     setLastClosedShiftMessage(
-      `✅ تم تقفيل الوردية للكاشير (${cashierName}) وتسليم الإيراد بنجاح.`
+      `تم تقفيل الوردية للكاشير (${cashierName}) وتسليم الإيراد بنجاح.`
     );
     setIsAuthenticated(false);
   };
@@ -3615,83 +3604,6 @@ export default function App() {
       o.orderType === 'delivery' && o.deliveryDetails?.status !== 'delivered'
   ).length;
 
-  // SHOW STANDALONE DEVELOPER & LICENSE ACTIVATION APP (?app=developer OR opened by Eng. Mohamed Nabil)
-  if (isDeveloperAppOpen) {
-    return (
-      <>
-        <DeveloperKeygenApp
-          currentDeviceSerial={licenseState.deviceSerial}
-          licenseState={licenseState}
-          currentBusinessType={systemSetup.businessType || 'restaurant_cafe'}
-          adminPin={adminPin}
-          onActivateThisDevice={(nextLicenseState, provisionedActivity) => {
-            setLicenseState(nextLicenseState);
-            handleSelectBusinessType(provisionedActivity);
-          }}
-          onOpenSetupWizard={() => setIsSetupWizardOpen(true)}
-          onOpenLandingPage={() => {
-            setIsDeveloperAppOpen(false);
-            setIsLandingPageOpen(true);
-            try {
-              const url = new URL(window.location.href);
-              url.searchParams.set('view', 'landing');
-              window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-            } catch (_e) {}
-          }}
-          onExitToMainProgram={() => {
-            setIsDeveloperAppOpen(false);
-            try {
-              const url = new URL(window.location.href);
-              if (url.searchParams.get('app') === 'developer' || url.searchParams.get('app') === 'keygen') {
-                url.searchParams.delete('app');
-              }
-              url.hash = '';
-              window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-            } catch (_e) {}
-          }}
-        />
-        <DeviceSetupWizardModal
-          isOpen={isSetupWizardOpen}
-          onClose={() => setIsSetupWizardOpen(false)}
-          deviceSerial={licenseState.deviceSerial}
-          currentBusinessType={systemSetup.businessType || 'restaurant_cafe'}
-          currentSalonGender={
-            systemSetup.salonGenderMode === 'women_salon'
-              ? 'women_salon'
-              : 'men_barber'
-          }
-          currentStoreName={receiptSettings.cafeName}
-          currentDedicatedMode={dedicatedMode}
-          licenseState={licenseState}
-          onCompleteSetup={({
-            activityMode,
-            salonGenderMode,
-            dedicatedMode: nextDedicated,
-            customStoreName,
-            nextLicenseState,
-          }) => {
-            if (customStoreName && customStoreName.trim()) {
-              setCustomStoreNameForActivity(activityMode, customStoreName.trim());
-            }
-            handleChangeDedicatedMode(nextDedicated);
-            handleSelectBusinessType(activityMode, salonGenderMode, false);
-            setLicenseState(nextLicenseState);
-            if (customStoreName && customStoreName.trim()) {
-              setReceiptSettings((prev) => {
-                const updated = { ...prev, cafeName: customStoreName.trim() };
-                try {
-                  localStorage.setItem('royal_receipt_settings', JSON.stringify(updated));
-                } catch (_e) {}
-                return updated;
-              });
-            }
-            pushDeviceStateToLocalBridge(true);
-          }}
-        />
-      </>
-    );
-  }
-
   // SHOW MARKETING LANDING PAGE IF REQUESTED (?view=landing OR user opened it) - MUST BE FIRST FOR PUBLIC VISITORS
   if (isLandingPageOpen) {
     return (
@@ -3771,9 +3683,6 @@ export default function App() {
           licenseState={licenseState}
           onOpenLicenseModal={() => {
             setIsLicenseModalOpen(true);
-          }}
-          onOpenDeveloperPortal={() => {
-            setIsDeveloperAppOpen(true);
           }}
           dedicatedMode={dedicatedMode}
           onChangeDedicatedMode={handleChangeDedicatedMode}
@@ -3863,10 +3772,6 @@ export default function App() {
           onUpdateLicenseState={setLicenseState}
           currentBusinessType={systemSetup.businessType}
           onSelectBusinessType={handleSelectBusinessType}
-          onOpenStandaloneDeveloperApp={() => {
-            setIsLicenseModalOpen(false);
-            setIsDeveloperAppOpen(true);
-          }}
         />
       </>
     );
@@ -4575,10 +4480,6 @@ export default function App() {
         onUpdateLicenseState={setLicenseState}
         currentBusinessType={systemSetup.businessType}
         onSelectBusinessType={handleSelectBusinessType}
-        onOpenStandaloneDeveloperApp={() => {
-          setIsLicenseModalOpen(false);
-          setIsDeveloperAppOpen(true);
-        }}
       />
 
       {/* Barcode Scanner Modal */}

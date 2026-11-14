@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ShieldCheck,
   Key,
@@ -10,13 +10,16 @@ import {
   Clock,
   MessageCircle,
   Download,
+  Upload,
+  CloudDownload,
+  Loader2,
 } from 'lucide-react';
 import {
   DeviceLicenseState,
   verifyCustomerLicenseKey,
   saveActivatedCustomerLicense,
   getActivityArabicTitle,
-  verifyDeveloperMasterCredentials,
+  syncCloudActivationForDevice,
 } from '../utils/licenseManager';
 import { downloadStandaloneAppBundle } from '../utils/standaloneKeygenBuilder';
 import { BusinessActivityMode } from '../types';
@@ -32,13 +35,7 @@ interface LicenseActivationModalProps {
   onUpdateLicenseState?: (newState: DeviceLicenseState) => void;
   currentBusinessType?: BusinessActivityMode;
   onSelectBusinessType?: (mode: BusinessActivityMode) => void;
-  onOpenStandaloneDeveloperApp?: () => void;
   onOpenSetupWizard?: () => void;
-  initialTab?: 'activate' | 'keygen';
-  initialOpenDeveloperTab?: boolean;
-  autoUnlockKeygen?: boolean;
-  preUnlockedDeveloper?: boolean;
-  forceLockMode?: boolean;
 }
 
 export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
@@ -49,8 +46,6 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
   onUpdateLicenseState,
   currentBusinessType = 'restaurant_cafe',
   onSelectBusinessType,
-  onOpenStandaloneDeveloperApp,
-  onOpenSetupWizard,
 }) => {
   const [inputKey, setInputKey] = useState<string>(licenseState.licenseKey || '');
   const [customerNameInput, setCustomerNameInput] = useState<string>(
@@ -59,6 +54,8 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [copiedSerial, setCopiedSerial] = useState<boolean>(false);
   const [activatedSuccessMsg, setActivatedSuccessMsg] = useState<string>('');
+  const [isSyncingCloudLic, setIsSyncingCloudLic] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!isOpen) return null;
 
@@ -70,36 +67,23 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
     if (onUpdateLicenseState) onUpdateLicenseState(nextState);
   };
 
-  const handleCopySerial = () => {
-    navigator.clipboard.writeText(licenseState.deviceSerial);
-    setCopiedSerial(true);
-    setTimeout(() => setCopiedSerial(false), 2000);
-  };
-
-  const handleActivate = (e: React.FormEvent) => {
-    e.preventDefault();
+  const applyVerifiedToken = (rawTokenOrJson: string) => {
     setErrorMsg('');
     setActivatedSuccessMsg('');
 
-    const cleanInput = inputKey.trim();
-
-    // Secret shortcut: if developer types his master password into the key box, unlock & open the Standalone Developer App
-    if (verifyDeveloperMasterCredentials('', cleanInput)) {
-      try {
-        sessionStorage.setItem('hisba_dev_app_unlocked_v1', '1');
-      } catch (_e) {}
-      if (onOpenStandaloneDeveloperApp) {
-        onOpenStandaloneDeveloperApp();
-        return;
-      }
-    }
-
-    const result = verifyCustomerLicenseKey(licenseState.deviceSerial, cleanInput);
+    const result = verifyCustomerLicenseKey(
+      licenseState.deviceSerial,
+      rawTokenOrJson
+    );
     if (result.valid && result.activityMode) {
+      const normalizedToken = result.normalizedToken || rawTokenOrJson.trim();
+      const resolvedCustomerName =
+        customerNameInput.trim() || result.customerName || undefined;
+
       saveActivatedCustomerLicense(
-        cleanInput,
+        normalizedToken,
         result.activityMode,
-        customerNameInput,
+        resolvedCustomerName,
         result.expiresAt,
         result.durationLabelAr
       );
@@ -111,15 +95,20 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
       const nextState: DeviceLicenseState = {
         ...licenseState,
         isActivated: true,
-        licenseKey: cleanInput.toUpperCase(),
+        licenseKey: normalizedToken,
         provisionedActivity: result.activityMode,
-        customerName: customerNameInput.trim() || undefined,
+        customerName: resolvedCustomerName,
         isTrialExpired: false,
         expiresAt: result.expiresAt,
         licenseDaysLeft: result.daysLeft,
         isLicenseExpired: false,
         durationLabelAr: result.durationLabelAr,
       };
+
+      setInputKey(normalizedToken);
+      if (resolvedCustomerName && !customerNameInput.trim()) {
+        setCustomerNameInput(resolvedCustomerName);
+      }
 
       const actName = getActivityArabicTitle(result.activityMode);
       setActivatedSuccessMsg(
@@ -129,8 +118,72 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
     } else {
       setErrorMsg(
         result.errorMessage ||
-          'كود التفعيل غير صحيح أو غير مطابق لسيريال هذا الجهاز.'
+          'كود التفعيل غير صحيح أو التوقيع الرقمي غير مطابق لسيريال هذا الجهاز.'
       );
+    }
+  };
+
+  const handleCopySerial = () => {
+    try {
+      navigator.clipboard.writeText(licenseState.deviceSerial);
+      setCopiedSerial(true);
+      setTimeout(() => setCopiedSerial(false), 2000);
+    } catch (_e) {}
+  };
+
+  const handleActivate = (e: React.FormEvent) => {
+    e.preventDefault();
+    applyVerifiedToken(inputKey.trim());
+  };
+
+  const handleLicenseFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      applyVerifiedToken(content);
+    };
+    reader.onerror = () => {
+      setErrorMsg('تعذر قراءة ملف الترخيص المحدد (.hesbalic).');
+    };
+    reader.readAsText(file, 'UTF-8');
+  };
+
+  const handleCloudActivationSync = async () => {
+    setErrorMsg('');
+    setActivatedSuccessMsg('');
+    setIsSyncingCloudLic(true);
+    try {
+      const res = await syncCloudActivationForDevice(
+        licenseState.deviceSerial,
+        currentBusinessType
+      );
+      if (res.status === 'activated' && res.state && res.activityMode) {
+        if (onSelectBusinessType) {
+          onSelectBusinessType(res.activityMode);
+        }
+        setInputKey(res.state.licenseKey || '');
+        if (res.state.customerName && !customerNameInput.trim()) {
+          setCustomerNameInput(res.state.customerName);
+        }
+        setActivatedSuccessMsg(
+          res.message || 'تم جلب وتفعيل الترخيص السحابي بنجاح.'
+        );
+        notifyLicenseChange(res.state, res.activityMode);
+      } else if (res.status === 'revoked' && res.state) {
+        notifyLicenseChange(res.state, currentBusinessType);
+        setErrorMsg(res.message || 'تم إيقاف هذا الترخيص سحابياً.');
+      } else {
+        setErrorMsg(
+          res.message ||
+            'لا يوجد ترخيص سحابي منشور لهذا السيريال أو الجهاز غير متصل بالإنترنت.'
+        );
+      }
+    } finally {
+      setIsSyncingCloudLic(false);
     }
   };
 
@@ -147,7 +200,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden my-auto"
       >
-        {/* Clean Header with Always-Working Close Button */}
+        {/* Enterprise Header */}
         <div className="bg-slate-900 px-5 py-4 flex items-center justify-between text-white">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 shrink-0">
@@ -155,10 +208,10 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-white">
-                تفعيل وترخيص المنظومة
+                تفعيل وترخيص المنظومة (Ed25519)
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                أدخل كود التفعيل المستلم لتنشيط نسختك
+                أدخل التوكن الموقّع أو ارفع ملف (.hesbalic) أو فعّل سحابياً
               </p>
             </div>
           </div>
@@ -168,7 +221,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
               type="button"
               aria-label="إغلاق نافذة الترخيص"
               onClick={onClose}
-              className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors shrink-0"
+              className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors shrink-0 cursor-pointer"
               title="إغلاق النافذة"
             >
               <X className="h-4 w-4" />
@@ -209,8 +262,8 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                     : licenseState.isLicenseExpired
                     ? `انتهت مدة صلاحية ترخيص قطاع «${getActivityArabicTitle(
                         currentBusinessType
-                      )}» — يرجى إدخال كود التجديد`
-                    : `النسخة بانتظار إدخال كود التفعيل الرسمي لقطاع «${getActivityArabicTitle(
+                      )}» — يرجى التجديد`
+                    : `النسخة بانتظار التفعيل الموقّع لقطاع «${getActivityArabicTitle(
                         currentBusinessType
                       )}»`}
                 </div>
@@ -266,7 +319,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                       licenseState.provisionedActivity || currentBusinessType
                     )
                   }
-                  className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
                   <span>تحميل شاشة الكاشير المفعلة (.html)</span>
@@ -279,7 +332,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                       licenseState.provisionedActivity || currentBusinessType
                     )
                   }
-                  className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                   <span>تحميل المنظومة الكاملة المفعلة (.html)</span>
@@ -288,7 +341,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
             </div>
           )}
 
-          {/* 2. Device Serial Box */}
+          {/* 2. Device Serial Box + Quick Cloud Check */}
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs gap-2">
               <span className="font-bold text-slate-800">
@@ -317,7 +370,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopySerial}
-                className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedSerial ? (
                   <>
@@ -332,9 +385,42 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                 )}
               </button>
             </div>
+
+            {/* 1-Click Cloud Activation + Offline .hesbalic File Upload */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isSyncingCloudLic}
+                onClick={handleCloudActivationSync}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isSyncingCloudLic ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <CloudDownload className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>التحقق والتفعيل السحابي التلقائي</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                <span>استيراد ملف ترخيص (.hesbalic)</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".hesbalic,.txt,.json"
+                onChange={handleLicenseFileUpload}
+                className="hidden"
+              />
+            </div>
           </div>
 
-          {/* 3. License Key Activation Form */}
+          {/* 3. Signed License Token Activation Form (Case-Preserving Base64url!) */}
           <form onSubmit={handleActivate} className="space-y-3">
             <div>
               <label
@@ -358,16 +444,22 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                 htmlFor="license-key-input"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                كود التفعيل الرسمي (License Key):
+                كود التفعيل الموقّع رقمياً (HSB2 Token):
               </label>
-              <input
+              <textarea
                 id="license-key-input"
-                type="text"
+                rows={2}
                 dir="ltr"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
                 value={inputKey}
-                onChange={(e) => setInputKey(e.target.value.toUpperCase())}
-                placeholder="HSB-RST-20271005-XXXX-XXXX"
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-3 text-center font-mono tabular-nums text-sm font-bold tracking-wider text-slate-900 uppercase focus:outline-none focus:border-slate-900 focus:bg-white"
+                onChange={(e) => {
+                  setInputKey(e.target.value);
+                  setErrorMsg('');
+                }}
+                placeholder="HSB2.<payload>.<signature>"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 font-mono text-xs font-semibold text-slate-900 break-all focus:outline-none focus:border-slate-900 focus:bg-white resize-none"
               />
               {errorMsg && (
                 <p className="mt-1.5 text-xs text-rose-700 font-semibold">
@@ -379,7 +471,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 py-3 px-4 text-xs sm:text-sm font-semibold text-white transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 py-3 px-4 text-xs sm:text-sm font-semibold text-white transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <Key className="h-4 w-4 shrink-0" />
                 <span>تفعيل الترخيص الآن</span>
@@ -389,7 +481,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="px-4 py-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   إغلاق
                 </button>

@@ -930,7 +930,7 @@ export function printTestReceiptViaCleanIframe(
     `<div class="hr"></div>`,
     `<div class="row" style="font-size:15px;font-weight:900;"><span>الإجمالي الاختباري:</span><span>150.00 ج.م</span></div>`,
     `<div class="hr"></div>`,
-    `<div class="center" style="font-weight:900;margin-top:4px;">✅ الطابعة تعمل بنجاح وجاهزة للفواتير</div>`,
+    `<div class="center" style="font-weight:700;margin-top:4px;">الطابعة تعمل بنجاح وجاهزة للفواتير</div>`,
     htmlClose('body'),
     htmlClose('html'),
   ].join('\n');
@@ -1024,11 +1024,11 @@ function triggerPopupFallback(docHtml: string): void {
     }
     const cleanBody = docHtml.replace(/<!DOCTYPE html>/gi, '').replace(/<\/?(html|head|body)[^>]*>/gi, '');
     container.innerHTML = `
-      <div style="background:#fff;width:340px;max-height:90vh;overflow-y:auto;padding:20px;border-radius:20px;position:relative;box-shadow:0 25px 30px -5px rgb(0 0 0 / 0.6);text-align:right;direction:rtl;">
-        <div style="font-weight:900;font-size:15px;margin-bottom:12px;color:#0F4C5C;">🖨️ معاينة وطباعة الفاتورة الحرارية</div>
-        <div style="margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:12px;background:#fff;">${cleanBody}</div>
-        <button onclick="window.print();" style="width:100%;background:#0F4C5C;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;cursor:pointer;margin-bottom:8px;">🖨️ تأكيد الطباعة الآن</button>
-        <button onclick="document.getElementById('hesba-fallback-print-container').style.display='none';" style="width:100%;background:#e2e8f0;color:#1e293b;border:0;padding:8px;border-radius:12px;font-weight:700;cursor:pointer;">إغلاق</button>
+      <div style="background:#fff;width:340px;max-height:90vh;overflow-y:auto;padding:20px;border-radius:12px;border:1px solid #e2e8f0;position:relative;box-shadow:0 20px 25px -5px rgb(15 23 42 / 0.25);text-align:right;direction:rtl;">
+        <div style="font-weight:700;font-size:15px;margin-bottom:12px;color:#0F172A;">معاينة وطباعة الفاتورة الحرارية</div>
+        <div style="margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:10px;background:#fff;">${cleanBody}</div>
+        <button onclick="window.print();" style="width:100%;background:#059669;color:#fff;border:0;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;margin-bottom:8px;">تأكيد الطباعة الآن</button>
+        <button onclick="document.getElementById('hesba-fallback-print-container').style.display='none';" style="width:100%;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:8px;border-radius:8px;font-weight:600;cursor:pointer;">إغلاق</button>
       </div>
     `;
     container.style.display = 'flex';

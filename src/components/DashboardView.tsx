@@ -23,7 +23,7 @@ import {
   Search,
   X,
   MessageCircle,
-  Sparkles,
+  Lightbulb,
   Zap,
   Flame,
   Snowflake,
@@ -1051,7 +1051,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 },
                 { id: 'orders', label: isEn ? `Orders Log (${orders.length})` : `سجل الفواتير (${orders.length})`, icon: ShoppingBag },
                 { id: 'hours', label: isEn ? 'Peak Hours' : 'ساعات الذروة', icon: Clock },
-                { id: 'advisor', label: isEn ? 'Smart Advisor' : 'المستشار الذكي', icon: Sparkles },
+                { id: 'advisor', label: isEn ? 'Smart Advisor' : 'المستشار الذكي', icon: Lightbulb },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = dashTab === t.id;
@@ -1582,7 +1582,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
-                    <Sparkles className="h-5 w-5" />
+                    <Lightbulb className="h-5 w-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
@@ -2032,12 +2032,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Detailed Printable Shift Z-Report Modal for Owner */}
       {selectedZReport && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px] overflow-y-auto"
           dir="rtl"
           onClick={() => setSelectedZReport(null)}
         >
           <div
-            className="w-full max-w-xl rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label="تقرير تقفيل الوردية التفصيلي"
+            className="w-full max-w-xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">

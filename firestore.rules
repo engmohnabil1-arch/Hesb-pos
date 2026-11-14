@@ -10,6 +10,9 @@ service cloud.firestore {
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
+    function isValidDeviceSerialId(serial) {
+      return serial is string && serial.size() >= 8 && serial.size() <= 32 && serial.matches('^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
     function incoming() {
       return request.resource.data;
     }
@@ -79,6 +82,81 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidDeviceActivation(data) {
+      return data.keys().hasAll([
+        'deviceSerial',
+        'signedToken',
+        'activityCode',
+        'revoked',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'deviceSerial',
+        'signedToken',
+        'activityCode',
+        'revoked',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.deviceSerial is string && data.deviceSerial.size() >= 8 && data.deviceSerial.size() <= 32 &&
+      data.deviceSerial.matches('^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$') &&
+      data.signedToken is string && data.signedToken.size() >= 40 && data.signedToken.size() <= 1500 &&
+      data.activityCode is string && data.activityCode.size() == 3 &&
+      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$') &&
+      data.revoked is bool &&
+      data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+      data.updatedBy == request.auth.uid && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidIssuedLicense(data) {
+      return data.keys().hasAll([
+        'licenseId',
+        'ownerId',
+        'deviceSerial',
+        'activityCode',
+        'customerName',
+        'customerPhone',
+        'expiresAt',
+        'signedToken',
+        'revoked',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'licenseId',
+        'ownerId',
+        'deviceSerial',
+        'activityCode',
+        'customerName',
+        'customerPhone',
+        'expiresAt',
+        'signedToken',
+        'revoked',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.licenseId is string && data.licenseId.size() >= 4 && data.licenseId.size() <= 64 &&
+      data.licenseId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+      data.ownerId == request.auth.uid && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.deviceSerial is string && data.deviceSerial.size() >= 8 && data.deviceSerial.size() <= 32 &&
+      data.deviceSerial.matches('^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$') &&
+      data.activityCode is string && data.activityCode.size() == 3 &&
+      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$') &&
+      data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+      data.customerPhone is string && data.customerPhone.size() >= 1 && data.customerPhone.size() <= 40 &&
+      data.expiresAt is string && data.expiresAt.size() >= 4 && data.expiresAt.size() <= 32 &&
+      data.signedToken is string && data.signedToken.size() >= 40 && data.signedToken.size() <= 1500 &&
+      data.revoked is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules: /workspaces/{workspaceId}
     match /workspaces/{workspaceId} {
       allow get: if isSignedIn() && isValidId(workspaceId) && (
@@ -130,6 +208,68 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isBootstrappedOwner() && isValidId(adminId);
+    }
+
+    // 6. Collection Rules: /device_activations/{deviceSerial} (Zero-PII Signed Token Delivery)
+    match /device_activations/{deviceSerial} {
+      allow get: if isValidDeviceSerialId(deviceSerial);
+      allow list: if isBootstrappedOwner() && existing().updatedBy == request.auth.uid;
+
+      allow create: if isAdmin() &&
+        isValidDeviceSerialId(deviceSerial) &&
+        incoming().deviceSerial == deviceSerial &&
+        isValidDeviceActivation(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidDeviceSerialId(deviceSerial) &&
+        isValidDeviceActivation(incoming()) &&
+        incoming().deviceSerial == existing().deviceSerial &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'signedToken',
+          'activityCode',
+          'revoked',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidDeviceSerialId(deviceSerial);
+    }
+
+    // 7. Collection Rules: /issued_licenses/{licenseId} (Admin-Only PII CRM Ledger)
+    match /issued_licenses/{licenseId} {
+      allow get: if isAdmin() && isValidId(licenseId);
+      allow list: if isBootstrappedOwner() && existing().ownerId == request.auth.uid;
+
+      allow create: if isAdmin() &&
+        isValidId(licenseId) &&
+        incoming().licenseId == licenseId &&
+        isValidIssuedLicense(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(licenseId) &&
+        isValidIssuedLicense(incoming()) &&
+        incoming().licenseId == existing().licenseId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceSerial',
+          'activityCode',
+          'customerName',
+          'customerPhone',
+          'expiresAt',
+          'signedToken',
+          'revoked',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(licenseId);
     }
   }
 }

@@ -156,6 +156,9 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="تقسيم الفاتورة بالأصناف أو بالتساوي"
         className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-4 my-auto text-xs"
         onClick={(e) => e.stopPropagation()}
       >

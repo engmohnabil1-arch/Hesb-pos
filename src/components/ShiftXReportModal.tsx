@@ -202,6 +202,9 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="تقرير X استعلام الوردية الحالية"
         className="relative w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-800 space-y-4 my-auto max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >

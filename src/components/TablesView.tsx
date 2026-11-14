@@ -749,6 +749,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           onClick={() => setMoveSourceTable(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="نقل أو دمج الطاولات والأصناف"
             className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-900 space-y-4 my-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -991,6 +994,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           onClick={() => setCheckoutTable(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تحصيل وتقفيل شيك الطاولة"
             className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-800 space-y-4 my-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1280,6 +1286,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           onClick={() => setShowReservationsModal(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="نظام حجز الطاولات المسبق وقائمة الانتظار"
             className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-900 space-y-4 my-auto text-xs"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1572,6 +1581,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           onClick={() => setIsAddTableOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="إضافة طاولة جديدة"
             className="relative w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-800 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1681,6 +1693,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
             return (
               <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="شيك مراجعة مبدئي للعميل"
                 className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl space-y-4 my-auto text-xs"
                 onClick={(e) => e.stopPropagation()}
               >

@@ -12,6 +12,7 @@ import {
   Clock,
   Coffee,
   Download,
+  Droplets,
   Dumbbell,
   ExternalLink,
   Eye,
@@ -35,7 +36,6 @@ import {
   ShoppingCart,
   Sliders,
   Smartphone,
-  Sparkles,
   Store,
   Tag,
   Utensils,
@@ -336,7 +336,7 @@ export const SECTORS: SectorItem[] = [
     hardware: ['ميزان حساس دقيق (0.1 جم)', 'طابعة استيكر ليبل حراري', 'طابعة إيصالات 80mm'],
     pricingRules: 'تسعير مدمج يشمل تكلفة الزيت + تكلفة الزجاجة + تكلفة الكحول والعلبة الفاخرة',
     highlight: 'معمل تركيب نسب الزيوت وأرشيف البصمة العطرية',
-    icon: Sparkles,
+    icon: Droplets,
   },
 ];
 
@@ -828,10 +828,10 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           <nav aria-label="مسار التصفح" className="flex items-center gap-2 text-[12.5px] font-bold text-slate-500 mb-3">
             <a href="/" className="hover:text-emerald-800 transition">الرئيسية</a>
             <span>/</span>
-            <span className="text-emerald-800 font-black">{MARKETING_PAGES[page]?.title || page}</span>
+            <span className="text-emerald-800 font-bold">{MARKETING_PAGES[page]?.title || page}</span>
           </nav>
-          <div className="bg-white border border-slate-200 rounded-[24px] p-6 sm:p-8 shadow-xs">
-            <h1 className="text-[26px] sm:text-[34px] font-black text-slate-900 leading-tight">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs">
+            <h1 className="text-[26px] sm:text-[34px] font-bold text-slate-900 leading-tight">
               {MARKETING_PAGES[page]?.title}
             </h1>
             <p className="mt-2.5 text-[15px] leading-7 text-slate-600 font-medium max-w-[80ch]">
@@ -1032,7 +1032,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                           <div className="bg-[#080D18] border border-white/10 rounded-lg p-2.5 mb-3 min-h-[110px] max-h-[140px] overflow-y-auto">
                             {simLines.length === 0 ? (
                               <div className="h-full py-5 text-center text-slate-400 text-[11.5px] font-medium flex flex-col items-center justify-center">
-                                <Sparkles size={16} className="text-emerald-500/60 mb-1" />
+                                <ShoppingCart size={16} className="text-emerald-500/70 mb-1" />
                                 انقر على أي صنف لإضافته للتذكرة فورياً
                               </div>
                             ) : (
@@ -1167,11 +1167,11 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             </div>
 
             <div>
-              <div className="inline-flex items-center gap-2 text-[12px] font-black tracking-widest text-emerald-800">
+              <div className="inline-flex items-center gap-2 text-[12px] font-bold tracking-widest text-emerald-800">
                 <span className="w-6 h-[2px] bg-emerald-600" />
                 رؤية منظومة حِسبة
               </div>
-              <h2 className="mt-3 text-[26px] sm:text-[30px] lg:text-[34px] font-black leading-[1.25] text-slate-900">
+              <h2 className="mt-3 text-[26px] sm:text-[30px] lg:text-[34px] font-bold leading-[1.25] text-slate-900">
                 أنظمة نقاط بيع تضاهي العالمية،
                 <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-700 to-teal-700">
@@ -1194,9 +1194,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                   <ShieldCheck size={20} className="text-emerald-300" />
                 </div>
                 <div>
-                  <div className="font-black text-[14px] text-slate-900 flex items-center gap-2">
+                  <div className="font-bold text-[14px] text-slate-900 flex items-center gap-2">
                     <span>م. محمد نبيل</span>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
                       المهندس المعماري والاستشاري
                     </span>
                   </div>
@@ -1741,7 +1741,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-600/95 text-white flex items-center justify-center shadow-xl group-hover:scale-105 transition-transform border border-emerald-400/40">
                         <Play size={28} className="translate-x-[-2px] fill-white" />
                       </div>
-                      <span className="text-[13px] font-black bg-slate-900/85 px-4 py-1.5 rounded-full border border-slate-700 backdrop-blur-xs">
+                      <span className="text-[13px] font-bold bg-slate-900/85 px-4 py-1.5 rounded-md border border-slate-700 backdrop-blur-xs whitespace-nowrap shrink-0">
                         شاهد جولة حِسبة في ٥٠ ثانية
                       </span>
                     </button>

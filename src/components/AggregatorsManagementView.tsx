@@ -358,7 +358,11 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                 <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2 font-semibold text-slate-900">
-                      <span className="text-base">{row.icon}</span>
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: row.color }}
+                        aria-hidden="true"
+                      />
                       <span>{row.nameAr}</span>
                     </div>
                   </td>
@@ -482,7 +486,15 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                       </td>
                       <td className="py-2.5 px-3">
                         <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-                          {platConf?.icon ? <span>{platConf.icon}</span> : <Bike className="h-3.5 w-3.5 text-slate-500" />}
+                          {platConf?.color ? (
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: platConf.color }}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Bike className="h-3.5 w-3.5 text-slate-500" />
+                          )}
                           <span>{platConf?.nameAr || order.aggregatorPlatform}</span>
                         </span>
                       </td>
@@ -520,6 +532,9 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           onClick={() => setSettleModalPlatform(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تسجيل استلام تحويل بنكي"
             className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -600,6 +615,9 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           onClick={() => setShowConfigModal(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="ضبط نسب عمولات منصات التوصيل"
             className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -631,7 +649,11 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                     className="p-3 bg-white flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="text-lg">{p.icon}</span>
+                      <span
+                        className="h-3 w-3 rounded-full shrink-0"
+                        style={{ backgroundColor: p.color }}
+                        aria-hidden="true"
+                      />
                       <div>
                         <div className="font-semibold text-slate-900">{p.nameAr}</div>
                         <div className="text-[11px] text-slate-500 font-mono">{p.nameEn}</div>
