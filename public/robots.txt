@@ -13,15 +13,14 @@ Disallow: /Hesba-Official-Website.html
 Disallow: /Hesba-Website-Standalone.html
 Disallow: /Bunni-POS-Standalone.html
 
-# --- بوابة المطور (مولّد التراخيص) ---
-# ملك المالك فقط. ممنوع الأرشفة والفهرسة.
-# الوصول مسموح بالتسليم اليدوي للعميل فقط، ومع ذلك يتطلّب تسجيل دخول
-# من جهة الخادم. نشر الملف ده علناً = انهيار نموذج «رخصة دائمة» بالكامل.
+# --- أدوات المطور ---
+# ممنوعة الأرشفة والفهرسة. التسليم للعميل يدوي فقط.
 Disallow: /Hesba-Developer-Keygen.html
-Disallow: /Hesba-Operations-Manual.html
+Disallow: /Hesba-Private-Authority.html
+Disallow: /developer.html
 
 # --- حزم التحميل (APK / Windows USB) ---
-# ملفات ثنائية كبيرة تُوزَّع برابط مباشر للعميل، وليست للمحتوى القابل للفهرسة.
+# ملفات ثنائية كبيرة تُوزَّع برابط مباشر للعميل، وليست محتوى قابل للفهرسة.
 Disallow: /*.zip
 Disallow: /*.apk
 Disallow: /*.gz
