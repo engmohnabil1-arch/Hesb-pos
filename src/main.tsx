@@ -7,9 +7,9 @@ import './index.css';
  * Service workers are registered and updated by vite-plugin-pwa
  * (registerType: 'autoUpdate'). The app must NOT unregister them or wipe the
  * caches on boot: doing so removed the offline shell on every visit, which
- * broke the "100% offline" promise for the web build (the Electron and the
- * standalone single-file bundles are unaffected because they carry their own
- * runtime).
+ * broke the "100% offline" promise for the web build. The Electron app and
+ * the standalone single-file bundles carry their own runtime and are not
+ * affected either way.
  */
 
 function mountHesbaApp() {
@@ -28,3 +28,4 @@ if (!mountHesbaApp()) {
     mountHesbaApp();
   });
 }
+
