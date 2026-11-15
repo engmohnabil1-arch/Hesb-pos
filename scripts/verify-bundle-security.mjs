@@ -4,12 +4,16 @@
  *
  * The client bundle is a public, downloadable file: every customer receives it
  * and every visitor of the marketing site can download it. Anything that lets
- * somebody mint or validate a license must therefore never appear inside it.
+ * somebody mint a license, or that holds the private signing key, must
+ * therefore never appear inside it.
  *
- * This script fails the build when a secret that belongs on the server leaks
- * into the output. It decodes the standalone single-file bundles first, because
- * those carry the application code as gzip+base64 and would hide the strings
- * from a plain text scan.
+ * The client bundle legitimately contains the Ed25519 PUBLIC key - that is how
+ * it verifies a certificate offline without being able to forge one. The
+ * PRIVATE key must stay in developer-vault/ (and outside git entirely).
+ *
+ * This script fails the build when that boundary is broken. It decodes the
+ * standalone single-file bundles first, because those carry the application
+ * code as gzip+base64 and would hide the strings from a plain text scan.
  *
  * Usage: node scripts/verify-bundle-security.mjs [distDir]
  */
@@ -21,40 +25,60 @@ import zlib from 'node:zlib';
 const DIST_DIR = path.resolve(process.argv[2] || 'dist');
 
 /**
- * Each rule is a literal that must never ship to a client.
+ * Literals that must never ship to a client.
  *
- * - LICENSE_SALT_BYTES: the XOR byte array behind getMasterSalt().
- * - LICENSE_SALT_PLAIN: the de-obfuscated salt, in case someone inlines it.
- * - DEV_DIGEST_PREFIX / DEV_DIGEST_SALT: the credentials of the developer
- *   portal, which are brute-forceable because the hash is not a KDF.
+ * The legacy salt entries are kept as defence in depth: the salt based
+ * licensing was replaced by the Ed25519 authority, and if the old code ever
+ * comes back it would silently make every certificate forgeable again.
  */
 const FORBIDDEN = [
   {
-    id: 'license-salt-bytes',
-    what: 'the master license salt byte array (_S_XOR)',
+    id: 'legacy-license-salt-bytes',
+    what: 'the legacy master license salt byte array (_S_XOR)',
     needle: '18,36,59,45,55,80,182,187,160,175,141,226',
   },
   {
-    id: 'license-salt-plaintext',
-    what: 'the de-obfuscated master license salt',
+    id: 'legacy-license-salt-plaintext',
+    what: 'the de-obfuscated legacy master license salt',
     needle: 'HESBA-2026-ENG-MOHAMED-NABIL-SECRET',
   },
   {
-    id: 'developer-portal-digest-prefix',
-    what: 'the developer portal credential digest prefix',
+    id: 'legacy-developer-digest-prefix',
+    what: 'the legacy developer portal credential digest prefix',
     needle: 'HSB#2026$',
   },
   {
-    id: 'developer-portal-digest-salt',
-    what: 'the developer portal credential salt',
+    id: 'legacy-developer-digest-salt',
+    what: 'the legacy developer portal credential salt',
     needle: 'NABIL!99',
+  },
+  {
+    id: 'private-key-file-reference',
+    what: 'a reference to the local private key file',
+    needle: 'hesba-private-key.local.json',
+  },
+  {
+    id: 'private-key-material',
+    what: 'private signing key material',
+    needle: 'PRIVATE_KEY_HEX',
   },
 ];
 
-/** Files that must not be part of the published output at all. */
+/**
+ * Files that must not be part of the published output at all.
+ *
+ * The authority console can mint certificates, so publishing it would hand the
+ * signing capability to every visitor of the marketing site.
+ */
 const FORBIDDEN_FILES = [
+  'Hesba-Private-Authority.html',
   'Hesba-Developer-Keygen.html',
   'Hesba-Developer-Keygen.html.gz',
+  'developer.html',
+  'authority-core.ts',
+  'issue-license.mjs',
+  'build-authority-html.mjs',
+  'start-authority.mjs',
 ];
 
 const findings = [];
