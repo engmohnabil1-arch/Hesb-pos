@@ -22,358 +22,6 @@ import { signBootRoleAndMode } from './securityEngine';
 const htmlOpen = (tag: string) => ['<', tag, '>'].join('');
 const htmlClose = (tag: string) => ['<', '/', tag, '>'].join('');
 
-export function buildSelfContainedDeveloperKeygenHtml(
-  initialDeviceSerial: string = 'HSB-2026-PRO1'
-): string {
-  const safeSerial = (initialDeviceSerial || 'HSB-2026-PRO1').replace(/[^A-Z0-9-]/gi, '');
-  const S_OPEN = htmlOpen('script');
-  const S_CLOSE = htmlClose('script');
-  const ST_OPEN = htmlOpen('style');
-  const ST_CLOSE = htmlClose('style');
-  const H_OPEN = htmlOpen('head');
-  const H_CLOSE = htmlClose('head');
-  const B_OPEN = htmlOpen('body');
-  const B_CLOSE = htmlClose('body');
-  const T_OPEN = htmlOpen('title');
-  const T_CLOSE = htmlClose('title');
-
-  return [
-    '<!DOCTYPE html>',
-    '<html lang="ar" dir="rtl">',
-    H_OPEN,
-    '<meta charset="UTF-8" />',
-    '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />',
-    T_OPEN + 'أبلكيشن المطور وتوليد التراخيص — م. محمد نبيل' + T_CLOSE,
-    ST_OPEN,
-    '* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }',
-    'body { background: #F1F5F9; color: #0F172A; min-height: 100vh; padding-bottom: 40px; direction: rtl; text-align: right; }',
-    '.topbar { background: #0F172A; color: #FFFFFF; padding: 16px; border-bottom: 3px solid #0F4C5C; }',
-    '.topbar-title { font-size: 16px; font-weight: 900; color: #FFFFFF; }',
-    '.topbar-sub { font-size: 12px; color: #5EEAD4; font-weight: 700; margin-top: 4px; }',
-    '.wrap { max-width: 680px; margin: 16px auto; padding: 0 12px; }',
-    '.card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 18px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }',
-    '.card-dark { background: #0F172A; color: #FFFFFF; border: 1px solid #1E293B; border-radius: 18px; padding: 18px; margin-bottom: 16px; }',
-    '.lbl { display: block; font-size: 13px; font-weight: 800; color: #1E293B; margin-bottom: 6px; margin-top: 12px; }',
-    '.inp { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid #94A3B8; background: #F8FAFC; font-size: 14px; font-weight: 800; color: #0F172A; }',
-    '.mono { font-family: monospace; direction: ltr; text-align: center; letter-spacing: 1px; font-size: 15px; }',
-    '.btn { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 14px; font-weight: 900; cursor: pointer; margin-top: 10px; display: block; text-align: center; text-decoration: none; }',
-    '.btn-teal { background: #0F4C5C; color: #FFFFFF; }',
-    '.btn-green { background: #059669; color: #FFFFFF; }',
-    '.btn-white { background: #FFFFFF; color: #0F172A; }',
-    '.keybox { background: #020617; border: 2px solid #059669; border-radius: 14px; padding: 16px 10px; text-align: center; margin: 12px 0; }',
-    '.keyval { font-family: monospace; font-size: 17px; font-weight: 900; color: #34D399; direction: ltr; word-break: break-all; letter-spacing: 1px; }',
-    '.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #059669; color: #FFF; padding: 10px 20px; border-radius: 99px; font-weight: 900; font-size: 13px; display: none; z-index: 999; }',
-    ST_CLOSE,
-    H_CLOSE,
-    B_OPEN,
-    '<div class="topbar">',
-    '  <div class="topbar-title">🔑 أبلكيشن المطور وتوليد التراخيص — م. محمد نبيل</div>',
-    '  <div class="topbar-sub">يعمل أوفلاين 100% لتوليد أكواد العملاء وتحديد المدة والنشاط</div>',
-    '</div>',
-    '<div class="wrap">',
-    '  <div class="card" id="loginBox">',
-    '    <div style="font-size:15px;font-weight:900;margin-bottom:8px;">دخول المطور المشفر (م. محمد نبيل)</div>',
-    '    <label class="lbl">كلمة المرور السرية للمطور:</label>',
-    '    <input type="password" id="devPass" class="inp mono" placeholder="••••••••••••" value="" />',
-    '    <div id="errBox" style="color:#E11D48;font-size:12px;font-weight:800;margin-top:6px;display:none;">كلمة المرور غير صحيحة — هذا التطبيق مشفر للمطور فقط</div>',
-    '    <button type="button" class="btn btn-teal" onclick="unlockApp()">فتح مولد التراخيص الآن</button>',
-    '  </div>',
-    '  <div id="mainApp" style="display:none;">',
-    '    <div class="card">',
-    '      <div style="font-size:16px;font-weight:900;color:#0F4C5C;margin-bottom:4px;">بيانات ترخيص العميل</div>',
-    '      <label class="lbl">1. سيريال جهاز العميل:</label>',
-    '      <input type="text" id="serialInp" class="inp mono" value="' + safeSerial + '" oninput="genKey()" placeholder="HSB-XXXX-XXXX" />',
-    '      <label class="lbl">2. اسم العميل أو المحل (اختياري):</label>',
-    '      <input type="text" id="nameInp" class="inp" oninput="genKey()" placeholder="مثال: مطعم وكافيه السلطان" />',
-    '      <label class="lbl">3. رقم واتساب العميل (اختياري):</label>',
-    '      <input type="tel" id="phoneInp" class="inp mono" oninput="genKey()" placeholder="010xxxxxxxx" />',
-    '      <label class="lbl">4. اختر نوع نشاط العميل:</label>',
-      '      <select id="actSel" class="inp" onchange="genKey()">',
-    '        <option value="RST">مطعم ومشويات وتيك أواي (RST)</option>',
-    '        <option value="CAF">كافيه ومحمصة بن وإسبريسو (CAF)</option>',
-    '        <option value="SWT">حلواني، باتيسري وتورت - شرقي وغربي (SWT)</option>',
-    '        <option value="MIL">مخبوزات وبيكري وفرن طازج (MIL)</option>',
-    '        <option value="MKT">سوبر ماركت وبقالة وهايبر (MKT)</option>',
-    '        <option value="FAS">محل ملابس وأحذية وأزياء (FAS)</option>',
-    '        <option value="GYM">جيم ونادي صحي واشتراكات (GYM)</option>',
-    '        <option value="ELC">معرض أدوات كهربائية وعدد (ELC)</option>',
-    '        <option value="BKS">مكتبة وأدوات مكتبية وطباعة (BKS)</option>',
-    '        <option value="PRF">معمل ومحل برفانات وعطور تركيب (PRF)</option>',
-    '        <option value="VEG">محل خضار وفاكهة وفرز أول (VEG)</option>',
-    '        <option value="SLN">كوافير حريمي ورجالي وصالون تجميل (SLN)</option>',
-    '      </select>',
-    '      <label class="lbl">5. اختر مدة استخدام العميل للبرنامج:</label>',
-    '      <select id="durSel" class="inp" onchange="onDurChange()">',
-    '        <option value="3">نسخة تجريبية (3 أيام)</option>',
-    '        <option value="7">نسخة تجريبية (7 أيام)</option>',
-    '        <option value="14">نسخة تجريبية (14 يوم)</option>',
-    '        <option value="30">اشتراك شهري (30 يوم)</option>',
-    '        <option value="90">اشتراك 3 شهور (90 يوم)</option>',
-    '        <option value="180">اشتراك 6 شهور (180 يوم)</option>',
-    '        <option value="365" selected>اشتراك سنوي كامل (365 يوم)</option>',
-    '        <option value="LIFE">ترخيص نهائي مدى الحياة (مفتوح دائماً)</option>',
-    '        <option value="CUSTOM">تحديد عدد أيام مخصص...</option>',
-    '      </select>',
-    '      <div id="customDaysWrap" style="display:none;margin-top:10px;">',
-    '        <label class="lbl">اكتب عدد الأيام المخصص:</label>',
-    '        <input type="number" id="customDaysInp" class="inp mono" value="45" min="1" max="3650" oninput="genKey()" />',
-    '      </div>',
-    '    </div>',
-    '    <div class="card-dark">',
-    '      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;">',
-    '        <span style="color:#5EEAD4;">🔑 كود التفعيل الجاهز للعميل:</span>',
-    '        <span id="expBadge" style="color:#FBBF24;"></span>',
-    '      </div>',
-    '      <div class="keybox">',
-    '        <div id="keyOut" class="keyval">HSB-RST-LIFETIME-0000-0000</div>',
-    '      </div>',
-    '      <button type="button" class="btn btn-teal" onclick="saveSubRecord()">💾 حفظ الاشتراك في سجل متابعة العملاء</button>',
-    '      <button type="button" class="btn btn-white" onclick="copyKey()">📋 نسخ كود التفعيل فقط</button>',
-    '      <button type="button" class="btn btn-green" onclick="sendWa()">💬 إرسال الكود للعميل عبر واتساب</button>',
-    '    </div>',
-    '    <div class="card" style="border:2px solid #0F4C5C;background:#F0FDFA;">',
-    '      <div style="font-size:15px;font-weight:900;color:#0F4C5C;margin-bottom:6px;">📖 دليل الشرح والتسويق للقطاعات الـ 12 (كلام ابن سوق وتجار + واتساب جاهز)</div>',
-    '      <div style="font-size:12px;color:#334155;font-weight:700;margin-bottom:8px;">اختر أي قطاع لنسخ الشرح البشري باللهجة المصرية أو إرساله لعميلك على الواتساب فوراً:</div>',
-    '      <select id="pitchSel" class="inp" onchange="renderPitch()">',
-    '        <option value="INTRO">🔥 الدخلة الذهبية لأي تاجر (أول 30 ثانية + خطة الديمو)</option>',
-    '        <option value="RST">1. مطعم ومشويات وتيك أواي (RST)</option>',
-    '        <option value="CAF">2. كافيه ومحمصة بن وإسبريسو (CAF)</option>',
-    '        <option value="SWT">3. حلواني، باتيسري وتورت - شرقي وغربي (SWT)</option>',
-    '        <option value="MIL">4. مخبوزات وبيكري وفرن طازج (MIL)</option>',
-    '        <option value="MKT">5. سوبر ماركت وبقالة وهايبر (MKT)</option>',
-    '        <option value="FAS">6. محل ملابس وأحذية وأزياء (FAS)</option>',
-    '        <option value="GYM">7. جيم ونادي صحي واشتراكات (GYM)</option>',
-    '        <option value="ELC">8. معرض أدوات كهربائية وعدد (ELC)</option>',
-    '        <option value="BKS">9. مكتبة وأدوات مكتبية وطباعة (BKS)</option>',
-    '        <option value="PRF">10. معمل ومحل برفانات وعطور تركيب (PRF)</option>',
-    '        <option value="VEG">11. محل خضار وفاكهة وفرز أول (VEG)</option>',
-    '        <option value="SAL_MEN">12-أ. صالون حلاقة رجالي (SAL-MEN منفصل تماماً)</option>',
-    '        <option value="SAL_WOM">12-ب. كوافير وبيوتي سنتر حريمي (SAL-WOMEN منفصل تماماً)</option>',
-    '      </select>',
-    '      <div id="pitchOut" style="margin-top:10px;padding:14px;border-radius:12px;background:#FFFFFF;border:1px solid #99F6E4;font-size:13px;font-weight:800;line-height:1.85;white-space:pre-wrap;color:#0F172A;"></div>',
-    '      <div style="display:flex;gap:8px;margin-top:8px;">',
-    '        <button type="button" class="btn btn-teal" style="margin-top:0;flex:1;" onclick="copyPitch()">📋 نسخ الشرح الآن</button>',
-    '        <button type="button" class="btn btn-green" style="margin-top:0;flex:1;" onclick="sendPitchWa()">💬 إرسال الشرح واتساب للعميل</button>',
-    '      </div>',
-    '    </div>',
-    '    <div class="card">',
-    '      <div style="font-size:15px;font-weight:900;color:#0F4C5C;margin-bottom:6px;">🔍 فاحص وكاشف تفاصيل أي كود تفعيل أو اشتراك</div>',
-    '      <label class="lbl">أدخل كود التفعيل لمعرفة (القطاع + تاريخ الانتهاء + الأيام المتبقية):</label>',
-    '      <input type="text" id="inspKey" class="inp mono" oninput="inspectCode()" placeholder="HSB-GYM-20271005-XXXX-XXXX" />',
-    '      <div id="inspOut" style="display:none;margin-top:10px;padding:12px;border-radius:12px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:13px;font-weight:800;line-height:1.8;"></div>',
-    '    </div>',
-    '    <div class="card">',
-    '      <div style="font-size:15px;font-weight:900;color:#0F4C5C;margin-bottom:8px;">📋 سجل متابعة اشتراكات العملاء والتجديد (<span id="subCount">0</span>)</div>',
-    '      <div id="subList" style="font-size:12px;"></div>',
-    '    </div>',
-    '  </div>',
-    '</div>',
-    '<div id="toast" class="toast">تم النسخ بنجاح ✓</div>',
-    S_OPEN,
-    'var _SX = [18,36,59,45,55,80,182,187,160,175,141,226,224,242,145,142,133,153,153,146,163,169,217,181,67,75,89,91,51,118,105,112,104,4,28,98,111,100,92,90];',
-    'function getSalt() { return _SX.map(function(b, idx){ return String.fromCharCode(b ^ ((idx * 7 + 0x5A) & 0xFF)); }).join(""); }',
-    'var ACT_NAMES = { RST:"مطعم ومشويات", CAF:"كافيه ومحمصة بن", SWT:"حلواني وباتيسري وتورت", MIL:"مخبوزات وبيكري وفرن", MKT:"سوبر ماركت وبقالة", FAS:"ملابس وأزياء", GYM:"جيم ونادي صحي", ELC:"أدوات كهربائية وعدد", BKS:"مكتبة وطباعة", PRF:"برفانات وعطور تركيب", VEG:"محل خضار وفاكهة", SAL:"كوافير وصالون تجميل" };',
-    'var SALES_PITCHES = {',
-    '  INTRO: "🎯 الدخلة الذهبية لأي صاحب محل (أول 30 ثانية):\\n«بص يا فندم، أنا مش جايبلك مجرد برنامج كاشير يطبع ورقة.. أنا جايبلك سيستم اسمه (حِسبة) قافل كل الثغرات اللي بتضيع الفلوس في المحل:\\n1️⃣ النسخة متفصلة على مقاس شغلك لوحده (مفيش زرار واحد زيادة يشتت الكاشير).\\n2️⃣ الكاشير ليه شاشة بيع مقفولة، وإنت كصاحب مكان ليك شاشة إدارة ومكسب وتقارير خاصة بيك.\\n3️⃣ تقفيل الوردية الأعمى آخر الليل: الكاشير بيكتب الفلوس اللي في إيده من غير ما يعرف السيستم حاسب كام، ولو فيه جنيه عجز بيظهرلك فوراً على موبايلك.\\n4️⃣ شغال 100% أوفلاين على الكمبيوتر بدون نت وبيربط مباشرة بالطابعة الحرارية ودرج النقدية!»",',
-    '  RST: "🍖 1. شرح قطاع المطاعم والمشويات والتيك أواي:\\n«يا حاج، وجع دماغ أي مطعم في 3 حاجات: أوردر سقط في المطبخ، لحمة وفراخ بتستهلك من غير ما تعرف راحت فين، وطيارين الدليفري آخر اليوم حسابهم بيتلخبط.\\nفي سيستم (حِسبة للمطاعم):\\n• أول ما الكاشير يضرب الأوردر بيسمع في نفس اللحظة على شاشة المطبخ بصوت جرس وتايمر.\\n• كل ساندوتش أو وجبة مربوطة بالريسبي (BOM) بتخصم اللحمة والعيش والصوص بالجرام تلقائياً من المخزن.\\n• ممنوع الكاشير يلغي صنف بعد ما اتطبع للمطبخ إلا بباسوردك إنت شخصياً.\\n• شاشة طاولات تفاعلية ودليفري بيحسب عهدة كل طيار بالمليم.»",',
-    '  CAF: "☕ 2. شرح قطاع الكافيهات ومحمصة البن والإسبريسو (CAF):\\n«الكافيه ومحمصة البن شغلهم كله سرعة وتفاصيل وتحويج.. الزبون عايز لاتيه بلبن شوفان وسكر دايت، أو بيشتري تمن كيلو بن اسبريسو محوج بالحبهان.\\nفي سيستم (حِسبة للكافيه ومحمصة البن):\\n• الباريستا بيختار المشروب والسكر والإضافات في 3 لمسات بس وتسمع في شاشة البار.\\n• فيه قسم كامل لمحمصة البن بالجرام ودفعات التحميص وحساب الهدر والبيع السريع (تمن، ربع، نص، كيلو).\\n• فيه منيو QR ذكي لكل ترابيزة الزبون يفتحه بموبايله مع باسورد الواي فاي.\\n• بيخصم البن واللبن والأكواب الورقية مع كل كوباية عشان تعرف رصيد خاماتك بالظبط.»",',
-    '  SWT: "🎂 3. شرح قطاع الحلواني والباتيسري والتورت (شرقي وغربي - SWT):\\n«يا حاج، شغل الحلواني الشرقي والغربي فيه 6 ثغرات مفيش برنامج عادي بيحلها:\\n1️⃣ الميزان ووزن العلبة الفارغة: السيستم بيخصم وزن الكرتونة أو الصينية الفارغة (Auto-Tare) بضغطة زرار عشان الزبون ياخد وزنه صافي ومخزنك ميضربش.\\n2️⃣ العلبة المشكلة من كذا فئة سعرية: لو زبون بيشكل علبة فيها بسبوسة سادة (بـ 280) على بقلاوة بالفستق (بـ 650)، كاونتر التوزين بيوزن كل صنف في نفس العلبة ويطلع باركود مجمع للكاشير في ثانية!\\n3️⃣ حجوزات التورت وتأمين الاستاند: استلام عربون التورتة، طباعة أوردر الشيف بالمقاس والحشو والكتابة، وتتبع تأمين استاندات الأفراح (500 أو 1000 ج) لحد ما الزبون يرجع الاستاند سليم.\\n4️⃣ تحويل الصاج وإعادة التدوير (Upcycling): استلام الصاج من المصنع وتقشيره وتحويل كسر الكيك والشرقي لـ كاسات ترايفل وكيك بوبس وديسباسيتو بدل ما يترمي هالك!\\n5️⃣ علب السبوع والمولد وكحك العيد والنواعم بالوزن والعلبة الجاهزة!»",',
-    '  MIL: "🥐 4. شرح قطاع المخبوزات والبيكري والفرن الطازج (MIL):\\n«شغل البيكري والفرن الطازج كله عجين الصبح، وخبيز سخن طول اليوم، ومخبوزات لو باتت لتاني يوم بتخسر.\\nفي سيستم (حِسبة للبيكري والمخبوزات):\\n• شاشة كاشير سريعة جداً لبيع الكرواسون والباتيه والعيش الفينو والفطير المشلتت والبيتزا بالقطعة أو بالوزن.\\n• شاشة خاصة للفرن والخبيز تتابع العجائن والدفعات اللي طالعة سخنة أول بأول.\\n• خاصية خصم المساء التلقائي (Happy Hour) آخر اليوم عشان تبيع كل المخبوزات الطازة ومفيش قطعة واحدة تبات أو تترمي هالك.\\n• بيخصم الدقيق والزبدة والخميرة من المخزن أوتوماتيك مع كل دفعة خبيز!»",',
-    '  MKT: "🛒 5. شرح قطاع السوبر ماركت والبقالة والهايبر:\\n«السوبر ماركت يعني طابور قدام الكاشير، وميزان جبن ولانشون، وبضاعة ليها تاريخ صلاحية، وموردين ليهم دفعات.\\nفي سيستم (حِسبة للسوبر ماركت):\\n• بيسحب الباركود في جزء من الثانية وبيقرا باركود ميزان الأجبان أوتوماتيك.\\n• الكاشير يقدر يعلق فاتورة زبون نسي يجيب حاجة ويمشي اللي وراه من غير ما يعطل الطابور.\\n• السيستم بينبهك قبل ما صلاحية أي صنف تنتهي وقبل ما النواقص تخلص، وبيمسك حسابات الموردين وفواتير الشراء بالكامل.»",',
-    '  FAS: "👕 6. شرح قطاع محلات الملابس والأحذية والأزياء:\\n«أكبر مشكلة في محل اللبس إن الزبون يسأل على موديل مقاس L لون أسود والبياع يفضل يدور في المخزن، أو تيجي تعمل استبدال بعد أسبوع متعرفش القطعة اتباعت بكام.\\nفي سيستم (حِسبة للملابس والأزياء):\\n• كل موديل متسجل بمصفوفة المقاسات والألوان بتاعته.\\n• بيطبعلك استيكر الباركود الحراري على التيكت (باسم المحل والمقاس واللون والسعر).\\n• الفاتورة بتطلع مطبوع عليها سياسة الاستبدال 14 يوم، وفيه زرار (بون هدية) يطبع الفاتورة من غير السعر.»",',
-    '  GYM: "🏋️ 7. شرح قطاع الجيم والنوادي الصحية ومراكز اللياقة:\\n«أكتر حاجة بتخسر أي جيم إن مشترك اشتراكه خلص ولسه بيدخل التمرين عشان الريسبشن محرج منه أو مش واخد باله!\\nفي سيستم (حِسبة للجيم):\\n• كل مشترك بيطلعله كارت عضوية ذكي بـ QR Code.. أول ما يعديه على الكاشير، لو اشتراكه ساري بيديله إشارة خضراء ويفتح بوابة الدخول (Turnstile)، ولو منتهي بيضرب إنذار أحمر صوتي واضح!\\n• فيه تجميد اشتراك (Freeze) بحساب الأيام أوتوماتيك، ورادار واتساب بيبعت للمشتركين اللي اشتراكهم هيخلص عشان يجددوا، مع كاشير كامل لبيع الميه والمكملات.»",',
-    '  ELC: "⚡ 8. شرح قطاع معارض الأدوات الكهربائية والعدد والسباكة:\\n«تاجر الكهرباء والعدد بيبيع لزبون عادي بالقطعة، وبيبيع لمقاول أو صنايعي بأسعار جملة وبالأمتار واللفف، وعنده لمبات وكشافات بضمان استبدال.\\nفي سيستم (حِسبة للأدوات الكهربائية):\\n• بيعمل مقايسة تأسيس شقة كاملة ويطبعها عرض سعر رسمي للعميل، وبضغطة زرار يحولها لفاتورة مبيعات.\\n• بيمسك سجل ضمان اللمبات والمعدات بالسيريال وتاريخ البيع عشان محدش يرجعلك لمبة مش من عندك.\\n• بيحسب نسب وعمولات الكهربائية والفنيين ودفاتر الآجل للمقاولين.»",',
-    '  BKS: "📚 9. شرح قطاع المكتبات والأدوات المكتبية ومراكز الطباعة:\\n«المكتبة فيها ضغط مواسم مدارس وكتب خارجية، وفيها تصوير ورق وطباعة ألوان وتغليف سلك طول اليوم.\\nفي سيستم (حِسبة للمكتبات والطباعة):\\n• فيه شاشة خاصة لأوامر التصوير والطباعة تحسب عدد الوشوش (أبيض وأسود أو ألوان) والتغليف وتجمعها على فاتورة الأدوات المكتبية في ثانية.\\n• بيعملك باكيتات وعروض دخول المدارس الجاهزة بضغطة زرار، وبيراقب نواقص الكشاكيل والأقلام والكتب الخارجية أول بأول.»",',
-    '  PRF: "🧪 10. شرح قطاع معامل ومحلات البرفانات والعطور التركيب:\\n«سر مكسب محل العطور في الجرامات: حطيت كام جرام زيت خام، وكام مللي كحول، وإيه مقاس الإزازة (30 ولا 50 ولا 100 مللي).\\nفي سيستم (حِسبة للعطور والبرفانات):\\n• فيه شاشة تركيب ذكية: تختار الإزازة ونوع العطر والتركيز، السيستم يخصم جرامات الزيت الخام من المخزن ويخصم الإزازة الفاضية والكحول أوتوماتيك!\\n• والأجمل: بيحفظ (بصمة عطر الزبون) برقم موبايله.. يعني لما الزبون يرجعلك بعد شهرين يقولك عايز نفس التركيبة اللي فاتت، تكتب رقمه تطلعلك بالجرام!»",',
-    '  VEG: "🥬 11. شرح قطاع محلات الخضار والفاكهة والفرز الأول:\\n«محل الخضار والفاكهة شغله كله ميزان سريع، وتوريد مطاعم وفنادق، وبضاعة لو باتت بتنزل فرز تاني أو بتعمل هالك.\\nفي سيستم (حِسبة للخضار والفاكهة):\\n• بيقرا باركود الميزان في لمح البصر، أو تبيع بأزرار الوزن السريع على الشاشة التاتش.\\n• فيه نظام لتسجيل الفرز التاني والهالك اليومي عشان تعرف مكسبك الصافي الحقيقي من كل قفص أو شوال استلمته من سوق العبور، مع شاشة دليفري سريعة لطلبات البيوت.»",',
-    '  SAL_MEN: "💈 12-أ. شرح قطاع صالون الحلاقة الرجالي (نسخة SAL-MEN مستقلة تماماً):\\n«يا فندم، النسخة دي مصممة مخصوص لصالون الحلاقة الرجالي ومفصولة 100% عن الحريمي.. كل اللي فيها خدمات رجالي وبس (قص شعر وتدريج، تحديد ذقن، فوطة سخنة، بخار وتنظيف بشرة، بروتين رجالي، وباكدج عريس VIP).\\n• بختار اسم الحلاق أو الكرسي اللي اشتغل مع الزبون في الفاتورة، وآخر اليوم السيستم بيطلعلك إيراد كل كرسي وعمولة كل صنايعي بالمليم!\\n• الكاشير ميقدرش يلعب في الأسعار ولا يشوف إجمالي إيراد الصالون آخر الليل لأن التقفيل أعمى.»",',
-    '  SAL_WOM: "💇‍♀️ 12-ب. شرح قطاع الكوافير الحريمي والبيوتي سنتر (نسخة SAL-WOMEN مستقلة تماماً):\\n«يا فندم، النسخة دي متفصلة مخصوص للكوافير الحريمي والبيوتي سنتر ومفصولة 100% عن الرجالي.. فيها كل خدمات السنتر (سيشوار وويفي، بروتين وفيلر معالجة، صبغة وهايلايت، باديكير وهارد جيل، وميك أب وحجز باكدج عروسة كاملة بالعربون).\\n• بتختاري اسم الأخصائية في الفاتورة عشان السيستم يحسب عمولة كل واحدة أوتوماتيك.\\n• بيخصم جرامات الصبغة والبروتين ومستحضرات العناية من المخزن، وبيمسك مواعيد وعربون العرايس والباقي عليهم بدقة تامة.»"',
-    '};',
-    'function renderPitch() {',
-    '  var sel = document.getElementById("pitchSel");',
-    '  var box = document.getElementById("pitchOut");',
-    '  if (!sel || !box) return;',
-    '  box.textContent = SALES_PITCHES[sel.value] || SALES_PITCHES.INTRO;',
-    '}',
-    'function copyPitch() {',
-    '  var sel = document.getElementById("pitchSel");',
-    '  var txt = SALES_PITCHES[sel ? sel.value : "INTRO"] || "";',
-    '  var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);',
-    '  if (navigator.clipboard) { try { navigator.clipboard.writeText(txt); } catch(e){} }',
-    '  var t = document.getElementById("toast"); t.textContent = "تم نسخ الشرح التسويقي بنجاح ✓"; t.style.display = "block"; setTimeout(function(){ t.style.display = "none"; }, 2000);',
-    '}',
-    'function sendPitchWa() {',
-    '  var sel = document.getElementById("pitchSel");',
-    '  var txt = SALES_PITCHES[sel ? sel.value : "INTRO"] || "";',
-    '  var ph = (document.getElementById("phoneInp").value || "").replace(/\\D/g, "");',
-    '  if (ph && ph.indexOf("2") !== 0) ph = "2" + ph;',
-    '  window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(txt + "\\n\\nللتجربة والتعاقد: م. محمد نبيل (01151586158)"), "_blank");',
-    '}',
-    'function authDigest(raw) {',
-    '  var s = "HSB#2026$" + (raw || "").trim().toLowerCase() + "$NABIL!99";',
-    '  var h1 = 0x811c9dc5, h2 = 0x1505;',
-    '  for (var i = 0; i < s.length; i++) {',
-    '    var c = s.charCodeAt(i);',
-    '    h1 ^= c; h1 = Math.imul(h1, 0x01000193) >>> 0;',
-    '    h2 = (Math.imul(h2, 33) ^ c) >>> 0;',
-    '  }',
-    '  return h1.toString(16).toUpperCase().padStart(8, "0") + ":" + h2.toString(16).toUpperCase().padStart(8, "0");',
-    '}',
-    'var _VALID_DIGESTS = ["F2410B45:4C5B8883","1CDE6848:33039A8C","26802D47:2886D7AB","0BB8196F:83296DEB","E31A11DE:C973059E","B98E3394:3938ED3E","3FB9D081:B70E33B1","11ED8A75:0022C0B1","BA946E10:68B3BAE6","F0ABC7F7:913B3A77"];',
-    'function unlockApp() {',
-    '  var p = (document.getElementById("devPass").value || "").trim().toLowerCase();',
-    '  if (_VALID_DIGESTS.indexOf(authDigest(p)) !== -1) {',
-    '    document.getElementById("loginBox").style.display = "none";',
-    '    document.getElementById("mainApp").style.display = "block";',
-    '    genKey();',
-    '    renderSubs();',
-    '    renderPitch();',
-    '  } else {',
-    '    document.getElementById("errBox").style.display = "block";',
-    '  }',
-    '}',
-    'function onDurChange() {',
-    '  var v = document.getElementById("durSel").value;',
-    '  document.getElementById("customDaysWrap").style.display = (v === "CUSTOM") ? "block" : "none";',
-    '  genKey();',
-    '}',
-    'function sig(str) {',
-    '  var h1 = 5381, h2 = 52711;',
-    '  for (var i = 0; i < str.length; i++) {',
-    '    var c = str.charCodeAt(i);',
-    '    h1 = (h1 * 33) ^ c;',
-    '    h2 = (h2 * 31) ^ (c * 7);',
-    '  }',
-    '  var p1 = (Math.abs(h1) % 65535).toString(16).toUpperCase().padStart(4, "0");',
-    '  var p2 = (Math.abs(h2) % 65535).toString(16).toUpperCase().padStart(4, "0");',
-    '  return { p1: p1, p2: p2 };',
-    '}',
-    'function getExp() {',
-    '  var v = document.getElementById("durSel").value;',
-    '  if (v === "LIFE") return { code: "LIFETIME", iso: null, label: "مدى الحياة (مفتوح)" };',
-    '  var days = (v === "CUSTOM") ? (parseInt(document.getElementById("customDaysInp").value, 10) || 30) : parseInt(v, 10);',
-    '  var d = new Date();',
-    '  d.setHours(0, 0, 0, 0);',
-    '  d.setDate(d.getDate() + days);',
-    '  var yyyy = d.getFullYear();',
-    '  var mm = String(d.getMonth() + 1).padStart(2, "0");',
-    '  var dd = String(d.getDate()).padStart(2, "0");',
-    '  var iso = yyyy + "-" + mm + "-" + dd;',
-    '  return { code: "" + yyyy + mm + dd, iso: iso, label: "لمدة " + days + " يوم (حتى " + iso + ")" };',
-    '}',
-    'function genKey() {',
-    '  var ser = (document.getElementById("serialInp").value || "").trim().toUpperCase() || "HSB-2026-PRO1";',
-    '  var act = document.getElementById("actSel").value || "RST";',
-    '  var exp = getExp();',
-    '  var s = sig(ser + "::" + act + "::" + exp.code + "::" + getSalt());',
-    '  var k = "HSB-" + act + "-" + exp.code + "-" + s.p1 + "-" + s.p2;',
-    '  document.getElementById("keyOut").textContent = k;',
-    '  document.getElementById("expBadge").textContent = exp.label;',
-    '  return { key: k, serial: ser, act: act, expIso: exp.iso, expLabel: exp.label };',
-    '}',
-    'function inspectCode() {',
-    '  var raw = (document.getElementById("inspKey").value || "").trim().toUpperCase();',
-    '  var box = document.getElementById("inspOut");',
-    '  if (!raw) { box.style.display = "none"; return; }',
-    '  box.style.display = "block";',
-    '  var pts = raw.split("-");',
-    '  if (pts.length < 4 || pts[0] !== "HSB" || !ACT_NAMES[pts[1]]) {',
-    '    box.innerHTML = "<span style=\\"color:#E11D48;\\">صيغة الكود غير صحيحة.</span>";',
-    '    return;',
-    '  }',
-    '  var actName = ACT_NAMES[pts[1]];',
-    '  var expCode = pts.length === 5 ? pts[2] : "LIFETIME";',
-    '  var statusHtml = "<span style=\\"color:#059669;\\">مدى الحياة (مفتوح دائماً)</span>";',
-    '  if (/^\\d{8}$/.test(expCode)) {',
-    '    var y = parseInt(expCode.slice(0,4),10), m = parseInt(expCode.slice(4,6),10), d = parseInt(expCode.slice(6,8),10);',
-    '    var iso = expCode.slice(0,4) + "-" + expCode.slice(4,6) + "-" + expCode.slice(6,8);',
-    '    var dtDay = new Date(y, m - 1, d, 0, 0, 0, 0);',
-    '    var todayDay = new Date(); todayDay.setHours(0, 0, 0, 0);',
-    '    var left = Math.round((dtDay.getTime() - todayDay.getTime()) / 86400000);',
-    '    statusHtml = left >= 0 ? "<span style=\\"color:#059669;\\">ساري حتى " + iso + " (متبقي " + Math.max(1, left) + " يوم)</span>" : "<span style=\\"color:#E11D48;\\">منتهي الصلاحية منذ " + iso + "</span>";',
-    '  }',
-    '  box.innerHTML = "🏢 <b>النشاط:</b> " + actName + " (" + pts[1] + ")<br/>⏳ <b>حالة الاشتراك:</b> " + statusHtml;',
-    '}',
-    'function getSubs() {',
-    '  try { return JSON.parse(localStorage.getItem("hisba_dev_issued_licenses_v1") || "[]") || []; } catch(e){ return []; }',
-    '}',
-    'function setSubs(arr) {',
-    '  try { localStorage.setItem("hisba_dev_issued_licenses_v1", JSON.stringify(arr)); } catch(e){}',
-    '}',
-    'function saveSubRecord() {',
-    '  var d = genKey();',
-    '  var name = (document.getElementById("nameInp").value || "").trim() || "عميل حِسبة";',
-    '  var ph = (document.getElementById("phoneInp").value || "").trim();',
-    '  var arr = getSubs().filter(function(x){ return x.licenseKey !== d.key; });',
-    '  arr.unshift({ id: "lic-" + Date.now(), customerName: name, customerPhone: ph, deviceSerial: d.serial, activity: d.act, expiresAt: d.expIso, durationLabel: d.expLabel, licenseKey: d.key });',
-    '  setSubs(arr);',
-    '  renderSubs();',
-    '  var t = document.getElementById("toast"); t.textContent = "تم حفظ الاشتراك في السجل ✓"; t.style.display = "block"; setTimeout(function(){ t.style.display = "none"; }, 2000);',
-    '}',
-    'function renewSub(idx) {',
-    '  var arr = getSubs(); var it = arr[idx]; if (!it) return;',
-    '  document.getElementById("serialInp").value = it.deviceSerial || "";',
-    '  document.getElementById("nameInp").value = it.customerName || "";',
-    '  document.getElementById("phoneInp").value = it.customerPhone || "";',
-    '  if (it.activity && ACT_NAMES[it.activity]) document.getElementById("actSel").value = it.activity;',
-    '  saveSubRecord();',
-    '}',
-    'function delSub(idx) {',
-    '  var arr = getSubs(); arr.splice(idx, 1); setSubs(arr); renderSubs();',
-    '}',
-    'function renderSubs() {',
-    '  var arr = getSubs();',
-    '  document.getElementById("subCount").textContent = String(arr.length);',
-    '  var box = document.getElementById("subList");',
-    '  if (!arr.length) { box.innerHTML = "<div style=\\"color:#64748B;text-align:center;padding:14px;\\">لا توجد اشتراكات محفوظة بعد</div>"; return; }',
-    '  box.innerHTML = arr.map(function(it, idx){',
-    '    var st = "مدى الحياة"; var col = "#059669";',
-    '    if (it.expiresAt) {',
-    '      var p = it.expiresAt.split("-");',
-    '      var dt = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10), 23, 59, 59);',
-    '      var left = Math.ceil((dt.getTime() - Date.now()) / 86400000);',
-    '      if (left <= 0) { st = "منتهي (" + it.expiresAt + ")"; col = "#E11D48"; }',
-    '      else if (left <= 7) { st = "ينتهي قريباً - متبقي " + left + " يوم"; col = "#D97706"; }',
-    '      else { st = "ساري - متبقي " + left + " يوم (" + it.expiresAt + ")"; col = "#059669"; }',
-    '    }',
-    '    return "<div style=\\"border:1px solid #CBD5E1;border-radius:12px;padding:10px;margin-bottom:8px;background:#F8FAFC;\\">" +',
-    '      "<div style=\\"display:flex;justify-content:space-between;font-weight:900;\\"><span>" + (it.customerName || "عميل") + "</span><span style=\\"color:" + col + ";\\">" + st + "</span></div>" +',
-    '      "<div style=\\"font-family:monospace;font-size:11px;color:#475569;margin-top:4px;\\" dir=\\"ltr\\">" + it.deviceSerial + " | " + it.licenseKey + "</div>" +',
-    '      "<div style=\\"display:flex;gap:6px;margin-top:8px;\\">" +',
-    '        "<button type=\\"button\\" onclick=\\"renewSub(" + idx + ")\\" style=\\"flex:1;padding:6px;border-radius:8px;border:none;background:#0F4C5C;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;\\">🔄 تجديد الاشتراك</button>" +',
-    '        "<button type=\\"button\\" onclick=\\"delSub(" + idx + ")\\" style=\\"padding:6px 10px;border-radius:8px;border:none;background:#FEE2E2;color:#E11D48;font-weight:800;font-size:11px;cursor:pointer;\\">حذف</button>" +',
-    '      "</div></div>";',
-    '  }).join("");',
-    '}',
-    'function copyKey() {',
-    '  var d = genKey();',
-    '  var ta = document.createElement("textarea");',
-    '  ta.value = d.key;',
-    '  document.body.appendChild(ta);',
-    '  ta.select();',
-    '  document.execCommand("copy");',
-    '  document.body.removeChild(ta);',
-    '  if (navigator.clipboard) { try { navigator.clipboard.writeText(d.key); } catch(e){} }',
-    '  var t = document.getElementById("toast");',
-    '  t.style.display = "block";',
-    '  setTimeout(function(){ t.style.display = "none"; }, 2000);',
-    '}',
-    'function sendWa() {',
-    '  var d = genKey();',
-    '  var name = (document.getElementById("nameInp").value || "").trim();',
-    '  var ph = (document.getElementById("phoneInp").value || "").replace(/\\D/g, "");',
-    '  if (ph && ph.indexOf("2") !== 0) ph = "2" + ph;',
-    '  var msg = "✅ *بطاقة تفعيل منظومة حِسبة POS*\\n" + (name ? "🏢 العميل: " + name + "\\n" : "") + "🖥 السيريال: " + d.serial + "\\n⏳ الصلاحية: " + d.expLabel + "\\n🔑 كود التفعيل:\\n" + d.key;',
-    '  window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(msg), "_blank");',
-    '}',
-    'genKey();',
-    'renderPitch();',
-    S_CLOSE,
-    B_CLOSE,
-    htmlClose('html'),
-  ].join('\n');
-}
-
 export function buildStandaloneSalesPlaybookHtml(): string {
   const S_OPEN = htmlOpen('script');
   const S_CLOSE = htmlClose('script');
@@ -492,11 +140,11 @@ export function buildStandaloneSalesPlaybookHtml(): string {
       (s, i) => `
     <div class="card">
       <div class="sec-title">${s.title}</div>
-      <div class="pain">💡 <b>نقطة الوجع عند التاجر:</b> ${s.pain}</div>
+      <div class="pain"><b>نقطة الوجع عند التاجر:</b> ${s.pain}</div>
       <div class="pitch" id="p_${i}">${s.pitch}</div>
       <div class="actions">
-        <button type="button" class="btn btn-teal" onclick="copyById('p_${i}')">📋 نسخ هذا الشرح</button>
-        <button type="button" class="btn btn-green" onclick="sendWaById('p_${i}')">💬 إرسال واتساب للعميل</button>
+        <button type="button" class="btn btn-teal" onclick="copyById('p_${i}')">نسخ هذا الشرح</button>
+        <button type="button" class="btn btn-green" onclick="sendWaById('p_${i}')">إرسال واتساب للعميل</button>
       </div>
     </div>`
     )
@@ -511,36 +159,36 @@ export function buildStandaloneSalesPlaybookHtml(): string {
     T_OPEN + 'دليل الشرح والتسويق للقطاعات الـ 12 — منظومة حِسبة (م. محمد نبيل)' + T_CLOSE,
     ST_OPEN,
     '* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }',
-    'body { background: #F1F5F9; color: #0F172A; padding-bottom: 50px; direction: rtl; text-align: right; }',
-    '.topbar { background: #0F172A; color: #FFFFFF; padding: 20px 16px; border-bottom: 4px solid #0F4C5C; position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }',
-    '.topbar-title { font-size: 18px; font-weight: 900; color: #FFFFFF; }',
-    '.topbar-sub { font-size: 13px; color: #5EEAD4; font-weight: 700; margin-top: 4px; }',
+    'body { background: #F8FAFC; color: #0F172A; padding-bottom: 50px; direction: rtl; text-align: right; }',
+    '.topbar { background: #0F172A; color: #FFFFFF; padding: 20px 16px; border-bottom: 4px solid #059669; position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }',
+    '.topbar-title { font-size: 18px; font-weight: 700; color: #FFFFFF; }',
+    '.topbar-sub { font-size: 13px; color: #6EE7B7; font-weight: 600; margin-top: 4px; }',
     '.wrap { max-width: 860px; margin: 20px auto; padding: 0 14px; }',
-    '.card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 18px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); }',
-    '.sec-title { font-size: 16px; font-weight: 900; color: #0F4C5C; margin-bottom: 8px; }',
-    '.pain { font-size: 13px; background: #FEF3C7; color: #92400E; padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #FDE68A; }',
-    '.pitch { font-size: 14px; font-weight: 800; line-height: 1.9; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px; white-space: pre-wrap; color: #0F172A; }',
+    '.card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }',
+    '.sec-title { font-size: 16px; font-weight: 700; color: #0F172A; margin-bottom: 8px; }',
+    '.pain { font-size: 13px; background: #FFFBEB; color: #92400E; padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #FDE68A; }',
+    '.pitch { font-size: 14px; font-weight: 600; line-height: 1.9; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; white-space: pre-wrap; color: #0F172A; }',
     '.actions { display: flex; gap: 10px; margin-top: 12px; }',
-    '.btn { padding: 11px 16px; border-radius: 12px; border: none; font-size: 13px; font-weight: 900; cursor: pointer; flex: 1; text-align: center; }',
-    '.btn-teal { background: #0F4C5C; color: #FFFFFF; }',
+    '.btn { padding: 11px 16px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; flex: 1; text-align: center; }',
+    '.btn-teal { background: #0F172A; color: #FFFFFF; }',
     '.btn-green { background: #059669; color: #FFFFFF; }',
-    '.btn-print { background: #F59E0B; color: #0F172A; flex: 0 0 auto; }',
-    '.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #059669; color: #FFF; padding: 10px 22px; border-radius: 99px; font-weight: 900; font-size: 13px; display: none; z-index: 999; }',
+    '.btn-print { background: #FFFFFF; color: #0F172A; flex: 0 0 auto; }',
+    '.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #059669; color: #FFF; padding: 10px 22px; border-radius: 10px; font-weight: 700; font-size: 13px; display: none; z-index: 999; }',
     '@media print { .topbar, .actions { display: none !important; } body { background: #FFF; } .card { break-inside: avoid; box-shadow: none; } }',
     ST_CLOSE,
     H_CLOSE,
     B_OPEN,
     '<div class="topbar">',
     '  <div>',
-    '    <div class="topbar-title">📖 دليل الشرح والتسويق للقطاعات الـ 12 (كلام ابن سوق وتجار)</div>',
+    '    <div class="topbar-title">دليل الشرح والتسويق للقطاعات الـ 12 (كلام ابن سوق وتجار)</div>',
     '    <div class="topbar-sub">خاص بـ م. محمد نبيل (01151586158 / 01018657101) — يعمل أوفلاين 100%</div>',
     '  </div>',
-    '  <button type="button" class="btn btn-print" onclick="window.print()">🖨️ طباعة الدليل ورق A4</button>',
+    '  <button type="button" class="btn btn-print" onclick="window.print()">طباعة الدليل ورق A4</button>',
     '</div>',
     '<div class="wrap">',
     cardsHtml,
     '</div>',
-    '<div id="toast" class="toast">تم نسخ الشرح بنجاح ✓</div>',
+    '<div id="toast" class="toast">تم نسخ الشرح بنجاح</div>',
     S_OPEN,
     'function copyById(id) {',
     '  var el = document.getElementById(id); if (!el) return;',
@@ -599,31 +247,31 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     ST_OPEN,
     '* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }',
     'body { background: #0B1120; color: #F8FAFC; padding-bottom: 60px; direction: rtl; text-align: right; }',
-    '.topbar { background: #020617; color: #FFFFFF; padding: 20px 24px; border-bottom: 3px solid #D4AF37; position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }',
-    '.brand { font-size: 19px; font-weight: 900; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }',
-    '.badge { background: rgba(212,175,55,0.15); color: #FACC15; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; border: 1px solid rgba(212,175,55,0.3); }',
+    '.topbar { background: #020617; color: #FFFFFF; padding: 20px 24px; border-bottom: 3px solid #059669; position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }',
+    '.brand { font-size: 19px; font-weight: 700; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }',
+    '.badge { background: rgba(5,150,105,0.18); color: #6EE7B7; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; border: 1px solid rgba(5,150,105,0.35); }',
     '.sub { font-size: 12px; color: #94A3B8; font-weight: 600; margin-top: 4px; }',
     '.container { max-width: 1040px; margin: 24px auto; padding: 0 16px; }',
     '.tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; overflow-x: auto; }',
-    '.tab-btn { background: rgba(255,255,255,0.05); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.1); padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 13px; cursor: pointer; transition: 0.2s; white-space: nowrap; }',
-    '.tab-btn.active { background: #D4AF37; color: #020617; border-color: #D4AF37; }',
-    '.card { background: #0F172A; border: 1.5px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 22px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }',
-    '.card-title { font-size: 17px; font-weight: 900; color: #FFFFFF; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }',
-    '.highlight-box { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #6EE7B7; padding: 14px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; line-height: 1.8; margin-bottom: 16px; }',
-    '.warning-box { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: #FCD34D; padding: 14px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; line-height: 1.8; margin-bottom: 16px; }',
+    '.tab-btn { background: rgba(255,255,255,0.05); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.1); padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s; white-space: nowrap; }',
+    '.tab-btn.active { background: #059669; color: #FFFFFF; border-color: #059669; }',
+    '.card { background: #0F172A; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 22px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }',
+    '.card-title { font-size: 17px; font-weight: 700; color: #FFFFFF; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }',
+    '.highlight-box { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #6EE7B7; padding: 14px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.8; margin-bottom: 16px; }',
+    '.warning-box { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: #FCD34D; padding: 14px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.8; margin-bottom: 16px; }',
     '.step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px; }',
-    '.step-card { background: #020617; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 16px; }',
-    '.step-num { font-size: 12px; font-weight: 900; color: #FACC15; margin-bottom: 6px; }',
-    '.step-title { font-size: 15px; font-weight: 800; color: #FFF; margin-bottom: 6px; }',
+    '.step-card { background: #020617; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; }',
+    '.step-num { font-size: 12px; font-weight: 700; color: #34D399; margin-bottom: 6px; }',
+    '.step-title { font-size: 15px; font-weight: 700; color: #FFF; margin-bottom: 6px; }',
     '.step-desc { font-size: 12.5px; color: #94A3B8; line-height: 1.7; }',
-    '.code-block { background: #020617; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px; font-family: monospace; font-size: 12px; color: #38BDF8; white-space: pre-wrap; direction: ltr; text-align: left; margin: 10px 0; overflow-x: auto; }',
-    '.btn-action { background: #059669; color: #FFF; border: none; padding: 12px 20px; border-radius: 12px; font-weight: 900; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }',
+    '.code-block { background: #020617; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px; font-family: monospace; font-size: 12px; color: #38BDF8; white-space: pre-wrap; direction: ltr; text-align: left; margin: 10px 0; overflow-x: auto; }',
+    '.btn-action { background: #059669; color: #FFF; border: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }',
     '.btn-action:hover { background: #10B981; }',
     '.sim-btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }',
-    '.sim-btn { background: #1E293B; border: 1px solid rgba(255,255,255,0.15); color: #FFF; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; }',
-    '.sim-btn:hover { border-color: #D4AF37; color: #FACC15; }',
-    '.order-feed { background: #020617; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 16px; margin-top: 16px; min-height: 140px; font-size: 13px; }',
-    '.order-tag { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 900; margin-left: 6px; }',
+    '.sim-btn { background: #1E293B; border: 1px solid rgba(255,255,255,0.15); color: #FFF; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }',
+    '.sim-btn:hover { border-color: #059669; color: #6EE7B7; }',
+    '.order-feed { background: #020617; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; margin-top: 16px; min-height: 140px; font-size: 13px; }',
+    '.order-tag { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-left: 6px; }',
     '.tag-talabat { background: #EA580C; color: #FFF; }',
     '.tag-jahez { background: #DC2626; color: #FFF; }',
     '.tag-hunger { background: #CA8A04; color: #FFF; }',
@@ -638,7 +286,7 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '    </div>',
     '    <div class="sub">وحدة ربط ماكينات وتطبيقات التوصيل الخارجي (طلبات، جاهز، هنقرستيشن، مرسول) — إعداد م. محمد نبيل (01151586158)</div>',
     '  </div>',
-    '  <button type="button" class="btn-action" onclick="window.print()">🖨️ طباعة دليل الربط</button>',
+    '  <button type="button" class="btn-action" onclick="window.print()">طباعة دليل الربط</button>',
     '</div>',
     '<div class="container">',
     '  <div class="tabs">',
@@ -648,24 +296,24 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '  </div>',
     '  <div id="tab-arch" class="tab-content">',
     '    <div class="card">',
-    '      <div class="card-title">🚨 المشكلة التي يعاني منها كل كاشير ومدير مطعم</div>',
+    '      <div class="card-title">المشكلة التي يعاني منها كل كاشير ومدير مطعم</div>',
     '      <div class="warning-box">في غالبية المطاعم، توجد ماكينة أو تابلت منفصل لمنصات التوصيل (مثل ماكينة طلبات أو تابلت هنقرستيشن أو جاهز). عندما يطلب الزبون، يخرج إيصال رول ورق من الماكينة، فيضطر الكاشير يدوياً لمسك الورقة وإعادة كتابة ونقر جميع الأصناف والملاحظات داخل سيستم الكاشير! هذا يسبب بطئاً وتأخيراً وطوابير وقت الذروة، فضلاً عن أخطاء الإدخال وعدم انضباط المخزن والريسبي.</div>',
-    '      <div class="card-title">💡 الحل المدمج في «حِسبة — كل شغلك محسوب» ككاشير وإدارة</div>',
+    '      <div class="card-title">الحل المدمج في «حِسبة — كل شغلك محسوب» ككاشير وإدارة</div>',
     '      <div class="highlight-box">ربط مباشر يستقبل أوردر منصة التوصيل فور اعتماده، فيتم إدراجه كفاتورة كاشير معتمدة أوتوماتيكياً، وبث بون التحضير فوراً لشاشة المطبخ KDS وطابعة البون، وخصم مكونات المخزن والريسبي لحظياً دون لمس لوحة المفاتيح.</div>',
     '      <div class="step-grid">',
     '        <div class="step-card">',
-    '          <div class="step-num">الطريقة 01 • السحابية</div>',
-    '          <div class="step-title">🌐 ربط API السحابي (Webhooks)</div>',
+    '          <div class="step-num">الطريقة 01 · السحابية</div>',
+    '          <div class="step-title">ربط API السحابي (Webhooks)</div>',
     '          <div class="step-desc">استقبال إشعار الأوردر فورياً عبر Webhooks من بوابة المنصة مباشرة لكاشير وإدارة حِسبة، ليدخل في ثانية واحدة للمطبخ وحسابات اليومية.</div>',
     '        </div>',
     '        <div class="step-card">',
-    '          <div class="step-num">الطريقة 02 • المسح الفوري</div>',
-    '          <div class="step-title">📷 مسح باركود إيصال الماكينة</div>',
+    '          <div class="step-num">الطريقة 02 · المسح الفوري</div>',
+    '          <div class="step-title">مسح باركود إيصال الماكينة</div>',
     '          <div class="step-desc">مسح الـ QR أو الباركود المطبوع على إيصال ماكينة التوصيل بكاميرا الكاشير أو قارئ 2D، فيقوم النظام بتفكيك الأصناف والأسعار وفتح الفاتورة بلمسة واحدة.</div>',
     '        </div>',
     '        <div class="step-card">',
-    '          <div class="step-num">الطريقة 03 • الجسر المحلي</div>',
-    '          <div class="step-title">📱 جسر إشعارات تابلت الأندرويد</div>',
+    '          <div class="step-num">الطريقة 03 · الجسر المحلي</div>',
+    '          <div class="step-title">جسر إشعارات تابلت الأندرويد</div>',
     '          <div class="step-desc">تطبيق جسر مصغر على تابلت التوصيل يلتقط إشعار الأوردر فور وصوله ويرسله تلقائياً لكاشير وإدارة حِسبة عبر الشبكة المحلية (LAN) حتى بدون نت خارجي.</div>',
     '        </div>',
     '      </div>',
@@ -673,12 +321,12 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '  </div>',
     '  <div id="tab-sim" class="tab-content" style="display:none;">',
     '    <div class="card">',
-    '      <div class="card-title">⚡ محاكي استقبال أوردرات ماكينات التوصيل الخارجي</div>',
+    '      <div class="card-title">محاكي استقبال أوردرات ماكينات التوصيل الخارجي</div>',
     '      <p style="color:#94A3B8; font-size:13px; margin-bottom:12px;">انقر على أي من الأزرار بالأسفل لتجربة كيف يستقبل كاشير وإدارة حِسبة أوردر التوصيل ويحوله لحظياً لفاتورة وطباعة مطبخ:</p>',
     '      <div class="sim-btn-row">',
-    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'talabat\')">🍔 محاكاة أوردر (طلبات - 2 برجر سنجل + بطاطس)</button>',
-    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'hungerstation\')">🍕 محاكاة أوردر (هنقرستيشن - بيتزا رانش وسط)</button>',
-    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'jahez\')">☕ محاكاة أوردر (جاهز - 2 فلات وايت + كوكيز)</button>',
+    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'talabat\')">محاكاة أوردر (طلبات - 2 برجر سنجل + بطاطس)</button>',
+    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'hungerstation\')">محاكاة أوردر (هنقرستيشن - بيتزا رانش وسط)</button>',
+    '        <button type="button" class="sim-btn" onclick="simulateOrder(\'jahez\')">محاكاة أوردر (جاهز - 2 فلات وايت + كوكيز)</button>',
     '        <button type="button" class="sim-btn" onclick="clearFeed()" style="background:#7F1D1D; color:#FECACA;">مسح السجل</button>',
     '      </div>',
     '      <div id="orderFeed" class="order-feed">',
@@ -688,7 +336,7 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '  </div>',
     '  <div id="tab-setup" class="tab-content" style="display:none;">',
     '    <div class="card">',
-    '      <div class="card-title">⚙️ مواصفات الـ Webhook المحلي لكاشير حِسبة</div>',
+    '      <div class="card-title">مواصفات الـ Webhook المحلي لكاشير حِسبة</div>',
     '      <div class="code-block">POST http://127.0.0.1:19100/delivery-order\nHeaders: Content-Type: application/json, X-Hesba-Auth: HSB-DELIVERY-2026\nPayload Example:\n{\n  "aggregator": "talabat",\n  "externalOrderId": "TB-89421",\n  "customerName": "أحمد إبراهيم",\n  "customerPhone": "01001234567",\n  "items": [\n    { "name": "ساندوتش زنجر سوبريم", "qty": 2, "price": 140, "notes": "بدون مايونيز" },\n    { "name": "بيبسي كانز 330 مل", "qty": 2, "price": 25 }\n  ],\n  "total": 330,\n  "deliveryFee": 20,\n  "aggregatorCommission": 45,\n  "paymentType": "aggregator_online_wallet"\n}</div>',
     '    </div>',
     '  </div>',
@@ -709,7 +357,7 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '  var tag = plat === "talabat" ? "<span class=\'order-tag tag-talabat\'>طلبات Talabat</span>" : (plat === "jahez" ? "<span class=\'order-tag tag-jahez\'>جاهز Jahez</span>" : "<span class=\'order-tag tag-hunger\'>هنقرستيشن Hungerstation</span>");',
     '  var ordId = "ORD-" + Math.floor(10000 + Math.random() * 90000);',
     '  var details = plat === "talabat" ? "2x برجر سنجل كومبو + بطاطس حجم كبير (إجمالي: 340 ج.م)" : (plat === "jahez" ? "2x فلات وايت حليب لوز + كوكيز شوكولاتة (إجمالي: 180 ج.م)" : "1x بيتزا رانش وسط + أصابع موزاريلا (إجمالي: 260 ج.م)");',
-    '  card.innerHTML = "<div style=\'display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;\'><strong>" + tag + " #" + ordId + "</strong><span style=\'color:#94A3B8; font-size:11px;\'>" + now + "</span></div><div style=\'color:#E2E8F0; font-size:12.5px;\'>" + details + "</div><div style=\'margin-top:8px; display:flex; gap:6px; font-size:11px; font-weight:800; color:#10B981;\'><span>✓ تم إدراج الفاتورة في كاشير حِسبة</span> • <span>✓ تم الإرسال لشاشة المطبخ KDS</span> • <span>✓ تم خصم ريسبي المخزن</span></div>";',
+    '  card.innerHTML = "<div style=\'display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;\'><strong>" + tag + " #" + ordId + "</strong><span style=\'color:#94A3B8; font-size:11px;\'>" + now + "</span></div><div style=\'color:#E2E8F0; font-size:12.5px;\'>" + details + "</div><div style=\'margin-top:8px; display:flex; gap:6px; font-size:11px; font-weight:700; color:#10B981;\'><span>تم إدراج الفاتورة في كاشير حِسبة</span> · <span>تم الإرسال لشاشة المطبخ KDS</span> · <span>تم خصم ريسبي المخزن</span></div>";',
     '  if (feed.children.length === 1 && feed.children[0].textContent.indexOf("في انتظار") !== -1) { feed.innerHTML = ""; }',
     '  feed.insertBefore(card, feed.firstChild);',
     '}',
@@ -737,26 +385,6 @@ export function downloadStandaloneDeliveryAggregatorBridge(): void {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   }, 1500);
-}
-
-export async function downloadOrShareStandaloneDeveloperApp(
-  currentDeviceSerial: string
-): Promise<'downloaded' | 'shared'> {
-  const htmlContent = buildSelfContainedDeveloperKeygenHtml(currentDeviceSerial);
-  const fileName = 'Hesba-Developer-Keygen.html';
-  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, 1500);
-  return 'downloaded';
 }
 
 export type StandaloneBundleTarget =
@@ -1014,7 +642,6 @@ export async function buildStandaloneBundleHtmlString(
     '  } catch(_eAct){}',
     '  window.__HESBA_BOOT_ACTIVITY__ = activeBootAct;',
     '  window.__HESBA_CLEAN_START__ = ' + cleanFlagStr + ';',
-    '  try { sessionStorage.removeItem("hisba_dev_app_unlocked_v1"); } catch(_eS){}',
     '  try {',
     '    localStorage.removeItem("hisba_clean_empty_mode_v1");',
     '    localStorage.removeItem("hisba_clean_initialized_v1");',
@@ -1236,8 +863,8 @@ export async function downloadWindowsDesktopAppInstaller(
     { id: 'bookstore_stationary', gender: 'men_barber', code: 'BKS', labelAr: '9. مكتبة وأدوات مكتبية ومركز تصوير (BKS)', shortAr: 'مكتبة ومركز تصوير', hasKds: false },
     { id: 'perfumery', gender: 'men_barber', code: 'PRF', labelAr: '10. معمل ومحل برفانات وعطور تركيب (PRF)', shortAr: 'برفانات وعطور تركيب', hasKds: false },
     { id: 'produce_market', gender: 'men_barber', code: 'VEG', labelAr: '11. محل خضار وفاكهة وفرز أول (VEG)', shortAr: 'محل خضار وفاكهة', hasKds: false },
-    { id: 'beauty_salon', gender: 'men_barber', code: 'SLN-MEN', labelAr: '12-أ. صالون حلاقة رجالي (SLN-MEN)', shortAr: 'صالون حلاقة رجالي', hasKds: false },
-    { id: 'beauty_salon', gender: 'women_salon', code: 'SLN-WOMEN', labelAr: '12-ب. كوافير وبيوتي سنتر حريمي (SLN-WOMEN)', shortAr: 'كوافير وبيوتي سنتر حريمي', hasKds: false },
+    { id: 'beauty_salon', gender: 'men_barber', code: 'SAL-MEN', labelAr: '12-أ. صالون حلاقة رجالي (SAL-MEN)', shortAr: 'صالون حلاقة رجالي', hasKds: false },
+    { id: 'beauty_salon', gender: 'women_salon', code: 'SAL-WOMEN', labelAr: '12-ب. كوافير وبيوتي سنتر حريمي (SAL-WOMEN)', shortAr: 'كوافير وبيوتي سنتر حريمي', hasKds: false },
   ];
   const sectorsCatalogB64 = utf8StringToBase64(
     JSON.stringify(sectorsCatalogForWizard)
@@ -2406,99 +2033,6 @@ export function downloadDirectDesktopLauncher(
     document.body.removeChild(link);
     URL.revokeObjectURL(downloadUrl);
   }, 2000);
-}
-
-/**
- * Downloads a complete Developer Master Data & Cryptographic Audit Ledger (JSON)
- * Contains the architect profile, sector capability definitions, and full client licenses ledger.
- */
-export function downloadDeveloperMasterDataJson(customLicenses?: any[]): void {
-  let licenses = customLicenses;
-  if (!licenses) {
-    try {
-      const stored = localStorage.getItem('hisba_dev_issued_licenses_v1');
-      licenses = stored ? JSON.parse(stored) : [];
-    } catch {
-      licenses = [];
-    }
-  }
-
-  const masterData = {
-    metadata: {
-      system: 'منظومة حِسبة لإدارة نقاط البيع والمخازن — HESBA POS',
-      version: '2026.4.0-ENTERPRISE',
-      leadArchitect: 'المهندس محمد نبيل',
-      contactPhone: '01151586158',
-      exportDateIso: new Date().toISOString(),
-      exportDateAr: new Date().toLocaleDateString('ar-EG', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      architectureType: 'Asymmetric Weighted Node-Locked Cryptographic Licensing',
-      securityProfile: 'Ed25519 / HMAC-SHA256 Token Authority',
-    },
-    liveDeployment: {
-      origin: typeof window !== 'undefined' ? window.location.origin : '',
-      appUrl: typeof window !== 'undefined' ? window.location.href : '',
-    },
-    supportedSectors: [
-      { code: 'RST', name: 'مطعم ومشويات وتيك أواي', modules: ['Tables', 'KDS', 'BOM_Recipe', 'Delivery'] },
-      { code: 'CAF', name: 'كافيه ومحمصة بن وإسبريسو', modules: ['Tables', 'Bar_KDS', 'Roastery_Grams', 'QR_Menu'] },
-      { code: 'SWT', name: 'حلواني وباتيسري وتورت', modules: ['Auto_Tare', 'Multi_Price_Box', 'Cake_Reservation', 'Scrap_Upcycling'] },
-      { code: 'MIL', name: 'مخبوزات وفرن طازج', modules: ['Baking_Batch', 'Weight_Scales', 'Morning_Evening_Price'] },
-      { code: 'MKT', name: 'سوبر ماركت وهايبر وبقالة', modules: ['Barcode_Embedded_Weight', 'Rapid_Checkout', 'Expiry_Tracking'] },
-      { code: 'FAS', name: 'ملابس وأحذية وأزياء', modules: ['Color_Size_Matrix', 'Variant_SKU', 'Season_Clearance'] },
-      { code: 'GYM', name: 'جيم ونادي صحي واشتراكات', modules: ['Member_Checkin', 'Subscription_Freeze', 'Session_Counter'] },
-      { code: 'ELC', name: 'أدوات كهربائية وعدد وأجهزة', modules: ['Serial_Warranty', 'Work_Order', 'Spare_Parts'] },
-      { code: 'BKS', name: 'مكتبة وأدوات مكتبية وطباعة', modules: ['Copy_Print_Meter', 'Loose_Units', 'School_List'] },
-      { code: 'PRF', name: 'معمل ومحل عطور وتركيبات', modules: ['Oil_Alcohol_Ratio', 'Bottle_Volume', 'Formula_Card'] },
-      { code: 'VEG', name: 'خضار وفاكهة وفرز أول', modules: ['Gram_Precision_Scales', 'Daily_Market_Index', 'Cull_Scrap'] },
-      { code: 'SLN', name: 'كوافير وصالون تجميل', modules: ['Stylist_Commission', 'Service_Package', 'Appointment_Slots'] },
-    ],
-    issuedLicensesLedger: licenses,
-    licenseAuditStats: {
-      totalIssued: licenses?.length || 0,
-      activeCount: licenses?.filter((l: any) => !l.expiresAt || new Date(l.expiresAt).getTime() > Date.now()).length || 0,
-      expiredCount: licenses?.filter((l: any) => l.expiresAt && new Date(l.expiresAt).getTime() <= Date.now()).length || 0,
-    },
-  };
-
-  const jsonStr = JSON.stringify(masterData, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-  const downloadUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = downloadUrl;
-  link.download = `Hesba-Developer-Master-Data-${new Date().toISOString().slice(0, 10)}.json`;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    document.body.removeChild(link);
-    URL.revokeObjectURL(downloadUrl);
-  }, 2000);
-}
-
-/**
- * Downloads the all-in-one Master Developer Toolkit:
- * Triggers clean downloads of the Offline Portable Keygen HTML and the Developer Master JSON data.
- */
-export function downloadDeveloperMasterBundle(deviceSerial: string = 'HSB-2026-PRO1', customLicenses?: any[]): void {
-  // 1. Download Offline Portable Keygen HTML
-  downloadOrShareStandaloneDeveloperApp(deviceSerial);
-
-  // 2. Download Developer Master JSON Ledger
-  setTimeout(() => {
-    downloadDeveloperMasterDataJson(customLicenses);
-  }, 600);
-
-  // 3. Download Official Marketing Website HTML
-  setTimeout(() => {
-    downloadStandaloneAppBundle('website', 'restaurant_cafe', false);
-  }, 1200);
 }
 
 
