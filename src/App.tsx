@@ -34,7 +34,6 @@ import {
   DeliveryCustomer,
   CartItem,
   SystemSetupConfig,
-  AppThemeId,
   AuditLogEntry,
   BusinessActivityMode,
   SoftwareBrandId,
@@ -1023,9 +1022,7 @@ export default function App() {
     return {
       deviceEdition: 'cashier_edition',
       kitchenWorkflow: 'dual_printers',
-      themeId: 'royal_gold',
       autoPrintOnCheckout: true,
-      allowCashierThemeSwitch: false,
       taxRatePercent: 14,
       defaultDeliveryFee: 25,
       blindShiftClosing: true,
@@ -1329,12 +1326,6 @@ export default function App() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleQuickSelectTheme = (themeId: AppThemeId) => {
-    const updated = { ...systemSetup, themeId };
-    setSystemSetup(updated);
-    localStorage.setItem('royal_system_setup', JSON.stringify(updated));
-  };
 
   const handleSelectBusinessType = (
     rawType: BusinessActivityMode,
@@ -3813,7 +3804,7 @@ export default function App() {
     <div
       className={`flex flex-col bg-[#F8FAFC] text-[#0F172A] activity-${
         systemSetup.businessType || 'restaurant_cafe'
-      } theme-${systemSetup.themeId} ${
+      } ${
         activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-screen'
       }`}
     >
