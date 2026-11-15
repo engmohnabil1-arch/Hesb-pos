@@ -641,7 +641,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
   };
 
   return (
-    <div dir="rtl" className="hesba-soul min-h-screen bg-[var(--bg)] text-[var(--ink)] overflow-x-clip selection:bg-emerald-500/20 selection:text-emerald-900">
+    <div id="main-content" role="main" dir="rtl" className="hesba-soul min-h-screen bg-[var(--bg)] text-[var(--ink)] overflow-x-clip selection:bg-emerald-500/20 selection:text-emerald-900">
       <style>{`
         .hesba-soul {
           --bg: #F8FAFC;
