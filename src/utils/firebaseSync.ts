@@ -10,13 +10,18 @@ import {
 import {
   initializeFirestore,
   setLogLevel,
+  collection,
   doc,
   getDoc,
+  getDocs,
   getDocFromCache,
   getDocFromServer,
   onSnapshot,
+  query,
+  where,
   runTransaction,
   serverTimestamp,
+  Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -499,4 +504,258 @@ export async function fetchCloudDeviceActivation(
     };
   }
 }
+
+export const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
+
+export function isVerifiedOwnerUser(user: User | null): boolean {
+  if (!user) return false;
+  const email = (user.email || '').trim().toLowerCase();
+  return email === OWNER_ALLOWED_EMAIL && user.emailVerified === true;
+}
+
+export interface OwnerIssuedLicenseRecord {
+  licenseId: string;
+  ownerId: string;
+  deviceSerial: string;
+  activityCode: string;
+  customerName: string;
+  customerPhone: string;
+  expiresAt: string;
+  signedToken: string;
+  revoked: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface OwnerDeviceActivationRecord {
+  deviceSerial: string;
+  signedToken: string;
+  activityCode: string;
+  revoked: boolean;
+  updatedBy: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+function toTimestampMs(val: unknown): number {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (val && typeof val === 'object' && 'toMillis' in val && typeof (val as { toMillis: () => number }).toMillis === 'function') {
+    return (val as { toMillis: () => number }).toMillis();
+  }
+  return Date.now();
+}
+
+/**
+ * Publishes or updates a verified Ed25519-signed license token to Firestore
+ * (`/device_activations/{deviceSerial}` + `/issued_licenses/{licenseId}`).
+ * Strictly verifies owner identity & matches `firestore.rules` field allowlists.
+ */
+export async function publishCloudLicenseForOwner(params: {
+  user: User;
+  deviceSerial: string;
+  activityCode: string;
+  signedToken: string;
+  customerName: string;
+  customerPhone: string;
+  expiresAt: string;
+  licenseId?: string;
+}): Promise<{ licenseId: string; deviceSerial: string }> {
+  const { user } = params;
+  if (!isVerifiedOwnerUser(user)) {
+    throw new Error('غير مصرح: الحساب غير مطابق لهوية المالك الموثق.');
+  }
+
+  const cleanSerial = params.deviceSerial.trim().toUpperCase();
+  if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cleanSerial)) {
+    throw new Error('سيريال الجهاز غير صالح (المتوقع: HSB-XXXX-XXXX).');
+  }
+
+  const cleanAct = params.activityCode.trim().toUpperCase();
+  if (!/^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$/.test(cleanAct)) {
+    throw new Error(`كود القطاع غير مدعوم (${cleanAct}).`);
+  }
+
+  const cleanToken = params.signedToken.trim();
+  if (cleanToken.length < 40 || cleanToken.length > 1500) {
+    throw new Error('طول توكن الترخيص الموقّع خارج النطاق المسموح.');
+  }
+
+  const rawId =
+    params.licenseId && /^[a-zA-Z0-9_\-]{4,64}$/.test(params.licenseId.trim())
+      ? params.licenseId.trim()
+      : `LIC_${cleanSerial.replace(/[^A-Z0-9]/g, '')}_${cleanAct}`;
+  const cleanLicenseId = rawId.slice(0, 64);
+  const safeCustomerName = (params.customerName || 'عميل حِسبة').trim().slice(0, 120) || 'عميل حِسبة';
+  const safeCustomerPhone = (params.customerPhone || 'غير مسجل').trim().slice(0, 40) || 'غير مسجل';
+  const safeExpiresAt = (params.expiresAt || 'LIFETIME').trim().slice(0, 32) || 'LIFETIME';
+  const uid = sanitizeId(user.uid, 128);
+
+  const actRef = doc(db, 'device_activations', cleanSerial);
+  const licRef = doc(db, 'issued_licenses', cleanLicenseId);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const [actSnap, licSnap] = await Promise.all([tx.get(actRef), tx.get(licRef)]);
+
+      if (!actSnap.exists()) {
+        tx.set(actRef, {
+          deviceSerial: cleanSerial,
+          signedToken: cleanToken,
+          activityCode: cleanAct,
+          revoked: false,
+          updatedBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(actRef, {
+          signedToken: cleanToken,
+          activityCode: cleanAct,
+          revoked: false,
+          updatedBy: uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (!licSnap.exists()) {
+        tx.set(licRef, {
+          licenseId: cleanLicenseId,
+          ownerId: uid,
+          deviceSerial: cleanSerial,
+          activityCode: cleanAct,
+          customerName: safeCustomerName,
+          customerPhone: safeCustomerPhone,
+          expiresAt: safeExpiresAt,
+          signedToken: cleanToken,
+          revoked: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(licRef, {
+          deviceSerial: cleanSerial,
+          activityCode: cleanAct,
+          customerName: safeCustomerName,
+          customerPhone: safeCustomerPhone,
+          expiresAt: safeExpiresAt,
+          signedToken: cleanToken,
+          revoked: false,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    return { licenseId: cleanLicenseId, deviceSerial: cleanSerial };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `device_activations/${cleanSerial}`);
+  }
+}
+
+/**
+ * Remote Kill Switch: revokes or restores a device license across both
+ * `/device_activations/{deviceSerial}` and `/issued_licenses/{licenseId}`.
+ */
+export async function setCloudLicenseRevokedForOwner(params: {
+  user: User;
+  deviceSerial: string;
+  licenseId?: string;
+  revoked: boolean;
+}): Promise<void> {
+  const { user, revoked } = params;
+  if (!isVerifiedOwnerUser(user)) {
+    throw new Error('غير مصرح بهذه العملية.');
+  }
+
+  const cleanSerial = params.deviceSerial.trim().toUpperCase();
+  const actRef = doc(db, 'device_activations', cleanSerial);
+  const licRef =
+    params.licenseId && /^[a-zA-Z0-9_\-]{4,64}$/.test(params.licenseId)
+      ? doc(db, 'issued_licenses', params.licenseId)
+      : null;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const actSnap = await tx.get(actRef);
+      const licSnap = licRef ? await tx.get(licRef) : null;
+
+      if (actSnap.exists()) {
+        tx.update(actRef, {
+          revoked: Boolean(revoked),
+          updatedBy: sanitizeId(user.uid, 128),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (licRef && licSnap && licSnap.exists()) {
+        tx.update(licRef, {
+          revoked: Boolean(revoked),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `device_activations/${cleanSerial}`);
+  }
+}
+
+export async function listOwnerIssuedLicenses(
+  user: User
+): Promise<OwnerIssuedLicenseRecord[]> {
+  if (!isVerifiedOwnerUser(user)) {
+    throw new Error('غير مصرح بعرض سجل التراخيص.');
+  }
+  const uid = sanitizeId(user.uid, 128);
+  try {
+    const q = query(collection(db, 'issued_licenses'), where('ownerId', '==', uid));
+    const snap = await getDocs(q);
+    const items: OwnerIssuedLicenseRecord[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        licenseId: String(data.licenseId || d.id),
+        ownerId: String(data.ownerId || uid),
+        deviceSerial: String(data.deviceSerial || ''),
+        activityCode: String(data.activityCode || 'RST'),
+        customerName: String(data.customerName || 'عميل حِسبة'),
+        customerPhone: String(data.customerPhone || ''),
+        expiresAt: String(data.expiresAt || 'LIFETIME'),
+        signedToken: String(data.signedToken || ''),
+        revoked: Boolean(data.revoked),
+        createdAtMs: toTimestampMs(data.createdAt),
+        updatedAtMs: toTimestampMs(data.updatedAt),
+      };
+    });
+    return items.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'issued_licenses');
+  }
+}
+
+export async function listOwnerDeviceActivations(
+  user: User
+): Promise<OwnerDeviceActivationRecord[]> {
+  if (!isVerifiedOwnerUser(user)) {
+    throw new Error('غير مصرح بعرض أجهزة التفعيل.');
+  }
+  const uid = sanitizeId(user.uid, 128);
+  try {
+    const q = query(collection(db, 'device_activations'), where('updatedBy', '==', uid));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          deviceSerial: String(data.deviceSerial || d.id),
+          signedToken: String(data.signedToken || ''),
+          activityCode: String(data.activityCode || 'RST'),
+          revoked: Boolean(data.revoked),
+          updatedBy: String(data.updatedBy || uid),
+          createdAtMs: toTimestampMs(data.createdAt),
+          updatedAtMs: toTimestampMs(data.updatedAt),
+        };
+      })
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'device_activations');
+  }
+}
+
 

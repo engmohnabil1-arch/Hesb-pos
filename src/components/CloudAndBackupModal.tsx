@@ -63,7 +63,6 @@ import {
   hasActiveDirectHardware,
   DirectPrinterStatus,
 } from '../utils/directPrinter';
-import { downloadWindowsDesktopAppInstaller } from '../utils/standaloneKeygenBuilder';
 import {
   connectUsbRelayGate,
   getGateHardwareConfig,
@@ -1156,33 +1155,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <div className="pt-1">
                     <button
                       type="button"
                       onClick={handleKickDrawer}
-                      className="py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+                      className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
                     >
                       <LockOpen className="h-4 w-4 text-white" />
                       <span>فحص وفتح درج النقدية الفعلي (RJ11)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setStatusMessage({
-                          type: 'info',
-                          text: 'جاري تجهيز وتنزيل مُثبّت أيقونات سطح المكتب (النظام الكامل + الكاشير + الإدارة)...',
-                        });
-                        await downloadWindowsDesktopAppInstaller(currentBusinessType);
-                        setStatusMessage({
-                          type: 'success',
-                          text: 'تم تنزيل مُثبّت أيقونات سطح المكتب بنجاح! افتح الملف الذي تم تحميله لينشئ الأيقونات على الديسكتوب.',
-                        });
-                      }}
-                      className="py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
-                    >
-                      <Download className="h-4 w-4 text-emerald-400" />
-                      <span>تنزيل أيقونات سطح المكتب (كاشير + إدارة)</span>
                     </button>
                   </div>
                 </div>

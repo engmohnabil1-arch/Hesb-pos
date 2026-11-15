@@ -11,7 +11,6 @@ import {
   ChefHat,
   Store,
   SlidersHorizontal,
-  Download,
   Copy,
   Check,
   Unlock,
@@ -22,10 +21,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { BusinessActivityMode, AppDedicatedMode } from '../types';
-import {
-  ALL_12_SECTORS_CATALOG,
-  downloadWindowsDesktopAppInstaller,
-} from '../utils/standaloneKeygenBuilder';
+import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
 import {
   DeviceLicenseState,
   verifyCustomerLicenseKey,
@@ -97,7 +93,6 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
   const [copiedSerial, setCopiedSerial] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [successMsg, setSuccessMsg] = useState<string>('');
-  const [isDownloadingInstaller, setIsDownloadingInstaller] = useState<boolean>(false);
   const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -295,29 +290,6 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     setSuccessMsg(
       'تم التحقق من التوقيع الرقمي وفك قفل القطاع — يمكنك الآن تفعيل وتثبيت قطاع جديد.'
     );
-  };
-
-  const handleDownloadSectorInstaller = async () => {
-    setIsDownloadingInstaller(true);
-    try {
-      const roleArg =
-        selectedRole === 'pos'
-          ? 'pos_only'
-          : selectedRole === 'admin'
-          ? 'admin_only'
-          : selectedRole === 'kds'
-          ? 'kds_only'
-          : 'all';
-      await downloadWindowsDesktopAppInstaller(
-        selectedSector,
-        window.location.origin,
-        cleanStart,
-        salonGender,
-        roleArg
-      );
-    } finally {
-      setIsDownloadingInstaller(false);
-    }
   };
 
   return (
@@ -864,28 +836,13 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
             )}
 
             {/* ACTION BUTTONS */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
+            <div className="pt-1">
               <button
                 type="submit"
-                className="flex-1 py-3 px-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-3 px-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Lock className="h-4 w-4 shrink-0" />
                 <span>تفعيل الشهادة وتثبيت الجهاز الآن</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isDownloadingInstaller}
-                onClick={handleDownloadSectorInstaller}
-                className="py-3 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                title="تحميل معالج تسطيب الويندوز (.EXE Setup Wizard) لاختيار الـ 12 قطاع ونوع الشاشة"
-              >
-                <Download className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>
-                  {isDownloadingInstaller
-                    ? 'جاري تجهيز مُسطّب الـ .EXE...'
-                    : 'تحميل مُسطّب الويندوز (.EXE) للـ 12 قطاع والشاشات'}
-                </span>
               </button>
             </div>
           </div>

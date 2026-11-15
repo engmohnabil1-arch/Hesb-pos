@@ -73,12 +73,15 @@ function createWindow() {
     mainWindow.show();
   });
 
-  // Open URL or local build
+  // Open URL or local ERP build
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
+    const privateErpHtml = path.join(__dirname, '..', 'private-vault', 'erp-dist', 'erp-core.html');
     const localHtmlPath = path.join(__dirname, '..', 'dist', 'index.html');
-    if (fs.existsSync(localHtmlPath)) {
+    if (fs.existsSync(privateErpHtml)) {
+      mainWindow.loadFile(privateErpHtml);
+    } else if (fs.existsSync(localHtmlPath)) {
       mainWindow.loadFile(localHtmlPath);
     } else {
       // Fallback dev server port 3000

@@ -9,7 +9,6 @@ import {
   X,
   Clock,
   MessageCircle,
-  Download,
   Upload,
   CloudDownload,
   Loader2,
@@ -21,7 +20,6 @@ import {
   getActivityArabicTitle,
   syncCloudActivationForDevice,
 } from '../utils/licenseManager';
-import { downloadStandaloneAppBundle } from '../utils/standaloneKeygenBuilder';
 import { BusinessActivityMode } from '../types';
 
 interface LicenseActivationModalProps {
@@ -290,54 +288,17 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
           )}
 
           {(licenseState.isActivated || activatedSuccessMsg) && (
-            <div className="rounded-xl bg-slate-50 text-slate-900 p-4 space-y-2.5 border border-slate-200">
-              <div className="text-xs font-bold text-slate-900 flex items-center justify-between gap-2">
-                <span>
-                  تثبيت وحفظ النسخة المفعلة لنشاط «
-                  {getActivityArabicTitle(
-                    licenseState.provisionedActivity || currentBusinessType
-                  )}
-                  »
-                </span>
-                <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-semibold whitespace-nowrap shrink-0">
-                  مفعل عبر الجلسات
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                لفتح المنظومة أوفلاين من ملفاتك مباشرة على شاشة «
+            <div className="rounded-xl bg-emerald-50 text-emerald-950 p-4 border border-emerald-200 flex items-center justify-between gap-2 text-xs font-bold">
+              <span>
+                الترخيص محمي ومربوط بنشاط «
                 {getActivityArabicTitle(
                   licenseState.provisionedActivity || currentBusinessType
                 )}
-                » دائماً وبدون الرجوع لأي نشاط آخر، حمّل النسخة المدمج بداخلها ترخيصك الآن:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadStandaloneAppBundle(
-                      'pos',
-                      licenseState.provisionedActivity || currentBusinessType
-                    )
-                  }
-                  className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5 shrink-0" />
-                  <span>تحميل شاشة الكاشير المفعلة (.html)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadStandaloneAppBundle(
-                      'full',
-                      licenseState.provisionedActivity || currentBusinessType
-                    )
-                  }
-                  className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span>تحميل المنظومة الكاملة المفعلة (.html)</span>
-                </button>
-              </div>
+                » ويعمل محلياً على هذا الجهاز بالكامل.
+              </span>
+              <span className="text-[11px] bg-white text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded font-semibold whitespace-nowrap shrink-0">
+                مفعل دائماً
+              </span>
             </div>
           )}
 

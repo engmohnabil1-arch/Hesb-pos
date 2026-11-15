@@ -589,6 +589,93 @@ export function verifyLicenseKey(deviceSerial: string, inputKey: string): boolea
   return verifyCustomerLicenseKey(deviceSerial, inputKey).valid;
 }
 
+export interface InspectedSignedLicense {
+  valid: boolean;
+  token?: string;
+  licenseId?: string;
+  deviceSerial?: string;
+  activityCode?: string;
+  activityMode?: BusinessActivityMode;
+  expiresAtCode?: string;
+  expiresAtIso?: string | null;
+  isExpired?: boolean;
+  customerName?: string;
+  durationLabelAr?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Verifies any offline-signed `HSB2` token or `.hesbalic` JSON via the embedded
+ * Ed25519 Public Key and inspects its claims for Owner Cloud Publishing.
+ */
+export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLicense {
+  const token = extractLicenseTokenString(rawInput);
+  if (!token) {
+    return {
+      valid: false,
+      errorMessage: 'يرجى لصق كود التفعيل الموقّع (HSB2....) أو رفع ملف الترخيص (.hesbalic).',
+    };
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'HSB2') {
+    return {
+      valid: false,
+      errorMessage: 'صيغة التوكن غير صحيحة — يجب أن يبدأ بـ HSB2.',
+    };
+  }
+  try {
+    const msgBytes = new TextEncoder().encode(`HESBA_LIC_V2|${parts[1]}`);
+    const sigBytes = fromBase64Url(parts[2]);
+    if (sigBytes.length !== 64 || !ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES)) {
+      return {
+        valid: false,
+        errorMessage: 'التوقيع الرقمي (Ed25519) غير صحيح أو تم تعديل التوكن.',
+      };
+    }
+
+    const payload = JSON.parse(
+      new TextDecoder().decode(fromBase64Url(parts[1]))
+    ) as SignedLicensePayload;
+
+    if (!payload || payload.v !== 2 || !payload.ser || !payload.act) {
+      return { valid: false, errorMessage: 'محتوى شهادة الترخيص غير مكتمل.' };
+    }
+
+    const cleanSerial = payload.ser.trim().toUpperCase();
+    const actCode = payload.act.trim().toUpperCase();
+    const activityMode = CODE_TO_ACTIVITY_MAP[actCode];
+    if (!activityMode) {
+      return { valid: false, errorMessage: `كود النشاط (${actCode}) غير معروف.` };
+    }
+
+    const expCode = (payload.exp || 'LIFETIME').trim().toUpperCase();
+    const expEval = evaluateExpiryCode(expCode);
+    const safeLicenseId =
+      payload.id && /^[a-zA-Z0-9_\-]{4,64}$/.test(payload.id)
+        ? payload.id
+        : `LIC-${cleanSerial.replace(/[^A-Z0-9]/g, '')}-${actCode}`;
+
+    return {
+      valid: true,
+      token,
+      licenseId: safeLicenseId,
+      deviceSerial: cleanSerial,
+      activityCode: actCode,
+      activityMode,
+      expiresAtCode: expEval.expiresAtIso || 'LIFETIME',
+      expiresAtIso: expEval.expiresAtIso,
+      isExpired: expEval.isExpired,
+      customerName: typeof payload.name === 'string' ? payload.name.trim() : undefined,
+      durationLabelAr: expEval.durationLabelAr,
+    };
+  } catch {
+    return {
+      valid: false,
+      errorMessage: 'تعذر فك تشفير محتوى الترخيص الموقّع.',
+    };
+  }
+}
+
 /**
  * Verifies a signed Developer Unlock / Emergency Reset Token (`HSB2U.<payload>.<sig>`).
  */

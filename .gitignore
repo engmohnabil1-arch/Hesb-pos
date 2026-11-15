@@ -8,4 +8,4 @@ coverage/
 !.env.example
 developer-vault/hesba-private-key*.json
 developer-vault/*.key
-
+private-vault/

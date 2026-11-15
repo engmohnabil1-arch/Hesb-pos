@@ -99,7 +99,6 @@ import { LicenseActivationModal } from './components/LicenseActivationModal';
 import { CloudAndBackupModal } from './components/CloudAndBackupModal';
 import { DevicesAndAppsModal } from './components/DevicesAndAppsModal';
 import { SmartQrMenuModal } from './components/SmartQrMenuModal';
-import { SoulLandingView } from './components/SoulLandingView';
 import { DeviceSetupWizardModal } from './components/DeviceSetupWizardModal';
 import {
   DeviceLicenseState,
@@ -268,71 +267,8 @@ export default function App() {
   };
 
   const [isDevicesModalOpen, setIsDevicesModalOpen] = useState<boolean>(false);
-  const [isLandingPageOpen, setIsLandingPageOpen] = useState<boolean>(() => {
-    try {
-      const win = window as any;
-      if (win.__HESBA_BOOT_LANDING__ === true || win.__HESBA_LANDING_ONLY__ === true) {
-        return true;
-      }
-      const params = new URLSearchParams(window.location.search);
-      const v = params.get('view') || params.get('landing') || params.get('page');
-      const appParam = params.get('app');
-      const hash = window.location.hash || '';
-      if (
-        v === 'landing' ||
-        v === 'website' ||
-        v === 'showcase' ||
-        v === '1' ||
-        v === 'true' ||
-        hash.includes('landing')
-      ) {
-        return true;
-      }
-      // حزم العميل الأوفلاين وشاشات التطبيق الخاصة (كاشير / مطبخ / شاشة العميل / المطوّر)
-      // بتفتح التطبيق على طول — مينفعش اللاندنج يقف قدامها
-      if (
-        appParam ||
-        win.__HESBA_CLIENT_BUNDLE__ === true ||
-        win.__HESBA_AUTO_AUTH__ === true ||
-        win.__HESBA_BOOT_MODE__ ||
-        win.__HESBA_DEDICATED_MODE__ ||
-        win.__HESBA_BOOT_ROLE__
-      ) {
-        return false;
-      }
-      // الزائر الجديد بيشوف اللاندنج (صفحة الموقع) أول مرة، وأي جهاز اتفتح فيه النظام قبل كده
-      // بيدخل على النظام مباشرة من غير ما نعيد عليه نفس الإعلان كل مرة.
-      const alreadyOpened = Boolean(
-        win.localStorage.getItem('hesba_landing_seen_v1') ||
-          win.localStorage.getItem('royal_system_setup') ||
-          win.localStorage.getItem('hisba_license_record_v2') ||
-          win.localStorage.getItem('hisba_session_role_v1')
-      );
-      return !alreadyOpened;
-    } catch (_e) {
-      return false;
-    }
-  });
 
   React.useEffect(() => {
-    const handleCheckLandingParams = () => {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const v = params.get('view') || params.get('landing') || params.get('page');
-        const hash = window.location.hash || '';
-        if (
-          v === 'landing' ||
-          v === 'website' ||
-          v === 'showcase' ||
-          v === '1' ||
-          v === 'true' ||
-          hash.includes('landing')
-        ) {
-          setIsLandingPageOpen(true);
-        }
-      } catch (_e) {}
-    };
-
     const handleGlobalDevShortcut = (e: KeyboardEvent) => {
       // 1. Anti-DevTools Guard: Block F12 (unless handled in POS as drawer kick)
       if (e.key === 'F12') {
@@ -362,14 +298,9 @@ export default function App() {
       }
     };
 
-    window.addEventListener('popstate', handleCheckLandingParams);
-    window.addEventListener('hashchange', handleCheckLandingParams);
     window.addEventListener('keydown', handleGlobalDevShortcut);
     window.addEventListener('contextmenu', handleContextMenuGuard);
-    handleCheckLandingParams();
     return () => {
-      window.removeEventListener('popstate', handleCheckLandingParams);
-      window.removeEventListener('hashchange', handleCheckLandingParams);
       window.removeEventListener('keydown', handleGlobalDevShortcut);
       window.removeEventListener('contextmenu', handleContextMenuGuard);
     };
@@ -3604,51 +3535,6 @@ export default function App() {
       o.orderType === 'delivery' && o.deliveryDetails?.status !== 'delivered'
   ).length;
 
-  // SHOW MARKETING LANDING PAGE IF REQUESTED (?view=landing OR user opened it) - MUST BE FIRST FOR PUBLIC VISITORS
-  if (isLandingPageOpen) {
-    return (
-      <SoulLandingView
-        currentBusinessType={systemSetup.businessType}
-        onSelectPreviewActivity={handleSelectBusinessType}
-        onClose={
-          (typeof window !== 'undefined' && (window as any).__HESBA_LANDING_ONLY__)
-            ? undefined
-            : () => {
-                setIsLandingPageOpen(false);
-                try {
-                  window.localStorage.setItem('hesba_landing_seen_v1', '1');
-                } catch (_e) {}
-                try {
-                  const url = new URL(window.location.href);
-                  url.searchParams.delete('view');
-                  url.searchParams.delete('landing');
-                  url.searchParams.delete('page');
-                  url.searchParams.delete('site');
-                  url.hash = '';
-                  window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-                } catch (_e) {}
-              }
-        }
-        onLaunchDemo={(targetApp) => {
-          setIsLandingPageOpen(false);
-          try {
-            window.localStorage.setItem('hesba_landing_seen_v1', '1');
-          } catch (_e) {}
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('view');
-            url.searchParams.delete('landing');
-            url.searchParams.delete('page');
-            url.searchParams.delete('site');
-            url.hash = '';
-            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-          } catch (_e) {}
-          if (targetApp) handleChangeDedicatedMode(targetApp);
-        }}
-      />
-    );
-  }
-
   // Standalone Customer Display Screen for 2nd Monitor (?app=customer_display)
   const isCdsStandalone =
     typeof window !== 'undefined' &&
@@ -3692,14 +3578,6 @@ export default function App() {
           onLoginAsOwner={handleLoginAsOwner}
           onLoginAsCashier={handleLoginAsCashier}
           onLoginSuccess={handleUnifiedLoginSuccess}
-          onOpenLandingPage={() => {
-            setIsLandingPageOpen(true);
-            try {
-              const url = new URL(window.location.href);
-              url.searchParams.set('view', 'landing');
-              window.history.pushState({}, '', url.toString());
-            } catch (_e) {}
-          }}
           isDeviceLocked={Boolean(getLockedDeviceActivity())}
         />
 
@@ -3899,7 +3777,6 @@ export default function App() {
             setQrMenuModalInitialTab(tab || 'qr_menu');
             setIsQrMenuModalOpen(true);
           }}
-          onOpenLandingPage={() => setIsLandingPageOpen(true)}
           lowStockCount={lowStockCount}
           activeKdsCount={activeKdsCount}
           occupiedTablesCount={occupiedTablesCount}
@@ -4389,14 +4266,6 @@ export default function App() {
             storeName={receiptSettings.cafeName}
             licenseState={licenseState}
             onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
-            onOpenLandingPage={() => {
-              setIsLandingPageOpen(true);
-              try {
-                const url = new URL(window.location.href);
-                url.searchParams.set('view', 'landing');
-                window.history.pushState({}, '', url.toString());
-              } catch (_e) {}
-            }}
           />
         )}
         </main>

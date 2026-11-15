@@ -1,0 +1,365 @@
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import net from 'net';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { build as viteBuild, createServer as createViteServer } from 'vite';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+const PRIVATE_VAULT_DIR = path.resolve(__dirname, 'private-vault');
+const CORE_TEMPLATE_BIN_PATH = path.join(PRIVATE_VAULT_DIR, 'hesba-core-tpl.bin');
+const AUTHORITY_CONSOLE_PATH = path.resolve(
+  __dirname,
+  'developer-vault',
+  'Hesba-Private-Authority.html'
+);
+const FIREBASE_CONFIG_PATH = path.resolve(__dirname, 'firebase-applet-config.json');
+
+interface FirebaseConfigFile {
+  apiKey?: string;
+  projectId?: string;
+}
+
+function readFirebaseConfig(): FirebaseConfigFile {
+  try {
+    const raw = fs.readFileSync(FIREBASE_CONFIG_PATH, 'utf8');
+    return JSON.parse(raw) as FirebaseConfigFile;
+  } catch {
+    return {};
+  }
+}
+
+interface VerifiedOwnerUser {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwnerUser | null> {
+  const token = (idToken || '').trim();
+  if (!token || token.length < 32) return null;
+
+  const fbCfg = readFirebaseConfig();
+  if (!fbCfg.apiKey) return null;
+
+  try {
+    const resp = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(
+        fbCfg.apiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+      }
+    );
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as {
+      users?: Array<{
+        localId?: string;
+        email?: string;
+        emailVerified?: boolean;
+        disabled?: boolean;
+      }>;
+    };
+    const u = data.users?.[0];
+    if (!u || !u.email || u.disabled === true) return null;
+    if (u.email.toLowerCase() !== OWNER_ALLOWED_EMAIL) return null;
+    if (u.emailVerified !== true) return null;
+
+    return {
+      uid: u.localId || '',
+      email: u.email,
+      emailVerified: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function requireVerifiedOwner(req: Request, res: Response, next: NextFunction) {
+  const authHeader = String(req.headers.authorization || '');
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match || !match[1]) {
+    res.status(401).json({
+      ok: false,
+      error: 'مطلوب تصريح دخول المالك الموثق (Authorization Bearer Token مفقود).',
+    });
+    return;
+  }
+
+  const verifiedUser = await verifyOwnerFirebaseIdToken(match[1]);
+  if (!verifiedUser) {
+    res.status(403).json({
+      ok: false,
+      error: 'مرفوض أمنياً: الحساب غير مطابق لبريد المالك الرسمي الموثق.',
+    });
+    return;
+  }
+
+  (req as Request & { ownerUser?: VerifiedOwnerUser }).ownerUser = verifiedUser;
+  next();
+}
+
+let pendingCoreBuild: Promise<void> | null = null;
+
+async function ensurePrivateCoreTemplateBuilt(): Promise<string> {
+  if (fs.existsSync(CORE_TEMPLATE_BIN_PATH)) {
+    return CORE_TEMPLATE_BIN_PATH;
+  }
+  if (!pendingCoreBuild) {
+    pendingCoreBuild = (async () => {
+      try {
+        process.env.HESBA_BUILDING_ERP_CORE = '1';
+        await viteBuild({
+          root: __dirname,
+          logLevel: 'warn',
+        });
+      } finally {
+        delete process.env.HESBA_BUILDING_ERP_CORE;
+        pendingCoreBuild = null;
+      }
+    })();
+  }
+  await pendingCoreBuild;
+  if (!fs.existsSync(CORE_TEMPLATE_BIN_PATH)) {
+    throw new Error('تعذر بناء قالب النظام المحمي داخل private-vault');
+  }
+  return CORE_TEMPLATE_BIN_PATH;
+}
+
+async function startServer() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '4mb' }));
+
+  // 1. STRICT SECURITY BLOCKLIST — never allow static access to private directories or legacy installers
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const reqPath = (req.path || '').toLowerCase();
+    const blockedPrefixes = [
+      '/private-vault',
+      '/developer-vault',
+      '/electron',
+      '/scripts',
+      '/tools',
+      '/bench',
+      '/assets/hesba-core-tpl.bin',
+      '/hesba-core-tpl.bin',
+      '/hesba-official-website.html',
+      '/hesba-website-standalone.html',
+      '/firebase-applet-config.json',
+      '/.git',
+      '/.env',
+    ];
+    if (
+      blockedPrefixes.some((p) => reqPath === p || reqPath.startsWith(`${p}/`)) ||
+      reqPath.endsWith('.bin') ||
+      reqPath.endsWith('.hesbalic')
+    ) {
+      res.status(404).type('text/plain').send('Not Found');
+      return;
+    }
+    next();
+  });
+
+  // 2. HARDWARE PROXY API ROUTES (LAN Printer, Biometric, Access Gate)
+  app.post('/api/hardware/print-network', (req: Request, res: Response) => {
+    try {
+      const ip = String(req.body?.ip || '').trim();
+      const port = Number(req.body?.port) || 9100;
+      const buffer = Buffer.from(String(req.body?.data || ''), 'base64');
+      if (!ip || !buffer.length) {
+        res.status(400).json({ ok: false, error: 'Invalid IP or payload' });
+        return;
+      }
+      const socket = new net.Socket();
+      let settled = false;
+      const finish = (status: number, payload: object) => {
+        if (settled) return;
+        settled = true;
+        try {
+          socket.destroy();
+        } catch {}
+        res.status(status).json(payload);
+      };
+      socket.setTimeout(3200);
+      socket.connect(port, ip, () => {
+        socket.write(buffer, (err) => {
+          if (err) finish(502, { ok: false, error: err.message });
+          else setTimeout(() => finish(200, { ok: true, ip, port }), 80);
+        });
+      });
+      socket.on('timeout', () =>
+        finish(504, { ok: false, error: `Timeout connecting to ${ip}:${port}` })
+      );
+      socket.on('error', (err) => finish(502, { ok: false, error: err.message }));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Error';
+      res.status(500).json({ ok: false, error: msg });
+    }
+  });
+
+  app.post('/api/hardware/biometric-test', (req: Request, res: Response) => {
+    try {
+      const ip = String(req.body?.ip || '192.168.1.201').trim();
+      const port = Number(req.body?.port) || 4370;
+      const socket = new net.Socket();
+      let settled = false;
+      const finish = (ok: boolean, msg: string) => {
+        if (settled) return;
+        settled = true;
+        try {
+          socket.destroy();
+        } catch {}
+        res.status(200).json({ ok, ip, port, message: msg });
+      };
+      socket.setTimeout(1800);
+      socket.connect(port, ip, () => {
+        finish(true, `متصل فعلياً بجهاز البصمة ${ip}:${port}`);
+      });
+      socket.on('timeout', () => finish(false, 'timeout'));
+      socket.on('error', () => finish(false, 'unreachable'));
+    } catch {
+      res.status(200).json({ ok: false });
+    }
+  });
+
+  app.post('/api/hardware/gate-test', (req: Request, res: Response) => {
+    try {
+      const ip = String(req.body?.ip || '192.168.1.205').trim();
+      const port = Number(req.body?.port) || 80;
+      const socket = new net.Socket();
+      let settled = false;
+      const finish = (ok: boolean, msg: string) => {
+        if (settled) return;
+        settled = true;
+        try {
+          socket.destroy();
+        } catch {}
+        res.status(200).json({ ok, ip, port, message: msg });
+      };
+      socket.setTimeout(1600);
+      socket.connect(port, ip, () => {
+        finish(true, `متصل فعلياً بمتحكم بوابة الأكسس كنترول ${ip}:${port}`);
+      });
+      socket.on('timeout', () => finish(false, 'timeout'));
+      socket.on('error', () => finish(false, 'unreachable'));
+    } catch {
+      res.status(200).json({ ok: false });
+    }
+  });
+
+  // 3. AUTHENTICATED OWNER VAULT APIs (Strict Firebase ID Token check -> engmohnabil1@gmail.com ONLY)
+  app.get('/api/vault/status', requireVerifiedOwner, (req: Request, res: Response) => {
+    const ownerUser = (req as Request & { ownerUser?: VerifiedOwnerUser }).ownerUser;
+    const binExists = fs.existsSync(CORE_TEMPLATE_BIN_PATH);
+    const binStat = binExists ? fs.statSync(CORE_TEMPLATE_BIN_PATH) : null;
+    const authConsoleExists = fs.existsSync(AUTHORITY_CONSOLE_PATH);
+    const authStat = authConsoleExists ? fs.statSync(AUTHORITY_CONSOLE_PATH) : null;
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ownerEmail: ownerUser?.email,
+      coreBundleReady: binExists,
+      coreBundleSizeBytes: binStat ? binStat.size : 0,
+      coreBundleUpdatedAt: binStat ? binStat.mtime.toISOString() : null,
+      authorityConsoleReady: authConsoleExists,
+      authorityConsoleSizeBytes: authStat ? authStat.size : 0,
+    });
+  });
+
+  app.get('/api/vault/core-bundle', requireVerifiedOwner, async (_req: Request, res: Response) => {
+    try {
+      const binPath = await ensurePrivateCoreTemplateBuilt();
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.sendFile(binPath);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to provide protected core bundle';
+      res.status(500).json({ ok: false, error: msg });
+    }
+  });
+
+  app.get('/api/vault/authority-console', requireVerifiedOwner, (_req: Request, res: Response) => {
+    if (!fs.existsSync(AUTHORITY_CONSOLE_PATH)) {
+      res.status(404).json({
+        ok: false,
+        error: 'ملف أداة التفعيل المعزولة غير موجود داخل developer-vault/',
+      });
+      return;
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="Hesba-Private-Authority.html"'
+    );
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.sendFile(AUTHORITY_CONSOLE_PATH);
+  });
+
+  // 4. FRONTEND STATIC / VITE MIDDLEWARE (Public Marketing Website + Vault Shell)
+  if (!IS_PROD) {
+    const vite = await createViteServer({
+      root: __dirname,
+      server: { middlewareMode: true },
+      appType: 'mpa',
+    });
+
+    app.get('/owner-vault', (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const htmlPath = path.resolve(__dirname, 'index.html');
+        const raw = fs.readFileSync(htmlPath, 'utf8');
+        vite
+          .transformIndexHtml('/?vault=owner', raw)
+          .then((transformed) => {
+            res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(transformed);
+          })
+          .catch(next);
+      } catch (e) {
+        next(e);
+      }
+    });
+
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(
+      express.static(distDir, {
+        index: ['index.html'],
+        extensions: ['html'],
+      })
+    );
+
+    app.get('/owner-vault', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ ok: false, error: 'Endpoint not found' });
+        return;
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `[Hesba Server] Listening on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`
+    );
+  });
+}
+
+startServer().catch((err) => {
+  console.error('[Hesba Server] Fatal startup error:', err);
+  process.exit(1);
+});
