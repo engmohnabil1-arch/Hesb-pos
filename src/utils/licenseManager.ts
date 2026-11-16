@@ -159,6 +159,11 @@ export const CODE_TO_ACTIVITY_MAP: Record<string, BusinessActivityMode> = {
   VEG: 'produce_market',
   SLN: 'beauty_salon',
   GEN: 'gym_fitness',
+  // Legacy alias. The standalone bundle catalog used SAL for beauty
+  // salons while the licence engine only accepted SLN. SLN is the
+  // canonical code; SAL stays mapped so a certificate carrying SAL is
+  // understood instead of being rejected as an unknown activity code.
+  SAL: 'beauty_salon',
 };
 
 export const ACTIVITY_ARABIC_NAMES: Record<BusinessActivityMode, string> = {
