@@ -45,16 +45,32 @@ try {
 } catch (_e) {}
 
 const app = initializeApp(firebaseConfig);
+const firestoreDatabaseId = (
+  firebaseConfig as { firestoreDatabaseId?: string }
+).firestoreDatabaseId;
+
 export const db = initializeFirestore(
   app,
   {
     ignoreUndefinedProperties: true,
     experimentalAutoDetectLongPolling: true,
   },
-  firebaseConfig.firestoreDatabaseId
+  firestoreDatabaseId
 );
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+
+export const DRIVE_OAUTH_SCOPES = [
+  'https://www.googleapis.com/auth/drive.file',
+] as const;
+
+const driveGoogleProvider = new GoogleAuthProvider();
+DRIVE_OAUTH_SCOPES.forEach((scope) => driveGoogleProvider.addScope(scope));
+driveGoogleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Strictly in-memory OAuth access token cache (never persisted to localStorage/sessionStorage)
+let cachedDriveAccessToken: string | null = null;
+let isDriveSigningIn = false;
 
 export enum OperationType {
   CREATE = 'create',
@@ -147,7 +163,76 @@ export async function signInWithGoogleCloud(): Promise<User> {
   return result.user;
 }
 
+export function initDriveAuth(
+  onAuthSuccess?: (user: User, accessToken: string) => void,
+  onNeedsAuth?: (reason?: string) => void
+): () => void {
+  return onAuthStateChanged(auth, async (user: User | null) => {
+    if (!user) {
+      cachedDriveAccessToken = null;
+      if (onNeedsAuth) onNeedsAuth();
+      return;
+    }
+    if (!isVerifiedOwnerUser(user)) {
+      cachedDriveAccessToken = null;
+      const attempted = user.email || 'حساب غير معروف';
+      try {
+        await signOut(auth);
+      } catch {}
+      if (onNeedsAuth) {
+        onNeedsAuth(
+          `تم رفض الوصول: الحساب (${attempted}) غير مطابق لحساب المالك الرسمي (${OWNER_ALLOWED_EMAIL}).`
+        );
+      }
+      return;
+    }
+    if (cachedDriveAccessToken) {
+      if (onAuthSuccess) onAuthSuccess(user, cachedDriveAccessToken);
+    } else if (!isDriveSigningIn) {
+      cachedDriveAccessToken = null;
+      if (onNeedsAuth) onNeedsAuth();
+    }
+  });
+}
+
+export async function signInForGoogleDrive(): Promise<{
+  user: User;
+  accessToken: string;
+}> {
+  try {
+    isDriveSigningIn = true;
+    const result = await signInWithPopup(auth, driveGoogleProvider);
+    if (!isVerifiedOwnerUser(result.user)) {
+      const attempted = result.user.email || 'غير معروف';
+      cachedDriveAccessToken = null;
+      await signOut(auth);
+      throw new Error(
+        `مرفوض أمنياً: الحساب (${attempted}) غير مطابق لحساب المالك (${OWNER_ALLOWED_EMAIL}).`
+      );
+    }
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error(
+        'لم يتم استلام إذن Google Drive (Access Token). يرجى الموافقة على صلاحية Google Drive في نافذة تسجيل الدخول.'
+      );
+    }
+    cachedDriveAccessToken = credential.accessToken;
+    return { user: result.user, accessToken: cachedDriveAccessToken };
+  } finally {
+    isDriveSigningIn = false;
+  }
+}
+
+export function getCachedDriveAccessToken(): string | null {
+  return cachedDriveAccessToken;
+}
+
+export function clearCachedDriveAccessToken(): void {
+  cachedDriveAccessToken = null;
+}
+
 export async function signOutCloud(): Promise<void> {
+  cachedDriveAccessToken = null;
   await signOut(auth);
 }
 
@@ -476,7 +561,6 @@ export async function fetchCloudDeviceActivation(
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { found: false, revoked: false, offline: true, error: 'الجهاز غير متصل بالإنترنت' };
   }
-  const docPath = `device_activations/${cleanSerial}`;
   try {
     const snap = await getDocFromServer(doc(db, 'device_activations', cleanSerial));
     if (!snap.exists()) {

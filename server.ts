@@ -143,6 +143,14 @@ async function startServer() {
   // 1. STRICT SECURITY BLOCKLIST — never allow static access to private directories or legacy installers
   app.use((req: Request, res: Response, next: NextFunction) => {
     const reqPath = (req.path || '').toLowerCase();
+
+    // Allow Vite dev middleware to transform firebase-applet-config.json when imported by ES modules (?import)
+    // while strictly blocking raw file downloads and all production requests.
+    const isViteDevConfigModuleImport =
+      !IS_PROD &&
+      reqPath === '/firebase-applet-config.json' &&
+      ('import' in req.query || String(req.headers.accept || '').includes('javascript'));
+
     const blockedPrefixes = [
       '/private-vault',
       '/developer-vault',
@@ -154,10 +162,29 @@ async function startServer() {
       '/hesba-core-tpl.bin',
       '/hesba-official-website.html',
       '/hesba-website-standalone.html',
-      '/firebase-applet-config.json',
       '/.git',
       '/.env',
     ];
+
+    if (!isViteDevConfigModuleImport && reqPath === '/firebase-applet-config.json') {
+      res.status(404).type('text/plain').send('Not Found');
+      return;
+    }
+
+    if (
+      IS_PROD &&
+      (reqPath === '/owner-drive-sync' ||
+        reqPath === '/owner-drive-sync.html' ||
+        reqPath === '/preview-erp' ||
+        reqPath === '/erp-core.html' ||
+        reqPath === '/owner-vault' ||
+        reqPath.startsWith('/src/drive-sync') ||
+        reqPath.startsWith('/api/vault'))
+    ) {
+      res.status(404).type('text/plain').send('Not Found');
+      return;
+    }
+
     if (
       blockedPrefixes.some((p) => reqPath === p || reqPath.startsWith(`${p}/`)) ||
       reqPath.endsWith('.bin') ||
@@ -306,7 +333,29 @@ async function startServer() {
     res.sendFile(AUTHORITY_CONSOLE_PATH);
   });
 
-  // 4. FRONTEND STATIC / VITE MIDDLEWARE (Public Marketing Website + Vault Shell)
+  app.get('/api/vault/private-key', requireVerifiedOwner, (_req: Request, res: Response) => {
+    if (IS_PROD) {
+      res.status(404).type('text/plain').send('Not Found');
+      return;
+    }
+    const keyPath = path.resolve(__dirname, 'developer-vault', 'hesba-private-key.local.json');
+    if (!fs.existsSync(keyPath)) {
+      res.status(404).json({
+        ok: false,
+        error: 'ملف المفتاح الخاص hesba-private-key.local.json غير موجود داخل developer-vault/',
+      });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="hesba-private-key.local.json"'
+    );
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.sendFile(keyPath);
+  });
+
+  // 4. FRONTEND STATIC / VITE MIDDLEWARE
   if (!IS_PROD) {
     const vite = await createViteServer({
       root: __dirname,
@@ -314,12 +363,12 @@ async function startServer() {
       appType: 'mpa',
     });
 
-    app.get('/owner-vault', (_req: Request, res: Response, next: NextFunction) => {
+    app.get('/owner-drive-sync', (_req: Request, res: Response, next: NextFunction) => {
       try {
-        const htmlPath = path.resolve(__dirname, 'index.html');
+        const htmlPath = path.resolve(__dirname, 'owner-drive-sync.html');
         const raw = fs.readFileSync(htmlPath, 'utf8');
         vite
-          .transformIndexHtml('/?vault=owner', raw)
+          .transformIndexHtml('/owner-drive-sync.html', raw)
           .then((transformed) => {
             res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(transformed);
           })
@@ -327,6 +376,25 @@ async function startServer() {
       } catch (e) {
         next(e);
       }
+    });
+
+    app.get('/preview-erp', (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const htmlPath = path.resolve(__dirname, 'erp-core.html');
+        const raw = fs.readFileSync(htmlPath, 'utf8');
+        vite
+          .transformIndexHtml('/erp-core.html', raw)
+          .then((transformed) => {
+            res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(transformed);
+          })
+          .catch(next);
+      } catch (e) {
+        next(e);
+      }
+    });
+
+    app.get('/owner-vault', (_req: Request, res: Response) => {
+      res.status(404).type('text/plain').send('Not Found');
     });
 
     app.use(vite.middlewares);
@@ -338,10 +406,6 @@ async function startServer() {
         extensions: ['html'],
       })
     );
-
-    app.get('/owner-vault', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
 
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {

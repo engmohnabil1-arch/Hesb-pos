@@ -95,7 +95,7 @@ const html = `<!DOCTYPE html>
   <div class="card" id="keyVaultCard">
     <div class="card-title">
       <span>1. تحميل مفتاح التوقيع الخاص (Ed25519 Private Key)</span>
-      <span class="mono" style="font-size:11px;color:#64748B;">Public Key: 313557...99a2</span>
+      <span class="mono" style="font-size:11px;color:#64748B;">Public Key: 2351fb...178a</span>
     </div>
     <p style="font-size:12px;color:#475569;line-height:1.7;margin-bottom:12px;">
       هذا الملف لا يحتوي على أي مفتاح سري مدمج. قم باستيراد ملف <code>hesba-private-key.local.json</code> أو لصق المفتاح الخاص (64 حرفاً Hex) للتحقق من مطابقته مع المفتاح العام وتفعيل التوقيع.

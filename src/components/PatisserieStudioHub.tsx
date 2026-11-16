@@ -10,13 +10,8 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
-  AlertTriangle,
   PackageCheck,
-  UserCheck,
-  Percent,
   Trash2,
-  ChevronDown,
-  ChevronUp,
   X,
 } from 'lucide-react';
 import { Product } from '../types';
@@ -286,7 +281,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const [selectedCakeFlavor, setSelectedCakeFlavor] = useState<string>(CAKE_FLAVORS[0]);
   const [cakeInscription, setCakeInscription] = useState<string>('Happy Birthday ');
   const [hasEdiblePhoto, setHasEdiblePhoto] = useState<boolean>(false);
-  const [selectedPartyAddons, setSelectedPartyAddons] = useState<string[]>([
+  const [selectedPartyAddons] = useState<string[]>([
     'شموع شرار ذهبية (25 ج)',
   ]);
   const [selectedStandId, setSelectedStandId] = useState<string>('NONE');
@@ -494,7 +489,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
 
   const [selectedUpcycleId, setSelectedUpcycleId] = useState<string>('up-trifle');
   const [upcycleSourceGramsInput, setUpcycleSourceGramsInput] = useState<string>('1200');
-  const [upcycleLogs, setUpcycleLogs] = useState<UpcyclingLogRecord[]>([
+  const [, setUpcycleLogs] = useState<UpcyclingLogRecord[]>([
     {
       id: 'up-log-1',
       timestamp: 'اليوم 11:15 ص',

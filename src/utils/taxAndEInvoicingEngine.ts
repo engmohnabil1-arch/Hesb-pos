@@ -4,7 +4,7 @@
  * ونظام الضرائب المرن وطرق الدفع الخليجية والمصرية وتقارير X & Z والتاريخ الهجري
  */
 
-import { CartItem, Order, Product, ReceiptSettings, ShiftZReport } from '../types';
+import { CartItem, Order, ReceiptSettings, ShiftZReport } from '../types';
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -295,7 +295,6 @@ function escapeXml(unsafe: string): string {
 export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings): Record<string, unknown> {
   const uuid = order.eInvoiceUuid || generateUuidV4();
   const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
-  const crn = (settings.commercialRecord || '104928').replace(/\D/g, '');
 
   const totalDiscount = order.discountAmount || 0;
   const netAmount = order.subtotal - totalDiscount;

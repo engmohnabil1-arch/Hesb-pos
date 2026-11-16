@@ -8,7 +8,6 @@ import {
   Upload,
   Settings,
   Printer,
-  Palette,
   Monitor,
   Layers,
   Calculator,
@@ -18,7 +17,6 @@ import {
   Smartphone,
   Trash2,
   FileText,
-  Copy,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -161,7 +159,6 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     return localStorage.getItem('hisba_printer_drawer_kick') !== 'false';
   });
   const [btStatusMessage, setBtStatusMessage] = useState<string>('');
-  const [copiedReviewerText, setCopiedReviewerText] = useState<boolean>(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState<boolean>(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>('');

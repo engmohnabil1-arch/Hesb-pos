@@ -21,7 +21,7 @@ import {
   Download,
   Database,
 } from 'lucide-react';
-import { Product, RoastingBatch, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
+import { Product, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import {
   downloadMenuCsvTemplate,
@@ -34,7 +34,6 @@ import { ProductFormModal } from './ProductFormModal';
 
 interface InventoryViewProps {
   products: Product[];
-  batches: RoastingBatch[];
   recipes: BOMRecipe[];
   branches: Branch[];
   currentBranch: Branch;
@@ -42,7 +41,6 @@ interface InventoryViewProps {
   dialect: Dialect;
   businessType?: BusinessActivityMode;
   onUpdateProductStock: (productId: string, newStock: number) => void;
-  onAddBatch: (batch: RoastingBatch) => void;
   onAddProduct: (product: Product) => void;
   onEditProduct?: (product: Product) => void;
   onAddRecipe: (recipe: BOMRecipe) => void;
@@ -57,7 +55,6 @@ interface InventoryViewProps {
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
   products,
-  batches,
   recipes,
   branches,
   currentBranch,
@@ -65,7 +62,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   dialect,
   businessType = 'restaurant_cafe',
   onUpdateProductStock,
-  onAddBatch,
   onAddProduct,
   onEditProduct,
   onAddRecipe,
@@ -74,11 +70,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onOpenCloudModal,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<
-    'products' | 'stocktake' | 'roasting' | 'recipes' | 'transfer' | 'wastage'
+    'products' | 'stocktake' | 'recipes' | 'transfer' | 'wastage'
   >('products');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [showBatchModal, setShowBatchModal] = useState(false);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
@@ -238,7 +233,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const isBookstore = businessType === 'bookstore_stationary';
   const isPerfumery = businessType === 'perfumery';
   const isCoffeeMill = businessType === 'coffee_mill_only';
-  const isGeneralCommercial = businessType === 'general_commercial';
   const isCafe = businessType === 'cafe_only';
   const isPatisserie = businessType === 'patisserie_sweets';
   const showRecipesTab =
@@ -247,16 +241,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     businessType === 'patisserie_sweets' ||
     businessType === 'both' ||
     businessType === 'coffee_mill_only';
-
-  // New Roasting Batch Form state in Egyptian
-  const [batchBeanName, setBatchBeanName] = useState('بن إثيوبي يرجاتشيف محصول جديد');
-  const [batchOrigin, setBatchOrigin] = useState('إثيوبيا - منطقة غيديب');
-  const [greenWeight, setGreenWeight] = useState<number>(15);
-  const [roastedWeight, setRoastedWeight] = useState<number>(12.6);
-  const [roastDegree, setRoastDegree] = useState('فاتح (فلتر وV60)');
-  const [roasterName, setRoasterName] = useState('أحمد فؤاد (الشيف التنفيذي)');
-  const [cuppingScore, setCuppingScore] = useState<number>(89.5);
-  const [batchNotes, setBatchNotes] = useState('إيحاءات فاكهية وياسمين ونكهة ممتازة بعد الراحة 48 ساعة');
 
   // Transfer state & Multi-Warehouse Transfer Vouchers Ledger
   const [transferSourceWarehouse, setTransferSourceWarehouse] = useState<string>(
@@ -324,8 +308,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     ];
   });
 
-  const lossPct = greenWeight > 0 ? (((greenWeight - roastedWeight) / greenWeight) * 100).toFixed(1) : '0';
-
   // [P1] Memoized: was re-filtering every product on each render.
   const filteredProducts = React.useMemo(() => products.filter((p) => {
     const matchesSearch =
@@ -356,27 +338,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const openEditProductModal = (prod: Product) => {
     setEditingProductId(prod.id);
     setShowAddProductModal(true);
-  };
-
-  const handleCreateBatch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const newBatch: RoastingBatch = {
-      id: `batch-${Date.now()}`,
-      batchNumber: `ROAST-2026-${Math.floor(100 + Math.random() * 900)}`,
-      beanName: batchBeanName,
-      origin: batchOrigin,
-      greenWeightKg: Number(greenWeight),
-      roastedWeightKg: Number(roastedWeight),
-      lossPercentage: Number(lossPct),
-      roastDegree,
-      roasterName,
-      machineId: 'ماكينة جيسن Giesen W15A',
-      date: new Date().toISOString().split('T')[0],
-      cuppingScore: Number(cuppingScore),
-      notes: batchNotes,
-    };
-    onAddBatch(newBatch);
-    setShowBatchModal(false);
   };
 
   const handleTransfer = (e: React.FormEvent) => {
@@ -413,14 +374,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setTransferSuccess(true);
     setPrintableTransferSlip(newSlip);
     setTimeout(() => setTransferSuccess(false), 3000);
-  };
-
-  const unitOptionsByCategory: Record<string, string[]> = {
-    specialty_beans: ['ثمن كيلو (125 جم)', 'ربع كيلو (250 جم)', 'نصف كيلو (500 جم)', 'كيلو كامل (1000 جم)', 'باكت 100 جم'],
-    espresso_drinks: ['كوب', 'كوب سنجل', 'كوب دبل', 'كوب كبير'],
-    cold_signature: ['كوب بارد', 'زجاجة كولد برو', 'كوب كبير'],
-    pastries: ['قطعة', 'قطعة طازجة', 'بوكس حلويات'],
-    gear: ['قطعة', 'طقم كامل', 'باكت فلاتر'],
   };
 
   return (

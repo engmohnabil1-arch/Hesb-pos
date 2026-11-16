@@ -19,7 +19,7 @@ ed.hashes.sha512 = sha512;
  */
 
 const HESBA_LICENSE_PUBLIC_KEY_HEX =
-  '313557326d0fbac2079f9ce30d9df79d9a97e32073663949aa18c704bfe899a2';
+  '2351fb73abd7efa197b02cd53f60c4b70664fb7b5c0a05790dd9abe13ecb178a';
 
 const DEVICE_SERIAL_STORAGE_KEY = 'hisba_device_serial_v1';
 const LICENSE_RECORD_STORAGE_KEY = 'hisba_license_record_v2';

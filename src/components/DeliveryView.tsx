@@ -14,7 +14,6 @@ import {
   Download,
   Upload,
   FileSpreadsheet,
-  PhoneIncoming,
   RotateCcw,
   Edit3,
   Headphones,
@@ -26,7 +25,6 @@ import {
   DriverCommissionType,
   Order,
   Currency,
-  Dialect,
   DeliveryCustomer,
   UserRole,
   Branch,
@@ -43,7 +41,6 @@ interface DeliveryViewProps {
   activeBranch?: Branch;
   onAddBranch?: (name: string, city?: string) => void;
   currency: Currency;
-  dialect: Dialect;
   userRole?: UserRole;
   permissions?: AppPermissions;
   onAddDriver: (
@@ -69,7 +66,6 @@ interface DeliveryViewProps {
     repeatLastOrder?: boolean,
     targetBranchName?: string
   ) => void;
-  onSimulateIncomingCall?: (phone: string) => void;
 }
 
 export const DeliveryView: React.FC<DeliveryViewProps> = ({
@@ -80,7 +76,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   activeBranch,
   onAddBranch,
   currency,
-  dialect,
   userRole = 'cashier',
   permissions,
   onAddDriver,
@@ -89,7 +84,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   onSaveDeliveryCustomer,
   onImportDeliveryCustomers,
   onStartOrderForCustomer,
-  onSimulateIncomingCall,
 }) => {
   const isCashier = userRole === 'cashier';
   const isAdmin = !isCashier;
@@ -145,7 +139,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
   // Call Center Agent State & Multi-Branch Dispatch Target
   const [callCenterPhoneInput, setCallCenterPhoneInput] = useState<string>('');
-  const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
   const [dispatchTargetBranch, setDispatchTargetBranch] = useState<string>(
     activeBranch?.name || branches[0]?.name || 'الفرع الرئيسي - المعادي'
   );
@@ -502,14 +495,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
     reader.readAsText(file, 'UTF-8');
-  };
-
-  const callerWebhookUrl = `${window.location.origin}/?caller=%NUMBER%`;
-
-  const handleCopyWebhookUrl = () => {
-    navigator.clipboard?.writeText(callerWebhookUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2500);
   };
 
   return (
@@ -1536,7 +1521,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         <AggregatorsManagementView
           orders={orders}
           currency={currency}
-          dialect={dialect}
         />
       )}
 

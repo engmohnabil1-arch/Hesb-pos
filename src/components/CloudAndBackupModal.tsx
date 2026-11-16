@@ -18,7 +18,6 @@ import {
   Store,
   RotateCcw,
   HardDrive,
-  Shield,
   Save,
 } from 'lucide-react';
 import { BusinessActivityMode, Product } from '../types';
@@ -51,7 +50,6 @@ import {
 import {
   getDirectPrinterStatus,
   getSavedPrinterConfig,
-  pairWebSerialPrinter,
   pairWebUsbPrinter,
   kickCashDrawerDirect,
   buildTestPageEscPosRasterBytes,
@@ -59,7 +57,6 @@ import {
   sendToUsbPrinterViaBridge,
   downloadWindowsPrinterBridgeInstaller,
   printTestReceiptViaCleanIframe,
-  checkLocalBridgeAlive,
   hasActiveDirectHardware,
   DirectPrinterStatus,
 } from '../utils/directPrinter';
@@ -148,7 +145,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   // New Store Onboarding & Factory Reset State
   const [newStoreName, setNewStoreName] = useState<string>(currentStoreName);
   const [newTaxNumber, setNewTaxNumber] = useState<string>('300-847-921');
-  const [newCommRecord, setNewCommRecord] = useState<string>('104928 القاهرة');
+  const [newCommRecord] = useState<string>('104928 القاهرة');
   const [newBusinessType, setNewBusinessType] = useState<BusinessActivityMode>(currentBusinessType);
   const [newAdminPin, setNewAdminPin] = useState<string>('1234');
   const [resetScope, setResetScope] = useState<
@@ -310,22 +307,6 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     };
     reader.readAsText(file, 'utf-8');
     e.target.value = '';
-  };
-
-  const handlePairSerial = async () => {
-    try {
-      const st = await pairWebSerialPrinter();
-      setPrinterStatus(st);
-      setStatusMessage({
-        type: 'success',
-        text: `تم ربط ${st.deviceName} بنجاح للطباعة الصامتة المباشرة!`,
-      });
-    } catch (err) {
-      setStatusMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'لم يتم اختيار طابعة Serial/USB',
-      });
-    }
   };
 
   const handlePairUsb = async () => {

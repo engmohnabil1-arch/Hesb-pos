@@ -4,7 +4,6 @@ import { formatCurrency } from './formatters';
 // ESC/POS Command Constants
 const ESC = 0x1b;
 const GS = 0x1d;
-const LF = 0x0a;
 
 // Standard ESC/POS Cash Drawer Kick Pulse on Pin 2 & Pin 5
 export const ESC_POS_INIT = new Uint8Array([ESC, 0x40]);

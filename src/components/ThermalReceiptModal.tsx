@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download, Building2, QrCode } from 'lucide-react';
+import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download } from 'lucide-react';
 import { Order, Currency, Dialect, ReceiptSettings, KitchenWorkflowMode, UserRole, BusinessActivityMode } from '../types';
 import { generateSvgQrMatrix } from '../utils/formatters';
 import {
@@ -7,7 +7,6 @@ import {
   generateZatcaUblXml,
   generateEtaReceiptJson,
   formatHijriDate,
-  SUPPORTED_PAYMENT_METHODS,
 } from '../utils/taxAndEInvoicingEngine';
 import {
   printOrderDirectEscPos,
@@ -78,35 +77,6 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     checkLocalBridgeAlive().catch(() => {});
   }, [order]);
 
-  if (!order) return null;
-
-  const isFashion = businessType === 'retail_fashion';
-  const isSupermarket = businessType === 'supermarket';
-  const isProduce = businessType === 'produce_market';
-  const isSalon = businessType === 'beauty_salon';
-  const isPerfumery = businessType === 'perfumery';
-  const isElectrical = businessType === 'electrical_hardware';
-  const isBookstore = businessType === 'bookstore_stationary';
-  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
-  const isRoastery = businessType === 'coffee_mill_only';
-  const isPatisserie = businessType === 'patisserie_sweets';
-
-  const isNonKitchenActivity =
-    isFashion ||
-    isSupermarket ||
-    isProduce ||
-    isSalon ||
-    isPerfumery ||
-    isElectrical ||
-    isBookstore ||
-    isGym ||
-    isRoastery;
-
-  const isDualPrinterActive =
-    !isNonKitchenActivity &&
-    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
-  const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
-
   const cafeName = receiptSettings?.cafeName || 'حِسبة | HESBA POS';
   const cafeSubName = receiptSettings?.cafeSubName || 'HESBA SMART POS & ERP';
   const storeAddress = receiptSettings?.storeAddress || '';
@@ -140,6 +110,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const isEta = effectiveSettings.eInvoiceSystem === 'eta_egypt';
 
   const qrContent = React.useMemo(() => {
+    if (!order) return '';
     if (isZatca) {
       return generateZatcaTlvBase64({
         sellerName: effectiveSettings.zatcaSellerName || effectiveSettings.cafeName,
@@ -155,6 +126,35 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     }
     return order.invoiceQrData || order.orderNumber;
   }, [isZatca, isEta, effectiveSettings, order]);
+
+  if (!order) return null;
+
+  const isFashion = businessType === 'retail_fashion';
+  const isSupermarket = businessType === 'supermarket';
+  const isProduce = businessType === 'produce_market';
+  const isSalon = businessType === 'beauty_salon';
+  const isPerfumery = businessType === 'perfumery';
+  const isElectrical = businessType === 'electrical_hardware';
+  const isBookstore = businessType === 'bookstore_stationary';
+  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+  const isRoastery = businessType === 'coffee_mill_only';
+  const isPatisserie = businessType === 'patisserie_sweets';
+
+  const isNonKitchenActivity =
+    isFashion ||
+    isSupermarket ||
+    isProduce ||
+    isSalon ||
+    isPerfumery ||
+    isElectrical ||
+    isBookstore ||
+    isGym ||
+    isRoastery;
+
+  const isDualPrinterActive =
+    !isNonKitchenActivity &&
+    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
+  const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
 
   const qrPaths = generateSvgQrMatrix(qrContent, 120);
 

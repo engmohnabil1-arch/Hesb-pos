@@ -34,7 +34,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 ed.hashes.sha512 = sha512;
 
 export const EXPECTED_PUBLIC_KEY_HEX =
-  '313557326d0fbac2079f9ce30d9df79d9a97e32073663949aa18c704bfe899a2';
+  '2351fb73abd7efa197b02cd53f60c4b70664fb7b5c0a05790dd9abe13ecb178a';
 
 function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim().toLowerCase().replace(/[^0-9a-f]/g, '');
@@ -241,10 +241,12 @@ export function initCloudAuthority(): {
   }
   try {
     const app = initializeApp(firebaseConfig);
+    const dbId = (firebaseConfig as { firestoreDatabaseId?: string })
+      .firestoreDatabaseId;
     fbDb = initializeFirestore(
       app,
       { ignoreUndefinedProperties: true, experimentalAutoDetectLongPolling: true },
-      firebaseConfig.firestoreDatabaseId
+      dbId
     );
     fbAuth = getAuth(app);
     return {

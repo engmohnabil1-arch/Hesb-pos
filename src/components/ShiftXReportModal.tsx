@@ -2,18 +2,10 @@ import React from 'react';
 import {
   X,
   Printer,
-  Share2,
   Receipt,
   Clock,
-  TrendingUp,
   Percent,
-  CheckCircle2,
-  Calendar,
-  CreditCard,
   Banknote,
-  Smartphone,
-  ShieldCheck,
-  RotateCcw,
 } from 'lucide-react';
 import { Currency, Dialect, Order, ReceiptSettings, ShiftZReport } from '../types';
 import { buildShiftReportSnapshot, formatHijriDate } from '../utils/taxAndEInvoicingEngine';

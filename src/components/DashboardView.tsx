@@ -43,7 +43,6 @@ import { normalizeLang } from '../utils/i18n';
 import {
   Order,
   Product,
-  RoastingBatch,
   Expense,
   Currency,
   Dialect,
@@ -58,7 +57,6 @@ import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 interface DashboardViewProps {
   orders: Order[];
   products: Product[];
-  batches: RoastingBatch[];
   expenses?: Expense[];
   zReports?: ShiftZReport[];
   currency: Currency;
@@ -73,7 +71,6 @@ interface DashboardViewProps {
   /** ساعة إقفال المحل (24h) — من إعدادات الوردية */
   shiftCloseHour?: number;
   businessType?: BusinessActivityMode;
-  onSelectBusinessType?: (mode: BusinessActivityMode) => void;
   onNavigateTab: (tab: ActiveTab) => void;
   onViewOrderReceipt: (order: Order) => void;
   onOpenShiftClosing?: () => void;
@@ -95,7 +92,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   shiftOpenHour = 9,
   shiftCloseHour = 23,
   businessType = 'restaurant_cafe',
-  onSelectBusinessType,
   onNavigateTab,
   onViewOrderReceipt,
   onOpenShiftClosing,
@@ -131,7 +127,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const isBookstore = businessType === 'bookstore_stationary';
   const isPerfumery = businessType === 'perfumery';
   const isCoffeeMill = businessType === 'coffee_mill_only';
-  const isGeneralCommercial = businessType === 'general_commercial';
   const isCafe = businessType === 'cafe_only';
   const showTablesAndKds =
     businessType === 'restaurant_cafe' ||
@@ -220,13 +215,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const yesterdayDate = new Date(nowDate);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterdayKey = yesterdayDate.toDateString();
-
-  const isYesterday = (raw?: string) => {
-    if (!raw) return false;
-    if (raw.includes('أمس') || raw.includes('امس')) return true;
-    const parsed = new Date(raw);
-    return !isNaN(parsed.getTime()) && parsed.toDateString() === yesterdayKey;
-  };
 
   const yesterdayOrders = completedOrders.filter((o) => {
     const d = resolveOrderDate(o);

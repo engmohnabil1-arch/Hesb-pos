@@ -1,34 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Bike,
   DollarSign,
-  TrendingUp,
   Percent,
   CheckCircle2,
   Clock,
   Download,
-  Filter,
   Search,
   Settings,
-  Receipt,
-  FileSpreadsheet,
-  AlertCircle,
-  Building2,
-  ArrowUpRight,
-  ShieldCheck,
   Check,
-  RotateCcw,
   CreditCard,
   X,
 } from 'lucide-react';
-import { Order, Currency, Dialect, DeliveryAggregatorPlatform } from '../types';
+import { Order, Currency, DeliveryAggregatorPlatform } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 import { formatCurrency } from '../utils/formatters';
 
 interface AggregatorsManagementViewProps {
   orders: Order[];
   currency: Currency;
-  dialect: Dialect;
 }
 
 interface PlatformSettlementRecord {
@@ -43,7 +33,6 @@ interface PlatformSettlementRecord {
 export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps> = ({
   orders,
   currency,
-  dialect,
 }) => {
   const [selectedPlatformFilter, setSelectedPlatformFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');

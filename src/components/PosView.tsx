@@ -16,14 +16,12 @@ import {
   Coffee,
   ShoppingBag,
   Lock,
-  Armchair,
   Bike,
   PauseCircle,
   PlayCircle,
   User,
   Printer,
   Receipt,
-  Globe,
   X,
   SlidersHorizontal,
   Scale,
@@ -41,8 +39,6 @@ import {
   Users,
   Scissors,
   Crown,
-  Clock,
-  ChevronDown,
   ShoppingCart,
   ArrowRight,
   Keyboard,
@@ -51,7 +47,6 @@ import {
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts, KEYBOARD_HIGHWAY_ITEMS } from '../hooks/useKeyboardShortcuts';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
-import { getActivityThemeConfig } from './AppLogo';
 import {
   Product,
   CartItem,
@@ -85,11 +80,8 @@ import {
   parseScaleBarcodeEan13,
 } from '../utils/formatters';
 import {
-  calculateOrderTaxes,
   generateUuidV4,
   generateZatcaTlvBase64,
-  formatHijriDate,
-  SUPPORTED_PAYMENT_METHODS,
 } from '../utils/taxAndEInvoicingEngine';
 import { ShiftXReportModal } from './ShiftXReportModal';
 import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
@@ -107,11 +99,6 @@ import {
 import { GeneralCommercialHub } from './GeneralCommercialHub';
 import { PatisserieStudioHub } from './PatisserieStudioHub';
 import { AggregatorImportModal } from './AggregatorImportModal';
-import {
-  listenAggregatorOrders,
-  AggregatorIncomingOrder,
-  removePendingAggregatorOrder,
-} from '../utils/deliveryIntegrationDraft';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
@@ -137,7 +124,6 @@ interface PosViewProps {
   dialect: Dialect;
   onOrderCompleted: (order: Order) => void;
   onOpenBarcodeScanner: () => void;
-  onOpenShiftClosing: () => void;
   onOpenDeliveryCrm?: () => void;
   kdsTickets?: KdsTicket[];
   onUpdateTicketStatus?: (ticketId: string, status: 'new' | 'preparing' | 'ready' | 'delivered') => void;
@@ -181,7 +167,6 @@ interface PosViewProps {
     approvedByLabel?: string
   ) => void;
   onRecordWasteStock?: (product: Product, quantity: number, reason: string) => void;
-  onTemporaryBreakLock?: () => void;
   reopenedOrder?: Order | null;
   onClearReopenedOrder?: () => void;
   scannedProduct?: Product | null;
@@ -197,7 +182,6 @@ interface PosViewProps {
   onClearPreselectedDeliveryCustomer?: () => void;
   onRestoreDefaultProducts?: () => void;
   receiptSettings?: ReceiptSettings;
-  onOpenXReport?: () => void;
 }
 
 const DRINK_SUGAR_OPTIONS = ['سادة', 'على الريحة', 'مظبوط', 'زيادة', 'عسل نحل', 'سكر دايت'];
@@ -238,7 +222,6 @@ export const PosView: React.FC<PosViewProps> = ({
   dialect,
   onOrderCompleted,
   onOpenBarcodeScanner,
-  onOpenShiftClosing,
   onOpenDeliveryCrm,
   permissions,
   tables = [],
@@ -266,7 +249,6 @@ export const PosView: React.FC<PosViewProps> = ({
   onEditDrawerPayout,
   onDeleteDrawerPayout,
   onRecordWasteStock,
-  onTemporaryBreakLock,
   reopenedOrder,
   onClearReopenedOrder,
   scannedProduct,
@@ -278,7 +260,6 @@ export const PosView: React.FC<PosViewProps> = ({
   onClearPreselectedDeliveryCustomer,
   onRestoreDefaultProducts,
   receiptSettings,
-  onOpenXReport,
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
   const [isLocalXReportOpen, setIsLocalXReportOpen] = useState(false);
@@ -299,8 +280,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
   const [drawerKickToast, setDrawerKickToast] = useState<string>('');
-  const barcodeScanBufferRef = useRef<string>('');
-  const lastScanKeyTimeRef = useRef<number>(0);
 
   // Track if items in cart have already been sent/printed or locked so any reduction/deletion requires Manager PIN
   const [isEditingPrintedOrder, setIsEditingPrintedOrder] = useState<boolean>(false);
@@ -322,14 +301,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [selectedAggregator, setSelectedAggregator] = useState<DeliveryAggregatorPlatform>('direct');
   const [aggregatorOrderRef, setAggregatorOrderRef] = useState<string>('');
   const [isAggregatorImportOpen, setIsAggregatorImportOpen] = useState(false);
-  const [incomingAggregatorOrder, setIncomingAggregatorOrder] = useState<AggregatorIncomingOrder | null>(null);
-
-  useEffect(() => {
-    const unsub = listenAggregatorOrders((order) => {
-      setIncomingAggregatorOrder(order);
-    });
-    return () => unsub();
-  }, []);
 
   // Petty Cash / Drawer Payout Modal State
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
@@ -1112,31 +1083,6 @@ export const PosView: React.FC<PosViewProps> = ({
     if (selectedCategory === 'all') return matchesSearch;
     return matchesSearch && p.category === selectedCategory;
   }), [modeProducts, selectedVirtualBrandId, searchQuery, selectedCategory]);
-
-  // Fast function-key picks (F5-F7): the 3 best sellers, falling back to the first visible items
-  const quickPickProducts = React.useMemo(() => {
-    const soldQty = new Map<string, number>();
-    (orders || []).forEach((o) => {
-      (o.items || []).forEach((it) => {
-        const pid = it?.product?.id;
-        if (!pid) return;
-        soldQty.set(pid, (soldQty.get(pid) || 0) + (it.quantity || 0));
-      });
-    });
-    const picks: typeof filteredProducts = [];
-    Array.from(soldQty.entries())
-      .sort((a, b) => b[1] - a[1])
-      .forEach(([pid]) => {
-        const found = modeProducts.find((p) => p.id === pid);
-        if (found && picks.length < 3 && !picks.some((x) => x.id === found.id)) picks.push(found);
-      });
-    if (picks.length < 3) {
-      filteredProducts.forEach((p) => {
-        if (picks.length < 3 && !picks.some((x) => x.id === p.id)) picks.push(p);
-      });
-    }
-    return picks;
-  }, [orders, modeProducts, filteredProducts]);
 
   // Desktop/tablet only: cursor lands in the product search the moment the POS opens
   useEffect(() => {
@@ -5322,6 +5268,19 @@ export const PosView: React.FC<PosViewProps> = ({
         <div className="space-y-2.5 pt-2 border-t border-slate-200">
           {/* Financial Breakdown Summary */}
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/90 space-y-1.5 text-xs">
+            {activeComboBadge && (
+              <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-2 py-1 text-[10px] font-bold">
+                <span>{activeComboBadge}</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveComboBadge('')}
+                  className="text-amber-700 hover:text-amber-950 cursor-pointer"
+                  aria-label="إزالة الشارة"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
             <div className="flex justify-between text-slate-600 text-[11px] font-semibold">
               <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)} قطعة):`}</span>
               <span className="font-mono font-bold text-slate-800 tabular-nums">{formatCurrency(subtotal, currency, dialect)}</span>

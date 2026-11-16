@@ -1,23 +1,15 @@
 import React, { useState } from 'react';
 import {
   X,
-  QrCode,
   FileText,
   CheckCircle2,
-  AlertCircle,
-  Plus,
-  Trash2,
-  Copy,
   Check,
-  ShoppingBag,
-  ArrowRight,
   Bike,
 } from 'lucide-react';
 import {
   Product,
   CartItem,
   DeliveryAggregatorPlatform,
-  DeliveryAggregatorConfig,
 } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 
@@ -49,7 +41,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
   );
   const [customerName, setCustomerName] = useState<string>('عميل منصة جاهز');
   const [customerPhone, setCustomerPhone] = useState<string>('0501234567');
-  const [customerAddress, setCustomerAddress] = useState<string>(
+  const [customerAddress] = useState<string>(
     'حي العليا، شارع التحلية - استلام كابتن التوصيل'
   );
   const [receiptRawText, setReceiptRawText] = useState<string>('');

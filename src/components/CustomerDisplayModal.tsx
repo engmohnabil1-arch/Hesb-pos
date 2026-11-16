@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Monitor,
   ShoppingBag,
   CheckCircle2,
   Smartphone,

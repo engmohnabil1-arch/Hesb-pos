@@ -6,21 +6,15 @@ import {
   Key,
   CheckCircle2,
   Lock,
-  User,
   Eye,
   EyeOff,
   LogIn,
   ShieldCheck,
-  ShoppingCart,
   Coins,
   Delete,
-  ChevronLeft,
-  ChevronRight,
   Globe,
   Clock,
-  Shield,
   BadgeCheck,
-  Laptop,
   X,
 } from 'lucide-react';
 import {
@@ -34,11 +28,9 @@ import {
 } from '../types';
 import {
   SOFTWARE_BRANDS,
-  getActivityThemeConfig,
   AppLogo,
 } from './AppLogo';
 import { DeviceLicenseState } from '../utils/licenseManager';
-import { PrivacyAndPlayStoreModal } from './PrivacyAndPlayStoreModal';
 import { AboutSoftwareView } from './AboutSoftwareView';
 import { verifyPinInput } from '../utils/securityEngine';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
@@ -243,7 +235,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   dedicatedMode = null,
   onChangeDedicatedMode,
   pairedDevices = [],
-  onReactivateDeviceWithCode,
   onLoginAsOwner,
   onLoginAsCashier,
   onLoginSuccess,
@@ -251,7 +242,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const effectiveBusinessType: BusinessActivityMode =
     businessType === 'general_commercial' ? 'gym_fitness' : businessType;
-  const activityTheme = getActivityThemeConfig(effectiveBusinessType);
   const luxurySector = getLuxurySectorTheme(effectiveBusinessType);
   const loginMeta =
     ACTIVITY_LOGIN_META[effectiveBusinessType] ||
@@ -289,8 +279,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(
     String(lockedOpeningFloat ?? defaultOpeningFloat ?? 500)
   );
-  const [isFloatEditorOpen, setIsFloatEditorOpen] = useState<boolean>(false);
-  const [deviceCodeInput, setDeviceCodeInput] = useState<string>('');
 
   // Password-based manual login toggle (Optional modal or fallback for text password)
   const [showTextLoginForm, setShowTextLoginForm] = useState<boolean>(false);
@@ -299,7 +287,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [showAdminPassword, setShowAdminPassword] = useState<boolean>(false);
 
   const [errorMsg, setErrorMsg] = useState<string>('');
-  const [savedToast, setSavedToast] = useState<string>('');
   const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
 
   // Brute-force & Rate Limiting Protection Engine
@@ -342,7 +329,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   // Modals
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
-  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
 
   const triggerError = (msg: string) => {
     setErrorMsg(msg);

@@ -142,7 +142,6 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const isGym = businessType === 'gym_fitness';
   const isFashion = businessType === 'retail_fashion';
   const isCoffeeMill = businessType === 'coffee_mill_only';
-  const isSupermarket = businessType === 'supermarket';
   const actTheme = getActivityThemeConfig(businessType);
 
   const [quotations, setQuotations] = useState<B2BQuotation[]>(() => {

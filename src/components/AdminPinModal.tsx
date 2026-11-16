@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, X, Delete, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Lock, X, Delete, AlertCircle } from 'lucide-react';
 import { verifyPinInput } from '../utils/securityEngine';
 
 export interface ManagerOverrideReasonOption {

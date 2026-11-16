@@ -59,7 +59,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
     if (horizon === 'today') {
       // 12 2-hour blocks: 00:00 - 02:00 up to 22:00 - 24:00
       const blocks: TimePointData[] = [];
-      const todayStr = now.toISOString().split('T')[0];
 
       for (let h = 8; h <= 24; h += 2) {
         const startH = h;
@@ -188,8 +187,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
     // 30 days (grouped by 5-day intervals = 6 buckets)
     const buckets: TimePointData[] = [];
     for (let b = 5; b >= 0; b--) {
-      const startDayOffset = b * 5;
-      const endDayOffset = (b - 1) * 5;
       const bucketName =
         b === 0
           ? 'آخر 5 أيام'

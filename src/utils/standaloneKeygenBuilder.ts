@@ -530,6 +530,26 @@ export async function downloadPrivateAuthorityConsole(
   triggerFileDownload('Hesba-Private-Authority.html', blob);
 }
 
+export async function downloadOwnerPrivateKeyJson(
+  explicitIdToken?: string
+): Promise<void> {
+  const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
+  const res = await fetch('/api/vault/private-key', {
+    cache: 'no-store',
+    headers,
+  });
+  if (!res.ok) {
+    let errText = 'تعذر تنزيل ملف المفتاح الخاص من الخزنة المحمية';
+    try {
+      const payload = (await res.json()) as { error?: string };
+      if (payload?.error) errText = payload.error;
+    } catch {}
+    throw new Error(errText);
+  }
+  const blob = await res.blob();
+  triggerFileDownload('hesba-private-key.local.json', blob);
+}
+
 // Sector catalog is imported from ../data/sectorsCatalog to prevent bundling this packager into customer modals.
 
 const ACTIVITY_SHORT_META: Record<
@@ -1921,12 +1941,16 @@ function createStoredZipBlob(
  * `index.html`, `Hesba-Cashier-POS-{ACT}.html`, `Hesba-Full-System-{ACT}.html`,
  * and `Hesba-Owner-Admin-{ACT}.html` pre-locked to the active/licensed activity!
  */
-export async function downloadDynamicApkPackageZip(
+export async function buildDynamicApkPackageZipBlob(
   explicitActivity?: string,
   cleanEmptyMode: boolean = false,
   salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
   options?: StandaloneBundleBuildOptions
-): Promise<void> {
+): Promise<{
+  fileName: string;
+  blob: Blob;
+  actMeta: { code: string; labelAr: string };
+}> {
   const preloadedCoreHtml =
     options?.preloadedCoreHtml ||
     (await fetchProtectedCoreHtml(options?.explicitIdToken));
@@ -1965,8 +1989,27 @@ export async function downloadDynamicApkPackageZip(
     entries.push({ name: kdsBundle.fileName, content: kdsBytes });
   }
 
-  const zipBlob = createStoredZipBlob(entries);
-  triggerFileDownload(`Hesba-POS-APK-Package-${fullBundle.actMeta.code}.zip`, zipBlob);
+  const blob = createStoredZipBlob(entries);
+  return {
+    fileName: `Hesba-POS-APK-Package-${fullBundle.actMeta.code}.zip`,
+    blob,
+    actMeta: fullBundle.actMeta,
+  };
+}
+
+export async function downloadDynamicApkPackageZip(
+  explicitActivity?: string,
+  cleanEmptyMode: boolean = false,
+  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
+  options?: StandaloneBundleBuildOptions
+): Promise<void> {
+  const { fileName, blob } = await buildDynamicApkPackageZipBlob(
+    explicitActivity,
+    cleanEmptyMode,
+    salonGenderMode,
+    options
+  );
+  triggerFileDownload(fileName, blob);
 }
 
 /**

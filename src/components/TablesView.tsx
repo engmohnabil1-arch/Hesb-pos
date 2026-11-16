@@ -200,8 +200,6 @@ export const TablesView: React.FC<TablesViewProps> = ({
   const totalTables = tables.length;
   const occupiedTables = tables.filter((t) => t.status === 'occupied');
   const availableTables = tables.filter((t) => t.status === 'available');
-  const occupancyRate =
-    totalTables > 0 ? Math.round((occupiedTables.length / totalTables) * 100) : 0;
   const totalOpenTabsAmount = occupiedTables.reduce(
     (acc, t) => acc + (t.activeOrder?.subtotal || 0),
     0

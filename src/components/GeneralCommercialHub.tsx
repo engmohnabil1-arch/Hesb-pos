@@ -1,8 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Dumbbell,
-  Wrench,
-  BookOpen,
   BellRing,
   MessageCircle,
   CheckCircle2,
@@ -16,7 +14,6 @@ import {
   UserCheck,
   Clock,
   Calendar,
-  ShieldCheck,
   Ruler,
   Printer,
   Copy,
@@ -57,7 +54,6 @@ import { DeterministicQrSvg } from './SmartQrMenuModal';
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
 const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
-const SUB_MODE_STORAGE_KEY = 'hisba_general_sub_mode_v1';
 
 export interface PerfumeRawOilDrum {
   id: string;
@@ -395,7 +391,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   );
   const [gateRelayActivePulse, setGateRelayActivePulse] = useState<boolean>(false);
   const [relayStatusMsg, setRelayStatusMsg] = useState<string>('');
-  const [manualOpenReason, setManualOpenReason] = useState<string>('دخول زائر / طوارئ');
+  const [manualOpenReason] = useState<string>('دخول زائر / طوارئ');
   const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('hisba_gym_alert_days_v1');
@@ -513,7 +509,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [newAptCustomer, setNewAptCustomer] = useState('');
   const [newAptPhone, setNewAptPhone] = useState('');
   const [newAptService, setNewAptService] = useState('باقة عريس ملكي شاملة');
-  const [newAptStylist, setNewAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
+  const [newAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
   const [newAptTime, setNewAptTime] = useState('09:00 م');
   const [newAptTotal, setNewAptTotal] = useState('1200');
   const [newAptDeposit, setNewAptDeposit] = useState('300');
@@ -552,7 +548,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [manualPrimaryGrams, setManualPrimaryGrams] = useState<number | null>(null);
   const [manualSecondaryGrams, setManualSecondaryGrams] = useState<number | null>(null);
   const [emptyBottlePrice, setEmptyBottlePrice] = useState<number>(30);
-  const [macerationHours, setMacerationHours] = useState<number>(48);
+  const [macerationHours] = useState<number>(48);
   const [perfumeCustName, setPerfumeCustName] = useState('');
   const [perfumeCustPhone, setPerfumeCustPhone] = useState('');
   const [formulaSearch, setFormulaSearch] = useState('');

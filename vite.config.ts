@@ -200,6 +200,9 @@ export default defineConfig(() => {
             '**/*.gz',
           ],
           navigateFallbackDenylist: [
+            /^\/api\/.*/,
+            /^\/owner-drive-sync.*/,
+            /^\/preview-erp.*/,
             /^\/privacy-policy\.html$/,
             /^\/terms\.html$/,
             /^\/Hesba-Website-Standalone\.html$/,
@@ -261,11 +264,6 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
-    },
-    define: {
-      'process.env.OPENROUTER_API_KEY': JSON.stringify(
-        process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
-      ),
     },
     optimizeDeps: {
       entries: ['index.html'],

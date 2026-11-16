@@ -14,10 +14,8 @@ import {
   ActiveTab,
   Currency,
   Dialect,
-  ViewMode,
   Product,
   Order,
-  RoastingBatch,
   Supplier,
   Expense,
   Employee,
@@ -34,32 +32,14 @@ import {
   DeliveryCustomer,
   CartItem,
   SystemSetupConfig,
-  AppThemeId,
   AuditLogEntry,
   BusinessActivityMode,
-  SoftwareBrandId,
   AppDedicatedMode,
   PairedPosDevice,
 } from './types';
 import {
   INITIAL_BRANCHES,
-  INITIAL_PRODUCTS,
-  INITIAL_RESTAURANT_PRODUCTS,
-  INITIAL_CAFE_PRODUCTS,
-  INITIAL_COFFEE_MILL_PRODUCTS,
-  INITIAL_SUPERMARKET_PRODUCTS,
-  INITIAL_FASHION_PRODUCTS,
-  INITIAL_GYM_PRODUCTS,
-  INITIAL_ELECTRICAL_PRODUCTS,
-  INITIAL_BOOKSTORE_PRODUCTS,
-  INITIAL_GENERAL_COMMERCIAL_PRODUCTS,
-  INITIAL_BATCHES,
-  INITIAL_SUPPLIERS,
-  INITIAL_EXPENSES,
-  INITIAL_EMPLOYEES,
-  INITIAL_ORDERS,
   INITIAL_RECIPES,
-  INITIAL_WHOLESALE,
   INITIAL_KDS_TICKETS,
   INITIAL_TABLES,
   INITIAL_DRIVERS,
@@ -104,7 +84,6 @@ import {
   DeviceLicenseState,
   getActivatedDeviceActivity,
   getLockedDeviceActivity,
-  isDeviceSetupProvisioned,
   getCustomStoreNameForActivity,
   setCustomStoreNameForActivity,
   getSavedLicenseState,
@@ -808,9 +787,6 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>(() =>
     loadOrdersForMode(resolveBootActivityMode(), resolveBootSalonGender())
   );
-  const [batches, setBatches] = useState<RoastingBatch[]>(() =>
-    loadStoredState('royal_batches_v3', isCleanEmptyModeActive() ? [] : INITIAL_BATCHES)
-  );
   const [suppliers, setSuppliers] = useState<Supplier[]>(() => {
     const currentMode = resolveBootActivityMode();
     const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
@@ -991,7 +967,6 @@ export default function App() {
           serial
         );
       } catch (_e) {}
-      writeEncryptedJson('royal_batches_v3', batches, serial);
       writeEncryptedJson(`hesba_suppliers_v5_${suffix}`, suppliers, serial);
       writeEncryptedJson(`hesba_expenses_v5_${suffix}`, expenses, serial);
       writeEncryptedJson(`hesba_employees_v5_${suffix}`, employees, serial);
@@ -1016,7 +991,6 @@ export default function App() {
     systemSetup.salonGenderMode,
     products,
     orders,
-    batches,
     suppliers,
     expenses,
     employees,
@@ -1160,7 +1134,6 @@ export default function App() {
     } catch (_e) {}
     return 'pos';
   });
-  const [viewMode, setViewMode] = useState<ViewMode>('tablet');
 
   // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY by a real login event, so the
   // boot/auto-auth paths that intentionally skip LoginScreen (?app=pos, signed bundles,
@@ -1179,7 +1152,6 @@ export default function App() {
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState<boolean>(false);
   const [isReceiptSettingsOpen, setIsReceiptSettingsOpen] =
     useState<boolean>(false);
-  const [isSystemSetupOpen, setIsSystemSetupOpen] = useState<boolean>(false);
   const [isCloudModalOpen, setIsCloudModalOpen] = useState<boolean>(false);
   const [isQrMenuModalOpen, setIsQrMenuModalOpen] = useState<boolean>(false);
   const [qrMenuModalInitialTab, setQrMenuModalInitialTab] = useState<
@@ -1260,12 +1232,6 @@ export default function App() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleQuickSelectTheme = (themeId: AppThemeId) => {
-    const updated = { ...systemSetup, themeId };
-    setSystemSetup(updated);
-    localStorage.setItem('royal_system_setup', JSON.stringify(updated));
-  };
 
   const handleSelectBusinessType = (
     rawType: BusinessActivityMode,
@@ -1381,12 +1347,6 @@ export default function App() {
       } catch (_e) {}
       return nextSettings;
     });
-  };
-
-  const handleSelectSoftwareBrand = (softwareBrandId: SoftwareBrandId) => {
-    const updated = { ...systemSetup, softwareBrandId };
-    setSystemSetup(updated);
-    localStorage.setItem('royal_system_setup', JSON.stringify(updated));
   };
 
   const selectBusinessTypeRef = React.useRef(handleSelectBusinessType);
@@ -1942,167 +1902,6 @@ export default function App() {
       }),
     };
     setAuditLogs((prev) => [newEntry, ...prev]);
-  };
-
-  // Simulate 5 Cancelled Receipts (5 بونات ملغاة كاملة بالأصناف) for Owner Automatic Background Email
-  const handleSimulateHighVoidsAlert = () => {
-    const nowTime = new Date().toLocaleTimeString('ar-EG', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-
-    const p0 = products[0] || {
-      id: 'p1',
-      sku: 'BN-01',
-      nameAr: 'بن كولومبي سوبريمو (250 جم)',
-      nameEg: 'ثمن بن كولومبي محوج مخصوص',
-      nameEn: 'Colombian Beans',
-      category: 'specialty_beans' as const,
-      price: 175,
-      cost: 110,
-      stock: 25,
-      unit: '250 جم',
-      lowStockThreshold: 5,
-    };
-    const p1 = products[1] || p0;
-    const p2 = products[2] || p0;
-    const p3 = products[3] || p0;
-    const p4 = products[4] || p0;
-
-    const fiveCancelledReceipts: Order[] = [
-      {
-        id: `ord-void-1-${Date.now()}`,
-        orderNumber: 'BON-5091',
-        timestamp: nowTime,
-        branch: activeBranch.name,
-        cashierName,
-        orderType: 'dine_in',
-        tableNumber: 'طاولة 3',
-        items: [
-          {
-            product: p0,
-            quantity: 1,
-            notes: 'مع أرز بسمتي وسلطات طازجة',
-          },
-        ],
-        subtotal: 340,
-        taxAmount: 0,
-        discountAmount: 0,
-        total: 340,
-        paidAmount: 340,
-        changeAmount: 0,
-        paymentMethod: 'cash',
-        status: 'refunded',
-        refundReason: 'إلغاء بعد التحضير بالمطبخ (هالك)',
-        refundedBy: 'المدير المناوب (PIN)',
-        isWasteRefund: true,
-      },
-      {
-        id: `ord-void-2-${Date.now()}`,
-        orderNumber: 'BON-5092',
-        timestamp: nowTime,
-        branch: activeBranch.name,
-        cashierName,
-        orderType: 'dine_in',
-        tableNumber: 'طاولة 4',
-        items: [
-          { product: p1, quantity: 2, notes: 'إكسترا جبنة شيدر' },
-          { product: p2, quantity: 1, notes: 'كومبو بطاطس ومشروب' },
-        ],
-        subtotal: 370,
-        taxAmount: 0,
-        discountAmount: 0,
-        total: 370,
-        paidAmount: 370,
-        changeAmount: 0,
-        paymentMethod: 'cash',
-        status: 'refunded',
-        refundReason: 'العميل غادر قبل الاستلام',
-        refundedBy: 'المدير المناوب (PIN)',
-        isWasteRefund: false,
-      },
-      {
-        id: `ord-void-3-${Date.now()}`,
-        orderNumber: 'BON-5093',
-        timestamp: nowTime,
-        branch: activeBranch.name,
-        cashierName,
-        orderType: 'takeaway',
-        items: [
-          {
-            product: p3,
-            quantity: 2,
-            notes: 'أطراف محشية جبنة موتزاريلا',
-          },
-        ],
-        subtotal: 490,
-        taxAmount: 0,
-        discountAmount: 60,
-        total: 430,
-        paidAmount: 430,
-        changeAmount: 0,
-        paymentMethod: 'cash',
-        status: 'refunded',
-        refundReason: 'خطأ كاشير في تسجيل الصنف والخصم',
-        refundedBy: 'المدير المناوب (PIN)',
-        isWasteRefund: false,
-      },
-      {
-        id: `ord-void-4-${Date.now()}`,
-        orderNumber: 'BON-5094',
-        timestamp: nowTime,
-        branch: activeBranch.name,
-        cashierName,
-        orderType: 'delivery',
-        items: [
-          { product: p4, quantity: 2 },
-          { product: p1, quantity: 1 },
-        ],
-        subtotal: 390,
-        taxAmount: 0,
-        discountAmount: 0,
-        total: 390,
-        paidAmount: 390,
-        changeAmount: 0,
-        paymentMethod: 'cash',
-        status: 'refunded',
-        refundReason: 'إلغاء أوردر دليفري بعد التحضير',
-        refundedBy: 'المدير المناوب (PIN)',
-        isWasteRefund: true,
-      },
-      {
-        id: `ord-void-5-${Date.now()}`,
-        orderNumber: 'BON-5095',
-        timestamp: nowTime,
-        branch: activeBranch.name,
-        cashierName,
-        orderType: 'takeaway',
-        items: [
-          {
-            product: p0,
-            quantity: 2,
-            notes: 'تغليف حراري دليفري',
-          },
-        ],
-        subtotal: 390,
-        taxAmount: 0,
-        discountAmount: 60,
-        total: 330,
-        paidAmount: 330,
-        changeAmount: 0,
-        paymentMethod: 'cash',
-        status: 'refunded',
-        refundReason: 'استرجاع بون مطبوع بالكامل',
-        refundedBy: 'المدير المناوب (PIN)',
-        isWasteRefund: false,
-      },
-    ];
-
-    setOrders((prev) => [
-      ...fiveCancelledReceipts,
-      ...prev.filter((o) => !o.orderNumber.startsWith('BON-509')),
-    ]);
   };
 
   // Petty Cash Drawer Payout Handler
@@ -3388,11 +3187,6 @@ export default function App() {
     });
   };
 
-  const handleAddBatch = (batch: RoastingBatch) => {
-    if (!requireActivatedLicenseForOperation()) return;
-    setBatches((prev) => [batch, ...prev]);
-  };
-
   const handleAddProduct = (prod: Product) => {
     if (!requireActivatedLicenseForOperation()) return;
     setProducts((prev) => {
@@ -3924,12 +3718,7 @@ export default function App() {
             salonGenderMode={systemSetup.salonGenderMode}
             onOrderCompleted={handleOrderCompleted}
             onOpenBarcodeScanner={() => setIsBarcodeOpen(true)}
-            onOpenShiftClosing={() => {
-              if (!requireActivatedLicenseForOperation()) return;
-              setIsShiftClosingOpen(true);
-            }}
             onOpenDeliveryCrm={() => setActiveTab('delivery')}
-            onTemporaryBreakLock={handleTemporaryBreakLock}
             kdsTickets={kdsTickets}
             onUpdateTicketStatus={handleUpdateKdsStatus}
             permissions={permissions}
@@ -3996,7 +3785,6 @@ export default function App() {
             activeBranch={activeBranch}
             onAddBranch={handleAddBranch}
             currency={currency}
-            dialect={dialect}
             userRole={userRole}
             permissions={permissions}
             onAddDriver={handleAddDriver}
@@ -4027,7 +3815,6 @@ export default function App() {
             key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
             orders={orders}
             products={products}
-            batches={batches}
             expenses={expenses}
             zReports={zReports}
             currency={currency}
@@ -4045,7 +3832,6 @@ export default function App() {
             shiftOpenHour={systemSetup.shiftOpenHour ?? 9}
             shiftCloseHour={systemSetup.shiftCloseHour ?? 23}
             businessType={systemSetup.businessType}
-            onSelectBusinessType={handleSelectBusinessType}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onViewOrderReceipt={(order: Order) => setReceiptOrder(order)}
             onOpenShiftClosing={() => {
@@ -4066,7 +3852,6 @@ export default function App() {
           <InventoryView
             key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
             products={products}
-            batches={batches}
             recipes={recipes}
             branches={branches}
             currentBranch={activeBranch}
@@ -4074,7 +3859,6 @@ export default function App() {
             dialect={dialect}
             businessType={systemSetup.businessType}
             onUpdateProductStock={handleUpdateProductStock}
-            onAddBatch={handleAddBatch}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
             onAddRecipe={handleAddRecipe}
