@@ -10,6 +10,8 @@
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit",
+    "verify:security": "node scripts/verify-bundle-security.mjs dist",
+    "verify:sectors": "node scripts/verify-sector-consistency.mjs .",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
     "electron:dev": "vite build && electron electron/main.cjs",
