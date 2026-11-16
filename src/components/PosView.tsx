@@ -105,6 +105,7 @@ import {
   INITIAL_LOYALTY_CUSTOMERS,
 } from './ComboDealsModal';
 import { GeneralCommercialHub } from './GeneralCommercialHub';
+import { defaultCategoryForSector } from '../data/productCategories';
 import { PatisserieStudioHub } from './PatisserieStudioHub';
 import { AggregatorImportModal } from './AggregatorImportModal';
 import {
@@ -2196,10 +2197,14 @@ export const PosView: React.FC<PosViewProps> = ({
                         nameAr,
                         nameEg: nameAr,
                         nameEn: nameAr,
-                        category: 'specialty_beans',
+                        category: defaultCategoryForSector(businessType),
                         price,
                         cost: Math.max(0, Math.round(price * 0.52)),
-                        stock: 999,
+                        // A quick item is not stock tracked: it never enters the
+                        // product catalogue, so it must not affect inventory or
+                        // stock valuation reports.
+                        stock: 0,
+                        isQuickItem: true,
                         unit,
                         imageUrl: '',
                         lowStockThreshold: 1,
@@ -2250,10 +2255,12 @@ export const PosView: React.FC<PosViewProps> = ({
                         nameAr,
                         nameEg: nameAr,
                         nameEn: nameAr,
-                        category: 'specialty_beans',
+                        category: defaultCategoryForSector(businessType),
                         price,
                         cost: Math.round(price * 0.5),
-                        stock: 999,
+                        // Not stock tracked, see the note above.
+                        stock: 0,
+                        isQuickItem: true,
                         unit,
                         imageUrl: '',
                         lowStockThreshold: 1,
@@ -7377,7 +7384,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   nameAr: `عربون حجز: ${bk.serviceTitle} (${bk.clientName})`,
                                   nameEg: `عربون حجز: ${bk.serviceTitle} (${bk.clientName})`,
                                   nameEn: `Booking Deposit - ${bk.clientName}`,
-                                  category: 'specialty_beans',
+                                  category: defaultCategoryForSector(businessType),
                                   price: bk.depositPaid,
                                   cost: 0,
                                   stock: 99,
@@ -7416,7 +7423,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   nameAr: `تصفية باقي حجز: ${bk.serviceTitle} (${bk.clientName})`,
                                   nameEg: `تصفية باقي حجز: ${bk.serviceTitle} (${bk.clientName})`,
                                   nameEn: `Booking Balance - ${bk.clientName}`,
-                                  category: 'pastries',
+                                  category: defaultCategoryForSector(businessType),
                                   price: remainingAmount,
                                   cost: Math.round(remainingAmount * 0.35),
                                   stock: 99,
