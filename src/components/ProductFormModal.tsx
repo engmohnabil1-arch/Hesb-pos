@@ -13,6 +13,7 @@ import {
   Store
 } from 'lucide-react';
 import { Product, Currency, Dialect, BusinessActivityMode } from '../types';
+import { categoriesForSector } from '../data/productCategories';
 import { formatCurrency } from '../utils/formatters';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
@@ -24,72 +25,72 @@ import hardwareSuiteImg from '../assets/images/hesba_hardware_suite_179103222087
 export const PRESET_PRODUCT_IMAGES = [
   {
     label: 'ساندوتش برجر / كومبو',
-    category: 'espresso_drinks',
+    category: 'sandwiches_pizza',
     url: restaurantShowcaseImg,
   },
   {
     label: 'مشويات ووجبات رئيسية',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: restaurantShowcaseImg,
   },
   {
     label: 'قهوة ساخنة / لاتيه',
-    category: 'espresso_drinks',
+    category: 'sandwiches_pizza',
     url: cafeShowcaseImg,
   },
   {
     label: 'عصائر ومشروبات باردة',
-    category: 'cold_signature',
+    category: 'beverages',
     url: cafeShowcaseImg,
   },
   {
     label: 'حلويات وتشيز كيك',
-    category: 'pastries',
+    category: 'desserts',
     url: cafeShowcaseImg,
   },
   {
     label: 'بقالة وسلع سوبر ماركت',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: supermarketShowcaseImg,
   },
   {
     label: 'تيشيرت / قميص كاجوال',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: fashionShowcaseImg,
   },
   {
     label: 'جاكيت / هودي شتوي',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: fashionShowcaseImg,
   },
   {
     label: 'دريس وعبايات حريمي',
-    category: 'espresso_drinks',
+    category: 'sandwiches_pizza',
     url: fashionShowcaseImg,
   },
   {
     label: 'كوتشي وأحذية وحقائب',
-    category: 'pastries',
+    category: 'desserts',
     url: fashionShowcaseImg,
   },
   {
     label: 'خضروات طازجة وورقيات',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: supermarketShowcaseImg,
   },
   {
     label: 'فواكه موسمية ومستوردة',
-    category: 'espresso_drinks',
+    category: 'sandwiches_pizza',
     url: supermarketShowcaseImg,
   },
   {
     label: 'خدمات كوافير وبيوتي سنتر',
-    category: 'espresso_drinks',
+    category: 'sandwiches_pizza',
     url: posHeroBannerImg,
   },
   {
     label: 'عطور وزيوت خام ومسك',
-    category: 'specialty_beans',
+    category: 'main_dishes',
     url: hardwareSuiteImg,
   },
 ];
@@ -144,32 +145,32 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     ? [
         {
           label: 'كنافة وبقلاوة وبسبوسة شرقي',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: cafeShowcaseImg,
         },
         {
           label: 'تورت وجاتوهات وتشيز كيك',
-          category: 'espresso_drinks',
+          category: 'sandwiches_pizza',
           url: cafeShowcaseImg,
         },
         {
           label: 'كرواسون زبدة ومخبوزات وساليزون',
-          category: 'pastries',
+          category: 'desserts',
           url: restaurantShowcaseImg,
         },
         {
           label: 'كحك وبسكويت وبيتي فور',
-          category: 'cold_signature',
+          category: 'beverages',
           url: cafeShowcaseImg,
         },
         {
           label: 'آيس كريم وجيلاتو وكاسات',
-          category: 'gear',
+          category: 'sides_extras',
           url: cafeShowcaseImg,
         },
         {
           label: 'علب حلويات مشكل فاخرة',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: posHeroBannerImg,
         },
       ]
@@ -177,32 +178,32 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     ? [
         {
           label: 'خضروات طازجة يومية',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: supermarketShowcaseImg,
         },
         {
           label: 'فواكه موسمية ومستوردة',
-          category: 'espresso_drinks',
+          category: 'sandwiches_pizza',
           url: supermarketShowcaseImg,
         },
         {
           label: 'مانجو وفواكه استوائية',
-          category: 'espresso_drinks',
+          category: 'sandwiches_pizza',
           url: supermarketShowcaseImg,
         },
         {
           label: 'ورقيات وخضرة طازجة',
-          category: 'pastries',
+          category: 'desserts',
           url: supermarketShowcaseImg,
         },
         {
           label: 'بطاطس وبصل وتوم',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: supermarketShowcaseImg,
         },
         {
           label: 'تمور مجدول وفواكه مجففة',
-          category: 'gear',
+          category: 'sides_extras',
           url: posHeroBannerImg,
         },
       ]
@@ -210,32 +211,32 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     ? [
         {
           label: 'حلاقة رجالي وتدريج',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: fashionShowcaseImg,
         },
         {
           label: 'كوافير وتصفيف حريمي',
-          category: 'specialty_beans',
+          category: 'main_dishes',
           url: posHeroBannerImg,
         },
         {
           label: 'تنظيف بشرة هيدرافيشال',
-          category: 'espresso_drinks',
+          category: 'sandwiches_pizza',
           url: posHeroBannerImg,
         },
         {
           label: 'بروتين وفيلر وصبغة',
-          category: 'cold_signature',
+          category: 'beverages',
           url: fashionShowcaseImg,
         },
         {
           label: 'باقة عروسة وميك آب',
-          category: 'pastries',
+          category: 'desserts',
           url: fashionShowcaseImg,
         },
         {
           label: 'سيروم وشامبو عناية',
-          category: 'gear',
+          category: 'sides_extras',
           url: hardwareSuiteImg,
         },
       ]
@@ -243,6 +244,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<Product['category']>(defaultCategory);
+  /** The category chips come from the registry, not from a hardcoded list. */
+  const categoryOptions = categoriesForSector(businessType).map((c) => ({
+    id: c.id,
+    label: c.labelAr,
+    sub: c.sub,
+  }));
   const [price, setPrice] = useState<number>(85);
   const [cost, setCost] = useState<number>(30);
   const [stock, setStock] = useState<number>(25);
@@ -723,78 +730,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 اختر القسم الرئيسي للصنف:
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {(isPatisserie
-                  ? [
-                      { id: 'specialty_beans', label: 'حلويات شرقية بالوزن', sub: 'كنافة وبقلاوة وبسبوسة وبلح شام' },
-                      { id: 'espresso_drinks', label: 'تورت وجاتوهات وغربي', sub: 'تورت مناسبات وجاتوه وتشيز كيك' },
-                      { id: 'pastries', label: 'كرواسون ومخبوزات وساليزون', sub: 'باتيه ودانيش وميني بيتزا وفينو' },
-                      { id: 'cold_signature', label: 'كحك وبسكويت وعلب مواسم', sub: 'كحك العيد وبيتي فور وغريبة' },
-                      { id: 'gear', label: 'جيلاتو وإضافات وحفلات', sub: 'آيس كريم وشمع واستاندات' },
-                    ]
-                  : isProduce
-                  ? [
-                      { id: 'specialty_beans', label: 'خضروات طازجة', sub: 'طماطم وبطاطس وخيار' },
-                      { id: 'espresso_drinks', label: 'فواكه موسمية', sub: 'تفاح وموز ومانجو وبرتقال' },
-                      { id: 'cold_signature', label: 'ورقيات وأعشاب', sub: 'جرجير وبقدونس وخس ونعناع' },
-                      { id: 'pastries', label: 'تمور وفواكه مجففة', sub: 'تمر مجدول وقراصيا وتين' },
-                      { id: 'gear', label: 'بوكسات وشنط جاهزة', sub: 'شنطة الأسبوع وقفص وسلة' },
-                    ]
-                  : isSalon
-                  ? [
-                      { id: 'espresso_drinks', label: 'قص وتصفيف واستشوار', sub: 'قص وويفي وصبغة وحلاقة' },
-                      { id: 'specialty_beans', label: 'بروتين ومعالجة شعر', sub: 'فيلر وكافيار وبروتين برازيلي' },
-                      { id: 'cold_signature', label: 'عناية بالبشرة وسبا', sub: 'هيدرافيشل وتنظيف بشرة' },
-                      { id: 'pastries', label: 'باقات عروسة وعريس VIP', sub: 'باكدج الزفاف والخطوبة' },
-                      { id: 'gear', label: 'منتجات عناية للبيع', sub: 'شامبو وسيروم ومستحضرات' },
-                    ]
-                  : isPerfumery
-                  ? [
-                      { id: 'specialty_beans', label: 'زيوت عطرية خام (بالجرام)', sub: 'زيوت فرنسية وسويسرية' },
-                      { id: 'espresso_drinks', label: 'عطور مركبة جاهزة', sub: '30 مل، 50 مل، 100 مل' },
-                      { id: 'cold_signature', label: 'عود ومسك وعطور شرقية', sub: 'دهن عود ومسك طهارة وبخور' },
-                      { id: 'pastries', label: 'مجموعات وبوكسات هدايا', sub: 'طقم عروسة وبوكس VIP' },
-                      { id: 'gear', label: 'زجاجات فارغة ومثبتات', sub: 'زجاجات كريستال وكحول طبي' },
-                    ]
-                  : isFashion
-                  ? [
-                      { id: 'specialty_beans', label: 'رجالي وكاجوال', sub: 'تيشيرت وقميص وجاكيت' },
-                      { id: 'espresso_drinks', label: 'حريمي وعبايات', sub: 'دريس وبلوزة وعباية' },
-                      { id: 'cold_signature', label: 'جينز وبناطيل', sub: 'جبردين وكارجو وترينج' },
-                      { id: 'pastries', label: 'أحذية وشنط', sub: 'كوتشي وجزم وحقائب' },
-                      { id: 'gear', label: 'إكسسوارات', sub: 'أحزمة وساعات وشرابات' },
-                    ]
-                  : isSupermarket
-                  ? [
-                      { id: 'specialty_beans', label: 'بقالة جافة', sub: 'أرز وزيت ومكرونة' },
-                      { id: 'espresso_drinks', label: 'ألبان وثلاجة', sub: 'جبن وحليب ومجمدات' },
-                      { id: 'cold_signature', label: 'مشروبات وعصائر', sub: 'مياه غازية وعصائر' },
-                      { id: 'pastries', label: 'حلويات وسناكس', sub: 'شيبسي وبسكويت وشوكولاتة' },
-                      { id: 'gear', label: 'منظفات ومنزلية', sub: 'مساحيق وورقيات وعناية' },
-                    ]
-                  : isBakery
-                  ? [
-                      { id: 'specialty_beans', label: 'مخبوزات طازجة وعيش وفينو', sub: 'فينو وتوست وعيش السن وباجيت' },
-                      { id: 'pastries', label: 'كرواسون وباتيه ودانش فرنسي', sub: 'كرواسون زبدة وباتيه بالجبنة ودانش' },
-                      { id: 'espresso_drinks', label: 'فطائر شرقي وبيتزا وساليزون', sub: 'فطير مشلتت وميني بيتزا وسمبوسك' },
-                      { id: 'cold_signature', label: 'بقسماط وكعب غزال ونواشف', sub: 'بقسماط بالسمسم ومنين وباتون ساليه' },
-                      { id: 'gear', label: 'بوكسات مخبوزات وإضافات إفطار', sub: 'بوكس فطار العيلة ومربى وجبن' },
-                    ]
-                  : isCafe
-                  ? [
-                      { id: 'espresso_drinks', label: 'قهوة وإسبريسو ساخن', sub: 'إسبريسو ولاتيه وقهوة تركي' },
-                      { id: 'cold_signature', label: 'آيس كوفي وفرابيه وبارد', sub: 'سبانش لاتيه وفرابيه وموهيتو' },
-                      { id: 'specialty_beans', label: 'محمصة البن وخلطات القهوة', sub: 'بن تركي محوج وإسبريسو بالوزن' },
-                      { id: 'pastries', label: 'وافل وديسباسيتو وحلو الكافيه', sub: 'وافل نوتيلا ومولتن وتشيز كيك' },
-                      { id: 'gear', label: 'إضافات باريستا وكبسولات ومياه', sub: 'حليب شوفان وكبسولات ومياه' },
-                    ]
-                  : [
-                      { id: 'specialty_beans', label: 'وجبات ومشويات', sub: 'مشويات وأطباق رئيسية' },
-                      { id: 'espresso_drinks', label: 'ساندوتشات وبيتزا', sub: 'برجر وشاورما وبيتزا' },
-                      { id: 'cold_signature', label: 'مشروبات وعصائر', sub: 'ساخن وبارد وكانز' },
-                      { id: 'pastries', label: 'حلويات وسناكس', sub: 'شرقي وغربي ومخبوزات' },
-                      { id: 'gear', label: 'مقبلات وإضافات', sub: 'بطاطس وسلطات وصوصات' },
-                    ]
-                ).map((cat) => {
+                {categoryOptions.map((cat) => {
                   const isSelected = category === cat.id;
                   return (
                     <button
