@@ -154,7 +154,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             : 'home';
 
   return (
-    <div
+    <div id="main-content" role="main"
       dir="rtl"
       className="hesba-website min-h-screen bg-[#F4F7F6] text-slate-900 flex flex-col overflow-x-clip selection:bg-emerald-500/20 selection:text-emerald-950"
     >
