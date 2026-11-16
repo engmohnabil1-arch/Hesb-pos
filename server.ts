@@ -135,6 +135,121 @@ async function ensurePrivateCoreTemplateBuilt(): Promise<string> {
   return CORE_TEMPLATE_BIN_PATH;
 }
 
+// ===========================================================================
+// HARDWARE PROXY HARDENING
+// ===========================================================================
+//
+// The hardware proxy exists so the browser based POS can reach devices that
+// sit on the shop LAN (receipt printer, biometric reader, access controller)
+// when the browser itself cannot reach them.
+//
+// Left open it is a "write arbitrary bytes to any host this server can reach"
+// endpoint, and the server listens on 0.0.0.0. Four rules apply:
+//
+//   1. LOCALHOST ONLY by default. The POS browser runs on the same machine as
+//      this server, so a legitimate request always arrives from loopback.
+//      Set HESBA_HARDWARE_ALLOW_LAN=1 to allow a second till on the shop
+//      network to print.
+//   2. TARGET ALLOWLIST. Only private LAN ranges are reachable. Loopback,
+//      link-local (169.254.169.254 is the cloud metadata endpoint) and public
+//      addresses are refused, so the proxy cannot be pointed at this server,
+//      at cloud metadata, or at the internet.
+//   3. PORT ALLOWLIST for the write endpoint. Only printer ports.
+//   4. SIZE AND RATE LIMITS. A receipt is a few kilobytes, not four megabytes.
+
+const HARDWARE_ALLOW_LAN = process.env.HESBA_HARDWARE_ALLOW_LAN === '1';
+const HARDWARE_MAX_PRINT_BYTES = 64 * 1024;
+const HARDWARE_WINDOW_MS = 10_000;
+const HARDWARE_MAX_PER_WINDOW = 120;
+
+const PRINTER_PORTS = new Set([9100, 9101, 515, 4000]);
+
+const hardwareHits = new Map<string, number[]>();
+
+/** Only private LAN IPv4 ranges are reachable targets. */
+function isPrivateLanIPv4(ip: string): boolean {
+  const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 10) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
+function isLoopbackAddress(addr: string | undefined): boolean {
+  if (!addr) return false;
+  const ip = addr.replace(/^::ffff:/, '');
+  return ip === '::1' || ip === '127.0.0.1' || ip.startsWith('127.');
+}
+
+/** Reject a request that did not come from this machine. */
+function requireLocalOrigin(req: Request, res: Response, next: NextFunction): void {
+  if (!HARDWARE_ALLOW_LAN && !isLoopbackAddress(req.socket?.remoteAddress)) {
+    res.status(403).json({
+      ok: false,
+      error:
+        'طلب العتاد مرفوض: هذا الوصل يعمل من الجهاز نفسه فقط. ' +
+        'لتفعيل جهاز ثانٍ على الشبكة استخدم HESBA_HARDWARE_ALLOW_LAN=1.',
+    });
+    return;
+  }
+  next();
+}
+
+/** Simple fixed-window rate limit, per client address. */
+function hardwareRateLimit(req: Request, res: Response, next: NextFunction): void {
+  const key = String(req.socket?.remoteAddress || 'unknown');
+  const now = Date.now();
+  const hits = (hardwareHits.get(key) || []).filter((t) => now - t < HARDWARE_WINDOW_MS);
+  if (hits.length >= HARDWARE_MAX_PER_WINDOW) {
+    res.status(429).json({ ok: false, error: 'طلبات عتاد كثيرة جدًا، انتظر قليلًا.' });
+    return;
+  }
+  hits.push(now);
+  hardwareHits.set(key, hits);
+  next();
+}
+
+/**
+ * Validate the destination of a hardware call.
+ * Returns the normalised target or writes the error response and returns null.
+ */
+function resolveHardwareTarget(
+  req: Request,
+  res: Response,
+  allowedPorts: Set<number> | null
+): { ip: string; port: number } | null {
+  const ip = String(req.body?.ip || '').trim();
+  const port = Number(req.body?.port) || 0;
+
+  if (!ip || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+    res.status(400).json({ ok: false, error: 'عنوان الجهاز مطلوب (IPv4).' });
+    return null;
+  }
+  if (!isPrivateLanIPv4(ip)) {
+    res.status(403).json({
+      ok: false,
+      error: 'عنوان خارج الشبكة المحلية — مرفوض.',
+    });
+    return null;
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    res.status(400).json({ ok: false, error: 'منفذ غير صالح.' });
+    return null;
+  }
+  if (allowedPorts && !allowedPorts.has(port)) {
+    res.status(403).json({
+      ok: false,
+      error: `المنفذ ${port} غير مسموح لهذا الجهاز.`,
+    });
+    return null;
+  }
+  return { ip, port };
+}
+
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -170,13 +285,25 @@ async function startServer() {
   });
 
   // 2. HARDWARE PROXY API ROUTES (LAN Printer, Biometric, Access Gate)
-  app.post('/api/hardware/print-network', (req: Request, res: Response) => {
+  app.post(
+    '/api/hardware/print-network',
+    requireLocalOrigin,
+    hardwareRateLimit,
+    (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '').trim();
-      const port = Number(req.body?.port) || 9100;
+      const target = resolveHardwareTarget(req, res, PRINTER_PORTS);
+      if (!target) return;
+      const { ip, port } = target;
       const buffer = Buffer.from(String(req.body?.data || ''), 'base64');
-      if (!ip || !buffer.length) {
+      if (!buffer.length) {
         res.status(400).json({ ok: false, error: 'Invalid IP or payload' });
+        return;
+      }
+      if (buffer.length > HARDWARE_MAX_PRINT_BYTES) {
+        res.status(413).json({
+          ok: false,
+          error: 'حجم بيانات الطباعة أكبر من الحد المسموح.',
+        });
         return;
       }
       const socket = new net.Socket();
@@ -206,10 +333,15 @@ async function startServer() {
     }
   });
 
-  app.post('/api/hardware/biometric-test', (req: Request, res: Response) => {
+  app.post(
+    '/api/hardware/biometric-test',
+    requireLocalOrigin,
+    hardwareRateLimit,
+    (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '192.168.1.201').trim();
-      const port = Number(req.body?.port) || 4370;
+      const target = resolveHardwareTarget(req, res, new Set([4370]));
+      if (!target) return;
+      const { ip, port } = target;
       const socket = new net.Socket();
       let settled = false;
       const finish = (ok: boolean, msg: string) => {
@@ -231,10 +363,15 @@ async function startServer() {
     }
   });
 
-  app.post('/api/hardware/gate-test', (req: Request, res: Response) => {
+  app.post(
+    '/api/hardware/gate-test',
+    requireLocalOrigin,
+    hardwareRateLimit,
+    (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '192.168.1.205').trim();
-      const port = Number(req.body?.port) || 80;
+      const target = resolveHardwareTarget(req, res, new Set([80, 443, 8080, 9000]));
+      if (!target) return;
+      const { ip, port } = target;
       const socket = new net.Socket();
       let settled = false;
       const finish = (ok: boolean, msg: string) => {
