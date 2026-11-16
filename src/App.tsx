@@ -72,6 +72,11 @@ import {
   getInitialWholesaleForActivity,
 } from './data/initialData';
 import { LoginScreen } from './components/LoginScreen';
+import {
+  normalizeCategoryId,
+  normalizeProductCategories,
+  resolveSectorKey,
+} from './data/productCategories';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
@@ -715,8 +720,16 @@ export default function App() {
     const storedProducts = loadStoredState<Product[]>(storageKey, []).filter((p) =>
       isProductMatchingMode(p, mode, salonGender)
     );
-    const storedById = new Map(storedProducts.map((p) => [p.id, p]));
-    const customUserProducts = storedProducts.filter((p) => p.id.startsWith('prod-'));
+    // Products saved by an older build still carry the legacy five coffee
+    // category ids. Map them to the real per-sector categories on load so an
+    // existing installation keeps its catalogue and its reports.
+    const sectorKey = resolveSectorKey(mode);
+    const storedById = new Map(
+      normalizeProductCategories(storedProducts, sectorKey).map((p) => [p.id, p])
+    );
+    const customUserProducts = storedProducts
+      .filter((p) => p.id.startsWith('prod-'))
+      .map((p) => normalizeProductCategories([p], sectorKey)[0]);
     const baseCatalog = getBaseCatalogForMode(mode, salonGender).map(
       (baseItem) => storedById.get(baseItem.id) || baseItem
     );
@@ -737,7 +750,20 @@ export default function App() {
     const stored = loadStoredState<Order[]>(storageKey, []).filter((o) =>
       isOrderMatchingMode(o, mode, salonGender)
     );
-    const customOrders = stored.filter(
+    // Orders carry a snapshot of the product, so their category has to be
+    // migrated as well, otherwise historical reports lose their categories.
+    const sectorKey = resolveSectorKey(mode);
+    const migratedOrders = stored.map((o) => ({
+      ...o,
+      items: (o.items || []).map((it) => ({
+        ...it,
+        product: {
+          ...it.product,
+          category: normalizeCategoryId(sectorKey, it.product?.category || ''),
+        },
+      })),
+    }));
+    const customOrders = migratedOrders.filter(
       (o) => o.id !== 'ord-1' && o.id !== 'ord-2' && o.id !== 'ord-3'
     );
     const defaultForMode = getInitialOrdersForActivity(mode, salonGender).map((o) => ({
@@ -1954,15 +1980,15 @@ export default function App() {
 
     const p0 = products[0] || {
       id: 'p1',
-      sku: 'BN-01',
-      nameAr: 'بن كولومبي سوبريمو (250 جم)',
-      nameEg: 'ثمن بن كولومبي محوج مخصوص',
-      nameEn: 'Colombian Beans',
-      category: 'specialty_beans' as const,
-      price: 175,
-      cost: 110,
+      sku: 'GEN-01',
+      nameAr: 'صنف تجريبي',
+      nameEg: 'صنف تجريبي',
+      nameEn: 'Sample item',
+      category: 'general',
+      price: 100,
+      cost: 60,
       stock: 25,
-      unit: '250 جم',
+      unit: 'قطعة',
       lowStockThreshold: 5,
     };
     const p1 = products[1] || p0;
