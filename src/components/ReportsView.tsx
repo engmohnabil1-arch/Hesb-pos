@@ -43,6 +43,7 @@ import {
   BusinessActivityMode,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { categoriesForSector } from '../data/productCategories';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 
 interface ReportsViewProps {
@@ -278,93 +279,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     periodMultiplier;
 
   // 6. Category Matrix (Sales, COGS, Cost %, Net Profit per Category - Adapted to Activity)
-  const categoryDefinitions: { id: Product['category']; name: string }[] = isGym
-    ? [
-        { id: 'specialty_beans', name: 'باقات واشتراكات العضوية' },
-        { id: 'espresso_drinks', name: 'التدريب الشخصي (PT) والتأهيل' },
-        { id: 'cold_signature', name: 'المكملات الغذائية والبروتين بار' },
-        { id: 'pastries', name: 'الحصص اليومية وInBody والساونا' },
-        { id: 'gear', name: 'الإكسسوارات والمستلزمات الرياضية' },
-      ]
-    : isProduce
-    ? [
-        { id: 'specialty_beans', name: 'الخضروات اليومية الطازجة بالوزن' },
-        { id: 'espresso_drinks', name: 'فواكه الموسم والمانجو والفواكه المستوردة' },
-        { id: 'cold_signature', name: 'الورقيات وخضرة المحشي والسلطة' },
-        { id: 'pastries', name: 'الخضار المجهز والمقور الجاهز للطبخ' },
-        { id: 'gear', name: 'شنط وبوكسات التوفير العائلية والتمور' },
-      ]
-    : isSalon
-    ? [
-        { id: 'specialty_beans', name: 'خدمات القص والتدريج والتصفيف والسشوار' },
-        { id: 'espresso_drinks', name: 'تنظيف البشرة والهيدرافيشال والباديكير' },
-        { id: 'cold_signature', name: 'جلسات البروتين والفيلر والصبغات' },
-        { id: 'pastries', name: 'باقات العرسان والعرايس VIP والميك آب' },
-        { id: 'gear', name: 'مستحضرات العناية المنزلية والسيروم والواكس' },
-      ]
-    : isElectrical
-    ? [
-        { id: 'specialty_beans', name: 'الأسلاك والكابلات ولوحات التوزيع' },
-        { id: 'espresso_drinks', name: 'الإضاءة الليد والكشافات والسبوتات' },
-        { id: 'pastries', name: 'المفاتيح والبرايز والتشطيبات' },
-        { id: 'gear', name: 'العدد اليدوية والمعدات الكهربائية' },
-        { id: 'cold_signature', name: 'الشفاطات ومستلزمات التركيب' },
-      ]
-    : isBookstore
-    ? [
-        { id: 'specialty_beans', name: 'الكتب الخارجية والمناهج الدراسية' },
-        { id: 'espresso_drinks', name: 'خدمات التصوير والطباعة والتغليف' },
-        { id: 'pastries', name: 'الكشاكيل والدفاتر والأقلام' },
-        { id: 'cold_signature', name: 'الأدوات الهندسية والفنية' },
-        { id: 'gear', name: 'الشنط المدرسية والآلات الحاسبة' },
-      ]
-    : isPerfumery
-    ? [
-        { id: 'specialty_beans', name: 'العطور المركبة الجاهزة والخلطات الملكية' },
-        { id: 'espresso_drinks', name: 'دهن العود والمسك الأبيض والتولات' },
-        { id: 'cold_signature', name: 'الزيوت العطرية الخام (سويسري وفرنسي)' },
-        { id: 'pastries', name: 'البخور الملكي والمعطرات' },
-        { id: 'gear', name: 'الزجاجات الكريستال وبوكسات الهدايا' },
-      ]
-    : isCoffeeMill
-    ? [
-        { id: 'specialty_beans', name: 'حبوب البن المحمص والتوليفات' },
-        { id: 'cold_signature', name: 'الحبهان والزعفران والتوابل' },
-        { id: 'espresso_drinks', name: 'مشروبات التذوق والإسبريسو' },
-        { id: 'pastries', name: 'التمور الفاخرة والمكسرات' },
-        { id: 'gear', name: 'معدات القهوة والكنك والفلاتر' },
-      ]
-    : isFashion
-    ? [
-        { id: 'specialty_beans', name: 'الملابس الرجالي والكاجوال' },
-        { id: 'espresso_drinks', name: 'الأزياء الحريمي والعبايات' },
-        { id: 'cold_signature', name: 'ملابس الأطفال وحديثي الولادة' },
-        { id: 'pastries', name: 'الأحذية والشنط والجلود' },
-        { id: 'gear', name: 'الإكسسوارات والساعات والعطور' },
-      ]
-    : isSupermarket
-    ? [
-        { id: 'specialty_beans', name: 'البقالة الجافة والسلع الأساسية' },
-        { id: 'espresso_drinks', name: 'الألبان والأجبان والمبردات' },
-        { id: 'cold_signature', name: 'المشروبات والعصائر والمياه' },
-        { id: 'pastries', name: 'السناكس والحلويات والمخبوزات' },
-        { id: 'gear', name: 'المنظفات والعناية المنزلية' },
-      ]
-    : isCafe
-    ? [
-        { id: 'espresso_drinks', name: 'بار الإسبريسو والمشروبات الساخنة' },
-        { id: 'cold_signature', name: 'الآيس كوفي والفرابيه والسموزي' },
-        { id: 'specialty_beans', name: 'الكرواسون وساندوتشات الكافيه' },
-        { id: 'pastries', name: 'الوافل والكريب والتشيز كيك' },
-        { id: 'gear', name: 'الإضافات والآيس كريم والصوصات' },
-      ]
-    : [
-        { id: 'specialty_beans', name: 'المشويات والأطباق الرئيسية' },
-        { id: 'espresso_drinks', name: 'الساندوتشات والبيتزا والبرجر' },
-        { id: 'cold_signature', name: 'المشروبات الساخنة والباردة' },
-        { id: 'pastries', name: 'الحلويات الشرقية والغربية' },
-        { id: 'gear', name: 'المقبلات والسلطات والإضافات' },
-      ];
+  // The category matrix reads the registry, so the report always shows the
+  // same categories the product form and the catalogue use.
+  const categoryDefinitions: { id: Product['category']; name: string }[] = categoriesForSector(
+    businessType as string | undefined
+  ).map((c) => ({ id: c.id, name: c.labelAr }));
 
   const categoryAnalytics = categoryDefinitions.map((catDef) => {
     let soldQty = 0;
