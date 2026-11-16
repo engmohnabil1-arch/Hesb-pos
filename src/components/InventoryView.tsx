@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Plus,
   Minus,
@@ -22,6 +22,11 @@ import {
   Database,
 } from 'lucide-react';
 import { Product, RoastingBatch, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
+import {
+  categoriesForSector,
+  categoryLabelAr,
+  usedCategoryIds,
+} from '../data/productCategories';
 import { formatCurrency } from '../utils/formatters';
 import {
   downloadMenuCsvTemplate,
@@ -78,6 +83,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   >('products');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+
+  // The filter tabs are built from the category registry and the catalogue
+  // itself, so a sector always sees its own categories instead of a fixed
+  // list of five that belonged to a different business.
+  const inventoryCategoryTabs = useMemo<Array<{ id: string; label: string; count: number }>>(() => {
+    const grid = categoriesForSector(businessType as string | undefined);
+    const known = new Set(grid.map((c) => c.id));
+    const extra = usedCategoryIds(products).filter((id) => !known.has(id));
+    const rows = [
+      ...grid.map((c) => ({
+        id: c.id,
+        label: c.shortName,
+        count: products.filter((p) => p.category === c.id).length,
+      })),
+      ...extra.map((id) => ({
+        id,
+        label: categoryLabelAr(id),
+        count: products.filter((p) => p.category === id).length,
+      })),
+    ];
+    return [{ id: 'all', label: 'كل الأصناف', count: products.length }, ...rows];
+  }, [products, businessType]);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -649,113 +676,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {/* Search & Main Category Filter Bar */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1 md:pb-0">
-              {[
-                { id: 'all', label: 'كل الأصناف', count: products.length },
-                {
-                  id: 'specialty_beans',
-                  label: isPatisserie
-                    ? 'شرقي بالوزن وسمن بلدي'
-                    : isProduce
-                    ? 'خضروات يومية طازجة'
-                    : isSalon
-                    ? 'قص وتصفيف واستشوار'
-                    : isGym
-                    ? 'باقات واشتراكات العضوية'
-                    : isElectrical
-                    ? 'أسلاك وكابلات'
-                    : isBookstore
-                    ? 'كتب ومناهج'
-                    : isPerfumery
-                    ? 'عطور تركيب'
-                    : isCoffeeMill
-                    ? 'بن محمص وتوليفات'
-                    : isFashion
-                    ? 'رجالي وكاجوال'
-                    : isSupermarket
-                    ? 'بقالة وسلع أساسية'
-                    : isCafe
-                    ? 'مخبوزات وكرواسون'
-                    : 'مشويات وأطباق رئيسية',
-                  count: products.filter((p) => p.category === 'specialty_beans').length,
-                },
-                {
-                  id: 'drinks',
-                  label: isPatisserie
-                    ? 'تورت وجاتوهات وكحك ونواعم'
-                    : isProduce
-                    ? 'فواكه الموسم وخضار مجهز'
-                    : isSalon
-                    ? 'تنظيف بشرة وبروتين وصبغات'
-                    : isGym
-                    ? 'تدريب PT ومكملات'
-                    : isElectrical
-                    ? 'إضاءة ليد وشفاطات'
-                    : isBookstore
-                    ? 'تصوير وأدوات هندسية'
-                    : isPerfumery
-                    ? 'دهن عود وزيوت خام'
-                    : isCoffeeMill
-                    ? 'حبهان وتوابل ومشروبات'
-                    : isFashion
-                    ? 'حريمي وبناطيل وجينز'
-                    : isSupermarket
-                    ? 'ألبان ومجمدات ومشروبات'
-                    : isCafe
-                    ? 'قهوة ومشروبات ساخنة وباردة'
-                    : 'برجر وساندوتشات ومشروبات',
-                  count: products.filter((p) => p.category === 'espresso_drinks' || p.category === 'cold_signature').length,
-                },
-                {
-                  id: 'pastries',
-                  label: isPatisserie
-                    ? 'كرواسون ومخبوزات وساليزون'
-                    : isProduce
-                    ? 'ورقيات وخضرة محشي وسلطة'
-                    : isSalon
-                    ? 'باقات العريس والعروسة والميكب'
-                    : isGym
-                    ? 'حصص يومية وInBody'
-                    : isElectrical
-                    ? 'مفاتيح وبرايز'
-                    : isBookstore
-                    ? 'كشاكيل وأقلام'
-                    : isPerfumery
-                    ? 'بخور ومعطرات'
-                    : isCoffeeMill
-                    ? 'تمور ومكسرات وضيافة'
-                    : isFashion
-                    ? 'أحذية وشنط'
-                    : isSupermarket
-                    ? 'سناكس وحلويات ومخبوزات'
-                    : 'حلويات شرقية وغربية',
-                  count: products.filter((p) => p.category === 'pastries').length,
-                },
-                {
-                  id: 'gear',
-                  label: isPatisserie
-                    ? 'بولات جيلاتو وإضافات وحفلات'
-                    : isProduce
-                    ? 'تمور وبوكسات وشنط التوفير'
-                    : isSalon
-                    ? 'سيروم وواكس وعناية منزلية'
-                    : isGym
-                    ? 'إكسسوارات ومستلزمات رياضية'
-                    : isElectrical
-                    ? 'عدد ومعدات كهربائية'
-                    : isBookstore
-                    ? 'شنط وآلات حاسبة'
-                    : isPerfumery
-                    ? 'زجاجات وعلب هدايا'
-                    : isCoffeeMill
-                    ? 'كنك ومطاحن وفلاتر'
-                    : isFashion
-                    ? 'إكسسوارات وأحزمة'
-                    : isSupermarket
-                    ? 'منظفات وعناية منزلية'
-                    : 'مقبلات وإضافات',
-                  count: products.filter((p) => p.category === 'gear').length,
-                },
-              ].map((cat) => (
+              {inventoryCategoryTabs.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
