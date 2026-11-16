@@ -30,6 +30,7 @@ import {
   CartItem,
 } from '../types';
 import { formatCurrency, generateInvoiceQrData } from '../utils/formatters';
+import { categoriesForSector } from '../data/productCategories';
 import { getActivityThemeConfig, AppLogo } from './AppLogo';
 
 interface SmartQrMenuModalProps {
@@ -811,42 +812,12 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
 
                 {/* Category Filter Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5 pb-1">
-                  {[
+{[
                     { id: 'all', label: 'كل الأصناف' },
-                    {
-                      id: 'specialty_beans',
-                      label:
-                        businessType === 'retail_fashion'
-                          ? 'ملابس رجالي وكاجوال'
-                          : businessType === 'supermarket'
-                          ? 'بقالة وسلع أساسية'
-                          : 'المشويات والوجبات',
-                    },
-                    {
-                      id: 'espresso_drinks',
-                      label:
-                        businessType === 'retail_fashion'
-                          ? 'ملابس حريمي وعبايات'
-                          : businessType === 'supermarket'
-                          ? 'ألبان وجبن ومبردات'
-                          : 'الساندوتشات والبرجر',
-                    },
-                    {
-                      id: 'cold_signature',
-                      label:
-                        businessType === 'retail_fashion'
-                          ? 'أحذية وشنط'
-                          : businessType === 'supermarket'
-                          ? 'مشروبات وعصائر'
-                          : 'المشروبات والعصائر',
-                    },
-                    {
-                      id: 'pastries',
-                      label:
-                        businessType === 'retail_fashion'
-                          ? 'إكسسوارات وعطور'
-                          : 'الحلويات والمخبوزات',
-                    },
+                    ...categoriesForSector(businessType as string | undefined).map((c) => ({
+                      id: c.id,
+                      label: c.shortName,
+                    })),
                   ].map((cat) => {
                     const active = menuCategory === cat.id;
                     return (
