@@ -36,6 +36,11 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://www.hesbapos.com/video.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.hesbapos.com/privacy-policy.html</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
