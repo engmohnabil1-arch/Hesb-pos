@@ -158,7 +158,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
         nameEn: 'Aggregator Order Item',
         price: 50,
         cost: 25,
-        category: 'espresso_drinks',
+        category: 'sandwiches_pizza',
         stock: 999,
         unit: 'وجبة',
       };
@@ -176,15 +176,15 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
   const loadPresetSimulator = (type: 'drinks' | 'meals' | 'dessert') => {
     let presetText = '';
     if (type === 'drinks') {
-      const p1 = products.find((p) => p.category === 'espresso_drinks') || products[0];
-      const p2 = products.find((p) => p.category === 'cold_signature') || products[1] || products[0];
+      const p1 = products.find((p) => p.category === 'sandwiches_pizza') || products[0];
+      const p2 = products.find((p) => p.category === 'beverages') || products[1] || products[0];
       presetText = `2x ${p1?.nameEg || 'كابتشينو'}\n1x ${p2?.nameEg || 'سبانش لاتيه بارد'}\nملاحظة: بدون سكر`;
     } else if (type === 'meals') {
       const p1 = products[0];
       const p2 = products[Math.min(2, products.length - 1)];
       presetText = `2x ${p1?.nameEg || 'وجبة رئيسية'}\n1x ${p2?.nameEg || 'مقبلات وسلطة'}\nملاحظة: زيادة صوص`;
     } else {
-      const p1 = products.find((p) => p.category === 'pastries') || products[0];
+      const p1 = products.find((p) => p.category === 'desserts') || products[0];
       presetText = `3x ${p1?.nameEg || 'كرواسون زبدة فرنسي'}\nملاحظة: تسخين`;
     }
     handleParseRawText(presetText);
