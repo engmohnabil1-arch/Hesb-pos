@@ -50,13 +50,6 @@ export type ActiveTab =
   | 'about';
 export type UserRole = 'cashier' | 'manager' | 'accountant' | 'admin';
 
-export type AppThemeId =
-  | 'royal_gold'
-  | 'morning_latte'
-  | 'turquoise_copper'
-  | 'roastery_emerald'
-  | 'warm_mocha';
-
 export type KitchenWorkflowMode =
   | 'dual_printers'
   | 'printer_plus_kds'
@@ -158,9 +151,7 @@ export type SoftwareBrandId =
 export interface SystemSetupConfig {
   deviceEdition: DeviceTargetEdition;
   kitchenWorkflow: KitchenWorkflowMode;
-  themeId: AppThemeId;
   autoPrintOnCheckout: boolean;
-  allowCashierThemeSwitch: boolean;
   taxRatePercent?: number;
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
   serviceChargePercent?: number;
