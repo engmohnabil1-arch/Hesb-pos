@@ -1853,8 +1853,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         o.items
                           .filter(
                             (i) =>
-                              i.product.category === 'specialty_beans' ||
-                              i.product.category === 'pastries'
+                              i.product.category === 'memberships' ||
+                              i.product.category === 'classes_sauna'
                           )
                           .reduce((acc, i) => acc + i.product.price * i.quantity, 0),
                       0
