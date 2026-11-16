@@ -139,12 +139,56 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
   };
 }
 
+/**
+ * Artefacts that must NEVER reach the published site.
+ *
+ * developer-vault/ holds the private Ed25519 authority: the issuer CLI and
+ * the core signing module. The private key lives outside git, but the
+ * authority can still mint certificates, so nothing from it may be part of
+ * the deployed output. The client bundle only ever needs the public key.
+ *
+ * This guard also strips any developer keygen dropped into public/ by
+ * mistake.
+ */
+const HESBA_NON_PUBLISHABLE = [
+  'Hesba-Developer-Keygen.html',
+  'Hesba-Developer-Keygen.html.gz',
+  'Hesba-Private-Authority.html',
+  'developer.html',
+];
+
+function hesbaPublishGuardPlugin(): Plugin {
+  return {
+    name: 'hesba-publish-guard',
+    apply: 'build',
+    closeBundle() {
+      try {
+        const distDir = path.resolve(__dirname, 'dist');
+        const publicDir = path.resolve(__dirname, 'public');
+        for (const name of HESBA_NON_PUBLISHABLE) {
+          for (const dir of [distDir, publicDir]) {
+            const target = path.join(dir, name);
+            if (fs.existsSync(target)) {
+              fs.unlinkSync(target);
+              console.log(`[hesba-publish-guard] removed non-publishable file: ${target}`);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[hesba-publish-guard] failed to clean non-publishable files:', err);
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
       hesbaStandaloneBundleUpdaterPlugin(),
+      // Runs after the standalone bundle updater, which rewrites public/.
+      hesbaPublishGuardPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -263,8 +307,14 @@ export default defineConfig(() => {
       },
     },
     define: {
+      // The AI provider key must never be baked into the client bundle: the
+      // bundle is a public, downloadable file. Inlining it here leaks the key
+      // to every customer. It is now opt-in for local development only;
+      // production has to proxy the provider call through a server function.
       'process.env.OPENROUTER_API_KEY': JSON.stringify(
-        process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
+        process.env.VITE_ALLOW_CLIENT_AI_KEY === 'true'
+          ? process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY || ''
+          : ''
       ),
     },
     optimizeDeps: {
