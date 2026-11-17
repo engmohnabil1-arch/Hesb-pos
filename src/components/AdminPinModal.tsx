@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, X, Delete, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Lock, X, Delete, AlertCircle } from 'lucide-react';
 import { verifyPinInput } from '../utils/securityEngine';
 
 export interface ManagerOverrideReasonOption {
@@ -157,7 +157,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
                       setSelectedReasonIdx(idx);
                       setCustomReason('');
                     }}
-                    className={`w-full text-right px-3 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
+                    className={`w-full text-start px-3 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
                       active
                         ? opt.isWaste
                           ? 'bg-rose-50 border-rose-500 text-rose-800'
