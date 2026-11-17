@@ -1,23 +1,15 @@
 import React, { useState } from 'react';
 import {
   X,
-  QrCode,
   FileText,
   CheckCircle2,
-  AlertCircle,
-  Plus,
-  Trash2,
-  Copy,
   Check,
-  ShoppingBag,
-  ArrowRight,
   Bike,
 } from 'lucide-react';
 import {
   Product,
   CartItem,
   DeliveryAggregatorPlatform,
-  DeliveryAggregatorConfig,
 } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 
@@ -49,7 +41,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
   );
   const [customerName, setCustomerName] = useState<string>('عميل منصة جاهز');
   const [customerPhone, setCustomerPhone] = useState<string>('0501234567');
-  const [customerAddress, setCustomerAddress] = useState<string>(
+  const [customerAddress] = useState<string>(
     'حي العليا، شارع التحلية - استلام كابتن التوصيل'
   );
   const [receiptRawText, setReceiptRawText] = useState<string>('');
@@ -407,7 +399,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('drinks')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-start text-xs transition-colors cursor-pointer"
                 >
                   <div className="font-bold text-slate-900">مشروبات ساخنة وباردة</div>
                   <div className="text-[10px] text-slate-500 mt-0.5">2 كابتشينو + لاتيه بارد</div>
@@ -415,7 +407,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('meals')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-start text-xs transition-colors cursor-pointer"
                 >
                   <div className="font-bold text-slate-900">وجبات وساندوتشات</div>
                   <div className="text-[10px] text-slate-500 mt-0.5">2 وجبة رئيسية + مقبلات</div>
@@ -423,7 +415,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('dessert')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-start text-xs transition-colors cursor-pointer"
                 >
                   <div className="font-bold text-slate-900">مخبوزات وحلويات</div>
                   <div className="text-[10px] text-slate-500 mt-0.5">3 كرواسون زبدة</div>
