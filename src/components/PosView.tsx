@@ -16,14 +16,12 @@ import {
   Coffee,
   ShoppingBag,
   Lock,
-  Armchair,
   Bike,
   PauseCircle,
   PlayCircle,
   User,
   Printer,
   Receipt,
-  Globe,
   X,
   SlidersHorizontal,
   Scale,
@@ -41,8 +39,6 @@ import {
   Users,
   Scissors,
   Crown,
-  Clock,
-  ChevronDown,
   ShoppingCart,
   ArrowRight,
   Keyboard,
@@ -51,7 +47,6 @@ import {
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts, KEYBOARD_HIGHWAY_ITEMS } from '../hooks/useKeyboardShortcuts';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
-import { getActivityThemeConfig } from './AppLogo';
 import {
   Product,
   CartItem,
@@ -85,11 +80,8 @@ import {
   parseScaleBarcodeEan13,
 } from '../utils/formatters';
 import {
-  calculateOrderTaxes,
   generateUuidV4,
   generateZatcaTlvBase64,
-  formatHijriDate,
-  SUPPORTED_PAYMENT_METHODS,
 } from '../utils/taxAndEInvoicingEngine';
 import { ShiftXReportModal } from './ShiftXReportModal';
 import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
@@ -107,11 +99,6 @@ import {
 import { GeneralCommercialHub } from './GeneralCommercialHub';
 import { PatisserieStudioHub } from './PatisserieStudioHub';
 import { AggregatorImportModal } from './AggregatorImportModal';
-import {
-  listenAggregatorOrders,
-  AggregatorIncomingOrder,
-  removePendingAggregatorOrder,
-} from '../utils/deliveryIntegrationDraft';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
@@ -137,7 +124,6 @@ interface PosViewProps {
   dialect: Dialect;
   onOrderCompleted: (order: Order) => void;
   onOpenBarcodeScanner: () => void;
-  onOpenShiftClosing: () => void;
   onOpenDeliveryCrm?: () => void;
   kdsTickets?: KdsTicket[];
   onUpdateTicketStatus?: (ticketId: string, status: 'new' | 'preparing' | 'ready' | 'delivered') => void;
@@ -181,7 +167,6 @@ interface PosViewProps {
     approvedByLabel?: string
   ) => void;
   onRecordWasteStock?: (product: Product, quantity: number, reason: string) => void;
-  onTemporaryBreakLock?: () => void;
   reopenedOrder?: Order | null;
   onClearReopenedOrder?: () => void;
   scannedProduct?: Product | null;
@@ -197,7 +182,6 @@ interface PosViewProps {
   onClearPreselectedDeliveryCustomer?: () => void;
   onRestoreDefaultProducts?: () => void;
   receiptSettings?: ReceiptSettings;
-  onOpenXReport?: () => void;
 }
 
 const DRINK_SUGAR_OPTIONS = ['سادة', 'على الريحة', 'مظبوط', 'زيادة', 'عسل نحل', 'سكر دايت'];
@@ -238,7 +222,6 @@ export const PosView: React.FC<PosViewProps> = ({
   dialect,
   onOrderCompleted,
   onOpenBarcodeScanner,
-  onOpenShiftClosing,
   onOpenDeliveryCrm,
   permissions,
   tables = [],
@@ -266,7 +249,6 @@ export const PosView: React.FC<PosViewProps> = ({
   onEditDrawerPayout,
   onDeleteDrawerPayout,
   onRecordWasteStock,
-  onTemporaryBreakLock,
   reopenedOrder,
   onClearReopenedOrder,
   scannedProduct,
@@ -278,7 +260,6 @@ export const PosView: React.FC<PosViewProps> = ({
   onClearPreselectedDeliveryCustomer,
   onRestoreDefaultProducts,
   receiptSettings,
-  onOpenXReport,
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
   const [isLocalXReportOpen, setIsLocalXReportOpen] = useState(false);
@@ -299,8 +280,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
   const [drawerKickToast, setDrawerKickToast] = useState<string>('');
-  const barcodeScanBufferRef = useRef<string>('');
-  const lastScanKeyTimeRef = useRef<number>(0);
 
   // Track if items in cart have already been sent/printed or locked so any reduction/deletion requires Manager PIN
   const [isEditingPrintedOrder, setIsEditingPrintedOrder] = useState<boolean>(false);
@@ -322,14 +301,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [selectedAggregator, setSelectedAggregator] = useState<DeliveryAggregatorPlatform>('direct');
   const [aggregatorOrderRef, setAggregatorOrderRef] = useState<string>('');
   const [isAggregatorImportOpen, setIsAggregatorImportOpen] = useState(false);
-  const [incomingAggregatorOrder, setIncomingAggregatorOrder] = useState<AggregatorIncomingOrder | null>(null);
-
-  useEffect(() => {
-    const unsub = listenAggregatorOrders((order) => {
-      setIncomingAggregatorOrder(order);
-    });
-    return () => unsub();
-  }, []);
 
   // Petty Cash / Drawer Payout Modal State
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
@@ -1112,31 +1083,6 @@ export const PosView: React.FC<PosViewProps> = ({
     if (selectedCategory === 'all') return matchesSearch;
     return matchesSearch && p.category === selectedCategory;
   }), [modeProducts, selectedVirtualBrandId, searchQuery, selectedCategory]);
-
-  // Fast function-key picks (F5-F7): the 3 best sellers, falling back to the first visible items
-  const quickPickProducts = React.useMemo(() => {
-    const soldQty = new Map<string, number>();
-    (orders || []).forEach((o) => {
-      (o.items || []).forEach((it) => {
-        const pid = it?.product?.id;
-        if (!pid) return;
-        soldQty.set(pid, (soldQty.get(pid) || 0) + (it.quantity || 0));
-      });
-    });
-    const picks: typeof filteredProducts = [];
-    Array.from(soldQty.entries())
-      .sort((a, b) => b[1] - a[1])
-      .forEach(([pid]) => {
-        const found = modeProducts.find((p) => p.id === pid);
-        if (found && picks.length < 3 && !picks.some((x) => x.id === found.id)) picks.push(found);
-      });
-    if (picks.length < 3) {
-      filteredProducts.forEach((p) => {
-        if (picks.length < 3 && !picks.some((x) => x.id === p.id)) picks.push(p);
-      });
-    }
-    return picks;
-  }, [orders, modeProducts, filteredProducts]);
 
   // Desktop/tablet only: cursor lands in the product search the moment the POS opens
   useEffect(() => {
@@ -2290,7 +2236,7 @@ export const PosView: React.FC<PosViewProps> = ({
               {/* Single Clean Row: Active Chair / Specialist Buttons + Bookings Button */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span className="text-xs font-bold text-slate-600 shrink-0 ml-1 flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-slate-600 shrink-0 me-1 flex items-center gap-1.5">
                     <Scissors className={`h-3.5 w-3.5 ${isEffectiveWomen ? 'text-rose-600' : 'text-slate-700'}`} />
                     <span>{isEffectiveWomen ? 'المختصة:' : 'الكرسي:'}</span>
                   </span>
@@ -2398,7 +2344,7 @@ export const PosView: React.FC<PosViewProps> = ({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             {/* Integrated Search + Barcode Input */}
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -2455,9 +2401,9 @@ export const PosView: React.FC<PosViewProps> = ({
                   ? 'ابحث باسم السلعة أو امسح الباركود الموزون (Enter)...'
                   : 'ابحث باسم الصنف أو الكود أو امسح باركود الصنف / الميزان (Enter)...'
               }
-              className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-24 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white"
+              className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-9 pe-24 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white"
             />
-            <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
@@ -2584,7 +2530,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     role="dialog"
                     aria-modal="true"
                     aria-label="أدوات وعمليات الكاشير السريعة"
-                    className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-2.5 text-right"
+                    className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-2.5 text-start"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -2617,7 +2563,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
                           <Coins className="h-4 w-4" />
                         </div>
-                        <div className="text-right">
+                        <div className="text-start">
                           <div className="font-bold text-slate-900">فتح درج النقدية (F12)</div>
                           <div className="text-[10px] text-slate-600 font-medium">
                             إرسال نبضة فتح الدرج الحرارية المباشرة ESC/POS
@@ -2641,7 +2587,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <div className="h-9 w-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
                           <Monitor className="h-4 w-4" />
                         </div>
-                        <div className="text-right">
+                        <div className="text-start">
                           <div className="font-bold text-slate-900">
                             {isTouchModeLarge ? 'إيقاف وضع اللمس الكبير' : 'تفعيل وضع شاشات اللمس 15"'}
                           </div>
@@ -2669,7 +2615,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
                             <SlidersHorizontal className="h-4 w-4" />
                           </div>
-                          <div className="text-right">
+                          <div className="text-start">
                             <div className="font-bold text-slate-900">
                               {isSpecialHubOpen ? 'إخفاء أدوات النشاط التخصصي' : 'عرض أدوات النشاط التخصصي'}
                             </div>
@@ -2694,7 +2640,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           <div className="h-9 w-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
                             <Flame className="h-4 w-4" />
                           </div>
-                          <div className="text-right">
+                          <div className="text-start">
                             <div className="font-bold text-slate-900">عروض الكومبو التلقائية</div>
                             <div className="text-[10px] text-slate-600 font-medium">
                               عروض الوجبات والباقات والخصم التلقائي
@@ -2714,7 +2660,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           <div className="h-9 w-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 font-mono font-bold text-xs tabular-nums">
                             86
                           </div>
-                          <div className="text-right">
+                          <div className="text-start">
                             <div className="font-bold text-slate-900">
                               {is86ManageMode
                                 ? 'إنهاء وضع إيقاف الأصناف المؤقت'
@@ -2739,7 +2685,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-700 flex items-center justify-center shrink-0">
                           <Wallet className="h-4 w-4" />
                         </div>
-                        <div className="text-right">
+                        <div className="text-start">
                           <div className="font-bold text-slate-900">صرف نثرية من الدرج</div>
                           <div className="text-[10px] text-slate-500 font-medium">
                             سحب مصروف نقدي طارئ من الدرج أثناء الوردية
@@ -2759,7 +2705,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <div className="h-9 w-9 rounded-lg bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
                           <Coins className="h-4 w-4" />
                         </div>
-                        <div className="text-right">
+                        <div className="text-start">
                           <div className="font-bold text-slate-900">
                             محفظة نقاط الولاء والكاش باك
                           </div>
@@ -2780,7 +2726,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <div className="h-9 w-9 rounded-lg bg-sky-500/15 text-sky-700 flex items-center justify-center shrink-0">
                           <Monitor className="h-4 w-4" />
                         </div>
-                        <div className="text-right">
+                        <div className="text-start">
                           <div className="font-bold text-slate-900">
                             شاشة عرض العميل التفاعلية (CDS)
                           </div>
@@ -2827,7 +2773,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           <div className="h-9 w-9 rounded-lg bg-emerald-500/15 text-emerald-700 flex items-center justify-center shrink-0">
                             <Printer className="h-4 w-4" />
                           </div>
-                          <div className="text-right">
+                          <div className="text-start">
                             <div className="font-bold text-slate-900">
                               إعادة طباعة آخر بون ({lastOrder.orderNumber})
                             </div>
@@ -2851,7 +2797,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
                             <Plus className="h-4 w-4 stroke-[2.5]" />
                           </div>
-                          <div className="text-right">
+                          <div className="text-start">
                             <div className="font-bold">إضافة صنف جديد للمنيو</div>
                             <div className="text-[10px] text-emerald-700 font-medium">
                               إضافة صنف أو باركود جديد مباشرة من نقطة البيع
@@ -3014,7 +2960,7 @@ export const PosView: React.FC<PosViewProps> = ({
             )}
           </div>
         ) : layoutMode === 'grid' ? (
-          <div className={`grid ${isTouchModeLarge ? 'grid-cols-2 sm:grid-cols-3 gap-3.5' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'} max-h-[76vh] overflow-y-auto no-scrollbar pr-0.5 pb-3`}>
+          <div className={`grid ${isTouchModeLarge ? 'grid-cols-2 sm:grid-cols-3 gap-3.5' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'} max-h-[76vh] overflow-y-auto no-scrollbar ps-0.5 pb-3`}>
             {filteredProducts.map((p) => {
               const inCartItem = cart.find((i) => i.product.id === p.id);
               const isMarked86 = !!(outOfStock86Map[p.id] || p.isOutOfStock86);
@@ -3058,7 +3004,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     {/* Quantity Badge when in Cart */}
                     {inCartItem && (
-                      <div className="absolute top-2 left-2 h-6 min-w-[28px] px-1.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs flex items-center justify-center tabular-nums">
+                      <div className="absolute top-2 end-2 h-6 min-w-[28px] px-1.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs flex items-center justify-center tabular-nums">
                         {inCartItem.quantity}×
                       </div>
                     )}
@@ -3071,17 +3017,17 @@ export const PosView: React.FC<PosViewProps> = ({
                           e.stopPropagation();
                           toggleProduct86Status(p);
                         }}
-                        className="absolute top-2 right-2 rounded-md bg-rose-600 hover:bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow transition-colors whitespace-nowrap"
+                        className="absolute top-2 start-2 rounded-md bg-rose-600 hover:bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow transition-colors whitespace-nowrap"
                         title="اضغط لإعادة تفعيل الصنف للبيع"
                       >
                         موقوف مؤقتاً (86)
                       </button>
                     ) : isOutOfStock ? (
-                      <span className="absolute top-2 right-2 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                      <span className="absolute top-2 start-2 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow">
                         نفد
                       </span>
                     ) : isLowStock && canSeeStockAndProfits ? (
-                      <span className="absolute top-2 right-2 rounded-md bg-amber-500 px-2 py-0.5 text-[9px] font-bold text-white shadow tabular-nums">
+                      <span className="absolute top-2 start-2 rounded-md bg-amber-500 px-2 py-0.5 text-[9px] font-bold text-white shadow tabular-nums">
                         متبقي {p.stock}
                       </span>
                     ) : null}
@@ -3227,7 +3173,7 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
         ) : layoutMode === 'compact' ? (
           /* High-Density Compact Grid (24-30 items per screen for Supermarket, Roastery & Retail) */
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 max-h-[76vh] overflow-y-auto no-scrollbar pr-0.5 pb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 max-h-[76vh] overflow-y-auto no-scrollbar ps-0.5 pb-3">
             {filteredProducts.map((p) => {
               const inCartItem = cart.find((i) => i.product.id === p.id);
               const isMarked86 = !!(outOfStock86Map[p.id] || p.isOutOfStock86);
@@ -3590,7 +3536,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     status={selectedTable?.status === 'occupied' ? 'occupied' : 'available'}
                     size="sm"
                   />
-                  <div className="space-y-1 text-right">
+                  <div className="space-y-1 text-start">
                     <label htmlFor="pos-table-select" className="block text-[10px] font-bold text-slate-500">
                       اختيار الطاولة بالصالة:
                     </label>
@@ -3641,7 +3587,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                           {guestCount}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-600 mr-1">
+                        <span className="text-[10px] font-bold text-slate-600 ms-1">
                           {guestCount === 1 ? 'فرد' : guestCount === 2 ? 'فردين' : 'أفراد'}
                         </span>
                       </div>
@@ -3761,7 +3707,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       key={cust.id}
                       type="button"
                       onClick={() => handleSelectDeliveryCustomer(cust)}
-                      className="w-full text-right p-1.5 rounded-md hover:bg-sky-50 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      className="w-full text-start p-1.5 rounded-md hover:bg-sky-50 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 text-[11px] truncate">
@@ -3951,7 +3897,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                       {/* Price, Customize & Protected Delete */}
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono font-bold text-xs text-slate-900 min-w-[48px] text-left tabular-nums">
+                        <span className="font-mono font-bold text-xs text-slate-900 min-w-[48px] text-end tabular-nums">
                           {(item.product.price * item.quantity).toFixed(0)} ج
                         </span>
 
@@ -3995,10 +3941,10 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     {/* Inline Ultra-Simple Weight & EGP Amount Bar for Produce Seller */}
                     {businessType === 'produce_market' && (
-                      <div className="space-y-1.5 pt-1 pr-2 bg-emerald-50/60 p-2 rounded-lg border border-emerald-200/80">
+                      <div className="space-y-1.5 pt-1 ps-2 bg-emerald-50/60 p-2 rounded-lg border border-emerald-200/80">
                         {/* Row 1: Quick Weight Buttons */}
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] font-bold text-emerald-950 ml-1 flex items-center gap-1">
+                          <span className="text-[10px] font-bold text-emerald-950 me-1 flex items-center gap-1">
                             <Scale className="h-3 w-3 text-emerald-700" />
                             <span>تحديد الوزن:</span>
                           </span>
@@ -4033,7 +3979,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         {/* Row 2: Sell by Money Amount ("عايز بـ كام جنيه؟") */}
                         {item.product.price > 0 && (
                           <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-200/60">
-                            <span className="text-[10px] font-bold text-amber-950 ml-1 flex items-center gap-1">
+                            <span className="text-[10px] font-bold text-amber-950 me-1 flex items-center gap-1">
                               <Banknote className="h-3 w-3 text-amber-700" />
                               <span>أو بيع بالمبلغ:</span>
                             </span>
@@ -4063,12 +4009,12 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     {/* Inline Patisserie & Sweets Smart Weight / Money / Torta Bar */}
                     {businessType === 'patisserie_sweets' && (
-                      <div className="space-y-1.5 pt-1 pr-2 bg-amber-50/70 p-2 rounded-lg border border-amber-200/80">
+                      <div className="space-y-1.5 pt-1 ps-2 bg-amber-50/70 p-2 rounded-lg border border-amber-200/80">
                         {item.product.unit.includes('كيلو') ? (
                           <>
                             {/* Row 1: Quick Oriental/Kahk Weight Buttons */}
                             <div className="flex flex-wrap items-center gap-1">
-                              <span className="text-[10px] font-bold text-amber-950 ml-1 flex items-center gap-1">
+                              <span className="text-[10px] font-bold text-amber-950 me-1 flex items-center gap-1">
                                 <Scale className="h-3 w-3 text-amber-700" />
                                 <span>تحديد الوزن:</span>
                               </span>
@@ -4102,7 +4048,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             {/* Row 2: Sell Sweets by Money Amount ("عايز علبة بـ 100 أو 150 جنيه") */}
                             {item.product.price > 0 && (
                               <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-amber-200/60">
-                                <span className="text-[10px] font-bold text-rose-950 ml-1 flex items-center gap-1">
+                                <span className="text-[10px] font-bold text-rose-950 me-1 flex items-center gap-1">
                                   <Banknote className="h-3 w-3 text-rose-700" />
                                   <span>أو وزن بالمبلغ:</span>
                                 </span>
@@ -4133,7 +4079,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         ) : (
                           /* Quick Torta / Gateau / Tray Options */
                           <div className="flex flex-wrap items-center gap-1">
-                            <span className="text-[10px] font-bold text-rose-950 ml-1">
+                            <span className="text-[10px] font-bold text-rose-950 me-1">
                               تجهيز سريع:
                             </span>
                             {[
@@ -5322,6 +5268,19 @@ export const PosView: React.FC<PosViewProps> = ({
         <div className="space-y-2.5 pt-2 border-t border-slate-200">
           {/* Financial Breakdown Summary */}
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/90 space-y-1.5 text-xs">
+            {activeComboBadge && (
+              <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-2 py-1 text-[10px] font-bold">
+                <span>{activeComboBadge}</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveComboBadge('')}
+                  className="text-amber-700 hover:text-amber-950 cursor-pointer"
+                  aria-label="إزالة الشارة"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
             <div className="flex justify-between text-slate-600 text-[11px] font-semibold">
               <span>{isEn ? `Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)}):` : `المجموع الفرعي (${cart.reduce((s, i) => s + i.quantity, 0)} قطعة):`}</span>
               <span className="font-mono font-bold text-slate-800 tabular-nums">{formatCurrency(subtotal, currency, dialect)}</span>
@@ -5364,7 +5323,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   <span>{isEn ? '14% VAT & Discounts Applied' : 'شامل الضريبة والخصومات'}</span>
                 </span>
               </div>
-              <div className="text-right">
+              <div className="text-start">
                 <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900">
                   {formatCurrency(total, currency, dialect)}
                 </span>
@@ -5472,7 +5431,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 }`}>
                   <Banknote className="h-4 w-4" />
                 </span>
-                <div className="text-right leading-tight">
+                <div className="text-start leading-tight">
                   <div className="font-bold text-xs sm:text-sm">كاش فوري (F2)</div>
                   <div className="text-[10px] opacity-90 font-medium">
                     {hasCashInput && cashChange > 0 ? `إرجاع باقي ${cashChange.toFixed(0)}ج` : 'تحصيل وطباعة البون'}
@@ -5502,7 +5461,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 }`}>
                   <CreditCard className="h-4 w-4" />
                 </span>
-                <div className="text-right leading-tight">
+                <div className="text-start leading-tight">
                   <div className="font-bold text-xs sm:text-sm">بطاقة / فيزا (F4)</div>
                   <div className="text-[10px] opacity-85 font-medium">سحب بنكي فوري</div>
                 </div>
@@ -5755,7 +5714,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <span className="h-7 w-7 rounded-lg bg-white/15 text-white font-mono font-bold tabular-nums text-xs flex items-center justify-center">
                 {cart.length}
               </span>
-              <div className="text-right">
+              <div className="text-start">
                 <div className="text-xs font-bold leading-none text-white">مراجعة الفاتورة والدفع</div>
                 <div className="text-[10px] font-medium text-slate-300 mt-0.5">
                   اضغط للانتقال إلى الفاتورة وإتمام البون
@@ -6015,7 +5974,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     لا توجد مصروفات مسجلة من درج الكاشير حتى الآن في هذه الوردية.
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto ps-0.5">
                     {shiftDrawerExpenses.map((exp) => {
                       const isBeingEdited = editingExpenseId === exp.id;
                       const cleanDisplayTitle = exp.title.replace(/^نثرية من درج الكاشير:\s*/, '');
@@ -6619,14 +6578,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div className="relative sm:col-span-2">
-                          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                           <input
                             type="text"
                             aria-label="بحث برقم البون أو الوقت أو العميل"
                             value={refundOrderSearch}
                             onChange={(e) => setRefundOrderSearch(e.target.value)}
                             placeholder="ابحث برقم البون (مثال: 104) أو الوقت أو اسم/هاتف العميل..."
-                            className="w-full rounded-lg bg-white border border-slate-200 pr-8 pl-3 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
+                            className="w-full rounded-lg bg-white border border-slate-200 ps-8 pe-3 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
                           />
                         </div>
                         <select
@@ -6693,7 +6652,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <strong className="font-mono tabular-nums text-slate-900 text-sm">
                           {targetRefundOrder.orderNumber}
                         </strong>
-                        <span className="text-[10px] text-slate-500 mr-2 tabular-nums">
+                        <span className="text-[10px] text-slate-500 ms-2 tabular-nums">
                           ({targetRefundOrder.timestamp})
                         </span>
                         <div className="text-[11px] text-slate-600 mt-0.5">
@@ -6802,7 +6761,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     {/* Items Table */}
                     <div className="rounded-xl border border-slate-200 overflow-hidden">
-                      <table className="w-full text-right text-xs">
+                      <table className="w-full text-start text-xs">
                         <thead className="bg-slate-100 text-slate-700 font-bold">
                           <tr>
                             <th className="p-2.5">الصنف في الفاتورة</th>
@@ -7649,7 +7608,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <div className="h-9 w-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
                 <ShoppingBag className="h-4 w-4 text-white" />
               </div>
-              <div className="text-right">
+              <div className="text-start">
                 <div className="text-xs font-bold">
                   {isEn
                     ? `${cart.reduce((s, i) => s + i.quantity, 0)} items in cart`
@@ -7672,7 +7631,7 @@ export const PosView: React.FC<PosViewProps> = ({
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
           {showKeyboardHighway ? (
             <div className="flex-1 bg-white/95 backdrop-blur-xs text-slate-800 border border-slate-200 rounded-xl p-1.5 px-3 shadow-md flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold shrink-0 text-slate-700 pl-2 border-l border-slate-200">
+              <div className="flex items-center gap-2 text-xs font-bold shrink-0 text-slate-700 pe-2 border-e border-slate-200">
                 <Keyboard className="h-4 w-4 text-slate-500" />
                 <span>الاختصارات السريعة:</span>
               </div>
@@ -7750,7 +7709,7 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={toggleKeyboardHighway}
-              className="mr-auto flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm text-xs font-bold transition-colors cursor-pointer"
+              className="ms-auto flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white text-slate-700 hover:text-slate-900 border border-slate-200 shadow-sm text-xs font-bold transition-colors cursor-pointer"
             >
               <Keyboard className="h-4 w-4 text-slate-500" />
               <span>إظهار الاختصارات (F1-F12)</span>
