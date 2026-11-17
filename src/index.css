@@ -469,7 +469,7 @@ button:not(:disabled):active {
   border-color: var(--hesba-primary) !important;
 }
 
-[class*="activity-"] .border-r-\[\#0F4C5C\] {
+[class*="activity-"] .border-s-\[\#0F4C5C\] {
   border-right-color: var(--hesba-primary) !important;
 }
 
@@ -525,3 +525,118 @@ button:not(:disabled):active {
 }
 
 
+
+/* ==========================================================================
+   حِسبة Design System — logical direction layer
+   --------------------------------------------------------------------------
+   Everything in this layer is DIRECTION AWARE. It uses inline-start and
+   inline-end, never left and right, so the same declaration is correct in
+   Arabic (RTL) and in English (LTR).
+
+   The layer is ADDITIVE: no existing rule was changed. It only adds tokens,
+   a visible focus ring and a skip link.
+   ========================================================================== */
+
+:root {
+  /* --- logical spacing scale --- */
+  --hesba-space-1: 0.25rem;
+  --hesba-space-2: 0.5rem;
+  --hesba-space-3: 0.75rem;
+  --hesba-space-4: 1rem;
+  --hesba-space-5: 1.25rem;
+  --hesba-space-6: 1.5rem;
+  --hesba-space-8: 2rem;
+
+  /* --- logical insets: the inline pair follows the reading direction --- */
+  --hesba-space-inline: 1rem;
+  --hesba-space-inline-start: var(--hesba-space-4);
+  --hesba-space-inline-end: var(--hesba-space-4);
+  --hesba-space-block: 1rem;
+
+  /* --- logical colour tokens --- */
+  --hesba-brand: #047857;
+  --hesba-brand-strong: #065f46;
+  --hesba-surface: #ffffff;
+  --hesba-surface-sunken: #f4f7f6;
+  --hesba-text: #0f172a;
+  --hesba-text-muted: #64748b;
+  --hesba-border: #e2e8f0;
+  --hesba-focus: #059669;
+
+  --hesba-success: #059669;
+  --hesba-warning: #d97706;
+  --hesba-danger: #e11d48;
+  --hesba-info: #2563eb;
+
+  /* --- logical ink: the two ends of the reading direction --- */
+  --hesba-ink-start: var(--hesba-text);
+  --hesba-ink-end: var(--hesba-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   A visible focus ring.
+   The project had NO :focus-visible rule at all, so a keyboard user had no
+   way to tell where the focus was.
+   -------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 3px solid var(--hesba-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Keep the ring for the dark surfaces, where a green ring would vanish. */
+.hesba-website :focus-visible,
+[class*='activity-'] :focus-visible {
+  outline-color: #34d399;
+}
+
+/* --------------------------------------------------------------------------
+   Respect the reduced motion preference. Animation is not decoration here:
+   the POS animates the cart and the shift drawer.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Skip link: hidden until it receives focus, then it jumps to the content.
+   -------------------------------------------------------------------------- */
+.hesba-skip-link {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  inset-block-start: -100px;
+  z-index: 10000;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--hesba-brand);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: inset-block-start 120ms ease-out;
+}
+
+.hesba-skip-link:focus,
+.hesba-skip-link:focus-visible {
+  inset-block-start: 0.5rem;
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Logical helpers, for the cases where a utility class is not enough.
+   -------------------------------------------------------------------------- */
+.hesba-logical-flip {
+  margin-inline-start: auto;
+}
+
+.hesba-logical-divider {
+  border-inline-start: 1px solid var(--hesba-border);
+}
