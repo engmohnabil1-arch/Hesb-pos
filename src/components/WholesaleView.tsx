@@ -142,7 +142,6 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const isGym = businessType === 'gym_fitness';
   const isFashion = businessType === 'retail_fashion';
   const isCoffeeMill = businessType === 'coffee_mill_only';
-  const isSupermarket = businessType === 'supermarket';
   const actTheme = getActivityThemeConfig(businessType);
 
   const [quotations, setQuotations] = useState<B2BQuotation[]>(() => {
@@ -501,7 +500,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right pl-2 border-l border-slate-200">
+          <div className="text-start pe-2 border-e border-slate-200">
             <span className="text-[11px] text-slate-500 block font-medium">
               إجمالي المديونيات الآجلة
             </span>
@@ -668,7 +667,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                   <th className="p-3.5">رقم العرض</th>
@@ -1550,7 +1549,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             </div>
 
             <div className="border border-slate-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">التاريخ</th>
