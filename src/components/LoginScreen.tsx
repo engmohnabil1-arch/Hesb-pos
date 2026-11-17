@@ -6,21 +6,15 @@ import {
   Key,
   CheckCircle2,
   Lock,
-  User,
   Eye,
   EyeOff,
   LogIn,
   ShieldCheck,
-  ShoppingCart,
   Coins,
   Delete,
-  ChevronLeft,
-  ChevronRight,
   Globe,
   Clock,
-  Shield,
   BadgeCheck,
-  Laptop,
   X,
 } from 'lucide-react';
 import {
@@ -34,11 +28,9 @@ import {
 } from '../types';
 import {
   SOFTWARE_BRANDS,
-  getActivityThemeConfig,
   AppLogo,
 } from './AppLogo';
 import { DeviceLicenseState } from '../utils/licenseManager';
-import { PrivacyAndPlayStoreModal } from './PrivacyAndPlayStoreModal';
 import { AboutSoftwareView } from './AboutSoftwareView';
 import { verifyPinInput } from '../utils/securityEngine';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
@@ -243,7 +235,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   dedicatedMode = null,
   onChangeDedicatedMode,
   pairedDevices = [],
-  onReactivateDeviceWithCode,
   onLoginAsOwner,
   onLoginAsCashier,
   onLoginSuccess,
@@ -251,7 +242,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const effectiveBusinessType: BusinessActivityMode =
     businessType === 'general_commercial' ? 'gym_fitness' : businessType;
-  const activityTheme = getActivityThemeConfig(effectiveBusinessType);
   const luxurySector = getLuxurySectorTheme(effectiveBusinessType);
   const loginMeta =
     ACTIVITY_LOGIN_META[effectiveBusinessType] ||
@@ -289,8 +279,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(
     String(lockedOpeningFloat ?? defaultOpeningFloat ?? 500)
   );
-  const [isFloatEditorOpen, setIsFloatEditorOpen] = useState<boolean>(false);
-  const [deviceCodeInput, setDeviceCodeInput] = useState<string>('');
 
   // Password-based manual login toggle (Optional modal or fallback for text password)
   const [showTextLoginForm, setShowTextLoginForm] = useState<boolean>(false);
@@ -299,7 +287,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [showAdminPassword, setShowAdminPassword] = useState<boolean>(false);
 
   const [errorMsg, setErrorMsg] = useState<string>('');
-  const [savedToast, setSavedToast] = useState<string>('');
   const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
 
   // Brute-force & Rate Limiting Protection Engine
@@ -342,7 +329,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   // Modals
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
-  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
 
   const triggerError = (msg: string) => {
     setErrorMsg(msg);
@@ -751,7 +737,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="w-full rounded-xl bg-white border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           
           {/* RIGHT PANEL: STATION CONTEXT & SHIFT SETUP (5 Cols) */}
-          <div className="lg:col-span-5 bg-slate-50 p-6 sm:p-8 border-b lg:border-b-0 lg:border-l border-slate-200 flex flex-col justify-between space-y-6">
+          <div className="lg:col-span-5 bg-slate-50 p-6 sm:p-8 border-b lg:border-b-0 lg:border-e border-slate-200 flex flex-col justify-between space-y-6">
             <div className="space-y-5">
               {/* Brand Header */}
               <div className="flex items-center gap-3">
@@ -808,7 +794,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             setSelectedCashier({ id: emp.id, name: emp.name, username: emp.username });
                             setErrorMsg('');
                           }}
-                          className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer flex items-center gap-2 ${
+                          className={`p-2.5 rounded-lg border text-start transition-colors cursor-pointer flex items-center gap-2 ${
                             isSelected
                               ? 'bg-slate-900 text-white border-slate-900'
                               : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -865,7 +851,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setOpeningFloatInput('0')}
-                      className="py-1 px-2 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
+                      className="py-1 px-2 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer ms-auto whitespace-nowrap shrink-0"
                     >
                       تصفير
                     </button>
@@ -1047,13 +1033,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
                 placeholder="كلمة المرور..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-3 pl-10 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-3 pe-10 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
               />
               <button
                 type="button"
                 onClick={() => setShowAdminPassword(!showAdminPassword)}
                 aria-label={showAdminPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
               >
                 {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -1101,7 +1087,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               type="button"
               onClick={() => setIsAboutModalOpen(false)}
               aria-label="إغلاق"
-              className="absolute top-4 left-4 p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer z-10"
+              className="absolute top-4 end-4 p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer z-10"
             >
               <X className="h-4 w-4" />
             </button>
