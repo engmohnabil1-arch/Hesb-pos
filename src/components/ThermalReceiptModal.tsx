@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download, Building2, QrCode } from 'lucide-react';
+import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download } from 'lucide-react';
 import { Order, Currency, Dialect, ReceiptSettings, KitchenWorkflowMode, UserRole, BusinessActivityMode } from '../types';
 import { generateSvgQrMatrix } from '../utils/formatters';
 import {
@@ -7,7 +7,6 @@ import {
   generateZatcaUblXml,
   generateEtaReceiptJson,
   formatHijriDate,
-  SUPPORTED_PAYMENT_METHODS,
 } from '../utils/taxAndEInvoicingEngine';
 import {
   printOrderDirectEscPos,
@@ -78,35 +77,6 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     checkLocalBridgeAlive().catch(() => {});
   }, [order]);
 
-  if (!order) return null;
-
-  const isFashion = businessType === 'retail_fashion';
-  const isSupermarket = businessType === 'supermarket';
-  const isProduce = businessType === 'produce_market';
-  const isSalon = businessType === 'beauty_salon';
-  const isPerfumery = businessType === 'perfumery';
-  const isElectrical = businessType === 'electrical_hardware';
-  const isBookstore = businessType === 'bookstore_stationary';
-  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
-  const isRoastery = businessType === 'coffee_mill_only';
-  const isPatisserie = businessType === 'patisserie_sweets';
-
-  const isNonKitchenActivity =
-    isFashion ||
-    isSupermarket ||
-    isProduce ||
-    isSalon ||
-    isPerfumery ||
-    isElectrical ||
-    isBookstore ||
-    isGym ||
-    isRoastery;
-
-  const isDualPrinterActive =
-    !isNonKitchenActivity &&
-    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
-  const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
-
   const cafeName = receiptSettings?.cafeName || 'حِسبة | HESBA POS';
   const cafeSubName = receiptSettings?.cafeSubName || 'HESBA SMART POS & ERP';
   const storeAddress = receiptSettings?.storeAddress || '';
@@ -140,6 +110,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const isEta = effectiveSettings.eInvoiceSystem === 'eta_egypt';
 
   const qrContent = React.useMemo(() => {
+    if (!order) return '';
     if (isZatca) {
       return generateZatcaTlvBase64({
         sellerName: effectiveSettings.zatcaSellerName || effectiveSettings.cafeName,
@@ -155,6 +126,35 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     }
     return order.invoiceQrData || order.orderNumber;
   }, [isZatca, isEta, effectiveSettings, order]);
+
+  if (!order) return null;
+
+  const isFashion = businessType === 'retail_fashion';
+  const isSupermarket = businessType === 'supermarket';
+  const isProduce = businessType === 'produce_market';
+  const isSalon = businessType === 'beauty_salon';
+  const isPerfumery = businessType === 'perfumery';
+  const isElectrical = businessType === 'electrical_hardware';
+  const isBookstore = businessType === 'bookstore_stationary';
+  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+  const isRoastery = businessType === 'coffee_mill_only';
+  const isPatisserie = businessType === 'patisserie_sweets';
+
+  const isNonKitchenActivity =
+    isFashion ||
+    isSupermarket ||
+    isProduce ||
+    isSalon ||
+    isPerfumery ||
+    isElectrical ||
+    isBookstore ||
+    isGym ||
+    isRoastery;
+
+  const isDualPrinterActive =
+    !isNonKitchenActivity &&
+    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
+  const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
 
   const qrPaths = generateSvgQrMatrix(qrContent, 120);
 
@@ -821,18 +821,18 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       </span>
                     </div>
                     {(item.selectedSize || item.selectedColor) && (
-                      <div className="text-[9px] font-bold text-black mr-2">
+                      <div className="text-[9px] font-bold text-black ms-2">
                         * {item.selectedSize ? `المقاس: ${item.selectedSize}` : ''}{' '}
                         {item.selectedColor ? `| اللون: ${item.selectedColor}` : ''}
                       </div>
                     )}
                     {item.selectedGrind && (
-                      <div className="text-[9px] text-stone-600 mr-2">
+                      <div className="text-[9px] text-stone-600 ms-2">
                         * {item.selectedGrind}
                       </div>
                     )}
                     {item.notes && (
-                      <div className="text-[9px] text-stone-600 mr-2">
+                      <div className="text-[9px] text-stone-600 ms-2">
                         * ملاحظة: {item.notes}
                       </div>
                     )}
@@ -1015,12 +1015,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     </div>
 
                     {item.selectedGrind && (
-                      <div className="mt-1 mr-6 p-1 bg-stone-100 border-r-2 border-black text-[10px] font-bold">
+                      <div className="mt-1 ms-6 p-1 bg-stone-100 border-s-2 border-black text-[10px] font-bold">
                         التحضير: {item.selectedGrind}
                       </div>
                     )}
                     {item.notes && (
-                      <div className="mt-1 mr-6 p-1 bg-amber-100 border border-black text-[10px] font-bold">
+                      <div className="mt-1 ms-6 p-1 bg-amber-100 border border-black text-[10px] font-bold">
                         ملاحظة: {item.notes}
                       </div>
                     )}
@@ -1065,7 +1065,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               value={whatsappPhone}
               onChange={(e) => setWhatsappPhone(e.target.value)}
               placeholder="01012345678"
-              className="w-full text-xs font-mono tabular-nums font-semibold text-slate-900 placeholder-slate-400 focus:outline-none text-left"
+              className="w-full text-xs font-mono tabular-nums font-semibold text-slate-900 placeholder-slate-400 focus:outline-none text-end"
             />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
