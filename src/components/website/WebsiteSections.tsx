@@ -1246,7 +1246,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                   key={ch.code}
                   type="button"
                   onClick={() => jumpChapter(ch.time, idx)}
-                  className={`w-full text-right p-2.5 rounded-lg border text-[12px] flex items-start gap-2.5 cursor-pointer transition-colors ${
+                  className={`w-full text-start p-2.5 rounded-lg border text-[12px] flex items-start gap-2.5 cursor-pointer transition-colors ${
                     activeChapter === idx
                       ? 'bg-[#064E3B] border-[#10B981] text-white'
                       : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
@@ -1507,7 +1507,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                         key={s.id}
                         type="button"
                         onClick={() => setCalcSector(s.id)}
-                        className={`p-3 rounded-xl border text-right text-[12.5px] font-bold cursor-pointer transition-colors ${
+                        className={`p-3 rounded-xl border text-start text-[12.5px] font-bold cursor-pointer transition-colors ${
                           calcSector === s.id
                             ? 'bg-[#050C0A] text-white border-[#050C0A]'
                             : 'bg-[#F4F7F6] text-slate-700 border-slate-200 hover:border-[#10B981]'
@@ -1560,7 +1560,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                                 : [...p, hw.id]
                             )
                           }
-                          className={`w-full p-3 rounded-xl border text-right text-[12.5px] font-bold flex items-center justify-between cursor-pointer ${
+                          className={`w-full p-3 rounded-xl border text-start text-[12.5px] font-bold flex items-center justify-between cursor-pointer ${
                             sel
                               ? 'bg-emerald-50 border-[#10B981] text-emerald-950'
                               : 'bg-[#F4F7F6] border-slate-200 text-slate-700'
@@ -1712,7 +1712,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   type="button"
                   onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                   aria-expanded={openFaq === idx}
-                  className="w-full flex items-center justify-between gap-3 px-5 py-4 text-right cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 px-5 py-4 text-start cursor-pointer"
                 >
                   <span className="text-[14px] font-bold text-slate-900">
                     {faq.q}
