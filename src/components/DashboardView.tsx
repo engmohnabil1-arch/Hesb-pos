@@ -43,7 +43,6 @@ import { normalizeLang } from '../utils/i18n';
 import {
   Order,
   Product,
-  RoastingBatch,
   Expense,
   Currency,
   Dialect,
@@ -58,7 +57,6 @@ import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 interface DashboardViewProps {
   orders: Order[];
   products: Product[];
-  batches: RoastingBatch[];
   expenses?: Expense[];
   zReports?: ShiftZReport[];
   currency: Currency;
@@ -73,7 +71,6 @@ interface DashboardViewProps {
   /** ساعة إقفال المحل (24h) — من إعدادات الوردية */
   shiftCloseHour?: number;
   businessType?: BusinessActivityMode;
-  onSelectBusinessType?: (mode: BusinessActivityMode) => void;
   onNavigateTab: (tab: ActiveTab) => void;
   onViewOrderReceipt: (order: Order) => void;
   onOpenShiftClosing?: () => void;
@@ -95,7 +92,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   shiftOpenHour = 9,
   shiftCloseHour = 23,
   businessType = 'restaurant_cafe',
-  onSelectBusinessType,
   onNavigateTab,
   onViewOrderReceipt,
   onOpenShiftClosing,
@@ -131,7 +127,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const isBookstore = businessType === 'bookstore_stationary';
   const isPerfumery = businessType === 'perfumery';
   const isCoffeeMill = businessType === 'coffee_mill_only';
-  const isGeneralCommercial = businessType === 'general_commercial';
   const isCafe = businessType === 'cafe_only';
   const showTablesAndKds =
     businessType === 'restaurant_cafe' ||
@@ -220,13 +215,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const yesterdayDate = new Date(nowDate);
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterdayKey = yesterdayDate.toDateString();
-
-  const isYesterday = (raw?: string) => {
-    if (!raw) return false;
-    if (raw.includes('أمس') || raw.includes('امس')) return true;
-    const parsed = new Date(raw);
-    return !isNaN(parsed.getTime()) && parsed.toDateString() === yesterdayKey;
-  };
 
   const yesterdayOrders = completedOrders.filter((o) => {
     const d = resolveOrderDate(o);
@@ -726,7 +714,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
             {todayOrders.length > 0 && (
-              <div className="text-right text-xs text-slate-500 font-mono tabular-nums">
+              <div className="text-start text-xs text-slate-500 font-mono tabular-nums">
                 <span className="text-slate-800 font-semibold">~{remainingHours.toFixed(1)} س</span> متبقية
               </div>
             )}
@@ -812,7 +800,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
-          className="text-right w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
+          className="text-start w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">
@@ -837,7 +825,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
-          className="text-right w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
+          className="text-start w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">
@@ -862,7 +850,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('expenses')}
-          className="text-right w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
+          className="text-start w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">
@@ -887,7 +875,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('inventory')}
-          className="text-right w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
+          className="text-start w-full rounded-xl border border-slate-200 bg-white p-5 cursor-pointer hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-600 group-hover:text-slate-900 transition-colors">
@@ -1075,20 +1063,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {dashTab === 'orders' && (
               <div className="relative w-full sm:w-64">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="بحث برقم الفاتورة أو الصنف..."
-                  className="w-full rounded-lg border border-slate-200 bg-white pr-8.5 pl-8 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600 transition-colors"
+                  className="w-full rounded-lg border border-slate-200 bg-white ps-8.5 pe-8 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600 transition-colors"
                 />
                 {orderSearch && (
                   <button
                     type="button"
                     aria-label="مسح البحث"
                     onClick={() => setOrderSearch('')}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1125,7 +1113,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                         <th className="py-3 px-3.5">رقم الوردية والتاريخ</th>
@@ -1231,7 +1219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 1: TOP SELLING PRODUCTS TABLE */}
           {dashTab === 'top_items' && (
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="py-3 px-4">#</th>
@@ -1348,7 +1336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <th className="py-3 px-3.5">الصنف</th>
@@ -1418,7 +1406,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 3: RECENT INVOICES TABLE */}
           {dashTab === 'orders' && (
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="py-3 px-4">رقم الفاتورة</th>
@@ -1694,7 +1682,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <div className="text-right sm:text-left">
+                        <div className="text-start sm:text-end">
                           <div className="text-[11px] text-slate-500">
                             {isEn ? 'Daily Burn Rate' : 'معدل السحب'}
                           </div>
@@ -1733,7 +1721,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <div className="text-right sm:text-left">
+                        <div className="text-start sm:text-end">
                           <div className="text-[11px] text-slate-500">
                             {isEn ? 'Stock Quantity' : 'الرصيد الراكد'}
                           </div>
@@ -1762,7 +1750,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     : 'جدول سرعة دوران المخزون ومخاطر النفاد'}
                 </h4>
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-3.5">{isEn ? 'Product' : 'الصنف'}</th>
@@ -1964,7 +1952,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => onNavigateTab(ch.tab)}
-                    className="w-full text-right space-y-2 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-md"
+                    className="w-full text-start space-y-2 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-md"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 group-hover:text-emerald-700 transition-colors">
@@ -2002,7 +1990,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={mod.id}
                     type="button"
                     onClick={() => onNavigateTab(mod.id)}
-                    className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-slate-50 rounded-lg px-2 transition-colors group cursor-pointer"
+                    className="w-full py-2.5 flex items-center justify-between gap-3 text-start hover:bg-slate-50 rounded-lg px-2 transition-colors group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="h-8 w-8 rounded-lg bg-slate-100 group-hover:bg-slate-900 text-slate-700 group-hover:text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
@@ -2108,7 +2096,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               {/* Comparison Table: Expected vs Actual */}
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
                       <th className="py-3 px-3.5">وسيلة الدفع</th>
