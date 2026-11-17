@@ -10,13 +10,8 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
-  AlertTriangle,
   PackageCheck,
-  UserCheck,
-  Percent,
   Trash2,
-  ChevronDown,
-  ChevronUp,
   X,
 } from 'lucide-react';
 import { Product } from '../types';
@@ -286,7 +281,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const [selectedCakeFlavor, setSelectedCakeFlavor] = useState<string>(CAKE_FLAVORS[0]);
   const [cakeInscription, setCakeInscription] = useState<string>('Happy Birthday ');
   const [hasEdiblePhoto, setHasEdiblePhoto] = useState<boolean>(false);
-  const [selectedPartyAddons, setSelectedPartyAddons] = useState<string[]>([
+  const [selectedPartyAddons] = useState<string[]>([
     'شموع شرار ذهبية (25 ج)',
   ]);
   const [selectedStandId, setSelectedStandId] = useState<string>('NONE');
@@ -494,7 +489,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
 
   const [selectedUpcycleId, setSelectedUpcycleId] = useState<string>('up-trifle');
   const [upcycleSourceGramsInput, setUpcycleSourceGramsInput] = useState<string>('1200');
-  const [upcycleLogs, setUpcycleLogs] = useState<UpcyclingLogRecord[]>([
+  const [, setUpcycleLogs] = useState<UpcyclingLogRecord[]>([
     {
       id: 'up-log-1',
       timestamp: 'اليوم 11:15 ص',
@@ -640,7 +635,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       {/* Compact 1-Row POS Studio Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <span className="text-xs font-bold text-slate-900 shrink-0 ml-1.5 flex items-center gap-1.5">
+          <span className="text-xs font-bold text-slate-900 shrink-0 me-1.5 flex items-center gap-1.5">
             <Cake className="h-4 w-4 text-slate-700" />
             <span>أدوات الحلواني</span>
           </span>
@@ -764,7 +759,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         key={pk.id}
                         type="button"
                         onClick={() => setSelectedTareId(pk.id)}
-                        className={`p-2 rounded-lg border text-right transition-colors cursor-pointer ${
+                        className={`p-2 rounded-lg border text-start transition-colors cursor-pointer ${
                           isSel
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -933,7 +928,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto ps-0.5">
                     {mixedBoxLines.length === 0 ? (
                       <div className="text-center py-6 text-xs text-slate-500 font-medium">
                         العلبة المشكلة فارغة — أضف أصنافاً من الميزان على اليمين
@@ -1123,7 +1118,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         type="number"
                         value={customCakeDepositInput}
                         onChange={(e) => setCustomCakeDepositInput(e.target.value)}
-                        className="w-20 text-left font-mono tabular-nums font-bold text-emerald-700 bg-transparent focus:outline-none"
+                        className="w-20 text-end font-mono tabular-nums font-bold text-emerald-700 bg-transparent focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1174,7 +1169,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                <div className="space-y-2 max-h-64 overflow-y-auto ps-0.5">
                   {cakeReservations.map((rec) => (
                     <div
                       key={rec.id}
@@ -1353,7 +1348,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         <span className="font-bold text-slate-900">
                           <span className="font-mono tabular-nums">{t.traysCount}×</span> {t.trayTypeName}
                         </span>
-                        <span className="text-slate-500 mr-2 font-mono tabular-nums">({t.timestamp})</span>
+                        <span className="text-slate-500 ms-2 font-mono tabular-nums">({t.timestamp})</span>
                       </div>
                       <div className="font-mono tabular-nums font-bold text-emerald-700 shrink-0">
                         صافي {t.totalNetKg} كجم (سماحية: {t.moistureAllowanceGrams} جم)
@@ -1654,7 +1649,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       key={srv.label}
                       type="button"
                       onClick={() => setGelatoServing(srv)}
-                      className={`p-2 rounded-lg border text-right transition-colors cursor-pointer ${
+                      className={`p-2 rounded-lg border text-start transition-colors cursor-pointer ${
                         gelatoServing.label === srv.label
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
