@@ -1,8 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Dumbbell,
-  Wrench,
-  BookOpen,
   BellRing,
   MessageCircle,
   CheckCircle2,
@@ -16,7 +14,6 @@ import {
   UserCheck,
   Clock,
   Calendar,
-  ShieldCheck,
   Ruler,
   Printer,
   Copy,
@@ -57,7 +54,6 @@ import { DeterministicQrSvg } from './SmartQrMenuModal';
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
 const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
-const SUB_MODE_STORAGE_KEY = 'hisba_general_sub_mode_v1';
 
 export interface PerfumeRawOilDrum {
   id: string;
@@ -395,7 +391,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   );
   const [gateRelayActivePulse, setGateRelayActivePulse] = useState<boolean>(false);
   const [relayStatusMsg, setRelayStatusMsg] = useState<string>('');
-  const [manualOpenReason, setManualOpenReason] = useState<string>('دخول زائر / طوارئ');
+  const [manualOpenReason] = useState<string>('دخول زائر / طوارئ');
   const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('hisba_gym_alert_days_v1');
@@ -513,7 +509,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [newAptCustomer, setNewAptCustomer] = useState('');
   const [newAptPhone, setNewAptPhone] = useState('');
   const [newAptService, setNewAptService] = useState('باقة عريس ملكي شاملة');
-  const [newAptStylist, setNewAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
+  const [newAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
   const [newAptTime, setNewAptTime] = useState('09:00 م');
   const [newAptTotal, setNewAptTotal] = useState('1200');
   const [newAptDeposit, setNewAptDeposit] = useState('300');
@@ -552,7 +548,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [manualPrimaryGrams, setManualPrimaryGrams] = useState<number | null>(null);
   const [manualSecondaryGrams, setManualSecondaryGrams] = useState<number | null>(null);
   const [emptyBottlePrice, setEmptyBottlePrice] = useState<number>(30);
-  const [macerationHours, setMacerationHours] = useState<number>(48);
+  const [macerationHours] = useState<number>(48);
   const [perfumeCustName, setPerfumeCustName] = useState('');
   const [perfumeCustPhone, setPerfumeCustPhone] = useState('');
   const [formulaSearch, setFormulaSearch] = useState('');
@@ -1270,7 +1266,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Smart Check-In Gate Search Bar (Supports USB RFID/Barcode Wedge & Instant Enter Trigger) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={checkInSearch}
@@ -1293,13 +1289,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                 }}
                 placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-9 pe-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
               />
             </div>
 
             {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[11px] font-semibold text-slate-500 ml-1 shrink-0">
+              <span className="text-[11px] font-semibold text-slate-500 me-1 shrink-0">
                 تذاكر فورية:
               </span>
               {[
@@ -1998,7 +1994,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 ml-1">أوزان سريعة:</span>
+              <span className="text-[11px] font-semibold text-slate-600 me-1">أوزان سريعة:</span>
               {[
                 { label: 'ربع كيلو (250 جم)', grams: 250 },
                 { label: 'نصف كيلو (500 جم)', grams: 500 },
@@ -3383,7 +3379,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            <div className="text-left">
+                            <div className="text-end">
                               <div className="font-mono tabular-nums text-xs font-bold text-slate-900">
                                 متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
                               </div>
@@ -3828,7 +3824,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
               {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
               {!isCashier && (
-                <div className="rounded-lg bg-slate-50 p-3 text-right space-y-1.5">
+                <div className="rounded-lg bg-slate-50 p-3 text-start space-y-1.5">
                   <label className="block text-[11px] font-semibold text-slate-800">
                     ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
                   </label>
@@ -4346,7 +4342,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             </div>
                           </div>
 
-                          <div className="text-left font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
+                          <div className="text-end font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
                             <div>{log.timeFormatted}</div>
                             <div className="text-[10px]">
                               {log.triggeredByRole === 'kiosk_self_service'
