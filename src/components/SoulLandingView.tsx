@@ -107,6 +107,8 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
     []
   );
 
+  // Public showcase remains 100% free of downloads, vaults, or hidden routes.
+
   const navigateToPage = useCallback((nextPage: MarketingPageId) => {
     const resolved = nextPage === 'download' ? 'try' : nextPage;
     setActivePage(resolved);
@@ -266,7 +268,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => navigateToPage(item.id)}
-                    className={`px-3.5 py-2.5 rounded-xl text-right text-[13px] font-bold border cursor-pointer whitespace-nowrap truncate ${
+                    className={`px-3.5 py-2.5 rounded-xl text-start text-[13px] font-bold border cursor-pointer whitespace-nowrap truncate ${
                       isActive
                         ? 'bg-[#10B981] text-[#050C0A] border-[#10B981]'
                         : 'bg-[#0B1714] text-slate-200 border-white/10'
@@ -439,7 +441,9 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
 
         <div className="border-t border-white/10 bg-[#030706]">
           <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-slate-400">
-            <span>جميع الحقوق محفوظة م/ محمد نبيل © ٢٠٢٦</span>
+            <span>
+              جميع الحقوق محفوظة م/ محمد نبيل © ٢٠٢٦
+            </span>
             <div className="flex items-center gap-4">
               <a href="/privacy-policy.html" className="hover:text-white underline-offset-4 hover:underline">
                 سياسة الخصوصية
@@ -457,9 +461,33 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#050C0A] text-white px-5 py-3 rounded-xl text-[13px] font-bold shadow-2xl border border-[#10B981]/50 text-center max-w-[92vw]"
+          className="fixed bottom-6 end-1/2 -translate-x-1/2 z-[60] bg-[#050C0A] text-white px-5 py-3 rounded-xl text-[13px] font-bold shadow-2xl border border-[#10B981]/50 text-center max-w-[92vw]"
         >
           {toast}
+        </div>
+      )}
+
+      {/* ---------------- DEV-ONLY OWNER WORKSPACE BAR (Stripped in dist/) ---------------- */}
+      {import.meta.env.DEV && (
+        <div
+          dir="rtl"
+          className="fixed bottom-4 end-4 z-50 flex flex-wrap items-center gap-2 rounded-2xl bg-[#050C0A]/95 text-white border border-emerald-500/40 px-3 py-2 shadow-2xl backdrop-blur-md"
+        >
+          <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold">
+            DEV ONLY
+          </span>
+          <a
+            href="/owner-drive-sync"
+            className="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <span>رفع التحميلات إلى Google Drive</span>
+          </a>
+          <a
+            href="/preview-erp"
+            className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11.5px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <span>معاينة وتشغيل البرنامج (للمطور)</span>
+          </a>
         </div>
       )}
     </div>
