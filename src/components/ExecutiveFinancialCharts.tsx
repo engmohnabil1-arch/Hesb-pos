@@ -59,7 +59,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
     if (horizon === 'today') {
       // 12 2-hour blocks: 00:00 - 02:00 up to 22:00 - 24:00
       const blocks: TimePointData[] = [];
-      const todayStr = now.toISOString().split('T')[0];
 
       for (let h = 8; h <= 24; h += 2) {
         const startH = h;
@@ -188,8 +187,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
     // 30 days (grouped by 5-day intervals = 6 buckets)
     const buckets: TimePointData[] = [];
     for (let b = 5; b >= 0; b--) {
-      const startDayOffset = b * 5;
-      const endDayOffset = (b - 1) * 5;
       const bucketName =
         b === 0
           ? 'آخر 5 أيام'
@@ -672,7 +669,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   key={pt.label}
                   type="button"
                   onClick={() => setHoveredPointIndex(idx)}
-                  className={`w-full text-right p-4 rounded-lg border transition-colors cursor-pointer ${
+                  className={`w-full text-start p-4 rounded-lg border transition-colors cursor-pointer ${
                     hoveredPointIndex === idx
                       ? 'bg-emerald-50/40 border-emerald-500 ring-1 ring-emerald-500/30'
                       : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
@@ -848,28 +845,28 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-mono">
-            <div className="text-right">
+            <div className="text-start">
               <span className="text-[11px] text-slate-500 block font-sans">المبيعات</span>
               <span className="font-bold text-slate-900 text-sm tabular-nums">
                 {formatCurrency(activePoint.revenue, currency, dialect)}
               </span>
             </div>
 
-            <div className="text-right">
+            <div className="text-start">
               <span className="text-[11px] text-slate-500 block font-sans">التكاليف</span>
               <span className="font-semibold text-rose-700 text-sm tabular-nums">
                 -{formatCurrency(activePoint.totalCost, currency, dialect)}
               </span>
             </div>
 
-            <div className="text-right">
+            <div className="text-start">
               <span className="text-[11px] text-emerald-700 block font-sans font-medium">صافي الربح</span>
               <span className="font-bold text-emerald-700 text-base tabular-nums">
                 {formatCurrency(activePoint.netProfit, currency, dialect)}
               </span>
             </div>
 
-            <div className="text-right">
+            <div className="text-start">
               <span className="text-[11px] text-slate-500 block font-sans">هامش الربح</span>
               <span className="text-sm font-bold text-emerald-700 font-mono tabular-nums">
                 {activePoint.marginPct}%
