@@ -14,7 +14,6 @@ import {
   Download,
   Upload,
   FileSpreadsheet,
-  PhoneIncoming,
   RotateCcw,
   Edit3,
   Headphones,
@@ -26,7 +25,6 @@ import {
   DriverCommissionType,
   Order,
   Currency,
-  Dialect,
   DeliveryCustomer,
   UserRole,
   Branch,
@@ -43,7 +41,6 @@ interface DeliveryViewProps {
   activeBranch?: Branch;
   onAddBranch?: (name: string, city?: string) => void;
   currency: Currency;
-  dialect: Dialect;
   userRole?: UserRole;
   permissions?: AppPermissions;
   onAddDriver: (
@@ -69,7 +66,6 @@ interface DeliveryViewProps {
     repeatLastOrder?: boolean,
     targetBranchName?: string
   ) => void;
-  onSimulateIncomingCall?: (phone: string) => void;
 }
 
 export const DeliveryView: React.FC<DeliveryViewProps> = ({
@@ -80,7 +76,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   activeBranch,
   onAddBranch,
   currency,
-  dialect,
   userRole = 'cashier',
   permissions,
   onAddDriver,
@@ -89,7 +84,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   onSaveDeliveryCustomer,
   onImportDeliveryCustomers,
   onStartOrderForCustomer,
-  onSimulateIncomingCall,
 }) => {
   const isCashier = userRole === 'cashier';
   const isAdmin = !isCashier;
@@ -145,7 +139,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
   // Call Center Agent State & Multi-Branch Dispatch Target
   const [callCenterPhoneInput, setCallCenterPhoneInput] = useState<string>('');
-  const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
   const [dispatchTargetBranch, setDispatchTargetBranch] = useState<string>(
     activeBranch?.name || branches[0]?.name || 'الفرع الرئيسي - المعادي'
   );
@@ -502,14 +495,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
     reader.readAsText(file, 'UTF-8');
-  };
-
-  const callerWebhookUrl = `${window.location.origin}/?caller=%NUMBER%`;
-
-  const handleCopyWebhookUrl = () => {
-    navigator.clipboard?.writeText(callerWebhookUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2500);
   };
 
   return (
@@ -1031,14 +1016,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 aria-label="بحث في عملاء الدليفري"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-10 pl-4 py-2 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-10 pe-4 py-2 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
               />
             </div>
           </div>
@@ -1290,7 +1275,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       key={b.id}
                       type="button"
                       onClick={() => setDispatchTargetBranch(b.name)}
-                      className={`p-3 rounded-lg border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`p-3 rounded-lg border text-start transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         isSelected
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -1388,7 +1373,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-left">
+                      <div className="text-end">
                         <div className="text-[11px] text-slate-500">
                           إجمالي الطلبات
                         </div>
@@ -1536,7 +1521,6 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         <AggregatorsManagementView
           orders={orders}
           currency={currency}
-          dialect={dialect}
         />
       )}
 
