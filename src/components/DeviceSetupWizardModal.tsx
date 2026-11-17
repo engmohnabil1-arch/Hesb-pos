@@ -483,14 +483,14 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                         setSelectedRole('full');
                       }
                     }}
-                    className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-right transition-colors cursor-pointer bg-slate-900 ${
+                    className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-start transition-colors cursor-pointer bg-slate-900 ${
                       isSelected
                         ? `${luxTheme.border} ring-2 ring-emerald-500`
                         : `${luxTheme.border} opacity-85 hover:opacity-100`
                     }`}
                   >
                     <span
-                      className="absolute top-2.5 left-2.5 h-2 w-2 rounded-full"
+                      className="absolute top-2.5 end-2.5 h-2 w-2 rounded-full"
                       style={{
                         backgroundColor: luxTheme.dot,
                       }}
@@ -502,7 +502,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                       {luxTheme.icon}
                     </span>
 
-                    <div className="min-w-0 flex-1 pl-2">
+                    <div className="min-w-0 flex-1 pe-2">
                       <div className="text-[11px] sm:text-xs font-bold leading-tight truncate text-white">
                         {sec.labelAr}
                       </div>
@@ -563,7 +563,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('full')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-xl border text-start transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'full'
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -585,7 +585,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('pos')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-xl border text-start transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'pos'
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -607,7 +607,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('admin')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-xl border text-start transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'admin'
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -630,7 +630,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 type="button"
                 disabled={!supportsKds}
                 onClick={() => supportsKds && setSelectedRole('kds')}
-                className={`p-3 rounded-xl border text-right transition-colors flex items-start gap-2.5 ${
+                className={`p-3 rounded-xl border text-start transition-colors flex items-start gap-2.5 ${
                   !supportsKds
                     ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400'
                     : selectedRole === 'kds'
@@ -802,7 +802,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 كود التفعيل الموقّع من سلطة التراخيص (يتعرف تلقائياً على القطاع ويقفله):
               </label>
               <div className="relative">
-                <Key className="absolute right-3 top-3 h-4 w-4 text-emerald-600" />
+                <Key className="absolute start-3 top-3 h-4 w-4 text-emerald-600" />
                 <textarea
                   id="setup-license-key"
                   rows={2}
@@ -816,7 +816,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="HSB2.<payload>.<signature>"
-                  className="w-full rounded-lg bg-white border border-slate-300 pr-9 pl-4 py-2.5 text-xs font-mono font-semibold text-slate-900 break-all focus:outline-none focus:border-emerald-600 resize-none"
+                  className="w-full rounded-lg bg-white border border-slate-300 ps-9 pe-4 py-2.5 text-xs font-mono font-semibold text-slate-900 break-all focus:outline-none focus:border-emerald-600 resize-none"
                 />
               </div>
             </div>
