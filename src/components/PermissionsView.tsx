@@ -8,7 +8,6 @@ import {
   Upload,
   Settings,
   Printer,
-  Palette,
   Monitor,
   Layers,
   Calculator,
@@ -18,7 +17,6 @@ import {
   Smartphone,
   Trash2,
   FileText,
-  Copy,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -161,7 +159,6 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     return localStorage.getItem('hisba_printer_drawer_kick') !== 'false';
   });
   const [btStatusMessage, setBtStatusMessage] = useState<string>('');
-  const [copiedReviewerText, setCopiedReviewerText] = useState<boolean>(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState<boolean>(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>('');
@@ -541,7 +538,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveSettingsTab(tab.id as any)}
-              className={`text-right p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
+              className={`text-start p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
                 isActive
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
@@ -848,7 +845,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 triggerSavedBanner();
                               }
                             }}
-                            className={`p-3 rounded-lg border text-right transition-colors cursor-pointer ${
+                            className={`p-3 rounded-lg border text-start transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-slate-900 text-white border-slate-900'
                                 : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
@@ -934,7 +931,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className={`w-full text-right p-3.5 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
+                    className={`w-full text-start p-3.5 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                       selected
                         ? 'bg-emerald-50/50 border-emerald-500'
                         : 'bg-white border-slate-200 hover:bg-slate-50'
@@ -1631,7 +1628,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className={`text-right p-4 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
+                    className={`text-start p-4 rounded-xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                       isSelected
                         ? 'border-slate-900 bg-slate-50'
                         : 'border-slate-200 bg-white hover:bg-slate-50/70'
@@ -1709,7 +1706,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         setPrinterConnectionMode(m.id as any);
                         persistPrinterConfig(m.id as any);
                       }}
-                      className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-lg border text-start transition-colors cursor-pointer ${
                         printerConnectionMode === m.id
                           ? 'border-slate-900 bg-slate-900 text-white font-semibold'
                           : 'border-slate-200 bg-slate-50/70 text-slate-700 font-medium hover:bg-slate-100'
@@ -2030,7 +2027,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     <p className="font-bold text-slate-900">
                       2. أذونات التشغيل والأجهزة المتصلة:
                     </p>
-                    <ul className="list-disc pr-5 space-y-1">
+                    <ul className="list-disc ps-5 space-y-1">
                       <li>
                         <strong>الكاميرا (CAMERA):</strong> تُستخدم حصرياً لقراءة الباركود (Barcode / QR Scanner) للأصناف والفواتير.
                       </li>
