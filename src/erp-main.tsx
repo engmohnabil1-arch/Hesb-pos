@@ -17,7 +17,21 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   } catch (_eSW) {}
 }
 
+/**
+ * The application shell marker.
+ *
+ * The daylight theme rules in index.css are scoped to `.hesba-app-shell` so
+ * they cannot leak into the public marketing site, which has its own dark
+ * design system.
+ */
+function markApplicationShell(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.add('hesba-app-shell');
+  document.documentElement.classList.remove('hesba-public-site');
+}
+
 function mountPrivateErpApp() {
+  markApplicationShell();
   const rootEl = document.getElementById('root');
   if (!rootEl) return false;
   createRoot(rootEl).render(

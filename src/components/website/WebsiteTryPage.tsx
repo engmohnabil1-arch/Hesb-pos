@@ -186,16 +186,16 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
         <div className="mx-auto max-w-[1160px] px-4 sm:px-5 lg:px-8 py-10 lg:py-12">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
-              <div className="text-[12px] font-bold text-[#F59E0B] tracking-wide">
+              <div className="web-type-small font-bold text-[#F59E0B] tracking-wide">
                 معاينة حية داخل المتصفح · ١٢ قطاعاً تجارياً · صفر بيانات حقيقية
               </div>
               <h1
-                className="text-[28px] sm:text-[38px] font-black leading-[1.2] text-white"
+                className="web-type-h1 font-black leading-[1.2] text-white"
                 style={{ fontFamily: "'Cairo', 'IBM Plex Sans Arabic', sans-serif", textWrap: 'balance' }}
               >
                 جرّب محاكي كاشير حِسبة التفاعلي
               </h1>
-              <p className="text-[14.5px] leading-7 text-slate-300 font-medium">
+              <p className="web-type-body leading-7 text-slate-300 font-medium">
                 اختر قطاع نشاطك التجاري الآن لتشاهد الأصناف، الحساب الآلي، ومعاينة الفاتورة الحرارية الموثقة بختم QR. النسخ التشغيلية الفعلية والمفعلة تُسلم ومؤمنة حصرياً عن طريق مهندس المنظومة بعد معاينة أجهزتك.
               </p>
             </div>
@@ -203,7 +203,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <a
                 href="#private-booking"
-                className="h-11 px-5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#050C0A] text-[13px] font-extrabold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                className="h-11 px-5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#050C0A] web-type-body font-extrabold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
               >
                 <MessageCircle size={15} />
                 <span>احجز تجهيز نسختك</span>
@@ -214,7 +214,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
 
           {/* Interactive 12-Sector Switcher Strip */}
           <div className="mt-8 pt-6 border-t border-white/10">
-            <div className="text-[12px] font-bold text-emerald-300 mb-3">
+            <div className="web-type-small font-bold text-emerald-300 mb-3">
               اختر القطاع التجاري لتحديث شاشة المحاكي فوراً:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     key={sec.id}
                     type="button"
                     onClick={() => handleSelectSector(sec.id)}
-                    className={`px-3.5 py-2 rounded-lg text-[12px] font-bold inline-flex items-center gap-2 border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`px-3.5 py-2 rounded-lg web-type-small font-bold inline-flex items-center gap-2 border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
                         ? 'bg-[#10B981] text-[#050C0A] border-[#10B981]'
                         : 'bg-[#0B1714] text-slate-200 border-white/10 hover:border-emerald-500/50 hover:text-white'
@@ -249,10 +249,10 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
           <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
-                <div className="text-[11.5px] font-bold text-[#B45309] font-mono tabular-nums">
+                <div className="web-type-caption font-bold text-[#B45309] font-mono tabular-nums">
                   {activeSector.code} · {activeSector.categoryLabel}
                 </div>
-                <h2 className="text-[19px] font-extrabold text-slate-900 mt-0.5">
+                <h2 className="web-type-h5 font-extrabold text-slate-900 mt-0.5">
                   واجهة البيع السريع — {activeSector.name}
                 </h2>
               </div>
@@ -263,7 +263,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   setIssuedReceipt(null);
                   setDiscountPct(0);
                 }}
-                className="h-9 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-9 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 web-type-small font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RefreshCw size={13} />
                 <span>إعادة ضبط</span>
@@ -285,15 +285,15 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     }`}
                   >
                     <div>
-                      <div className="text-[11px] font-semibold text-slate-500">
+                      <div className="web-type-caption font-semibold text-slate-500">
                         {item.unit}
                       </div>
-                      <div className="text-[13.5px] font-extrabold text-slate-900 mt-1 leading-snug">
+                      <div className="web-type-body font-extrabold text-slate-900 mt-1 leading-snug">
                         {item.name}
                       </div>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                      <span className="font-mono font-bold text-[13.5px] text-[#065F46] tabular-nums">
+                      <span className="font-mono font-bold web-type-body text-[#065F46] tabular-nums">
                         {money(item.price)} ج.م
                       </span>
                       <span className="w-7 h-7 rounded-lg bg-[#050C0A] text-white flex items-center justify-center text-xs font-bold">
@@ -307,7 +307,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
 
             <div className="rounded-xl bg-[#F4F7F6] border border-slate-200 p-4 flex items-start gap-3">
               <ShieldCheck size={18} className="text-[#065F46] shrink-0 mt-0.5" />
-              <div className="text-[12.5px] text-slate-700 leading-6">
+              <div className="web-type-small text-slate-700 leading-6">
                 <strong className="text-slate-900">دورة عمل هذا القطاع:</strong>{' '}
                 {activeSector.workflow}
               </div>
@@ -319,22 +319,22 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Receipt size={18} className="text-[#065F46]" />
-                <h3 className="text-[16px] font-extrabold text-slate-900">
+                <h3 className="web-type-body-lg font-extrabold text-slate-900">
                   {issuedReceipt ? 'معاينة البون الحراري (80mm)' : 'فاتورة البيع النشطة'}
                 </h3>
               </div>
-              <span className="text-[11.5px] font-mono font-bold text-slate-500 tabular-nums">
+              <span className="web-type-caption font-mono font-bold text-slate-500 tabular-nums">
                 {issuedReceipt ? issuedReceipt.invoiceNo : `${arNum(cart.length)} أصناف`}
               </span>
             </div>
 
             {issuedReceipt ? (
               <div className="space-y-4">
-                <div className="rounded-xl bg-[#FAF8F4] border border-slate-200 p-5 text-slate-900 font-mono text-[12px] space-y-3">
+                <div className="rounded-xl bg-[#FAF8F4] border border-slate-200 p-5 text-slate-900 font-mono web-type-small space-y-3">
                   <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
-                    <div className="font-extrabold text-[15px]">منظومة حِسبة · نموذج فاتورة</div>
-                    <div className="text-[11px] text-slate-600">{activeSector.name}</div>
-                    <div className="text-[11px] text-slate-500 tabular-nums">
+                    <div className="font-extrabold web-type-body-lg">منظومة حِسبة · نموذج فاتورة</div>
+                    <div className="web-type-caption text-slate-600">{activeSector.name}</div>
+                    <div className="web-type-caption text-slate-500 tabular-nums">
                       رقم {issuedReceipt.invoiceNo} · {issuedReceipt.timeLabel}
                     </div>
                   </div>
@@ -352,7 +352,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     ))}
                   </div>
 
-                  <div className="space-y-1 text-[11.5px]">
+                  <div className="space-y-1 web-type-caption">
                     <div className="flex justify-between">
                       <span>الإجمالي قبل الضريبة</span>
                       <span className="tabular-nums">{money(issuedReceipt.subtotal)} ج.م</span>
@@ -367,14 +367,14 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                       <span>ضريبة القيمة المضافة (١٤٪)</span>
                       <span className="tabular-nums">{money(issuedReceipt.vat)} ج.م</span>
                     </div>
-                    <div className="flex justify-between pt-2 border-t border-slate-300 text-[14px] font-black text-slate-950">
+                    <div className="flex justify-between pt-2 border-t border-slate-300 web-type-body font-black text-slate-950">
                       <span>الإجمالي المستحق ({issuedReceipt.payment})</span>
                       <span className="tabular-nums">{money(issuedReceipt.total)} ج.م</span>
                     </div>
                   </div>
 
                   <div className="pt-3 border-t border-dashed border-slate-300 flex items-center justify-between gap-3">
-                    <div className="text-[10.5px] font-sans text-slate-600 leading-5">
+                    <div className="web-type-micro font-sans text-slate-600 leading-5">
                       <div>ختم الفاتورة الإلكترونية المشفر (TLV QR)</div>
                       <div>متوافق مع معايير ETA / ZATCA</div>
                     </div>
@@ -407,7 +407,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIssuedReceipt(null)}
-                  className="w-full h-11 rounded-xl bg-[#050C0A] hover:bg-slate-800 text-white text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-11 rounded-xl bg-[#050C0A] hover:bg-slate-800 text-white web-type-body font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <RefreshCw size={14} />
                   <span>إجراء عملية بيع تجريبية أخرى</span>
@@ -416,7 +416,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
             ) : (
               <div className="space-y-4">
                 {cart.length === 0 ? (
-                  <div className="rounded-xl bg-[#F4F7F6] border border-slate-200 p-8 text-center text-[13px] text-slate-500">
+                  <div className="rounded-xl bg-[#F4F7F6] border border-slate-200 p-8 text-center web-type-body text-slate-500">
                     اختر أي صنف من القائمة يميناً لإضافته إلى الفاتورة التجريبية.
                   </div>
                 ) : (
@@ -427,10 +427,10 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                         className="rounded-xl border border-slate-200 bg-[#F9FBFA] px-3 py-2.5 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <div className="text-[12.5px] font-bold text-slate-900 truncate">
+                          <div className="web-type-small font-bold text-slate-900 truncate">
                             {row.name}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                          <div className="web-type-caption font-mono text-slate-500 tabular-nums">
                             {money(row.price)} × {arNum(row.qty)} = {money(row.price * row.qty)} ج.م
                           </div>
                         </div>
@@ -444,7 +444,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                           >
                             {row.qty === 1 ? <Trash2 size={12} className="text-rose-600" /> : <Minus size={12} />}
                           </button>
-                          <span className="w-6 text-center font-mono text-[12px] font-bold tabular-nums">
+                          <span className="w-6 text-center font-mono web-type-small font-bold tabular-nums">
                             {arNum(row.qty)}
                           </span>
                           <button
@@ -464,7 +464,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                 {/* Discount & Payment Controls */}
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                   <div>
-                    <div className="text-[11px] font-bold text-slate-600 mb-1.5">
+                    <div className="web-type-caption font-bold text-slate-600 mb-1.5">
                       الخصم التجاري:
                     </div>
                     <div className="flex items-center gap-1">
@@ -473,7 +473,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                           key={pct}
                           type="button"
                           onClick={() => setDiscountPct(pct)}
-                          className={`flex-1 py-1.5 rounded-lg text-[11px] font-mono font-bold border cursor-pointer transition-colors ${
+                          className={`flex-1 py-1.5 rounded-lg web-type-caption font-mono font-bold border cursor-pointer transition-colors ${
                             discountPct === pct
                               ? 'bg-[#050C0A] text-white border-[#050C0A]'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
@@ -486,7 +486,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   </div>
 
                   <div>
-                    <div className="text-[11px] font-bold text-slate-600 mb-1.5">
+                    <div className="web-type-caption font-bold text-slate-600 mb-1.5">
                       طريقة السداد:
                     </div>
                     <div className="flex items-center gap-1">
@@ -495,7 +495,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                           key={pm}
                           type="button"
                           onClick={() => setPaymentMethod(pm)}
-                          className={`flex-1 py-1.5 px-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition-colors whitespace-nowrap truncate ${
+                          className={`flex-1 py-1.5 px-1 rounded-lg web-type-micro font-bold border cursor-pointer transition-colors whitespace-nowrap truncate ${
                             paymentMethod === pm
                               ? 'bg-[#065F46] text-white border-[#065F46]'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
@@ -509,7 +509,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                 </div>
 
                 {/* Totals */}
-                <div className="rounded-xl bg-[#050C0A] text-white p-4 space-y-1.5 text-[12.5px]">
+                <div className="rounded-xl bg-[#050C0A] text-white p-4 space-y-1.5 web-type-small">
                   <div className="flex justify-between text-slate-300">
                     <span>المجموع الفرعي</span>
                     <span className="font-mono tabular-nums">{money(subtotal)} ج.م</span>
@@ -524,7 +524,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     <span>ضريبة القيمة المضافة (١٤٪)</span>
                     <span className="font-mono tabular-nums">{money(vatAmount)} ج.م</span>
                   </div>
-                  <div className="flex justify-between pt-2 border-t border-white/15 text-[16px] font-extrabold text-[#10B981]">
+                  <div className="flex justify-between pt-2 border-t border-white/15 web-type-body-lg font-extrabold text-[#10B981]">
                     <span>الإجمالي النهائي</span>
                     <span className="font-mono tabular-nums">{money(grandTotal)} ج.م</span>
                   </div>
@@ -533,7 +533,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                 <button
                   type="button"
                   onClick={handleIssueSimulatedReceipt}
-                  className="w-full h-12 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#050C0A] text-[13.5px] font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full h-12 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#050C0A] web-type-body font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Printer size={16} />
                   <span>إصدار ومعاينة الفاتورة الحرارية</span>
@@ -549,21 +549,21 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden grid lg:grid-cols-[0.95fr_1.05fr] items-stretch">
           <div className="bg-[#050C0A] text-white p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="text-[12px] font-bold text-[#F59E0B]">
+              <div className="web-type-small font-bold text-[#F59E0B]">
                 بروتوكول التوريد والتفعيل الحصري
               </div>
               <h2
-                className="text-[24px] sm:text-[28px] font-black leading-snug text-white"
+                className="web-type-h2 font-black leading-snug text-white"
                 style={{ fontFamily: "'Cairo', 'IBM Plex Sans Arabic', sans-serif" }}
               >
                 لماذا لا ننشر روابط تحميل عامة على الموقع؟
               </h2>
-              <p className="text-[13.5px] leading-7 text-slate-300">
+              <p className="web-type-body leading-7 text-slate-300">
                 حماية نشاطك المالي تبدأ من منع تداول الحزم التنفيذية أو آليات الترخيص عبر الإنترنت المفتوح. عند تعاقدك، يتولى المهندس محمد نبيل إعداد نسختك الخاصة المغلقة على قطاعك وتوثيقها برقم عتاد جهازك لتعمل بكفاءة أوفلاين ١٠٠٪.
               </p>
             </div>
 
-            <div className="space-y-3 pt-4 border-t border-white/15 text-[12.5px] text-emerald-100">
+            <div className="space-y-3 pt-4 border-t border-white/15 web-type-small text-emerald-100">
               <div className="flex items-start gap-2.5">
                 <Lock size={15} className="text-[#10B981] shrink-0 mt-1" />
                 <span>نسخة معزولة ومقفولة على قطاع نشاطك التجاري وشاشاته فقط</span>
@@ -581,17 +581,17 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
 
           <form onSubmit={handleBookingSubmit} className="p-6 sm:p-8 space-y-4">
             <div>
-              <h3 className="text-[20px] font-extrabold text-slate-900">
+              <h3 className="web-type-h5 font-extrabold text-slate-900">
                 اطلب تجهيز وتفعيل منظومتك الخاصة
               </h3>
-              <p className="text-[12.5px] text-slate-500 mt-1">
+              <p className="web-type-small text-slate-500 mt-1">
                 أدخل بيانات نشاطك لإرسال مقايسة سريعة مباشرة عبر واتساب المطور.
               </p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="book-owner" className="block text-[12px] font-bold text-slate-700 mb-1">
+                <label htmlFor="book-owner" className="block web-type-small font-bold text-slate-700 mb-1">
                   اسم المسؤول أو المالك *
                 </label>
                 <input
@@ -600,12 +600,12 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="مثال: أ. أحمد محمود"
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 text-[13px] font-medium text-slate-900 focus:outline-none focus:border-emerald-600"
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 web-type-body font-medium text-slate-900 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
               <div>
-                <label htmlFor="book-phone" className="block text-[12px] font-bold text-slate-700 mb-1">
+                <label htmlFor="book-phone" className="block web-type-small font-bold text-slate-700 mb-1">
                   رقم الهاتف / واتساب *
                 </label>
                 <input
@@ -615,14 +615,14 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
                   placeholder="01XXXXXXXXX"
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 text-[13px] font-mono text-slate-900 text-right focus:outline-none focus:border-emerald-600"
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 web-type-body font-mono text-slate-900 text-right focus:outline-none focus:border-emerald-600"
                 />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="book-store" className="block text-[12px] font-bold text-slate-700 mb-1">
+                <label htmlFor="book-store" className="block web-type-small font-bold text-slate-700 mb-1">
                   اسم النشاط التجاري / العلامة
                 </label>
                 <input
@@ -631,19 +631,19 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder="مثال: مطعم ومشويات النخبة"
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 text-[13px] font-medium text-slate-900 focus:outline-none focus:border-emerald-600"
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 web-type-body font-medium text-slate-900 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
               <div>
-                <label htmlFor="book-sector" className="block text-[12px] font-bold text-slate-700 mb-1">
+                <label htmlFor="book-sector" className="block web-type-small font-bold text-slate-700 mb-1">
                   القطاع المطلوب تجهيزه
                 </label>
                 <select
                   id="book-sector"
                   value={bookingSectorId}
                   onChange={(e) => setBookingSectorId(e.target.value as BusinessActivityMode)}
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3 text-[13px] font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3 web-type-body font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
                 >
                   {SECTORS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -655,7 +655,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-[12px] font-bold text-slate-700 mb-1.5">
+              <div className="flex items-center justify-between web-type-small font-bold text-slate-700 mb-1.5">
                 <span>عدد نقاط البيع والأجهزة المتوقع:</span>
                 <span className="font-mono text-[#065F46] tabular-nums">
                   {arNum(terminalsCount)} جهاز
@@ -672,7 +672,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="book-notes" className="block text-[12px] font-bold text-slate-700 mb-1">
+              <label htmlFor="book-notes" className="block web-type-small font-bold text-slate-700 mb-1">
                 ملحوظات إضافية (طابعات، فروع، أو متطلبات خاصة)
               </label>
               <textarea
@@ -681,18 +681,18 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                 value={bookingNotes}
                 onChange={(e) => setBookingNotes(e.target.value)}
                 placeholder="مثال: طابعة حرارية 80mm وشاشة مطبخ KDS"
-                className="w-full rounded-xl border border-slate-200 bg-[#F9FBFA] p-3 text-[13px] font-medium text-slate-900 focus:outline-none focus:border-emerald-600 resize-none"
+                className="w-full rounded-xl border border-slate-200 bg-[#F9FBFA] p-3 web-type-body font-medium text-slate-900 focus:outline-none focus:border-emerald-600 resize-none"
               />
             </div>
 
             {formError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-800">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 web-type-small font-bold text-rose-800">
                 {formError}
               </div>
             )}
 
             {formSuccess && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[12.5px] font-bold text-emerald-900 flex items-center gap-2">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 web-type-small font-bold text-emerald-900 flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                 <span>{formSuccess}</span>
               </div>
@@ -700,7 +700,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
 
             <button
               type="submit"
-              className="w-full h-12 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13.5px] font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full h-12 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white web-type-body font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <MessageCircle size={16} className="text-[#10B981]" />
               <span>إرسال الطلب عبر واتساب م. محمد نبيل</span>

@@ -27,6 +27,19 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   } catch (_eSW) {}
 }
 
+/**
+ * The public site marker.
+ *
+ * The marketing site has its own dark design system. The POS daylight theme
+ * rules in index.css are scoped to `.hesba-app-shell`, so the two systems
+ * can no longer bleed into each other.
+ */
+function markPublicSite(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.add('hesba-public-site');
+  document.documentElement.classList.remove('hesba-app-shell');
+}
+
 function resolveMarketingPage(): MarketingPageId {
   if (typeof window === 'undefined') return 'home';
   try {
@@ -54,6 +67,7 @@ function resolveMarketingPage(): MarketingPageId {
 }
 
 function mountPublicShowcase() {
+  markPublicSite();
   const rootEl = document.getElementById('root');
   if (!rootEl) return false;
 
