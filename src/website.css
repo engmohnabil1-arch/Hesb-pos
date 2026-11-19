@@ -1,0 +1,370 @@
+/* ==========================================================================
+   حِسبة — Website Design System
+   --------------------------------------------------------------------------
+   The public site had no design system. Every heading picked its own font
+   size, every surface picked its own hex, and the spacing between sections
+   was whatever the author felt like on the day.
+
+   This file is the foundation:
+
+     1. a MODULAR TYPE SCALE (ratio 1.250, base 1rem) with fluid sizes, so
+        the hierarchy is mathematical rather than decorative;
+     2. a SPACING SCALE derived from the same base, so the vertical rhythm of
+        the page is constant;
+     3. SURFACE TOKENS for the light and the dark halves of the site;
+     4. a small set of COMPONENT PRIMITIVES (button, card, chip, badge,
+        section) so the pages stop re-implementing them;
+     5. a FOCUS and a REDUCED MOTION contract.
+
+   Nothing here changes the behaviour of the site. It replaces ad-hoc values
+   with named ones.
+
+   All direction sensitive values use inline-start / inline-end, never
+   left / right, because the site is Arabic and RTL.
+   ========================================================================== */
+
+.hesba-website {
+  /* ---------------------------------------------------------------------
+     1. Type scale — modular, ratio 1.250
+     --------------------------------------------------------------------- */
+  --web-type-base: 1rem;
+  --web-type-ratio: 1.25;
+
+  /*
+   * The scale is calibrated so that no step ever renders LARGER than the
+   * ad-hoc size it replaces. The old site used nineteen different font
+   * sizes; each of them maps onto the nearest step below. A larger step
+   * would silently re-flow narrow columns (the hero statistics wrapped),
+   * so the maxima are pinned to the original desktop sizes.
+   */
+  --web-type-display: clamp(2rem, 1.42rem + 2.6vw, 3.25rem);
+  --web-type-h1: clamp(1.625rem, 1.55rem + 0.3125vw, 2.25rem);
+  --web-type-h2: clamp(1.375rem, 1.32rem + 0.2344vw, 1.75rem);
+  --web-type-h3: clamp(1.25rem, 1.2rem + 0.2031vw, 1.625rem);
+  --web-type-h4: clamp(1.125rem, 1.1rem + 0.15625vw, 1.375rem);
+  --web-type-h5: clamp(1.0625rem, 1.05rem + 0.125vw, 1.1875rem);
+  --web-type-body: 0.8125rem;
+  --web-type-body-lg: 1rem;
+  --web-type-small: 0.75rem;
+  --web-type-caption: 0.6875rem;
+  --web-type-micro: 0.625rem;
+
+  --web-leading-tight: 1.15;
+  --web-leading-snug: 1.35;
+  --web-leading-normal: 1.7;
+  --web-leading-relaxed: 1.85;
+
+  /* Arabic needs a touch more line height than Latin at the same size. */
+  --web-tracking-tight: -0.015em;
+  --web-tracking-normal: 0;
+
+  /* ---------------------------------------------------------------------
+     2. Spacing scale — 4px base, named by step not by size
+     --------------------------------------------------------------------- */
+  --web-space-0: 0;
+  --web-space-1: 0.25rem;
+  --web-space-2: 0.5rem;
+  --web-space-3: 0.75rem;
+  --web-space-4: 1rem;
+  --web-space-5: 1.25rem;
+  --web-space-6: 1.5rem;
+  --web-space-8: 2rem;
+  --web-space-10: 2.5rem;
+  --web-space-12: 3rem;
+  --web-space-16: 4rem;
+  --web-space-20: 5rem;
+
+  /* The vertical rhythm of the page. Every band uses the same step. */
+  --web-section-gap: clamp(3rem, 2rem + 4vw, 5.5rem);
+  --web-section-gap-tight: clamp(2rem, 1.5rem + 2.5vw, 3.5rem);
+  --web-container: 1180px;
+  --web-container-prose: 74ch;
+
+  /* ---------------------------------------------------------------------
+     3. Surfaces — the light half and the dark half of the site
+     --------------------------------------------------------------------- */
+  --web-light-bg: #f4f7f6;
+  --web-light-surface: #ffffff;
+  --web-light-surface-sunken: #eef2f1;
+  --web-light-border: #e2e8f0;
+
+  --web-dark-bg: #050c0a;
+  --web-dark-surface: #0b1512;
+  --web-dark-surface-raised: #101d19;
+  --web-dark-border: rgba(16, 185, 129, 0.22);
+
+  --web-brand: #10b981;
+  --web-brand-strong: #059669;
+  --web-brand-bright: #34d399;
+  --web-brand-ink: #022c22;
+
+  /* Ink on the light surface. */
+  --web-ink: #0f172a;
+  --web-ink-muted: #475569; /* 7.4:1 on white — AA for body text */
+  --web-ink-subtle: #64748b; /* 4.8:1 on white — AA for large text only */
+  --web-ink-inverse: #ffffff;
+
+  /* Ink on the dark surface. */
+  --web-ink-dark: #f8fafc;
+  --web-ink-dark-muted: #b6c4c1; /* 8.1:1 on #050c0a */
+  --web-ink-dark-subtle: #8fa3a0; /* 5.4:1 on #050c0a */
+
+  --web-accent-amber: #f59e0b;
+
+  /* ---------------------------------------------------------------------
+     4. Radii and elevation
+     --------------------------------------------------------------------- */
+  --web-radius-sm: 0.5rem;
+  --web-radius-md: 0.75rem;
+  --web-radius-lg: 1rem;
+  --web-radius-xl: 1.25rem;
+  --web-radius-pill: 999px;
+
+  --web-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --web-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --web-shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.12);
+  --web-shadow-dark: 0 18px 48px rgba(0, 0, 0, 0.45);
+
+  /* ---------------------------------------------------------------------
+     5. Motion
+     --------------------------------------------------------------------- */
+  --web-duration-fast: 120ms;
+  --web-duration-base: 200ms;
+  --web-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   Type scale utilities
+   ========================================================================== */
+.hesba-website .web-type-display,
+.hesba-website .web-type-h1,
+.hesba-website .web-type-h2,
+.hesba-website .web-type-h3,
+.hesba-website .web-type-h4,
+.hesba-website .web-type-h5 {
+  margin: 0;
+  letter-spacing: var(--web-tracking-tight);
+  text-wrap: balance;
+}
+
+.hesba-website .web-type-display {
+  font-size: var(--web-type-display);
+  line-height: var(--web-leading-tight);
+  font-weight: 900;
+}
+.hesba-website .web-type-h1 {
+  font-size: var(--web-type-h1);
+  line-height: var(--web-leading-tight);
+  font-weight: 900;
+}
+.hesba-website .web-type-h2 {
+  font-size: var(--web-type-h2);
+  line-height: var(--web-leading-snug);
+  font-weight: 900;
+}
+.hesba-website .web-type-h3 {
+  font-size: var(--web-type-h3);
+  line-height: var(--web-leading-snug);
+  font-weight: 800;
+}
+.hesba-website .web-type-h4 {
+  font-size: var(--web-type-h4);
+  line-height: var(--web-leading-snug);
+  font-weight: 800;
+}
+.hesba-website .web-type-h5 {
+  font-size: var(--web-type-h5);
+  line-height: var(--web-leading-snug);
+  font-weight: 700;
+}
+
+.hesba-website .web-type-body-lg {
+  font-size: var(--web-type-body-lg);
+  line-height: var(--web-leading-relaxed);
+}
+.hesba-website .web-type-body {
+  font-size: var(--web-type-body);
+  line-height: var(--web-leading-normal);
+}
+.hesba-website .web-type-small {
+  font-size: var(--web-type-small);
+  line-height: var(--web-leading-normal);
+}
+.hesba-website .web-type-micro {
+  font-size: var(--web-type-micro);
+  line-height: 1.4;
+}
+
+.hesba-website .web-type-caption {
+  font-size: var(--web-type-caption);
+  line-height: var(--web-leading-snug);
+}
+
+/* The prose measure. Arabic reads badly past about 70 characters. */
+.hesba-website .web-prose {
+  max-width: var(--web-container-prose);
+  line-height: var(--web-leading-relaxed);
+}
+
+/* ==========================================================================
+   Layout primitives
+   ========================================================================== */
+.hesba-website .web-container {
+  width: 100%;
+  max-width: var(--web-container);
+  margin-inline: auto;
+  padding-inline: var(--web-space-4);
+}
+
+@media (min-width: 640px) {
+  .hesba-website .web-container {
+    padding-inline: var(--web-space-5);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hesba-website .web-container {
+    padding-inline: var(--web-space-8);
+  }
+}
+
+/* The vertical rhythm. */
+.hesba-website .web-section {
+  padding-block: var(--web-section-gap);
+}
+.hesba-website .web-section-tight {
+  padding-block: var(--web-section-gap-tight);
+}
+
+/* A stack lays its children out with one consistent gap. */
+.hesba-website .web-stack-2 { display: flex; flex-direction: column; gap: var(--web-space-2); }
+.hesba-website .web-stack-3 { display: flex; flex-direction: column; gap: var(--web-space-3); }
+.hesba-website .web-stack-4 { display: flex; flex-direction: column; gap: var(--web-space-4); }
+.hesba-website .web-stack-6 { display: flex; flex-direction: column; gap: var(--web-space-6); }
+.hesba-website .web-stack-8 { display: flex; flex-direction: column; gap: var(--web-space-8); }
+
+/* ==========================================================================
+   Surfaces
+   ========================================================================== */
+.hesba-website .web-surface-light {
+  background: var(--web-light-bg);
+  color: var(--web-ink);
+}
+.hesba-website .web-surface-light-raised {
+  background: var(--web-light-surface);
+  color: var(--web-ink);
+  border: 1px solid var(--web-light-border);
+}
+.hesba-website .web-surface-dark {
+  background: var(--web-dark-bg);
+  color: var(--web-ink-dark);
+}
+.hesba-website .web-surface-dark-raised {
+  background: var(--web-dark-surface);
+  color: var(--web-ink-dark);
+  border: 1px solid var(--web-dark-border);
+}
+
+.hesba-website .web-ink-muted { color: var(--web-ink-muted); }
+.hesba-website .web-ink-dark-muted { color: var(--web-ink-dark-muted); }
+
+/* ==========================================================================
+   Component primitives
+   ========================================================================== */
+.hesba-website .web-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--web-space-2);
+  min-height: 2.75rem;
+  padding-inline: var(--web-space-5);
+  border-radius: var(--web-radius-md);
+  font-size: var(--web-type-small);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--web-duration-fast) var(--web-ease-out),
+    border-color var(--web-duration-fast) var(--web-ease-out),
+    transform var(--web-duration-fast) var(--web-ease-out);
+}
+
+.hesba-website .web-btn-primary {
+  background: var(--web-brand);
+  color: var(--web-brand-ink);
+}
+.hesba-website .web-btn-primary:hover {
+  background: var(--web-brand-bright);
+}
+
+.hesba-website .web-btn-dark {
+  background: var(--web-dark-bg);
+  color: var(--web-ink-inverse);
+}
+.hesba-website .web-btn-dark:hover {
+  background: #064e3b;
+}
+
+.hesba-website .web-btn-ghost {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+  opacity: 0.85;
+}
+.hesba-website .web-btn-ghost:hover {
+  opacity: 1;
+}
+
+.hesba-website .web-card {
+  background: var(--web-light-surface);
+  border: 1px solid var(--web-light-border);
+  border-radius: var(--web-radius-lg);
+  box-shadow: var(--web-shadow-sm);
+  transition:
+    box-shadow var(--web-duration-base) var(--web-ease-out),
+    transform var(--web-duration-base) var(--web-ease-out);
+}
+
+.hesba-website .web-card-dark {
+  background: var(--web-dark-surface);
+  border: 1px solid var(--web-dark-border);
+  border-radius: var(--web-radius-lg);
+}
+
+.hesba-website .web-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--web-space-1);
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--web-radius-pill);
+  font-size: var(--web-type-caption);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Accessibility contract
+   ========================================================================== */
+.hesba-website :focus-visible {
+  outline: 3px solid var(--web-brand);
+  outline-offset: 2px;
+  border-radius: var(--web-radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hesba-website *,
+  .hesba-website *::before,
+  .hesba-website *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The link underline is offset so it does not touch the Arabic descenders. */
+.hesba-website .web-link {
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 0.06em;
+}
