@@ -296,7 +296,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       </header>
 
       {/* ---------------- ACTIVE PAGE CONTENT ---------------- */}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {activePage === 'home' && (
           <WebsiteHomePage
             onNavigate={(dest) => navigateToPage(dest)}

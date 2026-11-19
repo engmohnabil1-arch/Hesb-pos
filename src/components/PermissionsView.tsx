@@ -389,9 +389,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   const currentSetup: SystemSetupConfig = systemSetup || {
     deviceEdition: 'cashier_edition',
     kitchenWorkflow: 'dual_printers',
-    themeId: 'royal_gold',
     autoPrintOnCheckout: true,
-    allowCashierThemeSwitch: false,
     taxRatePercent: 14,
     defaultDeliveryFee: 25,
     defaultOpeningFloat: 500,
