@@ -786,7 +786,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                   <th className="p-3.5">رقم إذن الاستلام</th>
@@ -937,7 +937,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 </div>
 
                 <div className="rounded-lg border border-slate-200 overflow-hidden">
-                  <table className="w-full text-right text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                       <tr>
                         <th className="p-2.5">الصنف</th>
@@ -1167,7 +1167,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </div>
 
             <div className="border border-slate-200 rounded-lg overflow-hidden">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">الصنف</th>
@@ -1758,7 +1758,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </div>
 
             <div className="border border-slate-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">التاريخ</th>
