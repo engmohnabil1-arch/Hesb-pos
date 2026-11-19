@@ -13,7 +13,11 @@
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
     "electron:dev": "vite build && electron electron/main.cjs",
-    "electron:build": "vite build && electron-builder --win nsis --config electron-builder.json"
+    "electron:build": "vite build && electron-builder --win nsis --config electron-builder.json",
+    "verify:rtl": "node scripts/verify-rtl-logical.mjs src",
+    "verify:security": "node scripts/verify-bundle-security.mjs dist",
+    "verify:sectors": "node scripts/verify-sector-consistency.mjs .",
+    "verify:paymob": "tsx scripts/verify-paymob.ts"
   },
   "dependencies": {
     "@noble/ed25519": "^3.2.0",
