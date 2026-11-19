@@ -324,6 +324,30 @@ export interface AppPermissions {
   };
 }
 
+/**
+ * A sellable variant of a product.
+ *
+ * Before this existed, a fashion store could only write `availableSizes:
+ * ['S','M','L']` on the product, and the POS picked a size by ARRAY INDEX
+ * (`availableSizes?.[1] || availableSizes?.[0] || 'L'`). That is not a size
+ * system: it cannot hold a price, a cost or a stock count per size, and it
+ * cannot be scanned.
+ *
+ * A variant is a real SKU: its own barcode, price, cost and stock.
+ */
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  barcode: string;
+  /** Free form attributes, e.g. { size: 'L', color: 'أحمر' } or { volume: '50ml' }. */
+  attributes: Record<string, string>;
+  price: number;
+  cost: number;
+  stock: number;
+  lowStockThreshold?: number;
+  isActive: boolean;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -331,12 +355,28 @@ export interface Product {
   nameAr: string;
   nameEg: string;
   nameEn: string;
-  category: 'specialty_beans' | 'espresso_drinks' | 'cold_signature' | 'pastries' | 'gear';
+  /**
+   * Open category id. See src/data/productCategories.ts for the registry.
+   * The five original coffee ids are still valid and still work.
+   */
+  category: string;
+  /** Arabic name of the category when it is not one of the built-in ones. */
+  categoryLabelAr?: string;
+  /** Sellable variants. When present the POS sells the variant, not the parent. */
+  variants?: ProductVariant[];
+  /** Extra free form attributes (weight, roast, scent, warranty...). */
+  attributes?: Record<string, string>;
+  /**
+   * True for items typed straight into the cart from a sector panel.
+   * They are NOT stock tracked and never enter the product catalogue, so
+   * reports must exclude them instead of counting them as stock.
+   */
+  isQuickItem?: boolean;
   price: number;
   cost: number;
   stock: number;
   unit: string;
-  roastDegree?: 'فاتح (Light)' | 'وسط (Medium)' | 'سيتي بلس (City+)' | 'غامق (Dark)' | 'اسبريسو كلاسيك';
+  roastDegree?: string;
   origin?: string;
   flavorNotes?: string[];
   availableSizes?: string[];
