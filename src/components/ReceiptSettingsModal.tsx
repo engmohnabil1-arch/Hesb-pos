@@ -528,7 +528,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           onChange={(e) => setLocalSettings((p) => ({ ...p, taxRatePercent: Number(e.target.value) }))}
                           className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono focus:outline-none focus:border-amber-400"
                         />
-                        <span className="absolute left-3 top-2 text-slate-400">%</span>
+                        <span className="absolute end-3 top-2 text-slate-400">%</span>
                       </div>
                     </div>
 
@@ -553,7 +553,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           onChange={(e) => setLocalSettings((p) => ({ ...p, serviceChargePercent: Number(e.target.value) }))}
                           className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:border-amber-400"
                         />
-                        <span className="absolute left-3 top-2 text-slate-400">%</span>
+                        <span className="absolute end-3 top-2 text-slate-400">%</span>
                       </div>
                     </div>
                   </div>
@@ -689,7 +689,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '80mm' }))}
-                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
+                      className={`p-3 rounded-lg border text-start transition-colors flex flex-col gap-1 ${
                         localSettings.paperWidth !== '58mm'
                           ? 'bg-slate-900 border-slate-900 text-white font-semibold'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -706,7 +706,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '58mm' }))}
-                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
+                      className={`p-3 rounded-lg border text-start transition-colors flex flex-col gap-1 ${
                         localSettings.paperWidth === '58mm'
                           ? 'bg-slate-900 border-slate-900 text-white font-semibold'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -738,7 +738,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     value={localSettings.ownerWhatsappPhone || ''}
                     onChange={(e) => setLocalSettings((p) => ({ ...p, ownerWhatsappPhone: e.target.value }))}
                     placeholder="01012345678"
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900 text-left"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900 text-end"
                   />
                   <p className="text-[11px] text-slate-600">
                     يتم إرسال ملخص تقرير Z التلقائي (إجمالي المبيعات، عجز/زيادة الدرج، والمصروفات) فور إغلاق الوردية لهذا الرقم مباشرة بنقرة واحدة.

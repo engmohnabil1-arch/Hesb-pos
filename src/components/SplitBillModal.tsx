@@ -257,7 +257,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
         ) : (
           <>
             {/* Item & Quantity Selector */}
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-60 overflow-y-auto ps-1">
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 px-1">
                 <span>حدد الأصناف والكمية المراد محاسبتها الآن:</span>
                 <button
@@ -290,7 +290,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleItemSelection(item)}
-                      className="flex items-center gap-2.5 text-right flex-1 min-w-0 cursor-pointer"
+                      className="flex items-center gap-2.5 text-start flex-1 min-w-0 cursor-pointer"
                     >
                       <div
                         className={`h-5 w-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
@@ -338,7 +338,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                       </button>
                     </div>
 
-                    <div className="font-mono font-bold text-slate-900 min-w-[64px] text-left tabular-nums">
+                    <div className="font-mono font-bold text-slate-900 min-w-[64px] text-end tabular-nums">
                       {formatCurrency(item.product.price * selectedQty, currency, dialect)}
                     </div>
                   </div>

@@ -801,7 +801,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       key={cat.id}
                       type="button"
                       onClick={() => handleCategoryChange(cat.id as Product['category'])}
-                      className={`p-2.5 rounded-lg text-right transition-colors border flex flex-col justify-between ${
+                      className={`p-2.5 rounded-lg text-start transition-colors border flex flex-col justify-between ${
                         isSelected
                           ? 'bg-slate-900 text-white border-slate-900 font-semibold'
                           : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'

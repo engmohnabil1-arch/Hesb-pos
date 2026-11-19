@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AdvancedReportsView } from './AdvancedReportsView';
 import {
   BarChart3,
   Printer,
@@ -29,6 +30,7 @@ import {
   CreditCard,
   Smartphone,
   BookOpen,
+  Package,
   RefreshCw,
 } from 'lucide-react';
 import {
@@ -93,6 +95,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     | 'audit_log'
     | 'pnl'
     | 'menu_engineering'
+    | 'analytics'
   >('Enterprise_channels');
 
   // Interactive Enterprise Filters (Period + Order Channel + Payment Method)
@@ -1091,6 +1094,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             label: 'تحليل ربحية الأصناف',
             icon: PieChart,
           },
+          {
+            id: 'analytics',
+            label: 'التقارير التحليلية الجديدة',
+            icon: Package,
+          },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeReportSubTab === tab.id;
@@ -1415,7 +1423,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">القسم الرئيسي</th>
@@ -1620,7 +1628,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">الخامة / المكون الأساسي</th>
@@ -1738,7 +1746,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
 
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <th className="p-2.5">{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
@@ -2115,7 +2123,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                       <th className="p-3">رقم الأوردر / الحركة</th>
@@ -2236,7 +2244,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                       <th className="p-3">رقم الفاتورة</th>
@@ -2300,7 +2308,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                     <th className="p-3">اسم الكاشير</th>
@@ -2443,7 +2451,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </div>
 
                     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <table className="w-full text-right text-[11px]">
+                      <table className="w-full text-start text-[11px]">
                         <thead>
                           <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                             <th className="p-2">طريقة الدفع</th>
@@ -2605,7 +2613,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">التوقيت</th>
@@ -2696,6 +2704,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       )}
 
       {/* SUB-TAB 5: MENU ENGINEERING */}
+      {activeReportSubTab === 'analytics' && (
+        <AdvancedReportsView
+          orders={orders as never}
+          products={products as never}
+          expenses={expenses as never}
+          shifts={zReports as never}
+        />
+      )}
+
       {activeReportSubTab === 'menu_engineering' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
@@ -2731,7 +2748,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="text-left shrink-0">
+                  <div className="text-end shrink-0">
                     <div className="font-mono font-bold text-sm text-emerald-700 tabular-nums">
                       +{formatCurrency(item.totalProfitGenerated, currency, dialect)}
                     </div>
