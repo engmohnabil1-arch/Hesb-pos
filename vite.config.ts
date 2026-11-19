@@ -265,6 +265,10 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    // The AI provider key must never be baked into the client bundle: the
+    // bundle is a public, downloadable file. There is deliberately no
+    // `define` for it here. If a client-side provider call is ever needed,
+    // proxy it through a server function instead.
     optimizeDeps: {
       entries: ['index.html'],
     },
