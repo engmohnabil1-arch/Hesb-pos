@@ -580,7 +580,7 @@ export const Header: React.FC<HeaderProps> = ({
                   role="dialog"
                   aria-modal="true"
                   aria-label="مركز التنبيهات التشغيلية"
-                  className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3.5 text-right"
+                  className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-3.5 text-start"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -616,7 +616,7 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-2 max-h-[65vh] overflow-y-auto pl-1">
+                    <div className="space-y-2 max-h-[65vh] overflow-y-auto pe-1">
                       {notifications.map((item) => (
                         <button
                           key={item.id}
@@ -625,7 +625,7 @@ export const Header: React.FC<HeaderProps> = ({
                             setIsNotifOpen(false);
                             if (onNavigateTab) onNavigateTab(item.targetTab);
                           }}
-                          className="w-full flex items-start justify-between gap-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-white p-3 text-right transition cursor-pointer"
+                          className="w-full flex items-start justify-between gap-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-white p-3 text-start transition cursor-pointer"
                         >
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <span
@@ -712,7 +712,7 @@ export const Header: React.FC<HeaderProps> = ({
                     role="dialog"
                     aria-modal="true"
                     aria-label="أدوات وخدمات النظام السريعة"
-                    className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-1.5 text-right"
+                    className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-1.5 text-start"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex items-center justify-between px-2 pb-2.5 text-xs font-bold text-slate-900 border-b border-slate-200 mb-1">

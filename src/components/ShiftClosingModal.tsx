@@ -339,7 +339,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               </h4>
 
               {/* Summary of what the cashier entered */}
-              <div className="max-w-md mx-auto rounded-xl bg-slate-50 border border-slate-200 p-4 text-right space-y-2 text-xs">
+              <div className="max-w-md mx-auto rounded-xl bg-slate-50 border border-slate-200 p-4 text-start space-y-2 text-xs">
                 <div className="font-bold text-slate-900 border-b border-slate-200 pb-2">
                   بيان المبالغ التي تم تسليمها في الوردية:
                 </div>
@@ -390,7 +390,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               </div>
 
               {/* Local Offline Backup Reassurance */}
-              <div className="max-w-md mx-auto rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-right flex items-center gap-2.5 text-xs text-emerald-900">
+              <div className="max-w-md mx-auto rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-start flex items-center gap-2.5 text-xs text-emerald-900">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <div>
                   <strong>تم تأمين البيانات محلياً:</strong> تم حفظ لقطة مؤمنة داخل الخزنة المحلية وتنزيل نسخة احتياطية (.json) على جهازك للأمان التام بدون نت.
@@ -426,7 +426,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               )}
 
               {/* 1-Click Send Z-Report to Owner's WhatsApp */}
-              <div className="max-w-md mx-auto rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5 text-right space-y-2.5 text-xs">
+              <div className="max-w-md mx-auto rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5 text-start space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-emerald-900 flex items-center gap-1.5">
                     <MessageCircle className="h-4 w-4 text-emerald-700" />

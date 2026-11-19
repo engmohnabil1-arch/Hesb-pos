@@ -797,14 +797,14 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                   </div>
 
                   <div className="relative w-full sm:w-48">
-                    <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       aria-label="ابحث في المنيو الرقمي"
                       value={menuSearch}
                       onChange={(e) => setMenuSearch(e.target.value)}
                       placeholder="ابحث في المنيو..."
-                      className="w-full rounded-lg bg-white border border-slate-200 pr-8 pl-3 py-1.5 text-xs focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-lg bg-white border border-slate-200 ps-8 pe-3 py-1.5 text-xs focus:outline-none focus:border-slate-900"
                     />
                   </div>
                 </div>
@@ -867,7 +867,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                 </div>
 
                 {/* Products Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[48vh] overflow-y-auto pr-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[48vh] overflow-y-auto ps-0.5">
                   {filteredMenuProducts.map((p) => {
                     const inCart = customerCart.find((i) => i.product.id === p.id);
                     return (
@@ -875,7 +875,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => addToCustomerCart(p)}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 p-2.5 text-right transition-colors"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 p-2.5 text-start transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="h-14 w-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
@@ -998,7 +998,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 w-16 text-left">
+                        <span className="font-mono tabular-nums font-bold text-slate-900 w-16 text-end">
                           {formatCurrency(it.product.price * it.quantity, currency, dialect)}
                         </span>
                       </div>

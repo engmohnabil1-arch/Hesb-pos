@@ -412,7 +412,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             className="hidden"
           />
 
-          <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/75 text-white text-[11px] font-medium">
+          <div className="absolute bottom-2 start-2 z-10 flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/75 text-white text-[11px] font-medium">
             <Volume2 className="h-3 w-3 text-emerald-400 shrink-0" />
             <span>صوت واهتزاز تلقائي عند اللقط</span>
           </div>
@@ -457,7 +457,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             <button
               type="button"
               onClick={() => handleProcessBarcode('2101000001259')}
-              className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-400 hover:bg-slate-100 text-right transition-colors"
+              className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-400 hover:bg-slate-100 text-start transition-colors"
             >
               <div className="text-xs font-bold text-slate-900">
                 وزن ميزان (125 جم)
@@ -469,7 +469,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             <button
               type="button"
               onClick={() => handleProcessBarcode('2102000005004')}
-              className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-400 hover:bg-slate-100 text-right transition-colors"
+              className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-400 hover:bg-slate-100 text-start transition-colors"
             >
               <div className="text-xs font-bold text-slate-900">
                 وزن ميزان (500 جم)
@@ -498,7 +498,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   onScanSuccess(p);
                   onClose();
                 }}
-                className="w-full flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs hover:border-slate-400 hover:bg-slate-100 text-right transition-colors"
+                className="w-full flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs hover:border-slate-400 hover:bg-slate-100 text-start transition-colors"
               >
                 <div className="min-w-0">
                   <div className="font-semibold text-slate-900 truncate">{p.nameEg}</div>

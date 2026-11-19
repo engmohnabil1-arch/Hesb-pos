@@ -564,7 +564,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                     <th className="p-3.5">رقم السند</th>
@@ -664,7 +664,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onClick={() =>
                       setSelectedCategoryFilter(active ? 'all' : key)
                     }
-                    className={`text-right p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                    className={`text-start p-2.5 rounded-lg border transition-colors cursor-pointer ${
                       active
                         ? 'border-slate-900 bg-slate-900 text-white'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
@@ -685,7 +685,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
           {/* Expenses Table */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                   <th className="p-3.5">بيان المصروف</th>

@@ -615,7 +615,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     }}
                     className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-900 transition-colors flex items-center justify-between group cursor-pointer"
                   >
-                    <div className="text-right">
+                    <div className="text-start">
                       <div className="font-bold text-xs">تحميل نسخة احتياطية كاملة (.json)</div>
                       <div className="text-[11px] text-slate-500 group-hover:text-slate-300 mt-0.5">
                         ملف JSON يشمل كل الأصناف والفواتير وحسابات الآجل والموردين
@@ -629,7 +629,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     onClick={() => jsonBackupInputRef.current?.click()}
                     className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-slate-900 transition-colors flex items-center justify-between group cursor-pointer"
                   >
-                    <div className="text-right">
+                    <div className="text-start">
                       <div className="font-bold text-xs">استعادة نسخة احتياطية سابقة</div>
                       <div className="text-[11px] text-slate-500 group-hover:text-emerald-100 mt-0.5">
                         رفع ملف JSON لاسترجاع كل البيانات فوراً
@@ -782,7 +782,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                             <span className="font-bold text-slate-800">
                               {snap.dateStr} — {new Date(snap.timestamp).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
                             </span>
-                            <span className="text-slate-500 text-[10px] mr-2">
+                            <span className="text-slate-500 text-[10px] ms-2">
                               ({snap.recordsCount} سجل محلي)
                             </span>
                           </div>
@@ -845,7 +845,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         text: 'تم تنزيل قالب Excel المخصص لنشاطك. افتحه وأضف أصنافك ثم ارفعه من زر الاستيراد.',
                       });
                     }}
-                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-900 text-right transition-colors flex flex-col justify-between gap-3 cursor-pointer"
+                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-900 text-start transition-colors flex flex-col justify-between gap-3 cursor-pointer"
                   >
                     <FileSpreadsheet className="h-6 w-6 text-slate-800" />
                     <div>
@@ -867,7 +867,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         text: `تم تصدير ${products.length} صنف إلى ملف Excel بنجاح!`,
                       });
                     }}
-                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-900 text-right transition-colors flex flex-col justify-between gap-3 cursor-pointer"
+                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-900 text-start transition-colors flex flex-col justify-between gap-3 cursor-pointer"
                   >
                     <Download className="h-6 w-6 text-sky-700" />
                     <div>
@@ -883,7 +883,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <button
                     type="button"
                     onClick={() => csvInputRef.current?.click()}
-                    className="p-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-right transition-colors flex flex-col justify-between gap-3 cursor-pointer"
+                    className="p-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-start transition-colors flex flex-col justify-between gap-3 cursor-pointer"
                   >
                     <Upload className="h-6 w-6 text-white" />
                     <div>
@@ -1084,7 +1084,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           text: 'تم فتح نافذة طباعة النظام — اختر طابعتك المتصلة واضغط Print. (أو للطباعة الصامتة بدون نافذة، حمّل موصل كابل USB بالأسفل).',
                         });
                       }}
-                      className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:border-emerald-500 text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                      className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:border-emerald-500 text-start transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
                     >
                       <Printer className="h-5 w-5 text-emerald-700" />
                       <div>
@@ -1100,7 +1100,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <button
                       type="button"
                       onClick={handlePairUsb}
-                      className="p-3.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                      className="p-3.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-start transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
                     >
                       <Usb className="h-5 w-5 text-sky-600" />
                       <div>
@@ -1122,7 +1122,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           text: 'تم تنزيل موصل طابعة الكابل للويندوز (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله لتشغيل الطباعة الصامتة المباشرة عبر كابل USB.',
                         });
                       }}
-                      className="p-3.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
+                      className="p-3.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-start transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
                     >
                       <Download className="h-5 w-5 text-emerald-700" />
                       <div>
@@ -1583,7 +1583,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setResetScope('clear_transactions_keep_menu')}
-                      className={`p-3.5 rounded-lg border-2 text-right transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-lg border-2 text-start transition-all cursor-pointer ${
                         resetScope === 'clear_transactions_keep_menu'
                           ? 'border-emerald-600 bg-white shadow-xs'
                           : 'border-slate-200 bg-white/60 hover:bg-white'
@@ -1600,7 +1600,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setResetScope('factory_blank_store')}
-                      className={`p-3.5 rounded-lg border-2 text-right transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-lg border-2 text-start transition-all cursor-pointer ${
                         resetScope === 'factory_blank_store'
                           ? 'border-rose-600 bg-rose-50/40 shadow-xs'
                           : 'border-slate-200 bg-white/60 hover:bg-white'

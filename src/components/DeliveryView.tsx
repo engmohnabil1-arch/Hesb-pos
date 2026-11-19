@@ -1016,14 +1016,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 aria-label="بحث في عملاء الدليفري"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-10 pl-4 py-2 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-10 pe-4 py-2 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
               />
             </div>
           </div>
@@ -1275,7 +1275,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       key={b.id}
                       type="button"
                       onClick={() => setDispatchTargetBranch(b.name)}
-                      className={`p-3 rounded-lg border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`p-3 rounded-lg border text-start transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         isSelected
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
@@ -1373,7 +1373,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-left">
+                      <div className="text-end">
                         <div className="text-[11px] text-slate-500">
                           إجمالي الطلبات
                         </div>

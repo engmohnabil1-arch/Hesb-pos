@@ -278,7 +278,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => addToCart(item)}
-                    className={`text-right rounded-xl border p-3.5 transition-colors flex flex-col justify-between gap-2.5 cursor-pointer ${
+                    className={`text-start rounded-xl border p-3.5 transition-colors flex flex-col justify-between gap-2.5 cursor-pointer ${
                       inCart
                         ? 'border-emerald-600 bg-emerald-50/40'
                         : 'border-slate-200 bg-[#F9FBFA] hover:border-emerald-500 hover:bg-white'
@@ -420,7 +420,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                     اختر أي صنف من القائمة يميناً لإضافته إلى الفاتورة التجريبية.
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-[260px] overflow-y-auto pl-1">
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto pe-1">
                     {cart.map((row) => (
                       <div
                         key={row.id}
@@ -615,7 +615,7 @@ export const WebsiteTryPage: React.FC<WebsiteTryPageProps> = ({
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
                   placeholder="01XXXXXXXXX"
-                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 text-[13px] font-mono text-slate-900 text-right focus:outline-none focus:border-emerald-600"
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-[#F9FBFA] px-3.5 text-[13px] font-mono text-slate-900 text-start focus:outline-none focus:border-emerald-600"
                 />
               </div>
             </div>

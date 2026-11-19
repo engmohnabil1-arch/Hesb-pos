@@ -927,7 +927,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         className="rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
                       />
                       <div className="flex items-center bg-white border border-slate-200 rounded-lg px-2.5">
-                        <label htmlFor="loyalty-bonus-pts" className="text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+                        <label htmlFor="loyalty-bonus-pts" className="text-[11px] font-semibold text-slate-600 me-1 whitespace-nowrap">
                           نقاط هدية:
                         </label>
                         <input
@@ -953,18 +953,18 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                 {/* Loyalty Directory List */}
                 <div className="lg:col-span-7 space-y-2.5">
                   <div className="relative">
-                    <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <input
                       type="text"
                       aria-label="بحث عن عميل بالولاء"
                       value={loyaltySearch}
                       onChange={(e) => setLoyaltySearch(e.target.value)}
                       placeholder="ابحث برقم موبايل العميل أو الاسم لاستبدال نقاط الكاش باك..."
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-10 pl-4 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-10 pe-4 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
                     />
                   </div>
 
-                  <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                  <div className="space-y-2 max-h-80 overflow-y-auto ps-0.5">
                     {!canViewCustomerDatabase && loyaltySearch.trim().length < 7 && (
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600">
                         أدخل رقم موبايل العميل للاستعلام عن رصيد النقاط واستبدال الكاش باك

@@ -545,7 +545,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         <span className="font-mono tabular-nums text-sm font-bold text-slate-900">
                           {getTableGuests(table)}
                         </span>
-                        <span className="text-[10px] font-medium text-slate-500 mr-1">
+                        <span className="text-[10px] font-medium text-slate-500 ms-1">
                           ضيوف
                         </span>
                       </div>
@@ -627,7 +627,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                       );
                       if (activeRes) {
                         return (
-                          <div className="w-full p-2.5 rounded-lg bg-sky-50/70 border border-sky-200 text-right space-y-1">
+                          <div className="w-full p-2.5 rounded-lg bg-sky-50/70 border border-sky-200 text-start space-y-1">
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] font-semibold text-sky-900">
                                 محجوزة (<span className="font-mono tabular-nums">{activeRes.time}</span>)
@@ -902,7 +902,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         key={target.id}
                         type="button"
                         onClick={() => setMoveTargetTableId(target.id)}
-                        className={`p-3 rounded-lg border text-right transition-colors flex flex-col justify-between gap-1.5 cursor-pointer ${
+                        className={`p-3 rounded-lg border text-start transition-colors flex flex-col justify-between gap-1.5 cursor-pointer ${
                           isSelected
                             ? 'bg-slate-50 border-slate-900 ring-1 ring-slate-900'
                             : isTargetOccupied

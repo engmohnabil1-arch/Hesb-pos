@@ -469,7 +469,7 @@ button:not(:disabled):active {
   border-color: var(--hesba-primary) !important;
 }
 
-[class*="activity-"] .border-r-\[\#0F4C5C\] {
+[class*="activity-"] .border-s-\[\#0F4C5C\] {
   border-right-color: var(--hesba-primary) !important;
 }
 
