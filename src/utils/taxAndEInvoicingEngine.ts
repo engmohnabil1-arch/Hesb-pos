@@ -123,6 +123,16 @@ export function generateZatcaTlvBase64(params: {
   vatAmount: number;
   invoiceHashHex?: string;
   ecdsaSignature?: string;
+  /**
+   * TLV tag 8 — the seller ECDSA public key (DER SubjectPublicKeyInfo).
+   * Phase 2 of the ZATCA simplified tax invoice.
+   */
+  publicKeyBytes?: string;
+  /**
+   * TLV tag 9 — the signature of the PREVIOUS invoice hash.
+   * Phase 2 of the ZATCA simplified tax invoice.
+   */
+  previousHashSignature?: string;
 }): string {
   const seller = (params.sellerName || 'متجر معتمد').trim();
   const vat = (params.vatNumber || '300000000000003').replace(/\D/g, '') || '300000000000003';
@@ -144,6 +154,14 @@ export function generateZatcaTlvBase64(params: {
   if (params.ecdsaSignature) {
     tags.push({ tag: 7, value: params.ecdsaSignature.trim() });
   }
+  // Phase 2: the public key and the signature of the previous invoice hash.
+  // Together with tags 6 and 7 they form the anti-tampering chain.
+  if (params.publicKeyBytes) {
+    tags.push({ tag: 8, value: params.publicKeyBytes.trim() });
+  }
+  if (params.previousHashSignature) {
+    tags.push({ tag: 9, value: params.previousHashSignature.trim() });
+  }
 
   // Construct TLV bytes
   const bytes: number[] = [];
@@ -155,7 +173,14 @@ export function generateZatcaTlvBase64(params: {
     const length = valBytes.length;
 
     bytes.push(tagNum);
-    // Length (supports standard single byte length up to 255)
+    // Length. ZATCA TLV uses a single byte length field, so a value longer
+    // than 255 bytes cannot be encoded. The public key DER is about 91 bytes
+    // and the ECDSA signature about 70, so every real value fits.
+    if (length > 255) {
+      throw new Error(
+        `قيمة TLV للوسم ${tagNum} أطول من 255 بايت (${length}) — غير مدعومة في ترميز ZATCA.`
+      );
+    }
     bytes.push(length);
     for (let i = 0; i < valBytes.length; i++) {
       bytes.push(valBytes[i]);
