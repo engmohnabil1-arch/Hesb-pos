@@ -1598,7 +1598,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         type="button"
                         disabled={isUploadingToDrive}
                         onClick={() => toggleVariantKey(v.variantKey)}
-                        className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer disabled:opacity-60 ${
+                        className={`p-2.5 rounded-xl border text-start transition-colors cursor-pointer disabled:opacity-60 ${
                           checked
                             ? 'bg-[#050C0A] text-white border-[#050C0A]'
                             : 'bg-slate-50 hover:bg-white text-slate-700 border-slate-200'
@@ -1779,7 +1779,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </div>
               )}
 
-              <div className="max-h-[420px] overflow-y-auto space-y-1.5 pr-0.5">
+              <div className="max-h-[420px] overflow-y-auto space-y-1.5 ps-0.5">
                 {uploadLogs.length === 0 ? (
                   <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 space-y-2">
                     <p className="font-bold text-slate-700">جاهز للرفع المباشر إلى Google Drive</p>
@@ -1845,7 +1845,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     key={sec.id}
                     type="button"
                     onClick={() => setSelectedSector(sec.id)}
-                    className={`p-3 rounded-xl border text-right transition-colors cursor-pointer ${
+                    className={`p-3 rounded-xl border text-start transition-colors cursor-pointer ${
                       sel
                         ? 'bg-[#050C0A] text-white border-[#050C0A]'
                         : 'bg-slate-50 hover:bg-white text-slate-800 border-slate-200'
@@ -2308,13 +2308,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="relative">
-                    <Search className="h-3.5 w-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={ledgerSearch}
                       onChange={(e) => setLedgerSearch(e.target.value)}
                       placeholder="بحث بالسيريال أو الاسم..."
-                      className="h-9 pr-8 pl-3 rounded-lg border border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 w-52"
+                      className="h-9 ps-8 pe-3 rounded-lg border border-slate-300 bg-slate-50 text-xs font-medium text-slate-900 w-52"
                     />
                   </div>
                   <button
@@ -2339,7 +2339,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs border-collapse">
+                  <table className="w-full text-start text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
                         <th className="py-2.5 px-3 font-bold">سيريال الجهاز</th>
