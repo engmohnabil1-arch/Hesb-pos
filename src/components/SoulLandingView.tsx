@@ -19,6 +19,7 @@ import {
   type SectorItem,
   type TopNavDestination,
 } from './website/websiteData';
+import '../website.css';
 import { WebsiteTryPage } from './website/WebsiteTryPage';
 import {
   WebsiteFeaturesPage,
@@ -205,7 +206,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 ح
               </div>
             )}
-            <span className="font-display font-black text-[20px] tracking-tight text-white leading-none whitespace-nowrap">
+            <span className="font-display font-black web-type-h5 tracking-tight text-white leading-none whitespace-nowrap">
               حِسبة
             </span>
           </button>
@@ -213,7 +214,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           {/* Zone 2: Concise Text Nav Links */}
           <nav
             aria-label="التنقل الرئيسي"
-            className="hidden lg:flex items-center gap-6 text-[13.5px] font-semibold"
+            className="hidden lg:flex items-center gap-6 web-type-body font-semibold"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = activeTopNav === item.id;
@@ -239,7 +240,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
             <button
               type="button"
               onClick={() => navigateToPage('try')}
-              className="h-9 px-4 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[12.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="web-btn web-btn-primary web-type-small font-extrabold whitespace-nowrap shrink-0"
             >
               <Play size={13} className="fill-current shrink-0" />
               <span>جرّب المحاكي الآن</span>
@@ -268,7 +269,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => navigateToPage(item.id)}
-                    className={`px-3.5 py-2.5 rounded-xl text-right text-[13px] font-bold border cursor-pointer whitespace-nowrap truncate ${
+                    className={`px-3.5 py-2.5 rounded-xl text-right web-type-body font-bold border cursor-pointer whitespace-nowrap truncate ${
                       isActive
                         ? 'bg-[#10B981] text-[#050C0A] border-[#10B981]'
                         : 'bg-[#0B1714] text-slate-200 border-white/10'
@@ -285,7 +286,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 href={waLink('مرحباً م. محمد نبيل، أود حجز استشارة وتجهيز منظومة حِسبة لنشاطي')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 h-10 px-4 rounded-xl bg-[#25D366] text-white text-[12.5px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="flex-1 h-10 px-4 rounded-xl bg-[#25D366] text-white web-type-small font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <MessageCircle size={14} />
                 استشارة واتساب
@@ -360,23 +361,23 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
       <footer className="border-t border-white/10 bg-[#050C0A] text-slate-300 mt-auto">
         <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-12 grid md:grid-cols-[1.15fr_0.8fr_1fr] gap-8">
           <div className="space-y-3">
-            <div className="font-display text-[22px] font-black text-white">
+            <div className="font-display web-type-h4 font-black text-white">
               حِسبة — كل شغلك محسوب
             </div>
-            <p className="text-[13px] leading-7 text-slate-400 max-w-[46ch]">
+            <p className="web-type-body leading-7 text-slate-400 max-w-[46ch]">
               منظومة نقاط بيع وإدارة مخازن وحسابات تعمل محلياً ١٠٠٪ بدون إنترنت، مجهزة لـ ١٢ قطاعاً تجارياً مع حماية تراخيص Ed25519 وتوريد خاص مؤمّن لكل نشاط.
             </p>
-            <div className="pt-2 flex items-center gap-2 text-[12.5px] font-bold text-[#10B981]">
+            <div className="pt-2 flex items-center gap-2 web-type-small font-bold text-[#10B981]">
               <ShieldCheck size={16} />
               <span>تصميم وهندسة وتنفيذ: م. محمد نبيل</span>
             </div>
           </div>
 
           <div className="space-y-2.5">
-            <div className="text-[13px] font-extrabold text-white mb-2">
+            <div className="web-type-body font-extrabold text-white mb-2">
               صفحات الموقع
             </div>
-            <div className="flex flex-col items-start gap-2 text-[13px] text-slate-300">
+            <div className="flex flex-col items-start gap-2 web-type-body text-slate-300">
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
@@ -398,7 +399,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           </div>
 
           <div className="space-y-3">
-            <div className="text-[13px] font-extrabold text-white">
+            <div className="web-type-body font-extrabold text-white">
               طلب التجهيز والاستشارات المباشرة
             </div>
             <div className="flex flex-wrap gap-2">
@@ -408,7 +409,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 px-4 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[12.5px] font-extrabold inline-flex items-center gap-2 whitespace-nowrap"
+                className="h-10 px-4 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] web-type-small font-extrabold inline-flex items-center gap-2 whitespace-nowrap"
               >
                 <MessageCircle size={14} />
                 واتساب مباشر
@@ -416,14 +417,14 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
               </a>
               <a
                 href={`tel:${PHONE_DISPLAY}`}
-                className="h-10 px-4 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-white text-[12.5px] font-bold font-mono inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap"
+                className="h-10 px-4 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-white web-type-small font-bold font-mono inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap"
                 dir="ltr"
               >
                 <Phone size={13} />
                 {PHONE_DISPLAY}
               </a>
             </div>
-            <div className="text-[12px] text-slate-400 space-y-1 pt-1">
+            <div className="web-type-small text-slate-400 space-y-1 pt-1">
               <div>
                 البريد الرسمي:{' '}
                 <a
@@ -440,7 +441,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         </div>
 
         <div className="border-t border-white/10 bg-[#030706]">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-slate-400">
+          <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 web-type-small text-slate-400">
             <span>
               جميع الحقوق محفوظة م/ محمد نبيل © ٢٠٢٦
             </span>
@@ -461,7 +462,7 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#050C0A] text-white px-5 py-3 rounded-xl text-[13px] font-bold shadow-2xl border border-[#10B981]/50 text-center max-w-[92vw]"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#050C0A] text-white px-5 py-3 rounded-xl web-type-body font-bold shadow-2xl border border-[#10B981]/50 text-center max-w-[92vw]"
         >
           {toast}
         </div>
@@ -473,18 +474,18 @@ export const SoulLandingView: React.FC<SoulLandingViewProps> = ({
           dir="rtl"
           className="fixed bottom-4 left-4 z-50 flex flex-wrap items-center gap-2 rounded-2xl bg-[#050C0A]/95 text-white border border-emerald-500/40 px-3 py-2 shadow-2xl backdrop-blur-md"
         >
-          <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold">
+          <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono web-type-micro font-extrabold">
             DEV ONLY
           </span>
           <a
             href="/owner-drive-sync"
-            className="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] web-type-caption font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <span>رفع التحميلات إلى Google Drive</span>
           </a>
           <a
             href="/preview-erp"
-            className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11.5px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white web-type-caption font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <span>معاينة وتشغيل البرنامج (للمطور)</span>
           </a>
