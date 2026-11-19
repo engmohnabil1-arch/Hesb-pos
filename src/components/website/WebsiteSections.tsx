@@ -63,12 +63,12 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
     <div className="space-y-16 lg:space-y-24 pb-16">
       {/* ---------------- DARK OBSIDIAN COMMAND HERO ---------------- */}
       <section className="bg-[#050C0A] text-white border-b border-emerald-950/80">
-        <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-12 lg:py-16">
+        <div className="web-container web-section py-12 lg:py-16">
           <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-12 items-stretch">
             {/* Editorial Proposition Column */}
             <div className="flex flex-col justify-between space-y-7 py-1">
               <div className="space-y-4">
-                <div className="text-[12.5px] font-bold text-[#F59E0B] tracking-wide">
+                <div className="web-type-small font-bold text-[#F59E0B] tracking-wide">
                   هندسة نقاط بيع وإدارة مخازن · ويندوز وأندرويد أوفلاين ١٠٠٪
                 </div>
 
@@ -85,7 +85,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                   </span>
                 </h1>
 
-                <p className="text-[15.5px] sm:text-[16.5px] leading-8 text-slate-300 max-w-[54ch]">
+                <p className="web-type-body-lg leading-8 text-slate-300 max-w-[54ch]">
                   منظومة تجارية متكاملة مجهزة لـ <strong className="text-white">١٢ قطاعاً</strong>. تصدر الفاتورة الحرارية وتخصم الخامات والريسبي في جزء من الثانية بدون إنترنت، وتُسلم حصرياً لمتجرك بترخيص موقّع برقم عتاد جهازك دون اشتراكات شهرية إجبارية.
                 </p>
 
@@ -93,7 +93,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('try')}
-                    className="h-12 px-6 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] font-extrabold text-[14px] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-12 px-6 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] font-extrabold web-type-body inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Play size={15} className="fill-current" />
                     <span>جرّب المحاكي التفاعلي الآن</span>
@@ -104,7 +104,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                     href={waLink('مرحباً م. محمد نبيل، أود حجز استشارة وتجهيز منظومة حِسبة لنشاطي')}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-12 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white text-[13.5px] font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                    className="h-12 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white web-type-body font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                   >
                     <MessageCircle size={15} className="text-[#10B981]" />
                     <span>استشارة وتجهيز مباشر</span>
@@ -114,26 +114,26 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
 
               <div className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 max-w-[540px]">
                 <div>
-                  <div className="text-[20px] sm:text-[23px] font-extrabold font-mono text-[#10B981] tabular-nums">
+                  <div className="web-type-h4 font-extrabold font-mono text-[#10B981] tabular-nums">
                     ١٢ قطاعاً
                   </div>
-                  <div className="text-[11.5px] text-slate-400 font-medium mt-0.5">
+                  <div className="web-type-caption text-slate-400 font-medium mt-0.5">
                     دورات عمل متخصصة
                   </div>
                 </div>
                 <div>
-                  <div className="text-[20px] sm:text-[23px] font-extrabold font-mono text-white tabular-nums">
+                  <div className="web-type-h4 font-extrabold font-mono text-white tabular-nums">
                     ١٠٠٪ أوفلاين
                   </div>
-                  <div className="text-[11.5px] text-slate-400 font-medium mt-0.5">
+                  <div className="web-type-caption text-slate-400 font-medium mt-0.5">
                     استقرار عند انقطاع النت
                   </div>
                 </div>
                 <div>
-                  <div className="text-[20px] sm:text-[23px] font-extrabold font-mono text-[#F59E0B] tabular-nums">
+                  <div className="web-type-h4 font-extrabold font-mono text-[#F59E0B] tabular-nums">
                     ٠ ج.م / شهر
                   </div>
-                  <div className="text-[11.5px] text-slate-400 font-medium mt-0.5">
+                  <div className="web-type-caption text-slate-400 font-medium mt-0.5">
                     ترخيص عتاد دائم
                   </div>
                 </div>
@@ -143,14 +143,14 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
             {/* Dominant Visual Cockpit Anchor */}
             <div className="bg-[#0B1714] rounded-2xl p-3 sm:p-4 border border-white/10 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2 px-1 pb-3">
-                <span className="text-[12px] font-bold text-slate-300">
+                <span className="web-type-small font-bold text-slate-300">
                   معاينة بيئة التشغيل الفعلية
                 </span>
                 <div className="flex items-center gap-1 bg-black/40 p-1 rounded-lg border border-white/5">
                   <button
                     type="button"
                     onClick={() => setHeroTab('hardware')}
-                    className={`px-3 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1 rounded-md web-type-caption font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       heroTab === 'hardware'
                         ? 'bg-[#10B981] text-[#050C0A]'
                         : 'text-slate-300 hover:text-white'
@@ -161,7 +161,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => setHeroTab('pos_preview')}
-                    className={`px-3 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1 rounded-md web-type-caption font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       heroTab === 'pos_preview'
                         ? 'bg-[#10B981] text-[#050C0A]'
                         : 'text-slate-300 hover:text-white'
@@ -199,17 +199,17 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                   </div>
                   <div className="p-4 bg-[#071310] border-t border-white/10 flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-[13px] font-bold text-white">
+                      <div className="web-type-body font-bold text-white">
                         ربط مباشر بالعتاد التجاري (ESC/POS + موازين + KDS)
                       </div>
-                      <div className="text-[11.5px] text-slate-400 mt-0.5">
+                      <div className="web-type-caption text-slate-400 mt-0.5">
                         يعمل على شاشات الكاشير باللمس، اللابتوب، وتابلت الأندرويد
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigate('features')}
-                      className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11.5px] font-bold text-white cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 web-type-caption font-bold text-white cursor-pointer whitespace-nowrap shrink-0"
                     >
                       عرض الشاشات
                     </button>
@@ -218,7 +218,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
               ) : (
                 <div className="rounded-xl overflow-hidden bg-[#071310] border border-white/10 p-4 space-y-3 flex-1 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between bg-[#064E3B] px-3 py-2 rounded-lg text-[12px] font-bold text-white">
+                    <div className="flex items-center justify-between bg-[#064E3B] px-3 py-2 rounded-lg web-type-small font-bold text-white">
                       <span>وردية الكاشير النشطة · مطعم وكافيه</span>
                       <span className="font-mono text-[#10B981]">وضع محلي أوفلاين</span>
                     </div>
@@ -235,10 +235,10 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                           key={it.n}
                           className="bg-[#0C1D18] border border-white/10 rounded-lg p-2.5 text-center"
                         >
-                          <div className="text-[11px] font-bold text-slate-200 truncate">
+                          <div className="web-type-caption font-bold text-slate-200 truncate">
                             {it.n}
                           </div>
-                          <div className="text-[12px] font-bold text-[#10B981] font-mono tabular-nums mt-1">
+                          <div className="web-type-small font-bold text-[#10B981] font-mono tabular-nums mt-1">
                             {it.p}
                           </div>
                         </div>
@@ -247,18 +247,18 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                   </div>
 
                   <div className="bg-[#0C1D18] border border-white/10 rounded-lg p-3.5 space-y-2">
-                    <div className="flex justify-between text-[12px] text-slate-300">
+                    <div className="flex justify-between web-type-small text-slate-300">
                       <span>بون #١٠٤٨ · صالة طاولة ٤</span>
                       <span className="font-mono font-bold text-white tabular-nums">٢٩٠ ج.م</span>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                      <span className="text-[11px] text-emerald-300">
+                      <span className="web-type-caption text-emerald-300">
                         متوافق مع ETA / ZATCA QR
                       </span>
                       <button
                         type="button"
                         onClick={() => onNavigate('try')}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#10B981] text-[#050C0A] text-[12px] font-extrabold cursor-pointer hover:bg-[#34D399] whitespace-nowrap"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#10B981] text-[#050C0A] web-type-small font-extrabold cursor-pointer hover:bg-[#34D399] whitespace-nowrap"
                       >
                         افتح المحاكي التفاعلي
                       </button>
@@ -272,21 +272,21 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
       </section>
 
       {/* ---------------- 3-STEP SECURE PRIVATE DELIVERY ---------------- */}
-      <section className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8">
+      <section className="web-container web-section">
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-200">
             <div>
-              <div className="text-[12px] font-bold text-[#B45309]">
+              <div className="web-type-small font-bold text-[#B45309]">
                 بروتوكول التجهيز والحماية الفائقة
               </div>
-              <h2 className="mt-1 text-[22px] sm:text-[26px] font-black text-slate-900">
+              <h2 className="mt-1 web-type-h3 font-black text-slate-900">
                 من الاستشارة إلى التشغيل الفعلي المحصّن في ٣ خطوات
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('try')}
-              className="h-10 px-5 rounded-lg bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer self-start sm:self-end whitespace-nowrap shrink-0 transition-colors"
+              className="h-10 px-5 rounded-lg bg-[#050C0A] hover:bg-[#064E3B] text-white web-type-body font-bold inline-flex items-center gap-2 cursor-pointer self-start sm:self-end whitespace-nowrap shrink-0 transition-colors"
             >
               جرّب المحاكي واحجز نسختك
               <ArrowLeft size={14} />
@@ -312,13 +312,13 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
               },
             ].map((step) => (
               <div key={step.num} className="space-y-2">
-                <div className="font-mono text-[22px] font-extrabold text-[#B45309] tabular-nums">
+                <div className="font-mono web-type-h4 font-extrabold text-[#B45309] tabular-nums">
                   {step.num}
                 </div>
-                <h3 className="text-[16px] font-extrabold text-slate-900">
+                <h3 className="web-type-body-lg font-extrabold text-slate-900">
                   {step.title}
                 </h3>
-                <p className="text-[13.5px] leading-7 text-slate-600">
+                <p className="web-type-body leading-7 text-slate-600">
                   {step.desc}
                 </p>
               </div>
@@ -328,12 +328,12 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
       </section>
 
       {/* ---------------- ASYMMETRIC CAPABILITIES BENTO ---------------- */}
-      <section className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8">
+      <section className="web-container web-section">
         <div className="mb-6">
-          <div className="text-[12px] font-bold text-[#065F46]">
+          <div className="web-type-small font-bold text-[#065F46]">
             معمارية مؤسسية تمنع الهدر والتسريب المالي
           </div>
-          <h2 className="mt-1.5 text-[24px] sm:text-[30px] font-black text-slate-900">
+          <h2 className="mt-1.5 web-type-h2 font-black text-slate-900">
             ليست شاشة كاشير عامة — بل أدوات هندسية لحماية رأس مالك
           </h2>
         </div>
@@ -343,17 +343,17 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
           <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl overflow-hidden grid sm:grid-cols-[1.05fr_0.95fr] items-stretch">
             <div className="p-6 sm:p-7 flex flex-col justify-between space-y-4">
               <div>
-                <div className="text-[11.5px] font-bold text-[#B45309]">
+                <div className="web-type-caption font-bold text-[#B45309]">
                   تخصص قطاعي عميق · ١٢ نظاماً في نواة واحدة
                 </div>
-                <h3 className="mt-2 text-[20px] sm:text-[22px] font-extrabold text-slate-900 leading-snug">
+                <h3 className="mt-2 web-type-h4 font-extrabold text-slate-900 leading-snug">
                   تفاصيل السوق المصري والعربي مبرمجة في صلب النظام
                 </h3>
-                <p className="mt-2.5 text-[13.5px] leading-7 text-slate-600">
+                <p className="mt-2.5 web-type-body leading-7 text-slate-600">
                   بدءاً من خصم وزن العلبة الفارغة (Tare) في الحلواني وتحويل صواني الكسر، إلى معمل العطور بالجرام وحفظ بصمة العميل، إلى مصفوفة المقاسات والألوان في الملابس، وبوابات الجيم الأوتوماتيكية.
                 </p>
               </div>
-              <div className="space-y-2 pt-2 border-t border-slate-200 text-[13px] font-semibold text-slate-800">
+              <div className="space-y-2 pt-2 border-t border-slate-200 web-type-body font-semibold text-slate-800">
                 <div className="flex items-center gap-2">
                   <Check size={14} className="text-[#065F46] shrink-0" />
                   <span>فصل تام بين شاشة الكاشير المقفولة ولوحة المالك والتقارير</span>
@@ -367,7 +367,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('sectors')}
-                  className="text-[13px] font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="web-type-body font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   استعراض مواصفات الـ ١٢ قطاعاً
                   <ArrowLeft size={14} />
@@ -399,14 +399,14 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
               <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-[#10B981] mb-4">
                 <Lock size={22} />
               </div>
-              <h3 className="text-[19px] font-extrabold leading-snug text-white">
+              <h3 className="web-type-h5 font-extrabold leading-snug text-white">
                 تشفير Ed25519 وحظر تام لأدوات التفعيل العامة
               </h3>
-              <p className="mt-2.5 text-[13.5px] leading-7 text-slate-300">
+              <p className="mt-2.5 web-type-body leading-7 text-slate-300">
                 تم عزل خزنة الإصدار والتوقيع الرقمي بالكامل خارج نسخة العميل والموقع العام، لمنع أي عبث أو نسخ غير مرخص مع ضمان ملكية كاملة لبياناتك المحلية.
               </p>
             </div>
-            <div className="pt-4 border-t border-white/15 space-y-2 text-[12.5px] font-semibold text-emerald-300">
+            <div className="pt-4 border-t border-white/15 space-y-2 web-type-small font-semibold text-emerald-300">
               <div className="flex items-center gap-2">
                 <WifiOff size={14} />
                 <span>عمل مستقر ١٠٠٪ حتى مع انقطاع الشبكة</span>
@@ -421,20 +421,20 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
       </section>
 
       {/* ---------------- 12 SECTORS QUICK CATALOG ---------------- */}
-      <section className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8">
+      <section className="web-container web-section">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
-            <div className="text-[12px] font-bold text-[#065F46]">
+            <div className="web-type-small font-bold text-[#065F46]">
               اختر نشاطك واستعرض أدواته
             </div>
-            <h2 className="mt-1 text-[24px] sm:text-[28px] font-black text-slate-900">
+            <h2 className="mt-1 web-type-h2 font-black text-slate-900">
               القطاعات الـ ١٢ المجهزة هندسياً في حِسبة
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('sectors')}
-            className="text-[13px] font-bold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-end whitespace-nowrap"
+            className="web-type-body font-bold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-end whitespace-nowrap"
           >
             تصفح المواصفات الكاملة للقطاعات
             <ArrowLeft size={13} />
@@ -454,19 +454,19 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
                     <Icon size={19} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold text-[#B45309] tabular-nums">
+                    <div className="web-type-caption font-mono font-bold text-[#B45309] tabular-nums">
                       {sec.code} · {sec.categoryLabel}
                     </div>
-                    <h3 className="text-[14.5px] font-extrabold text-slate-900 leading-snug mt-0.5">
+                    <h3 className="web-type-body font-extrabold text-slate-900 leading-snug mt-0.5">
                       {sec.name}
                     </h3>
-                    <p className="text-[12px] text-slate-600 mt-1 line-clamp-2 leading-5">
+                    <p className="web-type-small text-slate-600 mt-1 line-clamp-2 leading-5">
                       {sec.tagline}
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[12px] font-bold">
+                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 web-type-small font-bold">
                   <button
                     type="button"
                     onClick={() => onGoToSector(idx)}
@@ -491,13 +491,13 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
       </section>
 
       {/* ---------------- CONVERSION STRIP ---------------- */}
-      <section className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8">
+      <section className="web-container web-section">
         <div className="bg-[#050C0A] text-white border border-emerald-950 rounded-2xl p-6 sm:p-9 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <h2 className="text-[22px] sm:text-[26px] font-black text-white">
+            <h2 className="web-type-h3 font-black text-white">
               جاهز لتأمين حسابات متجرك وتجهيز نسختك الخاصة؟
             </h2>
-            <p className="text-[14px] text-slate-300">
+            <p className="web-type-body text-slate-300">
               جرّب شاشة الكاشير الآن من المتصفح، أو احجز استشارة هندسية مباشرة لتوريد وتفعيل النظام في فرعك.
             </p>
           </div>
@@ -505,7 +505,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('try')}
-              className="h-11 px-5 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[13px] font-extrabold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              className="h-11 px-5 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] web-type-body font-extrabold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Play size={14} className="fill-current" />
               تجربة المحاكي التفاعلي
@@ -514,7 +514,7 @@ export const WebsiteHomePage: React.FC<WebsiteHomePageProps> = ({
               href={waLink('مرحباً م. محمد نبيل، أود طلب تجهيز وتفعيل منظومة حِسبة لنشاطي')}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-11 px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-bold inline-flex items-center gap-2 whitespace-nowrap"
+              className="h-11 px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white web-type-body font-bold inline-flex items-center gap-2 whitespace-nowrap"
             >
               <MessageCircle size={15} className="text-[#10B981]" />
               تواصل واتساب مباشر
@@ -552,17 +552,17 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
   const activeItem = SECTORS[activeSectorIndex] || SECTORS[0];
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-8 lg:py-12 space-y-10">
+    <div className="web-container web-section py-8 lg:py-12 space-y-10">
       <div className="pb-6 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="text-[12px] font-bold text-[#065F46] inline-flex items-center gap-1.5">
+          <div className="web-type-small font-bold text-[#065F46] inline-flex items-center gap-1.5">
             <Layers size={14} />
             التهيئة القطاعية الجاهزة · ١٢ نشاطاً تجارياً
           </div>
-          <h1 className="mt-2 text-[28px] sm:text-[36px] font-black text-slate-900 leading-tight">
+          <h1 className="mt-2 web-type-h1 font-black text-slate-900 leading-tight">
             أنظمة كاشير وإدارة مفصلة لطبيعة شغلك
           </h1>
-          <p className="mt-2.5 text-[14.5px] leading-7 text-slate-600 max-w-[74ch]">
+          <p className="mt-2.5 web-type-body leading-7 text-slate-600 web-prose">
             كل قطاع يضم أدواته المتخصصة، ووحدات قياسه، ودورة عمله الكاملة. اختر نشاطك لاستعراض تفاصيله أو فتح محاكي البيع الخاص به.
           </p>
         </div>
@@ -570,7 +570,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
         <button
           type="button"
           onClick={() => onTrySector(activeItem.id)}
-          className="h-11 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer shrink-0 self-start md:self-end whitespace-nowrap"
+          className="web-btn web-btn-dark web-type-body font-bold shrink-0 self-start md:self-end whitespace-nowrap"
         >
           <Play size={14} className="text-[#10B981] fill-current" />
           جرّب محاكي «{activeItem.name}»
@@ -591,7 +591,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
               key={cat.key}
               type="button"
               onClick={() => setCategory(cat.key)}
-              className={`px-3.5 py-2 rounded-lg text-[12.5px] font-bold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3.5 py-2 rounded-lg web-type-small font-bold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                 category === cat.key
                   ? 'bg-[#050C0A] text-white border-[#050C0A]'
                   : 'bg-white text-slate-700 border-slate-200 hover:border-[#10B981]'
@@ -612,14 +612,14 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                 key={sector.id}
                 type="button"
                 onClick={() => onSelectSectorIndex(idx)}
-                className={`px-3.5 py-2 rounded-lg border text-[12.5px] font-bold flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3.5 py-2 rounded-lg border web-type-small font-bold flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   isSel
                     ? 'bg-[#065F46] text-white border-[#065F46]'
                     : 'bg-white text-slate-700 border-slate-200 hover:border-[#10B981]'
                 }`}
               >
                 <span
-                  className={`font-mono text-[11px] tabular-nums ${
+                  className={`font-mono web-type-caption tabular-nums ${
                     isSel ? 'text-emerald-200' : 'text-slate-400'
                   }`}
                 >
@@ -644,14 +644,14 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
               <activeItem.icon size={24} />
             </div>
             <div>
-              <div className="flex items-center gap-2 text-[12px] font-bold">
+              <div className="flex items-center gap-2 web-type-small font-bold">
                 <span className="text-[#B45309] font-mono tabular-nums">
                   القطاع {activeItem.code} ({activeItem.shortCode})
                 </span>
                 <span className="text-slate-300">·</span>
                 <span className="text-[#065F46]">{activeItem.categoryLabel}</span>
               </div>
-              <h2 className="mt-1 text-[22px] sm:text-[26px] font-black text-slate-900">
+              <h2 className="mt-1 web-type-h3 font-black text-slate-900">
                 {activeItem.name}
               </h2>
             </div>
@@ -661,7 +661,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
             <button
               type="button"
               onClick={() => onTrySector(activeItem.id)}
-              className="h-10 px-5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-[#050C0A] text-[12.5px] font-extrabold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              className="h-10 px-5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-[#050C0A] web-type-small font-extrabold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Play size={13} className="fill-current" />
               تجربة محاكي هذا القطاع
@@ -672,20 +672,20 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
         <div className="p-6 sm:p-8 grid lg:grid-cols-[1.05fr_0.95fr] gap-8 items-start">
           <div className="space-y-5">
             <div>
-              <div className="text-[12px] font-bold text-slate-500 mb-1">
+              <div className="web-type-small font-bold text-slate-500 mb-1">
                 وصف المنظومة ودورها في هذا النشاط
               </div>
-              <p className="text-[14.5px] leading-7 text-slate-700 font-medium">
+              <p className="web-type-body leading-7 text-slate-700 font-medium">
                 {activeItem.summary}
               </p>
             </div>
 
             <div className="bg-[#F4F7F6] border border-slate-200 rounded-xl p-4">
-              <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#065F46] mb-2">
+              <div className="flex items-center gap-2 web-type-small font-bold text-[#065F46] mb-2">
                 <CheckCircle2 size={15} />
                 دورة العمل المعتمدة من الاستلام حتى الحساب
               </div>
-              <div className="text-[13px] leading-6 text-slate-900 font-semibold">
+              <div className="web-type-body leading-6 text-slate-900 font-semibold">
                 {activeItem.workflow}
               </div>
             </div>
@@ -699,10 +699,10 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                   <div className="flex items-start gap-2">
                     <Check size={14} className="text-[#065F46] shrink-0 mt-1" />
                     <div>
-                      <div className="text-[13px] font-bold text-slate-900">
+                      <div className="web-type-body font-bold text-slate-900">
                         {tool.title}
                       </div>
-                      <div className="text-[12px] text-slate-600 mt-1 leading-5">
+                      <div className="web-type-small text-slate-600 mt-1 leading-5">
                         {tool.desc}
                       </div>
                     </div>
@@ -736,14 +736,14 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
             </div>
 
             <div>
-              <div className="text-[12px] font-bold text-slate-500 mb-2">
+              <div className="web-type-small font-bold text-slate-500 mb-2">
                 العتاد والأجهزة المتوافقة
               </div>
               <div className="flex flex-wrap gap-2">
                 {activeItem.hardware.map((hw) => (
                   <span
                     key={hw}
-                    className="px-3 py-1.5 rounded-lg bg-[#F4F7F6] border border-slate-200 text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-[#F4F7F6] border border-slate-200 web-type-small font-semibold text-slate-700 inline-flex items-center gap-1.5"
                   >
                     <Printer size={12} className="text-[#065F46]" />
                     {hw}
@@ -753,14 +753,14 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
             </div>
 
             <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-[12.5px] font-semibold text-slate-600">
+              <div className="web-type-small font-semibold text-slate-600">
                 الامتثال الضريبي: {activeItem.pricingRules}
               </div>
               <a
                 href={waLink(`مرحباً م. محمد نبيل، أود طلب تجهيز منظومة حِسبة لقطاع «${activeItem.name}»`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[12.5px] font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap"
+                className="web-type-small font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap"
               >
                 <MessageCircle size={13} />
                 اطلب تجهيز هذا القطاع
@@ -772,7 +772,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
 
       {/* Full Grid */}
       <div>
-        <h3 className="text-[20px] font-black text-slate-900 mb-4">
+        <h3 className="web-type-h5 font-black text-slate-900 mb-4">
           جميع القطاعات الـ ١٢ ({arNum(filtered.length)} نشاط)
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -790,7 +790,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between text-[11.5px] font-bold mb-2.5">
+                  <div className="flex items-center justify-between web-type-caption font-bold mb-2.5">
                     <span className="font-mono text-[#B45309] tabular-nums">
                       #{sector.code} ({sector.shortCode})
                     </span>
@@ -800,11 +800,11 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                     <div className="w-10 h-10 rounded-lg bg-[#050C0A] text-[#10B981] flex items-center justify-center shrink-0">
                       <Icon size={19} />
                     </div>
-                    <h4 className="text-[15.5px] font-extrabold text-slate-900">
+                    <h4 className="web-type-body-lg font-extrabold text-slate-900">
                       {sector.name}
                     </h4>
                   </div>
-                  <p className="text-[12.5px] text-slate-600 leading-6 mb-3">
+                  <p className="web-type-small text-slate-600 leading-6 mb-3">
                     {sector.tagline}
                   </p>
                 </div>
@@ -813,7 +813,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectSectorIndex(fullIdx)}
-                    className={`h-8 px-3 rounded-lg text-[12px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`h-8 px-3 rounded-lg web-type-small font-bold cursor-pointer transition-colors whitespace-nowrap ${
                       isCurr
                         ? 'bg-[#050C0A] text-white'
                         : 'bg-[#F4F7F6] border border-slate-200 text-slate-700 hover:border-[#065F46]'
@@ -824,7 +824,7 @@ export const WebsiteSectorsPage: React.FC<WebsiteSectorsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onTrySector(sector.id)}
-                    className="text-[12px] font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="web-type-small font-extrabold text-[#065F46] hover:underline underline-offset-4 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <Play size={12} />
                     المحاكي
@@ -972,20 +972,20 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
   const activeScreen = GALLERY_SCREENS[galleryTab];
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-8 lg:py-12 space-y-14">
+    <div className="web-container web-section py-8 lg:py-12 space-y-14">
       <div className="pb-6 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="text-[12px] font-bold text-[#065F46]">
+          <div className="web-type-small font-bold text-[#065F46]">
             استعراض النظام من الداخل · صور وعتاد وفيديو تشغيلي
           </div>
-          <h1 className="mt-2 text-[28px] sm:text-[36px] font-black text-slate-900 leading-tight">
+          <h1 className="mt-2 web-type-h1 font-black text-slate-900 leading-tight">
             شاشات حِسبة الحقيقية ودعم العتاد والطباعة
           </h1>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('try')}
-          className="h-10 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer self-start md:self-end whitespace-nowrap"
+          className="h-10 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white web-type-body font-bold inline-flex items-center gap-2 cursor-pointer self-start md:self-end whitespace-nowrap"
         >
           <Play size={14} className="text-[#10B981] fill-current" />
           جرّب المحاكي التفاعلي الآن
@@ -1009,7 +1009,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setGalleryTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-bold border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl web-type-body font-bold border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-[#050C0A] text-white border-[#050C0A]'
                       : 'bg-white border-slate-200 text-slate-700 hover:border-[#10B981]'
@@ -1046,20 +1046,20 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
             </div>
 
             <div className="space-y-4">
-              <div className="text-[12px] font-bold text-[#B45309]">
+              <div className="web-type-small font-bold text-[#B45309]">
                 {activeScreen.badge}
               </div>
-              <h2 className="text-[22px] sm:text-[26px] font-black text-slate-900 leading-snug">
+              <h2 className="web-type-h3 font-black text-slate-900 leading-snug">
                 {activeScreen.title}
               </h2>
-              <p className="text-[14px] leading-7 text-slate-600">
+              <p className="web-type-body leading-7 text-slate-600">
                 {activeScreen.desc}
               </p>
               <div className="space-y-2.5 pt-2">
                 {activeScreen.points.map((pt) => (
                   <div
                     key={pt}
-                    className="flex items-start gap-2.5 text-[13px] font-semibold text-slate-800"
+                    className="flex items-start gap-2.5 web-type-body font-semibold text-slate-800"
                   >
                     <Check size={15} className="text-[#065F46] shrink-0 mt-1" />
                     <span>{pt}</span>
@@ -1070,7 +1070,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('try')}
-                  className="h-10 px-5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-[#050C0A] text-[12.5px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                  className="h-10 px-5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-[#050C0A] web-type-small font-extrabold inline-flex items-center gap-2 cursor-pointer"
                 >
                   جرّب هذه الواجهة في المحاكي
                   <ArrowLeft size={13} />
@@ -1084,7 +1084,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
       {/* Supported Hardware */}
       {initialFocus === 'all' && (
         <section className="space-y-5">
-          <h2 className="text-[22px] font-black text-slate-900">
+          <h2 className="web-type-h4 font-black text-slate-900">
             توافق مباشر مع أشهر أجهزة الكاشير والطابعات والموازين
           </h2>
           <div className="grid md:grid-cols-3 gap-5">
@@ -1132,11 +1132,11 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                   )}
                 </div>
                 <div className="p-5">
-                  <div className="flex items-center gap-2 text-[#065F46] font-extrabold text-[15px]">
+                  <div className="flex items-center gap-2 text-[#065F46] font-extrabold web-type-body-lg">
                     <hw.icon size={17} />
                     <span>{hw.title}</span>
                   </div>
-                  <p className="mt-2 text-[13px] text-slate-600 leading-6">
+                  <p className="mt-2 web-type-body text-slate-600 leading-6">
                     {hw.desc}
                   </p>
                 </div>
@@ -1151,11 +1151,11 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
         <section id="video" className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="text-[12px] font-bold text-[#065F46] inline-flex items-center gap-1.5">
+              <div className="web-type-small font-bold text-[#065F46] inline-flex items-center gap-1.5">
                 <Film size={14} />
                 جولة فيديو عملية داخل البرنامج
               </div>
-              <h2 className="mt-1 text-[24px] font-black text-slate-900">
+              <h2 className="mt-1 web-type-h2 font-black text-slate-900">
                 شاهد حِسبة تعمل في بيئة التشغيل الفعلية
               </h2>
             </div>
@@ -1163,7 +1163,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
               href={waLink('مرحباً م. محمد نبيل، شاهدت جولة الفيديو وأود طلب تجهيز منظومة حِسبة لنشاطي')}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-9 px-4 rounded-lg bg-[#050C0A] hover:bg-[#064E3B] text-white text-[12px] font-bold inline-flex items-center gap-1.5"
+              className="h-9 px-4 rounded-lg bg-[#050C0A] hover:bg-[#064E3B] text-white web-type-small font-bold inline-flex items-center gap-1.5"
             >
               <MessageCircle size={13} className="text-[#10B981]" />
               احجز عرضاً مباشراً لنشاطك
@@ -1193,12 +1193,12 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                   <div className="w-16 h-16 rounded-full bg-[#10B981] text-[#050C0A] flex items-center justify-center">
                     <Play size={26} className="fill-current" />
                   </div>
-                  <span className="text-[12.5px] font-bold">
+                  <span className="web-type-small font-bold">
                     تشغيل جولة حِسبة
                   </span>
                 </button>
               )}
-              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent p-3 flex items-center justify-between gap-3 text-[11px]">
+              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent p-3 flex items-center justify-between gap-3 web-type-caption">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -1238,7 +1238,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
             </div>
 
             <div className="space-y-2">
-              <div className="text-[12.5px] font-bold text-[#10B981] pb-2 border-b border-white/10">
+              <div className="web-type-small font-bold text-[#10B981] pb-2 border-b border-white/10">
                 فصول الجولة السريعة (انقر للانتقال):
               </div>
               {VIDEO_CHAPTERS.map((ch, idx) => (
@@ -1246,7 +1246,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                   key={ch.code}
                   type="button"
                   onClick={() => jumpChapter(ch.time, idx)}
-                  className={`w-full text-right p-2.5 rounded-lg border text-[12px] flex items-start gap-2.5 cursor-pointer transition-colors ${
+                  className={`w-full text-start p-2.5 rounded-lg border web-type-small flex items-start gap-2.5 cursor-pointer transition-colors ${
                     activeChapter === idx
                       ? 'bg-[#064E3B] border-[#10B981] text-white'
                       : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
@@ -1259,7 +1259,7 @@ export const WebsiteFeaturesPage: React.FC<WebsiteFeaturesPageProps> = ({
                     <div className="font-bold text-white truncate">
                       {ch.title}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="web-type-caption text-slate-400 truncate">
                       {ch.desc}
                     </div>
                   </div>
@@ -1309,13 +1309,13 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
               : 'تجارة ومخازن';
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-5 lg:px-8 py-8 lg:py-12 space-y-14">
+    <div className="web-container web-section py-8 lg:py-12 space-y-14">
       <div className="pb-6 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="text-[12px] font-bold text-[#065F46]">
+          <div className="web-type-small font-bold text-[#065F46]">
             خطط الترخيص الدائم · دراسة التجهيز · الأسئلة الشائعة
           </div>
-          <h1 className="mt-2 text-[28px] sm:text-[36px] font-black text-slate-900 leading-tight">
+          <h1 className="mt-2 web-type-h1 font-black text-slate-900 leading-tight">
             {initialFocus === 'story'
               ? 'رؤية منظومة حِسبة والهندسة المعمارية'
               : initialFocus === 'faq'
@@ -1326,7 +1326,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('try')}
-          className="h-10 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer self-start md:self-end whitespace-nowrap"
+          className="h-10 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white web-type-body font-bold inline-flex items-center gap-2 cursor-pointer self-start md:self-end whitespace-nowrap"
         >
           <Play size={14} className="text-[#10B981] fill-current" />
           جرّب المحاكي أولاً
@@ -1387,21 +1387,21 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                 }`}
               >
                 <div
-                  className={`text-[11.5px] font-bold ${
+                  className={`web-type-caption font-bold ${
                     pkg.popular ? 'text-[#F59E0B]' : 'text-[#B45309]'
                   }`}
                 >
                   {pkg.popular ? 'الخيار الأكثر طلباً' : 'ترخيص جهاز دائم'}
                 </div>
                 <h2
-                  className={`mt-1.5 text-[20px] font-black ${
+                  className={`mt-1.5 web-type-h5 font-black ${
                     pkg.popular ? 'text-white' : 'text-slate-900'
                   }`}
                 >
                   {pkg.name}
                 </h2>
                 <p
-                  className={`text-[12.5px] mt-1 ${
+                  className={`web-type-small mt-1 ${
                     pkg.popular ? 'text-slate-300' : 'text-slate-600'
                   }`}
                 >
@@ -1416,14 +1416,14 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   }`}
                 >
                   <div
-                    className={`text-[13.5px] font-extrabold ${
+                    className={`web-type-body font-extrabold ${
                       pkg.popular ? 'text-[#10B981]' : 'text-[#065F46]'
                     }`}
                   >
                     {pkg.quoteText}
                   </div>
                   <div
-                    className={`text-[11.5px] mt-0.5 ${
+                    className={`web-type-caption mt-0.5 ${
                       pkg.popular ? 'text-slate-400' : 'text-slate-500'
                     }`}
                   >
@@ -1439,7 +1439,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   {pkg.features.map((f) => (
                     <div
                       key={f}
-                      className={`flex items-start gap-2 text-[12.5px] font-medium ${
+                      className={`flex items-start gap-2 web-type-small font-medium ${
                         pkg.popular ? 'text-slate-200' : 'text-slate-700'
                       }`}
                     >
@@ -1460,7 +1460,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`mt-6 w-full h-11 rounded-xl text-[13px] font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                  className={`mt-6 w-full h-11 rounded-xl web-type-body font-extrabold flex items-center justify-center gap-2 transition-colors ${
                     pkg.popular
                       ? 'bg-[#10B981] hover:bg-[#34D399] text-[#050C0A]'
                       : 'bg-[#050C0A] hover:bg-[#064E3B] text-white'
@@ -1479,11 +1479,11 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
             className="bg-white border border-slate-200 rounded-2xl p-6 lg:p-8 space-y-8"
           >
             <div>
-              <div className="text-[12px] font-bold text-[#065F46] inline-flex items-center gap-1.5">
+              <div className="web-type-small font-bold text-[#065F46] inline-flex items-center gap-1.5">
                 <Sliders size={14} />
                 حاسبة مقايسة النشاط والعتاد
               </div>
-              <h2 className="mt-1.5 text-[24px] font-black text-slate-900">
+              <h2 className="mt-1.5 web-type-h2 font-black text-slate-900">
                 جهّز مواصفات نشاطك واحصل على مقايسة هندسية فورية
               </h2>
             </div>
@@ -1491,7 +1491,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
             <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-8 items-start">
               <div className="space-y-6">
                 <div>
-                  <div className="text-[13px] font-bold text-slate-900 mb-2.5">
+                  <div className="web-type-body font-bold text-slate-900 mb-2.5">
                     ١. اختر قطاع نشاطك التجاري:
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1507,7 +1507,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                         key={s.id}
                         type="button"
                         onClick={() => setCalcSector(s.id)}
-                        className={`p-3 rounded-xl border text-right text-[12.5px] font-bold cursor-pointer transition-colors ${
+                        className={`p-3 rounded-xl border text-start web-type-small font-bold cursor-pointer transition-colors ${
                           calcSector === s.id
                             ? 'bg-[#050C0A] text-white border-[#050C0A]'
                             : 'bg-[#F4F7F6] text-slate-700 border-slate-200 hover:border-[#10B981]'
@@ -1520,7 +1520,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between text-[13px] font-bold text-slate-900 mb-2">
+                  <div className="flex items-center justify-between web-type-body font-bold text-slate-900 mb-2">
                     <span>٢. عدد نقاط الكاشير:</span>
                     <span className="font-mono text-[#065F46] tabular-nums">
                       {arNum(calcDevices)} جهاز
@@ -1537,7 +1537,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-bold text-slate-900 mb-2">
+                  <div className="web-type-body font-bold text-slate-900 mb-2">
                     ٣. ملحقات العتاد المطلوبة:
                   </div>
                   <div className="space-y-2">
@@ -1560,7 +1560,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                                 : [...p, hw.id]
                             )
                           }
-                          className={`w-full p-3 rounded-xl border text-right text-[12.5px] font-bold flex items-center justify-between cursor-pointer ${
+                          className={`w-full p-3 rounded-xl border text-start web-type-small font-bold flex items-center justify-between cursor-pointer ${
                             sel
                               ? 'bg-emerald-50 border-[#10B981] text-emerald-950'
                               : 'bg-[#F4F7F6] border-slate-200 text-slate-700'
@@ -1579,13 +1579,13 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
               </div>
 
               <div className="bg-[#050C0A] text-white border border-emerald-950 rounded-2xl p-6 space-y-4">
-                <div className="text-[12px] font-bold text-[#F59E0B]">
+                <div className="web-type-small font-bold text-[#F59E0B]">
                   ملخص المقايسة الهندسية
                 </div>
-                <div className="text-[18px] font-black text-white">
+                <div className="web-type-h5 font-black text-white">
                   ترخيص دائم مدى الحياة لكل جهاز
                 </div>
-                <div className="bg-[#0B1714] border border-white/10 rounded-xl p-4 space-y-2.5 text-[13px]">
+                <div className="bg-[#0B1714] border border-white/10 rounded-xl p-4 space-y-2.5 web-type-body">
                   <div className="flex justify-between pb-2 border-b border-white/10">
                     <span className="text-slate-400">النشاط:</span>
                     <span className="font-bold text-white">{sectorLabel}</span>
@@ -1616,7 +1616,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-11 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[13px] font-extrabold flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] web-type-body font-extrabold flex items-center justify-center gap-2"
                 >
                   <MessageCircle size={15} />
                   إرسال المقايسة عبر واتساب
@@ -1652,13 +1652,13 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
           </div>
 
           <div className="space-y-4">
-            <div className="text-[12px] font-bold text-[#B45309]">
+            <div className="web-type-small font-bold text-[#B45309]">
               رؤية منظومة حِسبة
             </div>
-            <h2 className="text-[24px] sm:text-[30px] font-black text-slate-900 leading-snug">
+            <h2 className="web-type-h2 font-black text-slate-900 leading-snug">
               صُممت لسد الفجوة بين الأنظمة السحابية المكلفة والدفاتر المعرضة للعجز
             </h2>
-            <p className="text-[14.5px] leading-8 text-slate-600">
+            <p className="web-type-body leading-8 text-slate-600">
               انطلقت حِسبة لتمنح التاجر المصري والعربي استقلالية كاملة: قاعدة بيانات محلية على أجهزتك بدون اشتراكات متكررة، وسرعة استجابة لحظية لا تتأثر بانقطاع الإنترنت، مع رقابة مشفرة تمنع التلاعب بالفواتير أو الصندوق.
             </p>
             <div className="pt-4 border-t border-slate-200 flex items-center gap-3.5">
@@ -1666,10 +1666,10 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                 <ShieldCheck size={20} />
               </div>
               <div>
-                <div className="font-extrabold text-[14.5px] text-slate-900">
+                <div className="font-extrabold web-type-body text-slate-900">
                   م. محمد نبيل — المهندس المعماري والاستشاري
                 </div>
-                <div className="text-[12px] text-slate-500">
+                <div className="web-type-small text-slate-500">
                   هندسة وتطوير ودعم فني مباشر لأصحاب الأنشطة التجارية
                 </div>
               </div>
@@ -1682,20 +1682,20 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
       {(initialFocus === 'all' || initialFocus === 'faq') && (
         <section id="faq" className="grid lg:grid-cols-[0.8fr_1.2fr] gap-8 items-start">
           <div>
-            <div className="text-[12px] font-bold text-[#065F46]">
+            <div className="web-type-small font-bold text-[#065F46]">
               الأسئلة الشائعة
             </div>
-            <h2 className="mt-1.5 text-[24px] sm:text-[28px] font-black text-slate-900">
+            <h2 className="mt-1.5 web-type-h2 font-black text-slate-900">
               إجابات واضحة حول التجهيز والتأمين والأجهزة
             </h2>
-            <p className="mt-2.5 text-[14px] leading-7 text-slate-600">
+            <p className="mt-2.5 web-type-body leading-7 text-slate-600">
               لأي استفسار فني خاص بنشاطك أو أجهزتك يمكنك التواصل مباشرة على واتساب م. محمد نبيل.
             </p>
             <a
               href={waLink('مرحباً م. محمد نبيل، لدي استفسار فني بخصوص منظومة حِسبة')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex h-11 px-5 rounded-xl bg-[#050C0A] hover:bg-[#064E3B] text-white text-[13px] font-bold items-center gap-2"
+              className="web-btn web-btn-dark mt-5 web-type-body font-bold"
             >
               <MessageCircle size={15} className="text-[#10B981]" />
               تواصل مع م. محمد نبيل
@@ -1712,9 +1712,9 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   type="button"
                   onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                   aria-expanded={openFaq === idx}
-                  className="w-full flex items-center justify-between gap-3 px-5 py-4 text-right cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 px-5 py-4 text-start cursor-pointer"
                 >
-                  <span className="text-[14px] font-bold text-slate-900">
+                  <span className="web-type-body font-bold text-slate-900">
                     {faq.q}
                   </span>
                   <ChevronDown
@@ -1725,7 +1725,7 @@ export const WebsitePricingPage: React.FC<WebsitePricingPageProps> = ({
                   />
                 </button>
                 {openFaq === idx && (
-                  <div className="px-5 pb-5 pt-1 text-[13.5px] leading-7 text-slate-600 border-t border-slate-100">
+                  <div className="px-5 pb-5 pt-1 web-type-body leading-7 text-slate-600 border-t border-slate-100">
                     {faq.a}
                   </div>
                 )}
