@@ -525,3 +525,132 @@ button:not(:disabled):active {
 }
 
 
+
+/* ==========================================================================
+   حِسبة Design System — الطبقة التأسيسية (Design Token Layer)
+   --------------------------------------------------------------------------
+   طبقة فوق نظام الثيم القائم بدون تغيير أي قاعدة موجودة. الغرض:
+   1) رموز دلالية (semantic) بدل الألوان الخام المبعثرة في المكوّنات.
+   2) حلقة تركيز مرئية في كل التطبيق (WCAG 2.2 AA - 2.4.7 Focus Visible).
+   3) احترام تفضيل تقليل الحركة.
+   4) رابط تخطّي للمحتوى.
+
+   الطبقات:
+     Primitive  ->  Semantic  ->  Component
+   الـPrimitive موجود بالفعل في كتلة .activity-* (لون لكل نشاط).
+   ما navejda هنا هو طبقة Semantic فوقه، فأي مكوّن جديد يربط بالرمز الدلالي
+   بدل كتابة #0F172A يدوياً.
+   ========================================================================== */
+
+@layer base {
+  :root {
+    /* --- Semantic: surface & ink --- */
+    --color-surface: var(--hesba-card, #FFFFFF);
+    --color-surface-sunken: var(--hesba-bg, #F8FAFC);
+    --color-ink: var(--hesba-text, #0F172A);
+    --color-ink-muted: #64748B;
+    --color-ink-subtle: #94A3B8;
+    --color-border: #E2E8F0;
+    --color-border-strong: #CBD5E1;
+
+    /* --- Semantic: action --- */
+    --color-action: var(--hesba-primary, #0F172A);
+    --color-action-hover: #1E293B;
+    --color-action-fg: #FFFFFF;
+    --color-accent: var(--hesba-secondary, #059669);
+    --color-accent-fg: #FFFFFF;
+
+    /* --- Semantic: status --- */
+    --color-success: var(--hesba-success, #059669);
+    --color-success-fg: #FFFFFF;
+    --color-warning: var(--hesba-warning, #D97706);
+    --color-warning-fg: #FFFFFF;
+    --color-danger: var(--hesba-danger, #E11D48);
+    --color-danger-fg: #FFFFFF;
+
+    /* --- Semantic: focus --- */
+    --focus-ring-color: #059669;
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 2px;
+
+    /* --- Radius --- */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --radius-full: 9999px;
+
+    /* --- Spacing (8pt grid with a half step) --- */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 40px;
+    --space-8: 48px;
+    --space-9: 64px;
+
+    /* --- Motion --- */
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --duration-slow: 280ms;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Focus visible: only for keyboard users, never for mouse clicks.
+     WCAG 2.2 AA 2.4.7 requires a visible focus indicator; the previous
+     stylesheet had none, which made the app unusable with a keyboard. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--radius-sm);
+  }
+
+  /* Remove the default ring only where we replace it above. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* Respect the user's motion preference. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Skip link: visible only once it receives keyboard focus. */
+  .hesba-skip-link {
+    position: absolute;
+    inset-inline-start: var(--space-4);
+    top: -100px;
+    z-index: 9999;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-action, #0F172A);
+    color: var(--color-action-fg, #FFFFFF);
+    font-weight: 800;
+    font-size: 13px;
+    border-radius: var(--radius-md, 10px);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 0.22);
+    transition: top var(--duration-base, 180ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  .hesba-skip-link:focus {
+    top: var(--space-4);
+    outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, #059669);
+    outline-offset: var(--focus-ring-offset, 2px);
+  }
+
+  /* The React root becomes the skip target. */
+  #root:focus {
+    outline: none;
+  }
+}

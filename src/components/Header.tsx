@@ -47,7 +47,6 @@ import {
   Dialect,
   ViewMode,
   UserRole,
-  AppThemeId,
   BusinessActivityMode,
   SoftwareBrandId,
   AppDedicatedMode,
@@ -84,9 +83,6 @@ interface HeaderProps {
   licenseExpiresAt?: string | null;
   cafeName?: string;
   customLogoUrl?: string;
-  activeThemeId?: AppThemeId;
-  allowCashierThemeSwitch?: boolean;
-  onQuickSelectTheme?: (themeId: AppThemeId) => void;
   onSimulateIncomingCall?: () => void;
   businessType?: BusinessActivityMode;
   onSelectBusinessType?: (mode: BusinessActivityMode) => void;
