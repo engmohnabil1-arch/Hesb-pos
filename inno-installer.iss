@@ -42,7 +42,7 @@ Name: "startupicon"; Description: "تشغيل النظام تلقائياً مع
 
 [Files]
 Source: "dist-electron\Hesba-POS-Portable-2026.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "dist\*"; DestDir: "{app}\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "hesba-client-config.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppArabicName}"; Filename: "{app}\{#MyAppExeName}"

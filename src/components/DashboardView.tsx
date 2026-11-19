@@ -49,10 +49,12 @@ import {
   ActiveTab,
   BusinessActivityMode,
   ShiftZReport,
+  StoreRealtimeFeedState,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
+import { LiveOwnerMonitorBanner } from './LiveOwnerMonitorBanner';
 
 interface DashboardViewProps {
   orders: Order[];
@@ -75,6 +77,14 @@ interface DashboardViewProps {
   onViewOrderReceipt: (order: Order) => void;
   onOpenShiftClosing?: () => void;
   onOpenQrMenuModal?: (tab?: 'qr_menu' | 'customer_preview' | 'whatsapp_owner') => void;
+  isCloudConnected?: boolean;
+  isOnline?: boolean;
+  isSyncingCloud?: boolean;
+  storeCloudCode?: string;
+  pendingOutboxCount?: number;
+  liveFeedState?: StoreRealtimeFeedState | null;
+  onSyncNow?: () => void;
+  onOpenCloudModal?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -96,6 +106,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onViewOrderReceipt,
   onOpenShiftClosing,
   onOpenQrMenuModal,
+  isCloudConnected = false,
+  isOnline = true,
+  isSyncingCloud = false,
+  storeCloudCode = 'BRANCH-MAIN-01',
+  pendingOutboxCount = 0,
+  liveFeedState = null,
+  onSyncNow,
+  onOpenCloudModal,
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
   const [dashTab, setDashTab] = useState<
@@ -510,8 +528,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     },
   ];
 
+  const todayIsoKey = new Date().toISOString().slice(0, 10);
+  const liveTodaySummary =
+    liveFeedState?.dailySummaries.find((s) => s.dateKey === todayIsoKey) ||
+    liveFeedState?.dailySummaries[0] ||
+    null;
+
   return (
     <div className="space-y-5 pb-16">
+      <LiveOwnerMonitorBanner
+        isCloudConnected={isCloudConnected}
+        isOnline={isOnline}
+        isSyncingCloud={isSyncingCloud}
+        storeCloudCode={storeCloudCode}
+        lastEventAtIso={liveFeedState?.lastEventAtIso || null}
+        pendingOutboxCount={pendingOutboxCount}
+        liveDailySummary={liveTodaySummary}
+        connectedDevices={liveFeedState?.connectedDevices || []}
+        recentOrders={
+          liveFeedState && liveFeedState.recentOrders.length > 0
+            ? liveFeedState.recentOrders
+            : orders
+        }
+        recentZReports={
+          liveFeedState && liveFeedState.recentZReports.length > 0
+            ? liveFeedState.recentZReports
+            : zReports
+        }
+        recentAuditLogs={liveFeedState?.recentAuditLogs || []}
+        currency={currency}
+        dialect={dialect}
+        onSyncNow={onSyncNow || (() => {})}
+        onOpenCloudModal={onOpenCloudModal || (() => {})}
+        onViewOrderReceipt={onViewOrderReceipt}
+      />
+
       {/* =====================================================================
           ROW 0: DAILY BRIEFING — ملخص اليوم التشغيلي والمالي
          ===================================================================== */}

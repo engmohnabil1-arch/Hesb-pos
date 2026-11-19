@@ -324,6 +324,44 @@ export interface AppPermissions {
   };
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  cost?: number;
+  sku?: string;
+  barcode?: string;
+}
+
+export interface ProductModifierOption {
+  id: string;
+  name: string;
+  priceDelta: number;
+}
+
+export interface ProductModifierGroup {
+  id: string;
+  name: string;
+  required?: boolean;
+  maxSelect?: number;
+  options: ProductModifierOption[];
+}
+
+export interface DynamicMenuCategory {
+  id: string;
+  nameAr: string;
+  nameEn?: string;
+  color?: string;
+  sortOrder?: number;
+  sourcePage?: 'front' | 'back' | 'both' | 'manual';
+}
+
+export interface CartItemSelectedModifier {
+  groupName: string;
+  optionName: string;
+  priceDelta: number;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -331,11 +369,24 @@ export interface Product {
   nameAr: string;
   nameEg: string;
   nameEn: string;
-  category: 'specialty_beans' | 'espresso_drinks' | 'cold_signature' | 'pastries' | 'gear';
+  category:
+    | 'specialty_beans'
+    | 'espresso_drinks'
+    | 'cold_signature'
+    | 'pastries'
+    | 'gear'
+    | (string & {});
+  categoryNameAr?: string;
+  categoryNameEn?: string;
+  description?: string;
   price: number;
   cost: number;
   stock: number;
   unit: string;
+  variants?: ProductVariant[];
+  modifiers?: ProductModifierGroup[];
+  needsPriceReview?: boolean;
+  reviewNote?: string;
   roastDegree?: 'فاتح (Light)' | 'وسط (Medium)' | 'سيتي بلس (City+)' | 'غامق (Dark)' | 'اسبريسو كلاسيك';
   origin?: string;
   flavorNotes?: string[];
@@ -352,8 +403,12 @@ export interface Product {
 }
 
 export interface CartItem {
+  cartLineId?: string;
   product: Product;
   quantity: number;
+  selectedVariantId?: string;
+  selectedVariantLabel?: string;
+  selectedModifiers?: CartItemSelectedModifier[];
   selectedRoast?: string;
   selectedGrind?: string;
   selectedSize?: string;
@@ -361,6 +416,29 @@ export interface CartItem {
   notes?: string;
   pricingTier?: 'retail' | 'semi_wholesale' | 'wholesale';
   appliedUnitPrice?: number;
+}
+
+export function getCartItemUnitPrice(item: CartItem): number {
+  if (typeof item.appliedUnitPrice === 'number' && Number.isFinite(item.appliedUnitPrice)) {
+    return item.appliedUnitPrice;
+  }
+  return item.product.price;
+}
+
+export function getCartItemLineKey(item: CartItem): string {
+  if (item.cartLineId) return item.cartLineId;
+  const variantPart = item.selectedVariantId || item.selectedVariantLabel || '';
+  const modPart = (item.selectedModifiers || [])
+    .map((m) => `${m.groupName}:${m.optionName}`)
+    .sort()
+    .join('|');
+  if (!variantPart && !modPart) return item.product.id;
+  return `${item.product.id}__${variantPart}__${modPart}`;
+}
+
+export function getCartItemDisplayTitle(item: CartItem): string {
+  const base = item.product.nameEg || item.product.nameAr;
+  return item.selectedVariantLabel ? `${base} (${item.selectedVariantLabel})` : base;
 }
 
 export interface Order {
@@ -645,4 +723,48 @@ export interface PairedPosDevice {
   activeCashierName?: string;
   pendingOfflineOrders?: number;
 }
+
+export interface StoreDailySummary {
+  ownerId: string;
+  storeId: string;
+  dateKey: string;
+  branchName: string;
+  totalSales: number;
+  cashSales: number;
+  cardSales: number;
+  walletSales: number;
+  creditSales: number;
+  expensesTotal: number;
+  refundsTotal: number;
+  ordersCount: number;
+  refundsCount: number;
+  lastOrderNumber: string;
+  lastEventAtIso: string;
+}
+
+export interface StoreDeviceHeartbeat {
+  ownerId: string;
+  storeId: string;
+  deviceId: string;
+  deviceName: string;
+  deviceRole: 'pos' | 'admin' | 'kds' | 'full';
+  platform: 'electron' | 'pwa' | 'android' | 'web';
+  branchName: string;
+  activeCashierName: string;
+  isOnline: boolean;
+  pendingOutboxCount: number;
+  lastHeartbeatIso: string;
+}
+
+export interface StoreRealtimeFeedState {
+  storeId: string;
+  dailySummaries: StoreDailySummary[];
+  recentOrders: Order[];
+  recentZReports: ShiftZReport[];
+  recentExpenses: Expense[];
+  recentAuditLogs: AuditLogEntry[];
+  connectedDevices: StoreDeviceHeartbeat[];
+  lastEventAtIso: string | null;
+}
+
 

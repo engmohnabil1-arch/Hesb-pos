@@ -67,7 +67,17 @@ import {
   Expense,
   ReceiptSettings,
   DeliveryAggregatorPlatform,
+  DynamicMenuCategory,
+  ProductVariant,
+  CartItemSelectedModifier,
+  getCartItemDisplayTitle,
+  getCartItemLineKey,
+  getCartItemUnitPrice,
 } from '../types';
+import {
+  resolveResolvedCategories,
+  getProductPriceSummary,
+} from '../utils/menuCatalogPackage';
 import {
   t,
   normalizeLang,
@@ -182,6 +192,7 @@ interface PosViewProps {
   onClearPreselectedDeliveryCustomer?: () => void;
   onRestoreDefaultProducts?: () => void;
   receiptSettings?: ReceiptSettings;
+  customCategories?: DynamicMenuCategory[];
 }
 
 const DRINK_SUGAR_OPTIONS = ['سادة', 'على الريحة', 'مظبوط', 'زيادة', 'عسل نحل', 'سكر دايت'];
@@ -260,6 +271,7 @@ export const PosView: React.FC<PosViewProps> = ({
   onClearPreselectedDeliveryCustomer,
   onRestoreDefaultProducts,
   receiptSettings,
+  customCategories = [],
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
   const [isLocalXReportOpen, setIsLocalXReportOpen] = useState(false);
@@ -285,8 +297,13 @@ export const PosView: React.FC<PosViewProps> = ({
   const [isEditingPrintedOrder, setIsEditingPrintedOrder] = useState<boolean>(false);
   const [editingOrderNumber, setEditingOrderNumber] = useState<string | null>(null);
 
-  // Expanded Item for Quick Modifiers (Sugar / Grind / Weight / Notes)
+  // Expanded Item for Quick Modifiers (Sugar / Grind / Weight / Notes) - keyed by cart line key
   const [expandedItemProductId, setExpandedItemProductId] = useState<string | null>(null);
+
+  // Interactive Variant & Modifiers Quick Picker Modal State
+  const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null);
+  const [selectedVariantIdState, setSelectedVariantIdState] = useState<string>('');
+  const [selectedModifiersState, setSelectedModifiersState] = useState<Record<string, string[]>>({});
 
   // Collapsible Invoice Panels
   const [showCustomerPanel, setShowCustomerPanel] = useState(false);
@@ -1036,34 +1053,10 @@ export const PosView: React.FC<PosViewProps> = ({
           gear: 'مقبلات وبطاطس وسلطات',
         };
 
-  const allCategories = [
-    { id: 'all', label: 'كل الأصناف', count: modeProducts.length },
-    {
-      id: 'specialty_beans',
-      label: categoryLabels.specialty_beans,
-      count: modeProducts.filter((p) => p.category === 'specialty_beans').length,
-    },
-    {
-      id: 'espresso_drinks',
-      label: categoryLabels.espresso_drinks,
-      count: modeProducts.filter((p) => p.category === 'espresso_drinks').length,
-    },
-    {
-      id: 'cold_signature',
-      label: categoryLabels.cold_signature,
-      count: modeProducts.filter((p) => p.category === 'cold_signature').length,
-    },
-    {
-      id: 'pastries',
-      label: categoryLabels.pastries,
-      count: modeProducts.filter((p) => p.category === 'pastries').length,
-    },
-    {
-      id: 'gear',
-      label: categoryLabels.gear,
-      count: modeProducts.filter((p) => p.category === 'gear').length,
-    },
-  ];
+  const allCategories = React.useMemo(
+    () => resolveResolvedCategories(modeProducts, categoryLabels, customCategories),
+    [modeProducts, categoryLabels, customCategories]
+  );
   const categories = allCategories;
 
   // Filtering products
@@ -1118,55 +1111,122 @@ export const PosView: React.FC<PosViewProps> = ({
     });
   };
 
-  // Cart operations with Stock Guard & Manager Override for Voids/Reductions
-  const addToCart = (product: Product, customQty: number = 1) => {
+  const openVariantPickerForProduct = (product: Product) => {
+    setVariantPickerProduct(product);
+    setSelectedVariantIdState(product.variants?.[0]?.id || '');
+    const initialMods: Record<string, string[]> = {};
+    (product.modifiers || []).forEach((grp) => {
+      if (grp.required && grp.options.length > 0) {
+        initialMods[grp.id] = [grp.options[0].id];
+      } else {
+        initialMods[grp.id] = [];
+      }
+    });
+    setSelectedModifiersState(initialMods);
+  };
+
+  // Cart operations with Stock Guard, Variant/Modifier Isolation & Manager Override for Voids/Reductions
+  const addToCart = (
+    product: Product,
+    customQty: number = 1,
+    options?: { variant?: ProductVariant; modifiers?: CartItemSelectedModifier[] }
+  ) => {
     if (product.stock <= 0) return;
     try {
       navigator.vibrate?.(12);
     } catch {}
 
+    const chosenVariant = options?.variant;
+    const chosenModifiers = options?.modifiers && options.modifiers.length > 0 ? options.modifiers : undefined;
+    const baseUnitPrice = chosenVariant ? chosenVariant.price : product.price;
+    const modDeltaSum = (chosenModifiers || []).reduce((s, m) => s + (m.priceDelta || 0), 0);
+    const computedUnitPrice = Number((baseUnitPrice + modDeltaSum).toFixed(2));
+    const hasCustomPrice = Boolean(chosenVariant) || Boolean(chosenModifiers);
+
+    const candidateItem: CartItem = {
+      product,
+      quantity: Number(customQty.toFixed(2)),
+      selectedVariantId: chosenVariant?.id,
+      selectedVariantLabel: chosenVariant?.label,
+      selectedModifiers: chosenModifiers,
+      appliedUnitPrice: hasCustomPrice ? computedUnitPrice : undefined,
+      selectedSize:
+        businessType === 'retail_fashion'
+          ? product.availableSizes?.[1] || product.availableSizes?.[0] || 'L'
+          : undefined,
+      selectedColor:
+        businessType === 'retail_fashion'
+          ? product.availableColors?.[0] || 'أسود'
+          : undefined,
+      notes:
+        businessType === 'cafe_only' &&
+        (product.category === 'espresso_drinks' || product.category === 'cold_signature')
+          ? 'سكر مظبوط'
+          : businessType === 'beauty_salon' && activeSalonStylist
+          ? activeSalonStylist
+          : undefined,
+    };
+    const lineKey = getCartItemLineKey(candidateItem);
+    candidateItem.cartLineId = lineKey;
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      const existing = prev.find((item) => getCartItemLineKey(item) === lineKey);
       if (existing) {
-        if (existing.quantity + customQty > product.stock) {
+        const totalProdQty = prev
+          .filter((i) => i.product.id === product.id)
+          .reduce((s, i) => s + i.quantity, 0);
+        if (totalProdQty + customQty > product.stock) {
           return prev;
         }
         return prev.map((item) =>
-          item.product.id === product.id
+          getCartItemLineKey(item) === lineKey
             ? { ...item, quantity: Number((item.quantity + customQty).toFixed(2)) }
             : item
         );
       }
-      return [
-        ...prev,
-        {
-          product,
-          quantity: Number(customQty.toFixed(2)),
-          selectedSize:
-            businessType === 'retail_fashion'
-              ? product.availableSizes?.[1] || product.availableSizes?.[0] || 'L'
-              : undefined,
-          selectedColor:
-            businessType === 'retail_fashion'
-              ? product.availableColors?.[0] || 'أسود'
-              : undefined,
-          notes:
-            businessType === 'cafe_only' &&
-            (product.category === 'espresso_drinks' || product.category === 'cold_signature')
-              ? 'سكر مظبوط'
-              : businessType === 'beauty_salon' && activeSalonStylist
-              ? activeSalonStylist
-              : undefined,
-        },
-      ];
+      return [...prev, candidateItem];
     });
   };
 
-  const executeUpdateQuantity = (productId: string, delta: number) => {
+  const handleProductTileActivate = (product: Product, customQty: number = 1) => {
+    if (product.stock <= 0) return;
+    if ((product.variants && product.variants.length > 0) || (product.modifiers && product.modifiers.length > 0)) {
+      openVariantPickerForProduct(product);
+      return;
+    }
+    addToCart(product, customQty);
+  };
+
+  const handleConfirmVariantPicker = () => {
+    if (!variantPickerProduct) return;
+    const chosenVariant =
+      variantPickerProduct.variants?.find((v) => v.id === selectedVariantIdState) ||
+      variantPickerProduct.variants?.[0];
+    const chosenModifiers: CartItemSelectedModifier[] = [];
+    (variantPickerProduct.modifiers || []).forEach((grp) => {
+      const selIds = selectedModifiersState[grp.id] || [];
+      grp.options.forEach((opt) => {
+        if (selIds.includes(opt.id)) {
+          chosenModifiers.push({
+            groupName: grp.name,
+            optionName: opt.name,
+            priceDelta: opt.priceDelta,
+          });
+        }
+      });
+    });
+    addToCart(variantPickerProduct, 1, {
+      variant: chosenVariant,
+      modifiers: chosenModifiers,
+    });
+    setVariantPickerProduct(null);
+  };
+
+  const executeUpdateQuantity = (lineKey: string, delta: number) => {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.product.id === productId) {
+          if (getCartItemLineKey(item) === lineKey) {
             const newQty = Number((item.quantity + delta).toFixed(2));
             if (newQty > item.product.stock) return item;
             return newQty > 0 ? { ...item, quantity: newQty } : null;
@@ -1177,14 +1237,16 @@ export const PosView: React.FC<PosViewProps> = ({
     );
   };
 
-  const updateQuantity = (productId: string, delta: number) => {
-    const targetItem = cart.find((i) => i.product.id === productId);
+  const updateQuantity = (lineKey: string, delta: number) => {
+    const targetItem = cart.find((i) => getCartItemLineKey(i) === lineKey);
     if (!targetItem) return;
+    const unitPrice = getCartItemUnitPrice(targetItem);
+    const displayName = getCartItemDisplayTitle(targetItem);
 
     // If reducing quantity or removing item when user does not have direct void permission, require Manager PIN!
     if (delta < 0 && !canVoidDirectly) {
       requestManagerOverride({
-        title: `اعتماد مدير الفرع لتقليل أو إلغاء (${targetItem.product.nameEg})`,
+        title: `اعتماد مدير الفرع لتقليل أو إلغاء (${displayName})`,
         description:
           'لا يُسمح للكاشير بتقليل الكمية أو إلغاء صنف بعد تسجيله إلا بباسورد مدير الفرع أو المالك وتحديد السبب',
         requireReason: true,
@@ -1193,7 +1255,7 @@ export const PosView: React.FC<PosViewProps> = ({
           isWaste = false,
           approvedByLabel = 'مدير الفرع المناوب (PIN)'
         ) => {
-          executeUpdateQuantity(productId, delta);
+          executeUpdateQuantity(lineKey, delta);
           const absReduced = Math.abs(delta);
           if (isWaste && onRecordWasteStock) {
             onRecordWasteStock(targetItem.product, absReduced, reason);
@@ -1202,13 +1264,13 @@ export const PosView: React.FC<PosViewProps> = ({
             emitAuditLog({
               actionType: isWaste ? 'waste_item' : 'void_item',
               title: isWaste
-                ? `تسجيل هالك (${absReduced}× ${targetItem.product.nameEg})`
-                : `تقليل كمية صنف (${absReduced}× ${targetItem.product.nameEg})`,
-              details: `السعر: ${(targetItem.product.price * absReduced).toFixed(2)} ج.م`,
+                ? `تسجيل هالك (${absReduced}× ${displayName})`
+                : `تقليل كمية صنف (${absReduced}× ${displayName})`,
+              details: `السعر: ${(unitPrice * absReduced).toFixed(2)} ج.م`,
               reason,
               cashierName,
               approvedBy: approvedByLabel,
-              amountImpact: targetItem.product.price * absReduced,
+              amountImpact: unitPrice * absReduced,
               isWaste,
             });
           }
@@ -1217,28 +1279,29 @@ export const PosView: React.FC<PosViewProps> = ({
       return;
     }
 
-    executeUpdateQuantity(productId, delta);
+    executeUpdateQuantity(lineKey, delta);
   };
 
-  const setExactQuantity = (productId: string, exactQty: number) => {
-    const targetItem = cart.find((i) => i.product.id === productId);
+  const setExactQuantity = (lineKey: string, exactQty: number) => {
+    const targetItem = cart.find((i) => getCartItemLineKey(i) === lineKey);
     if (!targetItem) return;
+    const displayName = getCartItemDisplayTitle(targetItem);
 
     if (exactQty < targetItem.quantity && !canVoidDirectly) {
       requestManagerOverride({
-        title: `اعتماد المدير لتقليل وزن (${targetItem.product.nameEg})`,
+        title: `اعتماد المدير لتقليل وزن (${displayName})`,
         description: 'تقليل الوزن المسجل في الفاتورة يتطلب موافقة المدير',
         requireReason: true,
         onApproved: (reason = 'تعديل وزن بموافقة المدير') => {
           setCart((prev) =>
             prev.map((item) =>
-              item.product.id === productId ? { ...item, quantity: exactQty } : item
+              getCartItemLineKey(item) === lineKey ? { ...item, quantity: exactQty } : item
             )
           );
           if (emitAuditLog) {
             emitAuditLog({
               actionType: 'void_item',
-              title: `تعديل وزن (${targetItem.product.nameEg}) إلى ${exactQty}`,
+              title: `تعديل وزن (${displayName}) إلى ${exactQty}`,
               details: `كان ${targetItem.quantity} وأصبح ${exactQty}`,
               reason,
               cashierName,
@@ -1252,18 +1315,20 @@ export const PosView: React.FC<PosViewProps> = ({
 
     setCart((prev) =>
       prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity: exactQty } : item
+        getCartItemLineKey(item) === lineKey ? { ...item, quantity: exactQty } : item
       )
     );
   };
 
-  const removeFromCart = (productId: string) => {
-    const targetItem = cart.find((i) => i.product.id === productId);
+  const removeFromCart = (lineKey: string) => {
+    const targetItem = cart.find((i) => getCartItemLineKey(i) === lineKey);
     if (!targetItem) return;
+    const unitPrice = getCartItemUnitPrice(targetItem);
+    const displayName = getCartItemDisplayTitle(targetItem);
 
     if (!canVoidDirectly) {
       requestManagerOverride({
-        title: `باسورد مدير الفرع لحذف صنف (${targetItem.product.nameEg})`,
+        title: `باسورد مدير الفرع لحذف صنف (${displayName})`,
         description:
           'لحماية الحسابات، لا يمكن للكاشير حذف صنف من الفاتورة إلا بعد إدخال باسورد مدير الفرع أو المالك وتحديد مصير الصنف (مرتجع للمخزن أم هالك)',
         requireReason: true,
@@ -1272,8 +1337,8 @@ export const PosView: React.FC<PosViewProps> = ({
           isWaste = false,
           approvedByLabel = 'مدير الفرع المناوب (PIN)'
         ) => {
-          setCart((prev) => prev.filter((item) => item.product.id !== productId));
-          if (expandedItemProductId === productId) setExpandedItemProductId(null);
+          setCart((prev) => prev.filter((item) => getCartItemLineKey(item) !== lineKey));
+          if (expandedItemProductId === lineKey) setExpandedItemProductId(null);
 
           if (isWaste && onRecordWasteStock) {
             onRecordWasteStock(targetItem.product, targetItem.quantity, reason);
@@ -1282,13 +1347,13 @@ export const PosView: React.FC<PosViewProps> = ({
             emitAuditLog({
               actionType: isWaste ? 'waste_item' : 'void_item',
               title: isWaste
-                ? `إلغاء وهالك (${targetItem.quantity}× ${targetItem.product.nameEg})`
-                : `حذف صنف من الفاتورة (${targetItem.quantity}× ${targetItem.product.nameEg})`,
-              details: `قيمة الصنف الملغي: ${(targetItem.product.price * targetItem.quantity).toFixed(2)} ج.م`,
+                ? `إلغاء وهالك (${targetItem.quantity}× ${displayName})`
+                : `حذف صنف من الفاتورة (${targetItem.quantity}× ${displayName})`,
+              details: `قيمة الصنف الملغي: ${(unitPrice * targetItem.quantity).toFixed(2)} ج.م`,
               reason,
               cashierName,
               approvedBy: approvedByLabel,
-              amountImpact: targetItem.product.price * targetItem.quantity,
+              amountImpact: unitPrice * targetItem.quantity,
               isWaste,
             });
           }
@@ -1297,8 +1362,8 @@ export const PosView: React.FC<PosViewProps> = ({
       return;
     }
 
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
-    if (expandedItemProductId === productId) setExpandedItemProductId(null);
+    setCart((prev) => prev.filter((item) => getCartItemLineKey(item) !== lineKey));
+    if (expandedItemProductId === lineKey) setExpandedItemProductId(null);
   };
 
   const handleClearEntireCart = () => {
@@ -1342,18 +1407,18 @@ export const PosView: React.FC<PosViewProps> = ({
     setEditingOrderNumber(null);
   };
 
-  const updateItemDetails = (productId: string, updates: Partial<CartItem>) => {
+  const updateItemDetails = (lineKey: string, updates: Partial<CartItem>) => {
     setCart((prev) =>
       prev.map((item) =>
-        item.product.id === productId ? { ...item, ...updates } : item
+        getCartItemLineKey(item) === lineKey ? { ...item, ...updates } : item
       )
     );
   };
 
-  const appendNoteTag = (productId: string, tag: string) => {
+  const appendNoteTag = (lineKey: string, tag: string) => {
     setCart((prev) =>
       prev.map((item) => {
-        if (item.product.id !== productId) return item;
+        if (getCartItemLineKey(item) !== lineKey) return item;
         const currentNotes = item.notes || '';
         if (currentNotes.includes(tag)) {
           const cleaned = currentNotes
@@ -1374,7 +1439,7 @@ export const PosView: React.FC<PosViewProps> = ({
   // ============================================================================
   // ROOT-CAUSE FINANCIAL & PAYMENT ALGORITHMS (100% Validated)
   // ============================================================================
-  const rawSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const rawSubtotal = cart.reduce((sum, item) => sum + getCartItemUnitPrice(item) * item.quantity, 0);
   const subtotal = Number(rawSubtotal.toFixed(2));
   const safeDiscountPercent = Math.min(100, Math.max(0, discountPercent));
   const percentageDiscountAmount = Number(((subtotal * safeDiscountPercent) / 100).toFixed(2));
@@ -1664,7 +1729,7 @@ export const PosView: React.FC<PosViewProps> = ({
     });
     const exemptSum = cart
       .filter((i) => i.product.isTaxExempt)
-      .reduce((s, i) => s + i.product.price * i.quantity, 0);
+      .reduce((s, i) => s + getCartItemUnitPrice(i) * i.quantity, 0);
     const serviceChargeAmt =
       receiptSettings?.enableServiceCharge && (receiptSettings?.serviceChargePercent || 0) > 0
         ? Number(
@@ -1839,7 +1904,7 @@ export const PosView: React.FC<PosViewProps> = ({
     changeAmount: number;
   }) => {
     const partialSubtotal = paidItems.reduce(
-      (sum, item) => sum + item.product.price * item.quantity,
+      (sum, item) => sum + getCartItemUnitPrice(item) * item.quantity,
       0
     );
     const partialDiscount = partialSubtotal * (discountPercent / 100);
@@ -1897,7 +1962,8 @@ export const PosView: React.FC<PosViewProps> = ({
     setCart((prevCart) => {
       const updated: CartItem[] = [];
       for (const item of prevCart) {
-        const paidMatch = paidItems.find((p) => p.product.id === item.product.id);
+        const itemKey = getCartItemLineKey(item);
+        const paidMatch = paidItems.find((p) => getCartItemLineKey(p) === itemKey);
         if (!paidMatch) {
           updated.push(item);
         } else {
@@ -2370,7 +2436,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   );
                   if (exactProd) {
                     e.preventDefault();
-                    addToCart(exactProd);
+                    handleProductTileActivate(exactProd);
                     setSearchQuery('');
                     searchInputRef.current?.focus();
                   }
@@ -2962,10 +3028,13 @@ export const PosView: React.FC<PosViewProps> = ({
         ) : layoutMode === 'grid' ? (
           <div className={`grid ${isTouchModeLarge ? 'grid-cols-2 sm:grid-cols-3 gap-3.5' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'} max-h-[76vh] overflow-y-auto no-scrollbar pr-0.5 pb-3`}>
             {filteredProducts.map((p) => {
-              const inCartItem = cart.find((i) => i.product.id === p.id);
+              const inCartQty = cart
+                .filter((i) => i.product.id === p.id)
+                .reduce((s, i) => s + i.quantity, 0);
               const isMarked86 = !!(outOfStock86Map[p.id] || p.isOutOfStock86);
               const isOutOfStock = p.stock <= 0 || isMarked86;
               const isLowStock = !isOutOfStock && p.stock <= p.lowStockThreshold;
+              const priceSummary = getProductPriceSummary(p);
 
               return (
                 <div
@@ -2975,14 +3044,14 @@ export const PosView: React.FC<PosViewProps> = ({
                       toggleProduct86Status(p);
                       return;
                     }
-                    if (!isOutOfStock) addToCart(p);
+                    if (!isOutOfStock) handleProductTileActivate(p);
                   }}
                   className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-xl border transition-colors ${
                     is86ManageMode
                       ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white cursor-pointer'
                       : isOutOfStock
                       ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
-                      : inCartItem
+                      : inCartQty > 0
                       ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white cursor-pointer'
                       : 'border-slate-200 bg-white hover:border-slate-400 cursor-pointer'
                   }`}
@@ -3003,9 +3072,9 @@ export const PosView: React.FC<PosViewProps> = ({
                     />
 
                     {/* Quantity Badge when in Cart */}
-                    {inCartItem && (
+                    {inCartQty > 0 && (
                       <div className="absolute top-2 left-2 h-6 min-w-[28px] px-1.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs flex items-center justify-center tabular-nums">
-                        {inCartItem.quantity}×
+                        {inCartQty}×
                       </div>
                     )}
 
@@ -3039,6 +3108,11 @@ export const PosView: React.FC<PosViewProps> = ({
                       <h4 className="text-xs sm:text-[13px] font-bold text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-1">
                         {p.nameEg}
                       </h4>
+                      {priceSummary.hasVariants && (
+                        <div className="mt-0.5 text-[10px] font-bold text-slate-500 truncate">
+                          {p.variants?.length} أحجام / خيارات
+                        </div>
+                      )}
                       {businessType === 'retail_fashion' && p.availableSizes && (
                         <div className="mt-0.5 text-[9px] font-bold text-slate-500 truncate">
                           {p.availableSizes.slice(0, 4).join(' · ')}
@@ -3134,7 +3208,9 @@ export const PosView: React.FC<PosViewProps> = ({
 
                     <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
                       <span className="font-bold text-sm font-mono tabular-nums text-slate-900">
-                        {formatCurrency(p.price, currency, dialect)}
+                        {priceSummary.hasVariants
+                          ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
+                          : formatCurrency(p.price, currency, dialect)}
                       </span>
 
                       <div className="flex items-center gap-1">
@@ -3157,7 +3233,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           className={`h-7 w-7 rounded-md flex items-center justify-center transition-colors ${
                             isOutOfStock
                               ? 'bg-slate-100 text-slate-400'
-                              : inCartItem
+                              : inCartQty > 0
                               ? 'bg-emerald-600 text-white font-bold'
                               : 'bg-slate-100 text-slate-800 group-hover:bg-slate-900 group-hover:text-white'
                           }`}
@@ -3175,9 +3251,12 @@ export const PosView: React.FC<PosViewProps> = ({
           /* High-Density Compact Grid (24-30 items per screen for Supermarket, Roastery & Retail) */
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 max-h-[76vh] overflow-y-auto no-scrollbar pr-0.5 pb-3">
             {filteredProducts.map((p) => {
-              const inCartItem = cart.find((i) => i.product.id === p.id);
+              const inCartQty = cart
+                .filter((i) => i.product.id === p.id)
+                .reduce((s, i) => s + i.quantity, 0);
               const isMarked86 = !!(outOfStock86Map[p.id] || p.isOutOfStock86);
               const isOutOfStock = p.stock <= 0 || isMarked86;
+              const priceSummary = getProductPriceSummary(p);
 
               return (
                 <div
@@ -3187,14 +3266,14 @@ export const PosView: React.FC<PosViewProps> = ({
                       toggleProduct86Status(p);
                       return;
                     }
-                    if (!isOutOfStock) addToCart(p);
+                    if (!isOutOfStock) handleProductTileActivate(p);
                   }}
                   className={`group relative flex flex-col justify-between p-2 rounded-xl border transition-colors select-none overflow-hidden cursor-pointer ${
                     is86ManageMode
                       ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white'
                       : isOutOfStock
                       ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
-                      : inCartItem
+                      : inCartQty > 0
                       ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white'
                       : 'border-slate-200 bg-white hover:border-slate-400'
                   }`}
@@ -3217,22 +3296,26 @@ export const PosView: React.FC<PosViewProps> = ({
                         {p.nameEg}
                       </h4>
                       <p className="text-[9px] font-mono text-slate-400 truncate mt-0.5">
-                        {p.sku || p.barcode}
+                        {priceSummary.hasVariants
+                          ? `${p.variants?.length} أحجام`
+                          : p.sku || p.barcode}
                       </p>
                     </div>
                   </div>
 
                   <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between">
                     <span className="font-bold text-xs font-mono tabular-nums text-slate-900">
-                      {formatCurrency(p.price, currency, dialect)}
+                      {priceSummary.hasVariants
+                        ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
+                        : formatCurrency(p.price, currency, dialect)}
                     </span>
                     {isOutOfStock ? (
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700">
                         نفد
                       </span>
-                    ) : inCartItem ? (
+                    ) : inCartQty > 0 ? (
                       <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold tabular-nums">
-                        {inCartItem.quantity}×
+                        {inCartQty}×
                       </span>
                     ) : (
                       <span className="h-5 w-5 rounded bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
@@ -3248,16 +3331,19 @@ export const PosView: React.FC<PosViewProps> = ({
           /* Fast Cashier List Mode */
           <div className="space-y-1.5 max-h-[76vh] overflow-y-auto no-scrollbar">
             {filteredProducts.map((p) => {
-              const inCartItem = cart.find((i) => i.product.id === p.id);
+              const inCartQty = cart
+                .filter((i) => i.product.id === p.id)
+                .reduce((s, i) => s + i.quantity, 0);
               const isOutOfStock = p.stock <= 0;
+              const priceSummary = getProductPriceSummary(p);
               return (
                 <div
                   key={p.id}
-                  onClick={() => !isOutOfStock && addToCart(p)}
+                  onClick={() => !isOutOfStock && handleProductTileActivate(p)}
                   className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
                     isOutOfStock
                       ? 'border-rose-200 bg-slate-50 opacity-60 cursor-not-allowed'
-                      : inCartItem
+                      : inCartQty > 0
                       ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white cursor-pointer'
                       : 'border-slate-200 bg-white hover:border-emerald-400 cursor-pointer'
                   }`}
@@ -3278,7 +3364,9 @@ export const PosView: React.FC<PosViewProps> = ({
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">{p.nameEg}</h4>
                       <p className="text-[10px] font-semibold text-slate-500">
-                        {p.unit}
+                        {priceSummary.hasVariants
+                          ? `${p.variants?.length} أحجام/خيارات`
+                          : p.unit}
                         {canSeeStockAndProfits ? ` · المتاح بالمخزن: ${p.stock}` : ''}
                       </p>
                     </div>
@@ -3286,21 +3374,23 @@ export const PosView: React.FC<PosViewProps> = ({
 
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-sm font-mono tabular-nums text-slate-900">
-                      {formatCurrency(p.price, currency, dialect)}
+                      {priceSummary.hasVariants
+                        ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
+                        : formatCurrency(p.price, currency, dialect)}
                     </span>
                     <span
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
                         isOutOfStock
                           ? 'bg-rose-50 text-rose-700'
-                          : inCartItem
+                          : inCartQty > 0
                           ? 'bg-emerald-600 text-white'
                           : 'bg-slate-100 text-slate-800'
                       }`}
                     >
                       {isOutOfStock
                         ? 'نفد'
-                        : inCartItem
-                        ? `${inCartItem.quantity}× في السلة`
+                        : inCartQty > 0
+                        ? `${inCartQty}× في السلة`
                         : '+ إضافة'}
                     </span>
                   </div>
@@ -3828,7 +3918,10 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             ) : (
               cart.map((item, idx) => {
-                const isExpanded = expandedItemProductId === item.product.id;
+                const lineKey = getCartItemLineKey(item);
+                const unitPrice = getCartItemUnitPrice(item);
+                const displayTitle = getCartItemDisplayTitle(item);
+                const isExpanded = expandedItemProductId === lineKey;
                 const isDrink =
                   item.product.category === 'espresso_drinks' ||
                   item.product.category === 'cold_signature';
@@ -3836,7 +3929,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 const isPastry = item.product.category === 'pastries';
 
                 return (
-                  <div key={item.product.id} className="py-2.5 px-1.5 space-y-2">
+                  <div key={lineKey} className="py-2.5 px-1.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-start gap-2 flex-1 min-w-0">
                         <span className="h-5 w-5 rounded-md bg-slate-200 text-slate-800 font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
@@ -3844,12 +3937,17 @@ export const PosView: React.FC<PosViewProps> = ({
                         </span>
                         <div className="min-w-0 flex-1">
                           <h5 className="font-bold text-xs text-slate-900 truncate">
-                            {item.product.nameEg}
+                            {displayTitle}
                           </h5>
                           <div className="flex flex-wrap items-center gap-1 mt-0.5 text-[10px] text-slate-600">
                             <span className="font-mono font-bold text-slate-500 tabular-nums">
-                              {item.product.price} ج
+                              {unitPrice} ج
                             </span>
+                            {item.selectedModifiers && item.selectedModifiers.length > 0 && (
+                              <span className="px-1.5 py-0.2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                                +{item.selectedModifiers.map((m) => m.optionName).join('، ')}
+                              </span>
+                            )}
                             {item.selectedSize && (
                               <span className="px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold">
                                 مقاس: {item.selectedSize}
@@ -3871,8 +3969,8 @@ export const PosView: React.FC<PosViewProps> = ({
                       <div className="flex items-center gap-1 bg-white rounded-lg border border-slate-200 p-0.5 shrink-0 shadow-2xs">
                         <button
                           type="button"
-                          aria-label={`تقليل كمية ${item.product.nameEg}`}
-                          onClick={() => updateQuantity(item.product.id, -1)}
+                          aria-label={`تقليل كمية ${displayTitle}`}
+                          onClick={() => updateQuantity(lineKey, -1)}
                           title={
                             userRole === 'cashier'
                               ? 'تقليل الكمية يتطلب باسورد المدير'
@@ -3887,8 +3985,8 @@ export const PosView: React.FC<PosViewProps> = ({
                         </span>
                         <button
                           type="button"
-                          aria-label={`زيادة كمية ${item.product.nameEg}`}
-                          onClick={() => updateQuantity(item.product.id, 1)}
+                          aria-label={`زيادة كمية ${displayTitle}`}
+                          onClick={() => updateQuantity(lineKey, 1)}
                           className="h-6 w-6 flex items-center justify-center rounded-md text-slate-900 hover:bg-emerald-600 hover:text-white transition cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
@@ -3898,7 +3996,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       {/* Price, Customize & Protected Delete */}
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className="font-mono font-bold text-xs text-slate-900 min-w-[48px] text-left tabular-nums">
-                          {(item.product.price * item.quantity).toFixed(0)} ج
+                          {(unitPrice * item.quantity).toFixed(0)} ج
                         </span>
 
                         {businessType !== 'produce_market' && businessType !== 'beauty_salon' && (
@@ -3906,7 +4004,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             type="button"
                             aria-label="تخصيص الصنف"
                             onClick={() =>
-                              setExpandedItemProductId(isExpanded ? null : item.product.id)
+                              setExpandedItemProductId(isExpanded ? null : lineKey)
                             }
                             className={`p-1.5 rounded-md border transition-all cursor-pointer ${
                               isExpanded
@@ -3925,8 +4023,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
                         <button
                           type="button"
-                          aria-label={`حذف ${item.product.nameEg}`}
-                          onClick={() => removeFromCart(item.product.id)}
+                          aria-label={`حذف ${displayTitle}`}
+                          onClick={() => removeFromCart(lineKey)}
                           title={
                             userRole === 'cashier'
                               ? 'حذف الصنف يتطلب باسورد المدير وتحديد السبب'
@@ -3963,7 +4061,7 @@ export const PosView: React.FC<PosViewProps> = ({
                               <button
                                 key={wOpt.lbl}
                                 type="button"
-                                onClick={() => setExactQuantity(item.product.id, wOpt.q)}
+                                onClick={() => setExactQuantity(lineKey, wOpt.q)}
                                 className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                   isCurrentWeight
                                     ? 'bg-emerald-600 text-white shadow-2xs'
@@ -3977,21 +4075,21 @@ export const PosView: React.FC<PosViewProps> = ({
                         </div>
 
                         {/* Row 2: Sell by Money Amount ("عايز بـ كام جنيه؟") */}
-                        {item.product.price > 0 && (
+                        {unitPrice > 0 && (
                           <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-200/60">
                             <span className="text-[10px] font-bold text-amber-950 ml-1 flex items-center gap-1">
                               <Banknote className="h-3 w-3 text-amber-700" />
                               <span>أو بيع بالمبلغ:</span>
                             </span>
                             {[10, 15, 20, 25, 30, 50, 100].map((egpAmt) => {
-                              const targetQty = Number((egpAmt / item.product.price).toFixed(3));
-                              const currentLineTotal = Math.round(item.product.price * item.quantity);
+                              const targetQty = Number((egpAmt / unitPrice).toFixed(3));
+                              const currentLineTotal = Math.round(unitPrice * item.quantity);
                               const isCurrentAmt = currentLineTotal === egpAmt;
                               return (
                                 <button
                                   key={egpAmt}
                                   type="button"
-                                  onClick={() => setExactQuantity(item.product.id, targetQty)}
+                                  onClick={() => setExactQuantity(lineKey, targetQty)}
                                   className={`px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums transition-all cursor-pointer ${
                                     isCurrentAmt
                                       ? 'bg-amber-500 text-slate-950 shadow-2xs'
@@ -4032,7 +4130,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   <button
                                     key={wOpt.lbl}
                                     type="button"
-                                    onClick={() => setExactQuantity(item.product.id, wOpt.q)}
+                                    onClick={() => setExactQuantity(lineKey, wOpt.q)}
                                     className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                       isCurrentWeight
                                         ? 'bg-amber-600 text-white shadow-2xs'
@@ -4046,23 +4144,23 @@ export const PosView: React.FC<PosViewProps> = ({
                             </div>
 
                             {/* Row 2: Sell Sweets by Money Amount ("عايز علبة بـ 100 أو 150 جنيه") */}
-                            {item.product.price > 0 && (
+                            {unitPrice > 0 && (
                               <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-amber-200/60">
                                 <span className="text-[10px] font-bold text-rose-950 ml-1 flex items-center gap-1">
                                   <Banknote className="h-3 w-3 text-rose-700" />
                                   <span>أو وزن بالمبلغ:</span>
                                 </span>
                                 {[50, 75, 100, 150, 200, 300].map((egpAmt) => {
-                                  const targetQty = Number((egpAmt / item.product.price).toFixed(3));
+                                  const targetQty = Number((egpAmt / unitPrice).toFixed(3));
                                   const currentLineTotal = Math.round(
-                                    item.product.price * item.quantity
+                                    unitPrice * item.quantity
                                   );
                                   const isCurrentAmt = currentLineTotal === egpAmt;
                                   return (
                                     <button
                                       key={egpAmt}
                                       type="button"
-                                      onClick={() => setExactQuantity(item.product.id, targetQty)}
+                                      onClick={() => setExactQuantity(lineKey, targetQty)}
                                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums transition-all cursor-pointer ${
                                         isCurrentAmt
                                           ? 'bg-rose-700 text-white shadow-2xs'
@@ -4093,7 +4191,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                 <button
                                   key={tag}
                                   type="button"
-                                  onClick={() => appendNoteTag(item.product.id, tag)}
+                                  onClick={() => appendNoteTag(lineKey, tag)}
                                   className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                     active
                                       ? 'bg-rose-700 text-white shadow-2xs'
@@ -4148,7 +4246,7 @@ export const PosView: React.FC<PosViewProps> = ({
                               }
                               onChange={(e) => {
                                 const chosen = e.target.value;
-                                updateItemDetails(item.product.id, { notes: chosen });
+                                updateItemDetails(lineKey, { notes: chosen });
                               }}
                               className="rounded-md bg-white border border-slate-300 px-2 py-0.5 font-bold text-slate-900 text-[10px] focus:outline-none cursor-pointer"
                             >
@@ -4169,17 +4267,18 @@ export const PosView: React.FC<PosViewProps> = ({
                                 type="button"
                                 onClick={() => {
                                   setCart((prev) =>
-                                    prev.map((ci) =>
-                                      ci.product.id === item.product.id
-                                        ? {
-                                            ...ci,
-                                            product: {
-                                              ...ci.product,
-                                              price: ci.product.price + extraEgp,
-                                            },
-                                          }
-                                        : ci
-                                    )
+                                    prev.map((ci) => {
+                                      if (getCartItemLineKey(ci) !== lineKey) return ci;
+                                      const curUnit = getCartItemUnitPrice(ci);
+                                      return {
+                                        ...ci,
+                                        appliedUnitPrice: curUnit + extraEgp,
+                                        product: {
+                                          ...ci.product,
+                                          price: ci.product.price + extraEgp,
+                                        },
+                                      };
+                                    })
                                   );
                                 }}
                                 title={`إضافة ${extraEgp} ج.م فرق طول أو كثافة شعر على هذه الخدمة`}
@@ -4218,7 +4317,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                       key={sz}
                                       type="button"
                                       onClick={() =>
-                                        updateItemDetails(item.product.id, { selectedSize: sz })
+                                        updateItemDetails(lineKey, { selectedSize: sz })
                                       }
                                       className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
@@ -4248,7 +4347,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                       key={clr}
                                       type="button"
                                       onClick={() =>
-                                        updateItemDetails(item.product.id, { selectedColor: clr })
+                                        updateItemDetails(lineKey, { selectedColor: clr })
                                       }
                                       className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
@@ -4274,7 +4373,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-500 text-white'
@@ -4302,7 +4401,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={opt.label}
                                       type="button"
-                                      onClick={() => setExactQuantity(item.product.id, opt.qty)}
+                                      onClick={() => setExactQuantity(lineKey, opt.qty)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-500 text-white'
@@ -4332,7 +4431,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4367,7 +4466,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4401,7 +4500,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4435,7 +4534,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-slate-900 text-white'
@@ -4463,7 +4562,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={opt.label}
                                       type="button"
-                                      onClick={() => setExactQuantity(item.product.id, opt.qty)}
+                                      onClick={() => setExactQuantity(lineKey, opt.qty)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4496,7 +4595,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4530,7 +4629,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={specialist}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, specialist)}
+                                      onClick={() => appendNoteTag(lineKey, specialist)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-rose-700 text-white'
@@ -4561,7 +4660,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-rose-700 text-white'
@@ -4595,7 +4694,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-emerald-600 text-white'
@@ -4630,7 +4729,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={opt.label}
                                       type="button"
-                                      onClick={() => setExactQuantity(item.product.id, opt.qty)}
+                                      onClick={() => setExactQuantity(lineKey, opt.qty)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-600 text-white'
@@ -4662,7 +4761,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-600 text-white'
@@ -4697,7 +4796,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={opt.label}
                                       type="button"
-                                      onClick={() => setExactQuantity(item.product.id, opt.qty)}
+                                      onClick={() => setExactQuantity(lineKey, opt.qty)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-rose-700 text-white'
@@ -4730,7 +4829,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     <button
                                       key={tag}
                                       type="button"
-                                      onClick={() => appendNoteTag(item.product.id, tag)}
+                                      onClick={() => appendNoteTag(lineKey, tag)}
                                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-rose-700 text-white'
@@ -4770,7 +4869,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                                   !n.startsWith('سكر ')
                                               );
                                             const updated = [`سكر ${sugar}`, ...otherNotes].join(' • ');
-                                            updateItemDetails(item.product.id, { notes: updated });
+                                            updateItemDetails(lineKey, { notes: updated });
                                           }}
                                           className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                             active
@@ -4806,7 +4905,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                         <button
                                           key={extra}
                                           type="button"
-                                          onClick={() => appendNoteTag(item.product.id, extra)}
+                                          onClick={() => appendNoteTag(lineKey, extra)}
                                           className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                             active
                                               ? 'bg-emerald-600 text-white'
@@ -4841,7 +4940,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                           <button
                                             key={opt.label}
                                             type="button"
-                                            onClick={() => setExactQuantity(item.product.id, opt.qty)}
+                                            onClick={() => setExactQuantity(lineKey, opt.qty)}
                                             className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                               active
                                                 ? 'bg-amber-600 text-white'
@@ -4874,7 +4973,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                           <button
                                             key={mod}
                                             type="button"
-                                            onClick={() => appendNoteTag(item.product.id, mod)}
+                                            onClick={() => appendNoteTag(lineKey, mod)}
                                             className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                               active
                                                 ? 'bg-amber-600 text-white'
@@ -4908,7 +5007,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                         <button
                                           key={mod}
                                           type="button"
-                                          onClick={() => appendNoteTag(item.product.id, mod)}
+                                          onClick={() => appendNoteTag(lineKey, mod)}
                                           className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
                                             active
                                               ? 'bg-amber-500 text-white'
@@ -4936,7 +5035,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                       <button
                                         key={opt}
                                         type="button"
-                                        onClick={() => appendNoteTag(item.product.id, opt)}
+                                        onClick={() => appendNoteTag(lineKey, opt)}
                                         className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
                                           active
                                             ? 'bg-amber-500 text-white border-transparent'
@@ -4980,7 +5079,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             }
                             value={item.notes || ''}
                             onChange={(e) =>
-                              updateItemDetails(item.product.id, { notes: e.target.value })
+                              updateItemDetails(lineKey, { notes: e.target.value })
                             }
                             className="flex-1 rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1 text-[11px] text-slate-900 focus:outline-none focus:border-emerald-600"
                           />
@@ -6331,6 +6430,7 @@ export const PosView: React.FC<PosViewProps> = ({
           currency={currency}
           dialect={dialect}
           businessType={businessType}
+          customCategories={customCategories}
           defaultCategory={
             selectedCategory !== 'all'
               ? (selectedCategory as Product['category'])
@@ -6552,14 +6652,14 @@ export const PosView: React.FC<PosViewProps> = ({
 
               const totalRefundVal = targetRefundOrder.items.reduce((sum, item, idx) => {
                 const q = refundQuantities[idx] || 0;
-                return sum + q * item.product.price;
+                return sum + q * getCartItemUnitPrice(item);
               }, 0);
 
               const returnedLinesForPrint = targetRefundOrder.items
                 .map((item, idx) => ({
-                  name: item.product.nameEg,
+                  name: getCartItemDisplayTitle(item),
                   qty: refundQuantities[idx] || 0,
-                  price: item.product.price,
+                  price: getCartItemUnitPrice(item),
                 }))
                 .filter((l) => l.qty > 0);
 
@@ -6774,22 +6874,24 @@ export const PosView: React.FC<PosViewProps> = ({
                         <tbody className="divide-y divide-slate-200 bg-white">
                           {targetRefundOrder.items.map((item, idx) => {
                             const rQty = refundQuantities[idx] || 0;
+                            const uPrice = getCartItemUnitPrice(item);
+                            const dTitle = getCartItemDisplayTitle(item);
                             return (
                               <tr key={idx} className={rQty > 0 ? 'bg-rose-50/40' : ''}>
                                 <td className="p-2.5 font-bold text-slate-900">
-                                  {item.product.nameEg}
+                                  {dTitle}
                                 </td>
                                 <td className="p-2.5 text-center font-mono font-bold tabular-nums">
                                   {item.quantity}
                                 </td>
                                 <td className="p-2.5 text-center font-mono tabular-nums">
-                                  {item.product.price.toFixed(2)} ج.م
+                                  {uPrice.toFixed(2)} ج.م
                                 </td>
                                 <td className="p-2.5 text-center">
                                   <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg p-1 border border-slate-200">
                                     <button
                                       type="button"
-                                      aria-label={`إنقاص الكمية المرتجعة لصنف ${item.product.nameEg}`}
+                                      aria-label={`إنقاص الكمية المرتجعة لصنف ${dTitle}`}
                                       onClick={() =>
                                         setRefundQuantities((prev) => ({
                                           ...prev,
@@ -6805,7 +6907,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     </span>
                                     <button
                                       type="button"
-                                      aria-label={`زيادة الكمية المرتجعة لصنف ${item.product.nameEg}`}
+                                      aria-label={`زيادة الكمية المرتجعة لصنف ${dTitle}`}
                                       onClick={() =>
                                         setRefundQuantities((prev) => ({
                                           ...prev,
@@ -6822,7 +6924,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   </div>
                                 </td>
                                 <td className="p-2.5 text-center font-mono font-bold tabular-nums text-rose-700">
-                                  {(rQty * item.product.price).toFixed(2)} ج.م
+                                  {(rQty * uPrice).toFixed(2)} ج.م
                                 </td>
                               </tr>
                             );
@@ -6881,7 +6983,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         const effectiveRefundVal =
                           totalRefundVal > 0
                             ? totalRefundVal
-                            : (targetRefundOrder.items[0]?.product.price || 0);
+                            : (targetRefundOrder.items[0] ? getCartItemUnitPrice(targetRefundOrder.items[0]) : 0);
                         const replacementTotal = Number(
                           (replacementProd.price * exchangeQty).toFixed(2)
                         );
@@ -7509,7 +7611,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       ord.items.forEach((it) => {
                         if (it.notes?.includes(chair.id) || it.notes?.includes(chair.label)) {
                           servicesCount += it.quantity;
-                          totalRevenue += it.product.price * it.quantity;
+                          totalRevenue += getCartItemUnitPrice(it) * it.quantity;
                         }
                       });
                     });
@@ -7518,7 +7620,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     cart.forEach((it) => {
                       if (it.notes?.includes(chair.id) || it.notes?.includes(chair.label)) {
                         servicesCount += it.quantity;
-                        totalRevenue += it.product.price * it.quantity;
+                        totalRevenue += getCartItemUnitPrice(it) * it.quantity;
                       }
                     });
 
@@ -7581,6 +7683,169 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Interactive Variant & Modifiers Quick Picker Modal */}
+      {variantPickerProduct && (() => {
+        const activeVariant =
+          variantPickerProduct.variants?.find((v) => v.id === selectedVariantIdState) ||
+          variantPickerProduct.variants?.[0];
+        const baseVarPrice = activeVariant ? activeVariant.price : variantPickerProduct.price;
+        let modsSum = 0;
+        (variantPickerProduct.modifiers || []).forEach((grp) => {
+          const pickedIds = selectedModifiersState[grp.id] || [];
+          grp.options.forEach((opt) => {
+            if (pickedIds.includes(opt.id)) modsSum += opt.priceDelta || 0;
+          });
+        });
+        const liveUnitTotal = Number((baseVarPrice + modsSum).toFixed(2));
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5"
+            onClick={() => setVariantPickerProduct(null)}
+            dir="rtl"
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`اختيار حجم وإضافات ${variantPickerProduct.nameEg}`}
+              className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-white">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                    {variantPickerProduct.nameEg}
+                  </h3>
+                  {variantPickerProduct.description && (
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                      {variantPickerProduct.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="إغلاق"
+                  onClick={() => setVariantPickerProduct(null)}
+                  className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                {variantPickerProduct.variants && variantPickerProduct.variants.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-900 block">
+                      اختر الحجم / الوزن / النوع:
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {variantPickerProduct.variants.map((vr) => {
+                        const isSelected = (activeVariant?.id || '') === vr.id;
+                        return (
+                          <button
+                            key={vr.id}
+                            type="button"
+                            onClick={() => setSelectedVariantIdState(vr.id)}
+                            className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400'
+                            }`}
+                          >
+                            <div className="text-xs font-bold truncate">{vr.label}</div>
+                            <div
+                              className={`text-[11px] font-mono font-bold tabular-nums mt-1 ${
+                                isSelected ? 'text-emerald-300' : 'text-emerald-700'
+                              }`}
+                            >
+                              {formatCurrency(vr.price, currency, dialect)}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {variantPickerProduct.modifiers && variantPickerProduct.modifiers.length > 0 && (
+                  <div className="space-y-3">
+                    {variantPickerProduct.modifiers.map((grp) => {
+                      const pickedIds = selectedModifiersState[grp.id] || [];
+                      const isSingle = grp.maxSelect === 1 || grp.required;
+                      return (
+                        <div key={grp.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-900">{grp.name}</span>
+                            {grp.required && (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                اختيار مطلوب
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {grp.options.map((opt) => {
+                              const isPicked = pickedIds.includes(opt.id);
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedModifiersState((prev) => {
+                                      const cur = prev[grp.id] || [];
+                                      if (isSingle) {
+                                        return { ...prev, [grp.id]: [opt.id] };
+                                      }
+                                      const exists = cur.includes(opt.id);
+                                      const nextList = exists
+                                        ? cur.filter((id) => id !== opt.id)
+                                        : [...cur, opt.id];
+                                      return { ...prev, [grp.id]: nextList };
+                                    });
+                                  }}
+                                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                                    isPicked
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-400'
+                                  }`}
+                                >
+                                  <span>{opt.name}</span>
+                                  {opt.priceDelta > 0 && (
+                                    <span className="font-mono text-[10px] opacity-90">
+                                      +{opt.priceDelta}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] text-slate-500 block">سعر الوحدة النهائي</span>
+                  <strong className="text-base font-mono font-bold tabular-nums text-slate-900">
+                    {formatCurrency(liveUnitTotal, currency, dialect)}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleConfirmVariantPicker}
+                  className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>إضافة للفاتورة</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Shift X-Report Modal (استعلام وطباعة بون حراري للوردية دون إغلاق) */}
       <ShiftXReportModal

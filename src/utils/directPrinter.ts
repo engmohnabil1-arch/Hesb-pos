@@ -1,4 +1,10 @@
-import { Order, ReceiptSettings, Currency } from '../types';
+import {
+  Order,
+  ReceiptSettings,
+  Currency,
+  getCartItemDisplayTitle,
+  getCartItemUnitPrice,
+} from '../types';
 import { formatCurrency } from './formatters';
 
 // ESC/POS Command Constants
@@ -451,12 +457,13 @@ export function buildOrderEscPosRasterBytes(
   sections.push({ type: 'divider' });
 
   for (const item of order.items) {
-    const itemTotal = item.product.price * item.quantity;
-    const itemName = (item.product.nameEg || item.product.nameAr || '').slice(0, 22);
+    const unitPrice = getCartItemUnitPrice(item);
+    const itemTotal = unitPrice * item.quantity;
+    const itemName = getCartItemDisplayTitle(item).slice(0, 22);
     sections.push({
       type: 'row',
       right: itemName,
-      center: `${item.quantity} × ${item.product.price}`,
+      center: `${item.quantity} × ${unitPrice}`,
       left: `${itemTotal.toFixed(2)}`,
     });
   }
@@ -759,11 +766,16 @@ export function printOrderViaCleanIframe(
 
   const itemsRowsHtml = order.items
     .map((it) => {
-      const itemTotal = (it.product.price * it.quantity).toFixed(2);
-      const name = it.product.nameEg || it.product.nameAr;
+      const unitPrice = getCartItemUnitPrice(it);
+      const itemTotal = (unitPrice * it.quantity).toFixed(2);
+      const name = getCartItemDisplayTitle(it);
+      const modNames =
+        it.selectedModifiers && it.selectedModifiers.length > 0
+          ? `<div style="font-size:10px;font-weight:700;color:#334155;">+ ${it.selectedModifiers.map((m) => m.optionName).join(' • ')}</div>`
+          : '';
       return `<tr>
-        <td style="padding:4px 0;font-weight:800;text-align:right;border-bottom:1px dashed #cbd5e1;">${name}</td>
-        <td style="padding:4px 4px;font-weight:700;text-align:center;border-bottom:1px dashed #cbd5e1;" dir="ltr">${it.quantity} × ${it.product.price}</td>
+        <td style="padding:4px 0;font-weight:800;text-align:right;border-bottom:1px dashed #cbd5e1;">${name}${modNames}</td>
+        <td style="padding:4px 4px;font-weight:700;text-align:center;border-bottom:1px dashed #cbd5e1;" dir="ltr">${it.quantity} × ${unitPrice}</td>
         <td style="padding:4px 0;font-weight:900;text-align:left;border-bottom:1px dashed #cbd5e1;" dir="ltr">${itemTotal}</td>
       </tr>`;
     })
@@ -772,8 +784,12 @@ export function printOrderViaCleanIframe(
   const kitchenItemsHtml = includeKitchenSlip
     ? order.items
         .map((it) => {
-          const name = it.product.nameEg || it.product.nameAr;
-          const notes = [it.selectedGrind, it.notes].filter(Boolean).join(' - ');
+          const name = getCartItemDisplayTitle(it);
+          const mods =
+            it.selectedModifiers && it.selectedModifiers.length > 0
+              ? it.selectedModifiers.map((m) => m.optionName).join('، ')
+              : '';
+          const notes = [mods, it.selectedGrind, it.notes].filter(Boolean).join(' - ');
           return `<div style="padding:5px 0;border-bottom:1px dashed #000;">
             <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;">
               <span>${it.quantity} × ${name}</span>
@@ -1078,9 +1094,10 @@ export function printViaAndroidRawBT(
   ];
 
   order.items.forEach((item) => {
-    const itemTotal = item.product.price * item.quantity;
+    const unitPrice = getCartItemUnitPrice(item);
+    const itemTotal = unitPrice * item.quantity;
     lines.push(
-      `${item.quantity}x ${item.product.nameEg || item.product.nameAr} = ${formatCurrency(
+      `${item.quantity}x ${getCartItemDisplayTitle(item)} = ${formatCurrency(
         itemTotal,
         currency,
         'egyptian'

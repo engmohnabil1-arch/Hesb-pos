@@ -22,6 +22,7 @@ import {
   Dialect,
   KitchenWorkflowMode,
   AppPermissions,
+  AppDedicatedMode,
 } from '../types';
 import { normalizeLang } from '../utils/i18n';
 import { RealTableIcon } from './DiningTableGraphic';
@@ -33,6 +34,7 @@ interface NavigationProps {
   lowStockCount?: number;
   kdsCount?: number;
   userRole: UserRole;
+  dedicatedMode?: AppDedicatedMode | null;
   occupiedTablesCount?: number;
   activeDeliveriesCount?: number;
   kitchenWorkflow?: KitchenWorkflowMode;
@@ -58,6 +60,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   lowStockCount = 0,
   kdsCount = 0,
   userRole,
+  dedicatedMode = null,
   occupiedTablesCount = 0,
   activeDeliveriesCount = 0,
   kitchenWorkflow = 'printer_plus_kds',
@@ -352,7 +355,20 @@ export const Navigation: React.FC<NavigationProps> = ({
     ];
   }
 
-  const visibleTabs = roleTabs.filter((tab) => tab.show);
+  const visibleTabs = roleTabs.filter((tab) => {
+    if (!tab.show) return false;
+    if (dedicatedMode === 'kds') return tab.id === 'kds';
+    if (dedicatedMode === 'pos') {
+      return (
+        tab.id === 'pos' ||
+        tab.id === 'tables' ||
+        tab.id === 'delivery' ||
+        tab.id === 'kds' ||
+        (tab.id === 'inventory' && Boolean(permissions?.cashier?.canEditPrices))
+      );
+    }
+    return true;
+  });
 
   const groupMeta: Array<{ key: NavTabItem['group']; label: string }> = [
     { key: 'overview', label: isEn ? 'Overview & Reports' : 'المتابعة والتقارير' },
@@ -418,7 +434,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         </div>
 
         {/* Clean Sidebar Footer */}
-        {userRole === 'admin' && (
+        {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
           <div className="pt-4 mt-4 border-t border-slate-100">
             <button
               type="button"
@@ -546,7 +562,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 );
               })}
 
-              {userRole === 'admin' && (
+              {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
                 <button
                   type="button"
                   onClick={() => setIsServicesHubOpen(true)}

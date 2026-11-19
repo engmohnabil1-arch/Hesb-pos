@@ -95,10 +95,11 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
     businessType === 'both';
 
   const publicOrigin = getPublicShareableOrigin();
+  const baseAppUrl = `${publicOrigin}/app`;
   const baseUrl = `${publicOrigin}/`;
-  const posAppUrl = `${baseUrl}?app=pos&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
-  const adminAppUrl = `${baseUrl}?app=admin&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
-  const kdsAppUrl = `${baseUrl}?app=kds&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
+  const posAppUrl = `${baseAppUrl}?app=pos&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
+  const adminAppUrl = `${baseAppUrl}?app=admin&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
+  const kdsAppUrl = `${baseAppUrl}?app=kds&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
   const websiteUrl = `${baseUrl}?view=landing`;
 
   const handleCopyUrl = (url: string, label: string) => {
@@ -308,7 +309,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 onClick={() =>
                   setShowQrFor({
                     label: 'المنظومة الكاملة (فتح النظام على الموبايل)',
-                    url: `${baseUrl}?store=${encodeURIComponent(storeCloudCode)}`,
+                    url: `${baseAppUrl}?store=${encodeURIComponent(storeCloudCode)}`,
                   })
                 }
                 className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -913,7 +914,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 وجّه كاميرا موبايلك نحو هذا الباركود
               </div>
               <p className="text-slate-600 font-medium text-[11px] leading-relaxed">
-                سيظهر لك إشعار لفتح الرابط مباشرة في المتصفح. بعد فتحه اضغط <b>«إضافة إلى الشاشة الرئيسية»</b> لتثبيته كـ App رسمي يعمل بملء الشاشة.
+                افتح الرابط مباشرة من الهاتف أو التابلت للدخول بحسابك ومزامنة المبيعات والتقارير لحظياً مع هذا الفرع.
               </p>
             </div>
 

@@ -1,6 +1,16 @@
 import React, { useState } from 'react';
 import { Printer, X, Settings2, Lock, RotateCcw, Share2, Bluetooth, Check, FileCode, Download } from 'lucide-react';
-import { Order, Currency, Dialect, ReceiptSettings, KitchenWorkflowMode, UserRole, BusinessActivityMode } from '../types';
+import {
+  Order,
+  Currency,
+  Dialect,
+  ReceiptSettings,
+  KitchenWorkflowMode,
+  UserRole,
+  BusinessActivityMode,
+  getCartItemDisplayTitle,
+  getCartItemUnitPrice,
+} from '../types';
 import { generateSvgQrMatrix } from '../utils/formatters';
 import {
   generateZatcaTlvBase64,
@@ -236,12 +246,17 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
   const buildWhatsappReceiptText = () => {
     const itemsLines = order.items
-      .map(
-        (it, i) =>
-          `${i + 1}. ${it.product.nameEg} (${it.quantity} × ${it.product.price}) = ${(
-            it.quantity * it.product.price
-          ).toFixed(2)} ج.م`
-      )
+      .map((it, i) => {
+        const unitPrice = getCartItemUnitPrice(it);
+        const title = getCartItemDisplayTitle(it);
+        const modText =
+          it.selectedModifiers && it.selectedModifiers.length > 0
+            ? ` [${it.selectedModifiers.map((m) => m.optionName).join('، ')}]`
+            : '';
+        return `${i + 1}. ${title}${modText} (${it.quantity} × ${unitPrice}) = ${(
+          it.quantity * unitPrice
+        ).toFixed(2)} ج.م`;
+      })
       .join('\n');
 
     return [
@@ -807,37 +822,46 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   <span>الحساب</span>
                 </div>
 
-                {order.items.map((item, idx) => (
-                  <div key={idx} className="space-y-0.5">
-                    <div className="flex justify-between">
-                      <span className="font-bold truncate max-w-[130px]">
-                        {item.product.nameEg}
-                      </span>
-                      <span>
-                        {item.quantity} × {item.product.price}
-                      </span>
-                      <span className="font-bold">
-                        {(item.quantity * item.product.price).toFixed(2)}
-                      </span>
+                {order.items.map((item, idx) => {
+                  const unitPrice = getCartItemUnitPrice(item);
+                  const displayTitle = getCartItemDisplayTitle(item);
+                  return (
+                    <div key={idx} className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="font-bold truncate max-w-[130px]">
+                          {displayTitle}
+                        </span>
+                        <span>
+                          {item.quantity} × {unitPrice}
+                        </span>
+                        <span className="font-bold">
+                          {(item.quantity * unitPrice).toFixed(2)}
+                        </span>
+                      </div>
+                      {item.selectedModifiers && item.selectedModifiers.length > 0 && (
+                        <div className="text-[9px] font-bold text-stone-700 mr-2">
+                          + {item.selectedModifiers.map((m) => m.optionName).join(' • ')}
+                        </div>
+                      )}
+                      {(item.selectedSize || item.selectedColor) && (
+                        <div className="text-[9px] font-bold text-black mr-2">
+                          * {item.selectedSize ? `المقاس: ${item.selectedSize}` : ''}{' '}
+                          {item.selectedColor ? `| اللون: ${item.selectedColor}` : ''}
+                        </div>
+                      )}
+                      {item.selectedGrind && (
+                        <div className="text-[9px] text-stone-600 mr-2">
+                          * {item.selectedGrind}
+                        </div>
+                      )}
+                      {item.notes && (
+                        <div className="text-[9px] text-stone-600 mr-2">
+                          * ملاحظة: {item.notes}
+                        </div>
+                      )}
                     </div>
-                    {(item.selectedSize || item.selectedColor) && (
-                      <div className="text-[9px] font-bold text-black mr-2">
-                        * {item.selectedSize ? `المقاس: ${item.selectedSize}` : ''}{' '}
-                        {item.selectedColor ? `| اللون: ${item.selectedColor}` : ''}
-                      </div>
-                    )}
-                    {item.selectedGrind && (
-                      <div className="text-[9px] text-stone-600 mr-2">
-                        * {item.selectedGrind}
-                      </div>
-                    )}
-                    {item.notes && (
-                      <div className="text-[9px] text-stone-600 mr-2">
-                        * ملاحظة: {item.notes}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Financial Totals & Paid/Change Breakdown */}
@@ -1006,7 +1030,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                           {item.quantity}×
                         </span>
                         <span className="font-bold text-xs leading-snug">
-                          {item.product.nameEg}
+                          {getCartItemDisplayTitle(item)}
                         </span>
                       </div>
                       <span className="text-[9px] font-bold bg-stone-200 px-1.5 py-0.5 rounded shrink-0">
@@ -1014,6 +1038,11 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       </span>
                     </div>
 
+                    {item.selectedModifiers && item.selectedModifiers.length > 0 && (
+                      <div className="mt-1 mr-6 p-1 bg-stone-100 border-r-2 border-black text-[10px] font-bold">
+                        إضافات: {item.selectedModifiers.map((m) => m.optionName).join(' • ')}
+                      </div>
+                    )}
                     {item.selectedGrind && (
                       <div className="mt-1 mr-6 p-1 bg-stone-100 border-r-2 border-black text-[10px] font-bold">
                         التحضير: {item.selectedGrind}

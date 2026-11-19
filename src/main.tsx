@@ -5,26 +5,21 @@ import './index.css';
 
 // Public website entrypoint contains ZERO imports of App.tsx, Owner Vault, or the ERP/POS packager.
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  try {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) => {
-        for (const registration of registrations) {
-          registration.unregister().catch(() => {});
-        }
-        if ('caches' in window) {
-          caches
-            .keys()
-            .then((keys) => {
-              for (const key of keys) {
-                caches.delete(key).catch(() => {});
-              }
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
-  } catch (_eSW) {}
+  const isElectronOrFile =
+    window.location.protocol === 'file:' ||
+    Boolean((window as unknown as { electronAPI?: { isElectron?: boolean } }).electronAPI?.isElectron);
+  if (isElectronOrFile) {
+    try {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          for (const registration of registrations) {
+            registration.unregister().catch(() => {});
+          }
+        })
+        .catch(() => {});
+    } catch (_eSW) {}
+  }
 }
 
 function resolveMarketingPage(): MarketingPageId {

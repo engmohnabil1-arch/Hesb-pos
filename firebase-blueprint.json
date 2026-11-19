@@ -71,6 +71,325 @@
         "updatedAt"
       ]
     },
+    "StoreProfile": {
+      "title": "StoreProfile",
+      "description": "Normalized store parent header linking POS terminals, KDS, and Owner Mobile Admin in real time.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "description": "Sanitized Store Cloud Pairing Code.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verified store owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Verified owner email.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Store display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "businessType": {
+          "type": "string",
+          "description": "Active commercial sector identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "activeBranchesCount": {
+          "type": "number",
+          "description": "Number of configured store branches."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "ownerId",
+        "ownerEmail",
+        "brandName",
+        "businessType",
+        "activeBranchesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreDailySummary": {
+      "title": "StoreDailySummary",
+      "description": "Real-time daily sales, payment breakdown, expenses, and refunds KPI rollup per YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalSales": { "type": "number" },
+        "cashSales": { "type": "number" },
+        "cardSales": { "type": "number" },
+        "walletSales": { "type": "number" },
+        "creditSales": { "type": "number" },
+        "expensesTotal": { "type": "number" },
+        "refundsTotal": { "type": "number" },
+        "ordersCount": { "type": "number" },
+        "refundsCount": { "type": "number" },
+        "lastOrderNumber": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "lastEventAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "dateKey",
+        "branchName",
+        "totalSales",
+        "cashSales",
+        "cardSales",
+        "walletSales",
+        "creditSales",
+        "expensesTotal",
+        "refundsTotal",
+        "ordersCount",
+        "refundsCount",
+        "lastOrderNumber",
+        "lastEventAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreOrderEvent": {
+      "title": "StoreOrderEvent",
+      "description": "Individual normalized POS order synced immediately to Owner/Admin mobile and cloud ledger.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "orderType": { "type": "string", "enum": ["takeaway", "dine_in", "delivery"] },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["completed", "refunded", "pending"] },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "itemsCount": { "type": "number" },
+        "itemsSummary": { "type": "array" },
+        "customerName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "orderId",
+        "orderNumber",
+        "branchName",
+        "cashierName",
+        "orderType",
+        "paymentMethod",
+        "status",
+        "subtotal",
+        "taxAmount",
+        "discountAmount",
+        "total",
+        "itemsCount",
+        "itemsSummary",
+        "customerName",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreZReportEvent": {
+      "title": "StoreZReportEvent",
+      "description": "Shift closing Z-Report synced live when cashier closes a shift.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dateStr": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "openingCash": { "type": "number" },
+        "drawerPayouts": { "type": "number" },
+        "expectedCash": { "type": "number" },
+        "actualCashCounted": { "type": "number" },
+        "cashDifference": { "type": "number" },
+        "visaTotal": { "type": "number" },
+        "actualVisaCounted": { "type": "number" },
+        "instapayTotal": { "type": "number" },
+        "actualInstapayCounted": { "type": "number" },
+        "totalExpectedAllMethods": { "type": "number" },
+        "totalActualAllMethods": { "type": "number" },
+        "totalDifferenceAllMethods": { "type": "number" },
+        "ordersCount": { "type": "number" },
+        "totalShiftSales": { "type": "number" },
+        "refundsTotal": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "reportId",
+        "shiftNumber",
+        "dateStr",
+        "branchName",
+        "cashierName",
+        "openingCash",
+        "drawerPayouts",
+        "expectedCash",
+        "actualCashCounted",
+        "cashDifference",
+        "visaTotal",
+        "actualVisaCounted",
+        "instapayTotal",
+        "actualInstapayCounted",
+        "totalExpectedAllMethods",
+        "totalActualAllMethods",
+        "totalDifferenceAllMethods",
+        "ordersCount",
+        "totalShiftSales",
+        "refundsTotal",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreExpenseEvent": {
+      "title": "StoreExpenseEvent",
+      "description": "Normalized branch expense or drawer payout event synced in real time.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "expenseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "dateStr": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "approvedBy": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isEdited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "expenseId",
+        "title",
+        "category",
+        "amount",
+        "dateStr",
+        "branchName",
+        "paymentMethod",
+        "approvedBy",
+        "isEdited",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreAuditLogEvent": {
+      "title": "StoreAuditLogEvent",
+      "description": "Append-only security and anti-fraud audit event streamed live to Owner Mobile Admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "approvedBy": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "orderNumber": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "amountImpact": { "type": "number" },
+        "isWaste": { "type": "boolean" },
+        "timestampLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "logId",
+        "actionType",
+        "title",
+        "description",
+        "reason",
+        "cashierName",
+        "approvedBy",
+        "orderNumber",
+        "amountImpact",
+        "isWaste",
+        "timestampLabel",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "StoreDeviceHeartbeat": {
+      "title": "StoreDeviceHeartbeat",
+      "description": "Live terminal online heartbeat, active cashier, screen role, and pending outbox status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "deviceRole": { "type": "string", "enum": ["pos", "admin", "kds", "full"] },
+        "platform": { "type": "string", "enum": ["electron", "pwa", "android", "web"] },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "activeCashierName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "isOnline": { "type": "boolean" },
+        "pendingOutboxCount": { "type": "number" },
+        "lastHeartbeatIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeId",
+        "deviceId",
+        "deviceName",
+        "deviceRole",
+        "platform",
+        "branchName",
+        "activeCashierName",
+        "isOnline",
+        "pendingOutboxCount",
+        "lastHeartbeatIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "AdminUser": {
       "title": "AdminUser",
       "description": "Trusted admin registry document indexed by UID.",
@@ -245,6 +564,34 @@
     "/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/WorkspaceSync" },
       "description": "Stores real-time synchronized POS, KDS, Tables, and Inventory state per owner workspace."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/StoreProfile" },
+      "description": "Parent store profile linking branch POS terminals and Owner Mobile Admin."
+    },
+    "/stores/{storeId}/daily_summaries/{dateKey}": {
+      "schema": { "$ref": "#/entities/StoreDailySummary" },
+      "description": "Daily live KPI rollup per store date (YYYY-MM-DD)."
+    },
+    "/stores/{storeId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrderEvent" },
+      "description": "Normalized individual POS invoices synced in real time."
+    },
+    "/stores/{storeId}/z_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/StoreZReportEvent" },
+      "description": "Shift closing Z-Reports synced in real time."
+    },
+    "/stores/{storeId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/StoreExpenseEvent" },
+      "description": "Branch expenses and drawer payouts synced in real time."
+    },
+    "/stores/{storeId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/StoreAuditLogEvent" },
+      "description": "Append-only anti-fraud and void/refund audit events."
+    },
+    "/stores/{storeId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/StoreDeviceHeartbeat" },
+      "description": "Live connected terminal heartbeats (Electron / PWA / Android)."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

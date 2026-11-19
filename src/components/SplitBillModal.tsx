@@ -12,7 +12,14 @@ import {
   AlertTriangle,
   Users,
 } from 'lucide-react';
-import { CartItem, Currency, Dialect } from '../types';
+import {
+  CartItem,
+  Currency,
+  Dialect,
+  getCartItemDisplayTitle,
+  getCartItemLineKey,
+  getCartItemUnitPrice,
+} from '../types';
 import { formatCurrency } from '../utils/formatters';
 
 interface SplitBillModalProps {
@@ -53,7 +60,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
       // Pre-select 1 unit of the first item as a helpful starting point
       const initialMap: Record<string, number> = {};
       cart.forEach((item, idx) => {
-        initialMap[item.product.id] = idx === 0 ? Math.min(1, item.quantity) : 0;
+        initialMap[getCartItemLineKey(item)] = idx === 0 ? Math.min(1, item.quantity) : 0;
       });
       setSelectedQtyMap(initialMap);
       setCashTendered('');
@@ -64,22 +71,24 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   if (!isOpen) return null;
 
   const toggleItemSelection = (item: CartItem) => {
+    const key = getCartItemLineKey(item);
     setSelectedQtyMap((prev) => {
-      const current = prev[item.product.id] || 0;
+      const current = prev[key] || 0;
       return {
         ...prev,
-        [item.product.id]: current > 0 ? 0 : item.quantity,
+        [key]: current > 0 ? 0 : item.quantity,
       };
     });
   };
 
   const adjustSelectedQty = (item: CartItem, delta: number) => {
+    const key = getCartItemLineKey(item);
     setSelectedQtyMap((prev) => {
-      const current = prev[item.product.id] || 0;
+      const current = prev[key] || 0;
       const next = Math.max(0, Math.min(item.quantity, Number((current + delta).toFixed(2))));
       return {
         ...prev,
-        [item.product.id]: next,
+        [key]: next,
       };
     });
   };
@@ -87,7 +96,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   // Build list of items being paid in this partial split
   const selectedSplitItems: CartItem[] = cart
     .map((item) => {
-      const selQty = selectedQtyMap[item.product.id] || 0;
+      const selQty = selectedQtyMap[getCartItemLineKey(item)] || 0;
       if (selQty <= 0) return null;
       return {
         ...item,
@@ -97,7 +106,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     .filter(Boolean) as CartItem[];
 
   // Full cart total (for equal split reference)
-  const fullSubtotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
+  const fullSubtotal = cart.reduce((s, i) => s + getCartItemUnitPrice(i) * i.quantity, 0);
   const fullDiscount = (fullSubtotal * Math.min(100, Math.max(0, discountPercent))) / 100;
   const fullTaxable = Math.max(0, fullSubtotal - fullDiscount);
   const fullTax = (fullTaxable * Math.max(0, taxRatePercent)) / 100;
@@ -105,7 +114,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
 
   // Partial split calculations
   const partialRawSubtotal = selectedSplitItems.reduce(
-    (s, i) => s + i.product.price * i.quantity,
+    (s, i) => s + getCartItemUnitPrice(i) * i.quantity,
     0
   );
   const partialSubtotal = Number(partialRawSubtotal.toFixed(2));
@@ -265,7 +274,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                   onClick={() => {
                     const allMap: Record<string, number> = {};
                     cart.forEach((i) => {
-                      allMap[i.product.id] = i.quantity;
+                      allMap[getCartItemLineKey(i)] = i.quantity;
                     });
                     setSelectedQtyMap(allMap);
                   }}
@@ -276,11 +285,13 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               </div>
 
               {cart.map((item) => {
-                const selectedQty = selectedQtyMap[item.product.id] || 0;
+                const lineKey = getCartItemLineKey(item);
+                const unitPrice = getCartItemUnitPrice(item);
+                const selectedQty = selectedQtyMap[lineKey] || 0;
                 const isSelected = selectedQty > 0;
                 return (
                   <div
-                    key={item.product.id}
+                    key={lineKey}
                     className={`p-3 rounded-lg border flex items-center justify-between gap-3 transition-colors ${
                       isSelected
                         ? 'bg-emerald-50/50 border-emerald-300'
@@ -303,12 +314,12 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 truncate">
-                          {item.product.nameEg}
+                          {getCartItemDisplayTitle(item)}
                         </div>
                         <div className="text-[10px] font-medium text-slate-500">
                           الكمية الكلية:{' '}
                           <span className="font-mono tabular-nums">
-                            {item.quantity} × {item.product.price}
+                            {item.quantity} × {unitPrice}
                           </span>{' '}
                           ج.م
                         </div>
@@ -339,7 +350,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                     </div>
 
                     <div className="font-mono font-bold text-slate-900 min-w-[64px] text-left tabular-nums">
-                      {formatCurrency(item.product.price * selectedQty, currency, dialect)}
+                      {formatCurrency(unitPrice * selectedQty, currency, dialect)}
                     </div>
                   </div>
                 );

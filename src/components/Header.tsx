@@ -458,7 +458,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Segmented POS / Management Switcher */}
-          {userRole === 'admin' && dedicatedMode !== 'pos' && (
+          {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
             <div className="flex items-center rounded-lg bg-slate-100 border border-slate-200/80 p-0.5">
               <button
                 type="button"
@@ -939,7 +939,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {userRole === 'admin' && dedicatedMode !== 'pos' && (
+            {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
               <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
                 <button
                   type="button"

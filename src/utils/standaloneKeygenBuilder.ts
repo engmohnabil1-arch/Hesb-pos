@@ -24,6 +24,10 @@ import {
   ALL_12_SECTORS_CATALOG,
   type SectorCatalogItem,
 } from '../data/sectorsCatalog';
+import type {
+  HesbaMenuCatalogPackage,
+  ParsedMenuParseResponse,
+} from './menuCatalogPackage';
 
 export { ALL_12_SECTORS_CATALOG, type SectorCatalogItem };
 
@@ -420,6 +424,40 @@ export interface StandaloneBundleBuildOptions {
   customStoreName?: string;
   embeddedLicenseToken?: string;
   preloadedCoreHtml?: string;
+  preloadedMenu?: HesbaMenuCatalogPackage | null;
+}
+
+export interface MenuVisionPagePayload {
+  label: string;
+  mimeType: string;
+  base64Data: string;
+}
+
+export async function parseMenuPagesViaOwnerVault(
+  params: {
+    pages: MenuVisionPagePayload[];
+    businessType: string;
+    storeName?: string;
+    defaultCostPct?: number;
+  },
+  explicitIdToken?: string
+): Promise<ParsedMenuParseResponse> {
+  const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
+  const resp = await fetch('/api/vault/parse-menu', {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as ParsedMenuParseResponse;
+  if (!resp.ok || !data.ok) {
+    throw new Error(
+      data.error || `تعذر تحليل المنيو من الخادم (HTTP ${resp.status}).`
+    );
+  }
+  return data;
 }
 
 export interface OwnerVaultBackendStatus {
@@ -428,6 +466,11 @@ export interface OwnerVaultBackendStatus {
   coreBundleReady: boolean;
   coreBundleSizeBytes: number;
   coreBundleUpdatedAt: string | null;
+  coreBundleHash?: string | null;
+  latestSourceUpdatedAt?: string | null;
+  coreBundleStale?: boolean;
+  coreBundleRebuilt?: boolean;
+  coreBundleError?: string | null;
   authorityConsoleReady: boolean;
   authorityConsoleSizeBytes: number;
 }
@@ -452,10 +495,12 @@ async function getOwnerVaultAuthHeaders(
 }
 
 export async function fetchOwnerVaultStatus(
-  explicitIdToken?: string
+  explicitIdToken?: string,
+  options?: { skipAutoBuild?: boolean }
 ): Promise<OwnerVaultBackendStatus> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const res = await fetch('/api/vault/status', {
+  const query = options?.skipAutoBuild ? '?autoBuild=0' : '';
+  const res = await fetch(`/api/vault/status${query}`, {
     cache: 'no-store',
     headers,
   });
@@ -718,12 +763,17 @@ export async function buildStandaloneBundleHtmlString(
   const H_OPEN = htmlOpen('head');
   const T_OPEN = htmlOpen('title');
   const T_CLOSE = htmlClose('title');
+  const preloadedMenuSafeJson = options?.preloadedMenu
+    ? JSON.stringify(options.preloadedMenu).replace(/</g, '\\u003c')
+    : 'null';
   const bootScript = [
     S_OPEN,
     '(function(){',
     '  var memStore = {};',
     '  var embeddedSerial = ' + JSON.stringify(embeddedSerial) + ';',
     '  var embeddedLic = ' + JSON.stringify(embeddedLicRaw) + ';',
+    '  var preloadedMenuObj = ' + preloadedMenuSafeJson + ';',
+    '  if (preloadedMenuObj) window.__HESBA_PRELOADED_MENU__ = preloadedMenuObj;',
     '  if (embeddedSerial) memStore["hisba_device_serial_v1"] = embeddedSerial;',
     '  if (embeddedLic) {',
     '    memStore["hisba_license_record_v2"] = embeddedLic;',
@@ -755,7 +805,7 @@ export async function buildStandaloneBundleHtmlString(
     '    window.history.pushState = function(){ try { return origPush.apply(this, arguments); } catch(e){} };',
     '  } catch(e){}',
     '  window.__HESBA_CLIENT_BUNDLE__ = true;',
-    '  window.__HESBA_AUTO_AUTH__ = true;',
+    '  window.__HESBA_AUTO_AUTH__ = false;',
     '  window.__HESBA_BOOT_MODE__ = "' + dedicatedModeVal + '";',
     '  window.__HESBA_BOOT_ROLE__ = "' + sessionRoleVal + '";',
     '  window.__HESBA_BOOT_SIG__ = "' + bootSignature + '";',
@@ -1032,6 +1082,11 @@ export async function buildWindowsDesktopAppInstallerPayload(
       });
     }
   }
+  const sigSerial = initialDeviceSerial || 'HSB-2026-PRO1';
+  const sigFull = signBootRoleAndMode('', 'admin', sigSerial);
+  const sigPos = signBootRoleAndMode('pos', 'cashier', sigSerial);
+  const sigAdmin = signBootRoleAndMode('admin', 'admin', sigSerial);
+  const sigKds = signBootRoleAndMode('kds', 'cashier', sigSerial);
 
   const seedMetaB64 = utf8StringToBase64(
     JSON.stringify({
@@ -1515,12 +1570,12 @@ export async function buildWindowsDesktopAppInstallerPayload(
     '$newBootLine = \'var activeBootAct = "\' + $chosenActId + \'"; try { localStorage.setItem("hisba_device_locked_activity_v1", "\' + $chosenActId + \'"); localStorage.setItem("hisba_device_provisioned_v1", "1"); \' + $extraInjectJs + \' } catch(_eBake){}\'',
     '$fullHtmlStr = $fullHtmlStr.Replace($oldBootLine, $newBootLine)',
     '[System.IO.File]::WriteAllText($fullHtmlPath, $fullHtmlStr, [System.Text.Encoding]::UTF8)',
-    '$posHtmlStr = $fullHtmlStr.Replace(\'window.__HESBA_BOOT_MODE__ = "";\', \'window.__HESBA_BOOT_MODE__ = "pos";\').Replace(\'window.__HESBA_BOOT_ROLE__ = "admin";\', \'window.__HESBA_BOOT_ROLE__ = "cashier";\')',
+    `$posHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "pos";').Replace('window.__HESBA_BOOT_ROLE__ = "admin";', 'window.__HESBA_BOOT_ROLE__ = "cashier";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigPos}";')`,
     '[System.IO.File]::WriteAllText($posHtmlPath, $posHtmlStr, [System.Text.Encoding]::UTF8)',
-    '$adminHtmlStr = $fullHtmlStr.Replace(\'window.__HESBA_BOOT_MODE__ = "";\', \'window.__HESBA_BOOT_MODE__ = "admin";\')',
+    `$adminHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "admin";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigAdmin}";')`,
     '[System.IO.File]::WriteAllText($adminHtmlPath, $adminHtmlStr, [System.Text.Encoding]::UTF8)',
     'if ($hasKds) {',
-    '  $kdsHtmlStr = $fullHtmlStr.Replace(\'window.__HESBA_BOOT_MODE__ = "";\', \'window.__HESBA_BOOT_MODE__ = "kds";\').Replace(\'window.__HESBA_BOOT_ROLE__ = "admin";\', \'window.__HESBA_BOOT_ROLE__ = "cashier";\')',
+    `  $kdsHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "kds";').Replace('window.__HESBA_BOOT_ROLE__ = "admin";', 'window.__HESBA_BOOT_ROLE__ = "cashier";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigKds}";')`,
     '  [System.IO.File]::WriteAllText($kdsHtmlPath, $kdsHtmlStr, [System.Text.Encoding]::UTF8)',
     '}',
     '$fullUri = ([System.Uri]$fullHtmlPath).AbsoluteUri',
@@ -2072,9 +2127,9 @@ export async function downloadExternalPcTestKitZip(
     '  • الطريقة السريعة (تشغيل فوري في المتصفح بدون تثبيت):',
     `    افتح مجلد [1-Offline-Apps-HTML] وشغّل ملف (${fullBundle.fileName}) أو ملف الكاشير (${posBundle.fileName}).`,
     '',
-    '  • الطريقة الاحترافية (تثبيت تطبيقات .EXE أصلية على الويندوز + جسر الطباعة):',
+    '  • التشغيل عبر اختصارات سطح المكتب المحلية (.BAT + جسر الطباعة):',
     `    افتح مجلد [2-Windows-EXE-Installer] وشغّل (${exeWizard.fileName}).`,
-    '    سيقوم المعالج بتحويل وتثبيت ملفات .EXE أصلية في C:\\Users\\Public\\HesbaPOS وإنشاء أيقونات سطح المكتب.',
+    '    سيقوم السكربت بنسخ ملفات التشغيل الأوفلاين في C:\\Users\\Public\\HesbaPOS وإنشاء اختصارات سطح المكتب (مؤقت للتشغيل المحلي وليس مُثبّت Electron .EXE).',
     '',
     'ثانياً: تجربة التفعيل والترخيص على الكمبيوتر الخارجي (للمالك فقط — engmohnabil1@gmail.com):',
     '  1. عند تشغيل البرنامج لأول مرة على الكمبيوتر الخارجي، سيولد سيريال جهاز فريد (HSB-XXXX-XXXX).',

@@ -34,6 +34,7 @@ import { DeviceLicenseState } from '../utils/licenseManager';
 import { AboutSoftwareView } from './AboutSoftwareView';
 import { verifyPinInput } from '../utils/securityEngine';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
+import { OfflineIndicator } from './PWAInstallButton';
 
 interface LoginScreenProps {
   branches: Branch[];
@@ -233,7 +234,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   licenseState,
   onOpenLicenseModal,
   dedicatedMode = null,
-  onChangeDedicatedMode,
   pairedDevices = [],
   onLoginAsOwner,
   onLoginAsCashier,
@@ -383,7 +383,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     const matchesManagerPass = verifyPinInput(cleanPin, managerPin, 'manager');
     const matchesCashierPass = verifyPinInput(cleanPin, cashierPin, 'cashier');
 
-    // 1. Direct Admin PIN entered -> Route directly to Admin Dashboard (or POS if locked to POS)
+    // 1. Direct Admin PIN entered -> Route according to dedicatedMode
     if (matchesAdminPass) {
       onAuthSuccess();
       if (dedicatedMode === 'pos') {
@@ -404,6 +404,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         return;
       }
 
+      if (dedicatedMode === 'kds') {
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: 'admin',
+            cashierName: 'الإدارة (شاشة المطبخ)',
+            openingFloat: 0,
+            targetTab: 'kds',
+          });
+        } else if (onLoginAsOwner) {
+          onLoginAsOwner();
+        }
+        return;
+      }
+
       // Route directly to Admin Dashboard
       if (onLoginSuccess) {
         onLoginSuccess({
@@ -418,7 +432,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    // 2. Direct Manager PIN entered -> Route directly to Manager Dashboard or POS
+    // 2. Direct Manager PIN entered -> Route according to dedicatedMode
     if (matchesManagerPass) {
       onAuthSuccess();
       const finalManagerName =
@@ -430,7 +444,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           role: 'manager',
           cashierName: finalManagerName,
           openingFloat: resolvedFloat,
-          targetTab: dedicatedMode === 'pos' ? 'pos' : 'dashboard',
+          targetTab:
+            dedicatedMode === 'pos'
+              ? 'pos'
+              : dedicatedMode === 'kds'
+              ? 'kds'
+              : 'dashboard',
         });
       } else if (onLoginAsCashier) {
         onLoginAsCashier(finalManagerName, resolvedFloat, activeBranch);
@@ -456,20 +475,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         : matchesCashierPass;
 
       if (isEmpPassValid) {
-        onAuthSuccess();
         const resolvedRole: UserRole =
           matchedEmployee.role === 'branch_manager'
             ? 'manager'
             : matchedEmployee.role === 'accountant'
             ? 'accountant'
             : 'cashier';
-        
+
+        if (dedicatedMode === 'admin' && resolvedRole !== 'manager') {
+          triggerError('شاشة الإدارة مخصصة للمالك ومدير الفرع فقط — استخدم رمز الإدارة (PIN)');
+          setPinDigits('');
+          return;
+        }
+
+        onAuthSuccess();
         if (onLoginSuccess) {
           onLoginSuccess({
             role: resolvedRole,
             cashierName: matchedEmployee.name,
             openingFloat: resolvedFloat,
-            targetTab: resolvedRole === 'accountant' ? 'reports' : resolvedRole === 'manager' ? 'dashboard' : 'pos',
+            targetTab:
+              dedicatedMode === 'kds'
+                ? 'kds'
+                : dedicatedMode === 'pos'
+                ? 'pos'
+                : dedicatedMode === 'admin'
+                ? 'dashboard'
+                : resolvedRole === 'accountant'
+                ? 'reports'
+                : resolvedRole === 'manager'
+                ? 'dashboard'
+                : 'pos',
           });
         } else if (onLoginAsCashier) {
           onLoginAsCashier(matchedEmployee.name, resolvedFloat, activeBranch);
@@ -478,8 +514,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       }
     }
 
-    // 4. Fallback standard Cashier PIN match
+    // 4. Fallback standard Cashier PIN match (Blocked from entering Dedicated Admin Console)
     if (matchesCashierPass) {
+      if (dedicatedMode === 'admin') {
+        triggerError('شاشة الإدارة مخصصة للمالك والمدير فقط — أدخل رمز الإدارة (PIN) أو افتح شاشة الكاشير');
+        setPinDigits('');
+        return;
+      }
+
       onAuthSuccess();
       const finalCashierName =
         isTemporaryBreakLock && lockedCashierName
@@ -491,7 +533,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           role: 'cashier',
           cashierName: finalCashierName,
           openingFloat: resolvedFloat,
-          targetTab: 'pos',
+          targetTab: dedicatedMode === 'kds' ? 'kds' : 'pos',
         });
       } else if (onLoginAsCashier) {
         onLoginAsCashier(finalCashierName, resolvedFloat, activeBranch);
@@ -610,8 +652,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
     const matchesAdminPass = verifyPinInput(cleanPass, adminPin, 'admin');
     if (matchesAdminPass) {
-      if (dedicatedMode) {
-        onChangeDedicatedMode?.(null);
+      if (dedicatedMode === 'pos') {
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: 'admin',
+            cashierName: selectedCashier.name || 'مدير النظام (كاشير)',
+            openingFloat: Math.max(0, parseFloat(openingFloatInput) || 0),
+            targetTab: 'pos',
+          });
+        } else if (onLoginAsCashier) {
+          onLoginAsCashier(
+            selectedCashier.name || 'مدير النظام (كاشير)',
+            Math.max(0, parseFloat(openingFloatInput) || 0),
+            activeBranch
+          );
+        }
+        return;
+      }
+      if (dedicatedMode === 'kds') {
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: 'admin',
+            cashierName: 'الإدارة (شاشة المطبخ)',
+            openingFloat: 0,
+            targetTab: 'kds',
+          });
+        } else if (onLoginAsOwner) {
+          onLoginAsOwner();
+        }
+        return;
       }
       if (onLoginSuccess) {
         onLoginSuccess({
@@ -731,6 +800,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           )}
         </div>
       </header>
+      <OfflineIndicator />
 
       {/* MAIN ERGONOMIC KIOSK HUB */}
       <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-10 flex flex-col justify-center items-center">
@@ -759,6 +829,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
               </div>
 
+              {/* Dedicated Screen Context Badge */}
+              <div className="p-3 rounded-lg bg-white border border-slate-200 flex items-start gap-2.5">
+                <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-xs font-bold text-slate-900">
+                    {dedicatedMode === 'admin'
+                      ? 'بوابة الإدارة والمالك (Owner Admin)'
+                      : dedicatedMode === 'pos'
+                      ? 'شاشة الكاشير المستقلة (Cashier POS)'
+                      : dedicatedMode === 'kds'
+                      ? 'شاشة المطبخ والبار (Kitchen KDS)'
+                      : 'المنظومة الكاملة الموحدة (Full ERP & POS)'}
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    {dedicatedMode === 'admin'
+                      ? 'هذه الشاشة مخصصة لإدارة المالك ومدير الفرع فقط — يتطلب الدخول رمز الإدارة (PIN).'
+                      : dedicatedMode === 'pos'
+                      ? 'محطة بيع مقفولة على الكاشير والطباعة — أدخل رمز PIN الخاص بك لبدء الوردية.'
+                      : dedicatedMode === 'kds'
+                      ? 'شاشة متابعة تحضير الطلبات الفورية — أدخل رمز الدخول لفتح المطبخ.'
+                      : 'سجّل الدخول برمزك السري وسيتم توجيهك تلقائياً لشاشة الكاشير أو الإدارة.'}
+                  </p>
+                </div>
+              </div>
+
               {/* Status / Temporary Break Banner */}
               {isTemporaryBreakLock ? (
                 <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium space-y-1">
@@ -777,8 +872,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
               ) : null}
 
-              {/* Cashier / Employee Selector */}
-              {!isTemporaryBreakLock && (
+              {/* Cashier / Employee Selector (Hidden in Dedicated Admin / KDS screens) */}
+              {!isTemporaryBreakLock && dedicatedMode !== 'admin' && dedicatedMode !== 'kds' && (
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-slate-700 block">
                     كاشير النقطة / الوردية الحالية
@@ -824,40 +919,42 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
               )}
 
-              {/* Opening Float Section */}
-              <div className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                    <Coins className="h-4 w-4 text-slate-600 shrink-0" />
-                    <span>العهدة النقدية الافتتاحية بالدرج</span>
-                  </span>
-                  <span className="font-mono font-bold text-emerald-700 text-sm tabular-nums">
-                    {openingFloatInput} ج.م
-                  </span>
-                </div>
-                {!isTemporaryBreakLock && (
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100">
-                    <span className="text-[11px] font-medium text-slate-500">إضافة سريعة:</span>
-                    {[100, 200, 500].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => handleAddFloatAmount(amt)}
-                        className="py-1 px-2 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-800 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
-                      >
-                        +{amt}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setOpeningFloatInput('0')}
-                      className="py-1 px-2 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
-                    >
-                      تصفير
-                    </button>
+              {/* Opening Float Section (Only relevant for POS / Full System) */}
+              {dedicatedMode !== 'admin' && dedicatedMode !== 'kds' && (
+                <div className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                      <Coins className="h-4 w-4 text-slate-600 shrink-0" />
+                      <span>العهدة النقدية الافتتاحية بالدرج</span>
+                    </span>
+                    <span className="font-mono font-bold text-emerald-700 text-sm tabular-nums">
+                      {openingFloatInput} ج.م
+                    </span>
                   </div>
-                )}
-              </div>
+                  {!isTemporaryBreakLock && (
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                      <span className="text-[11px] font-medium text-slate-500">إضافة سريعة:</span>
+                      {[100, 200, 500].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => handleAddFloatAmount(amt)}
+                          className="py-1 px-2 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-800 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
+                        >
+                          +{amt}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setOpeningFloatInput('0')}
+                        className="py-1 px-2 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
+                      >
+                        تصفير
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

@@ -4,6 +4,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   platform: process.platform,
 
+  getPlatformInfo: () => ipcRenderer.invoke('get-platform-info'),
+
+  readClientConfig: () => ipcRenderer.invoke('read-client-config'),
+
   getHardwareId: () => ipcRenderer.invoke('get-hardware-id'),
 
   getPrinters: () => ipcRenderer.invoke('get-printers'),

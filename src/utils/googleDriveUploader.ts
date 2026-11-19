@@ -1,10 +1,17 @@
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
+const MULTIPART_MAX_BYTES = 3.5 * 1024 * 1024;
+const MAX_TRANSIENT_RETRIES = 4;
 
 export class DriveAuthExpiredError extends Error {
-  constructor(message = 'انتهت صلاحية جلسة Google Drive أو لم يتم منح الإذن المطلوب. يرجى إعادة تسجيل الدخول بحساب المالك.') {
+  public readonly reason: string;
+  constructor(
+    message = 'انتهت صلاحية جلسة Google Drive أو لم يتم منح الإذن المطلوب. يرجى إعادة تسجيل الدخول بحساب المالك والموافقة على صلاحية Google Drive.',
+    reason = 'authError'
+  ) {
     super(message);
     this.name = 'DriveAuthExpiredError';
+    this.reason = reason;
   }
 }
 
@@ -29,21 +36,153 @@ export interface DriveUploadResult {
   updated: boolean;
 }
 
+interface ParsedDriveError {
+  status: number;
+  reason: string;
+  message: string;
+}
+
 function escapeDriveQueryValue(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-async function parseDriveErrorMessage(res: Response): Promise<string> {
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function parseDriveErrorDetails(res: Response): Promise<ParsedDriveError> {
+  let rawText = '';
   try {
-    const json = (await res.json()) as {
-      error?: { message?: string; status?: string };
-    };
-    const msg = json?.error?.message;
-    if (msg) return msg;
+    rawText = await res.text();
   } catch {
-    // ignore JSON parse failure
+    rawText = '';
   }
-  return `Google Drive HTTP ${res.status}`;
+
+  try {
+    const json = JSON.parse(rawText) as {
+      error?: {
+        message?: string;
+        status?: string;
+        errors?: Array<{ reason?: string; message?: string }>;
+      };
+    };
+    const reason =
+      json?.error?.errors?.[0]?.reason || json?.error?.status || '';
+    const message =
+      json?.error?.errors?.[0]?.message ||
+      json?.error?.message ||
+      `Google Drive HTTP ${res.status}`;
+    return { status: res.status, reason, message };
+  } catch {
+    return {
+      status: res.status,
+      reason: '',
+      message: rawText.trim().slice(0, 180) || `Google Drive HTTP ${res.status}`,
+    };
+  }
+}
+
+function isTransientDriveError(status: number, reason: string): boolean {
+  if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  if (
+    status === 403 &&
+    (reason === 'rateLimitExceeded' ||
+      reason === 'userRateLimitExceeded' ||
+      reason === 'sharingRateLimitExceeded' ||
+      reason === 'backendError')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function buildAuthErrorFromDriveResponse(err: ParsedDriveError): DriveAuthExpiredError {
+  if (err.reason === 'insufficientPermissions' || err.reason === 'insufficientScope') {
+    return new DriveAuthExpiredError(
+      'صلاحية Google Drive غير مفعّلة في هذا الدخول. أعد تسجيل الدخول وضع علامة صح ✓ أمام إذن Google Drive داخل نافذة جوجل.',
+      err.reason
+    );
+  }
+  if (err.reason === 'accessNotConfigured') {
+    return new DriveAuthExpiredError(
+      `واجهة Google Drive API غير مفعّلة في مشروع Google Cloud (${err.message}).`,
+      err.reason
+    );
+  }
+  return new DriveAuthExpiredError(
+    `انتهت صلاحية جلسة Google Drive أو رُفض الإذن (HTTP ${err.status}${err.reason ? ` - ${err.reason}` : ''}). يرجى إعادة تسجيل الدخول بحساب المالك.`,
+    err.reason || `http_${err.status}`
+  );
+}
+
+function isAuthFailure(status: number, reason: string): boolean {
+  if (status === 401) return true;
+  if (status !== 403) return false;
+  if (
+    isTransientDriveError(status, reason) ||
+    reason === 'storageQuotaExceeded' ||
+    reason === 'appNotAuthorizedToFile' ||
+    reason === 'insufficientFilePermissions' ||
+    reason === 'cannotModifyInheritedPermissions'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function fetchDriveWithRetry(
+  url: string,
+  init: RequestInit,
+  contextLabel: string
+): Promise<Response> {
+  let lastNetworkErr: unknown = null;
+
+  for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (res.ok) return res;
+
+      const err = await parseDriveErrorDetails(res);
+
+      if (isTransientDriveError(err.status, err.reason) && attempt < MAX_TRANSIENT_RETRIES) {
+        const delay = 900 * Math.pow(2, attempt) + Math.floor(Math.random() * 350);
+        await sleepMs(delay);
+        continue;
+      }
+
+      if (isAuthFailure(err.status, err.reason)) {
+        throw buildAuthErrorFromDriveResponse(err);
+      }
+
+      const wrapped = new Error(
+        `${contextLabel}: ${err.message}${err.reason ? ` (${err.reason})` : ` (HTTP ${err.status})`}`
+      ) as Error & { driveStatus?: number; driveReason?: string };
+      wrapped.driveStatus = err.status;
+      wrapped.driveReason = err.reason;
+      throw wrapped;
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        throw err;
+      }
+      if (err instanceof Error && 'driveStatus' in err) {
+        throw err;
+      }
+      lastNetworkErr = err;
+      if (attempt < MAX_TRANSIENT_RETRIES) {
+        const delay = 900 * Math.pow(2, attempt) + Math.floor(Math.random() * 350);
+        await sleepMs(delay);
+        continue;
+      }
+    }
+  }
+
+  const msg =
+    lastNetworkErr instanceof Error
+      ? lastNetworkErr.message
+      : 'تعذر الاتصال بخوادم Google Drive';
+  throw new Error(`${contextLabel}: ${msg}`);
 }
 
 export async function findOrCreateDriveFolder(
@@ -69,18 +208,11 @@ export async function findOrCreateDriveFolder(
     qParts.join(' and ')
   )}&fields=${encodeURIComponent('files(id,name,webViewLink)')}&spaces=drive&pageSize=10`;
 
-  const searchRes = await fetch(searchUrl, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  if (searchRes.status === 401 || searchRes.status === 403) {
-    throw new DriveAuthExpiredError();
-  }
-  if (!searchRes.ok) {
-    throw new Error(`تعذر البحث عن المجلد (${cleanName}): ${await parseDriveErrorMessage(searchRes)}`);
-  }
+  const searchRes = await fetchDriveWithRetry(
+    searchUrl,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    `تعذر البحث عن المجلد (${cleanName})`
+  );
 
   const searchData = (await searchRes.json()) as {
     files?: Array<{ id: string; name: string; webViewLink?: string }>;
@@ -105,7 +237,7 @@ export async function findOrCreateDriveFolder(
     createPayload.parents = [parentId];
   }
 
-  const createRes = await fetch(
+  const createRes = await fetchDriveWithRetry(
     `${DRIVE_FILES_API}?fields=${encodeURIComponent('id,name,webViewLink')}`,
     {
       method: 'POST',
@@ -114,15 +246,9 @@ export async function findOrCreateDriveFolder(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(createPayload),
-    }
+    },
+    `تعذر إنشاء المجلد (${cleanName})`
   );
-
-  if (createRes.status === 401 || createRes.status === 403) {
-    throw new DriveAuthExpiredError();
-  }
-  if (!createRes.ok) {
-    throw new Error(`تعذر إنشاء المجلد (${cleanName}): ${await parseDriveErrorMessage(createRes)}`);
-  }
 
   const created = (await createRes.json()) as {
     id: string;
@@ -160,16 +286,11 @@ export async function findDriveFolderIfExists(
     qParts.join(' and ')
   )}&fields=${encodeURIComponent('files(id,name,webViewLink)')}&spaces=drive&pageSize=10`;
 
-  const searchRes = await fetch(searchUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-
-  if (searchRes.status === 401 || searchRes.status === 403) {
-    throw new DriveAuthExpiredError();
-  }
-  if (!searchRes.ok) {
-    return null;
-  }
+  const searchRes = await fetchDriveWithRetry(
+    searchUrl,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    `تعذر فحص المجلد (${cleanName})`
+  );
 
   const searchData = (await searchRes.json()) as {
     files?: Array<{ id: string; name: string; webViewLink?: string }>;
@@ -191,14 +312,19 @@ export async function readDriveTextFile(
   accessToken: string,
   fileId: string
 ): Promise<string | null> {
-  const res = await fetch(`${DRIVE_FILES_API}/${encodeURIComponent(fileId)}?alt=media`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (res.status === 401 || res.status === 403) {
-    throw new DriveAuthExpiredError();
+  try {
+    const res = await fetchDriveWithRetry(
+      `${DRIVE_FILES_API}/${encodeURIComponent(fileId)}?alt=media`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      'تعذر قراءة ملف من Google Drive'
+    );
+    return await res.text();
+  } catch (err) {
+    if (err instanceof DriveAuthExpiredError) {
+      throw err;
+    }
+    return null;
   }
-  if (!res.ok) return null;
-  return await res.text();
 }
 
 export async function listDriveFilesInFolder(
@@ -206,59 +332,70 @@ export async function listDriveFilesInFolder(
   folderId: string
 ): Promise<DriveFileSummary[]> {
   const q = `'${escapeDriveQueryValue(folderId)}' in parents and trashed = false`;
-  const url = `${DRIVE_FILES_API}?q=${encodeURIComponent(
-    q
-  )}&fields=${encodeURIComponent('files(id,name,mimeType,webViewLink)')}&spaces=drive&pageSize=200`;
+  const allFiles: DriveFileSummary[] = [];
+  let pageToken: string | undefined;
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
+  do {
+    const url =
+      `${DRIVE_FILES_API}?q=${encodeURIComponent(q)}` +
+      `&fields=${encodeURIComponent('nextPageToken,files(id,name,mimeType,webViewLink)')}` +
+      `&spaces=drive&pageSize=1000` +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
 
-  if (res.status === 401 || res.status === 403) {
-    throw new DriveAuthExpiredError();
-  }
-  if (!res.ok) {
-    throw new Error(`تعذر قراءة محتويات المجلد: ${await parseDriveErrorMessage(res)}`);
-  }
+    const res = await fetchDriveWithRetry(
+      url,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      'تعذر قراءة محتويات المجلد في Google Drive'
+    );
 
-  const data = (await res.json()) as { files?: DriveFileSummary[] };
-  return data.files || [];
+    const data = (await res.json()) as {
+      nextPageToken?: string;
+      files?: DriveFileSummary[];
+    };
+    if (Array.isArray(data.files)) {
+      allFiles.push(...data.files);
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+
+  return allFiles;
 }
 
-export async function uploadDriveFile(params: {
+async function performMultipartUpload(params: {
   accessToken: string;
   folderId: string;
   fileName: string;
-  mimeType: string;
-  data: Blob | Uint8Array | string;
+  fullMimeType: string;
+  cleanMimeType: string;
+  payloadBlob: Blob;
   existingFileId?: string;
 }): Promise<DriveUploadResult> {
-  const { accessToken, folderId, fileName, mimeType, data, existingFileId } = params;
+  const {
+    accessToken,
+    folderId,
+    fileName,
+    fullMimeType,
+    cleanMimeType,
+    payloadBlob,
+    existingFileId,
+  } = params;
+
   const boundary = `-------hesba_drive_boundary_${Date.now()}_${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 
   const metadata: { name: string; mimeType: string; parents?: string[] } = existingFileId
-    ? { name: fileName, mimeType }
-    : { name: fileName, mimeType, parents: [folderId] };
+    ? { name: fileName, mimeType: cleanMimeType }
+    : { name: fileName, mimeType: cleanMimeType, parents: [folderId] };
 
   const metadataPart =
     `--${boundary}\r\n` +
     `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
     `${JSON.stringify(metadata)}\r\n` +
     `--${boundary}\r\n` +
-    `Content-Type: ${mimeType}\r\n\r\n`;
+    `Content-Type: ${fullMimeType}\r\n\r\n`;
 
   const closeDelim = `\r\n--${boundary}--`;
-
-  const payloadBlob: Blob =
-    data instanceof Blob
-      ? data
-      : typeof data === 'string'
-        ? new Blob([data], { type: mimeType })
-        : new Blob([data as unknown as BlobPart], { type: mimeType });
 
   const multipartBody = new Blob([metadataPart, payloadBlob, closeDelim], {
     type: `multipart/related; boundary=${boundary}`,
@@ -268,21 +405,18 @@ export async function uploadDriveFile(params: {
     ? `${DRIVE_UPLOAD_API}/${encodeURIComponent(existingFileId)}?uploadType=multipart&fields=${encodeURIComponent('id,name,webViewLink')}`
     : `${DRIVE_UPLOAD_API}?uploadType=multipart&fields=${encodeURIComponent('id,name,webViewLink')}`;
 
-  const res = await fetch(targetUrl, {
-    method: existingFileId ? 'PATCH' : 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': `multipart/related; boundary=${boundary}`,
+  const res = await fetchDriveWithRetry(
+    targetUrl,
+    {
+      method: existingFileId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
     },
-    body: multipartBody,
-  });
-
-  if (res.status === 401 || res.status === 403) {
-    throw new DriveAuthExpiredError();
-  }
-  if (!res.ok) {
-    throw new Error(`فشل رفع الملف (${fileName}): ${await parseDriveErrorMessage(res)}`);
-  }
+    `فشل رفع الملف (${fileName})`
+  );
 
   const uploaded = (await res.json()) as {
     id: string;
@@ -296,4 +430,157 @@ export async function uploadDriveFile(params: {
     webViewLink: uploaded.webViewLink,
     updated: Boolean(existingFileId),
   };
+}
+
+async function performResumableUpload(params: {
+  accessToken: string;
+  folderId: string;
+  fileName: string;
+  cleanMimeType: string;
+  payloadBlob: Blob;
+  existingFileId?: string;
+}): Promise<DriveUploadResult> {
+  const {
+    accessToken,
+    folderId,
+    fileName,
+    cleanMimeType,
+    payloadBlob,
+    existingFileId,
+  } = params;
+
+  const metadata: { name: string; mimeType: string; parents?: string[] } = existingFileId
+    ? { name: fileName, mimeType: cleanMimeType }
+    : { name: fileName, mimeType: cleanMimeType, parents: [folderId] };
+
+  const initUrl = existingFileId
+    ? `${DRIVE_UPLOAD_API}/${encodeURIComponent(existingFileId)}?uploadType=resumable&fields=${encodeURIComponent('id,name,webViewLink')}`
+    : `${DRIVE_UPLOAD_API}?uploadType=resumable&fields=${encodeURIComponent('id,name,webViewLink')}`;
+
+  const initRes = await fetchDriveWithRetry(
+    initUrl,
+    {
+      method: existingFileId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': cleanMimeType,
+        'X-Upload-Content-Length': String(payloadBlob.size),
+      },
+      body: JSON.stringify(metadata),
+    },
+    `فشل تهيئة جلسة رفع الملف (${fileName})`
+  );
+
+  const uploadLocation = initRes.headers.get('Location');
+  if (!uploadLocation) {
+    throw new Error(`لم يُرجع Google Drive رابط جلسة الرفع للملف (${fileName}).`);
+  }
+
+  const putRes = await fetchDriveWithRetry(
+    uploadLocation,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': cleanMimeType,
+      },
+      body: payloadBlob,
+    },
+    `فشل إرسال بيانات الملف (${fileName})`
+  );
+
+  const uploaded = (await putRes.json()) as {
+    id: string;
+    name: string;
+    webViewLink?: string;
+  };
+
+  return {
+    id: uploaded.id,
+    name: uploaded.name,
+    webViewLink: uploaded.webViewLink,
+    updated: Boolean(existingFileId),
+  };
+}
+
+export async function uploadDriveFile(params: {
+  accessToken: string;
+  folderId: string;
+  fileName: string;
+  mimeType: string;
+  data: Blob | Uint8Array | string;
+  existingFileId?: string;
+}): Promise<DriveUploadResult> {
+  const { accessToken, folderId, fileName, mimeType, data, existingFileId } = params;
+  const cleanMimeType = mimeType.split(';')[0].trim() || 'application/octet-stream';
+
+  const payloadBlob: Blob =
+    data instanceof Blob
+      ? data
+      : typeof data === 'string'
+        ? new Blob([data], { type: mimeType })
+        : new Blob([data as unknown as BlobPart], { type: mimeType });
+
+  const uploadWithStrategy = async (
+    targetExistingId?: string,
+    forceResumable = false
+  ): Promise<DriveUploadResult> => {
+    const useResumable = forceResumable || payloadBlob.size > MULTIPART_MAX_BYTES;
+    if (useResumable) {
+      return performResumableUpload({
+        accessToken,
+        folderId,
+        fileName,
+        cleanMimeType,
+        payloadBlob,
+        existingFileId: targetExistingId,
+      });
+    }
+    try {
+      return await performMultipartUpload({
+        accessToken,
+        folderId,
+        fileName,
+        fullMimeType: mimeType,
+        cleanMimeType,
+        payloadBlob,
+        existingFileId: targetExistingId,
+      });
+    } catch (err) {
+      const status = (err as { driveStatus?: number })?.driveStatus;
+      if (status === 413 || status === 400) {
+        return performResumableUpload({
+          accessToken,
+          folderId,
+          fileName,
+          cleanMimeType,
+          payloadBlob,
+          existingFileId: targetExistingId,
+        });
+      }
+      throw err;
+    }
+  };
+
+  try {
+    return await uploadWithStrategy(existingFileId);
+  } catch (err) {
+    if (err instanceof DriveAuthExpiredError) {
+      throw err;
+    }
+    // If updating an existing file failed because it was deleted/unshared (404/403 file perms), create a clean new copy in folderId
+    const status = (err as { driveStatus?: number })?.driveStatus;
+    const reason = (err as { driveReason?: string })?.driveReason || '';
+    if (
+      existingFileId &&
+      (status === 404 ||
+        reason === 'notFound' ||
+        reason === 'appNotAuthorizedToFile' ||
+        reason === 'insufficientFilePermissions' ||
+        reason === 'cannotModifyInheritedPermissions')
+    ) {
+      return await uploadWithStrategy(undefined);
+    }
+    throw err;
+  }
 }

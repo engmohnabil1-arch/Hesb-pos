@@ -37,6 +37,10 @@ import {
   DeliveryCustomer,
   DeliveryDriver,
   PairedPosDevice,
+  AuditLogEntry,
+  StoreDailySummary,
+  StoreDeviceHeartbeat,
+  StoreRealtimeFeedState,
 } from '../types';
 
 // Silence noisy internal WebChannel offline retry logs so POS offline mode stays clean
@@ -70,6 +74,7 @@ driveGoogleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // Strictly in-memory OAuth access token cache (never persisted to localStorage/sessionStorage)
 let cachedDriveAccessToken: string | null = null;
+let cachedDriveAccessTokenExpiresAtMs: number | null = null;
 let isDriveSigningIn = false;
 
 export enum OperationType {
@@ -170,11 +175,13 @@ export function initDriveAuth(
   return onAuthStateChanged(auth, async (user: User | null) => {
     if (!user) {
       cachedDriveAccessToken = null;
+      cachedDriveAccessTokenExpiresAtMs = null;
       if (onNeedsAuth) onNeedsAuth();
       return;
     }
     if (!isVerifiedOwnerUser(user)) {
       cachedDriveAccessToken = null;
+      cachedDriveAccessTokenExpiresAtMs = null;
       const attempted = user.email || 'حساب غير معروف';
       try {
         await signOut(auth);
@@ -186,25 +193,88 @@ export function initDriveAuth(
       }
       return;
     }
-    if (cachedDriveAccessToken) {
+    if (cachedDriveAccessToken && isDriveAccessTokenLikelyValid()) {
       if (onAuthSuccess) onAuthSuccess(user, cachedDriveAccessToken);
     } else if (!isDriveSigningIn) {
       cachedDriveAccessToken = null;
+      cachedDriveAccessTokenExpiresAtMs = null;
       if (onNeedsAuth) onNeedsAuth();
     }
   });
 }
 
-export async function signInForGoogleDrive(): Promise<{
+async function verifyDriveTokenScopes(accessToken: string): Promise<{
+  expiresInSec: number;
+}> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(
+        accessToken
+      )}`,
+      { signal: controller.signal }
+    );
+    if (res.status === 400 || res.status === 401) {
+      throw new Error(
+        'توكن Google Drive المستلم غير صالح أو منتهي الصلاحية. يرجى إعادة تسجيل الدخول.'
+      );
+    }
+    if (!res.ok) {
+      return { expiresInSec: 3000 };
+    }
+    const info = (await res.json()) as {
+      scope?: string;
+      expires_in?: string | number;
+    };
+    const grantedScopes = String(info.scope || '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const hasDriveScope =
+      grantedScopes.includes('https://www.googleapis.com/auth/drive.file') ||
+      grantedScopes.includes('https://www.googleapis.com/auth/drive');
+    if (grantedScopes.length > 0 && !hasDriveScope) {
+      throw new Error(
+        'تم تسجيل الدخول بحساب جوجل بدون تفعيل صلاحية Google Drive في نافذة جوجل. يرجى إعادة تسجيل الدخول ووضع علامة ✓ أمام إذن Google Drive.'
+      );
+    }
+    const parsedExp = Number(info.expires_in);
+    return {
+      expiresInSec:
+        Number.isFinite(parsedExp) && parsedExp > 0 ? parsedExp : 3000,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name !== 'AbortError') {
+      throw err;
+    }
+    return { expiresInSec: 3000 };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function signInForGoogleDrive(options?: {
+  forceConsent?: boolean;
+}): Promise<{
   user: User;
   accessToken: string;
 }> {
   try {
     isDriveSigningIn = true;
-    const result = await signInWithPopup(auth, driveGoogleProvider);
+    const provider = options?.forceConsent
+      ? (() => {
+          const p = new GoogleAuthProvider();
+          DRIVE_OAUTH_SCOPES.forEach((scope) => p.addScope(scope));
+          p.setCustomParameters({ prompt: 'consent select_account' });
+          return p;
+        })()
+      : driveGoogleProvider;
+
+    const result = await signInWithPopup(auth, provider);
     if (!isVerifiedOwnerUser(result.user)) {
       const attempted = result.user.email || 'غير معروف';
       cachedDriveAccessToken = null;
+      cachedDriveAccessTokenExpiresAtMs = null;
       await signOut(auth);
       throw new Error(
         `مرفوض أمنياً: الحساب (${attempted}) غير مطابق لحساب المالك (${OWNER_ALLOWED_EMAIL}).`
@@ -216,23 +286,39 @@ export async function signInForGoogleDrive(): Promise<{
         'لم يتم استلام إذن Google Drive (Access Token). يرجى الموافقة على صلاحية Google Drive في نافذة تسجيل الدخول.'
       );
     }
+    const tokenInfo = await verifyDriveTokenScopes(credential.accessToken);
     cachedDriveAccessToken = credential.accessToken;
+    cachedDriveAccessTokenExpiresAtMs =
+      Date.now() + Math.max(60, tokenInfo.expiresInSec - 120) * 1000;
     return { user: result.user, accessToken: cachedDriveAccessToken };
   } finally {
     isDriveSigningIn = false;
   }
 }
 
+export function isDriveAccessTokenLikelyValid(): boolean {
+  if (!cachedDriveAccessToken) return false;
+  if (!cachedDriveAccessTokenExpiresAtMs) return true;
+  return Date.now() < cachedDriveAccessTokenExpiresAtMs;
+}
+
 export function getCachedDriveAccessToken(): string | null {
+  if (!isDriveAccessTokenLikelyValid()) {
+    cachedDriveAccessToken = null;
+    cachedDriveAccessTokenExpiresAtMs = null;
+    return null;
+  }
   return cachedDriveAccessToken;
 }
 
 export function clearCachedDriveAccessToken(): void {
   cachedDriveAccessToken = null;
+  cachedDriveAccessTokenExpiresAtMs = null;
 }
 
 export async function signOutCloud(): Promise<void> {
   cachedDriveAccessToken = null;
+  cachedDriveAccessTokenExpiresAtMs = null;
   await signOut(auth);
 }
 
@@ -841,5 +927,1003 @@ export async function listOwnerDeviceActivations(
     handleFirestoreError(error, OperationType.LIST, 'device_activations');
   }
 }
+
+// ============================================================================
+// REAL-TIME STORE EVENT STREAM & OFFLINE-FIRST OUTBOX ENGINE (Pillar B)
+// ============================================================================
+
+const STORE_OUTBOX_STORAGE_KEY = 'hisba_cloud_outbox_v1';
+const DEVICE_TERMINAL_ID_STORAGE_KEY = 'hisba_terminal_device_id_v1';
+
+export type StoreOutboxEventKind = 'order' | 'z_report' | 'expense' | 'audit_log';
+
+export interface StoreOutboxEventItem {
+  id: string;
+  kind: StoreOutboxEventKind;
+  brandName: string;
+  businessType: string;
+  createdAtMs: number;
+  attempts: number;
+  payload: unknown;
+}
+
+const ensuredStoreCache = new Map<string, number>();
+
+export function getOrCreateLocalTerminalDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_TERMINAL_ID_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) {
+      return existing;
+    }
+    const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const created = `DEV_${Date.now().toString(36).toUpperCase()}_${randomPart}`;
+    localStorage.setItem(DEVICE_TERMINAL_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return 'DEV_BROWSER_MAIN';
+  }
+}
+
+export function detectRuntimePlatform(): 'electron' | 'pwa' | 'android' | 'web' {
+  if (typeof window === 'undefined') return 'web';
+  const win = window as unknown as {
+    electronAPI?: { isElectron?: boolean };
+    Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
+  };
+  if (win.electronAPI?.isElectron || navigator.userAgent.toLowerCase().includes('electron')) {
+    return 'electron';
+  }
+  if (win.Capacitor?.isNativePlatform?.() || win.Capacitor?.getPlatform?.() === 'android') {
+    return 'android';
+  }
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+  if (isStandalone) {
+    return 'pwa';
+  }
+  return 'web';
+}
+
+function getDateKeyFromIso(isoOrRaw?: string): string {
+  if (isoOrRaw && /^\d{4}-\d{2}-\d{2}/.test(isoOrRaw)) {
+    return isoOrRaw.slice(0, 10);
+  }
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readOutboxQueue(): StoreOutboxEventItem[] {
+  try {
+    const raw = localStorage.getItem(STORE_OUTBOX_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOutboxQueue(items: StoreOutboxEventItem[]): void {
+  try {
+    const capped = items.slice(-250);
+    localStorage.setItem(STORE_OUTBOX_STORAGE_KEY, JSON.stringify(capped));
+    window.dispatchEvent(
+      new CustomEvent('hisba-outbox-updated', { detail: { count: capped.length } })
+    );
+  } catch {
+    // Ignore quota errors cleanly
+  }
+}
+
+export function getOutboxPendingCount(): number {
+  return readOutboxQueue().length;
+}
+
+export function enqueueStoreOutboxEvent(item: Omit<StoreOutboxEventItem, 'createdAtMs' | 'attempts'>): void {
+  const current = readOutboxQueue();
+  const deduped = current.filter((x) => !(x.kind === item.kind && x.id === item.id));
+  deduped.push({
+    ...item,
+    createdAtMs: Date.now(),
+    attempts: 0,
+  });
+  writeOutboxQueue(deduped);
+}
+
+export async function ensureStoreProfileExists(params: {
+  user: User;
+  brandName: string;
+  businessType: string;
+  activeBranchesCount?: number;
+}): Promise<string> {
+  const { user, brandName, businessType, activeBranchesCount = 1 } = params;
+  const uid = sanitizeId(user.uid, 128);
+  const storeId = getActiveStoreCloudCode(uid);
+  const cacheKey = `${uid}:${storeId}:${brandName}:${businessType}`;
+  const lastEnsuredAt = ensuredStoreCache.get(cacheKey);
+  if (lastEnsuredAt && Date.now() - lastEnsuredAt < 5 * 60 * 1000) {
+    return storeId;
+  }
+
+  const storeRef = doc(db, 'stores', storeId);
+  const safeEmail = (user.email || 'owner@example.com').slice(0, 254);
+  const safeBrand = (brandName || 'حِسبة POS').trim().slice(0, 120) || 'حِسبة POS';
+  const safeBiz = (businessType || 'restaurant_cafe').trim().slice(0, 64) || 'restaurant_cafe';
+  const safeBranches = Math.max(1, Number(activeBranchesCount) || 1);
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(storeRef);
+    if (!snap.exists()) {
+      tx.set(storeRef, {
+        storeId,
+        ownerId: uid,
+        ownerEmail: safeEmail,
+        brandName: safeBrand,
+        businessType: safeBiz,
+        activeBranchesCount: safeBranches,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const existingData = snap.data();
+      if (
+        existingData.brandName !== safeBrand ||
+        existingData.businessType !== safeBiz ||
+        existingData.activeBranchesCount !== safeBranches
+      ) {
+        tx.update(storeRef, {
+          ownerEmail: safeEmail,
+          brandName: safeBrand,
+          businessType: safeBiz,
+          activeBranchesCount: safeBranches,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+  });
+
+  ensuredStoreCache.set(cacheKey, Date.now());
+  return storeId;
+}
+
+function classifyOrderPaymentBucket(paymentMethod: string): 'cash' | 'card' | 'wallet' | 'credit' {
+  const m = (paymentMethod || 'cash').toLowerCase();
+  if (m === 'cash') return 'cash';
+  if (m === 'card' || m === 'mada' || m === 'apple_pay') return 'card';
+  if (m === 'credit') return 'credit';
+  return 'wallet';
+}
+
+export async function pushStoreOrderRealtime(params: {
+  user: User | null;
+  brandName: string;
+  businessType: string;
+  order: Order;
+  isRefundTransition?: boolean;
+}): Promise<{ synced: boolean; queued: boolean }> {
+  const { user, brandName, businessType, order, isRefundTransition = false } = params;
+  const orderId = sanitizeId(order.id || order.orderNumber || `ord_${Date.now()}`, 128);
+
+  if (!user || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    enqueueStoreOutboxEvent({
+      id: orderId,
+      kind: 'order',
+      brandName,
+      businessType,
+      payload: { order, isRefundTransition },
+    });
+    return { synced: false, queued: true };
+  }
+
+  try {
+    const uid = sanitizeId(user.uid, 128);
+    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const orderRef = doc(db, 'stores', storeId, 'orders', orderId);
+    const createdIso = (order.createdAtIso && order.createdAtIso.length >= 10
+      ? order.createdAtIso
+      : new Date().toISOString()
+    ).slice(0, 40);
+    const dateKey = getDateKeyFromIso(createdIso);
+    const summaryRef = doc(db, 'stores', storeId, 'daily_summaries', dateKey);
+
+    const safeOrderType: 'takeaway' | 'dine_in' | 'delivery' =
+      order.orderType === 'dine_in' || order.orderType === 'delivery' ? order.orderType : 'takeaway';
+    const safeStatus: 'completed' | 'refunded' | 'pending' =
+      order.status === 'refunded' || order.status === 'pending' ? order.status : 'completed';
+    const rawItems = Array.isArray(order.items) ? order.items : [];
+    const mappedItems = rawItems.slice(0, 100).map((item) => ({
+      productId: String(item.product?.id || 'item').slice(0, 64),
+      name: String(item.product?.nameEg || item.product?.nameAr || 'صنف').slice(0, 100),
+      qty: Math.max(1, Number(item.quantity) || 1),
+      unitPrice: Math.max(0, Number(item.appliedUnitPrice ?? item.product?.price ?? 0)),
+    }));
+    const itemsSummary =
+      mappedItems.length > 0
+        ? mappedItems
+        : [
+            {
+              productId: 'general',
+              name: 'طلب عام',
+              qty: 1,
+              unitPrice: Math.max(0, Number(order.total) || 0),
+            },
+          ];
+    const itemsCount = Math.max(
+      1,
+      rawItems.reduce((acc, item) => acc + Math.max(1, Number(item.quantity) || 1), 0)
+    );
+    const totalAmount = Math.max(0, Number(order.total) || 0);
+    const bucket = classifyOrderPaymentBucket(order.paymentMethod);
+
+    await runTransaction(db, async (tx) => {
+      const [existingOrderSnap, existingSummarySnap] = await Promise.all([
+        tx.get(orderRef),
+        tx.get(summaryRef),
+      ]);
+
+      const wasAlreadyCreated = existingOrderSnap.exists();
+      const prevStatus = wasAlreadyCreated ? String(existingOrderSnap.data()?.status || '') : '';
+
+      if (!wasAlreadyCreated) {
+        tx.set(orderRef, {
+          ownerId: uid,
+          storeId,
+          orderId,
+          orderNumber: String(order.orderNumber || orderId).slice(0, 64) || orderId,
+          branchName: String(order.branch || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
+          cashierName: String(order.cashierName || 'الكاشير').slice(0, 120) || 'الكاشير',
+          orderType: safeOrderType,
+          paymentMethod: String(order.paymentMethod || 'cash').slice(0, 40) || 'cash',
+          status: safeStatus,
+          subtotal: Math.max(0, Number(order.subtotal) || totalAmount),
+          taxAmount: Math.max(0, Number(order.taxAmount) || 0),
+          discountAmount: Math.max(0, Number(order.discountAmount) || 0),
+          total: totalAmount,
+          itemsCount,
+          itemsSummary,
+          customerName: String(order.customerName || '').slice(0, 120),
+          createdAtIso: createdIso,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(orderRef, {
+          status: safeStatus,
+          paymentMethod: String(order.paymentMethod || 'cash').slice(0, 40) || 'cash',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const prevSum = existingSummarySnap.exists() ? existingSummarySnap.data() : null;
+      const shouldAddSale = !wasAlreadyCreated && safeStatus !== 'refunded';
+      const shouldRecordRefund =
+        (isRefundTransition || safeStatus === 'refunded') && prevStatus !== 'refunded';
+
+      const prevTotalSales = Math.max(0, Number(prevSum?.totalSales || 0));
+      const prevCash = Math.max(0, Number(prevSum?.cashSales || 0));
+      const prevCard = Math.max(0, Number(prevSum?.cardSales || 0));
+      const prevWallet = Math.max(0, Number(prevSum?.walletSales || 0));
+      const prevCredit = Math.max(0, Number(prevSum?.creditSales || 0));
+      const prevExpenses = Math.max(0, Number(prevSum?.expensesTotal || 0));
+      const prevRefunds = Math.max(0, Number(prevSum?.refundsTotal || 0));
+      const prevOrdersCount = Math.max(0, Number(prevSum?.ordersCount || 0));
+      const prevRefundsCount = Math.max(0, Number(prevSum?.refundsCount || 0));
+
+      const nextSummaryFields = {
+        branchName: String(order.branch || prevSum?.branchName || 'الفرع الرئيسي').slice(0, 120),
+        totalSales: shouldAddSale ? prevTotalSales + totalAmount : prevTotalSales,
+        cashSales: shouldAddSale && bucket === 'cash' ? prevCash + totalAmount : prevCash,
+        cardSales: shouldAddSale && bucket === 'card' ? prevCard + totalAmount : prevCard,
+        walletSales: shouldAddSale && bucket === 'wallet' ? prevWallet + totalAmount : prevWallet,
+        creditSales: shouldAddSale && bucket === 'credit' ? prevCredit + totalAmount : prevCredit,
+        expensesTotal: prevExpenses,
+        refundsTotal: shouldRecordRefund ? prevRefunds + totalAmount : prevRefunds,
+        ordersCount: shouldAddSale ? prevOrdersCount + 1 : prevOrdersCount,
+        refundsCount: shouldRecordRefund ? prevRefundsCount + 1 : prevRefundsCount,
+        lastOrderNumber: String(order.orderNumber || prevSum?.lastOrderNumber || '').slice(0, 64),
+        lastEventAtIso: new Date().toISOString().slice(0, 40),
+        updatedAt: serverTimestamp(),
+      };
+
+      if (!existingSummarySnap.exists()) {
+        tx.set(summaryRef, {
+          ownerId: uid,
+          storeId,
+          dateKey,
+          ...nextSummaryFields,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(summaryRef, nextSummaryFields);
+      }
+    });
+
+    return { synced: true, queued: false };
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      enqueueStoreOutboxEvent({
+        id: orderId,
+        kind: 'order',
+        brandName,
+        businessType,
+        payload: { order, isRefundTransition },
+      });
+      return { synced: false, queued: true };
+    }
+    try {
+      handleFirestoreError(error, OperationType.WRITE, `stores/orders/${orderId}`);
+    } catch {
+      // Logged in handleFirestoreError
+    }
+    return { synced: false, queued: false };
+  }
+}
+
+export async function pushStoreZReportRealtime(params: {
+  user: User | null;
+  brandName: string;
+  businessType: string;
+  report: ShiftZReport;
+}): Promise<{ synced: boolean; queued: boolean }> {
+  const { user, brandName, businessType, report } = params;
+  const reportId = sanitizeId(report.id || `z_${Date.now()}`, 128);
+
+  if (!user || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    enqueueStoreOutboxEvent({
+      id: reportId,
+      kind: 'z_report',
+      brandName,
+      businessType,
+      payload: report,
+    });
+    return { synced: false, queued: true };
+  }
+
+  try {
+    const uid = sanitizeId(user.uid, 128);
+    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const reportRef = doc(db, 'stores', storeId, 'z_reports', reportId);
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(reportRef);
+      if (snap.exists()) return; // Immutable append-only Z-Report per rules
+      tx.set(reportRef, {
+        ownerId: uid,
+        storeId,
+        reportId,
+        shiftNumber: String(report.shiftNumber || reportId).slice(0, 64) || reportId,
+        dateStr: String(report.date || new Date().toISOString().slice(0, 10)).slice(0, 40) || '2026-01-01',
+        branchName: String(report.branch || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
+        cashierName: String(report.cashierName || 'الكاشير').slice(0, 120) || 'الكاشير',
+        openingCash: Math.max(0, Number(report.openingCash) || 0),
+        drawerPayouts: Math.max(0, Number(report.drawerPayouts) || 0),
+        expectedCash: Number(report.expectedCash) || 0,
+        actualCashCounted: Math.max(0, Number(report.actualCashCounted) || 0),
+        cashDifference: Number(report.difference) || 0,
+        visaTotal: Math.max(0, Number(report.visaTotal) || 0),
+        actualVisaCounted: Math.max(0, Number(report.actualVisaCounted ?? report.visaTotal ?? 0)),
+        instapayTotal: Math.max(0, Number(report.instapayTotal) || 0),
+        actualInstapayCounted: Math.max(0, Number(report.actualInstapayCounted ?? report.instapayTotal ?? 0)),
+        totalExpectedAllMethods: Number(report.totalExpectedAllMethods ?? report.expectedCash ?? 0),
+        totalActualAllMethods: Number(report.totalActualAllMethods ?? report.actualCashCounted ?? 0),
+        totalDifferenceAllMethods: Number(report.totalDifferenceAllMethods ?? report.difference ?? 0),
+        ordersCount: Math.max(0, Number(report.ordersCount) || 0),
+        totalShiftSales: Math.max(0, Number(report.totalShiftSales) || 0),
+        refundsTotal: Math.max(0, Number(report.refundsTotal) || 0),
+        notes: String(report.notes || '').slice(0, 500),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    return { synced: true, queued: false };
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      enqueueStoreOutboxEvent({
+        id: reportId,
+        kind: 'z_report',
+        brandName,
+        businessType,
+        payload: report,
+      });
+      return { synced: false, queued: true };
+    }
+    try {
+      handleFirestoreError(error, OperationType.CREATE, `stores/z_reports/${reportId}`);
+    } catch {}
+    return { synced: false, queued: false };
+  }
+}
+
+export async function pushStoreExpenseRealtime(params: {
+  user: User | null;
+  brandName: string;
+  businessType: string;
+  expense: Expense;
+}): Promise<{ synced: boolean; queued: boolean }> {
+  const { user, brandName, businessType, expense } = params;
+  const expenseId = sanitizeId(expense.id || `exp_${Date.now()}`, 128);
+
+  if (!user || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    enqueueStoreOutboxEvent({
+      id: expenseId,
+      kind: 'expense',
+      brandName,
+      businessType,
+      payload: expense,
+    });
+    return { synced: false, queued: true };
+  }
+
+  try {
+    const uid = sanitizeId(user.uid, 128);
+    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const expRef = doc(db, 'stores', storeId, 'expenses', expenseId);
+    const dateKey = getDateKeyFromIso(expense.date);
+    const summaryRef = doc(db, 'stores', storeId, 'daily_summaries', dateKey);
+    const newAmount = Math.max(0, Number(expense.amount) || 0);
+
+    await runTransaction(db, async (tx) => {
+      const [expSnap, sumSnap] = await Promise.all([tx.get(expRef), tx.get(summaryRef)]);
+      const prevAmount = expSnap.exists() ? Math.max(0, Number(expSnap.data()?.amount || 0)) : 0;
+
+      if (!expSnap.exists()) {
+        tx.set(expRef, {
+          ownerId: uid,
+          storeId,
+          expenseId,
+          title: String(expense.title || 'مصروف تشغيل').slice(0, 200) || 'مصروف تشغيل',
+          category: String(expense.category || 'utilities').slice(0, 80) || 'utilities',
+          amount: newAmount,
+          dateStr: String(expense.date || dateKey).slice(0, 40) || dateKey,
+          branchName: String(expense.branch || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
+          paymentMethod: String(expense.paymentMethod || 'خزينة الدرج').slice(0, 60) || 'خزينة الدرج',
+          approvedBy: String(expense.approvedBy || 'الإدارة').slice(0, 120) || 'الإدارة',
+          isEdited: Boolean(expense.isEdited),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(expRef, {
+          title: String(expense.title || 'مصروف تشغيل').slice(0, 200) || 'مصروف تشغيل',
+          amount: newAmount,
+          approvedBy: String(expense.approvedBy || 'الإدارة').slice(0, 120) || 'الإدارة',
+          isEdited: Boolean(expense.isEdited),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const prevSum = sumSnap.exists() ? sumSnap.data() : null;
+      const delta = expSnap.exists() ? newAmount - prevAmount : newAmount;
+      const nextExpensesTotal = Math.max(0, Number(prevSum?.expensesTotal || 0) + delta);
+
+      if (!sumSnap.exists()) {
+        tx.set(summaryRef, {
+          ownerId: uid,
+          storeId,
+          dateKey,
+          branchName: String(expense.branch || 'الفرع الرئيسي').slice(0, 120),
+          totalSales: 0,
+          cashSales: 0,
+          cardSales: 0,
+          walletSales: 0,
+          creditSales: 0,
+          expensesTotal: nextExpensesTotal,
+          refundsTotal: 0,
+          ordersCount: 0,
+          refundsCount: 0,
+          lastOrderNumber: '',
+          lastEventAtIso: new Date().toISOString().slice(0, 40),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(summaryRef, {
+          expensesTotal: nextExpensesTotal,
+          lastEventAtIso: new Date().toISOString().slice(0, 40),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    return { synced: true, queued: false };
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      enqueueStoreOutboxEvent({
+        id: expenseId,
+        kind: 'expense',
+        brandName,
+        businessType,
+        payload: expense,
+      });
+      return { synced: false, queued: true };
+    }
+    try {
+      handleFirestoreError(error, OperationType.WRITE, `stores/expenses/${expenseId}`);
+    } catch {}
+    return { synced: false, queued: false };
+  }
+}
+
+export async function pushStoreAuditLogRealtime(params: {
+  user: User | null;
+  brandName: string;
+  businessType: string;
+  entry: AuditLogEntry;
+}): Promise<{ synced: boolean; queued: boolean }> {
+  const { user, brandName, businessType, entry } = params;
+  const logId = sanitizeId(entry.id || `aud_${Date.now()}`, 128);
+
+  if (!user || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    enqueueStoreOutboxEvent({
+      id: logId,
+      kind: 'audit_log',
+      brandName,
+      businessType,
+      payload: entry,
+    });
+    return { synced: false, queued: true };
+  }
+
+  try {
+    const uid = sanitizeId(user.uid, 128);
+    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const logRef = doc(db, 'stores', storeId, 'audit_logs', logId);
+    const createdAtIso = new Date().toISOString().slice(0, 40);
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(logRef);
+      if (snap.exists()) return;
+      tx.set(logRef, {
+        ownerId: uid,
+        storeId,
+        logId,
+        actionType: String(entry.actionType || 'void_item').slice(0, 48) || 'void_item',
+        title: String(entry.title || entry.actionType || 'تنبيه رقابي').slice(0, 240) || 'تنبيه رقابي',
+        description: String(entry.description || entry.details || entry.title || 'عملية مسجلة').slice(0, 400) || 'عملية مسجلة',
+        reason: String(entry.reason || '').slice(0, 300),
+        cashierName: String(entry.cashierName || 'الكاشير').slice(0, 120) || 'الكاشير',
+        approvedBy: String(entry.approvedBy || entry.authorizedBy || '').slice(0, 120),
+        orderNumber: String(entry.orderNumber || '').slice(0, 64),
+        amountImpact: Math.max(0, Number(entry.amountImpact) || 0),
+        isWaste: Boolean(entry.isWaste),
+        timestampLabel: String(entry.timestamp || new Date().toLocaleTimeString('ar-EG')).slice(0, 40) || 'الآن',
+        createdAtIso,
+        createdAt: serverTimestamp(),
+      });
+    });
+
+    return { synced: true, queued: false };
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      enqueueStoreOutboxEvent({
+        id: logId,
+        kind: 'audit_log',
+        brandName,
+        businessType,
+        payload: entry,
+      });
+      return { synced: false, queued: true };
+    }
+    try {
+      handleFirestoreError(error, OperationType.CREATE, `stores/audit_logs/${logId}`);
+    } catch {}
+    return { synced: false, queued: false };
+  }
+}
+
+export async function pushDeviceHeartbeatRealtime(params: {
+  user: User;
+  brandName: string;
+  businessType: string;
+  deviceId: string;
+  deviceName: string;
+  deviceRole: 'pos' | 'admin' | 'kds' | 'full';
+  platform: 'electron' | 'pwa' | 'android' | 'web';
+  branchName: string;
+  activeCashierName: string;
+  pendingOutboxCount: number;
+}): Promise<void> {
+  const {
+    user,
+    brandName,
+    businessType,
+    deviceId,
+    deviceName,
+    deviceRole,
+    platform,
+    branchName,
+    activeCashierName,
+    pendingOutboxCount,
+  } = params;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+  try {
+    const uid = sanitizeId(user.uid, 128);
+    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const cleanDevId = sanitizeId(deviceId, 128);
+    const devRef = doc(db, 'stores', storeId, 'devices', cleanDevId);
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(devRef);
+      const fields = {
+        deviceName: String(deviceName || 'جهاز حِسبة').slice(0, 120) || 'جهاز حِسبة',
+        deviceRole,
+        platform,
+        branchName: String(branchName || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
+        activeCashierName: String(activeCashierName || '').slice(0, 120),
+        isOnline: true,
+        pendingOutboxCount: Math.max(0, Number(pendingOutboxCount) || 0),
+        lastHeartbeatIso: new Date().toISOString().slice(0, 40),
+        updatedAt: serverTimestamp(),
+      };
+      if (!snap.exists()) {
+        tx.set(devRef, {
+          ownerId: uid,
+          storeId,
+          deviceId: cleanDevId,
+          ...fields,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        tx.update(devRef, fields);
+      }
+    });
+  } catch (error) {
+    if (!isOfflineOrUnavailableError(error)) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, `stores/devices/${deviceId}`);
+      } catch {}
+    }
+  }
+}
+
+let isFlushingOutbox = false;
+
+export async function flushStoreOutboxQueue(user: User | null): Promise<{
+  flushed: number;
+  remaining: number;
+}> {
+  if (!user || isFlushingOutbox) {
+    return { flushed: 0, remaining: getOutboxPendingCount() };
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { flushed: 0, remaining: getOutboxPendingCount() };
+  }
+  const items = readOutboxQueue();
+  if (items.length === 0) return { flushed: 0, remaining: 0 };
+
+  isFlushingOutbox = true;
+  let flushed = 0;
+  const remainingItems: StoreOutboxEventItem[] = [];
+
+  try {
+    for (const item of items) {
+      let ok = false;
+      if (item.kind === 'order') {
+        const p = item.payload as { order: Order; isRefundTransition?: boolean };
+        const res = await pushStoreOrderRealtime({
+          user,
+          brandName: item.brandName,
+          businessType: item.businessType,
+          order: p.order,
+          isRefundTransition: p.isRefundTransition,
+        });
+        ok = res.synced;
+      } else if (item.kind === 'z_report') {
+        const res = await pushStoreZReportRealtime({
+          user,
+          brandName: item.brandName,
+          businessType: item.businessType,
+          report: item.payload as ShiftZReport,
+        });
+        ok = res.synced;
+      } else if (item.kind === 'expense') {
+        const res = await pushStoreExpenseRealtime({
+          user,
+          brandName: item.brandName,
+          businessType: item.businessType,
+          expense: item.payload as Expense,
+        });
+        ok = res.synced;
+      } else if (item.kind === 'audit_log') {
+        const res = await pushStoreAuditLogRealtime({
+          user,
+          brandName: item.brandName,
+          businessType: item.businessType,
+          entry: item.payload as AuditLogEntry,
+        });
+        ok = res.synced;
+      }
+
+      if (ok) {
+        flushed += 1;
+      } else if (item.attempts < 15) {
+        remainingItems.push({ ...item, attempts: item.attempts + 1 });
+      }
+    }
+    writeOutboxQueue(remainingItems);
+    return { flushed, remaining: remainingItems.length };
+  } finally {
+    isFlushingOutbox = false;
+  }
+}
+
+export function subscribeToStoreRealtimeFeed(
+  user: User,
+  onFeedUpdate: (partial: Partial<StoreRealtimeFeedState>) => void,
+  onErrorCallback?: (err: string) => void
+): () => void {
+  const uid = sanitizeId(user.uid, 128);
+  const storeId = getActiveStoreCloudCode(uid);
+
+  const handleSubErr = (subPath: string) => (error: unknown) => {
+    if (isOfflineOrUnavailableError(error)) return;
+    if (onErrorCallback) {
+      onErrorCallback(error instanceof Error ? error.message : String(error));
+    }
+    try {
+      handleFirestoreError(error, OperationType.LIST, subPath);
+    } catch {}
+  };
+
+  // All queries filter by ownerId == uid to match Firestore security rules `allow list`
+  // and sort client-side so zero composite indexes are ever needed.
+  const qSummaries = query(
+    collection(db, 'stores', storeId, 'daily_summaries'),
+    where('ownerId', '==', uid)
+  );
+  const unsubSummaries = onSnapshot(
+    qSummaries,
+    (snap) => {
+      const dailySummaries: StoreDailySummary[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            ownerId: String(data.ownerId || uid),
+            storeId: String(data.storeId || storeId),
+            dateKey: String(data.dateKey || d.id),
+            branchName: String(data.branchName || 'الفرع الرئيسي'),
+            totalSales: Number(data.totalSales || 0),
+            cashSales: Number(data.cashSales || 0),
+            cardSales: Number(data.cardSales || 0),
+            walletSales: Number(data.walletSales || 0),
+            creditSales: Number(data.creditSales || 0),
+            expensesTotal: Number(data.expensesTotal || 0),
+            refundsTotal: Number(data.refundsTotal || 0),
+            ordersCount: Number(data.ordersCount || 0),
+            refundsCount: Number(data.refundsCount || 0),
+            lastOrderNumber: String(data.lastOrderNumber || ''),
+            lastEventAtIso: String(data.lastEventAtIso || new Date().toISOString()),
+          };
+        })
+        .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+      onFeedUpdate({
+        storeId,
+        dailySummaries,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/daily_summaries`)
+  );
+
+  const qOrders = query(
+    collection(db, 'stores', storeId, 'orders'),
+    where('ownerId', '==', uid)
+  );
+  const unsubOrders = onSnapshot(
+    qOrders,
+    (snap) => {
+      const recentOrders: Order[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const summaryItems = Array.isArray(data.itemsSummary) ? data.itemsSummary : [];
+          return {
+            id: String(data.orderId || d.id),
+            orderNumber: String(data.orderNumber || d.id),
+            timestamp: new Date(String(data.createdAtIso || Date.now())).toLocaleTimeString('ar-EG', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            createdAtIso: String(data.createdAtIso || ''),
+            branch: String(data.branchName || 'الفرع الرئيسي'),
+            cashierName: String(data.cashierName || 'الكاشير'),
+            orderType: (data.orderType || 'takeaway') as Order['orderType'],
+            paymentMethod: (data.paymentMethod || 'cash') as Order['paymentMethod'],
+            status: (data.status || 'completed') as Order['status'],
+            subtotal: Number(data.subtotal || 0),
+            taxAmount: Number(data.taxAmount || 0),
+            discountAmount: Number(data.discountAmount || 0),
+            total: Number(data.total || 0),
+            customerName: data.customerName ? String(data.customerName) : undefined,
+            items: summaryItems.map((it: { productId?: string; name?: string; qty?: number; unitPrice?: number }) => ({
+              quantity: Math.max(1, Number(it.qty || 1)),
+              appliedUnitPrice: Number(it.unitPrice || 0),
+              product: {
+                id: String(it.productId || 'item'),
+                sku: '',
+                barcode: '',
+                nameAr: String(it.name || 'صنف'),
+                nameEg: String(it.name || 'صنف'),
+                nameEn: String(it.name || 'Item'),
+                category: 'espresso_drinks',
+                price: Number(it.unitPrice || 0),
+                cost: 0,
+                stock: 0,
+                unit: 'قطعة',
+                imageUrl: '',
+                lowStockThreshold: 0,
+              },
+            })),
+          };
+        })
+        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''))
+        .slice(0, 120);
+      onFeedUpdate({
+        storeId,
+        recentOrders,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/orders`)
+  );
+
+  const qZReports = query(
+    collection(db, 'stores', storeId, 'z_reports'),
+    where('ownerId', '==', uid)
+  );
+  const unsubZReports = onSnapshot(
+    qZReports,
+    (snap) => {
+      const recentZReports: ShiftZReport[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: String(data.reportId || d.id),
+            shiftNumber: String(data.shiftNumber || ''),
+            date: String(data.dateStr || ''),
+            branch: String(data.branchName || 'الفرع الرئيسي'),
+            cashierName: String(data.cashierName || 'الكاشير'),
+            openingCash: Number(data.openingCash || 0),
+            drawerPayouts: Number(data.drawerPayouts || 0),
+            expectedCash: Number(data.expectedCash || 0),
+            actualCashCounted: Number(data.actualCashCounted || 0),
+            difference: Number(data.cashDifference || 0),
+            visaTotal: Number(data.visaTotal || 0),
+            actualVisaCounted: Number(data.actualVisaCounted || 0),
+            instapayTotal: Number(data.instapayTotal || 0),
+            actualInstapayCounted: Number(data.actualInstapayCounted || 0),
+            totalExpectedAllMethods: Number(data.totalExpectedAllMethods || 0),
+            totalActualAllMethods: Number(data.totalActualAllMethods || 0),
+            totalDifferenceAllMethods: Number(data.totalDifferenceAllMethods || 0),
+            ordersCount: Number(data.ordersCount || 0),
+            totalShiftSales: Number(data.totalShiftSales || 0),
+            refundsTotal: Number(data.refundsTotal || 0),
+            notes: String(data.notes || ''),
+          };
+        })
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .slice(0, 60);
+      onFeedUpdate({
+        storeId,
+        recentZReports,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/z_reports`)
+  );
+
+  const qExpenses = query(
+    collection(db, 'stores', storeId, 'expenses'),
+    where('ownerId', '==', uid)
+  );
+  const unsubExpenses = onSnapshot(
+    qExpenses,
+    (snap) => {
+      const recentExpenses: Expense[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: String(data.expenseId || d.id),
+            title: String(data.title || 'مصروف'),
+            category: String(data.category || 'utilities'),
+            amount: Number(data.amount || 0),
+            date: String(data.dateStr || ''),
+            branch: String(data.branchName || 'الفرع الرئيسي'),
+            paymentMethod: String(data.paymentMethod || 'خزينة الدرج'),
+            approvedBy: String(data.approvedBy || 'الإدارة'),
+            isEdited: Boolean(data.isEdited),
+          };
+        })
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .slice(0, 100);
+      onFeedUpdate({
+        storeId,
+        recentExpenses,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/expenses`)
+  );
+
+  const qAuditLogs = query(
+    collection(db, 'stores', storeId, 'audit_logs'),
+    where('ownerId', '==', uid)
+  );
+  const unsubAuditLogs = onSnapshot(
+    qAuditLogs,
+    (snap) => {
+      const recentAuditLogs: AuditLogEntry[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: String(data.logId || d.id),
+            timestamp: String(data.timestampLabel || ''),
+            actionType: (data.actionType || 'void_item') as AuditLogEntry['actionType'],
+            title: String(data.title || ''),
+            description: String(data.description || ''),
+            reason: String(data.reason || ''),
+            cashierName: String(data.cashierName || ''),
+            approvedBy: data.approvedBy ? String(data.approvedBy) : undefined,
+            orderNumber: data.orderNumber ? String(data.orderNumber) : undefined,
+            amountImpact: Number(data.amountImpact || 0),
+            isWaste: Boolean(data.isWaste),
+          };
+        })
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .slice(0, 80);
+      onFeedUpdate({
+        storeId,
+        recentAuditLogs,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/audit_logs`)
+  );
+
+  const qDevices = query(
+    collection(db, 'stores', storeId, 'devices'),
+    where('ownerId', '==', uid)
+  );
+  const unsubDevices = onSnapshot(
+    qDevices,
+    (snap) => {
+      const connectedDevices: StoreDeviceHeartbeat[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            ownerId: String(data.ownerId || uid),
+            storeId: String(data.storeId || storeId),
+            deviceId: String(data.deviceId || d.id),
+            deviceName: String(data.deviceName || 'جهاز حِسبة'),
+            deviceRole: (data.deviceRole || 'pos') as StoreDeviceHeartbeat['deviceRole'],
+            platform: (data.platform || 'web') as StoreDeviceHeartbeat['platform'],
+            branchName: String(data.branchName || 'الفرع الرئيسي'),
+            activeCashierName: String(data.activeCashierName || ''),
+            isOnline: Boolean(data.isOnline),
+            pendingOutboxCount: Number(data.pendingOutboxCount || 0),
+            lastHeartbeatIso: String(data.lastHeartbeatIso || ''),
+          };
+        })
+        .sort((a, b) => b.lastHeartbeatIso.localeCompare(a.lastHeartbeatIso));
+      onFeedUpdate({
+        storeId,
+        connectedDevices,
+        lastEventAtIso: new Date().toISOString(),
+      });
+    },
+    handleSubErr(`stores/${storeId}/devices`)
+  );
+
+  return () => {
+    unsubSummaries();
+    unsubOrders();
+    unsubZReports();
+    unsubExpenses();
+    unsubAuditLogs();
+    unsubDevices();
+  };
+}
+
 
 

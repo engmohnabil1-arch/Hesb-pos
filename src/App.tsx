@@ -36,6 +36,8 @@ import {
   BusinessActivityMode,
   AppDedicatedMode,
   PairedPosDevice,
+  DynamicMenuCategory,
+  StoreRealtimeFeedState,
 } from './types';
 import {
   INITIAL_BRANCHES,
@@ -98,6 +100,18 @@ import {
   testFirestoreConnection,
   pushWorkspaceToCloud,
   subscribeToWorkspaceCloud,
+  ensureStoreProfileExists,
+  pushStoreOrderRealtime,
+  pushStoreZReportRealtime,
+  pushStoreExpenseRealtime,
+  pushStoreAuditLogRealtime,
+  pushDeviceHeartbeatRealtime,
+  flushStoreOutboxQueue,
+  subscribeToStoreRealtimeFeed,
+  getOutboxPendingCount,
+  getOrCreateLocalTerminalDeviceId,
+  detectRuntimePlatform,
+  getActiveStoreCloudCode,
 } from './utils/firebaseSync';
 import {
   getDirectPrinterStatus,
@@ -118,6 +132,10 @@ import {
   triggerLocalFileBackupDownload,
   isAutoBackupOnZReportEnabled,
 } from './utils/offlineStorageProtection';
+import {
+  HesbaMenuCatalogPackage,
+  parseHesbaMenuPackage,
+} from './utils/menuCatalogPackage';
 
 const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
   {
@@ -159,7 +177,8 @@ export default function App() {
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState<boolean>(false);
 
-  // Authentication & Session State (Auto-authenticates for dedicated standalone bundles & landing website)
+  // Authentication & Session State — Always require LoginScreen on startup for ERP & standalone bundles
+  // (Auto-authenticates ONLY for public marketing/landing website views)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -167,16 +186,12 @@ export default function App() {
         if (win.__HESBA_BOOT_LANDING__ === true || win.__HESBA_LANDING_ONLY__ === true) {
           return true;
         }
-        if (win.__HESBA_CLIENT_BUNDLE__ === true || win.__HESBA_AUTO_AUTH__ === true) {
+        if (win.__HESBA_AUTO_AUTH__ === true) {
           return true;
         }
         const params = new URLSearchParams(window.location.search);
         const v = params.get('view') || params.get('landing') || params.get('page');
         if (v === 'landing' || v === 'website' || v === 'showcase' || v === '1' || v === 'true') {
-          return true;
-        }
-        const appParam = params.get('app');
-        if (appParam === 'pos' || appParam === 'admin' || appParam === 'kds') {
           return true;
         }
       }
@@ -657,6 +672,12 @@ export default function App() {
         localStorage.removeItem('hisba_clean_empty_mode_v1');
         localStorage.removeItem('hisba_clean_initialized_v1');
       }
+      const params = new URLSearchParams(window.location.search);
+      const qClean = params.get('clean');
+      if (qClean === '1' || qClean === 'true') {
+        localStorage.setItem('hisba_explicit_empty_catalog_v2', '1');
+        return true;
+      }
       if ((window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ === true) {
         return true;
       }
@@ -667,26 +688,106 @@ export default function App() {
     }
   };
 
+  const persistCustomCategoriesSafely = (
+    nextCategories: DynamicMenuCategory[],
+    modeOverride?: BusinessActivityMode,
+    salonGenderOverride?: 'men_barber' | 'women_salon' | 'both'
+  ) => {
+    const targetMode = modeOverride || systemSetup.businessType || 'restaurant_cafe';
+    const targetSalonGender =
+      (salonGenderOverride || systemSetup.salonGenderMode) === 'women_salon'
+        ? 'women_salon'
+        : 'men_barber';
+    const suffix = getModeStorageKeySuffix(targetMode, targetSalonGender);
+    const storageKey = `hisba_custom_categories_v1_${suffix}`;
+    try {
+      writeEncryptedJson(storageKey, nextCategories, licenseState.deviceSerial);
+    } catch (_e) {
+      // ignore quota errors
+    }
+  };
+
+  const ensurePreloadedMenuSeededOnce = (
+    mode: BusinessActivityMode,
+    salonGender?: 'men_barber' | 'women_salon' | 'both'
+  ) => {
+    try {
+      if (localStorage.getItem('hisba_preloaded_menu_seeded_v1') === '1') return;
+      const rawPreloaded = (
+        window as unknown as { __HESBA_PRELOADED_MENU__?: unknown }
+      ).__HESBA_PRELOADED_MENU__;
+      if (!rawPreloaded) return;
+      const serialized =
+        typeof rawPreloaded === 'string'
+          ? rawPreloaded
+          : JSON.stringify(rawPreloaded);
+      const parsedRes = parseHesbaMenuPackage(serialized);
+      if (parsedRes.ok === false || parsedRes.pkg.products.length === 0) return;
+      const pkg = parsedRes.pkg;
+
+      const targetMode = (pkg.businessType as BusinessActivityMode) || mode;
+      const suffix = getModeStorageKeySuffix(targetMode, salonGender);
+      writeEncryptedJson(
+        `hesba_products_v5_${suffix}`,
+        pkg.products,
+        licenseState.deviceSerial
+      );
+      writeEncryptedJson(
+        `hisba_custom_categories_v1_${suffix}`,
+        pkg.categories || [],
+        licenseState.deviceSerial
+      );
+      localStorage.setItem(`hisba_preloaded_menu_only_v1_${suffix}`, '1');
+      localStorage.setItem('hisba_preloaded_menu_seeded_v1', '1');
+      if (pkg.storeName && pkg.storeName.trim()) {
+        setCustomStoreNameForActivity(targetMode, pkg.storeName.trim());
+      }
+    } catch (_e) {
+      // ignore malformed preloaded menu
+    }
+  };
+
+  const loadCustomCategoriesForMode = (
+    mode: BusinessActivityMode,
+    salonGender?: 'men_barber' | 'women_salon' | 'both'
+  ): DynamicMenuCategory[] => {
+    ensurePreloadedMenuSeededOnce(mode, salonGender);
+    const suffix = getModeStorageKeySuffix(mode, salonGender);
+    const stored = loadStoredState<DynamicMenuCategory[]>(
+      `hisba_custom_categories_v1_${suffix}`,
+      []
+    );
+    return Array.isArray(stored) ? stored : [];
+  };
+
   const handleRestoreDefaultProducts = () => {
+    const activeMode = systemSetup.businessType || 'restaurant_cafe';
+    const suffix = getModeStorageKeySuffix(activeMode, systemSetup.salonGenderMode);
     try {
       localStorage.removeItem('hisba_clean_empty_mode_v1');
       localStorage.removeItem('hisba_clean_initialized_v1');
       localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+      localStorage.removeItem(`hisba_preloaded_menu_only_v1_${suffix}`);
       (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ = false;
     } catch (_e) {}
-    const activeMode = systemSetup.businessType || 'restaurant_cafe';
     const fresh = getBaseCatalogForMode(activeMode, systemSetup.salonGenderMode);
     setProducts(fresh);
+    setCustomCategories([]);
     persistProductsSafely(fresh, activeMode, systemSetup.salonGenderMode);
+    persistCustomCategoriesSafely([], activeMode, systemSetup.salonGenderMode);
   };
 
   const loadProductsForMode = (
     mode: BusinessActivityMode,
     salonGender?: 'men_barber' | 'women_salon' | 'both'
   ): Product[] => {
+    ensurePreloadedMenuSeededOnce(mode, salonGender);
     const suffix = getModeStorageKeySuffix(mode, salonGender);
     const storageKey = `hesba_products_v5_${suffix}`;
-    if (isCleanEmptyModeActive()) {
+    const isMenuOnlyReplaced =
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(`hisba_preloaded_menu_only_v1_${suffix}`) === '1';
+    if (isCleanEmptyModeActive() || isMenuOnlyReplaced) {
       return loadStoredState<Product[]>(storageKey, []).filter((p) =>
         isProductMatchingMode(p, mode, salonGender)
       );
@@ -783,6 +884,9 @@ export default function App() {
   };
   const [products, setProducts] = useState<Product[]>(() =>
     loadProductsForMode(resolveBootActivityMode(), resolveBootSalonGender())
+  );
+  const [customCategories, setCustomCategories] = useState<DynamicMenuCategory[]>(() =>
+    loadCustomCategoriesForMode(resolveBootActivityMode(), resolveBootSalonGender())
   );
   const [orders, setOrders] = useState<Order[]>(() =>
     loadOrdersForMode(resolveBootActivityMode(), resolveBootSalonGender())
@@ -959,6 +1063,7 @@ export default function App() {
     try {
       try {
         persistProductsSafely(products, activeMode, activeSalonGender);
+        persistCustomCategoriesSafely(customCategories, activeMode, activeSalonGender);
       } catch (_e) {}
       try {
         writeEncryptedJson(
@@ -990,6 +1095,7 @@ export default function App() {
     systemSetup.businessType,
     systemSetup.salonGenderMode,
     products,
+    customCategories,
     orders,
     suppliers,
     expenses,
@@ -1127,17 +1233,23 @@ export default function App() {
   }, [dialect]);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     try {
+      const verifiedBoot = verifyBootSignature(licenseState.deviceSerial);
+      if (verifiedBoot.mode === 'admin') return 'dashboard';
+      if (verifiedBoot.mode === 'kds') return 'kds';
+      if (verifiedBoot.mode === 'pos') return 'pos';
       const params = new URLSearchParams(window.location.search);
-      if (params.get('app') === 'admin') return 'dashboard';
+      const urlApp = params.get('app');
+      if (urlApp === 'admin') return 'dashboard';
+      if (urlApp === 'kds') return 'kds';
+      if (urlApp === 'pos') return 'pos';
       const saved = localStorage.getItem('hisba_session_role_v1');
       if (saved === 'admin') return 'dashboard';
     } catch (_e) {}
     return 'pos';
   });
 
-  // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY by a real login event, so the
-  // boot/auto-auth paths that intentionally skip LoginScreen (?app=pos, signed bundles,
-  // landing preview) keep opening the POS exactly as before.
+  // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY by a real login event so first entry
+  // right after LoginScreen does not prompt twice, while switching back from another tab re-arms it.
   const [isPosSessionArmed, setIsPosSessionArmed] = useState<boolean>(false);
   const [isPosSessionUnlocked, setIsPosSessionUnlocked] = useState<boolean>(false);
 
@@ -1162,6 +1274,10 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
+  const [liveStoreFeed, setLiveStoreFeed] = useState<StoreRealtimeFeedState | null>(null);
+  const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() =>
+    getOutboxPendingCount()
+  );
   const isApplyingRemoteUpdateRef = React.useRef<boolean>(false);
 
   const handleSaveSystemSetup = (newConfig: SystemSetupConfig) => {
@@ -1276,8 +1392,11 @@ export default function App() {
 
     // Load strictly isolated catalog & records for the newly selected activity & salon specialization
     const nextProds = loadProductsForMode(businessType, resolvedSalonGender);
+    const nextCats = loadCustomCategoriesForMode(businessType, resolvedSalonGender);
     setProducts(nextProds);
+    setCustomCategories(nextCats);
     persistProductsSafely(nextProds, businessType, resolvedSalonGender);
+    persistCustomCategoriesSafely(nextCats, businessType, resolvedSalonGender);
 
     const nextOrders = loadOrdersForMode(businessType, resolvedSalonGender);
     setOrders(nextOrders);
@@ -1626,10 +1745,44 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
-  // Subscribe to real-time Firestore workspace updates when cloudUser is active
+  // Track local outbox queue count updates
   React.useEffect(() => {
-    if (!cloudUser) return;
+    const onOutboxUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ count?: number }>).detail;
+      setPendingOutboxCount(
+        typeof detail?.count === 'number' ? detail.count : getOutboxPendingCount()
+      );
+    };
+    window.addEventListener('hisba-outbox-updated', onOutboxUpdated);
+    return () => window.removeEventListener('hisba-outbox-updated', onOutboxUpdated);
+  }, []);
+
+  // Subscribe to real-time Firestore workspace + normalized store subcollection updates when cloudUser is active
+  React.useEffect(() => {
+    if (!cloudUser) {
+      setLiveStoreFeed(null);
+      return;
+    }
     const activeMode = systemSetup.businessType || 'restaurant_cafe';
+    const storeName = receiptSettings.cafeName || 'حِسبة POS';
+
+    ensureStoreProfileExists({
+      user: cloudUser,
+      brandName: storeName,
+      businessType: activeMode,
+      activeBranchesCount: Math.max(1, branches.length),
+    })
+      .then(() => flushStoreOutboxQueue(cloudUser))
+      .then((res) => setPendingOutboxCount(res.remaining))
+      .catch(() => {});
+
+    const onReconnectFlush = () => {
+      flushStoreOutboxQueue(cloudUser)
+        .then((res) => setPendingOutboxCount(res.remaining))
+        .catch(() => {});
+    };
+    window.addEventListener('online', onReconnectFlush);
+
     const unsubSnap = subscribeToWorkspaceCloud(
       cloudUser,
       (payload, meta) => {
@@ -1673,8 +1826,125 @@ export default function App() {
         }, 400);
       }
     );
-    return () => unsubSnap();
-  }, [cloudUser, systemSetup.businessType]);
+
+    const unsubStoreFeed = subscribeToStoreRealtimeFeed(cloudUser, (partial) => {
+      setLiveStoreFeed((prev) => ({
+        storeId: partial.storeId || prev?.storeId || getActiveStoreCloudCode(cloudUser.uid),
+        dailySummaries: partial.dailySummaries ?? prev?.dailySummaries ?? [],
+        recentOrders: partial.recentOrders ?? prev?.recentOrders ?? [],
+        recentZReports: partial.recentZReports ?? prev?.recentZReports ?? [],
+        recentExpenses: partial.recentExpenses ?? prev?.recentExpenses ?? [],
+        recentAuditLogs: partial.recentAuditLogs ?? prev?.recentAuditLogs ?? [],
+        connectedDevices: partial.connectedDevices ?? prev?.connectedDevices ?? [],
+        lastEventAtIso: partial.lastEventAtIso ?? prev?.lastEventAtIso ?? null,
+      }));
+
+      isApplyingRemoteUpdateRef.current = true;
+      if (partial.recentOrders && partial.recentOrders.length > 0) {
+        setOrders((prev) => {
+          const byId = new Map<string, Order>();
+          partial.recentOrders!.forEach((ro) => byId.set(ro.id, ro));
+          prev.forEach((lo) => {
+            if (!byId.has(lo.id)) {
+              byId.set(lo.id, lo);
+            } else {
+              const remote = byId.get(lo.id)!;
+              byId.set(lo.id, { ...lo, ...remote, items: lo.items?.length ? lo.items : remote.items });
+            }
+          });
+          return Array.from(byId.values()).slice(0, 200);
+        });
+      }
+      if (partial.recentZReports && partial.recentZReports.length > 0) {
+        setZReports((prev) => {
+          const byId = new Map<string, ShiftZReport>();
+          partial.recentZReports!.forEach((zr) => byId.set(zr.id, zr));
+          prev.forEach((lz) => {
+            if (!byId.has(lz.id)) byId.set(lz.id, lz);
+          });
+          return Array.from(byId.values()).slice(0, 80);
+        });
+      }
+      if (partial.recentExpenses && partial.recentExpenses.length > 0) {
+        setExpenses((prev) => {
+          const byId = new Map<string, Expense>();
+          partial.recentExpenses!.forEach((re) => byId.set(re.id, re));
+          prev.forEach((le) => {
+            if (!byId.has(le.id)) byId.set(le.id, le);
+          });
+          return Array.from(byId.values()).slice(0, 150);
+        });
+      }
+      if (partial.recentAuditLogs && partial.recentAuditLogs.length > 0) {
+        setAuditLogs((prev) => {
+          const byId = new Map<string, AuditLogEntry>();
+          partial.recentAuditLogs!.forEach((ra) => byId.set(ra.id, ra));
+          prev.forEach((la) => {
+            if (!byId.has(la.id)) byId.set(la.id, la);
+          });
+          return Array.from(byId.values()).slice(0, 150);
+        });
+      }
+      if (partial.lastEventAtIso) {
+        setLastCloudSyncIso(partial.lastEventAtIso);
+      }
+      setTimeout(() => {
+        isApplyingRemoteUpdateRef.current = false;
+      }, 300);
+    });
+
+    const emitHeartbeat = () => {
+      const terminalId = getOrCreateLocalTerminalDeviceId();
+      const platform = detectRuntimePlatform();
+      const roleForHeartbeat: 'pos' | 'admin' | 'kds' | 'full' =
+        dedicatedMode === 'pos'
+          ? 'pos'
+          : dedicatedMode === 'admin'
+          ? 'admin'
+          : dedicatedMode === 'kds'
+          ? 'kds'
+          : userRole === 'cashier'
+          ? 'pos'
+          : 'admin';
+      const labelPlatform =
+        platform === 'electron'
+          ? 'كمبيوتر'
+          : platform === 'android'
+          ? 'أندرويد'
+          : platform === 'pwa'
+          ? 'موبايل/آيباد'
+          : 'متصفح';
+      const labelRole =
+        roleForHeartbeat === 'pos'
+          ? 'نقطة كاشير'
+          : roleForHeartbeat === 'kds'
+          ? 'شاشة مطبخ'
+          : 'إدارة المالك';
+
+      pushDeviceHeartbeatRealtime({
+        user: cloudUser,
+        brandName: storeName,
+        businessType: activeMode,
+        deviceId: terminalId,
+        deviceName: `${labelRole} (${labelPlatform})`,
+        deviceRole: roleForHeartbeat,
+        platform,
+        branchName: activeBranch.name,
+        activeCashierName: cashierName || '',
+        pendingOutboxCount: getOutboxPendingCount(),
+      }).catch(() => {});
+    };
+
+    emitHeartbeat();
+    const hbInterval = setInterval(emitHeartbeat, 45_000);
+
+    return () => {
+      window.removeEventListener('online', onReconnectFlush);
+      clearInterval(hbInterval);
+      unsubSnap();
+      unsubStoreFeed();
+    };
+  }, [cloudUser, systemSetup.businessType, dedicatedMode, userRole, activeBranch.name, cashierName]);
 
   // Online/Offline listener + Cross-Window BroadcastChannel Smart Split Sync
   const broadcastChannelRef = React.useRef<BroadcastChannel | null>(null);
@@ -1819,6 +2089,8 @@ export default function App() {
       if (latestDevices.length > 0) setPairedDevices(latestDevices);
 
       if (cloudUser) {
+        const flushRes = await flushStoreOutboxQueue(cloudUser);
+        setPendingOutboxCount(flushRes.remaining);
         await pushWorkspaceToCloud({
           user: cloudUser,
           brandName: receiptSettings.cafeName || 'حِسبة POS',
@@ -1902,6 +2174,12 @@ export default function App() {
       }),
     };
     setAuditLogs((prev) => [newEntry, ...prev]);
+    pushStoreAuditLogRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      entry: newEntry,
+    }).catch(() => {});
   };
 
   // Petty Cash Drawer Payout Handler
@@ -1920,6 +2198,12 @@ export default function App() {
       approvedBy: approvedByLabel || 'المدير المناوب (PIN)',
     };
     setExpenses((prev) => [newExpense, ...prev]);
+    pushStoreExpenseRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      expense: newExpense,
+    }).catch(() => {});
   };
 
   // Edit / Correct an already-recorded Expense (updates both Management Expenses AND Cashier Drawer balance!)
@@ -1952,22 +2236,26 @@ export default function App() {
       hour12: true,
     });
 
+    const updatedExpense: Expense = {
+      ...targetExp,
+      title: resolvedTitle,
+      amount: newAmount,
+      isEdited: true,
+      originalAmount: targetExp.originalAmount ?? oldAmount,
+      editReason: editReason?.trim() || 'تصحيح خطأ إدخال في مبلغ المصروف',
+      lastEditedAt: nowTime,
+      approvedBy: resolvedApprover,
+    };
+
     setExpenses((prev) =>
-      prev.map((e) =>
-        e.id === expenseId
-          ? {
-              ...e,
-              title: resolvedTitle,
-              amount: newAmount,
-              isEdited: true,
-              originalAmount: e.originalAmount ?? oldAmount,
-              editReason: editReason?.trim() || 'تصحيح خطأ إدخال في مبلغ المصروف',
-              lastEditedAt: nowTime,
-              approvedBy: resolvedApprover,
-            }
-          : e
-      )
+      prev.map((e) => (e.id === expenseId ? updatedExpense : e))
     );
+    pushStoreExpenseRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      expense: updatedExpense,
+    }).catch(() => {});
 
     handleAddAuditLog({
       actionType: 'drawer_payout',
@@ -2090,7 +2378,25 @@ export default function App() {
     let enforcedTab: ActiveTab =
       params.targetTab || (params.role === 'admin' ? 'dashboard' : params.role === 'accountant' ? 'reports' : 'pos');
 
-    if (params.role === 'admin') {
+    if (dedicatedMode === 'pos') {
+      enforcedRole = params.role;
+      enforcedTab = 'pos';
+      try {
+        localStorage.setItem('hisba_session_role_v1', enforcedRole === 'cashier' ? 'cashier' : enforcedRole);
+      } catch (_e) {}
+    } else if (dedicatedMode === 'kds') {
+      enforcedRole = params.role;
+      enforcedTab = 'kds';
+      try {
+        localStorage.setItem('hisba_session_role_v1', enforcedRole === 'cashier' ? 'cashier' : enforcedRole);
+      } catch (_e) {}
+    } else if (dedicatedMode === 'admin') {
+      enforcedRole = params.role === 'manager' ? 'manager' : 'admin';
+      enforcedTab = params.targetTab === 'reports' ? 'reports' : 'dashboard';
+      try {
+        localStorage.setItem('hisba_session_role_v1', enforcedRole);
+      } catch (_e) {}
+    } else if (params.role === 'admin') {
       enforcedRole = 'admin';
       enforcedTab = 'dashboard';
       try {
@@ -2105,7 +2411,7 @@ export default function App() {
       setDedicatedMode(null);
     } else if (params.role === 'manager') {
       enforcedRole = 'manager';
-      enforcedTab = params.targetTab || 'pos';
+      enforcedTab = params.targetTab || 'dashboard';
       try {
         localStorage.setItem('hisba_session_role_v1', 'manager');
         localStorage.removeItem('hisba_dedicated_app_mode_v1');
@@ -2115,13 +2421,6 @@ export default function App() {
       try {
         localStorage.setItem('hisba_session_role_v1', 'cashier');
       } catch (_e) {}
-      if (dedicatedMode === 'pos') {
-        enforcedRole = 'cashier';
-        enforcedTab = 'pos';
-      } else if (dedicatedMode === 'kds') {
-        enforcedRole = 'cashier';
-        enforcedTab = 'kds';
-      }
     }
 
     setUserRole(enforcedRole);
@@ -2180,6 +2479,7 @@ export default function App() {
     setLastClosedShiftMessage(
       `تم تقفيل الوردية للكاشير (${cashierName}) وتسليم الإيراد بنجاح.`
     );
+    setIsPosSessionUnlocked(false);
     setIsAuthenticated(false);
   };
 
@@ -2187,6 +2487,8 @@ export default function App() {
     try {
       localStorage.removeItem('hisba_session_role_v1');
     } catch (_e) {}
+    setIsTemporaryBreakLock(false);
+    setIsPosSessionUnlocked(false);
     setIsAuthenticated(false);
   };
 
@@ -2443,6 +2745,17 @@ export default function App() {
       return [newKdsTicket, ...prev];
     });
 
+    // Real-time cloud event & offline-first outbox push
+    pushStoreOrderRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      order: {
+        ...orderWithPrintCount,
+        createdAtIso: orderWithPrintCount.createdAtIso || new Date().toISOString(),
+      },
+    }).catch(() => {});
+
     // Open thermal receipt modal automatically if configured, or print silently if Direct USB/Serial Printer is paired
     if (getDirectPrinterStatus().connected) {
       printOrderDirectEscPos(orderWithPrintCount, receiptSettings, currency).catch(() => {});
@@ -2571,6 +2884,13 @@ export default function App() {
     setOrders((prev) =>
       prev.map((o) => (o.id === targetOrder.id ? updatedOrder : o))
     );
+    pushStoreOrderRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      order: updatedOrder,
+      isRefundTransition: true,
+    }).catch(() => {});
 
     if (!isWaste) {
       setProducts((prev) =>
@@ -2677,6 +2997,15 @@ export default function App() {
     };
 
     setOrders((prev) => [completedOrder, ...prev]);
+    pushStoreOrderRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      order: {
+        ...completedOrder,
+        createdAtIso: completedOrder.createdAtIso || new Date().toISOString(),
+      },
+    }).catch(() => {});
 
     // Deduct stock for paid table items
     setProducts((prev) =>
@@ -3082,6 +3411,12 @@ export default function App() {
       } catch (_e) {}
       return next;
     });
+    pushStoreZReportRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      report,
+    }).catch(() => {});
 
     // If cashier entered extra expenses before closing, add them to Expenses log
     const extraExpenseDiff = Math.max(0, (report.drawerPayouts || 0) - drawerPayoutsTotal);
@@ -3105,6 +3440,12 @@ export default function App() {
         } catch (_e) {}
         return nextExp;
       });
+      pushStoreExpenseRealtime({
+        user: cloudUser,
+        brandName: receiptSettings.cafeName || 'حِسبة POS',
+        businessType: systemSetup.businessType || 'restaurant_cafe',
+        expense: closingExpense,
+      }).catch(() => {});
     }
 
     const totalDiff =
@@ -3205,6 +3546,93 @@ export default function App() {
     });
   };
 
+  const handleBulkUpdateProducts = (
+    updatedProducts: Product[],
+    extraCustomCategories?: DynamicMenuCategory[]
+  ) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    setProducts(updatedProducts);
+    persistProductsSafely(updatedProducts);
+    if (extraCustomCategories) {
+      setCustomCategories(extraCustomCategories);
+      persistCustomCategoriesSafely(extraCustomCategories);
+    }
+  };
+
+  const handleImportMenuPackage = (
+    pkg: HesbaMenuCatalogPackage,
+    importMode: 'replace' | 'merge'
+  ) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const activeMode = systemSetup.businessType || 'restaurant_cafe';
+    const activeGender =
+      systemSetup.salonGenderMode === 'women_salon' ? 'women_salon' : 'men_barber';
+    const suffix = getModeStorageKeySuffix(activeMode, activeGender);
+
+    const normalizedIncomingProducts: Product[] = pkg.products.map((p, idx) => ({
+      ...p,
+      id: p.id && p.id.startsWith('prod-') ? p.id : `prod-menu-${Date.now()}-${idx}`,
+    }));
+
+    if (importMode === 'replace') {
+      try {
+        localStorage.setItem(`hisba_preloaded_menu_only_v1_${suffix}`, '1');
+      } catch (_e) {}
+      setProducts(normalizedIncomingProducts);
+      persistProductsSafely(normalizedIncomingProducts, activeMode, activeGender);
+
+      const nextCats = Array.isArray(pkg.categories) ? pkg.categories : [];
+      setCustomCategories(nextCats);
+      persistCustomCategoriesSafely(nextCats, activeMode, activeGender);
+    } else {
+      setProducts((prev) => {
+        const mergedList = [...prev];
+        normalizedIncomingProducts.forEach((incoming) => {
+          const existingIdx = mergedList.findIndex(
+            (x) =>
+              x.id === incoming.id ||
+              (incoming.sku && x.sku && x.sku.toLowerCase() === incoming.sku.toLowerCase()) ||
+              (x.nameAr === incoming.nameAr && x.category === incoming.category)
+          );
+          if (existingIdx >= 0) {
+            mergedList[existingIdx] = {
+              ...mergedList[existingIdx],
+              ...incoming,
+              id: mergedList[existingIdx].id,
+            };
+          } else {
+            mergedList.unshift(incoming);
+          }
+        });
+        persistProductsSafely(mergedList, activeMode, activeGender);
+        return mergedList;
+      });
+
+      setCustomCategories((prev) => {
+        const map = new Map<string, DynamicMenuCategory>();
+        prev.forEach((c) => map.set(c.id, c));
+        (pkg.categories || []).forEach((c) => map.set(c.id, c));
+        const nextCats = Array.from(map.values()).sort(
+          (a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)
+        );
+        persistCustomCategoriesSafely(nextCats, activeMode, activeGender);
+        return nextCats;
+      });
+    }
+
+    if (pkg.storeName && pkg.storeName.trim()) {
+      const cleanName = pkg.storeName.trim();
+      setCustomStoreNameForActivity(activeMode, cleanName);
+      setReceiptSettings((prev) => {
+        const nextSettings = { ...prev, cafeName: cleanName };
+        try {
+          localStorage.setItem('royal_receipt_settings', JSON.stringify(nextSettings));
+        } catch (_e) {}
+        return nextSettings;
+      });
+    }
+  };
+
   const handleAddSupplier = (sup: Supplier) => {
     if (!requireActivatedLicenseForOperation()) return;
     setSuppliers((prev) => [sup, ...prev]);
@@ -3271,6 +3699,12 @@ export default function App() {
   const handleAddExpense = (exp: Expense) => {
     if (!requireActivatedLicenseForOperation()) return;
     setExpenses((prev) => [exp, ...prev]);
+    pushStoreExpenseRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      expense: exp,
+    }).catch(() => {});
   };
 
   // All drawer-funded expenses recorded in current shift/day
@@ -3454,27 +3888,32 @@ export default function App() {
     isPosSessionArmed && isAuthenticated && activeTab === 'pos' && !isPosSessionUnlocked;
 
   // 2. AUTHENTICATED APP VIEW
-  const useManagementSidebar = userRole !== 'cashier' && activeTab !== 'pos';
+  const useManagementSidebar =
+    dedicatedMode !== 'pos' &&
+    dedicatedMode !== 'kds' &&
+    userRole !== 'cashier' &&
+    activeTab !== 'pos';
+
+  const isPosOperationalTab = (tab: ActiveTab): boolean =>
+    tab === 'pos' ||
+    tab === 'tables' ||
+    tab === 'delivery' ||
+    tab === 'kds' ||
+    (tab === 'inventory' && permissions.cashier.canEditPrices);
 
   const resolvedNavTab: ActiveTab =
-    userRole === 'cashier' &&
-    activeTab !== 'pos' &&
-    activeTab !== 'tables' &&
-    activeTab !== 'delivery' &&
-    activeTab !== 'kds' &&
-    !(activeTab === 'inventory' && permissions.cashier.canEditPrices)
+    dedicatedMode === 'kds'
+      ? 'kds'
+      : (dedicatedMode === 'pos' || userRole === 'cashier') && !isPosOperationalTab(activeTab)
       ? 'pos'
       : activeTab;
 
   const handleNavTabSelect = (tab: ActiveTab) => {
-    if (
-      userRole === 'cashier' &&
-      tab !== 'pos' &&
-      tab !== 'tables' &&
-      tab !== 'delivery' &&
-      tab !== 'kds' &&
-      !(tab === 'inventory' && permissions.cashier.canEditPrices)
-    ) {
+    if (dedicatedMode === 'kds') {
+      setActiveTab('kds');
+      return;
+    }
+    if ((dedicatedMode === 'pos' || userRole === 'cashier') && !isPosOperationalTab(tab)) {
       setActiveTab('pos');
       return;
     }
@@ -3566,7 +4005,7 @@ export default function App() {
           onOpenDevicesModal={() => setIsDevicesModalOpen(true)}
           onSyncNow={handleTriggerManualCloudSync}
           isOnline={isOnline}
-          offlineQueueCount={!isOnline ? orders.length : 0}
+          offlineQueueCount={pendingOutboxCount > 0 ? pendingOutboxCount : !isOnline ? orders.length : 0}
           onOpenQrMenuModal={(tab) => {
             setQrMenuModalInitialTab(tab || 'qr_menu');
             setIsQrMenuModalOpen(true);
@@ -3593,6 +4032,7 @@ export default function App() {
             lowStockCount={lowStockCount}
             kdsCount={activeKdsCount}
             userRole={userRole}
+            dedicatedMode={dedicatedMode}
             occupiedTablesCount={occupiedTablesCount}
             activeDeliveriesCount={activeDeliveriesCount}
             kitchenWorkflow={systemSetup.kitchenWorkflow}
@@ -3617,6 +4057,7 @@ export default function App() {
             lowStockCount={lowStockCount}
             kdsCount={activeKdsCount}
             userRole={userRole}
+            dedicatedMode={dedicatedMode}
             occupiedTablesCount={occupiedTablesCount}
             activeDeliveriesCount={activeDeliveriesCount}
             kitchenWorkflow={systemSetup.kitchenWorkflow}
@@ -3685,7 +4126,7 @@ export default function App() {
             activeTab !== 'kds' &&
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
-            {userRole === 'admin' && (
+            {userRole === 'admin' && dedicatedMode !== 'pos' && (
               <div className="mb-2 rounded-lg bg-slate-900 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
                   <span className="hisba-status-pip online" />
@@ -3704,6 +4145,7 @@ export default function App() {
             <PosView
               key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
               products={products}
+              customCategories={customCategories}
             currentBranch={activeBranch}
             branches={branches}
             currency={currency}
@@ -3842,6 +4284,14 @@ export default function App() {
               setQrMenuModalInitialTab(tab || 'qr_menu');
               setIsQrMenuModalOpen(true);
             }}
+            isCloudConnected={Boolean(cloudUser)}
+            isOnline={isOnline}
+            isSyncingCloud={isSyncingCloud}
+            storeCloudCode={getActiveStoreCloudCode(cloudUser?.uid)}
+            pendingOutboxCount={pendingOutboxCount}
+            liveFeedState={liveStoreFeed}
+            onSyncNow={handleTriggerManualCloudSync}
+            onOpenCloudModal={() => setIsCloudModalOpen(true)}
           />
         )}
 
@@ -3852,6 +4302,7 @@ export default function App() {
           <InventoryView
             key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
             products={products}
+            customCategories={customCategories}
             recipes={recipes}
             branches={branches}
             currentBranch={activeBranch}
@@ -3861,6 +4312,8 @@ export default function App() {
             onUpdateProductStock={handleUpdateProductStock}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
+            onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
+            onImportMenuPackage={handleImportMenuPackage}
             onAddRecipe={handleAddRecipe}
             onDeleteRecipe={handleDeleteRecipe}
             onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
@@ -4012,6 +4465,12 @@ export default function App() {
             activeBranch={activeBranch}
             businessType={systemSetup.businessType}
             ownerEmail={systemSetup.ownerAlertEmail || 'engmohnabil1@gmail.com'}
+            isCloudConnected={Boolean(cloudUser)}
+            lastCloudSyncIso={lastCloudSyncIso}
+            storeCloudCode={getActiveStoreCloudCode(cloudUser?.uid)}
+            pendingOutboxCount={pendingOutboxCount}
+            onSyncNow={handleTriggerManualCloudSync}
+            onOpenCloudModal={() => setIsCloudModalOpen(true)}
           />
         )}
 
@@ -4196,6 +4655,7 @@ export default function App() {
         }}
         currentStoreName={receiptSettings.cafeName}
         currentBusinessType={systemSetup.businessType}
+        pendingOutboxCount={pendingOutboxCount}
         onFactoryResetNewStore={(cfg) => {
           // 1. Update System Setup & Business Mode
           const nextSetup: SystemSetupConfig = {

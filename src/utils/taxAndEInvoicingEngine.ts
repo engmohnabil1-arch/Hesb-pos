@@ -4,7 +4,14 @@
  * ونظام الضرائب المرن وطرق الدفع الخليجية والمصرية وتقارير X & Z والتاريخ الهجري
  */
 
-import { CartItem, Order, ReceiptSettings, ShiftZReport } from '../types';
+import {
+  CartItem,
+  Order,
+  ReceiptSettings,
+  ShiftZReport,
+  getCartItemDisplayTitle,
+  getCartItemUnitPrice,
+} from '../types';
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -188,7 +195,8 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
 
   const linesXml = order.items
     .map((item, idx) => {
-      const lineTotal = Number((item.product.price * item.quantity).toFixed(2));
+      const unitPrice = getCartItemUnitPrice(item);
+      const lineTotal = Number((unitPrice * item.quantity).toFixed(2));
       const vatRate = item.product.isTaxExempt ? 0 : (settings.taxRatePercent || 15);
       const lineTax = Number((lineTotal * (vatRate / 100)).toFixed(2));
       return `    <cac:InvoiceLine>
@@ -200,7 +208,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         <cbc:RoundingAmount currencyID="SAR">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
       </cac:TaxTotal>
       <cac:Item>
-        <cbc:Name>${escapeXml(item.product.nameAr)}</cbc:Name>
+        <cbc:Name>${escapeXml(getCartItemDisplayTitle(item))}</cbc:Name>
         <cac:ClassifiedTaxCategory>
           <cbc:ID>${item.product.isTaxExempt ? 'E' : 'S'}</cbc:ID>
           <cbc:Percent>${vatRate}</cbc:Percent>
@@ -210,7 +218,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         </cac:ClassifiedTaxCategory>
       </cac:Item>
       <cac:Price>
-        <cbc:PriceAmount currencyID="SAR">${Number(item.product.price).toFixed(2)}</cbc:PriceAmount>
+        <cbc:PriceAmount currencyID="SAR">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
       </cac:Price>
     </cac:InvoiceLine>`;
     })
@@ -302,7 +310,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   const totalAmount = order.total || 0;
 
   const invoiceLines = order.items.map((item, index) => {
-    const unitPrice = item.product.price;
+    const unitPrice = getCartItemUnitPrice(item);
     const quantity = item.quantity;
     const lineSubtotal = unitPrice * quantity;
     const isExempt = !!item.product.isTaxExempt;
@@ -313,7 +321,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
       lineReference: `${index + 1}`,
       itemCode: item.product.barcode || item.product.sku || `ITEM-${item.product.id}`,
       itemType: 'GS1',
-      description: item.product.nameAr,
+      description: getCartItemDisplayTitle(item),
       unitType: item.product.unit || 'EA',
       quantity,
       unitPrice,
@@ -412,7 +420,7 @@ export function calculateOrderTaxes(params: {
   let exemptRaw = 0;
 
   for (const item of items) {
-    const itemTotal = (item.product?.price || 0) * (item.quantity || 1);
+    const itemTotal = (getCartItemUnitPrice(item) || 0) * (item.quantity || 1);
     rawSubtotal += itemTotal;
     if (item.product?.isTaxExempt) {
       exemptRaw += itemTotal;

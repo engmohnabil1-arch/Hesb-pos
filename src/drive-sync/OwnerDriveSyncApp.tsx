@@ -4,9 +4,11 @@ import {
   Archive,
   ArrowRight,
   Ban,
+  Camera,
   CheckCircle2,
   Clock,
   CloudUpload,
+  Copy,
   Download,
   ExternalLink,
   FileCode,
@@ -20,13 +22,16 @@ import {
   LogOut,
   Monitor,
   PackageCheck,
+  Paperclip,
   Play,
   Power,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Square,
+  Terminal,
   Upload,
   X,
 } from 'lucide-react';
@@ -35,6 +40,7 @@ import {
   clearCachedDriveAccessToken,
   getCachedDriveAccessToken,
   initDriveAuth,
+  isDriveAccessTokenLikelyValid,
   isVerifiedOwnerUser,
   listOwnerDeviceActivations,
   listOwnerIssuedLicenses,
@@ -57,9 +63,11 @@ import {
 } from '../utils/googleDriveUploader';
 import {
   getActivityArabicTitle,
+  getPublicShareableOrigin,
   inspectSignedLicenseToken,
   type InspectedSignedLicense,
 } from '../utils/licenseManager';
+import { DeterministicQrSvg } from '../components/SmartQrMenuModal';
 import {
   buildDynamicApkPackageZipBlob,
   buildStandaloneBundleHtmlString,
@@ -80,8 +88,10 @@ import {
   fetchProtectedCoreHtml,
   type OwnerVaultBackendStatus,
 } from '../utils/standaloneKeygenBuilder';
+import type { HesbaMenuCatalogPackage } from '../utils/menuCatalogPackage';
+import { SmartMenuVisionStudio } from './SmartMenuVisionStudio';
 
-type StudioTab = 'drive_sync' | 'single_packager' | 'cloud_licenses';
+type StudioTab = 'drive_sync' | 'single_packager' | 'cloud_licenses' | 'menu_vision';
 
 interface SectorUploadVariant {
   variantKey: string;
@@ -165,9 +175,11 @@ function buildSectorDriveReadme(variant: SectorUploadVariant): string {
     `   - أو افتح ملف Hesba-Cashier-POS-${variant.activityId}...html لشاشة الكاشير فقط.`,
     `   - أو شغّل Hesba-Owner-Admin-${variant.activityId}...html لشاشة الإدارة والمالك فقط.`,
     '',
-    '2) التثبيت كتطبيق ويندوز أصلي (.EXE) على جهاز العميل:',
-    '   - شغّل ملف Hesba-EXE-Setup-Wizard-*.bat (يضبط المسار C:\\Users\\Public\\HesbaPOS',
-    '     وينشئ اختصارات سطح المكتب ويشغّل تطبيق .EXE معزول أوفلاين 100%).',
+    '2) التشغيل المحلي عبر سكربت الاختصار (.bat):',
+    '   - شغّل ملف Hesba-EXE-Setup-Wizard-*.bat (ينشئ مجلد C:\\Users\\Public\\HesbaPOS',
+    '     واختصارات سطح المكتب لتشغيل نسخة الويب الأوفلاين محلياً — وليس مُثبّت Electron .exe).',
+    '   - لإصدار مُثبّت Electron (.EXE) أو تطبيق Android (.APK) الرسمي، استخدم خط البناء',
+    '     في GitHub Actions (.github/workflows/build-native-apps.yml) أو جهاز التطوير المحلي.',
     '',
     '3) التفعيل والترخيص (حماية Ed25519 بدون إنترنت):',
     '   - عند التشغيل على كمبيوتر جديد سيظهر سيريال فريد للكمبيوتر (HSB-XXXX-XXXX).',
@@ -186,6 +198,9 @@ const EXPECTED_PUBLIC_KEY_HEX =
 interface DriveReleaseManifest {
   version: number;
   coreBundleUpdatedAt: string | null;
+  coreBundleHash?: string | null;
+  latestSourceUpdatedAt?: string | null;
+  authorityConsoleSizeBytes?: number;
   uploadedAtIso: string;
   sectorsCount: number;
   totalFiles: number;
@@ -312,6 +327,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [vaultStatus, setVaultStatus] = useState<OwnerVaultBackendStatus | null>(null);
+  const [vaultStatusError, setVaultStatusError] = useState<string>('');
   const [isLoadingVaultStatus, setIsLoadingVaultStatus] = useState<boolean>(false);
 
   // ---------------- TAB 1: GOOGLE DRIVE BATCH SYNC ----------------
@@ -330,6 +346,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
   const [confirmDriveModalOpen, setConfirmDriveModalOpen] = useState<boolean>(false);
   const [isUploadingToDrive, setIsUploadingToDrive] = useState<boolean>(false);
+  const [uploadErrorBanner, setUploadErrorBanner] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState<{
     done: number;
     total: number;
@@ -355,9 +372,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
   const [salonGender, setSalonGender] = useState<'men_barber' | 'women_salon'>('men_barber');
   const [selectedRole, setSelectedRole] = useState<'pos_only' | 'admin_only' | 'kds_only' | 'all'>('all');
   const [customStoreName, setCustomStoreName] = useState<string>('');
+  const [pairingStoreCode, setPairingStoreCode] = useState<string>('');
   const [cleanStart, setCleanStart] = useState<boolean>(true);
   const [embeddedHsb2Input, setEmbeddedHsb2Input] = useState<string>('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [activePreloadedMenu, setActivePreloadedMenu] =
+    useState<HesbaMenuCatalogPackage | null>(null);
 
   // ---------------- TAB 3: CLOUD LICENSES & KILL SWITCH ----------------
   const [tokenInput, setTokenInput] = useState<string>('');
@@ -378,6 +398,21 @@ export const OwnerDriveSyncApp: React.FC = () => {
     }, 4500);
   }, []);
 
+  const handleAttachPreloadedMenu = useCallback(
+    (pkg: HesbaMenuCatalogPackage | null) => {
+      setActivePreloadedMenu(pkg);
+      if (pkg) {
+        if (pkg.businessType) {
+          setSelectedSector(pkg.businessType);
+        }
+        if (pkg.storeName && !customStoreName.trim()) {
+          setCustomStoreName(pkg.storeName);
+        }
+      }
+    },
+    [customStoreName]
+  );
+
   useEffect(() => {
     const unsub = initDriveAuth(
       (user, token) => {
@@ -397,10 +432,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
   }, []);
 
   const handleGoogleDriveSignIn = async () => {
+    const hadPermissionError = Boolean(authError);
     setAuthError('');
     setIsSigningIn(true);
     try {
-      const { user, accessToken } = await signInForGoogleDrive();
+      const { user, accessToken } = await signInForGoogleDrive({
+        forceConsent: hadPermissionError,
+      });
       setAuthUser(user);
       setDriveAccessToken(accessToken);
     } catch (err) {
@@ -412,6 +450,31 @@ export const OwnerDriveSyncApp: React.FC = () => {
     }
   };
 
+  const refreshVaultBackendStatus = useCallback(async (): Promise<OwnerVaultBackendStatus | null> => {
+    if (!authUser || !isVerifiedOwnerUser(authUser)) return null;
+    setIsLoadingVaultStatus(true);
+    setVaultStatusError('');
+    try {
+      const idToken = await authUser.getIdToken();
+      const status = await fetchOwnerVaultStatus(idToken);
+      setVaultStatus(status);
+      if (status.coreBundleError) {
+        setVaultStatusError(status.coreBundleError);
+      }
+      return status;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'تعذر فحص وبناء النواة المحلية في الخزنة المحمية.';
+      setVaultStatus(null);
+      setVaultStatusError(msg);
+      return null;
+    } finally {
+      setIsLoadingVaultStatus(false);
+    }
+  }, [authUser]);
+
   const checkDriveReleaseManifest = useCallback(
     async (explicitVault?: OwnerVaultBackendStatus | null) => {
       const token = driveAccessToken || getCachedDriveAccessToken();
@@ -420,6 +483,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
       setDriveSyncCheck((prev) => ({ ...prev, status: 'checking' }));
       try {
+        const activeVault =
+          explicitVault !== undefined
+            ? explicitVault
+            : await refreshVaultBackendStatus();
+
         const folder = await findDriveFolderIfExists(token, targetFolderName);
         if (!folder) {
           setDriveSyncCheck({
@@ -456,7 +524,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
             authorityFolderUrl,
             hasAuthorityInDrive,
             message:
-              'المجلد موجود على Drive من إصدار سابق (بدون بيان التحديث ودليل البدء السريع والمفتاح الجديد Ed25519). اضغط «تحديث Google Drive الآن» لرفع كل الملفات وبضمنها برنامج التفعيل بالاسم العربي.',
+              'المجلد موجود على Drive من إصدار سابق (بدون بيان التحديث ودليل البدء السريع والمفتاح الجديد Ed25519). اضغط «تحديث Google Drive الآن» لرفع كل الملفات.',
           });
           return;
         }
@@ -474,12 +542,55 @@ export const OwnerDriveSyncApp: React.FC = () => {
         }
 
         const manifest = JSON.parse(rawJson) as Partial<DriveReleaseManifest>;
-        const activeVault = explicitVault ?? vaultStatus;
+        if (!activeVault) {
+          setDriveSyncCheck({
+            status: 'error',
+            lastUploadedIso: manifest.uploadedAtIso,
+            driveCoreUpdatedAt: manifest.coreBundleUpdatedAt ?? null,
+            drivePublicKeyHex: manifest.publicKeyHex,
+            driveUrl: folder.webViewLink,
+            authorityFolderUrl,
+            hasAuthorityInDrive,
+            message:
+              vaultStatusError ||
+              'تعذر التحقق من حالة الخزنة المحلية على الخادم لمقارنتها مع Google Drive.',
+          });
+          return;
+        }
+
+        if (!activeVault.coreBundleReady || activeVault.coreBundleStale) {
+          setDriveSyncCheck({
+            status: 'outdated',
+            lastUploadedIso: manifest.uploadedAtIso,
+            driveCoreUpdatedAt: manifest.coreBundleUpdatedAt ?? null,
+            drivePublicKeyHex: manifest.publicKeyHex,
+            driveUrl: folder.webViewLink,
+            authorityFolderUrl,
+            hasAuthorityInDrive,
+            message:
+              activeVault.coreBundleError ||
+              'تم تعديل ملفات أو شاشات جديدة محلياً لم تُبنَ وتُرفع إلى Google Drive بعد — اضغط «تحديث Google Drive الآن».',
+          });
+          return;
+        }
+
         const keyMismatch = manifest.publicKeyHex !== EXPECTED_PUBLIC_KEY_HEX;
-        const bundleMismatch = Boolean(
-          activeVault?.coreBundleUpdatedAt &&
+        const hashMismatch = Boolean(
+          activeVault.coreBundleHash &&
+            manifest.coreBundleHash &&
+            manifest.coreBundleHash !== activeVault.coreBundleHash
+        );
+        const timestampMismatch = Boolean(
+          (!manifest.coreBundleHash || !activeVault.coreBundleHash) &&
+            activeVault.coreBundleUpdatedAt &&
             manifest.coreBundleUpdatedAt !== activeVault.coreBundleUpdatedAt
         );
+        const authorityMismatch = Boolean(
+          activeVault.authorityConsoleSizeBytes &&
+            manifest.authorityConsoleSizeBytes &&
+            manifest.authorityConsoleSizeBytes !== activeVault.authorityConsoleSizeBytes
+        );
+        const bundleMismatch = hashMismatch || timestampMismatch || authorityMismatch;
 
         if (keyMismatch || bundleMismatch || !hasAuthorityInDrive) {
           setDriveSyncCheck({
@@ -494,7 +605,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               ? 'مجلد أداة التفعيل غير مكتمل على Drive — اضغط «تحديث Google Drive الآن» لرفع برنامج التفعيل المعزول.'
               : keyMismatch
                 ? 'يوجد مفتاح تشفير Ed25519 محدّث محلياً — النسخ المرفوعة على Drive تحتاج تحديثاً فورياً لتطابق المفتاح الجديد.'
-                : 'تم تعديل أو بناء نواة جديدة للبرنامج محلياً بعد آخر رفع إلى Google Drive — اضغط لتحديث Drive الآن.',
+                : 'تم تعديل الكود البرمجي أو بناء نواة جديدة محلياً بعد آخر رفع إلى Google Drive — اضغط لتحديث Drive الآن.',
           });
         } else {
           setDriveSyncCheck({
@@ -505,7 +616,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
             driveUrl: folder.webViewLink,
             authorityFolderUrl,
             hasAuthorityInDrive,
-            message: 'النسخ المرفوعة على Google Drive مطابقة تماماً لآخر بناء ونواة متوفرة محلياً.',
+            message: 'النسخ المرفوعة على Google Drive مطابقة تماماً لآخر كود وبناء متوفر محلياً.',
           });
         }
       } catch (err) {
@@ -524,24 +635,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
         });
       }
     },
-    [driveAccessToken, releaseFolderName, vaultStatus]
+    [driveAccessToken, releaseFolderName, refreshVaultBackendStatus, vaultStatusError]
   );
-
-  const refreshVaultBackendStatus = useCallback(async () => {
-    if (!authUser || !isVerifiedOwnerUser(authUser)) return;
-    setIsLoadingVaultStatus(true);
-    try {
-      const idToken = await authUser.getIdToken();
-      const status = await fetchOwnerVaultStatus(idToken);
-      setVaultStatus(status);
-      return status;
-    } catch {
-      setVaultStatus(null);
-      return null;
-    } finally {
-      setIsLoadingVaultStatus(false);
-    }
-  }, [authUser]);
 
   const refreshCloudLedger = useCallback(async () => {
     if (!authUser || !isVerifiedOwnerUser(authUser)) return;
@@ -644,20 +739,33 @@ export const OwnerDriveSyncApp: React.FC = () => {
       showToast('err', 'يرجى تسجيل الدخول بحساب المالك أولاً.');
       return;
     }
-    const token = driveAccessToken || getCachedDriveAccessToken();
+    const token =
+      driveAccessToken && isDriveAccessTokenLikelyValid()
+        ? driveAccessToken
+        : getCachedDriveAccessToken();
     if (!token) {
-      showToast('err', 'انتهت جلسة Google Drive. يرجى إعادة الربط بحساب Google.');
+      const expiredMsg =
+        'انتهت صلاحية جلسة Google Drive. يرجى إعادة تسجيل الدخول بحساب Google للمتابعة.';
       clearCachedDriveAccessToken();
       setDriveAccessToken(null);
+      setAuthError(expiredMsg);
+      showToast('err', expiredMsg);
       return;
     }
 
     abortUploadRef.current = false;
     setIsUploadingToDrive(true);
+    setUploadErrorBanner('');
     setUploadLogs([]);
     setDriveFolderUrl('');
     const total = estimatedUploadPlan.totalFiles;
     let done = 0;
+    let currentStepLabel = 'تهيئة الرفع إلى Google Drive';
+
+    const updateStepProgress = (label: string) => {
+      currentStepLabel = label;
+      setUploadProgress({ done, total, currentLabel: label });
+    };
 
     const pushLog = (entry: UploadLogItem) => {
       setUploadLogs((prev) => [entry, ...prev]);
@@ -665,6 +773,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
     const advanceProgress = (label: string) => {
       done += 1;
+      currentStepLabel = label;
       setUploadProgress({ done, total, currentLabel: label });
     };
 
@@ -676,6 +785,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
       data: Blob | Uint8Array | string;
       sectorCode: string;
     }) => {
+      currentStepLabel = params.fileName;
+      setUploadProgress({
+        done,
+        total,
+        currentLabel: `جاري رفع: ${params.fileName}`,
+      });
       const existingFileId = params.existingMap.get(params.fileName);
       const res = await uploadDriveFile({
         accessToken: token,
@@ -692,22 +807,24 @@ export const OwnerDriveSyncApp: React.FC = () => {
         fileName: params.fileName,
         status: res.updated ? 'updated' : 'uploaded',
       });
+      // Mild pacing between sequential uploads to stay well below Drive per-second write limits
+      await new Promise((r) => setTimeout(r, 80));
     };
 
     try {
-      setUploadProgress({
-        done: 0,
-        total,
-        currentLabel: 'جاري سحب نواة المنظومة المشفرة من الخزنة المحمية...',
-      });
+      updateStepProgress('جاري بناء وسحب أحدث نسخة من نواة المنظومة في الخزنة المحمية...');
       const idToken = await authUser.getIdToken(true);
       const preloadedCoreHtml = await fetchProtectedCoreHtml(idToken);
+      const freshVaultAfterCore = await fetchOwnerVaultStatus(idToken, {
+        skipAutoBuild: true,
+      }).catch(() => vaultStatus);
+      if (freshVaultAfterCore) {
+        setVaultStatus(freshVaultAfterCore);
+      }
 
-      setUploadProgress({
-        done: 0,
-        total,
-        currentLabel: `جاري تجهيز المجلد الرئيسي «${releaseFolderName.trim()}» في Google Drive...`,
-      });
+      updateStepProgress(
+        `جاري تجهيز المجلد الرئيسي «${releaseFolderName.trim()}» في Google Drive...`
+      );
       const rootFolder = await findOrCreateDriveFolder(token, releaseFolderName.trim());
       setDriveFolderUrl(rootFolder.webViewLink);
 
@@ -819,6 +936,17 @@ export const OwnerDriveSyncApp: React.FC = () => {
         const existingFiles = await listDriveFilesInFolder(token, secFolder.id);
         const existingMap = new Map(existingFiles.map((f) => [f.name, f.id]));
 
+        const variantBuildOptions = {
+          ...sharedBuildOptions,
+          ...(activePreloadedMenu &&
+          variant.activityId === activePreloadedMenu.businessType
+            ? {
+                preloadedMenu: activePreloadedMenu,
+                customStoreName: activePreloadedMenu.storeName || undefined,
+              }
+            : {}),
+        };
+
         if (includeHtmlBundles && !abortUploadRef.current) {
           const targets: Array<'full' | 'pos' | 'admin' | 'kds'> = variant.hasKds
             ? ['full', 'pos', 'admin', 'kds']
@@ -831,7 +959,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               variant.activityId,
               driveCleanStart,
               variant.salonGender,
-              sharedBuildOptions
+              variantBuildOptions
             );
             await uploadWithMap({
               folderId: secFolder.id,
@@ -851,8 +979,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
             driveCleanStart,
             variant.salonGender,
             'all',
-            undefined,
-            sharedBuildOptions
+            variantBuildOptions.customStoreName,
+            variantBuildOptions
           );
           await uploadWithMap({
             folderId: secFolder.id,
@@ -869,7 +997,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
             variant.activityId,
             driveCleanStart,
             variant.salonGender,
-            sharedBuildOptions
+            variantBuildOptions
           );
           const zipName =
             variant.activityId === 'beauty_salon'
@@ -898,14 +1026,19 @@ export const OwnerDriveSyncApp: React.FC = () => {
       }
 
       if (!abortUploadRef.current) {
-        const latestVaultStatus = await fetchOwnerVaultStatus(idToken).catch(() => vaultStatus);
+        const latestVaultStatus = await fetchOwnerVaultStatus(idToken, {
+          skipAutoBuild: true,
+        }).catch(() => freshVaultAfterCore || vaultStatus);
         if (latestVaultStatus) {
           setVaultStatus(latestVaultStatus);
         }
         const uploadedAtIso = new Date().toISOString();
         const manifestPayload: DriveReleaseManifest = {
-          version: 2,
+          version: 3,
           coreBundleUpdatedAt: latestVaultStatus?.coreBundleUpdatedAt || null,
+          coreBundleHash: latestVaultStatus?.coreBundleHash || null,
+          latestSourceUpdatedAt: latestVaultStatus?.latestSourceUpdatedAt || null,
+          authorityConsoleSizeBytes: latestVaultStatus?.authorityConsoleSizeBytes || undefined,
           uploadedAtIso,
           sectorsCount: selectedVariants.length,
           totalFiles: done + 1,
@@ -947,10 +1080,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
         showToast('err', err.message);
       } else {
         const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء الرفع إلى Google Drive';
+        setUploadErrorBanner(`${currentStepLabel}: ${msg}`);
         pushLog({
           id: `${Date.now()}-err`,
           sectorCode: 'ERR',
-          fileName: uploadProgress.currentLabel || 'Upload',
+          fileName: currentStepLabel || 'Upload',
           status: 'error',
           message: msg,
         });
@@ -979,6 +1113,71 @@ export const OwnerDriveSyncApp: React.FC = () => {
     if (!embeddedHsb2Input.trim()) return null;
     return inspectSignedLicenseToken(embeddedHsb2Input);
   }, [embeddedHsb2Input]);
+
+  const officialClientPwaUrl = useMemo(() => {
+    const origin = getPublicShareableOrigin();
+    const params = new URLSearchParams();
+    params.set('activity', selectedSector);
+    params.set('lock', '1');
+    if (selectedRole === 'pos_only') params.set('app', 'pos');
+    else if (selectedRole === 'admin_only') params.set('app', 'admin');
+    else if (selectedRole === 'kds_only') params.set('app', 'kds');
+    if (cleanStart) params.set('clean', '1');
+    if (customStoreName.trim()) params.set('storeName', customStoreName.trim());
+    if (pairingStoreCode.trim()) params.set('store', pairingStoreCode.trim());
+    return `${origin}/app?${params.toString()}`;
+  }, [selectedSector, selectedRole, cleanStart, customStoreName, pairingStoreCode]);
+
+  const handleCopyText = useCallback(
+    async (text: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('ok', `تم نسخ ${label} بنجاح.`);
+      } catch {
+        showToast('err', 'تعذر النسخ التلقائي — يرجى النسخ يدوياً.');
+      }
+    },
+    [showToast]
+  );
+
+  const handleDownloadElectronClientConfig = useCallback(() => {
+    const roleMode =
+      selectedRole === 'pos_only'
+        ? 'pos'
+        : selectedRole === 'admin_only'
+          ? 'admin'
+          : selectedRole === 'kds_only'
+            ? 'kds'
+            : 'full';
+    const payload = {
+      app: 'Hesba POS',
+      mode: roleMode,
+      activity: selectedSector,
+      lock: true,
+      clean: cleanStart,
+      storeName: customStoreName.trim() || undefined,
+      store: pairingStoreCode.trim() || undefined,
+      salonGender: selectedSector === 'beauty_salon' ? salonGender : undefined,
+      generatedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hesba-client-config.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1000);
+    showToast(
+      'ok',
+      'تم تنزيل hesba-client-config.json — ضعه بجوار Hesba-POS-Portable-2026.exe لتشغيل النسخة المخصصة.'
+    );
+  }, [selectedRole, selectedSector, cleanStart, customStoreName, pairingStoreCode, salonGender, showToast]);
 
   const runPackagerAction = async (
     key: string,
@@ -1301,6 +1500,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
             { id: 'drive_sync' as StudioTab, label: '١. رفع المنظومة كاملة إلى Google Drive', icon: FolderUp },
             { id: 'single_packager' as StudioTab, label: '٢. بناء وتنزيل نسخة مخصصة لعميل واحد', icon: Layers },
             { id: 'cloud_licenses' as StudioTab, label: '٣. نشر وإدارة التراخيص السحابية (Kill Switch)', icon: CloudUpload },
+            { id: 'menu_vision' as StudioTab, label: '٤. مصوّر المنيو الذكي (AI Vision)', icon: Camera },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -1351,9 +1551,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 ${
                   driveSyncCheck.status === 'up_to_date'
                     ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                    : driveSyncCheck.status === 'outdated' || driveSyncCheck.status === 'not_uploaded'
-                      ? 'bg-amber-50 border-amber-300 text-amber-950'
-                      : 'bg-white border-slate-200 text-slate-900'
+                    : driveSyncCheck.status === 'error'
+                      ? 'bg-rose-50 border-rose-300 text-rose-950'
+                      : driveSyncCheck.status === 'outdated' || driveSyncCheck.status === 'not_uploaded'
+                        ? 'bg-amber-50 border-amber-300 text-amber-950'
+                        : 'bg-white border-slate-200 text-slate-900'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -1362,20 +1564,24 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       <Loader2 className="h-5 w-5 animate-spin text-emerald-700 shrink-0 mt-0.5" />
                     ) : driveSyncCheck.status === 'up_to_date' ? (
                       <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : driveSyncCheck.status === 'error' ? (
+                      <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
                     ) : (
                       <Clock className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                     )}
                     <div>
                       <div className="text-sm font-extrabold">
                         {driveSyncCheck.status === 'checking'
-                          ? 'جاري فحص حالة التحديثات على Google Drive...'
+                          ? 'جاري فحص وبناء التحديثات ومقارنتها مع Google Drive...'
                           : driveSyncCheck.status === 'up_to_date'
                             ? 'حالة المزامنة: Google Drive محدّث بآخر إصدار ✓'
-                            : driveSyncCheck.status === 'outdated'
-                              ? 'تنبيه تحديث: يوجد بناء أحدث لم يُرفع إلى Google Drive بعد'
-                              : driveSyncCheck.status === 'not_uploaded'
-                                ? 'لم يتم رفع حزمة الإصدارات إلى Google Drive بعد'
-                                : 'حالة المزامنة مع Google Drive'}
+                            : driveSyncCheck.status === 'error'
+                              ? 'تعذر فحص حالة المزامنة على Google Drive'
+                              : driveSyncCheck.status === 'outdated'
+                                ? 'تنبيه تحديث: يوجد بناء أو ملفات أحدث لم تُرفع إلى Google Drive بعد'
+                                : driveSyncCheck.status === 'not_uploaded'
+                                  ? 'لم يتم رفع حزمة الإصدارات إلى Google Drive بعد'
+                                  : 'حالة المزامنة مع Google Drive'}
                       </div>
                       <p className="text-xs mt-1 opacity-90 leading-5">
                         {driveSyncCheck.message ||
@@ -1406,7 +1612,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   </button>
 
                   {(driveSyncCheck.status === 'outdated' ||
-                    driveSyncCheck.status === 'not_uploaded') &&
+                    driveSyncCheck.status === 'not_uploaded' ||
+                    driveSyncCheck.status === 'error') &&
                     !isUploadingToDrive && (
                       <button
                         type="button"
@@ -1508,6 +1715,70 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       <span>فتح مجلد التفعيل في Drive</span>
                     </a>
                   )}
+                </div>
+              </div>
+            </div>
+
+            {activePreloadedMenu && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950">
+                <div className="flex items-center gap-2 font-bold">
+                  <Paperclip className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <span>
+                    يوجد منيو مخصص مرفق («{activePreloadedMenu.storeName || 'عميل'}» · {activePreloadedMenu.products.length} صنفاً) — عند الرفع إلى Google Drive سيتم دمجه تلقائياً داخل قطاع ({activePreloadedMenu.businessType}).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActivePreloadedMenu(null)}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 font-bold cursor-pointer"
+                >
+                  فصل المنيو المدمج
+                </button>
+              </div>
+            )}
+
+            {/* Official 3-Platform Native Distribution Architecture Banner */}
+            <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <PackageCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>قنوات البناء والتوزيع (توضيح معماري صريح)</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('single_packager')}
+                  className="px-3 py-1.5 rounded-lg bg-[#050C0A] hover:bg-slate-800 text-emerald-300 text-[11px] font-bold cursor-pointer"
+                >
+                  فتح استوديو التسليم والإعداد (التبويب ٢)
+                </button>
+              </div>
+              <div className="grid md:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+                  <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Monitor className="h-3.5 w-3.5 text-emerald-700" />
+                    <span>١. مُثبّت ويندوز الرسمي (Electron .EXE)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-5">
+                    يُبنى من مجلد <code className="font-mono">electron/</code> عبر GitHub Actions (Windows runner) أو على جهاز Windows (<code className="font-mono">npm run electron:build</code>) لإخراج ملف <code className="font-mono">.exe</code> فعلي.
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+                  <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Smartphone className="h-3.5 w-3.5 text-emerald-700" />
+                    <span>٢. تطبيق أندرويد الرسمي (Capacitor .APK)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-5">
+                    مشروع <code className="font-mono">android/</code> (<code className="font-mono">com.hesba.pos</code>) يُجمّع إلى ملف <code className="font-mono">.apk</code> فعلي عبر GitHub Actions (Java 21 + Android SDK) أو Android Studio.
+                  </p>
+                </div>
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
+                  <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-emerald-700" />
+                    <span>٣. رابط المتابعة السحابية للمالك (/app)</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-900 leading-5">
+                    نقطة <code className="font-mono">/app</code> معزولة عن الموقع العام وتعرض تقارير المبيعات والمراقبة اللحظية للمالك والإدارة على الهاتف والآيباد.
+                  </p>
                 </div>
               </div>
             </div>
@@ -1655,7 +1926,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onChange={(e) => setIncludeExeWizard(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>مُسطّب الويندوز (.EXE Setup Wizard .bat)</span>
+                    <span>سكربت إعداد واختصارات محلي للويندوز (.BAT — مؤقت)</span>
                   </label>
                   <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
                     <input
@@ -1685,7 +1956,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onChange={(e) => setIncludeApkZip(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>حزمة أندرويد المجمعة (.ZIP لكل قطاع — حجم إضافي)</span>
+                    <span>أرشيف ويب أوفلاين مجمّع (.ZIP — ملفات HTML وليست .APK)</span>
                   </label>
                   <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
                     <input
@@ -1779,6 +2050,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </div>
               )}
 
+              {uploadErrorBanner && (
+                <div className="rounded-xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-xs font-bold text-rose-900 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span className="leading-5">{uploadErrorBanner}</span>
+                </div>
+              )}
+
               <div className="max-h-[420px] overflow-y-auto space-y-1.5 pr-0.5">
                 {uploadLogs.length === 0 ? (
                   <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 space-y-2">
@@ -1791,31 +2069,38 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   uploadLogs.map((item) => (
                     <div
                       key={item.id}
-                      className={`rounded-xl px-3 py-2 border text-[11px] flex items-center justify-between gap-2 ${
+                      className={`rounded-xl px-3 py-2 border text-[11px] space-y-1 ${
                         item.status === 'error'
                           ? 'bg-rose-50 border-rose-200 text-rose-900'
                           : 'bg-slate-50 border-slate-200 text-slate-800'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 shrink-0">
-                          {item.sectorCode}
-                        </span>
-                        <span className="font-mono truncate" dir="ltr">
-                          {item.fileName}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 shrink-0">
+                            {item.sectorCode}
+                          </span>
+                          <span className="font-mono truncate" dir="ltr">
+                            {item.fileName}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-bold shrink-0 ${
+                            item.status === 'error' ? 'text-rose-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {item.status === 'uploaded'
+                            ? 'جديد ✓'
+                            : item.status === 'updated'
+                              ? 'تحديث ✓'
+                              : 'خطأ'}
                         </span>
                       </div>
-                      <span
-                        className={`font-bold shrink-0 ${
-                          item.status === 'error' ? 'text-rose-700' : 'text-emerald-700'
-                        }`}
-                      >
-                        {item.status === 'uploaded'
-                          ? 'جديد ✓'
-                          : item.status === 'updated'
-                            ? 'تحديث ✓'
-                            : 'خطأ'}
-                      </span>
+                      {item.message && (
+                        <div className="text-[10.5px] font-semibold text-rose-800 leading-4 break-words">
+                          {item.message}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1828,14 +2113,42 @@ export const OwnerDriveSyncApp: React.FC = () => {
         {/* ================= TAB 2: SINGLE CUSTOMER CUSTOM PACKAGER ================= */}
         {activeTab === 'single_packager' && (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-            <div className="border-b border-slate-200 pb-4">
-              <h2 className="text-lg font-extrabold text-slate-900">
-                تجهيز وتصدير نسخة مخصصة لعميل واحد باسم محله
-              </h2>
-              <p className="text-xs text-slate-600 mt-1">
-                هذه الأدوات تعمل فقط من داخل استوديو المطور في بيئة التطوير ومحمية بتوكن المالك الرسمي.
-              </p>
+            <div className="border-b border-slate-200 pb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  تجهيز وتصدير نسخة مخصصة لعميل واحد باسم محله
+                </h2>
+                <p className="text-xs text-slate-600 mt-1">
+                  هذه الأدوات تعمل فقط من داخل استوديو المطور في بيئة التطوير ومحمية بتوكن المالك الرسمي.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('menu_vision')}
+                className="h-9 px-3.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Camera className="h-3.5 w-3.5 text-emerald-700" />
+                <span>{activePreloadedMenu ? 'تعديل المنيو المدمج' : 'تصوير وربط منيو عميل (AI)'}</span>
+              </button>
             </div>
+
+            {activePreloadedMenu && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950">
+                <div className="flex items-center gap-2 font-bold">
+                  <Paperclip className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <span>
+                    سيتم دمج منيو «{activePreloadedMenu.storeName || 'العميل'}» ({activePreloadedMenu.categories.length} أقسام · {activePreloadedMenu.products.length} صنفاً) تلقائياً داخل كل حزمة HTML / .EXE / ZIP تصدّرها الآن.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActivePreloadedMenu(null)}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 font-bold cursor-pointer"
+                >
+                  فصل المنيو المدمج
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {ALL_12_SECTORS_CATALOG.map((sec) => {
@@ -1949,12 +2262,22 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 type="text"
                 dir="ltr"
                 spellCheck={false}
-                value={embeddedHsb2Input}
-                onChange={(e) => setEmbeddedHsb2Input(e.target.value)}
-                placeholder="اختياري: الصق توكن HSB2 لتضمينه في النسخة"
+                value={pairingStoreCode}
+                onChange={(e) => setPairingStoreCode(e.target.value)}
+                placeholder="اختياري: كود ربط المتجر السحابي (Store Code) للمزامنة اللحظية"
                 className="h-11 rounded-xl border border-slate-300 bg-white px-3 font-mono text-[11px] text-slate-900 focus:border-emerald-600 focus:outline-none"
               />
             </div>
+
+            <input
+              type="text"
+              dir="ltr"
+              spellCheck={false}
+              value={embeddedHsb2Input}
+              onChange={(e) => setEmbeddedHsb2Input(e.target.value)}
+              placeholder="اختياري: الصق توكن HSB2 لتضمينه في النسخة الأوفلاين"
+              className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 font-mono text-[11px] text-slate-900 focus:border-emerald-600 focus:outline-none"
+            />
 
             {inspectedEmbeddedToken && (
               <div
@@ -1973,185 +2296,338 @@ export const OwnerDriveSyncApp: React.FC = () => {
               </div>
             )}
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'external_kit',
-                    `تم تنزيل حزمة التجربة الكاملة لقطاع «${selectedSectorMeta.labelAr}» (.ZIP)`,
-                    (idToken) =>
-                      downloadExternalPcTestKitZip(
-                        selectedSector,
-                        selectedRole,
-                        cleanStart,
-                        salonGender,
-                        {
-                          explicitIdToken: idToken,
-                          customStoreName,
-                          embeddedLicenseToken: embeddedHsb2Input,
-                        }
-                      )
-                  )
-                }
-                className="h-12 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <PackageCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>حزمة التجربة الكاملة (.ZIP)</span>
-              </button>
+            {/* HONEST BUILD ENVIRONMENT NOTICE */}
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-amber-950">
+                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+                <span>توضيح بيئة البناء: لماذا لا يتم تنزيل ملف .EXE أو .APK مُجمّع من المتصفح مباشرة؟</span>
+              </div>
+              <p className="text-[11.5px] text-amber-900 leading-6">
+                هذا الاستوديو يعمل على خادم سحابي بنظام Linux (Node.js فقط) ولا يحتوي على Windows/NSIS أو Java JDK و Android SDK. تم تجهيز مشروع <code className="font-mono font-bold">electron/</code> و<code className="font-mono font-bold">android/</code> (<code className="font-mono font-bold">com.hesba.pos</code>) وملف البناء التلقائي <code className="font-mono font-bold">.github/workflows/build-native-apps.yml</code>. لإخراج ملفات <code className="font-mono font-bold">.exe</code> و<code className="font-mono font-bold">.apk</code> الفعلية القابلة للتثبيت، ادفع الكود إلى GitHub وشغّل Workflow البناء السحابي لتنزيل الحزم النهائية، أو شغّل أوامر البناء على جهازك.
+              </p>
+            </div>
 
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'exe',
-                    `تم تنزيل مُسطّب الويندوز لقطاع «${selectedSectorMeta.labelAr}»`,
-                    (idToken) =>
-                      downloadWindowsDesktopAppInstaller(
-                        selectedSector,
-                        undefined,
-                        cleanStart,
-                        salonGender,
-                        selectedRole,
-                        customStoreName,
-                        {
-                          explicitIdToken: idToken,
-                          customStoreName,
-                          embeddedLicenseToken: embeddedHsb2Input,
-                        }
-                      )
-                  )
-                }
-                className="h-12 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <Monitor className="h-4 w-4 shrink-0" />
-                <span>مُسطّب الويندوز (.EXE)</span>
-              </button>
+            {/* OFFICIAL 3-CHANNEL CLIENT DELIVERY CARDS */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    إعداد وبناء قنوات التشغيل الرسمية ({selectedSectorMeta.labelAr})
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    بناء نسخ .EXE للكمبيوتر و .APK للأندرويد + رابط المتابعة السحابية الفورية للمالك (/app)
+                  </p>
+                </div>
+                <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded bg-[#050C0A] text-emerald-300">
+                  NATIVE BUILD &amp; CLOUD SYNC
+                </span>
+              </div>
 
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'html',
-                    `تم تنزيل ملف التشغيل الأوفلاين (.HTML) لقطاع «${selectedSectorMeta.labelAr}»`,
-                    (idToken) =>
-                      downloadStandaloneAppBundle(
-                        selectedRole === 'pos_only'
-                          ? 'pos'
-                          : selectedRole === 'admin_only'
+              <div className="grid lg:grid-cols-3 gap-4">
+                {/* Channel 1: Owner & Branch Cloud Monitor (/app) */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                      <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>١. رابط المتابعة السحابية الفورية للمالك والإدارة (/app)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-5">
+                      نقطة تشغيل سحابية معزولة تماماً عن الموقع العام لمتابعة تقارير الكاشير والفروع لحظياً من الموبايل أو الآيباد (مكمّلة للـ .APK وليس بديلاً عنه).
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <DeterministicQrSvg value={officialClientPwaUrl} size={132} />
+                  </div>
+                  <div className="space-y-2">
+                    <div
+                      dir="ltr"
+                      className="text-[10px] font-mono text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 truncate select-all"
+                    >
+                      {officialClientPwaUrl}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(officialClientPwaUrl, 'رابط المتابعة السحابية /app')}
+                        className="flex-1 h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>نسخ الرابط</span>
+                      </button>
+                      <a
+                        href={officialClientPwaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-lg bg-[#050C0A] hover:bg-slate-900 text-emerald-300 text-[11px] font-bold inline-flex items-center justify-center gap-1"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>فتح</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Channel 2: Windows Desktop Electron .EXE */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                      <Monitor className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>٢. نسخة الكمبيوتر الرسمية (Electron .EXE)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-5">
+                      يبني ملفات <code className="font-mono">Hesba-POS-Setup.exe</code> و<code className="font-mono">Portable.exe</code> الفعلية (يتطلب Windows أو GitHub Actions CI). نزّل ملف التخصيص التالي وضعه بجانب الـ <code className="font-mono">.exe</code> لضبط القطاع والدور تلقائياً:
+                    </p>
+                    <div className="rounded-lg bg-[#050C0A] text-emerald-300 p-2.5 font-mono text-[10.5px] space-y-1" dir="ltr">
+                      <div>npm run electron:build</div>
+                      <div className="text-slate-400"># Outputs in dist-electron/*.exe</div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadElectronClientConfig}
+                      className="w-full h-10 px-3 rounded-lg bg-[#050C0A] hover:bg-slate-900 text-white text-[11.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Download className="h-4 w-4 text-emerald-400" />
+                      <span>تنزيل ملف الإعداد hesba-client-config.json</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText('npm run electron:build', 'أمر بناء Electron .EXE')}
+                      className="w-full h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Terminal className="h-3.5 w-3.5" />
+                      <span>نسخ أمر بناء .EXE</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Channel 3: Android Capacitor Official APK */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                      <PackageCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>٣. تطبيق الأندرويد الرسمي (Capacitor .APK)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-5">
+                      حزمة أندرويد أصلية (<code className="font-mono">com.hesba.pos</code>) داخل <code className="font-mono">android/</code> متزامنة مع نواة النظام. يُبنى ملف <code className="font-mono">.apk</code> الفعلي عبر Android Studio أو عبر سحابة GitHub Actions مجاناً بدون إعداد محلي:
+                    </p>
+                    <div className="rounded-lg bg-[#050C0A] text-emerald-300 p-2.5 font-mono text-[10.5px] space-y-1" dir="ltr">
+                      <div>npm run cap:sync</div>
+                      <div>cd android &amp;&amp; ./gradlew assembleRelease</div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          'npm run cap:sync && cd android && ./gradlew assembleDebug',
+                          'أمر توليد Android APK'
+                        )
+                      }
+                      className="w-full h-10 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>نسخ أوامر بناء الـ .APK</span>
+                    </button>
+                    <div className="text-[10.5px] text-slate-500 font-bold text-center">
+                      خط البناء السحابي: <span className="font-mono">.github/workflows/build-native-apps.yml</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+              <summary className="cursor-pointer text-xs font-extrabold text-slate-700 select-none">
+                أدوات التشغيل السريع الأوفلاين والاختصارات المؤقتة (HTML / BAT / ZIP — ملفات تشغيل محلية وليست .EXE أو .APK مُجمّع)
+              </summary>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'external_kit',
+                      `تم تنزيل أرشيف التشغيل الأوفلاين لقطاع «${selectedSectorMeta.labelAr}» (.ZIP)`,
+                      (idToken) =>
+                        downloadExternalPcTestKitZip(
+                          selectedSector,
+                          selectedRole,
+                          cleanStart,
+                          salonGender,
+                          {
+                            explicitIdToken: idToken,
+                            customStoreName,
+                            embeddedLicenseToken: embeddedHsb2Input,
+                            preloadedMenu: activePreloadedMenu,
+                          }
+                        )
+                    )
+                  }
+                  className="h-12 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <PackageCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>أرشيف التشغيل الأوفلاين الكامل (.ZIP)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'exe',
+                      `تم تنزيل سكربت الاختصار المحلي للويندوز (.BAT) لقطاع «${selectedSectorMeta.labelAr}»`,
+                      (idToken) =>
+                        downloadWindowsDesktopAppInstaller(
+                          selectedSector,
+                          undefined,
+                          cleanStart,
+                          salonGender,
+                          selectedRole,
+                          customStoreName,
+                          {
+                            explicitIdToken: idToken,
+                            customStoreName,
+                            embeddedLicenseToken: embeddedHsb2Input,
+                            preloadedMenu: activePreloadedMenu,
+                          }
+                        )
+                    )
+                  }
+                  className="h-12 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Monitor className="h-4 w-4 shrink-0" />
+                  <span>سكربت اختصار ويب للويندوز (.BAT)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'html',
+                      `تم تنزيل ملف التشغيل الأوفلاين (.HTML) لقطاع «${selectedSectorMeta.labelAr}»`,
+                      (idToken) =>
+                        downloadStandaloneAppBundle(
+                          selectedRole === 'pos_only'
+                            ? 'pos'
+                            : selectedRole === 'admin_only'
+                              ? 'admin'
+                              : selectedRole === 'kds_only'
+                                ? 'kds'
+                                : 'full',
+                          selectedSector,
+                          cleanStart,
+                          salonGender,
+                          {
+                            explicitIdToken: idToken,
+                            customStoreName,
+                            embeddedLicenseToken: embeddedHsb2Input,
+                            preloadedMenu: activePreloadedMenu,
+                          }
+                        )
+                    )
+                  }
+                  className="h-12 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <FileCode className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>نسخة أوفلاين مستقلة (.HTML)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'zip',
+                      `تم تنزيل أرشيف الويب الأوفلاين لقطاع «${selectedSectorMeta.labelAr}»`,
+                      (idToken) =>
+                        downloadDynamicApkPackageZip(
+                          selectedSector,
+                          cleanStart,
+                          salonGender,
+                          {
+                            explicitIdToken: idToken,
+                            customStoreName,
+                            embeddedLicenseToken: embeddedHsb2Input,
+                            preloadedMenu: activePreloadedMenu,
+                          }
+                        )
+                    )
+                  }
+                  className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Archive className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <span>أرشيف ويب أوفلاين (.ZIP — ليس .APK)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'authority',
+                      'تم تنزيل أداة التفعيل المعزولة للمالك (Hesba-Private-Authority.html)',
+                      (idToken) => downloadPrivateAuthorityConsole(idToken)
+                    )
+                  }
+                  className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <KeyRound className="h-4 w-4 shrink-0" />
+                  <span>أداة التفعيل المعزولة (.HTML)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'owner_private_key_tab2',
+                      'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
+                      async (idToken) => {
+                        await downloadOwnerPrivateKeyJson(idToken);
+                        setOwnerKeyDownloaded(true);
+                      }
+                    )
+                  }
+                  className="h-11 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>ملف المفتاح الخاص للمالك (.JSON)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() =>
+                    runPackagerAction(
+                      'shortcut',
+                      'تم تنزيل سكربت إصلاح الاختصارات المحلية',
+                      () =>
+                        downloadDirectDesktopLauncher(
+                          selectedSector,
+                          customStoreName,
+                          salonGender,
+                          selectedRole === 'admin_only'
                             ? 'admin'
                             : selectedRole === 'kds_only'
                               ? 'kds'
-                              : 'full',
-                        selectedSector,
-                        cleanStart,
-                        salonGender,
-                        {
-                          explicitIdToken: idToken,
-                          customStoreName,
-                          embeddedLicenseToken: embeddedHsb2Input,
-                        }
-                      )
-                  )
-                }
-                className="h-12 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <FileCode className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>نسخة أوفلاين مستقلة (.HTML)</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'zip',
-                    `تم تنزيل حزمة أندرويد لقطاع «${selectedSectorMeta.labelAr}»`,
-                    (idToken) =>
-                      downloadDynamicApkPackageZip(
-                        selectedSector,
-                        cleanStart,
-                        salonGender,
-                        {
-                          explicitIdToken: idToken,
-                          customStoreName,
-                          embeddedLicenseToken: embeddedHsb2Input,
-                        }
-                      )
-                  )
-                }
-                className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <Archive className="h-4 w-4 text-emerald-700 shrink-0" />
-                <span>حزمة أندرويد (.ZIP)</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'authority',
-                    'تم تنزيل أداة التفعيل المعزولة للمالك (Hesba-Private-Authority.html)',
-                    (idToken) => downloadPrivateAuthorityConsole(idToken)
-                  )
-                }
-                className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <KeyRound className="h-4 w-4 shrink-0" />
-                <span>أداة التفعيل المعزولة</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'owner_private_key_tab2',
-                    'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
-                    async (idToken) => {
-                      await downloadOwnerPrivateKeyJson(idToken);
-                      setOwnerKeyDownloaded(true);
-                    }
-                  )
-                }
-                className="h-11 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <Download className="h-4 w-4 shrink-0" />
-                <span>ملف المفتاح الخاص للمالك (.json)</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() =>
-                  runPackagerAction(
-                    'shortcut',
-                    'تم تنزيل أداة إصلاح اختصارات سطح المكتب',
-                    () =>
-                      downloadDirectDesktopLauncher(
-                        selectedSector,
-                        customStoreName,
-                        salonGender,
-                        selectedRole === 'admin_only'
-                          ? 'admin'
-                          : selectedRole === 'kds_only'
-                            ? 'kds'
-                            : selectedRole === 'pos_only'
-                              ? 'pos'
-                              : 'all'
-                      )
-                  )
-                }
-                className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <Download className="h-4 w-4 text-slate-700 shrink-0" />
-                <span>اختصارات سطح المكتب (.bat)</span>
-              </button>
-            </div>
+                              : selectedRole === 'pos_only'
+                                ? 'pos'
+                                : 'all'
+                        )
+                    )
+                  }
+                  className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4 text-slate-700 shrink-0" />
+                  <span>سكربت إصلاح الاختصارات (.BAT)</span>
+                </button>
+              </div>
+            </details>
 
             <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-2">
               <button
@@ -2415,6 +2891,18 @@ export const OwnerDriveSyncApp: React.FC = () => {
               )}
             </div>
           </div>
+        )}
+
+        {/* ================= TAB 4: SMART MENU VISION STUDIO ================= */}
+        {activeTab === 'menu_vision' && (
+          <SmartMenuVisionStudio
+            getOwnerIdToken={async () =>
+              authUser ? authUser.getIdToken(true) : null
+            }
+            activePreloadedMenu={activePreloadedMenu}
+            onAttachPreloadedMenu={handleAttachPreloadedMenu}
+            onShowToast={showToast}
+          />
         )}
       </main>
 

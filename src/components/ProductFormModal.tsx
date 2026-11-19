@@ -10,9 +10,17 @@ import {
   RefreshCw,
   TrendingUp,
   Package,
-  Store
+  Store,
+  Trash2,
 } from 'lucide-react';
-import { Product, Currency, Dialect, BusinessActivityMode } from '../types';
+import {
+  Product,
+  Currency,
+  Dialect,
+  BusinessActivityMode,
+  DynamicMenuCategory,
+  ProductVariant,
+} from '../types';
 import { formatCurrency } from '../utils/formatters';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
@@ -94,7 +102,7 @@ export const PRESET_PRODUCT_IMAGES = [
   },
 ];
 
-const UNIT_OPTIONS_BY_CATEGORY: Record<Product['category'], string[]> = {
+const UNIT_OPTIONS_BY_CATEGORY: Record<string, string[]> = {
   espresso_drinks: ['وجبة / ساندوتش', 'كوب', 'قطعة', 'عبوة', 'طبق كبير'],
   cold_signature: ['كوب بارد', 'زجاجة / كانز', 'قطعة', 'لتر'],
   specialty_beans: [
@@ -118,6 +126,7 @@ interface ProductFormModalProps {
   dialect?: Dialect;
   defaultCategory?: Product['category'];
   businessType?: BusinessActivityMode;
+  customCategories?: DynamicMenuCategory[];
 }
 
 export const ProductFormModal: React.FC<ProductFormModalProps> = ({
@@ -129,6 +138,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   dialect = 'ar',
   defaultCategory = 'espresso_drinks',
   businessType = 'restaurant_cafe',
+  customCategories = [],
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isFashion = businessType === 'retail_fashion';
@@ -269,12 +279,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [sku, setSku] = useState<string>('');
   const [barcode, setBarcode] = useState<string>('');
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [customCategoryLabel, setCustomCategoryLabel] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
     if (editingProduct) {
       setName(editingProduct.nameEg || editingProduct.nameAr);
       setCategory(editingProduct.category);
+      setCustomCategoryLabel(editingProduct.categoryNameAr || '');
+      setDescription(editingProduct.description || '');
+      setVariants(Array.isArray(editingProduct.variants) ? editingProduct.variants : []);
       setPrice(editingProduct.price);
       setCost(editingProduct.cost);
       setStock(editingProduct.stock);
@@ -300,6 +316,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         (isProduce || isPatisserie ? 'specialty_beans' : 'espresso_drinks');
       setName('');
       setCategory(initCat);
+      const matchedCatObj = customCategories.find((c) => c.id === initCat);
+      setCustomCategoryLabel(matchedCatObj?.nameAr || '');
+      setDescription('');
+      setVariants([]);
       setPrice(
         isPatisserie
           ? 260
@@ -345,7 +365,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           ? 'قطعة'
           : isSupermarket
           ? 'عبوة'
-          : UNIT_OPTIONS_BY_CATEGORY[initCat][0] || 'وجبة'
+          : UNIT_OPTIONS_BY_CATEGORY[initCat]?.[0] || 'وجبة'
       );
       setAvailableSizesText('M, L, XL, XXL');
       setAvailableColorsText('أسود, أبيض, كحلي, بيج');
@@ -372,8 +392,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleCategoryChange = (newCat: Product['category']) => {
+  const handleCategoryChange = (newCat: Product['category'], customLabel?: string) => {
     setCategory(newCat);
+    if (customLabel !== undefined) {
+      setCustomCategoryLabel(customLabel);
+    } else {
+      const matched = customCategories.find((c) => c.id === newCat);
+      setCustomCategoryLabel(matched?.nameAr || '');
+    }
     if (isPatisserie) {
       setUnit(
         newCat === 'espresso_drinks'
@@ -482,7 +508,23 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           .filter(Boolean)
       : editingProduct?.availableColors;
 
+    const cleanedVariants: ProductVariant[] = variants
+      .filter((v) => v.label.trim().length > 0)
+      .map((v, idx) => ({
+        id: v.id || `var-${Date.now()}-${idx}`,
+        label: v.label.trim(),
+        price: Math.max(0, Number(v.price) || 0),
+        cost: Math.max(0, Number(v.cost) || 0),
+      }));
+
+    const basePrice = Math.max(0, Number(price) || 0);
+    const resolvedBasePrice =
+      cleanedVariants.length > 0 && basePrice === 0
+        ? Math.min(...cleanedVariants.map((v) => v.price))
+        : basePrice;
+
     const payload: Product = {
+      ...(editingProduct || {}),
       id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
       sku: sku.trim() || `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
       barcode: barcode.trim() || `622108${Math.floor(100000 + Math.random() * 900000)}`,
@@ -490,14 +532,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       nameEg: name.trim(),
       nameEn: editingProduct?.nameEn || name.trim(),
       category,
-      price: Math.max(0, Number(price) || 0),
+      categoryNameAr: customCategoryLabel.trim() || undefined,
+      description: description.trim() || undefined,
+      price: resolvedBasePrice,
       cost: Math.max(0, Number(cost) || 0),
       stock: Math.max(0, Number(stock) || 0),
       unit: unit.trim() || (isFashion ? 'قطعة' : 'وجبة'),
+      variants: cleanedVariants.length > 0 ? cleanedVariants : undefined,
       availableSizes: parsedSizes,
       availableColors: parsedColors,
       imageUrl: imageUrl.trim() || PRESET_PRODUCT_IMAGES[0].url,
       lowStockThreshold: Math.max(0, Number(lowStockThreshold) || 0),
+      needsPriceReview: false,
+      reviewNote: undefined,
     };
 
     onSaveProduct(payload, Boolean(editingProduct));
@@ -819,6 +866,33 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   );
                 })}
               </div>
+
+              {customCategories.length > 0 && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-200 space-y-1.5">
+                  <span className="block text-[11px] font-bold text-emerald-800">
+                    أقسام المنيو المستوردة والمخصصة:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {customCategories.map((cc) => {
+                      const isSelected = category === cc.id;
+                      return (
+                        <button
+                          key={cc.id}
+                          type="button"
+                          onClick={() => handleCategoryChange(cc.id, cc.nameAr)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-400'
+                          }`}
+                        >
+                          {cc.nameAr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Name and Unit Inputs */}
@@ -1104,6 +1178,129 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Optional Multi-Size / Variant Pricing Section */}
+            <div className="pt-3 border-t border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    الأحجام / الأوزان المتعددة للصنف (اختياري):
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    مثل: صغير / وسط / كبير، أو ربع كيلو / نصف كيلو / كيلو بسعر مختلف لكل حجم
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVariants((prev) => [
+                      ...prev,
+                      {
+                        id: `var-${Date.now()}-${prev.length}`,
+                        label: prev.length === 0 ? 'وسط' : prev.length === 1 ? 'كبير' : 'عائلي',
+                        price: price || 0,
+                        cost: cost || 0,
+                      },
+                    ])
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>إضافة حجم / سعر</span>
+                </button>
+              </div>
+
+              {variants.length > 0 && (
+                <div className="space-y-1.5">
+                  {variants.map((v, vIdx) => (
+                    <div
+                      key={v.id || vIdx}
+                      className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200"
+                    >
+                      <div className="col-span-5">
+                        <input
+                          type="text"
+                          value={v.label}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, idx) =>
+                                idx === vIdx ? { ...row, label: e.target.value } : row
+                              )
+                            )
+                          }
+                          placeholder="اسم الحجم (مثال: وسط / ربع كيلو)"
+                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={v.price}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, idx) =>
+                                idx === vIdx
+                                  ? { ...row, price: parseFloat(e.target.value) || 0 }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="السعر"
+                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2 py-1.5 text-center font-mono font-bold tabular-nums text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={v.cost ?? 0}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, idx) =>
+                                idx === vIdx
+                                  ? { ...row, cost: parseFloat(e.target.value) || 0 }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="التكلفة"
+                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2 py-1.5 text-center font-mono tabular-nums text-xs text-slate-700 focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          aria-label="حذف الحجم"
+                          onClick={() =>
+                            setVariants((prev) => prev.filter((_, idx) => idx !== vIdx))
+                          }
+                          className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="product-form-desc" className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  وصف مختصر / مكونات الصنف (اختياري):
+                </label>
+                <input
+                  id="product-form-desc"
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="مثال: يشمل أرز بسمتي + سلطات + عيش..."
+                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                />
               </div>
             </div>
           </div>

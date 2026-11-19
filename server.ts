@@ -4,7 +4,12 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { build as viteBuild, createServer as createViteServer } from 'vite';
+import { GoogleGenAI, Type } from '@google/genai';
+import { createServer as createViteServer } from 'vite';
+import {
+  ensurePrivateCoreTemplateBuilt,
+  inspectCoreVaultTemplate,
+} from './scripts/privateCoreBuilder';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,8 +18,6 @@ const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-const PRIVATE_VAULT_DIR = path.resolve(__dirname, 'private-vault');
-const CORE_TEMPLATE_BIN_PATH = path.join(PRIVATE_VAULT_DIR, 'hesba-core-tpl.bin');
 const AUTHORITY_CONSOLE_PATH = path.resolve(
   __dirname,
   'developer-vault',
@@ -108,37 +111,12 @@ async function requireVerifiedOwner(req: Request, res: Response, next: NextFunct
   next();
 }
 
-let pendingCoreBuild: Promise<void> | null = null;
-
-async function ensurePrivateCoreTemplateBuilt(): Promise<string> {
-  if (fs.existsSync(CORE_TEMPLATE_BIN_PATH)) {
-    return CORE_TEMPLATE_BIN_PATH;
-  }
-  if (!pendingCoreBuild) {
-    pendingCoreBuild = (async () => {
-      try {
-        process.env.HESBA_BUILDING_ERP_CORE = '1';
-        await viteBuild({
-          root: __dirname,
-          logLevel: 'warn',
-        });
-      } finally {
-        delete process.env.HESBA_BUILDING_ERP_CORE;
-        pendingCoreBuild = null;
-      }
-    })();
-  }
-  await pendingCoreBuild;
-  if (!fs.existsSync(CORE_TEMPLATE_BIN_PATH)) {
-    throw new Error('تعذر بناء قالب النظام المحمي داخل private-vault');
-  }
-  return CORE_TEMPLATE_BIN_PATH;
-}
+// Private core template building and source-freshness inspection live in ./scripts/privateCoreBuilder.ts
 
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '25mb' }));
 
   // 1. STRICT SECURITY BLOCKLIST — never allow static access to private directories or legacy installers
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -284,10 +262,28 @@ async function startServer() {
   });
 
   // 3. AUTHENTICATED OWNER VAULT APIs (Strict Firebase ID Token check -> engmohnabil1@gmail.com ONLY)
-  app.get('/api/vault/status', requireVerifiedOwner, (req: Request, res: Response) => {
+  app.get('/api/vault/status', requireVerifiedOwner, async (req: Request, res: Response) => {
     const ownerUser = (req as Request & { ownerUser?: VerifiedOwnerUser }).ownerUser;
-    const binExists = fs.existsSync(CORE_TEMPLATE_BIN_PATH);
-    const binStat = binExists ? fs.statSync(CORE_TEMPLATE_BIN_PATH) : null;
+    const skipAutoBuild = req.query.autoBuild === '0';
+
+    let coreBundleRebuilt = false;
+    let coreBundleError: string | null = null;
+    if (!skipAutoBuild && !IS_PROD) {
+      try {
+        const preCheck = inspectCoreVaultTemplate(__dirname);
+        if (!preCheck.binExists || preCheck.isStale) {
+          const built = await ensurePrivateCoreTemplateBuilt(__dirname, {
+            rebuildIfStale: true,
+          });
+          coreBundleRebuilt = built.rebuilt;
+        }
+      } catch (err: unknown) {
+        coreBundleError =
+          err instanceof Error ? err.message : 'تعذر بناء نواة النظام في الخزنة';
+      }
+    }
+
+    const inspection = inspectCoreVaultTemplate(__dirname);
     const authConsoleExists = fs.existsSync(AUTHORITY_CONSOLE_PATH);
     const authStat = authConsoleExists ? fs.statSync(AUTHORITY_CONSOLE_PATH) : null;
 
@@ -295,9 +291,14 @@ async function startServer() {
     res.json({
       ok: true,
       ownerEmail: ownerUser?.email,
-      coreBundleReady: binExists,
-      coreBundleSizeBytes: binStat ? binStat.size : 0,
-      coreBundleUpdatedAt: binStat ? binStat.mtime.toISOString() : null,
+      coreBundleReady: inspection.binExists,
+      coreBundleSizeBytes: inspection.binSizeBytes,
+      coreBundleUpdatedAt: inspection.coreBundleUpdatedAt,
+      coreBundleHash: inspection.coreBundleHash,
+      latestSourceUpdatedAt: inspection.latestSourceUpdatedAt,
+      coreBundleStale: inspection.isStale,
+      coreBundleRebuilt,
+      coreBundleError,
       authorityConsoleReady: authConsoleExists,
       authorityConsoleSizeBytes: authStat ? authStat.size : 0,
     });
@@ -305,11 +306,15 @@ async function startServer() {
 
   app.get('/api/vault/core-bundle', requireVerifiedOwner, async (_req: Request, res: Response) => {
     try {
-      const binPath = await ensurePrivateCoreTemplateBuilt();
+      const built = await ensurePrivateCoreTemplateBuilt(__dirname, {
+        rebuildIfStale: true,
+      });
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.sendFile(binPath);
+      res.setHeader('X-Hesba-Core-Hash', built.coreBundleHash);
+      res.setHeader('X-Hesba-Core-Updated-At', built.updatedAtIso);
+      res.sendFile(built.binPath);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to provide protected core bundle';
       res.status(500).json({ ok: false, error: msg });
@@ -355,12 +360,401 @@ async function startServer() {
     res.sendFile(keyPath);
   });
 
+  app.post('/api/vault/parse-menu', requireVerifiedOwner, async (req: Request, res: Response) => {
+    try {
+      const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+      if (!apiKey) {
+        res.status(500).json({
+          ok: false,
+          error: 'مفتاح Gemini API غير مهيأ على الخادم (Settings > Secrets).',
+        });
+        return;
+      }
+
+      const rawPages = Array.isArray(req.body?.pages) ? req.body.pages : [];
+      if (rawPages.length === 0) {
+        res.status(400).json({
+          ok: false,
+          error: 'يرجى رفع صورة الوجه أو الظهر للمنيو قبل التحليل.',
+        });
+        return;
+      }
+      if (rawPages.length > 6) {
+        res.status(400).json({
+          ok: false,
+          error: 'الحد الأقصى للتحليل في المرة الواحدة هو 6 صفحات.',
+        });
+        return;
+      }
+
+      const businessType = String(req.body?.businessType || 'restaurant_cafe').trim();
+      const storeNameInput = String(req.body?.storeName || '').trim();
+      const defaultCostPct = Math.min(95, Math.max(5, Number(req.body?.defaultCostPct ?? 45)));
+      const costRatio = defaultCostPct / 100;
+
+      const parts: Array<
+        | { inlineData: { mimeType: string; data: string } }
+        | { text: string }
+      > = [];
+
+      const pageLabels: string[] = [];
+      for (let i = 0; i < rawPages.length; i++) {
+        const p = rawPages[i] as { label?: string; mimeType?: string; base64Data?: string };
+        const b64 = String(p?.base64Data || '').replace(/^data:[^;]+;base64,/, '').trim();
+        const mimeType = String(p?.mimeType || 'image/jpeg').trim();
+        const label = String(p?.label || `صفحة ${i + 1}`).trim();
+        if (!b64) continue;
+        pageLabels.push(`${i + 1}: ${label}`);
+        parts.push({ text: `[صفحة رقم ${i + 1} — ${label}]` });
+        parts.push({
+          inlineData: {
+            mimeType,
+            data: b64,
+          },
+        });
+      }
+
+      if (parts.length === 0) {
+        res.status(400).json({ ok: false, error: 'تعذر قراءة محتوى الملفات المرفوعة.' });
+        return;
+      }
+
+      const promptText = [
+        `حلل المنيو الكامل المكون من (${pageLabels.join(' ، ')}) كوثيقة واحدة مترابطة لنشاط (${businessType})${
+          storeNameInput ? ` باسم "${storeNameInput}"` : ''
+        }.`,
+        'المطلوب استخراج كل الأقسام الفعلية كما هي في المنيو (وإذا استمر قسم من الوجه في الظهر ادمجهما معاً في نفس القسم بدون تكرار).',
+        'تحت كل قسم استخرج كل الأصناف الفرعية بالاسم العربي (والإنجليزي إن وجد في الصورة أو ترجمة مهنية مختصرة)، والوصف، والسعر الأساسي.',
+        'إذا كان للصنف أحجام أو أوزان متعددة (مثل صغير/وسط/كبير، S/M/L، ربع/نصف/كيلو، سنجل/دبل) ضع كل حجم وسعره داخل مصفوفة variants واجعل price الرئيسي هو أقل سعر حجم.',
+        'إذا وُجدت إضافات أو صوصات اختيارية (Modifiers / Add-ons) أضفها في modifierGroups.',
+        'حول جميع الأرقام العربية الهندية (٠١٢٣٤٥٦٧٨٩) إلى أرقام حسابية واضحة، وإذا كان سعر صنف غير مقروء أو مكتوب "حسب الطلب" اجعل price = 0 وضع needsReview = true مع reviewNote يوضح السبب.',
+      ].join('\n');
+      parts.push({ text: promptText });
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: { parts },
+        config: {
+          systemInstruction:
+            'أنت مهندس رقمنة منيوهات تجارية لنقاط البيع (POS). اقرأ صور المنيو المرفوعة بدقة عالية وأخرج JSON متوافقاً مع responseSchema فقط دون اختراع أصناف غير موجودة في الصور.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              detectedStoreName: { type: Type.STRING },
+              categories: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    nameAr: { type: Type.STRING },
+                    nameEn: { type: Type.STRING },
+                    sourcePage: { type: Type.STRING },
+                    items: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          nameAr: { type: Type.STRING },
+                          nameEn: { type: Type.STRING },
+                          description: { type: Type.STRING },
+                          unit: { type: Type.STRING },
+                          price: { type: Type.NUMBER },
+                          needsReview: { type: Type.BOOLEAN },
+                          reviewNote: { type: Type.STRING },
+                          variants: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                label: { type: Type.STRING },
+                                price: { type: Type.NUMBER },
+                              },
+                              required: ['label', 'price'],
+                            },
+                          },
+                          modifiers: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                groupName: { type: Type.STRING },
+                                options: {
+                                  type: Type.ARRAY,
+                                  items: {
+                                    type: Type.OBJECT,
+                                    properties: {
+                                      name: { type: Type.STRING },
+                                      priceDelta: { type: Type.NUMBER },
+                                    },
+                                    required: ['name', 'priceDelta'],
+                                  },
+                                },
+                              },
+                              required: ['groupName', 'options'],
+                            },
+                          },
+                        },
+                        required: ['nameAr', 'price'],
+                      },
+                    },
+                  },
+                  required: ['nameAr', 'items'],
+                },
+              },
+            },
+            required: ['categories'],
+          },
+        },
+      });
+
+      const rawJsonText = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawJsonText) as {
+        detectedStoreName?: string;
+        categories?: Array<{
+          nameAr?: string;
+          nameEn?: string;
+          sourcePage?: string;
+          items?: Array<{
+            nameAr?: string;
+            nameEn?: string;
+            description?: string;
+            unit?: string;
+            price?: number;
+            needsReview?: boolean;
+            reviewNote?: string;
+            variants?: Array<{ label?: string; price?: number }>;
+            modifiers?: Array<{
+              groupName?: string;
+              options?: Array<{ name?: string; priceDelta?: number }>;
+            }>;
+          }>;
+        }>;
+      };
+
+      const palette = ['#0F172A', '#059669', '#B45309', '#1D4ED8', '#7C3AED', '#BE123C', '#0E7490'];
+      const normalizeNum = (v: unknown): number => {
+        if (typeof v === 'number' && Number.isFinite(v)) return Number(Math.max(0, v).toFixed(2));
+        const str = String(v ?? '')
+          .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+          .replace(/[^0-9.]/g, '');
+        const n = parseFloat(str);
+        return Number.isFinite(n) && n >= 0 ? Number(n.toFixed(2)) : 0;
+      };
+
+      const mergedCategoriesMap = new Map<
+        string,
+        {
+          id: string;
+          nameAr: string;
+          nameEn: string;
+          color: string;
+          sortOrder: number;
+          sourcePage: 'front' | 'back' | 'both';
+        }
+      >();
+      const outProducts: Array<Record<string, unknown>> = [];
+      let itemCounter = 1;
+      let totalVariants = 0;
+      let needsReviewCount = 0;
+
+      const rawCats = Array.isArray(parsed.categories) ? parsed.categories : [];
+      rawCats.forEach((cat, catIdx) => {
+        const nameAr = String(cat.nameAr || `قسم ${catIdx + 1}`).trim();
+        const catKey = nameAr.replace(/\s+/g, ' ').toLowerCase();
+        let catMeta = mergedCategoriesMap.get(catKey);
+        if (!catMeta) {
+          const slugBase = nameAr
+            .toLowerCase()
+            .replace(/[^a-z0-9\u0600-\u06ff]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 26);
+          const catId = `cat_${slugBase || 'sec'}_${mergedCategoriesMap.size + 1}`;
+          const srcRaw = String(cat.sourcePage || '').toLowerCase();
+          const sourcePage: 'front' | 'back' | 'both' =
+            srcRaw.includes('front') || srcRaw.includes('وجه')
+              ? 'front'
+              : srcRaw.includes('back') || srcRaw.includes('ظهر')
+              ? 'back'
+              : 'both';
+          catMeta = {
+            id: catId,
+            nameAr,
+            nameEn: String(cat.nameEn || nameAr).trim(),
+            color: palette[mergedCategoriesMap.size % palette.length],
+            sortOrder: mergedCategoriesMap.size,
+            sourcePage,
+          };
+          mergedCategoriesMap.set(catKey, catMeta);
+        }
+
+        const items = Array.isArray(cat.items) ? cat.items : [];
+        items.forEach((it) => {
+          const itemNameAr = String(it.nameAr || '').trim();
+          if (!itemNameAr) return;
+          const idxNum = itemCounter++;
+          const sku = `MNU-${String(idxNum).padStart(3, '0')}`;
+          const barcode = `6229${String(100000 + idxNum)}`;
+
+          const cleanVariants = Array.isArray(it.variants)
+            ? it.variants
+                .map((v, vIdx) => {
+                  const lbl = String(v.label || '').trim();
+                  const vPrice = normalizeNum(v.price);
+                  if (!lbl) return null;
+                  return {
+                    id: `var_${idxNum}_${vIdx + 1}`,
+                    label: lbl,
+                    price: vPrice,
+                    cost: Number((vPrice * costRatio).toFixed(2)),
+                    sku: `${sku}-V${vIdx + 1}`,
+                  };
+                })
+                .filter((x): x is NonNullable<typeof x> => x !== null)
+            : [];
+
+          let basePrice = normalizeNum(it.price);
+          if (basePrice === 0 && cleanVariants.length > 0) {
+            const nonZero = cleanVariants.map((v) => v.price).filter((p) => p > 0);
+            if (nonZero.length > 0) basePrice = Math.min(...nonZero);
+          }
+
+          if (cleanVariants.length > 0) totalVariants += cleanVariants.length;
+
+          const cleanModifiers = Array.isArray(it.modifiers)
+            ? it.modifiers
+                .map((mg, mIdx) => {
+                  const gName = String(mg.groupName || '').trim();
+                  const opts = Array.isArray(mg.options)
+                    ? mg.options
+                        .map((o, oIdx) => {
+                          const oName = String(o.name || '').trim();
+                          if (!oName) return null;
+                          return {
+                            id: `mod_${idxNum}_${mIdx}_${oIdx}`,
+                            name: oName,
+                            priceDelta: normalizeNum(o.priceDelta),
+                          };
+                        })
+                        .filter((x): x is NonNullable<typeof x> => x !== null)
+                    : [];
+                  if (!gName || opts.length === 0) return null;
+                  return {
+                    id: `modgrp_${idxNum}_${mIdx}`,
+                    name: gName,
+                    required: false,
+                    options: opts,
+                  };
+                })
+                .filter((x): x is NonNullable<typeof x> => x !== null)
+            : [];
+
+          const hasZeroPriceVariant = cleanVariants.some((v) => v.price <= 0);
+          const needsPriceReview = Boolean(it.needsReview) || basePrice <= 0 || hasZeroPriceVariant;
+          if (needsPriceReview) needsReviewCount++;
+
+          outProducts.push({
+            id: `prod-menu-${Date.now()}-${idxNum}`,
+            sku,
+            barcode,
+            nameAr: itemNameAr,
+            nameEg: itemNameAr,
+            nameEn: String(it.nameEn || itemNameAr).trim(),
+            category: catMeta!.id,
+            categoryNameAr: catMeta!.nameAr,
+            categoryNameEn: catMeta!.nameEn,
+            description: it.description ? String(it.description).trim() : undefined,
+            price: basePrice,
+            cost: Number((basePrice * costRatio).toFixed(2)),
+            stock: 100,
+            unit: String(it.unit || 'طلب').trim() || 'طلب',
+            variants: cleanVariants.length > 0 ? cleanVariants : undefined,
+            modifiers: cleanModifiers.length > 0 ? cleanModifiers : undefined,
+            availableSizes: cleanVariants.length > 0 ? cleanVariants.map((v) => v.label) : undefined,
+            needsPriceReview,
+            reviewNote:
+              it.reviewNote ||
+              (basePrice <= 0 ? 'السعر غير واضح أو يحتاج مراجعة يدوية' : undefined),
+            imageUrl: '',
+            lowStockThreshold: 5,
+          });
+        });
+      });
+
+      const outCategories = Array.from(mergedCategoriesMap.values());
+      res.json({
+        ok: true,
+        storeName: storeNameInput || parsed.detectedStoreName || undefined,
+        categories: outCategories,
+        products: outProducts,
+        summary: {
+          totalCategories: outCategories.length,
+          totalProducts: outProducts.length,
+          totalVariants,
+          needsReviewCount,
+        },
+      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'حدث خطأ أثناء تحليل المنيو عبر خادم الذكاء البصري.';
+      console.error('[Hesba Menu Vision] Parse error:', msg);
+      res.status(502).json({
+        ok: false,
+        error: msg,
+      });
+    }
+  });
+
   // 4. FRONTEND STATIC / VITE MIDDLEWARE
   if (!IS_PROD) {
     const vite = await createViteServer({
       root: __dirname,
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'mpa',
+    });
+
+    app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result || !result.code) {
+          next();
+          return;
+        }
+        const safeCode = result.code
+          .replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled */'
+          )
+          .replace(
+            'setupForwardConsoleHandler(transport, forwardConsole);',
+            '/* ForwardConsole disabled */'
+          )
+          .replaceAll(
+            'else throw new SendBeforeConnectError("send was called before connect");',
+            'else return;'
+          )
+          .replaceAll(
+            'else throw new SendBeforeConnectError("invoke was called before connect");',
+            'else return;'
+          );
+        res
+          .status(200)
+          .setHeader('Content-Type', 'application/javascript; charset=utf-8')
+          .end(safeCode);
+      } catch {
+        next();
+      }
     });
 
     app.get('/owner-drive-sync', (_req: Request, res: Response, next: NextFunction) => {
@@ -393,6 +787,25 @@ async function startServer() {
       }
     });
 
+    app.get(['/app', '/app/'], (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const htmlPath = path.resolve(__dirname, 'app.html');
+        const raw = fs.readFileSync(htmlPath, 'utf8');
+        vite
+          .transformIndexHtml('/app.html', raw)
+          .then((transformed) => {
+            const cleanHtml = transformed.replace(
+              '<link rel="manifest" href="/manifest.webmanifest">',
+              ''
+            );
+            res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(cleanHtml);
+          })
+          .catch(next);
+      } catch (e) {
+        next(e);
+      }
+    });
+
     app.get('/owner-vault', (_req: Request, res: Response) => {
       res.status(404).type('text/plain').send('Not Found');
     });
@@ -406,6 +819,10 @@ async function startServer() {
         extensions: ['html'],
       })
     );
+
+    app.get(['/app', '/app/'], (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'app.html'));
+    });
 
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {

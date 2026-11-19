@@ -39,6 +39,8 @@ import {
   signOutCloud,
   getActiveStoreCloudCode,
   setActiveStoreCloudCode,
+  getOutboxPendingCount,
+  flushStoreOutboxQueue,
 } from '../utils/firebaseSync';
 import {
   exportProductsToCsv,
@@ -93,6 +95,7 @@ interface CloudAndBackupModalProps {
   currentStoreName?: string;
   currentBusinessType?: BusinessActivityMode;
   onFactoryResetNewStore?: (config: NewStoreResetConfig) => void;
+  pendingOutboxCount?: number;
 }
 
 export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
@@ -107,6 +110,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   currentStoreName = 'مطعم وكافيه رويال جريل',
   currentBusinessType = 'restaurant_cafe',
   onFactoryResetNewStore,
+  pendingOutboxCount = 0,
 }) => {
   const [activeTab, setActiveTab] = useState<'cloud' | 'excel' | 'printer' | 'onboarding'>('printer');
   const [statusMessage, setStatusMessage] = useState<{
@@ -547,10 +551,10 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <label htmlFor="branch-cloud-code-input" className="text-xs font-bold text-slate-900 block">
-                        كود ربط الفرع الموحد (الكاشير + الإدارة + شاشة المطبخ KDS لنفس الفرع):
+                        كود ربط الفرع الموحد (الكاشير + الإدارة + موبايل المالك + KDS):
                       </label>
                       <span className="text-[11px] text-slate-500 font-medium">
-                        أدخل نفس الكود في جهاز الكاشير وفي جهاز الإدارة (الموبايل أو اللابتوب) وسجل دخول بحساب Google لربط الفرع لحظياً:
+                        أدخل نفس الكود في جهاز الكاشير وفي موبايل المالك وسجل دخول بحساب Google لمتابعة المبيعات والتقارير لحظياً من أي مكان:
                       </span>
                     </div>
                   </div>
@@ -581,6 +585,41 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     >
                       حفظ كود ربط الفرع وتحديث المزامنة
                     </button>
+                  </div>
+
+                  {/* Outbox Queue & Mobile Admin Pairing Strip */}
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+                    <div>
+                      <span className="font-bold text-slate-800 block">
+                        طابور المزامنة أوفلاين (Offline Outbox):{' '}
+                        <span className={pendingOutboxCount > 0 || getOutboxPendingCount() > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                          {Math.max(pendingOutboxCount, getOutboxPendingCount()) > 0
+                            ? `${Math.max(pendingOutboxCount, getOutboxPendingCount())} حركة محفوظة مؤقتاً بانتظار الرفع`
+                            : 'جميع الحركات والفواتير مرفوعة ومتزامنة 100%'}
+                        </span>
+                      </span>
+                      <span className="text-slate-500 block mt-0.5 font-mono" dir="ltr">
+                        {`${typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? window.location.origin : 'https://hisba-pos.web.app'}/app?app=admin&store=${encodeURIComponent(branchCloudCode || 'BRANCH-MAIN-01')}`}
+                      </span>
+                    </div>
+                    {cloudUser && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await flushStoreOutboxQueue(cloudUser);
+                          setStatusMessage({
+                            type: 'success',
+                            text:
+                              res.flushed > 0
+                                ? `تم رفع ${res.flushed} حركة معلقة للسحابة بنجاح (المتبقي: ${res.remaining}).`
+                                : 'لا توجد حركات معلقة أو تم فحص الطابور بنجاح.',
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        دفع الحركات المعلقة الآن
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

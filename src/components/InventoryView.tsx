@@ -20,8 +20,18 @@ import {
   Printer,
   Download,
   Database,
+  Layers,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { Product, Currency, Dialect, Branch, BOMRecipe, BusinessActivityMode } from '../types';
+import {
+  Product,
+  Currency,
+  Dialect,
+  Branch,
+  BOMRecipe,
+  BusinessActivityMode,
+  DynamicMenuCategory,
+} from '../types';
 import { formatCurrency } from '../utils/formatters';
 import {
   downloadMenuCsvTemplate,
@@ -29,11 +39,18 @@ import {
   parseProductsFromCsv,
   downloadFullSystemBackup,
 } from '../utils/dataImportExport';
+import {
+  HesbaMenuCatalogPackage,
+  parseHesbaMenuPackage,
+  resolveResolvedCategories,
+  getProductPriceSummary,
+} from '../utils/menuCatalogPackage';
 import { RecipesBomView } from './RecipesBomView';
 import { ProductFormModal } from './ProductFormModal';
 
 interface InventoryViewProps {
   products: Product[];
+  customCategories?: DynamicMenuCategory[];
   recipes: BOMRecipe[];
   branches: Branch[];
   currentBranch: Branch;
@@ -43,6 +60,8 @@ interface InventoryViewProps {
   onUpdateProductStock: (productId: string, newStock: number) => void;
   onAddProduct: (product: Product) => void;
   onEditProduct?: (product: Product) => void;
+  onBulkUpdateProducts?: (updatedProducts: Product[]) => void;
+  onImportMenuPackage?: (pkg: HesbaMenuCatalogPackage, mode: 'replace' | 'merge') => void;
   onAddRecipe: (recipe: BOMRecipe) => void;
   onDeleteRecipe?: (recipeId: string) => void;
   onSyncRecipeCostToProduct?: (
@@ -55,6 +74,7 @@ interface InventoryViewProps {
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
   products,
+  customCategories = [],
   recipes,
   branches,
   currentBranch,
@@ -64,6 +84,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onUpdateProductStock,
   onAddProduct,
   onEditProduct,
+  onBulkUpdateProducts,
+  onImportMenuPackage,
   onAddRecipe,
   onDeleteRecipe,
   onSyncRecipeCostToProduct,
@@ -191,6 +213,65 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [labelPerfumeConc, setLabelPerfumeConc] = useState<string>('Extrait 35% — ثبات عالي');
   const [excelImportBanner, setExcelImportBanner] = useState<string | null>(null);
   const directCsvInputRef = useRef<HTMLInputElement | null>(null);
+  const hesbaMenuInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingMenuImportPkg, setPendingMenuImportPkg] = useState<HesbaMenuCatalogPackage | null>(null);
+  const [isPriceMatrixOpen, setIsPriceMatrixOpen] = useState<boolean>(false);
+  const [matrixDraftProducts, setMatrixDraftProducts] = useState<Product[]>([]);
+  const [matrixSearch, setMatrixSearch] = useState<string>('');
+  const [matrixCategory, setMatrixCategory] = useState<string>('all');
+
+  const handleHesbaMenuFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const rawText = String(ev.target?.result || '');
+        const parsedRes = parseHesbaMenuPackage(rawText);
+        if (parsedRes.ok === false || parsedRes.pkg.products.length === 0) {
+          setExcelImportBanner(
+            parsedRes.ok === false
+              ? parsedRes.error
+              : 'الملف المختار لا يحتوي على أصناف صالحة'
+          );
+          setTimeout(() => setExcelImportBanner(null), 4500);
+          return;
+        }
+        setPendingMenuImportPkg(parsedRes.pkg);
+      } catch (_err) {
+        setExcelImportBanner('تعذر قراءة ملف المنيو (.hesbamenu) — تأكد من سلامة الملف');
+        setTimeout(() => setExcelImportBanner(null), 4500);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  const openBulkPriceMatrix = () => {
+    setMatrixDraftProducts(products.map((p) => ({
+      ...p,
+      variants: p.variants ? p.variants.map((v) => ({ ...v })) : undefined,
+    })));
+    setMatrixSearch('');
+    setMatrixCategory('all');
+    setIsPriceMatrixOpen(true);
+  };
+
+  const handleSaveBulkPriceMatrix = () => {
+    if (onBulkUpdateProducts) {
+      onBulkUpdateProducts(
+        matrixDraftProducts.map((p) => ({
+          ...p,
+          needsPriceReview: false,
+        }))
+      );
+    } else if (onEditProduct) {
+      matrixDraftProducts.forEach((p) => onEditProduct({ ...p, needsPriceReview: false }));
+    }
+    setIsPriceMatrixOpen(false);
+    setExcelImportBanner(`تم حفظ تحديثات الأسعار والأرصدة الجماعية (${matrixDraftProducts.length} صنف) بنجاح`);
+    setTimeout(() => setExcelImportBanner(null), 4000);
+  };
 
   const handleDirectCsvImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -308,6 +389,144 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     ];
   });
 
+  const legacyCategoryLabelsMap: Record<string, string> = React.useMemo(
+    () => ({
+      specialty_beans: isPatisserie
+        ? 'شرقي بالوزن وسمن بلدي'
+        : isProduce
+        ? 'خضروات يومية طازجة'
+        : isSalon
+        ? 'قص وتصفيف واستشوار'
+        : isGym
+        ? 'باقات واشتراكات العضوية'
+        : isElectrical
+        ? 'أسلاك وكابلات'
+        : isBookstore
+        ? 'كتب ومناهج'
+        : isPerfumery
+        ? 'عطور تركيب'
+        : isCoffeeMill
+        ? 'بن محمص وتوليفات'
+        : isFashion
+        ? 'رجالي وكاجوال'
+        : isSupermarket
+        ? 'بقالة وسلع أساسية'
+        : isCafe
+        ? 'مخبوزات وكرواسون'
+        : 'مشويات وأطباق رئيسية',
+      espresso_drinks: isPatisserie
+        ? 'تورت وجاتوهات وغربي'
+        : isProduce
+        ? 'فواكه الموسم والمانجو'
+        : isSalon
+        ? 'تنظيف بشرة وبروتين وصبغات'
+        : isGym
+        ? 'تدريب PT ومكملات'
+        : isElectrical
+        ? 'إضاءة ليد وكشافات'
+        : isBookstore
+        ? 'تصوير وطباعة'
+        : isPerfumery
+        ? 'دهن عود ومسك أصلي'
+        : isCoffeeMill
+        ? 'مشروبات تذوق'
+        : isFashion
+        ? 'حريمي وفساتين'
+        : isSupermarket
+        ? 'ألبان ومجمدات'
+        : isCafe
+        ? 'قهوة ومشروبات ساخنة'
+        : 'برجر وساندوتشات',
+      cold_signature: isPatisserie
+        ? 'كحك وبسكويت وعلب مواسم'
+        : isProduce
+        ? 'خضار مجهز ومقور'
+        : isSalon
+        ? 'صبغات وبروتين وعناية'
+        : isGym
+        ? 'مشروبات طاقة ومكملات'
+        : isElectrical
+        ? 'شفاطات وتركيبات'
+        : isBookstore
+        ? 'أدوات هندسية وفنية'
+        : isPerfumery
+        ? 'زيوت عطرية خام'
+        : isCoffeeMill
+        ? 'حبهان وتوابل'
+        : isFashion
+        ? 'بناطيل وجينز'
+        : isSupermarket
+        ? 'عصائر ومشروبات'
+        : isCafe
+        ? 'آيس كوفي وبارد'
+        : 'عصائر ومشروبات باردة',
+      pastries: isPatisserie
+        ? 'كرواسون ومخبوزات وساليزون'
+        : isProduce
+        ? 'ورقيات وخضرة محشي وسلطة'
+        : isSalon
+        ? 'باقات العريس والعروسة والميكب'
+        : isGym
+        ? 'حصص يومية وInBody'
+        : isElectrical
+        ? 'مفاتيح وبرايز'
+        : isBookstore
+        ? 'كشاكيل وأقلام'
+        : isPerfumery
+        ? 'بخور ومعطرات'
+        : isCoffeeMill
+        ? 'تمور ومكسرات وضيافة'
+        : isFashion
+        ? 'أحذية وشنط'
+        : isSupermarket
+        ? 'سناكس وحلويات ومخبوزات'
+        : isCafe
+        ? 'وافل وتشيز كيك'
+        : 'حلويات شرقية وغربية',
+      gear: isPatisserie
+        ? 'بولات جيلاتو وإضافات وحفلات'
+        : isProduce
+        ? 'تمور وبوكسات وشنط التوفير'
+        : isSalon
+        ? 'سيروم وواكس وعناية منزلية'
+        : isGym
+        ? 'إكسسوارات ومستلزمات رياضية'
+        : isElectrical
+        ? 'عدد ومعدات كهربائية'
+        : isBookstore
+        ? 'شنط وآلات حاسبة'
+        : isPerfumery
+        ? 'زجاجات وعلب هدايا'
+        : isCoffeeMill
+        ? 'كنك ومطاحن وفلاتر'
+        : isFashion
+        ? 'إكسسوارات وأحزمة'
+        : isSupermarket
+        ? 'منظفات وعناية منزلية'
+        : isCafe
+        ? 'إضافات باريستا ومياه'
+        : 'مقبلات وإضافات',
+    }),
+    [
+      isPatisserie,
+      isProduce,
+      isSalon,
+      isGym,
+      isElectrical,
+      isBookstore,
+      isPerfumery,
+      isCoffeeMill,
+      isFashion,
+      isSupermarket,
+      isCafe,
+    ]
+  );
+
+  const dynamicFilterCategories = React.useMemo(
+    () => resolveResolvedCategories(products, legacyCategoryLabelsMap, customCategories),
+    [products, legacyCategoryLabelsMap, customCategories]
+  );
+
   // [P1] Memoized: was re-filtering every product on each render.
   const filteredProducts = React.useMemo(() => products.filter((p) => {
     const matchesSearch =
@@ -317,9 +536,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       p.barcode.includes(searchQuery);
 
     if (categoryFilter === 'all') return matchesSearch;
-    if (categoryFilter === 'drinks') {
-      return matchesSearch && (p.category === 'espresso_drinks' || p.category === 'cold_signature');
-    }
     return matchesSearch && p.category === categoryFilter;
   }), [products, searchQuery, categoryFilter]);
 
@@ -498,6 +714,40 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             className="hidden"
           />
 
+          {onImportMenuPackage && (
+            <>
+              <button
+                type="button"
+                onClick={() => hesbaMenuInputRef.current?.click()}
+                className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                title="استيراد ملف باقة منيو جاهز (.hesbamenu) مع الأقسام والأحجام والأسعار"
+              >
+                <Layers className="h-3.5 w-3.5 text-emerald-600" />
+                <span>استيراد منيو (.hesbamenu)</span>
+              </button>
+              <input
+                ref={hesbaMenuInputRef}
+                type="file"
+                accept=".hesbamenu,.json"
+                onChange={handleHesbaMenuFileSelect}
+                className="hidden"
+              />
+            </>
+          )}
+
+          {activeSubTab === 'products' && (
+            <button
+              type="button"
+              onClick={openBulkPriceMatrix}
+              disabled={products.length === 0}
+              className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 px-3 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              title="تعديل أسعار البيع والتكلفة والأرصدة والأحجام جماعياً بدون إنترنت"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-700" />
+              <span>محرر الأسعار السريع</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => exportProductsToCsv(products, businessType)}
@@ -602,113 +852,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {/* Search & Main Category Filter Bar */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1 md:pb-0">
-              {[
-                { id: 'all', label: 'كل الأصناف', count: products.length },
-                {
-                  id: 'specialty_beans',
-                  label: isPatisserie
-                    ? 'شرقي بالوزن وسمن بلدي'
-                    : isProduce
-                    ? 'خضروات يومية طازجة'
-                    : isSalon
-                    ? 'قص وتصفيف واستشوار'
-                    : isGym
-                    ? 'باقات واشتراكات العضوية'
-                    : isElectrical
-                    ? 'أسلاك وكابلات'
-                    : isBookstore
-                    ? 'كتب ومناهج'
-                    : isPerfumery
-                    ? 'عطور تركيب'
-                    : isCoffeeMill
-                    ? 'بن محمص وتوليفات'
-                    : isFashion
-                    ? 'رجالي وكاجوال'
-                    : isSupermarket
-                    ? 'بقالة وسلع أساسية'
-                    : isCafe
-                    ? 'مخبوزات وكرواسون'
-                    : 'مشويات وأطباق رئيسية',
-                  count: products.filter((p) => p.category === 'specialty_beans').length,
-                },
-                {
-                  id: 'drinks',
-                  label: isPatisserie
-                    ? 'تورت وجاتوهات وكحك ونواعم'
-                    : isProduce
-                    ? 'فواكه الموسم وخضار مجهز'
-                    : isSalon
-                    ? 'تنظيف بشرة وبروتين وصبغات'
-                    : isGym
-                    ? 'تدريب PT ومكملات'
-                    : isElectrical
-                    ? 'إضاءة ليد وشفاطات'
-                    : isBookstore
-                    ? 'تصوير وأدوات هندسية'
-                    : isPerfumery
-                    ? 'دهن عود وزيوت خام'
-                    : isCoffeeMill
-                    ? 'حبهان وتوابل ومشروبات'
-                    : isFashion
-                    ? 'حريمي وبناطيل وجينز'
-                    : isSupermarket
-                    ? 'ألبان ومجمدات ومشروبات'
-                    : isCafe
-                    ? 'قهوة ومشروبات ساخنة وباردة'
-                    : 'برجر وساندوتشات ومشروبات',
-                  count: products.filter((p) => p.category === 'espresso_drinks' || p.category === 'cold_signature').length,
-                },
-                {
-                  id: 'pastries',
-                  label: isPatisserie
-                    ? 'كرواسون ومخبوزات وساليزون'
-                    : isProduce
-                    ? 'ورقيات وخضرة محشي وسلطة'
-                    : isSalon
-                    ? 'باقات العريس والعروسة والميكب'
-                    : isGym
-                    ? 'حصص يومية وInBody'
-                    : isElectrical
-                    ? 'مفاتيح وبرايز'
-                    : isBookstore
-                    ? 'كشاكيل وأقلام'
-                    : isPerfumery
-                    ? 'بخور ومعطرات'
-                    : isCoffeeMill
-                    ? 'تمور ومكسرات وضيافة'
-                    : isFashion
-                    ? 'أحذية وشنط'
-                    : isSupermarket
-                    ? 'سناكس وحلويات ومخبوزات'
-                    : 'حلويات شرقية وغربية',
-                  count: products.filter((p) => p.category === 'pastries').length,
-                },
-                {
-                  id: 'gear',
-                  label: isPatisserie
-                    ? 'بولات جيلاتو وإضافات وحفلات'
-                    : isProduce
-                    ? 'تمور وبوكسات وشنط التوفير'
-                    : isSalon
-                    ? 'سيروم وواكس وعناية منزلية'
-                    : isGym
-                    ? 'إكسسوارات ومستلزمات رياضية'
-                    : isElectrical
-                    ? 'عدد ومعدات كهربائية'
-                    : isBookstore
-                    ? 'شنط وآلات حاسبة'
-                    : isPerfumery
-                    ? 'زجاجات وعلب هدايا'
-                    : isCoffeeMill
-                    ? 'كنك ومطاحن وفلاتر'
-                    : isFashion
-                    ? 'إكسسوارات وأحزمة'
-                    : isSupermarket
-                    ? 'منظفات وعناية منزلية'
-                    : 'مقبلات وإضافات',
-                  count: products.filter((p) => p.category === 'gear').length,
-                },
-              ].map((cat) => (
+              {dynamicFilterCategories.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
@@ -880,6 +1024,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     ? 'حلويات'
                     : 'مقبلات وإضافات';
 
+                  const resolvedCategoryLabel =
+                    p.categoryNameAr ||
+                    customCategories.find((c) => c.id === p.category)?.nameAr ||
+                    categoryBadge;
+                  const priceInfo = getProductPriceSummary(p);
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="p-3.5">
@@ -900,8 +1050,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             />
                           )}
                           <div>
-                            <div className="font-semibold text-slate-900 text-xs sm:text-sm">
-                              {p.nameEg}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-900 text-xs sm:text-sm">
+                                {p.nameEg}
+                              </span>
+                              {p.needsPriceReview && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold"
+                                  title={p.reviewNote || 'السعر مستخرج آلياً ويُنصح بمراجعته'}
+                                >
+                                  مراجعة السعر
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                               {p.sku} · {p.barcode}
@@ -911,10 +1071,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </td>
                       <td className="p-3.5">
                         <div className="text-[11px] font-semibold text-slate-800">
-                          {categoryBadge}
+                          {resolvedCategoryLabel}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
                           الوحدة: <span className="font-semibold text-slate-700">{p.unit}</span>
+                          {priceInfo.hasVariants && (
+                            <span className="mr-1.5 text-emerald-700 font-bold">
+                              · {p.variants?.length} أحجام
+                            </span>
+                          )}
                         </div>
                         {p.availableSizes && p.availableSizes.length > 0 && (
                           <div className="text-[10px] text-amber-700 font-medium mt-0.5">
@@ -928,7 +1093,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         )}
                       </td>
                       <td className="p-3.5 font-bold font-mono tabular-nums text-slate-900 text-sm">
-                        {formatCurrency(p.price, currency, dialect)}
+                        {priceInfo.hasVariants ? (
+                          <div>
+                            <div>
+                              {priceInfo.minPrice === priceInfo.maxPrice
+                                ? formatCurrency(priceInfo.minPrice, currency, dialect)
+                                : `${formatCurrency(priceInfo.minPrice, currency, dialect)} – ${formatCurrency(priceInfo.maxPrice, currency, dialect)}`}
+                            </div>
+                            <div className="text-[10px] font-normal text-slate-500 truncate max-w-[140px]">
+                              {p.variants?.map((v) => `${v.label}: ${v.price}`).join(' | ')}
+                            </div>
+                          </div>
+                        ) : (
+                          formatCurrency(p.price, currency, dialect)
+                        )}
                       </td>
                       <td className="p-3.5 font-mono tabular-nums text-slate-600">
                         {formatCurrency(p.cost, currency, dialect)}
@@ -2466,6 +2644,303 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
+      {/* Modal: Replace or Merge Confirmation for Imported .hesbamenu Package */}
+      {pendingMenuImportPkg && onImportMenuPackage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => setPendingMenuImportPkg(null)}
+          dir="rtl"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="تأكيد استيراد باقة المنيو"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-xs"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  استيراد باقة المنيو ({pendingMenuImportPkg.storeName || 'منيو النشاط'})
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  تحتوي الباقة على{' '}
+                  <strong className="font-mono">{pendingMenuImportPkg.categories.length}</strong> أقسام و{' '}
+                  <strong className="font-mono">{pendingMenuImportPkg.products.length}</strong> صنف
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="إغلاق"
+                onClick={() => setPendingMenuImportPkg(null)}
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-slate-700 leading-relaxed">
+              <p>كيف تريد تطبيق هذا المنيو على الكاشير والمخزن؟</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onImportMenuPackage(pendingMenuImportPkg, 'replace');
+                    setCategoryFilter('all');
+                    setExcelImportBanner(
+                      `تم استبدال الكتالوج بمنيو «${pendingMenuImportPkg.storeName || 'العميل'}» (${pendingMenuImportPkg.products.length} صنف / ${pendingMenuImportPkg.categories.length} أقسام)`
+                    );
+                    setPendingMenuImportPkg(null);
+                    setTimeout(() => setExcelImportBanner(null), 5000);
+                  }}
+                  className="p-3.5 rounded-xl border border-slate-900 bg-slate-900 hover:bg-slate-800 text-white text-right space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="font-bold text-xs">استبدال المنيو بالكامل (موصى به للعميل الجديد)</div>
+                  <div className="text-[11px] text-slate-300">
+                    يمسح الأصناف الافتراضية ويعتمد أقسام وأصناف الباقة فقط
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onImportMenuPackage(pendingMenuImportPkg, 'merge');
+                    setCategoryFilter('all');
+                    setExcelImportBanner(
+                      `تم دمج «${pendingMenuImportPkg.products.length}» صنف مع الكتالوج الحالي بنجاح`
+                    );
+                    setPendingMenuImportPkg(null);
+                    setTimeout(() => setExcelImportBanner(null), 5000);
+                  }}
+                  className="p-3.5 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 text-right space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="font-bold text-xs">دمج وتحديث الأصناف الحالية</div>
+                  <div className="text-[11px] text-emerald-800">
+                    يحافظ على الأصناف الموجودة ويضيف/يحدث أصناف الباقة
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Offline Bulk Quick Price & Stock Matrix Editor */}
+      {isPriceMatrixOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5"
+          onClick={() => setIsPriceMatrixOpen(false)}
+          dir="rtl"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="محرر الأسعار السريع"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  محرر الأسعار والأرصدة السريع (تعديل جماعي فوري بدون إنترنت)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  عدّل سعر البيع والتكلفة والرصيد وأسعار الأحجام لأي صنف ثم اضغط حفظ التغييرات دفعة واحدة
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="إغلاق"
+                onClick={() => setIsPriceMatrixOpen(false)}
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-3 border-b border-slate-200 bg-white flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={matrixSearch}
+                  onChange={(e) => setMatrixSearch(e.target.value)}
+                  placeholder="ابحث بالاسم أو الكود داخل المحرر..."
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <select
+                aria-label="تصفية الأقسام في محرر الأسعار"
+                value={matrixCategory}
+                onChange={(e) => setMatrixCategory(e.target.value)}
+                className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+              >
+                {dynamicFilterCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({c.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              <table className="w-full text-right text-xs border-collapse">
+                <thead className="sticky top-0 bg-slate-100 text-slate-700 font-bold z-10">
+                  <tr>
+                    <th className="p-2.5 border-b border-slate-200">الصنف والقسم</th>
+                    <th className="p-2.5 border-b border-slate-200 text-center w-28">سعر البيع</th>
+                    <th className="p-2.5 border-b border-slate-200 text-center w-28">التكلفة</th>
+                    <th className="p-2.5 border-b border-slate-200 text-center w-24">الرصيد</th>
+                    <th className="p-2.5 border-b border-slate-200">أسعار الأحجام / الأوزان</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {matrixDraftProducts
+                    .filter((p) => {
+                      const q = matrixSearch.trim().toLowerCase();
+                      const matchText =
+                        !q ||
+                        p.nameEg.toLowerCase().includes(q) ||
+                        p.nameAr.toLowerCase().includes(q) ||
+                        p.sku.toLowerCase().includes(q);
+                      const matchCat =
+                        matrixCategory === 'all' || p.category === matrixCategory;
+                      return matchText && matchCat;
+                    })
+                    .slice(0, 200)
+                    .map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50">
+                        <td className="p-2.5">
+                          <div className="font-bold text-slate-900">{item.nameEg}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {item.categoryNameAr || item.category}
+                          </div>
+                        </td>
+                        <td className="p-2.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label={`سعر ${item.nameEg}`}
+                            value={item.price}
+                            onChange={(e) => {
+                              const nextPrice = Math.max(0, parseFloat(e.target.value) || 0);
+                              setMatrixDraftProducts((prev) =>
+                                prev.map((row) =>
+                                  row.id === item.id ? { ...row, price: nextPrice } : row
+                                )
+                              );
+                            }}
+                            className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center font-mono font-bold tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
+                          />
+                        </td>
+                        <td className="p-2.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label={`تكلفة ${item.nameEg}`}
+                            value={item.cost}
+                            onChange={(e) => {
+                              const nextCost = Math.max(0, parseFloat(e.target.value) || 0);
+                              setMatrixDraftProducts((prev) =>
+                                prev.map((row) =>
+                                  row.id === item.id ? { ...row, cost: nextCost } : row
+                                )
+                              );
+                            }}
+                            className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center font-mono tabular-nums text-slate-700 focus:outline-none focus:border-slate-900"
+                          />
+                        </td>
+                        <td className="p-2.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label={`رصيد ${item.nameEg}`}
+                            value={item.stock}
+                            onChange={(e) => {
+                              const nextStock = Math.max(0, parseFloat(e.target.value) || 0);
+                              setMatrixDraftProducts((prev) =>
+                                prev.map((row) =>
+                                  row.id === item.id ? { ...row, stock: nextStock } : row
+                                )
+                              );
+                            }}
+                            className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center font-mono tabular-nums text-emerald-700 font-bold focus:outline-none focus:border-slate-900"
+                          />
+                        </td>
+                        <td className="p-2.5">
+                          {item.variants && item.variants.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {item.variants.map((v, vIdx) => (
+                                <label
+                                  key={v.id || vIdx}
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1"
+                                >
+                                  <span className="text-[10px] font-bold text-slate-700">
+                                    {v.label}:
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    value={v.price}
+                                    onChange={(e) => {
+                                      const nextVPrice = Math.max(0, parseFloat(e.target.value) || 0);
+                                      setMatrixDraftProducts((prev) =>
+                                        prev.map((row) => {
+                                          if (row.id !== item.id || !row.variants) return row;
+                                          const nextVars = row.variants.map((vr, idx) =>
+                                            idx === vIdx ? { ...vr, price: nextVPrice } : vr
+                                          );
+                                          return {
+                                            ...row,
+                                            variants: nextVars,
+                                            price: Math.min(...nextVars.map((vr) => vr.price)),
+                                          };
+                                        })
+                                      );
+                                    }}
+                                    className="w-16 rounded border border-slate-300 bg-white px-1 py-0.5 text-center font-mono font-bold tabular-nums text-[11px]"
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">سعر موحد</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-600">
+                يتم الحفظ محلياً في قاعدة بيانات الجهاز المشفرة ويعمل فوراً في الكاشير
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPriceMatrixOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveBulkPriceMatrix}
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Check className="h-4 w-4" />
+                  <span>حفظ جميع الأسعار</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Unified Add / Edit Product with Image Upload & Free Increment */}
       <ProductFormModal
         isOpen={showAddProductModal}
@@ -2479,6 +2954,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         currency={currency}
         dialect={dialect}
         businessType={businessType}
+        customCategories={customCategories}
         onSaveProduct={(prod, isEdit) => {
           if (isEdit && onEditProduct) {
             onEditProduct(prod);

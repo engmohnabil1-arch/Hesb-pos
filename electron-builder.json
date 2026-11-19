@@ -1,6 +1,6 @@
 {
   "appId": "com.hesba.pos",
-  "productName": "Hesba POS - منظومة حِسبة لإدارة نقاط البيع",
+  "productName": "Hesba POS",
   "copyright": "Copyright © 2026 Hesba POS Systems - م. محمد نبيل",
   "asar": true,
   "directories": {
@@ -8,14 +8,17 @@
   },
   "files": [
     "private-vault/erp-dist/**/*",
-    "dist/**/*",
     "electron/**/*",
-    "package.json"
+    "package.json",
+    "public/favicon.ico",
+    "public/pwa-192x192.png",
+    "public/pwa-512x512.png"
   ],
   "extraMetadata": {
     "main": "electron/main.cjs"
   },
   "win": {
+    "icon": "public/favicon.ico",
     "target": [
       {
         "target": "nsis",

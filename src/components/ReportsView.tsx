@@ -56,6 +56,12 @@ interface ReportsViewProps {
   activeBranch?: Branch;
   ownerEmail?: string;
   businessType?: BusinessActivityMode;
+  isCloudConnected?: boolean;
+  lastCloudSyncIso?: string | null;
+  storeCloudCode?: string;
+  pendingOutboxCount?: number;
+  onSyncNow?: () => void;
+  onOpenCloudModal?: () => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
@@ -69,6 +75,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   activeBranch,
   ownerEmail: initialOwnerEmail = 'engmohnabil1@gmail.com',
   businessType = 'restaurant_cafe',
+  isCloudConnected = false,
+  lastCloudSyncIso = null,
+  storeCloudCode = 'BRANCH-MAIN-01',
+  pendingOutboxCount = 0,
+  onSyncNow,
+  onOpenCloudModal,
 }) => {
   const isGym = businessType === 'gym_fitness';
   const isProduce = businessType === 'produce_market';
@@ -945,6 +957,61 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
+      <div className="rounded-xl border border-slate-200 bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+              isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+            }`}
+          />
+          <span className="font-bold">
+            {isCloudConnected
+              ? 'تقارير سحابية لحظية مُفعّلة — أي فاتورة أو تقرير Z من الكاشير يسمع هنا فوراً'
+              : 'وضع محلي أوفلاين — اربط حساب Google لعرض تقارير الكاشير لحظياً على موبايلك'}
+          </span>
+          <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-emerald-300" dir="ltr">
+            {storeCloudCode}
+          </span>
+          {pendingOutboxCount > 0 && (
+            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold text-[11px]">
+              {pendingOutboxCount} حركة بانتظار المزامنة
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {lastCloudSyncIso && (
+            <span className="text-[11px] text-slate-300 hidden sm:inline tabular-nums">
+              آخر تحديث:{' '}
+              {new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          )}
+          {isCloudConnected && onSyncNow ? (
+            <button
+              type="button"
+              onClick={onSyncNow}
+              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>تحديث التقارير</span>
+            </button>
+          ) : (
+            onOpenCloudModal && (
+              <button
+                type="button"
+                onClick={onOpenCloudModal}
+                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer"
+              >
+                ربط البث اللحظي
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
       {/* ROW 1: EXECUTIVE INTERACTIVE FILTER BAR */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">

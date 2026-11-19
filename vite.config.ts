@@ -2,10 +2,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { build as viteBuild, defineConfig, Plugin } from 'vite';
+import { defineConfig, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import zlib from 'zlib';
-import * as esbuild from 'esbuild';
+import { buildPrivateCoreTemplateBin } from './scripts/privateCoreBuilder';
 
 function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
   return {
@@ -15,125 +14,32 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
         return;
       }
       try {
-        // 1. Scrub any legacy public/dist installers or templates so nothing is ever exposed publicly
-        const legacyArtifacts = [
-          path.resolve(__dirname, 'public/assets/hesba-core-tpl.bin'),
-          path.resolve(__dirname, 'dist/assets/hesba-core-tpl.bin'),
-          path.resolve(__dirname, 'public/Hesba-Official-Website.html'),
-          path.resolve(__dirname, 'public/Hesba-Official-Website.html.gz'),
-          path.resolve(__dirname, 'public/Hesba-Website-Standalone.html'),
-          path.resolve(__dirname, 'public/Hesba-Website-Standalone.html.gz'),
-          path.resolve(__dirname, 'dist/Hesba-Official-Website.html'),
-          path.resolve(__dirname, 'dist/Hesba-Website-Standalone.html'),
-        ];
-        for (const p of legacyArtifacts) {
-          try {
-            if (fs.existsSync(p)) fs.unlinkSync(p);
-          } catch {}
-        }
-
-        const erpInputHtml = path.resolve(__dirname, 'erp-core.html');
-        if (!fs.existsSync(erpInputHtml)) {
-          return;
-        }
-
-        const privateVaultDir = path.resolve(__dirname, 'private-vault');
-        const erpDistDir = path.join(privateVaultDir, 'erp-dist');
-        fs.mkdirSync(privateVaultDir, { recursive: true });
-
-        // 2. Build the private ERP/POS bundle separately into private-vault/erp-dist (outside public/ and dist/)
-        process.env.HESBA_BUILDING_ERP_CORE = '1';
-        try {
-          await viteBuild({
-            configFile: false,
-            root: __dirname,
-            plugins: [react(), tailwindcss()],
-            resolve: {
-              alias: {
-                '@': path.resolve(__dirname, '.'),
-              },
-            },
-            build: {
-              outDir: erpDistDir,
-              emptyOutDir: true,
-              assetsInlineLimit: 500000,
-              rollupOptions: {
-                input: erpInputHtml,
-              },
-            },
-            logLevel: 'silent',
-          });
-        } finally {
-          delete process.env.HESBA_BUILDING_ERP_CORE;
-        }
-
-        const assetsDir = path.join(erpDistDir, 'assets');
-        if (!fs.existsSync(assetsDir)) return;
-        const files = fs.readdirSync(assetsDir);
-        const cssFile = files.find((f) => f.endsWith('.css'));
-        const jsFiles = files.filter((f) => f.endsWith('.js'));
-        const jsFile = (() => {
-          try {
-            const builtHtml = fs.readFileSync(path.join(erpDistDir, 'erp-core.html'), 'utf8');
-            const match = builtHtml.match(/<script[^>]+src="[^"]*\/assets\/([^"?]+\.js)"/);
-            if (match && jsFiles.includes(match[1])) return match[1];
-          } catch {}
-          return jsFiles.find((f) => f.includes('erp-core')) || jsFiles[0];
-        })();
-        if (!cssFile || !jsFile) return;
-
-        const cssContent = fs.readFileSync(path.join(assetsDir, cssFile), 'utf8');
-
-        // Bundle all ERP chunks into a single self-contained IIFE for file:// & Android content:// compatibility
-        const bundleResult = esbuild.buildSync({
-          entryPoints: [path.join(assetsDir, jsFile)],
-          bundle: true,
-          minify: true,
-          format: 'iife',
-          write: false,
-        });
-
-        const jsBuffer = Buffer.from(bundleResult.outputFiles[0].contents);
-        const gzipBase64 = zlib.gzipSync(jsBuffer, { level: 9 }).toString('base64');
-
-        const safeStoragePolyfill = `
-<script>
-(function(){
-  var mem = {};
-  var ss = {
-    getItem: function(k){ return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-    setItem: function(k,v){ mem[k] = String(v); },
-    removeItem: function(k){ delete mem[k]; },
-    clear: function(){ mem = {}; }
-  };
-  try { localStorage.setItem('__h_test','1'); localStorage.removeItem('__h_test'); } catch(e){
-    try { Object.defineProperty(window, 'localStorage', { value: ss }); } catch(_e2){}
-    try { Object.defineProperty(window, 'sessionStorage', { value: ss }); } catch(_e3){}
-  }
-  try {
-    var op = window.history.pushState, or = window.history.replaceState;
-    window.history.pushState = function(){ try { return op.apply(this, arguments); } catch(e){} };
-    window.history.replaceState = function(){ try { return or.apply(this, arguments); } catch(e){} };
-  } catch(_eH){}
-})();
-</script>`;
-
-        const coreTemplateHtml = [
-          '<!doctype html>',
-          '<html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><meta name="theme-color" content="#050C0A" /><title>حِسبة POS | منظومة الكاشير وإدارة الأعمال</title>',
-          safeStoragePolyfill,
-          `<style>${cssContent}</style></head><body class="bg-[#F8FAFC] text-slate-900 font-['Tajawal',sans-serif] antialiased"><div id="root"></div>`,
-          `<script>(async()=>{try{const b=Uint8Array.from(atob("${gzipBase64}"),c=>c.charCodeAt(0));const ds=new DecompressionStream("gzip");const w=ds.writable.getWriter();w.write(b);w.close();const code=await new Response(ds.readable).text();const s=document.createElement("script");s.textContent=code;document.body.appendChild(s);}catch(e){console.error("Decompress error:", e);document.body.innerHTML="<div style=\\"padding:30px;color:#0F172A;font-family:sans-serif;text-align:center\\">يرجى فتح الملف باستخدام متصفح حديث (Chrome / Edge)</div>";}})();</script></body></html>`,
-        ].join('\n');
-
-        const coreTemplateB64 = Buffer.from(coreTemplateHtml, 'utf8').toString('base64');
-        fs.writeFileSync(
-          path.join(privateVaultDir, 'hesba-core-tpl.bin'),
-          coreTemplateB64,
-          'utf8'
-        );
+        await buildPrivateCoreTemplateBin(__dirname);
       } catch (err) {
         console.error('Failed updating private ERP core bundle:', err);
+      }
+    },
+  };
+}
+
+function hesbaAppManifestCleanupPlugin(): Plugin {
+  return {
+    name: 'hesba-app-manifest-cleanup',
+    enforce: 'post',
+    transformIndexHtml(html, ctx) {
+      if (ctx.filename && ctx.filename.endsWith('app.html')) {
+        return html.replace('<link rel="manifest" href="/manifest.webmanifest">', '');
+      }
+      return html;
+    },
+    closeBundle() {
+      const distAppHtml = path.resolve(__dirname, 'dist', 'app.html');
+      if (fs.existsSync(distAppHtml)) {
+        const html = fs.readFileSync(distAppHtml, 'utf8');
+        const cleaned = html.replace('<link rel="manifest" href="/manifest.webmanifest">', '');
+        if (cleaned !== html) {
+          fs.writeFileSync(distAppHtml, cleaned, 'utf8');
+        }
       }
     },
   };
@@ -145,6 +51,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       hesbaStandaloneBundleUpdaterPlugin(),
+      hesbaAppManifestCleanupPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -153,6 +60,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'app-manifest.webmanifest',
         ],
         manifest: {
           id: '/',
@@ -256,7 +164,8 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
         },
       }),
     ],
@@ -271,9 +180,10 @@ export default defineConfig(() => {
     build: {
       assetsInlineLimit: 500000,
       rollupOptions: {
-        // الرئيسية = التطبيق + اللاندنج، والباقي صفحات تسويقية مستقلة
+        // الرئيسية = اللاندنج، /app = تطبيق الكاشير والإدارة PWA، والباقي صفحات تسويقية مستقلة
         input: {
           main: path.resolve(__dirname, 'index.html'),
+          app: path.resolve(__dirname, 'app.html'),
           story: path.resolve(__dirname, 'story.html'),
           features: path.resolve(__dirname, 'features.html'),
           video: path.resolve(__dirname, 'video.html'),
@@ -288,7 +198,8 @@ export default defineConfig(() => {
       host: '0.0.0.0',
       port: 3000,
       allowedHosts: true as const,
-      hmr: process.env.DISABLE_HMR !== 'true',
+      hmr: false,
+      ws: false as const,
       watch:
         process.env.DISABLE_HMR === 'true'
           ? null

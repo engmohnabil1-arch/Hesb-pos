@@ -3,18 +3,23 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-// Unregister any stale Service Workers when running standalone or packaged client build
+// Unregister stale Service Workers only inside Electron/file:// wrapper; keep active on https/http for PWA offline mode
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  try {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) => {
-        for (const registration of registrations) {
-          registration.unregister().catch(() => {});
-        }
-      })
-      .catch(() => {});
-  } catch (_eSW) {}
+  const isElectronOrFile =
+    window.location.protocol === 'file:' ||
+    Boolean((window as unknown as { electronAPI?: { isElectron?: boolean } }).electronAPI?.isElectron);
+  if (isElectronOrFile) {
+    try {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          for (const registration of registrations) {
+            registration.unregister().catch(() => {});
+          }
+        })
+        .catch(() => {});
+    } catch (_eSW) {}
+  }
 }
 
 function mountPrivateErpApp() {
