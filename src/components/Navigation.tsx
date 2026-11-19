@@ -366,7 +366,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   // ============================================================================
   if (variant === 'sidebar') {
     return (
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-l border-slate-200 bg-white overflow-y-auto py-4 px-3 select-none">
+      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-e border-slate-200 bg-white overflow-y-auto py-4 px-3 select-none">
         <div className="space-y-5 flex-1">
           {groupMeta.map((g) => {
             const items = visibleTabs.filter((t) => t.group === g.key);
@@ -475,7 +475,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                         onSelectTab(item.id);
                         setIsServicesHubOpen(false);
                       }}
-                      className={`flex items-center gap-2.5 p-3 rounded-lg border text-right transition-all cursor-pointer ${
+                      className={`flex items-center gap-2.5 p-3 rounded-lg border text-start transition-all cursor-pointer ${
                         isActive
                           ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs'
                           : 'bg-slate-50/70 hover:bg-white text-slate-800 border-slate-200 font-semibold'
@@ -550,7 +550,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsServicesHubOpen(true)}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 cursor-pointer ms-auto"
                   title={isEn ? 'All System Modules Index' : 'فهرس جميع شاشات النظام'}
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-slate-500 shrink-0" />
@@ -605,7 +605,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                       onSelectTab(item.id);
                       setIsServicesHubOpen(false);
                     }}
-                    className={`flex items-center gap-2.5 p-3 rounded-lg border text-right transition-all cursor-pointer ${
+                    className={`flex items-center gap-2.5 p-3 rounded-lg border text-start transition-all cursor-pointer ${
                       isActive
                         ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs'
                         : 'bg-slate-50/70 hover:bg-white text-slate-800 border-slate-200 font-semibold'
