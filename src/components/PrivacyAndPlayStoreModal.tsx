@@ -264,7 +264,7 @@ Password: 1234`;
                 <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
                   بنود سياسة الخصوصية وشروط الاستخدام المعتمدة
                 </h3>
-                <ul className="list-disc pr-5 space-y-1.5 text-slate-700">
+                <ul className="list-disc ps-5 space-y-1.5 text-slate-700">
                   <li>
                     <strong>السرية التامة وعدم مشاركة البيانات:</strong> يلتزم نظام «حِسبة POS &amp; ERP» بعدم بيع أو تأجير أو مشاركة أي بيانات تجارية أو مالية أو قوائم عملاء أو موردين مع أي جهات خارجية تحت أي ظرف.
                   </li>
@@ -335,7 +335,7 @@ Password: 1234`;
                   <Layers className="h-4 w-4" />
                   <span>الخطوات العملية لرفع التطبيق على Google Play في 10 دقائق</span>
                 </div>
-                <ol className="list-decimal pr-5 text-xs space-y-1.5 font-medium leading-relaxed text-slate-200">
+                <ol className="list-decimal ps-5 text-xs space-y-1.5 font-medium leading-relaxed text-slate-200">
                   <li>
                     انسخ <strong>رابط التطبيق المنشور (HTTPS)</strong> وافتح موقع{' '}
                     <span className="font-mono underline">PWABuilder.com</span> واضغط{' '}

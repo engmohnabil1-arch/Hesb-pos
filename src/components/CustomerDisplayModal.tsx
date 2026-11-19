@@ -169,7 +169,7 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1 divide-y divide-slate-100">
+                <div className="space-y-2.5 max-h-[340px] overflow-y-auto ps-1 divide-y divide-slate-100">
                   {cart.map((item, index) => (
                     <div
                       key={item.product.id}

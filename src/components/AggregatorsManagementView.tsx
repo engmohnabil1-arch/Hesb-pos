@@ -329,7 +329,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+          <table className="w-full text-start text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
                 <th className="py-3 px-3">المنصة</th>
@@ -420,14 +420,14 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
             {/* Search */}
             <div className="relative flex-1 sm:w-56">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute right-3 top-2.5" />
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute start-3 top-2.5" />
               <input
                 type="text"
                 aria-label="بحث برقم البون أو المنصة"
                 placeholder="بحث برقم البون أو المنصة..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pr-8 pl-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                className="w-full ps-8 pe-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
@@ -443,7 +443,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
                   <th className="py-2.5 px-3">رقم الطلب</th>

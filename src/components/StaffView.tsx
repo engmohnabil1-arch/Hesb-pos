@@ -788,7 +788,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Parsed Biometric Attendance Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="py-3 px-3">كود البصمة</th>
@@ -994,7 +994,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               كشف مسير الرواتب الشهري المجمع (Automated Payroll Sheet)
             </h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-3">الموظف</th>
@@ -1295,7 +1295,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         {roleTitles[selectedPayslipEmp.role]}
                       </div>
                     </div>
-                    <div className="text-left font-mono tabular-nums text-[11px] text-slate-600">
+                    <div className="text-end font-mono tabular-nums text-[11px] text-slate-600">
                       الرقم القومي: {selectedPayslipEmp.nationalId}
                     </div>
                   </div>

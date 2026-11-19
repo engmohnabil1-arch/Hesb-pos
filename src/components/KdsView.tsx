@@ -259,7 +259,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
         {/* Row 1.5: Multi-Branch Kitchen Filter (لتوزيع أوردرات الكول سنتر على مطابخ الفروع) */}
         {canSwitchBranches && branches.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
-            <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 ml-1">
+            <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 me-1">
               <Store className="h-3.5 w-3.5 text-slate-700" />
               <span>مطبخ الفرع:</span>
             </span>
@@ -500,7 +500,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           key={idx}
                           type="button"
                           onClick={() => toggleItemChecked(ticket.id, idx)}
-                          className={`w-full text-right px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
+                          className={`w-full text-start px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
                             isItemDone
                               ? 'bg-emerald-50/60 opacity-75'
                               : 'bg-white hover:bg-slate-50'
@@ -533,7 +533,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                             </span>
                           </div>
 
-                          <div className="text-[11px] font-medium text-slate-500 pr-7">
+                          <div className="text-[11px] font-medium text-slate-500 ps-7">
                             {itemStation === 'bar'
                               ? 'قسم البار والمشروبات'
                               : itemStation === 'kitchen'
@@ -542,13 +542,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           </div>
 
                           {item.grind && (
-                            <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-medium mr-7">
+                            <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-medium ms-7">
                               الطحن / التحضير: {item.grind}
                             </div>
                           )}
 
                           {item.notes && (
-                            <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg font-medium mr-7">
+                            <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg font-medium ms-7">
                               ملاحظة: {item.notes}
                             </div>
                           )}

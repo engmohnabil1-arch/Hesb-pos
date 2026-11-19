@@ -19,5 +19,5 @@ export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = [
   { id: 'bookstore_stationary', code: 'BKS', labelAr: 'مكتبة ومركز تصوير', emoji: '📚', hasKds: false },
   { id: 'perfumery', code: 'PRF', labelAr: 'برفانات وعطور تركيب', emoji: '🌸', hasKds: false },
   { id: 'produce_market', code: 'VEG', labelAr: 'محل خضار وفاكهة', emoji: '🥬', hasKds: false },
-  { id: 'beauty_salon', code: 'SAL', labelAr: 'صالون حلاقة وبيوتي سنتر', emoji: '✂️', hasKds: false },
+  { id: 'beauty_salon', code: 'SLN', labelAr: 'صالون حلاقة وبيوتي سنتر', emoji: '✂️', hasKds: false },
 ];

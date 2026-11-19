@@ -1266,7 +1266,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Smart Check-In Gate Search Bar (Supports USB RFID/Barcode Wedge & Instant Enter Trigger) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={checkInSearch}
@@ -1289,13 +1289,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                 }}
                 placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full rounded-lg bg-slate-50 border border-slate-200 ps-9 pe-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
               />
             </div>
 
             {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[11px] font-semibold text-slate-500 ml-1 shrink-0">
+              <span className="text-[11px] font-semibold text-slate-500 me-1 shrink-0">
                 تذاكر فورية:
               </span>
               {[
@@ -1994,7 +1994,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 ml-1">أوزان سريعة:</span>
+              <span className="text-[11px] font-semibold text-slate-600 me-1">أوزان سريعة:</span>
               {[
                 { label: 'ربع كيلو (250 جم)', grams: 250 },
                 { label: 'نصف كيلو (500 جم)', grams: 500 },
@@ -3379,7 +3379,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            <div className="text-left">
+                            <div className="text-end">
                               <div className="font-mono tabular-nums text-xs font-bold text-slate-900">
                                 متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
                               </div>
@@ -3824,7 +3824,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
               {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
               {!isCashier && (
-                <div className="rounded-lg bg-slate-50 p-3 text-right space-y-1.5">
+                <div className="rounded-lg bg-slate-50 p-3 text-start space-y-1.5">
                   <label className="block text-[11px] font-semibold text-slate-800">
                     ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
                   </label>
@@ -4342,7 +4342,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             </div>
                           </div>
 
-                          <div className="text-left font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
+                          <div className="text-end font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
                             <div>{log.timeFormatted}</div>
                             <div className="text-[10px]">
                               {log.triggeredByRole === 'kiosk_self_service'

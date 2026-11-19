@@ -96,7 +96,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
   ];
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-5 pb-6 text-right" dir="rtl">
+    <div className="w-full max-w-4xl mx-auto space-y-5 pb-6 text-start" dir="rtl">
       {/* 1. COMPACT EXECUTIVE IDENTITY & SERIAL PANEL */}
       <div className="rounded-xl bg-white p-5 sm:p-6 border border-slate-200 space-y-5">
         <div className="flex items-center justify-between gap-3 flex-wrap border-b border-slate-200 pb-4">
