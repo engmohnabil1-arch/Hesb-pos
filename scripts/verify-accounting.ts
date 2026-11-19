@@ -169,5 +169,39 @@ const unknownAccount: JournalEntry = {
 check('an unknown account is rejected', !checkEntry(unknownAccount).balanced);
 check('the unknown account is named', checkEntry(unknownAccount).unknownAccounts[0] === '9999');
 
+
+// --- REGRESSION 1: a discount must come OFF the revenue, not onto it ---
+{
+  const discounted = postSale({
+    id: 'reg-1', orderNumber: 'BON-REG', timestamp: '2026-01-01', branch: 'main',
+    cashierName: 'Ali', orderType: 'dine_in',
+    subtotal: 1000, taxAmount: 0, discountAmount: 100, total: 900,
+    paidAmount: 900, changeAmount: 0, paymentMethod: 'cash', status: 'completed',
+    items: [],
+  } as never);
+  const report = incomeStatement([discounted]);
+  check('a discount is reported as a discount', Math.abs(report.discounts - 100) < 0.01,
+    `discounts=${report.discounts}`);
+  check('a discount comes OFF the revenue', Math.abs(report.netRevenue - 900) < 0.01,
+    `netRevenue=${report.netRevenue}`);
+}
+
+// --- REGRESSION 2: an inconsistent order must still balance ---
+{
+  const inconsistent = postSale({
+    id: 'reg-2', orderNumber: 'BON-REG2', timestamp: '2026-01-01', branch: 'main',
+    cashierName: 'Ali', orderType: 'dine_in',
+    subtotal: 1000, taxAmount: 140, discountAmount: 100, total: 900,
+    paidAmount: 900, changeAmount: 0, paymentMethod: 'cash', status: 'completed',
+    items: [],
+  } as never);
+  check('an inconsistent order still balances', checkEntry(inconsistent).balanced);
+  check('the trial balance stays balanced', trialBalance([inconsistent]).balanced);
+  check(
+    'the residue lands in the suspense account where it is visible',
+    inconsistent.lines.some((l) => l.accountCode === '5302')
+  );
+}
+
 console.log(`\n${failures === 0 ? '✓ ALL ACCOUNTING CHECKS PASSED' : `✗ ${failures} CHECK(S) FAILED`}`);
 process.exit(failures === 0 ? 0 : 1);

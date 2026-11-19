@@ -93,6 +93,7 @@ export const DEFAULT_CHART_OF_ACCOUNTS: Account[] = [
   { code: '5205', nameAr: 'تسويق ودعاية', nameEn: 'Marketing', type: 'expense', parentCode: '5000' },
   { code: '5206', nameAr: 'مصروفات بنكية', nameEn: 'Bank Charges', type: 'expense', parentCode: '5000' },
   { code: '5301', nameAr: 'مصروفات متنوعة', nameEn: 'Other Expenses', type: 'expense', parentCode: '5000' },
+  { code: '5302', nameAr: 'فروق الجرد والتسوية', nameEn: 'Rounding and Suspense', type: 'expense', parentCode: '5000' },
 ];
 
 export const ACCOUNTS_BY_CODE = new Map(DEFAULT_CHART_OF_ACCOUNTS.map((a) => [a.code, a]));
@@ -401,6 +402,26 @@ export function postSale(
     });
   }
 
+  const kept = lines.filter((l) => l.debit !== 0 || l.credit !== 0);
+
+  // A journal entry MUST balance: the trial balance is the one number the
+  // owner trusts. An order whose total does not match its own subtotal,
+  // discount and tax (a manual edit, a rounding drift, a POS bug) would
+  // otherwise leave a residue that silently corrupts the trial balance.
+  // The residue goes to the suspense account where it is visible.
+  const residue = round2(
+    kept.reduce((n, l) => n + Number(l.debit || 0) - Number(l.credit || 0), 0)
+  );
+  if (residue !== 0) {
+    kept.push({
+      accountCode: '5302',
+      // the plug goes the opposite way of the residue
+      debit: residue < 0 ? -residue : 0,
+      credit: residue > 0 ? residue : 0,
+      description: 'فروق جرد وتسوية',
+    });
+  }
+
   return {
     id: `je-${order.id}`,
     date: order.createdAtIso || order.timestamp || new Date().toISOString(),
@@ -409,7 +430,7 @@ export function postSale(
     sourceId: order.id,
     reference: order.orderNumber,
     branchId: order.branch,
-    lines: lines.filter((l) => l.debit !== 0 || l.credit !== 0),
+    lines: kept,
   };
 }
 
@@ -645,7 +666,11 @@ export interface IncomeStatement {
  */
 export function incomeStatement(entries: JournalEntry[]): IncomeStatement {
   const revenue = round2(accountBalance(entries, '4101') + accountBalance(entries, '4201'));
-  const discounts = round2(accountBalance(entries, '4301'));
+  // The discount account is a contra revenue: it carries a DEBIT, so its
+  // signed balance is already negative. Taking it as it is would ADD the
+  // discount to the revenue instead of taking it off, and the statement
+  // would overstate the profit by the discount on every discounted sale.
+  const discounts = round2(Math.abs(accountBalance(entries, '4301')));
   const cogs = round2(accountBalance(entries, '5101'));
 
   const expenseBreakdown: Array<{ accountCode: string; nameAr: string; amount: number }> = [];
