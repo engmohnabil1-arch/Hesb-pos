@@ -4,28 +4,11 @@ import SoulLandingView, { type MarketingPageId } from './components/SoulLandingV
 import './index.css';
 
 // Public website entrypoint contains ZERO imports of App.tsx, Owner Vault, or the ERP/POS packager.
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  try {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) => {
-        for (const registration of registrations) {
-          registration.unregister().catch(() => {});
-        }
-        if ('caches' in window) {
-          caches
-            .keys()
-            .then((keys) => {
-              for (const key of keys) {
-                caches.delete(key).catch(() => {});
-              }
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
-  } catch (_eSW) {}
-}
+//
+// Service workers are registered and updated by vite-plugin-pwa
+// (registerType: 'autoUpdate'). The app must NOT unregister them or wipe the
+// caches on boot: doing so removed the offline shell on every visit, which
+// broke the "100% offline" promise for the web build.
 
 function resolveMarketingPage(): MarketingPageId {
   if (typeof window === 'undefined') return 'home';
