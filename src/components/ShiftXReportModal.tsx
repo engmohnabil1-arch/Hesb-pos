@@ -408,7 +408,7 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
           </div>
 
           {(xReport.refundsTotal || 0) > 0 && (
-            <div className="text-left font-mono tabular-nums text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 font-semibold">
+            <div className="text-end font-mono tabular-nums text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 font-semibold">
               مرتجعات: -{formatCurrency(xReport.refundsTotal || 0, currency, dialect)} ({xReport.refundsCount} فواتير)
             </div>
           )}

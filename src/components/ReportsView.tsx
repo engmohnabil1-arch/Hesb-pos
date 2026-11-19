@@ -1415,7 +1415,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">القسم الرئيسي</th>
@@ -1620,7 +1620,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">الخامة / المكون الأساسي</th>
@@ -1738,7 +1738,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
 
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <th className="p-2.5">{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
@@ -2115,7 +2115,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                       <th className="p-3">رقم الأوردر / الحركة</th>
@@ -2236,7 +2236,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                       <th className="p-3">رقم الفاتورة</th>
@@ -2300,7 +2300,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                     <th className="p-3">اسم الكاشير</th>
@@ -2443,7 +2443,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </div>
 
                     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <table className="w-full text-right text-[11px]">
+                      <table className="w-full text-start text-[11px]">
                         <thead>
                           <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                             <th className="p-2">طريقة الدفع</th>
@@ -2605,7 +2605,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <th className="p-3">التوقيت</th>
@@ -2731,7 +2731,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="text-left shrink-0">
+                  <div className="text-end shrink-0">
                     <div className="font-mono font-bold text-sm text-emerald-700 tabular-nums">
                       +{formatCurrency(item.totalProfitGenerated, currency, dialect)}
                     </div>
