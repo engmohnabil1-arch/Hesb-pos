@@ -17,7 +17,9 @@
     "verify:rtl": "node scripts/verify-rtl-logical.mjs src",
     "verify:security": "node scripts/verify-bundle-security.mjs dist",
     "verify:sectors": "node scripts/verify-sector-consistency.mjs .",
-    "verify:paymob": "tsx scripts/verify-paymob.ts"
+    "verify:paymob": "tsx scripts/verify-paymob.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@noble/ed25519": "^3.2.0",
@@ -44,6 +46,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "vite-plugin-pwa": "^1.3.0"
+    "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^2.1.9"
   }
 }
