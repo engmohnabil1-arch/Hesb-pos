@@ -731,20 +731,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div className="relative w-full md:w-72 shrink-0">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث بالاسم أو الباركود..."
-                className="w-full rounded-lg bg-white border border-slate-200 pr-9 pl-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+                className="w-full rounded-lg bg-white border border-slate-200 ps-9 pe-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
               />
             </div>
           </div>
 
           {/* Inventory Ledger Table */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                   <th className="p-3.5">الصورة واسم الصنف</th>
@@ -1155,7 +1155,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             {/* Stocktake Audit Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
                     <th className="p-3.5">الصنف والكود</th>
@@ -1491,7 +1491,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <th className="p-3">رقم الإذن</th>
@@ -1837,7 +1837,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
                       <th className="p-3">رقم الإذن</th>
@@ -1957,7 +1957,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             {/* Chronological Ledger Table */}
             <div className="rounded-xl border border-slate-200 overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
                     <th className="p-2.5">التاريخ والوقت</th>
