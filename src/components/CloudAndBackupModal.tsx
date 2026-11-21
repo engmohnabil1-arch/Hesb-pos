@@ -19,6 +19,9 @@ import {
   RotateCcw,
   HardDrive,
   Save,
+  ExternalLink,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { BusinessActivityMode, Product } from '../types';
 import {
@@ -41,7 +44,10 @@ import {
   setActiveStoreCloudCode,
   getOutboxPendingCount,
   flushStoreOutboxQueue,
+  getAuthOriginCompatibility,
+  formatFirebaseAuthErrorAr,
 } from '../utils/firebaseSync';
+import { getPublicShareableOrigin } from '../utils/licenseManager';
 import {
   exportProductsToCsv,
   downloadMenuCsvTemplate,
@@ -166,6 +172,13 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   );
   const [isRequestingPersistence, setIsRequestingPersistence] = useState<boolean>(false);
   const [confirmVaultRestoreId, setConfirmVaultRestoreId] = useState<string | null>(null);
+  const [copiedCloudUrl, setCopiedCloudUrl] = useState<boolean>(false);
+
+  const authOriginStatus = getAuthOriginCompatibility();
+  const liveCloudOrigin = getPublicShareableOrigin() || authOriginStatus.liveCloudOrigin;
+  const liveCloudAppUrl = `${liveCloudOrigin}/app?app=admin&store=${encodeURIComponent(
+    branchCloudCode || 'BRANCH-MAIN-01'
+  )}`;
 
   React.useEffect(() => {
     if (isOpen) {
@@ -246,7 +259,20 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     } catch (err) {
       setStatusMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'تعذر تسجيل الدخول السحابي',
+        text: formatFirebaseAuthErrorAr(err),
+      });
+    }
+  };
+
+  const handleCopyCloudUrl = async () => {
+    try {
+      await navigator.clipboard?.writeText(liveCloudAppUrl);
+      setCopiedCloudUrl(true);
+      setTimeout(() => setCopiedCloudUrl(false), 2200);
+    } catch {
+      setStatusMessage({
+        type: 'info',
+        text: `انسخ هذا الرابط وافتحه في المتصفح: ${liveCloudAppUrl}`,
       });
     }
   };
@@ -256,7 +282,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
       await signOutCloud();
       setStatusMessage({
         type: 'info',
-        text: 'تم إيقاف المزامنة السحابية والعودة لوضع العمل المحلي (Offline-First).',
+        text: 'تم إيقاف المزامنة السحابية والعودة لوضع العمل المحلي بدون إنترنت.',
       });
     } catch (err) {
       setStatusMessage({
@@ -361,7 +387,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                 مركز المزامنة السحابية، استيراد Excel، والعتاد المباشر
               </h2>
               <p className="text-xs text-slate-600 font-medium">
-                ربط الأجهزة لحظياً (Cloud Firestore) + استيراد المنيو + النسخ الاحتياطي + الطباعة المباشرة
+                ربط الأجهزة لحظياً عبر السحابة + استيراد المنيو + النسخ الاحتياطي + الطباعة المباشرة
               </p>
             </div>
           </div>
@@ -469,7 +495,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-slate-900">
-                        الربط السحابي الفوري بين الأجهزة (Firebase Firestore)
+                        الربط السحابي الفوري بين الأجهزة
                       </span>
                       {cloudUser ? (
                         <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
@@ -477,12 +503,12 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0">
-                          وضع محلي (Offline-First)
+                          وضع محلي (بدون إنترنت)
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-600 font-medium">
-                      عند تسجيل الدخول بحساب Google الموحد في الكاشير وشاشة المطبخ (KDS) وموبايل المدير، تنتقل الطلبات والفواتير لحظياً بين جميع الأجهزة.
+                      عند تسجيل الدخول بحساب Google الموحد في الكاشير وشاشة المطبخ وموبايل المدير، تنتقل الطلبات والفواتير لحظياً بين جميع الأجهزة.
                     </p>
                   </div>
 
@@ -508,7 +534,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         <span>إيقاف</span>
                       </button>
                     </div>
-                  ) : (
+                  ) : authOriginStatus.supported ? (
                     <button
                       type="button"
                       onClick={handleGoogleSignIn}
@@ -517,8 +543,61 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       <LogIn className="h-4 w-4" />
                       <span>ربط الحساب السحابي (Google)</span>
                     </button>
+                  ) : (
+                    <a
+                      href={liveCloudAppUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      <span>فتح النسخة السحابية لربط Google</span>
+                    </a>
                   )}
                 </div>
+
+                {!cloudUser && !authOriginStatus.supported && (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-xs">
+                        <div className="font-bold text-slate-900">
+                          {authOriginStatus.reason === 'private_lan_ip'
+                            ? `تشغيل عبر عنوان شبكة محلية (${authOriginStatus.hostname})`
+                            : 'أنت تشغّل الآن النسخة المعزولة من ملف الجهاز (بدون نطاق ويب)'}
+                        </div>
+                        <p className="text-slate-700 leading-relaxed">
+                          {authOriginStatus.reason === 'private_lan_ip'
+                            ? 'تمنع سياسة أمان Google تسجيل الدخول السحابي من عناوين الشبكة المحلية. لربط حساب Google والمزامنة بين الأجهزة، افتح الرابط السحابي الرسمي أدناه.'
+                            : 'تمنع سياسة أمان المتصفح وGoogle تسجيل الدخول السحابي من ملفات القرص المباشرة (file://). يعمل البيع والفواتير والنسخ الاحتياطي هنا محلياً 100%، وللربط السحابي عبر الأجهزة افتح النسخة السحابية على المتصفح:'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <a
+                        href={liveCloudAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>تشغيل النسخة السحابية لإتمام ربط Google</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleCopyCloudUrl}
+                        className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {copiedCloudUrl ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedCloudUrl ? 'تم نسخ الرابط!' : 'نسخ رابط المزامنة السحابي'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {cloudUser && (
                   <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -532,7 +611,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       <span className="text-slate-500 block text-[11px] font-medium">حالة الأمان</span>
                       <span className="font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                        مشفر ومحمي (Zero-Trust Rules)
+                        مشفر ومحمي بصلاحيات مشددة
                       </span>
                     </div>
                     <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
@@ -591,15 +670,15 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
                     <div>
                       <span className="font-bold text-slate-800 block">
-                        طابور المزامنة أوفلاين (Offline Outbox):{' '}
+                        طابور المزامنة المحلية:{' '}
                         <span className={pendingOutboxCount > 0 || getOutboxPendingCount() > 0 ? 'text-amber-700' : 'text-emerald-700'}>
                           {Math.max(pendingOutboxCount, getOutboxPendingCount()) > 0
                             ? `${Math.max(pendingOutboxCount, getOutboxPendingCount())} حركة محفوظة مؤقتاً بانتظار الرفع`
                             : 'جميع الحركات والفواتير مرفوعة ومتزامنة 100%'}
                         </span>
                       </span>
-                      <span className="text-slate-500 block mt-0.5 font-mono" dir="ltr">
-                        {`${typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? window.location.origin : 'https://hisba-pos.web.app'}/app?app=admin&store=${encodeURIComponent(branchCloudCode || 'BRANCH-MAIN-01')}`}
+                      <span className="text-slate-500 block mt-0.5 font-mono break-all" dir="ltr">
+                        {liveCloudAppUrl}
                       </span>
                     </div>
                     {cloudUser && (
@@ -630,7 +709,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <Database className="h-5 w-5 text-slate-700 shrink-0" />
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      النسخ الاحتياطي الشامل للنظام على جهازك (Full JSON Backup & Restore)
+                      النسخ الاحتياطي الشامل للنظام على جهازك (حفظ واسترجاع)
                     </h3>
                     <p className="text-xs text-slate-600 font-medium">
                       احفظ نسخة كاملة من جميع الأصناف، الريسبي، الفواتير، الموردين، والإعدادات في ملف واحد على جهازك أو الفلاشة.
@@ -696,14 +775,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold text-slate-900">
-                          حماية التخزين المحلي والأمان أوفلاين (Offline Vault & Persistent Storage)
+                          حماية التخزين المحلي والأمان أوفلاين
                         </h3>
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap shrink-0">
                           شغال 100% بدون نت
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 font-medium mt-0.5">
-                        حماية مزدوجة ضد مسح المتصفح: تخزين مستمر محمي + خزنة IndexedDB داخلية + نسخ تلقائي على الهارد ديسك.
+                        حماية مزدوجة ضد مسح المتصفح: تخزين مستمر محمي + خزنة داخلية مشفرة + نسخ تلقائي على جهازك.
                       </p>
                     </div>
                   </div>
@@ -728,14 +807,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           <>
                             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                             <span className="text-xs font-bold text-emerald-700">
-                              تخزين دائم محمي (Persistent Storage)
+                              تخزين دائم محمي من المسح
                             </span>
                           </>
                         ) : (
                           <>
                             <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
                             <span className="text-xs font-bold text-amber-800">
-                              تخزين عادي (Best-effort)
+                              تخزين متصفح قياسي
                             </span>
                           </>
                         )}

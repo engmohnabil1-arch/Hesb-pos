@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://www.hesbapos.com/sitemap.xml
-Disallow: /api/

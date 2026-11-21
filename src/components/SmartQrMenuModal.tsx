@@ -30,6 +30,7 @@ import {
   CartItem,
 } from '../types';
 import { formatCurrency, generateInvoiceQrData } from '../utils/formatters';
+import { getPublicShareableOrigin } from '../utils/licenseManager';
 import { getActivityThemeConfig, AppLogo } from './AppLogo';
 
 interface SmartQrMenuModalProps {
@@ -183,10 +184,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   if (!isOpen) return null;
 
   const activityTheme = getActivityThemeConfig(businessType);
-  const menuUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin.replace('//ais-dev-', '//ais-pre-')}${window.location.pathname}?app=menu`
-      : 'https://hisba-pos.app/?app=menu';
+  const menuUrl = `${getPublicShareableOrigin()}/app?app=menu`;
 
   const handleSaveWifi = (ssid: string, pass: string) => {
     setWifiName(ssid);

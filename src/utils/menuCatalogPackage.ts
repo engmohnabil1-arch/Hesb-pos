@@ -356,3 +356,224 @@ export function getProductPriceSummary(product: Product): {
     variantsCount: vars.length,
   };
 }
+
+export interface OptimizedMenuPageFile {
+  fileName: string;
+  mimeType: string;
+  dataUrl: string;
+  base64Data: string;
+  sizeKb: number;
+}
+
+function readRawFileAsDataUrl(file: File): Promise<OptimizedMenuPageFile> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = dataUrl.indexOf(',');
+      if (!dataUrl || commaIdx === -1) {
+        reject(new Error(`تعذر قراءة الملف: ${file.name}`));
+        return;
+      }
+      const mimeMatch = dataUrl.slice(0, commaIdx).match(/^data:([^;]+);base64$/i);
+      const mimeType = mimeMatch?.[1] || file.type || 'image/jpeg';
+      const base64Data = dataUrl.slice(commaIdx + 1);
+      resolve({
+        fileName: file.name,
+        mimeType,
+        dataUrl,
+        base64Data,
+        sizeKb: Math.max(1, Math.round(file.size / 1024)),
+      });
+    };
+    reader.onerror = () => reject(new Error(`فشل تحميل الملف: ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function optimizeMenuFileForVision(
+  file: File
+): Promise<OptimizedMenuPageFile> {
+  const raw = await readRawFileAsDataUrl(file);
+  if (!raw.mimeType.startsWith('image/') || raw.mimeType === 'image/svg+xml') {
+    return raw;
+  }
+  // Compress oversized smartphone camera photos while keeping menu text ultra-crisp
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1800;
+        let { width, height } = img;
+        if (width <= maxDim && height <= maxDim && raw.sizeKb <= 900) {
+          resolve(raw);
+          return;
+        }
+        if (width > height && width > maxDim) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else if (height > maxDim) {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(raw);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+        const commaIdx = compressedDataUrl.indexOf(',');
+        const base64Data = commaIdx >= 0 ? compressedDataUrl.slice(commaIdx + 1) : '';
+        if (!base64Data) {
+          resolve(raw);
+          return;
+        }
+        const approxBytes = Math.round((base64Data.length * 3) / 4);
+        resolve({
+          fileName: file.name,
+          mimeType: 'image/jpeg',
+          dataUrl: compressedDataUrl,
+          base64Data,
+          sizeKb: Math.max(1, Math.round(approxBytes / 1024)),
+        });
+      } catch {
+        resolve(raw);
+      }
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw.dataUrl;
+  });
+}
+
+export function isStandaloneOfflineFileShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const proto = window.location.protocol;
+  if (proto === 'file:' || proto === 'capacitor:' || proto === 'ionic:') {
+    return true;
+  }
+  const win = window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+    __HESBA_CLIENT_BUNDLE__?: boolean;
+  };
+  if (win.Capacitor?.isNativePlatform?.()) return true;
+  if (win.__HESBA_CLIENT_BUNDLE__ && proto !== 'http:' && proto !== 'https:') {
+    return true;
+  }
+  return false;
+}
+
+function getMenuVisionEndpointCandidates(): string[] {
+  if (typeof window === 'undefined') return ['/api/menu/parse-images'];
+
+  const isLocalShell = isStandaloneOfflineFileShell();
+  if (!isLocalShell && /^https?:$/i.test(window.location.protocol)) {
+    return ['/api/menu/parse-images'];
+  }
+
+  const win = window as unknown as {
+    __HESBA_SHARED_ORIGIN__?: string;
+    __HESBA_API_ORIGIN__?: string;
+  };
+
+  let savedOrigin = '';
+  try {
+    savedOrigin = (localStorage.getItem('hisba_cloud_api_origin_v1') || '').trim();
+  } catch {
+    savedOrigin = '';
+  }
+
+  const rawOrigins = [
+    savedOrigin,
+    win.__HESBA_SHARED_ORIGIN__ || '',
+    win.__HESBA_API_ORIGIN__ || '',
+    'http://localhost:3000',
+  ];
+
+  const endpoints: string[] = [];
+  for (const raw of rawOrigins) {
+    const clean = raw.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(clean)) continue;
+    const url = `${clean}/api/menu/parse-images`;
+    if (!endpoints.includes(url)) endpoints.push(url);
+  }
+  return endpoints;
+}
+
+export async function parseMenuImagesDirect(payload: {
+  pages: Array<{ label: string; mimeType: string; base64Data: string }>;
+  businessType: string;
+  storeName?: string;
+  defaultCostPct?: number;
+}): Promise<ParsedMenuParseResponse> {
+  const isLocalShell = isStandaloneOfflineFileShell();
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && isLocalShell) {
+    throw new Error(
+      'الجهاز غير متصل بالإنترنت حالياً وأنت تفتح نسخة الملف الأوفلاين. قم بتوصيل الإنترنت أو ارفع ملف منيو جاهز (.hesbamenu) من الزر بالأعلى.'
+    );
+  }
+
+  const endpoints = getMenuVisionEndpointCandidates();
+  if (endpoints.length === 0) {
+    throw new Error(
+      'أنت تفتح حالياً نسخة الملف المستقل (file://) بدون خادم ذكاء اصطناعي محلي. لتحليل صور المنيو افتح المنظومة من رابط الويب المباشر ثم نزّل المنيو أو صدّره بصيغة (.hesbamenu) وارفعه هنا.'
+    );
+  }
+
+  const bodyStr = JSON.stringify(payload);
+  let lastNetworkOrCorsErr = false;
+
+  for (const url of endpoints) {
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyStr,
+      });
+
+      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        // Likely an auth redirect or HTML proxy page when called cross-origin from file://
+        lastNetworkOrCorsErr = true;
+        continue;
+      }
+
+      let data: ParsedMenuParseResponse;
+      try {
+        data = (await resp.json()) as ParsedMenuParseResponse;
+      } catch {
+        throw new Error(`تعذر قراءة استجابة الخادم (HTTP ${resp.status})`);
+      }
+
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || `فشل تحليل صور المنيو (HTTP ${resp.status})`);
+      }
+      return data;
+    } catch (err) {
+      if (err instanceof TypeError) {
+        lastNetworkOrCorsErr = true;
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (isLocalShell || lastNetworkOrCorsErr) {
+    if (isLocalShell) {
+      throw new Error(
+        'تعذر الوصول لخادم تحليل الصور من ملف الكمبيوتر المحلي (file://). قم بتحليل الصور من رابط المنظومة المباشر على الإنترنت ثم اضغط "حفظ ملف (.hesbamenu)"، وبعدها ارفع الملف هنا عبر زر "ملف (.hesbamenu) جاهز" بالأعلى.'
+      );
+    }
+    throw new Error(
+      'تعذر الاتصال بخادم التحليل (تأكد من استقرار الإنترنت أو جرب تقليل عدد الصور وحاول مرة أخرى).'
+    );
+  }
+
+  throw new Error('تعذر تحليل صور المنيو حالياً.');
+}

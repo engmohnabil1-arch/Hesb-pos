@@ -138,8 +138,6 @@ async function startServer() {
       '/bench',
       '/assets/hesba-core-tpl.bin',
       '/hesba-core-tpl.bin',
-      '/hesba-official-website.html',
-      '/hesba-website-standalone.html',
       '/.git',
       '/.env',
     ];
@@ -360,7 +358,7 @@ async function startServer() {
     res.sendFile(keyPath);
   });
 
-  app.post('/api/vault/parse-menu', requireVerifiedOwner, async (req: Request, res: Response) => {
+  const handleMenuImagesParse = async (req: Request, res: Response) => {
     try {
       const apiKey = (process.env.GEMINI_API_KEY || '').trim();
       if (!apiKey) {
@@ -426,7 +424,7 @@ async function startServer() {
         'المطلوب استخراج كل الأقسام الفعلية كما هي في المنيو (وإذا استمر قسم من الوجه في الظهر ادمجهما معاً في نفس القسم بدون تكرار).',
         'تحت كل قسم استخرج كل الأصناف الفرعية بالاسم العربي (والإنجليزي إن وجد في الصورة أو ترجمة مهنية مختصرة)، والوصف، والسعر الأساسي.',
         'إذا كان للصنف أحجام أو أوزان متعددة (مثل صغير/وسط/كبير، S/M/L، ربع/نصف/كيلو، سنجل/دبل) ضع كل حجم وسعره داخل مصفوفة variants واجعل price الرئيسي هو أقل سعر حجم.',
-        'إذا وُجدت إضافات أو صوصات اختيارية (Modifiers / Add-ons) أضفها في modifierGroups.',
+        'إذا وُجدت إضافات أو صوصات اختيارية (Modifiers / Add-ons) أضفها في modifiers.',
         'حول جميع الأرقام العربية الهندية (٠١٢٣٤٥٦٧٨٩) إلى أرقام حسابية واضحة، وإذا كان سعر صنف غير مقروء أو مكتوب "حسب الطلب" اجعل price = 0 وضع needsReview = true مع reviewNote يوضح السبب.',
       ].join('\n');
       parts.push({ text: promptText });
@@ -440,11 +438,16 @@ async function startServer() {
         },
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: { parts },
-        config: {
-          systemInstruction:
+      const callGeminiWithRetry = async () => {
+        const retryDelaysMs = [700, 1600];
+        let lastErr: unknown;
+        for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+          try {
+            return await ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: { parts },
+              config: {
+                systemInstruction:
             'أنت مهندس رقمنة منيوهات تجارية لنقاط البيع (POS). اقرأ صور المنيو المرفوعة بدقة عالية وأخرج JSON متوافقاً مع responseSchema فقط دون اختراع أصناف غير موجودة في الصور.',
           responseMimeType: 'application/json',
           responseSchema: {
@@ -516,7 +519,25 @@ async function startServer() {
           },
         },
       });
+          } catch (err) {
+            lastErr = err;
+            const errMsg = err instanceof Error ? err.message : String(err);
+            const isTransient =
+              errMsg.includes('429') ||
+              errMsg.includes('503') ||
+              errMsg.includes('500') ||
+              errMsg.includes('RESOURCE_EXHAUSTED') ||
+              errMsg.includes('ECONNRESET');
+            if (!isTransient || attempt === retryDelaysMs.length) {
+              throw err;
+            }
+            await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
+          }
+        }
+        throw lastErr;
+      };
 
+      const response = await callGeminiWithRetry();
       const rawJsonText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawJsonText) as {
         detectedStoreName?: string;
@@ -714,7 +735,29 @@ async function startServer() {
         error: msg,
       });
     }
+  };
+
+  app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
   });
+
+  app.get('/api/menu/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    });
+  });
+
+  app.post('/api/menu/parse-images', handleMenuImagesParse);
+  app.post('/api/vault/parse-menu', requireVerifiedOwner, handleMenuImagesParse);
 
   // 4. FRONTEND STATIC / VITE MIDDLEWARE
   if (!IS_PROD) {

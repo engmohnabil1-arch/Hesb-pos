@@ -177,27 +177,8 @@ export default function App() {
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState<boolean>(false);
 
-  // Authentication & Session State — Always require LoginScreen on startup for ERP & standalone bundles
-  // (Auto-authenticates ONLY for public marketing/landing website views)
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const win = window as any;
-        if (win.__HESBA_BOOT_LANDING__ === true || win.__HESBA_LANDING_ONLY__ === true) {
-          return true;
-        }
-        if (win.__HESBA_AUTO_AUTH__ === true) {
-          return true;
-        }
-        const params = new URLSearchParams(window.location.search);
-        const v = params.get('view') || params.get('landing') || params.get('page');
-        if (v === 'landing' || v === 'website' || v === 'showcase' || v === '1' || v === 'true') {
-          return true;
-        }
-      }
-    } catch (_e) {}
-    return false;
-  });
+  // Authentication & Session State — Always require LoginScreen on startup
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userRole, setUserRole] = useState<UserRole>(() => {
     try {
       const verifiedBoot = verifyBootSignature(licenseState.deviceSerial);
@@ -3879,6 +3860,23 @@ export default function App() {
           currentBusinessType={systemSetup.businessType}
           onSelectBusinessType={handleSelectBusinessType}
         />
+
+        {import.meta.env.DEV && (
+          <div
+            dir="rtl"
+            className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-[#050C0A]/95 text-white border border-emerald-500/40 px-3 py-2 shadow-2xl backdrop-blur-md"
+          >
+            <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold">
+              DEV
+            </span>
+            <a
+              href="/owner-drive-sync"
+              className="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <span>استوديو المالك و Google Drive</span>
+            </a>
+          </div>
+        )}
       </>
     );
   }
@@ -3922,7 +3920,7 @@ export default function App() {
 
   const renderInnerApp = () => (
     <div
-      className={`flex flex-col bg-[#F8FAFC] text-[#0F172A] activity-${
+      className={`flex flex-col bg-[#F4F4F2] text-[#0B0F14] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
         activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-screen'
@@ -4309,6 +4307,7 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            storeName={receiptSettings.cafeName}
             onUpdateProductStock={handleUpdateProductStock}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
@@ -4318,6 +4317,7 @@ export default function App() {
             onDeleteRecipe={handleDeleteRecipe}
             onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
             onOpenCloudModal={() => setIsCloudModalOpen(true)}
+            onNavigateToPos={() => setActiveTab('pos')}
           />
         )}
 

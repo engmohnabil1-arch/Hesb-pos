@@ -102,7 +102,6 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
             '**/*Standalone*.html',
-            '**/Hesba-Official-Website.html',
             '**/*.bin',
             '**/*.zip',
             '**/*.gz',
@@ -113,8 +112,6 @@ export default defineConfig(() => {
             /^\/preview-erp.*/,
             /^\/privacy-policy\.html$/,
             /^\/terms\.html$/,
-            /^\/Hesba-Website-Standalone\.html$/,
-            /^\/Hesba-Official-Website\.html$/,
             /^\/assets\/hesba-core-tpl\.bin$/,
             /^\/\.well-known\/.*/,
           ],
@@ -180,17 +177,10 @@ export default defineConfig(() => {
     build: {
       assetsInlineLimit: 500000,
       rollupOptions: {
-        // الرئيسية = اللاندنج، /app = تطبيق الكاشير والإدارة PWA، والباقي صفحات تسويقية مستقلة
+        // الرئيسية = البرنامج الرئيسي، /app = نقطة تشغيل مستقلة أو للمتابعة السحابية
         input: {
           main: path.resolve(__dirname, 'index.html'),
           app: path.resolve(__dirname, 'app.html'),
-          story: path.resolve(__dirname, 'story.html'),
-          features: path.resolve(__dirname, 'features.html'),
-          video: path.resolve(__dirname, 'video.html'),
-          sectors: path.resolve(__dirname, 'sectors.html'),
-          try: path.resolve(__dirname, 'try.html'),
-          pricing: path.resolve(__dirname, 'pricing.html'),
-          faq: path.resolve(__dirname, 'faq.html'),
         },
       },
     },

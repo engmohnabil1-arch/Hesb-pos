@@ -188,28 +188,28 @@ export const KdsView: React.FC<KdsViewProps> = ({
         </div>
       )}
 
-      {/* Top Command Bar for Kitchen / Barista */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Top Obsidian Command Bar for Kitchen / Barista */}
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
+        <div className="bg-[#0B0F14] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-[#131A22] border border-white/10 text-[var(--hesba-accent-on-dark,#FBBF24)] flex items-center justify-center shrink-0">
               <Coffee className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                <h2 className="text-base sm:text-lg font-bold text-white">
                   شاشة المطبخ والبار الفورية (KDS Kitchen Display)
                 </h2>
-                <span className="text-xs font-medium text-emerald-700">
+                <span className="text-xs font-bold text-emerald-400">
                   · مباشر من الكاشير والصالة
                 </span>
                 {lateTicketsCount > 0 && (
-                  <span className="text-xs font-semibold text-rose-700 flex items-center gap-1 font-mono tabular-nums">
+                  <span className="text-xs font-bold text-rose-400 flex items-center gap-1 font-mono tabular-nums">
                     · <AlertTriangle className="h-3.5 w-3.5" /> {lateTicketsCount} طلب متأخر
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 فرز الطلبات حسب محطة التحضير (البار / المطبخ الساخن / الحلويات) مع استرجاع الطلبات المكتملة بالخطأ
               </p>
             </div>
@@ -221,10 +221,10 @@ export const KdsView: React.FC<KdsViewProps> = ({
               type="button"
               onClick={handleRecallLastCompleted}
               disabled={tickets.filter((t) => t.status === 'delivered').length === 0}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border border-white/15 bg-[#131A22] hover:bg-[#1B2430] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="استرجاع آخر طلب تم تسليمه بالخطأ إلى الشاشة النشطة"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
+              <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
               <span>استرجاع آخر طلب مكتمل (Recall)</span>
             </button>
 
@@ -235,26 +235,27 @@ export const KdsView: React.FC<KdsViewProps> = ({
                 setSoundEnabled(next);
                 if (next) playKitchenBell();
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 soundEnabled
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                  : 'bg-[#131A22] text-slate-400 border-white/10 hover:text-white'
               }`}
             >
               {soundEnabled ? (
                 <>
-                  <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
                   <span>جرس التنبيه مفعل</span>
                 </>
               ) : (
                 <>
-                  <VolumeX className="h-3.5 w-3.5 text-slate-500" />
+                  <VolumeX className="h-3.5 w-3.5 text-slate-400" />
                   <span>التنبيه صامت</span>
                 </>
               )}
             </button>
           </div>
         </div>
+        <div className="p-4 sm:px-5 space-y-3 bg-white">
 
         {/* Row 1.5: Multi-Branch Kitchen Filter (لتوزيع أوردرات الكول سنتر على مطابخ الفروع) */}
         {canSwitchBranches && branches.length > 1 && (
@@ -333,10 +334,10 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('active')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === 'active'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
+                  : 'bg-white text-slate-700 border-[#E4E4DF] hover:bg-[#F9F9F7]'
               }`}
             >
               النشطة (<span className="font-mono tabular-nums">{activeTickets.length}</span>)
@@ -344,7 +345,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('new')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === 'new'
                   ? 'bg-amber-600 text-white border-amber-600'
                   : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
@@ -355,7 +356,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('preparing')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === 'preparing'
                   ? 'bg-sky-700 text-white border-sky-700'
                   : 'bg-white text-sky-800 border-sky-200 hover:bg-sky-50'
@@ -366,7 +367,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('ready')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === 'ready'
                   ? 'bg-emerald-600 text-white border-emerald-600'
                   : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
@@ -377,16 +378,17 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter('delivered')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === 'delivered'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
+                  : 'bg-white text-slate-600 border-[#E4E4DF] hover:bg-[#F9F9F7]'
               }`}
             >
               <History className="h-3.5 w-3.5" />
               <span>تم التسليم (<span className="font-mono tabular-nums">{deliveredTicketsCount}</span>)</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
 
@@ -414,10 +416,10 @@ export const KdsView: React.FC<KdsViewProps> = ({
               ticket.status === 'new'
                 ? 'bg-amber-50 border-b border-amber-200 text-amber-950'
                 : ticket.status === 'preparing'
-                ? 'bg-slate-900 border-b border-slate-900 text-white'
+                ? 'bg-[#0B0F14] border-b border-[#0B0F14] text-white'
                 : ticket.status === 'ready'
                 ? 'bg-emerald-600 border-b border-emerald-600 text-white'
-                : 'bg-slate-100 border-b border-slate-200 text-slate-700';
+                : 'bg-[#F4F4F2] border-b border-[#E4E4DF] text-slate-700';
 
             const visibleItems =
               stationFilter === 'all'
@@ -429,14 +431,14 @@ export const KdsView: React.FC<KdsViewProps> = ({
             return (
               <div
                 key={ticket.id}
-                className={`rounded-xl border bg-white overflow-hidden flex flex-col justify-between transition-colors ${
+                className={`rounded-2xl border bg-white overflow-hidden flex flex-col justify-between transition-colors ${
                   isLate
                     ? 'border-rose-400 ring-1 ring-rose-500/20'
                     : ticket.status === 'new'
                     ? 'border-amber-300'
                     : ticket.status === 'preparing'
-                    ? 'border-slate-300'
-                    : 'border-slate-200'
+                    ? 'border-[#0B0F14]/30'
+                    : 'border-[#E4E4DF]'
                 }`}
               >
                 <div>

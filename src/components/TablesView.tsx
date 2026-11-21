@@ -316,21 +316,21 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Stats Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+      {/* Top Stats Hairline-Divided Ledger Strip */}
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+        <div className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-500 text-xs font-medium">إجمالي الطاولات</span>
+            <span className="text-slate-500 text-xs font-bold">إجمالي الطاولات</span>
             <RealTableIcon className="h-4 w-4 text-slate-600" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
             {totalTables}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-500 text-xs font-medium">مشغولة</span>
+            <span className="text-slate-500 text-xs font-bold">مشغولة</span>
             <Clock className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-xl sm:text-2xl font-bold text-amber-700 font-mono tabular-nums">
@@ -338,9 +338,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-500 text-xs font-medium">شاغرة</span>
+            <span className="text-slate-500 text-xs font-bold">شاغرة</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-2 text-xl sm:text-2xl font-bold text-emerald-700 font-mono tabular-nums">
@@ -348,20 +348,20 @@ export const TablesView: React.FC<TablesViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="p-4 bg-[#0B0F14] text-white">
           <div className="flex items-center justify-between">
-            <span className="text-slate-500 text-xs font-medium">الطلبات المفتوحة</span>
-            <Receipt className="h-4 w-4 text-slate-600" />
+            <span className="text-slate-400 text-xs font-bold">الطلبات المفتوحة</span>
+            <Receipt className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="mt-2 text-xl sm:text-2xl font-bold text-white font-mono tabular-nums">
             {totalOpenTabsAmount.toFixed(0)}{' '}
-            <span className="text-xs font-normal text-slate-500">ج.م</span>
+            <span className="text-xs font-normal text-slate-400">ج.م</span>
           </div>
         </div>
       </div>
 
       {/* Filter and Table Management Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-white border border-slate-200 p-3 rounded-xl">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-white border border-[#E4E4DF] p-3 rounded-2xl">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
           {[
             { id: 'all', label: 'الكل' },
@@ -373,10 +373,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
               key={sec.id}
               type="button"
               onClick={() => setSelectedSection(sec.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 selectedSection === sec.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'bg-[#F4F4F2] text-slate-700 hover:bg-[#E9E9E3]'
               }`}
             >
               {sec.label}
@@ -388,9 +388,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           <button
             type="button"
             onClick={() => setShowReservationsModal(true)}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B0F14] hover:bg-[#1B2430] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <CalendarClock className="h-3.5 w-3.5" />
+            <CalendarClock className="h-3.5 w-3.5 text-[var(--hesba-accent-on-dark,#FBBF24)]" />
             <span>
               الحجوزات (<span className="font-mono tabular-nums">{reservations.filter((r) => r.status !== 'seated').length}</span>)
             </span>
@@ -400,7 +400,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             <button
               type="button"
               onClick={() => openMoveMergeModal(occupiedTables[0])}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F9F9F7] hover:bg-[#F4F4F2] text-[#0B0F14] font-bold text-xs transition-colors border border-[#E4E4DF] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowRightLeft className="h-3.5 w-3.5 text-slate-600" />
               <span>نقل / دمج</span>
@@ -411,7 +411,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsAddTableOpen(true)}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>طاولة جديدة</span>
@@ -433,25 +433,25 @@ export const TablesView: React.FC<TablesViewProps> = ({
           return (
             <div
               key={table.id}
-              className={`relative rounded-xl p-4 transition-colors border bg-white flex flex-col justify-between ${
+              className={`relative rounded-2xl p-4 transition-colors border bg-white flex flex-col justify-between ${
                 isIdleAlert
                   ? 'border-rose-300 ring-1 ring-rose-500/15'
                   : isOccupied
                   ? 'border-amber-300'
-                  : 'border-slate-200 hover:border-slate-300'
+                  : 'border-[#E4E4DF] hover:border-[#CECEC6]'
               }`}
             >
               <div>
                 {/* Header row: Table Info & Status Badge */}
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <div className="flex items-center justify-between pb-2.5 border-b border-[#E4E4DF]/70">
                   <div className="flex items-center gap-2">
                     <div
-                      className={`h-9 w-9 rounded-lg flex items-center justify-center font-bold font-mono tabular-nums text-xs ${
+                      className={`h-9 w-9 rounded-xl flex items-center justify-center font-bold font-mono tabular-nums text-xs ${
                         isIdleAlert
                           ? 'bg-rose-600 text-white'
                           : isOccupied
                           ? 'bg-amber-600 text-white'
-                          : 'bg-slate-900 text-white'
+                          : 'bg-[#0B0F14] text-white'
                       }`}
                     >
                       {table.tableNumber}

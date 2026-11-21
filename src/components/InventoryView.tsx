@@ -20,8 +20,8 @@ import {
   Printer,
   Download,
   Database,
-  Layers,
   SlidersHorizontal,
+  Camera,
 } from 'lucide-react';
 import {
   Product,
@@ -41,12 +41,12 @@ import {
 } from '../utils/dataImportExport';
 import {
   HesbaMenuCatalogPackage,
-  parseHesbaMenuPackage,
   resolveResolvedCategories,
   getProductPriceSummary,
 } from '../utils/menuCatalogPackage';
 import { RecipesBomView } from './RecipesBomView';
 import { ProductFormModal } from './ProductFormModal';
+import { MenuPhotoImportModal } from './MenuPhotoImportModal';
 
 interface InventoryViewProps {
   products: Product[];
@@ -57,6 +57,7 @@ interface InventoryViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  storeName?: string;
   onUpdateProductStock: (productId: string, newStock: number) => void;
   onAddProduct: (product: Product) => void;
   onEditProduct?: (product: Product) => void;
@@ -70,6 +71,7 @@ interface InventoryViewProps {
     newPrice?: number
   ) => void;
   onOpenCloudModal?: () => void;
+  onNavigateToPos?: () => void;
 }
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
@@ -81,6 +83,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  storeName = '',
   onUpdateProductStock,
   onAddProduct,
   onEditProduct,
@@ -90,6 +93,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onDeleteRecipe,
   onSyncRecipeCostToProduct,
   onOpenCloudModal,
+  onNavigateToPos,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<
     'products' | 'stocktake' | 'recipes' | 'transfer' | 'wastage'
@@ -213,39 +217,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [labelPerfumeConc, setLabelPerfumeConc] = useState<string>('Extrait 35% — ثبات عالي');
   const [excelImportBanner, setExcelImportBanner] = useState<string | null>(null);
   const directCsvInputRef = useRef<HTMLInputElement | null>(null);
-  const hesbaMenuInputRef = useRef<HTMLInputElement | null>(null);
-  const [pendingMenuImportPkg, setPendingMenuImportPkg] = useState<HesbaMenuCatalogPackage | null>(null);
+  const [isMenuPhotoModalOpen, setIsMenuPhotoModalOpen] = useState<boolean>(false);
   const [isPriceMatrixOpen, setIsPriceMatrixOpen] = useState<boolean>(false);
   const [matrixDraftProducts, setMatrixDraftProducts] = useState<Product[]>([]);
   const [matrixSearch, setMatrixSearch] = useState<string>('');
   const [matrixCategory, setMatrixCategory] = useState<string>('all');
-
-  const handleHesbaMenuFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const rawText = String(ev.target?.result || '');
-        const parsedRes = parseHesbaMenuPackage(rawText);
-        if (parsedRes.ok === false || parsedRes.pkg.products.length === 0) {
-          setExcelImportBanner(
-            parsedRes.ok === false
-              ? parsedRes.error
-              : 'الملف المختار لا يحتوي على أصناف صالحة'
-          );
-          setTimeout(() => setExcelImportBanner(null), 4500);
-          return;
-        }
-        setPendingMenuImportPkg(parsedRes.pkg);
-      } catch (_err) {
-        setExcelImportBanner('تعذر قراءة ملف المنيو (.hesbamenu) — تأكد من سلامة الملف');
-        setTimeout(() => setExcelImportBanner(null), 4500);
-      }
-    };
-    reader.readAsText(file, 'utf-8');
-    e.target.value = '';
-  };
 
   const openBulkPriceMatrix = () => {
     setMatrixDraftProducts(products.map((p) => ({
@@ -595,14 +571,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Sub Tabs & Action Toolbar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF] gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
           <button
             onClick={() => setActiveSubTab('products')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'products'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-[#525A65] hover:text-[#0B0F14]'
             }`}
           >
             <Boxes className="h-3.5 w-3.5" />
@@ -633,10 +609,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <button
             onClick={() => setActiveSubTab('stocktake')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'stocktake'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-[#525A65] hover:text-[#0B0F14]'
             }`}
           >
             <ClipboardCheck className="h-3.5 w-3.5" />
@@ -646,10 +622,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {showRecipesTab && (
             <button
               onClick={() => setActiveSubTab('recipes')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeSubTab === 'recipes'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-[#525A65] hover:text-[#0B0F14]'
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -663,10 +639,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
           <button
             onClick={() => setActiveSubTab('transfer')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'transfer'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-[#525A65] hover:text-[#0B0F14]'
             }`}
           >
             <ArrowUpDown className="h-3.5 w-3.5" />
@@ -715,24 +691,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           />
 
           {onImportMenuPackage && (
-            <>
-              <button
-                type="button"
-                onClick={() => hesbaMenuInputRef.current?.click()}
-                className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                title="استيراد ملف باقة منيو جاهز (.hesbamenu) مع الأقسام والأحجام والأسعار"
-              >
-                <Layers className="h-3.5 w-3.5 text-emerald-600" />
-                <span>استيراد منيو (.hesbamenu)</span>
-              </button>
-              <input
-                ref={hesbaMenuInputRef}
-                type="file"
-                accept=".hesbamenu,.json"
-                onChange={handleHesbaMenuFileSelect}
-                className="hidden"
-              />
-            </>
+            <button
+              type="button"
+              onClick={() => setIsMenuPhotoModalOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              title="ارفع صور منيو العميل (وش وظهر) لتحويله تلقائياً إلى أقسام وأصناف وأسعار في شاشة الكاشير"
+            >
+              <Camera className="h-3.5 w-3.5 text-emerald-400" />
+              <span>إدخال منيو من صور (وش وظهر)</span>
+            </button>
           )}
 
           {activeSubTab === 'products' && (
@@ -778,7 +745,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-3 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
               <span>المزامنة والاستعادة</span>
@@ -793,17 +760,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               }
             }}
             disabled={products.length === 0}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F9F9F7] border border-[#E4E4DF] disabled:bg-[#F4F4F2] disabled:text-slate-400 px-3 py-2 text-xs font-semibold text-[#0B0F14] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             title="فتح استوديو طباعة ملصقات الباركود والتسعير الحراري (40×25 مم)"
           >
-            <Barcode className="h-3.5 w-3.5 text-slate-600" />
+            <Barcode className="h-3.5 w-3.5 text-[#525A65]" />
             <span>طباعة ستيكر باركود</span>
           </button>
 
           {activeSubTab === 'products' && (
             <button
               onClick={openNewProductModal}
-              className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-xs"
             >
               <Plus className="h-4 w-4" />
               <span>
@@ -831,18 +798,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {excelImportBanner && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-900 flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <Check className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>{excelImportBanner}</span>
           </span>
-          <button
-            type="button"
-            onClick={() => setExcelImportBanner(null)}
-            className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onNavigateToPos && (
+              <button
+                type="button"
+                onClick={onNavigateToPos}
+                className="px-3 py-1 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] text-white font-bold text-[11px] cursor-pointer"
+              >
+                فتح شاشة الكاشير الآن
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setExcelImportBanner(null)}
+              className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -850,22 +828,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeSubTab === 'products' && (
         <div className="space-y-4">
           {/* Search & Main Category Filter Bar */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E4E4DF]">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap pb-1 md:pb-0">
               {dynamicFilterCategories.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                     categoryFilter === cat.id
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900'
+                      ? 'bg-[#0B0F14] text-white'
+                      : 'bg-[#F4F4F2] text-[#525A65] hover:bg-[#E9E9E3] hover:text-[#0B0F14]'
                   }`}
                 >
                   <span>{cat.label}</span>
                   <span
                     className={`font-mono tabular-nums text-[11px] ${
-                      categoryFilter === cat.id ? 'text-slate-300' : 'text-slate-500'
+                      categoryFilter === cat.id ? 'text-emerald-400' : 'text-[#737B86]'
                     }`}
                   >
                     ({cat.count})
@@ -875,22 +853,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div className="relative w-full md:w-72 shrink-0">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#737B86]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث بالاسم أو الباركود..."
-                className="w-full rounded-lg bg-white border border-slate-200 pr-9 pl-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+                className="w-full rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] pr-9 pl-4 py-2 text-xs text-[#0B0F14] placeholder-[#737B86] focus:outline-none focus:border-[#0B0F14]"
               />
             </div>
           </div>
 
           {/* Inventory Ledger Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-[#E4E4DF] bg-white">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 font-semibold">
+                <tr className="border-b border-[#E4E4DF] text-[#525A65] bg-[#F9F9F7] font-bold">
                   <th className="p-3.5">الصورة واسم الصنف</th>
                   <th className="p-3.5">القسم والوحدة</th>
                   <th className="p-3.5">سعر البيع</th>
@@ -900,7 +878,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <th className="p-3.5 text-center">بيانات الصنف</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-slate-800">
+              <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
                 {filteredProducts.slice(0, visibleProductCount).map((p) => {
                   const isLow = p.stock <= p.lowStockThreshold;
                   const showImgFallback = !p.imageUrl || imgErrorIds[p.id];
@@ -2644,83 +2622,36 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Replace or Merge Confirmation for Imported .hesbamenu Package */}
-      {pendingMenuImportPkg && onImportMenuPackage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setPendingMenuImportPkg(null)}
-          dir="rtl"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تأكيد استيراد باقة المنيو"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-xs"
-          >
-            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  استيراد باقة المنيو ({pendingMenuImportPkg.storeName || 'منيو النشاط'})
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  تحتوي الباقة على{' '}
-                  <strong className="font-mono">{pendingMenuImportPkg.categories.length}</strong> أقسام و{' '}
-                  <strong className="font-mono">{pendingMenuImportPkg.products.length}</strong> صنف
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setPendingMenuImportPkg(null)}
-                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-5 space-y-3 text-slate-700 leading-relaxed">
-              <p>كيف تريد تطبيق هذا المنيو على الكاشير والمخزن؟</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onImportMenuPackage(pendingMenuImportPkg, 'replace');
-                    setCategoryFilter('all');
-                    setExcelImportBanner(
-                      `تم استبدال الكتالوج بمنيو «${pendingMenuImportPkg.storeName || 'العميل'}» (${pendingMenuImportPkg.products.length} صنف / ${pendingMenuImportPkg.categories.length} أقسام)`
-                    );
-                    setPendingMenuImportPkg(null);
-                    setTimeout(() => setExcelImportBanner(null), 5000);
-                  }}
-                  className="p-3.5 rounded-xl border border-slate-900 bg-slate-900 hover:bg-slate-800 text-white text-right space-y-1 cursor-pointer transition-colors"
-                >
-                  <div className="font-bold text-xs">استبدال المنيو بالكامل (موصى به للعميل الجديد)</div>
-                  <div className="text-[11px] text-slate-300">
-                    يمسح الأصناف الافتراضية ويعتمد أقسام وأصناف الباقة فقط
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onImportMenuPackage(pendingMenuImportPkg, 'merge');
-                    setCategoryFilter('all');
-                    setExcelImportBanner(
-                      `تم دمج «${pendingMenuImportPkg.products.length}» صنف مع الكتالوج الحالي بنجاح`
-                    );
-                    setPendingMenuImportPkg(null);
-                    setTimeout(() => setExcelImportBanner(null), 5000);
-                  }}
-                  className="p-3.5 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 text-right space-y-1 cursor-pointer transition-colors"
-                >
-                  <div className="font-bold text-xs">دمج وتحديث الأصناف الحالية</div>
-                  <div className="text-[11px] text-emerald-800">
-                    يحافظ على الأصناف الموجودة ويضيف/يحدث أصناف الباقة
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Modal: Direct Menu Photo Scanner & Importer */}
+      {onImportMenuPackage && (
+        <MenuPhotoImportModal
+          isOpen={isMenuPhotoModalOpen}
+          onClose={() => setIsMenuPhotoModalOpen(false)}
+          businessType={businessType}
+          defaultStoreName={storeName}
+          currency={currency}
+          dialect={dialect}
+          existingProductsCount={products.length}
+          onConfirmImport={(pkg, mode) => {
+            onImportMenuPackage(pkg, mode);
+            setCategoryFilter('all');
+            setExcelImportBanner(
+              mode === 'replace'
+                ? `تم تنزيل منيو «${pkg.storeName || 'العميل'}» (${pkg.products.length} صنف / ${pkg.categories.length} أقسام) في شاشة الكاشير والمخزون بنجاح`
+                : `تم دمج (${pkg.products.length}) صنف من الصور مع المنيو الحالي بنجاح`
+            );
+            setTimeout(() => setExcelImportBanner(null), 6500);
+          }}
+          onConfirmAndOpenPos={
+            onNavigateToPos
+              ? (pkg, mode) => {
+                  onImportMenuPackage(pkg, mode);
+                  setCategoryFilter('all');
+                  onNavigateToPos();
+                }
+              : undefined
+          }
+        />
       )}
 
       {/* Modal: Offline Bulk Quick Price & Stock Matrix Editor */}

@@ -751,7 +751,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                 </div>
 
                 {/* Packaging Box Tare Selector */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                   {PACKAGING_TARE_OPTIONS.map((pk) => {
                     const isSel = selectedTareId === pk.id;
                     return (
@@ -759,15 +759,15 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         key={pk.id}
                         type="button"
                         onClick={() => setSelectedTareId(pk.id)}
-                        className={`p-2 rounded-lg border text-right transition-colors cursor-pointer ${
+                        className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer flex flex-col justify-between ${
                           isSel
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
                         }`}
                       >
-                        <div className="text-[11px] font-bold line-clamp-1">{pk.label}</div>
+                        <div className="text-[11px] font-bold leading-snug">{pk.label}</div>
                         <div
-                          className={`text-[10px] font-mono tabular-nums font-semibold ${
+                          className={`text-[10px] font-mono tabular-nums font-semibold mt-1 ${
                             isSel ? 'text-emerald-300' : 'text-emerald-700'
                           }`}
                         >
@@ -1559,7 +1559,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
                 />
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-center">
                   {[
                     { lbl: 'باكت كحك سادة', val: kahkPlainPacks, set: setKahkPlainPacks },
                     { lbl: 'باكت كحك ملبن/عجمية', val: kahkMalbanPacks, set: setKahkMalbanPacks },
@@ -1569,9 +1569,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   ].map((pk) => (
                     <div
                       key={pk.lbl}
-                      className="rounded-lg border border-slate-200 bg-white p-2 space-y-1.5"
+                      className="rounded-lg border border-slate-200 bg-white p-2.5 flex flex-col justify-between space-y-1.5"
                     >
-                      <div className="text-[10px] font-semibold text-slate-700 line-clamp-1">
+                      <div className="text-[10px] font-semibold text-slate-700 leading-snug">
                         {pk.lbl}
                       </div>
                       <div className="flex items-center justify-center gap-1.5">

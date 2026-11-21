@@ -958,11 +958,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
-      <div className="rounded-xl border border-slate-200 bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-2xl border border-white/10 bg-[#0B0F14] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-              isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+            className={`h-2 w-2 rounded-full shrink-0 ${
+              isCloudConnected ? 'bg-emerald-400' : 'bg-amber-400'
             }`}
           />
           <span className="font-bold">
@@ -970,11 +970,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               ? 'تقارير سحابية لحظية مُفعّلة — أي فاتورة أو تقرير Z من الكاشير يسمع هنا فوراً'
               : 'وضع محلي أوفلاين — اربط حساب Google لعرض تقارير الكاشير لحظياً على موبايلك'}
           </span>
-          <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-emerald-300" dir="ltr">
+          <span className="px-2 py-0.5 rounded-lg bg-[#131A22] border border-white/10 font-mono text-[11px] text-emerald-300" dir="ltr">
             {storeCloudCode}
           </span>
           {pendingOutboxCount > 0 && (
-            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold text-[11px]">
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-200 font-bold text-[11px]">
               {pendingOutboxCount} حركة بانتظار المزامنة
             </span>
           )}
@@ -1013,15 +1013,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* ROW 1: EXECUTIVE INTERACTIVE FILTER BAR */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-[#0B0F14]">
             <Filter className="h-3.5 w-3.5 text-emerald-600" />
             <span>نطاق التقرير</span>
           </span>
 
           {/* Period Selector */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80">
+          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF]">
             {[
               { id: 'today', label: 'اليوم' },
               { id: 'yesterday', label: 'الأمس' },
@@ -1032,10 +1032,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 key={p.id}
                 type="button"
                 onClick={() => setPeriodFilter(p.id as any)}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   periodFilter === p.id
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B0F14] text-white'
+                    : 'text-[#525A65] hover:text-[#0B0F14]'
                 }`}
               >
                 {p.label}
@@ -1110,7 +1110,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* ROW 2: 8 EXECUTIVE ANALYTICS & FORENSIC SUB-TABS */}
-      <div className="rounded-xl border border-slate-200 bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
         {[
           {
             id: 'Enterprise_channels',
@@ -1166,33 +1166,33 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveReportSubTab(tab.id as any)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-[#525A65] hover:bg-[#F4F4F2] hover:text-[#0B0F14]'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-slate-500'}`} />
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-[#737B86]'}`} />
               <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* ROW 2.5: EXECUTIVE KPI STRIP FOR REPORTS */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">صافي المبيعات</div>
-          <div className="text-lg font-bold font-mono text-slate-900 mt-1 tabular-nums">
+      {/* ROW 2.5: EXECUTIVE KPI LEDGER STRIP FOR REPORTS */}
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E4E4DF]">
+        <div className="p-4">
+          <div className="text-[11px] font-semibold text-[#525A65]">صافي المبيعات</div>
+          <div className="text-lg font-bold font-mono text-[#0B0F14] mt-1 tabular-nums">
             {formatCurrency(netSales, currency, dialect)}
           </div>
-          <div className="text-[11px] text-slate-500 font-mono mt-1 tabular-nums">
+          <div className="text-[11px] text-[#737B86] font-mono mt-1 tabular-nums">
             {filteredOrders.length} فاتورة مسجلة
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">تكلفة البضاعة (COGS)</div>
+        <div className="p-4">
+          <div className="text-[11px] font-semibold text-[#525A65]">تكلفة البضاعة (COGS)</div>
           <div className="text-lg font-bold font-mono text-rose-700 mt-1 tabular-nums">
             {formatCurrency(estimatedCogs, currency, dialect)}
           </div>
@@ -1201,32 +1201,32 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">المصروفات التشغيلية</div>
+        <div className="p-4">
+          <div className="text-[11px] font-semibold text-[#525A65]">المصروفات التشغيلية</div>
           <div className="text-lg font-bold font-mono text-amber-700 mt-1 tabular-nums">
             {formatCurrency(totalExpenses, currency, dialect)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-[#737B86] mt-1">
             سندات صرف وخزينة
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
-          <div className="text-xs font-semibold text-emerald-800">صافي أرباح التشغيل</div>
-          <div className="text-lg font-bold font-mono text-emerald-700 mt-1 tabular-nums">
+        <div className="p-4 bg-[#0B0F14] text-white">
+          <div className="text-[11px] font-semibold text-slate-300">صافي أرباح التشغيل</div>
+          <div className="text-lg font-bold font-mono text-emerald-400 mt-1 tabular-nums">
             {formatCurrency(netOperatingProfit, currency, dialect)}
           </div>
-          <div className="text-[11px] text-emerald-700 font-mono mt-1 font-semibold tabular-nums">
+          <div className="text-[11px] text-emerald-300/90 font-mono mt-1 font-semibold tabular-nums">
             هامش: {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : '0.0'}%
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-slate-200 col-span-2 md:col-span-1">
-          <div className="text-xs font-medium text-slate-500">ضريبة القيمة المضافة 14%</div>
-          <div className="text-lg font-bold font-mono text-slate-900 mt-1 tabular-nums">
+        <div className="p-4 col-span-2 md:col-span-1">
+          <div className="text-[11px] font-semibold text-[#525A65]">ضريبة القيمة المضافة 14%</div>
+          <div className="text-lg font-bold font-mono text-[#0B0F14] mt-1 tabular-nums">
             {formatCurrency(totalTaxCollected > 0 ? totalTaxCollected : netSales * 0.14, currency, dialect)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-[#737B86] mt-1">
             إقرار ضريبي معتمد
           </div>
         </div>
@@ -1248,8 +1248,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {activeReportSubTab === 'Enterprise_channels' && (
         <div className="space-y-5">
           {/* 1. Order Channels / Activity Revenue Matrix */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E4E4DF]">
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
                   <Layers className="h-4 w-4 text-emerald-600" />
@@ -1394,7 +1394,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={ch.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-4"
+                    className="rounded-2xl border border-[#E4E4DF] bg-[#F9F9F7] p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="space-y-1.5">
@@ -1468,23 +1468,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* 2. Sales & Cost % by Category Table */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E4E4DF]">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-bold text-[#0B0F14] flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-emerald-600" />
                   <span>أداء الأقسام ونسبة تكلفة الخامات</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#525A65] mt-0.5">
                   تحليل إيرادات كل قسم رئيسي ومقارنتها بتكلفة الخامات المباشرة وصافي الربح المحقق
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-[#E4E4DF]">
               <table className="w-full text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
+                  <tr className="border-b border-[#E4E4DF] bg-[#F9F9F7] text-[#525A65] font-bold">
                     <th className="p-3">القسم الرئيسي</th>
                     <th className="p-3">الكمية المباعة</th>
                     <th className="p-3">إجمالي المبيعات</th>
@@ -1493,9 +1493,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <th className="p-3">مجمل الربح الصافي</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-700">
+                <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
                   {categoryAnalytics.map((cat) => (
-                    <tr key={cat.id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={cat.id} className="hover:bg-[#F9F9F7] transition-colors">
                       <td className="p-3 font-bold text-slate-900">{cat.name}</td>
                       <td className="p-3 font-mono font-semibold text-slate-700 tabular-nums">
                         {cat.soldQty} وحدة

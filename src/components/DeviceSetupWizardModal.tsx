@@ -460,7 +460,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {ALL_12_SECTORS_CATALOG.map((sec) => {
                 const isSelected = selectedSector === sec.id;
                 const luxTheme = getLuxurySectorTheme(
@@ -502,11 +502,11 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                       {luxTheme.icon}
                     </span>
 
-                    <div className="min-w-0 flex-1 pl-2">
-                      <div className="text-[11px] sm:text-xs font-bold leading-tight truncate text-white">
+                    <div className="min-w-0 flex-1 pl-3">
+                      <div className="text-xs font-bold leading-snug text-white">
                         {sec.labelAr}
                       </div>
-                      <div className="text-[10px] text-slate-300 truncate mt-0.5">
+                      <div className="text-[10px] text-slate-300 leading-snug mt-0.5">
                         منظومة متخصصة جاهزة للعمل
                       </div>
                     </div>

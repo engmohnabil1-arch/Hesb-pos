@@ -470,15 +470,15 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Sub-Tabs */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full lg:w-fit">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-1 bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF] overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full lg:w-fit">
           <button
             type="button"
             onClick={() => setActiveSubTab('accounts')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'accounts'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-[#525A65] hover:text-[#0B0F14]'
             }`}
           >
             <Building2 className="h-4 w-4" />
@@ -488,10 +488,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubTab('quotations')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeSubTab === 'quotations'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-[#525A65] hover:text-[#0B0F14]'
             }`}
           >
             <FileText className="h-4 w-4" />
@@ -500,11 +500,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right pl-2 border-l border-slate-200">
-            <span className="text-[11px] text-slate-500 block font-medium">
+          <div className="text-right pl-3 border-l border-[#E4E4DF]">
+            <span className="text-[11px] text-[#525A65] block font-semibold">
               إجمالي المديونيات الآجلة
             </span>
-            <span className="text-sm sm:text-base font-bold text-slate-900 font-mono tabular-nums">
+            <span className="text-sm sm:text-base font-bold text-[#0B0F14] font-mono tabular-nums">
               {formatCurrency(totalWholesaleBalance, currency, dialect)}
             </span>
           </div>
@@ -512,7 +512,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <button
             type="button"
             onClick={() => setShowNewQuoteModal(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F9F9F7] border border-[#E4E4DF] px-3.5 py-2 text-xs font-semibold text-[#0B0F14] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <FileText className="h-4 w-4" />
             <span>إصدار عرض سعر رسمي</span>
@@ -521,7 +521,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>إضافة عميل جملة / آجل</span>
@@ -540,7 +540,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             return (
               <div
                 key={cust.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-300 transition-colors flex flex-col justify-between"
+                className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 hover:border-[#0B0F14]/35 transition-colors flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200 mb-3">
@@ -602,7 +602,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-slate-200">
+                <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-[#E4E4DF]">
                   <button
                     onClick={() => {
                       if (products[0]) {
@@ -612,7 +612,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                       }
                       setSelectedCustomerForSale(cust);
                     }}
-                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Package className="h-3.5 w-3.5" />
                     <span>فاتورة آجل</span>
@@ -653,14 +653,14 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           TAB 2: B2B QUOTATIONS & TAX INVOICES
       ===================================================================== */}
       {activeSubTab === 'quotations' && (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-[#E4E4DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-slate-700" />
+              <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
+                <FileCheck2 className="h-4 w-4 text-[#525A65]" />
                 <span>سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#525A65] mt-0.5">
                 أصدر عرض سعر رسمي شامل ضريبة القيمة المضافة وحوّله بضغطة زر واحدة إلى فاتورة بيع آجل معتمدة في حساب العميل
               </p>
             </div>
@@ -669,7 +669,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
+                <tr className="border-b border-[#E4E4DF] bg-[#F9F9F7] text-[#525A65] font-bold">
                   <th className="p-3.5">رقم العرض</th>
                   <th className="p-3.5">الشركة / العميل</th>
                   <th className="p-3.5">بيان الأصناف والكمية</th>
@@ -680,9 +680,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   <th className="p-3.5">إجراءات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-slate-800">
+              <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
                 {quotations.map((q) => (
-                  <tr key={q.id} className="hover:bg-slate-50 transition-colors">
+                  <tr key={q.id} className="hover:bg-[#F9F9F7] transition-colors">
                     <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
                       {q.quoteNumber}
                     </td>

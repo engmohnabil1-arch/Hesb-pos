@@ -63,12 +63,12 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     subtitleAr: 'صالة وطاولات، شاشة مطبخ KDS، تيك أواي ودليفري وريسبي تصنيع',
     badgeColor: 'amber',
     themeNameAr: 'مطعم ومشويات وتيك أواي',
-    primaryHex: '#0F172A',
-    secondaryHex: '#059669',
-    canvasHex: '#F8FAFC',
-    tintHex: '#F8FAFC',
-    borderHex: '#E2E8F0',
-    textHex: '#0F172A',
+    primaryHex: '#0B0F14',
+    secondaryHex: '#D97706',
+    canvasHex: '#F4F4F2',
+    tintHex: '#FEF3C7',
+    borderHex: '#FDE68A',
+    textHex: '#B45309',
   },
   {
     id: 'cafe_only',
@@ -77,12 +77,12 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     subtitleAr: 'مشروبات ساخنة وباردة، بن محمص بالوزن ودرجات الطحن، صالة قعدة، وتيك أواي',
     badgeColor: 'amber',
     themeNameAr: 'كافيه ومحمصة بن وإسبريسو',
-    primaryHex: '#6B3E26',
-    secondaryHex: '#D97706',
-    canvasHex: '#FAF8F5',
+    primaryHex: '#5C331C',
+    secondaryHex: '#B45309',
+    canvasHex: '#F4F4F2',
     tintHex: '#FEF3C7',
-    borderHex: '#FDE68A',
-    textHex: '#6B3E26',
+    borderHex: '#FCD34D',
+    textHex: '#78350F',
   },
   {
     id: 'patisserie_sweets',
@@ -90,14 +90,14 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     shortTitleAr: 'حلواني وباتيسري وتورت',
     subtitleAr:
       'شرقي بالوزن والصاج مع خصم الفارغ، علب مشكل، حجز تورت مناسبات وتأمين الاستاندات، وتدوير الكسر وآيس كريم',
-    badgeColor: 'amber',
+    badgeColor: 'rose',
     themeNameAr: 'حلواني وباتيسري وتورت',
-    primaryHex: '#9A3412',
-    secondaryHex: '#D97706',
-    canvasHex: '#FFFDF9',
-    tintHex: '#FEF3C7',
-    borderHex: '#FCD34D',
-    textHex: '#9A3412',
+    primaryHex: '#9F1239',
+    secondaryHex: '#BE123C',
+    canvasHex: '#F4F4F2',
+    tintHex: '#FFE4E6',
+    borderHex: '#FECDD3',
+    textHex: '#9F1239',
   },
   {
     id: 'coffee_mill_only',
@@ -108,7 +108,7 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     themeNameAr: 'مخبوزات وبيكري ومعجنات',
     primaryHex: '#92400E',
     secondaryHex: '#D97706',
-    canvasHex: '#FBF9F5',
+    canvasHex: '#F4F4F2',
     tintHex: '#FEF3C7',
     borderHex: '#FCD34D',
     textHex: '#92400E',
@@ -118,26 +118,26 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     titleAr: 'سوبر ماركت وبقالة وهايبر',
     shortTitleAr: 'سوبر ماركت',
     subtitleAr: 'بيع سريع بالباركود، ميزان إلكتروني، تواريخ صلاحية، ومخازن',
-    badgeColor: 'sky',
+    badgeColor: 'emerald',
     themeNameAr: 'سوبر ماركت وهايبر ماركت',
-    primaryHex: '#0369A1',
-    secondaryHex: '#0284C7',
-    canvasHex: '#F8FAFC',
-    tintHex: '#E0F2FE',
-    borderHex: '#BAE6FD',
-    textHex: '#0369A1',
+    primaryHex: '#047857',
+    secondaryHex: '#059669',
+    canvasHex: '#F4F4F2',
+    tintHex: '#ECFDF5',
+    borderHex: '#A7F3D0',
+    textHex: '#047857',
   },
   {
     id: 'retail_fashion',
     titleAr: 'محل ملابس وأحذية وأزياء',
-    shortTitleAr: 'محل ملابس وأزياء',
+    shortTitleAr: 'ملابس وأزياء',
     subtitleAr: 'موديلات بالمقاس واللون، طباعة باركود، تبديل خلال 14 يوم، وبون هدايا',
     badgeColor: 'purple',
     themeNameAr: 'ملابس وأحذية وأزياء',
     primaryHex: '#5B21B6',
-    secondaryHex: '#7C3AED',
-    canvasHex: '#FAF7FF',
-    tintHex: '#F3E8FF',
+    secondaryHex: '#6D28D9',
+    canvasHex: '#F4F4F2',
+    tintHex: '#F5F3FF',
     borderHex: '#DDD6FE',
     textHex: '#5B21B6',
   },
@@ -148,26 +148,26 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     subtitleAr: 'بوابة حضور ذكية، رادار واتساب لانتهاء الاشتراكات، تجميد Freeze، وتدريب PT ومكملات',
     badgeColor: 'emerald',
     themeNameAr: 'جيم ونادي صحي واشتراكات',
-    primaryHex: '#047857',
-    secondaryHex: '#10B981',
-    canvasHex: '#F4FBF8',
-    tintHex: '#D1FAE5',
-    borderHex: '#6EE7B7',
-    textHex: '#065F46',
+    primaryHex: '#15803D',
+    secondaryHex: '#16A34A',
+    canvasHex: '#F4F4F2',
+    tintHex: '#F0FDF4',
+    borderHex: '#BBF7D0',
+    textHex: '#15803D',
   },
   {
     id: 'electrical_hardware',
     titleAr: 'معرض أدوات كهربائية وعدد',
     shortTitleAr: 'أدوات كهربائية وعدد',
     subtitleAr: 'بيع الكابلات والخراطيم بالمتر واللفة، شهادة ضمان مطبوعة على البون، وخصم الفنيين والمقاولين',
-    badgeColor: 'amber',
+    badgeColor: 'blue',
     themeNameAr: 'أدوات كهربائية وعدد وسباكة',
-    primaryHex: '#C2410C',
-    secondaryHex: '#EA580C',
-    canvasHex: '#FFFBF7',
-    tintHex: '#FFEDD5',
-    borderHex: '#FDBA74',
-    textHex: '#C2410C',
+    primaryHex: '#1D4ED8',
+    secondaryHex: '#2563EB',
+    canvasHex: '#F4F4F2',
+    tintHex: '#EFF6FF',
+    borderHex: '#BFDBFE',
+    textHex: '#1D4ED8',
   },
   {
     id: 'bookstore_stationary',
@@ -177,25 +177,25 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     badgeColor: 'teal',
     themeNameAr: 'مكتبة وطباعة وتصوير',
     primaryHex: '#0E7490',
-    secondaryHex: '#0284C7',
-    canvasHex: '#F8FAFC',
-    tintHex: '#CFFAFE',
-    borderHex: '#67E8F9',
+    secondaryHex: '#0891B2',
+    canvasHex: '#F4F4F2',
+    tintHex: '#ECFEFF',
+    borderHex: '#A5F3FC',
     textHex: '#0E7490',
   },
   {
     id: 'perfumery',
     titleAr: 'محل برفانات وعطور تركيب وبخور',
     shortTitleAr: 'برفانات وعطور تركيب',
-    subtitleAr: 'حاسبة تركيب الزجاجات بالجرام والمللي والتركيز، أرشيف خخلطات العملاء، وعطور وبخور',
-    badgeColor: 'rose',
+    subtitleAr: 'حاسبة تركيب الزجاجات بالجرام والمللي والتركيز، أرشيف خلطات العملاء، وعطور وبخور',
+    badgeColor: 'purple',
     themeNameAr: 'برفانات وعطور تركيب وبخور',
-    primaryHex: '#9D174D',
-    secondaryHex: '#BE185D',
-    canvasHex: '#FDF7F9',
-    tintHex: '#FCE7F3',
-    borderHex: '#F9A8D4',
-    textHex: '#9D174D',
+    primaryHex: '#7E22CE',
+    secondaryHex: '#9333EA',
+    canvasHex: '#F4F4F2',
+    tintHex: '#FAF5FF',
+    borderHex: '#E9D5FF',
+    textHex: '#7E22CE',
   },
   {
     id: 'produce_market',
@@ -206,9 +206,9 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     themeNameAr: 'خضار وفاكهة وطازج وميزان',
     primaryHex: '#15803D',
     secondaryHex: '#16A34A',
-    canvasHex: '#F6FBF7',
-    tintHex: '#DCFCE7',
-    borderHex: '#86EFAC',
+    canvasHex: '#F4F4F2',
+    tintHex: '#F0FDF4',
+    borderHex: '#BBF7D0',
     textHex: '#15803D',
   },
   {
@@ -220,9 +220,9 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     themeNameAr: 'كوافير وصالون وبيوتي سنتر',
     primaryHex: '#BE185D',
     secondaryHex: '#DB2777',
-    canvasHex: '#FDF6F9',
-    tintHex: '#FCE7F3',
-    borderHex: '#F472B6',
+    canvasHex: '#F4F4F2',
+    tintHex: '#FDF2F8',
+    borderHex: '#FBCFE8',
     textHex: '#BE185D',
   },
 ];
@@ -241,53 +241,52 @@ export const getActivityThemeConfig = (mode?: BusinessActivityMode): BusinessMod
 
 interface AppLogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  theme?: 'crimson' | 'dark' | 'white' | 'thermal';
+  theme?: 'crimson' | 'dark' | 'obsidian' | 'white' | 'thermal';
   className?: string;
 }
 
 /**
- * Official «حِسبة — كل شغلك محسوب» Brand Logo
- * Sleek geometric emblem + crisp Arabic wordmark lockup that adapts to each Activity's theme
+ * Official «حِسبة — كل شغلك محسوب» Architectural Brand Mark
  */
 export const AppLogo: React.FC<AppLogoProps> = ({
   size = 'md',
-  theme = 'crimson',
+  theme = 'obsidian',
   className = '',
 }) => {
   const containerClasses =
     size === 'sm'
       ? 'h-9 px-2.5 gap-2 rounded-lg'
       : size === 'lg'
-      ? 'h-14 px-4 gap-3 rounded-xl'
+      ? 'h-13 px-3.5 gap-2.5 rounded-xl'
       : size === 'xl'
-      ? 'h-20 px-6 gap-3.5 rounded-xl'
-      : 'h-11 px-3.5 gap-2.5 rounded-lg';
+      ? 'h-16 px-5 gap-3 rounded-xl'
+      : 'h-10 px-3 gap-2.5 rounded-lg';
 
   const iconBoxSize =
     size === 'sm'
       ? 'h-6 w-6 rounded-md text-xs'
       : size === 'lg'
-      ? 'h-9 w-9 rounded-lg text-base'
+      ? 'h-8 w-8 rounded-lg text-base'
       : size === 'xl'
-      ? 'h-12 w-12 rounded-lg text-xl'
+      ? 'h-10 w-10 rounded-lg text-lg'
       : 'h-7 w-7 rounded-md text-sm';
 
   const wordmarkSize =
     size === 'sm'
-      ? 'text-[16px]'
+      ? 'text-[15px]'
       : size === 'lg'
-      ? 'text-[22px]'
+      ? 'text-[20px]'
       : size === 'xl'
-      ? 'text-[30px]'
-      : 'text-[18px]';
+      ? 'text-[26px]'
+      : 'text-[17px]';
 
   const subTagSize =
     size === 'sm'
-      ? 'text-[8px]'
+      ? 'text-[8.5px]'
       : size === 'lg'
       ? 'text-[10px]'
       : size === 'xl'
-      ? 'text-[12px]'
+      ? 'text-[11px]'
       : 'text-[9px]';
 
   const isWhiteSurface = theme === 'white' || theme === 'thermal';
@@ -295,22 +294,19 @@ export const AppLogo: React.FC<AppLogoProps> = ({
   return (
     <div
       className={`hesba-logo-badge hesba-theme-${theme} relative inline-flex items-center justify-center shrink-0 select-none overflow-hidden ${containerClasses} ${className}`}
-      title="حِسبة — نظام نقاط البيع والإدارة المتكاملة"
+      title="حِسبة — كل شغلك محسوب"
       dir="rtl"
     >
-      {/* Geometric Brand Emblem */}
+      {/* Geometric Ledger Emblem */}
       <div
         style={
-          isWhiteSurface
-            ? {
-                backgroundColor:
-                  theme === 'thermal' ? '#000000' : 'var(--hesba-primary, #0F172A)',
-                color: '#FFFFFF',
-              }
+          theme === 'thermal'
+            ? { backgroundColor: '#000000', color: '#FFFFFF' }
+            : isWhiteSurface
+            ? { backgroundColor: '#0B0F14', color: '#FFFFFF' }
             : {
-                backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                backgroundColor: 'var(--hesba-accent, #059669)',
                 color: '#FFFFFF',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
               }
         }
         className={`flex items-center justify-center shrink-0 font-bold leading-none ${iconBoxSize}`}
@@ -318,9 +314,9 @@ export const AppLogo: React.FC<AppLogoProps> = ({
         <span>ح</span>
       </div>
 
-      {/* Crisp Typography Lockup */}
+      {/* Crisp Typographic Lockup */}
       <div className="flex flex-col items-start justify-center leading-none">
-        <div className="flex items-center gap-1 leading-none">
+        <div className="flex items-center gap-1.5 leading-none">
           <span
             className={`hesba-main-word ${wordmarkSize} font-bold tracking-tight leading-none`}
           >
@@ -332,16 +328,16 @@ export const AppLogo: React.FC<AppLogoProps> = ({
                 theme === 'thermal'
                   ? '#000000'
                   : isWhiteSurface
-                  ? 'var(--hesba-secondary, #059669)'
-                  : '#FBBF24',
+                  ? 'var(--hesba-accent, #059669)'
+                  : 'var(--hesba-accent-on-dark, #34D399)',
             }}
             className="h-1.5 w-1.5 rounded-full shrink-0"
           />
         </div>
         <span
-          className={`hesba-sub-word ${subTagSize} font-bold leading-none whitespace-nowrap mt-1 opacity-90`}
+          className={`hesba-sub-word ${subTagSize} font-semibold leading-none whitespace-nowrap mt-1`}
         >
-          {size === 'sm' ? 'POS & ERP' : 'كل شغلك محسوب'}
+          {size === 'sm' ? 'POS · ERP' : 'كل شغلك محسوب'}
         </span>
       </div>
     </div>

@@ -13,194 +13,161 @@ html, body {
 
 @layer base {
   :root,
-  .activity-restaurant_cafe {
+  .activity-restaurant_cafe,
+  .activity-both {
     color-scheme: light;
-    --hesba-primary: #0F172A;
+    --hesba-canvas: #F4F4F2;
+    --hesba-surface: #FFFFFF;
+    --hesba-surface-subtle: #F9F9F7;
+    --hesba-border: #E4E4DF;
+    --hesba-border-strong: #CECEC6;
+    --hesba-obsidian: #0B0F14;
+    --hesba-obsidian-2: #131A22;
+    --hesba-obsidian-3: #1B2430;
+    --hesba-obsidian-border: rgba(255, 255, 255, 0.09);
+
+    --hesba-primary: #0B0F14;
     --hesba-secondary: #059669;
-    --hesba-bg: #F8FAFC;
+    --hesba-accent: #D97706;
+    --hesba-accent-hover: #B45309;
+    --hesba-accent-on-dark: #FBBF24;
+    --hesba-bg: #F4F4F2;
     --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #F8FAFC;
-    --hesba-tint-border: #E2E8F0;
-    --hesba-banner-start: #F8FAFC;
-    --hesba-banner-end: #F1F5F9;
-    --hesba-banner-text: #0F172A;
-    --hesba-shadow-rgb: 15, 23, 42;
+    --hesba-text: #0B0F14;
+    --hesba-tint: #FEF3C7;
+    --hesba-tint-border: #FDE68A;
+    --hesba-shadow-rgb: 11, 15, 20;
     --hesba-success: #059669;
     --hesba-warning: #D97706;
-    --hesba-danger: #E11D48;
+    --hesba-danger: #DC2626;
   }
 
   .activity-cafe_only {
-    color-scheme: light;
-    --hesba-primary: #6B3E26;
+    --hesba-primary: #5C331C;
     --hesba-secondary: #B45309;
-    --hesba-bg: #FAF8F5;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
+    --hesba-accent: #B45309;
+    --hesba-accent-hover: #92400E;
+    --hesba-accent-on-dark: #F59E0B;
     --hesba-tint: #FEF3C7;
     --hesba-tint-border: #FCD34D;
-    --hesba-banner-start: #FFFBEB;
-    --hesba-banner-end: #FEF3C7;
-    --hesba-banner-text: #6B3E26;
-    --hesba-shadow-rgb: 107, 62, 38;
+    --hesba-shadow-rgb: 92, 51, 28;
   }
 
   .activity-patisserie_sweets {
-    color-scheme: light;
-    --hesba-primary: #92400E;
-    --hesba-secondary: #D97706;
-    --hesba-bg: #FBF9F5;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #FEF3C7;
-    --hesba-tint-border: #FCD34D;
-    --hesba-banner-start: #FFFBEB;
-    --hesba-banner-end: #FEF3C7;
-    --hesba-banner-text: #92400E;
-    --hesba-shadow-rgb: 146, 64, 14;
+    --hesba-primary: #9F1239;
+    --hesba-secondary: #BE123C;
+    --hesba-accent: #BE123C;
+    --hesba-accent-hover: #9F1239;
+    --hesba-accent-on-dark: #FDA4AF;
+    --hesba-tint: #FFE4E6;
+    --hesba-tint-border: #FECDD3;
+    --hesba-shadow-rgb: 159, 18, 57;
   }
 
   .activity-coffee_mill_only {
-    color-scheme: light;
     --hesba-primary: #92400E;
     --hesba-secondary: #D97706;
-    --hesba-bg: #FBF9F5;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
+    --hesba-accent: #B45309;
+    --hesba-accent-hover: #92400E;
+    --hesba-accent-on-dark: #FBBF24;
     --hesba-tint: #FEF3C7;
     --hesba-tint-border: #FCD34D;
-    --hesba-banner-start: #FFFBEB;
-    --hesba-banner-end: #FEF3C7;
-    --hesba-banner-text: #92400E;
     --hesba-shadow-rgb: 146, 64, 14;
   }
 
   .activity-supermarket {
-    color-scheme: light;
-    --hesba-primary: #0369A1;
-    --hesba-secondary: #0284C7;
-    --hesba-bg: #F5F9FF;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #E0F2FE;
-    --hesba-tint-border: #7DD3FC;
-    --hesba-banner-start: #F0F9FF;
-    --hesba-banner-end: #E0F2FE;
-    --hesba-banner-text: #0369A1;
-    --hesba-shadow-rgb: 3, 105, 161;
+    --hesba-primary: #047857;
+    --hesba-secondary: #059669;
+    --hesba-accent: #059669;
+    --hesba-accent-hover: #047857;
+    --hesba-accent-on-dark: #34D399;
+    --hesba-tint: #ECFDF5;
+    --hesba-tint-border: #A7F3D0;
+    --hesba-shadow-rgb: 4, 120, 87;
   }
 
   .activity-retail_fashion {
-    color-scheme: light;
     --hesba-primary: #5B21B6;
     --hesba-secondary: #7C3AED;
-    --hesba-bg: #FAF7FF;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #F3E8FF;
-    --hesba-tint-border: #D8B4FE;
-    --hesba-banner-start: #FAF5FF;
-    --hesba-banner-end: #F3E8FF;
-    --hesba-banner-text: #5B21B6;
+    --hesba-accent: #6D28D9;
+    --hesba-accent-hover: #5B21B6;
+    --hesba-accent-on-dark: #C4B5FD;
+    --hesba-tint: #F5F3FF;
+    --hesba-tint-border: #DDD6FE;
     --hesba-shadow-rgb: 91, 33, 182;
   }
 
   .activity-gym_fitness,
   .activity-general_commercial {
-    color-scheme: light;
-    --hesba-primary: #047857;
-    --hesba-secondary: #10B981;
-    --hesba-bg: #F4FBF7;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #D1FAE5;
-    --hesba-tint-border: #6EE7B7;
-    --hesba-banner-start: #ECFDF5;
-    --hesba-banner-end: #D1FAE5;
-    --hesba-banner-text: #047857;
-    --hesba-shadow-rgb: 4, 120, 87;
+    --hesba-primary: #15803D;
+    --hesba-secondary: #16A34A;
+    --hesba-accent: #15803D;
+    --hesba-accent-hover: #166534;
+    --hesba-accent-on-dark: #86EFAC;
+    --hesba-tint: #F0FDF4;
+    --hesba-tint-border: #BBF7D0;
+    --hesba-shadow-rgb: 21, 128, 61;
   }
 
   .activity-electrical_hardware {
-    color-scheme: light;
-    --hesba-primary: #C2410C;
-    --hesba-secondary: #EA580C;
-    --hesba-bg: #FFFBF7;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #FFEDD5;
-    --hesba-tint-border: #FDBA74;
-    --hesba-banner-start: #FFF7ED;
-    --hesba-banner-end: #FFEDD5;
-    --hesba-banner-text: #C2410C;
-    --hesba-shadow-rgb: 194, 65, 12;
+    --hesba-primary: #1D4ED8;
+    --hesba-secondary: #2563EB;
+    --hesba-accent: #1D4ED8;
+    --hesba-accent-hover: #1E40AF;
+    --hesba-accent-on-dark: #93C5FD;
+    --hesba-tint: #EFF6FF;
+    --hesba-tint-border: #BFDBFE;
+    --hesba-shadow-rgb: 29, 78, 216;
   }
 
   .activity-bookstore_stationary {
-    color-scheme: light;
     --hesba-primary: #0E7490;
     --hesba-secondary: #0891B2;
-    --hesba-bg: #F4FAFC;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #CFFAFE;
-    --hesba-tint-border: #67E8F9;
-    --hesba-banner-start: #ECFEFF;
-    --hesba-banner-end: #CFFAFE;
-    --hesba-banner-text: #0E7490;
+    --hesba-accent: #0E7490;
+    --hesba-accent-hover: #155E75;
+    --hesba-accent-on-dark: #67E8F9;
+    --hesba-tint: #ECFEFF;
+    --hesba-tint-border: #A5F3FC;
     --hesba-shadow-rgb: 14, 116, 144;
   }
 
   .activity-perfumery {
-    color-scheme: light;
-    --hesba-primary: #9D174D;
-    --hesba-secondary: #BE185D;
-    --hesba-bg: #FDF7F9;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #FCE7F3;
-    --hesba-tint-border: #F9A8D4;
-    --hesba-banner-start: #FDF2F8;
-    --hesba-banner-end: #FCE7F3;
-    --hesba-banner-text: #9D174D;
-    --hesba-shadow-rgb: 157, 23, 77;
+    --hesba-primary: #7E22CE;
+    --hesba-secondary: #9333EA;
+    --hesba-accent: #7E22CE;
+    --hesba-accent-hover: #6B21A8;
+    --hesba-accent-on-dark: #D8B4FE;
+    --hesba-tint: #FAF5FF;
+    --hesba-tint-border: #E9D5FF;
+    --hesba-shadow-rgb: 126, 34, 206;
   }
 
   .activity-produce_market {
-    color-scheme: light;
     --hesba-primary: #15803D;
     --hesba-secondary: #16A34A;
-    --hesba-bg: #F6FBF7;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #DCFCE7;
-    --hesba-tint-border: #86EFAC;
-    --hesba-banner-start: #F0FDF4;
-    --hesba-banner-end: #DCFCE7;
-    --hesba-banner-text: #15803D;
+    --hesba-accent: #16A34A;
+    --hesba-accent-hover: #15803D;
+    --hesba-accent-on-dark: #4ADE80;
+    --hesba-tint: #F0FDF4;
+    --hesba-tint-border: #BBF7D0;
     --hesba-shadow-rgb: 21, 128, 61;
   }
 
   .activity-beauty_salon {
-    color-scheme: light;
     --hesba-primary: #BE185D;
     --hesba-secondary: #DB2777;
-    --hesba-bg: #FDF6F9;
-    --hesba-card: #FFFFFF;
-    --hesba-text: #0F172A;
-    --hesba-tint: #FCE7F3;
-    --hesba-tint-border: #F472B6;
-    --hesba-banner-start: #FDF2F8;
-    --hesba-banner-end: #FCE7F3;
-    --hesba-banner-text: #BE185D;
+    --hesba-accent: #BE185D;
+    --hesba-accent-hover: #9D174D;
+    --hesba-accent-on-dark: #F9A8D4;
+    --hesba-tint: #FDF2F8;
+    --hesba-tint-border: #FBCFE8;
     --hesba-shadow-rgb: 190, 24, 93;
   }
 
   body {
     font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: var(--hesba-canvas, #F4F4F2);
+    color: #0B0F14;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: 0;
@@ -209,18 +176,16 @@ html, body {
 }
 
 /* ==========================================================================
-   HESBA ENTERPRISE DESIGN SYSTEM (UNIFIED DAYLIGHT INSTITUTIONAL WORKSPACE)
-   - 60% Dominant Neutral: Crisp Porcelain Canvas (#F8FAFC)
-   - 30% Structural Surfaces: Pure White Panels (#FFFFFF) with 1px Hairline Borders (#E2E8F0)
-   - 10% High-Intent Accents: Banking Emerald (#059669) & Institutional Slate (#0F172A)
-   - Tabular Monospace Figures (.font-mono / .tabular-nums) for Financial Precision
+   HESBA HYBRID EXECUTIVE POS ARCHITECTURE (60-30-10 COLOR DISCIPLINE)
+   - 60% Warm Architectural Daylight Canvas (#F4F4F2)
+   - 30% Dual Contrast Surfaces: Crisp White (#FFFFFF) + Obsidian Carbon (#0B0F14 / #131A22)
+   - 10% Calibrated High-Intent Sector Accent (--hesba-accent / --hesba-accent-on-dark)
    ========================================================================== */
 
 .font-mono {
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
-/* 1. Tabular Figures for All Financial, Quantity, Barcode & Quantitative Metrics */
 .font-mono,
 .tabular-nums,
 [data-tabular-num="true"] {
@@ -228,35 +193,58 @@ html, body {
   font-feature-settings: "tnum" 1, "lnum" 1 !important;
 }
 
-/* 2. Executive Card & Surface Utilities */
+/* Clean Architectural Daylight Surface (1px hairline, single elevation) */
+.hesba-surface,
 .hisba-card {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E4E4DF;
   border-radius: 14px;
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
 }
 
 .hisba-card-elevated {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E4E4DF;
   border-radius: 16px;
-  box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 4px 16px -4px rgba(11, 15, 20, 0.06);
 }
 
-/* Hesba Enterprise Surface Utilities */
+/* Obsidian Carbon Command Zones (Sidebar Rail, Hero Cockpit, Hardware Keypad, POS Checkout) */
+.hesba-obsidian-panel {
+  background-color: #0B0F14;
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.hesba-obsidian-card {
+  background-color: #131A22;
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hesba-obsidian-key {
+  background-color: #161F29;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.hesba-obsidian-key:hover:not(:disabled) {
+  background-color: #1E2A37;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Reusable Interactive Tile */
 .titan-card {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E4E4DF;
   border-radius: 12px;
   transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .titan-card:hover {
-  border-color: #CBD5E1;
-  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  border-color: #CECEC6;
+  box-shadow: 0 4px 12px -4px rgba(11, 15, 20, 0.07);
 }
 .titan-card-dark {
-  background-color: #0F172A;
-  border: 1px solid #1E293B;
+  background-color: #0B0F14;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 12px;
   color: #F8FAFC;
 }
@@ -275,7 +263,7 @@ html, body {
   transform: scale(0.98);
 }
 
-/* 3. Zero-Pill Status Pip Indicator (Clean 6px dot without heavy pill wrapping) */
+/* Status Indicator Pip (No decorative pulsing) */
 .hisba-status-pip {
   display: inline-block;
   width: 7px;
@@ -283,12 +271,12 @@ html, body {
   border-radius: 9999px;
   flex-shrink: 0;
 }
-.hisba-status-pip.online { background-color: #059669; }
-.hisba-status-pip.pending { background-color: #D97706; }
+.hisba-status-pip.online { background-color: #10B981; }
+.hisba-status-pip.pending { background-color: #F59E0B; }
 .hisba-status-pip.offline { background-color: #94A3B8; }
-.hisba-status-pip.danger { background-color: #E11D48; }
+.hisba-status-pip.danger { background-color: #EF4444; }
 
-/* 4. Sleek Executive Scrollbars */
+/* Sleek Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -297,95 +285,39 @@ html, body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D0D0C8;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #A8A89E;
 }
 
-/* 5. Legacy Dark Hex Containers -> Clean White Cards */
-.bg-\[\#11141A\],
-.bg-\[\#12151B\],
-.bg-\[\#12151C\],
-.bg-\[\#13161D\],
-.bg-\[\#14161C\],
-.bg-\[\#14171E\],
-.bg-\[\#181C24\],
-.bg-\[\#181C25\],
-.bg-\[\#1A1E26\],
-.bg-\[\#1A1E27\],
-.bg-\[\#1C2028\],
-.bg-\[\#1C2029\],
-.bg-\[\#1D212A\],
-.bg-\[\#1D222C\],
-.bg-\[\#1E232B\],
-.bg-\[\#222731\] {
-  background-color: #FFFFFF !important;
-  border-color: #E2E8F0 !important;
-  color: #0F172A !important;
-}
-
-/* 6. Top Header & Navigation Surfaces (Daylight POS Workspace only) */
+/* Clean Daylight Form Inputs (Scoped away from Obsidian dark zones) */
 @layer base {
-  header:not(.hisba-luxury-header),
-  nav:not(.hisba-luxury-nav) {
+  input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input),
+  select:not(.hisba-luxury-input):not(.hesba-obsidian-input),
+  textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input) {
     background-color: #FFFFFF;
-    border-color: #E2E8F0;
-  }
-}
-
-/* 7. Executive Panels & Hero Surfaces */
-.executive-dark-panel {
-  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
-  color: #FFFFFF !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.hesba-primary-surface {
-  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
-  color: #0F172A;
-  border: 1px solid #E2E8F0;
-}
-
-.eand-hero-card {
-  background-color: var(--hesba-primary, #0F172A) !important;
-  background-image: linear-gradient(135deg, var(--hesba-primary, #0F172A) 0%, var(--hesba-secondary, #059669) 100%) !important;
-  color: #FFFFFF !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.eand-white-pill {
-  background-color: rgba(255, 255, 255, 0.96);
-  color: #0F172A;
-}
-
-/* 8. Clean Daylight Inputs, Selects & Focus Rings */
-@layer base {
-  input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input),
-  select:not(.hisba-luxury-input),
-  textarea:not(.hisba-luxury-input) {
-    background-color: #FFFFFF;
-    color: #0F172A;
-    border-color: #CBD5E1;
+    color: #0B0F14;
+    border-color: #D4D4CE;
     font-weight: 600;
   }
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):focus,
-select:not(.hisba-luxury-input):focus,
-textarea:not(.hisba-luxury-input):focus {
-  border-color: #059669 !important;
+input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input):focus,
+select:not(.hisba-luxury-input):not(.hesba-obsidian-input):focus,
+textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input):focus {
+  border-color: var(--hesba-accent, #059669) !important;
   box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14) !important;
   outline: none !important;
 }
 
-input:not(.hisba-luxury-input)::placeholder,
-textarea:not(.hisba-luxury-input)::placeholder {
+input:not(.hisba-luxury-input):not(.hesba-obsidian-input)::placeholder,
+textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input)::placeholder {
   color: #94A3B8 !important;
 }
 
-/* 9. Fast Micro-Interaction Latency Budget (<= 140ms) */
+/* Fast Micro-Interaction Latency Budget (<= 140ms) */
 button {
   transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
               background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
@@ -395,10 +327,9 @@ button {
 }
 
 button:not(:disabled):active {
-  transform: scale(0.975);
+  transform: scale(0.98);
 }
 
-/* Hide scrollbars on horizontal tab containers */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -414,63 +345,33 @@ button:not(:disabled):active {
   color: #000000 !important;
 }
 
-/* Official Hesba Brand Logo Badge Styles (Dynamically adopts each Activity's Theme) */
+/* Official Hesba Brand Logo Badge */
 .hesba-logo-badge.hesba-theme-white {
-  background: #FFFFFF !important;
-  border: 1.5px solid var(--hesba-tint-border, #E2E8F0) !important;
-  box-shadow: 0 6px 16px -4px rgba(var(--hesba-shadow-rgb, 15, 23, 42), 0.12) !important;
+  background: #FFFFFF;
+  border: 1px solid #E4E4DF;
 }
-
 .hesba-logo-badge.hesba-theme-white .hesba-main-word {
-  color: var(--hesba-primary, #0F172A) !important;
+  color: #0B0F14;
 }
-
 .hesba-logo-badge.hesba-theme-white .hesba-sub-word {
-  color: var(--hesba-secondary, #059669) !important;
+  color: #64748B;
 }
 
+.hesba-logo-badge.hesba-theme-obsidian,
 .hesba-logo-badge.hesba-theme-crimson,
 .hesba-logo-badge.hesba-theme-dark {
-  background: linear-gradient(135deg, var(--hesba-primary, #0F172A) 0%, var(--hesba-secondary, #059669) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow: 0 4px 12px -2px rgba(var(--hesba-shadow-rgb, 15, 23, 42), 0.22) !important;
+  background: #0B0F14;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
-
+.hesba-logo-badge.hesba-theme-obsidian .hesba-main-word,
 .hesba-logo-badge.hesba-theme-crimson .hesba-main-word,
 .hesba-logo-badge.hesba-theme-dark .hesba-main-word {
-  color: #FFFFFF !important;
+  color: #FFFFFF;
 }
-
+.hesba-logo-badge.hesba-theme-obsidian .hesba-sub-word,
 .hesba-logo-badge.hesba-theme-crimson .hesba-sub-word,
 .hesba-logo-badge.hesba-theme-dark .hesba-sub-word {
-  color: rgba(255, 255, 255, 0.92) !important;
-}
-
-/* Dynamic Activity Color Adaptation for Primary Buttons, Active Tabs & Accents */
-[class*="activity-"] .bg-\[\#0F4C5C\] {
-  background-color: var(--hesba-primary, #0F172A) !important;
-}
-
-[class*="activity-"] .from-\[\#0F4C5C\] {
-  background-color: var(--hesba-primary, #0F172A) !important;
-  background-image: linear-gradient(to left, var(--hesba-primary, #0F172A), var(--hesba-secondary, #059669)) !important;
-  --tw-gradient-from: var(--hesba-primary, #0F172A) !important;
-}
-
-[class*="activity-"] .to-\[\#159A9C\] {
-  --tw-gradient-to: var(--hesba-secondary, #059669) !important;
-}
-
-[class*="activity-"] .text-\[\#0F4C5C\] {
-  color: var(--hesba-primary) !important;
-}
-
-[class*="activity-"] .border-\[\#0F4C5C\] {
-  border-color: var(--hesba-primary) !important;
-}
-
-[class*="activity-"] .border-r-\[\#0F4C5C\] {
-  border-right-color: var(--hesba-primary) !important;
+  color: #94A3B8;
 }
 
 .hesba-logo-badge.hesba-theme-thermal {
@@ -478,7 +379,6 @@ button:not(:disabled):active {
   border: 2px solid #000000 !important;
   box-shadow: none !important;
 }
-
 .hesba-logo-badge.hesba-theme-thermal .hesba-main-word,
 .hesba-logo-badge.hesba-theme-thermal .hesba-sub-word {
   color: #000000 !important;
@@ -499,7 +399,6 @@ button:not(:disabled):active {
     print-color-adjust: exact !important;
   }
 
-  /* When printing fallback container or document, ensure it is fully visible and not clipped */
   #hesba-fallback-print-container {
     position: static !important;
     background: #FFFFFF !important;
@@ -523,5 +422,3 @@ button:not(:disabled):active {
 .animate-shake {
   animation: shake 0.4s ease-in-out;
 }
-
-

@@ -726,7 +726,6 @@ export async function buildStandaloneBundleHtmlString(
   let pageTitle = `منظومة حِسبة الذكية — ${actMeta.labelAr}`;
   let dedicatedModeVal = '';
   let sessionRoleVal = '';
-  const isLandingVal = 'false';
 
   if (target === 'pos') {
     fileName = `Hesba-Cashier-POS-${actMeta.code}.html`;
@@ -757,6 +756,15 @@ export async function buildStandaloneBundleHtmlString(
     embeddedSerial || 'HSB-2026-PRO1'
   );
   const customStoreTrimmed = (options?.customStoreName || '').trim();
+  const FALLBACK_SHARED_ORIGIN =
+    'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
+  const runtimeOrigin =
+    typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)
+      ? window.location.origin
+      : FALLBACK_SHARED_ORIGIN;
+  const sharedOrigin = runtimeOrigin.includes('ais-dev-')
+    ? runtimeOrigin.replace('ais-dev-', 'ais-pre-')
+    : runtimeOrigin;
   const cleanFlagStr = cleanEmptyMode ? 'true' : 'false';
   const S_OPEN = htmlOpen('script');
   const S_CLOSE = htmlClose('script');
@@ -774,6 +782,8 @@ export async function buildStandaloneBundleHtmlString(
     '  var embeddedLic = ' + JSON.stringify(embeddedLicRaw) + ';',
     '  var preloadedMenuObj = ' + preloadedMenuSafeJson + ';',
     '  if (preloadedMenuObj) window.__HESBA_PRELOADED_MENU__ = preloadedMenuObj;',
+    '  window.__HESBA_API_ORIGIN__ = ' + JSON.stringify(runtimeOrigin) + ';',
+    '  window.__HESBA_SHARED_ORIGIN__ = ' + JSON.stringify(sharedOrigin) + ';',
     '  if (embeddedSerial) memStore["hisba_device_serial_v1"] = embeddedSerial;',
     '  if (embeddedLic) {',
     '    memStore["hisba_license_record_v2"] = embeddedLic;',
@@ -809,8 +819,6 @@ export async function buildStandaloneBundleHtmlString(
     '  window.__HESBA_BOOT_MODE__ = "' + dedicatedModeVal + '";',
     '  window.__HESBA_BOOT_ROLE__ = "' + sessionRoleVal + '";',
     '  window.__HESBA_BOOT_SIG__ = "' + bootSignature + '";',
-    '  window.__HESBA_BOOT_LANDING__ = ' + isLandingVal + ';',
-    '  if (' + isLandingVal + ') window.__HESBA_LANDING_ONLY__ = true;',
     '  var activeBootAct = "' + resolvedActivity + '";',
     '  try {',
     '    if (activeBootAct) {',
@@ -861,7 +869,7 @@ export async function buildStandaloneBundleHtmlString(
     '      localStorage.removeItem("hisba_dedicated_app_mode_v1");',
     '    }',
     '    if (window.__HESBA_BOOT_ROLE__) localStorage.setItem("hisba_session_role_v1", window.__HESBA_BOOT_ROLE__);',
-    '    if (activeBootAct && !' + isLandingVal + ') {',
+    '    if (activeBootAct) {',
     '      var prevSetup = {};',
     '      try { prevSetup = JSON.parse(localStorage.getItem("royal_system_setup") || "{}") || {}; } catch(_e4){}',
     '      prevSetup.businessType = activeBootAct;',

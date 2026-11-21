@@ -525,27 +525,27 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Header & KPI Summary */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Truck className="h-5 w-5 text-slate-700" />
+          <h2 className="text-base sm:text-lg font-bold text-[#0B0F14] flex items-center gap-2">
+            <Truck className="h-5 w-5 text-[#525A65]" />
             <span>إدارة الموردين وفواتير المشتريات وأذون الإضافة (GRN)</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#525A65] mt-0.5">
             دورة المشتريات الكاملة: استلام البضائع بالمخزن، تحديث متوسط التكلفة، ومتابعة حسابات الموردين الآجلة
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Sub-navigation Tabs */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF]">
             <button
               type="button"
               onClick={() => setActiveTab('suppliers')}
-              className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'suppliers'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-[#525A65] hover:text-[#0B0F14]'
               }`}
             >
               <Building2 className="h-3.5 w-3.5" />
@@ -554,10 +554,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('grn')}
-              className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'grn'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-[#525A65] hover:text-[#0B0F14]'
               }`}
             >
               <Receipt className="h-3.5 w-3.5" />
@@ -572,7 +572,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               setGrnPaidAmount(0);
               setShowGrnModal(true);
             }}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <PackagePlus className="h-4 w-4" />
             <span>فاتورة مشتريات / إذن استلام</span>
@@ -586,7 +586,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               setReturnUnitCost(products[0]?.cost || 100);
               setShowReturnModal(true);
             }}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             <span>مرتجع مشتريات</span>
@@ -595,7 +595,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>مورد جديد</span>
@@ -603,46 +603,46 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         </div>
       </div>
 
-      {/* Quick KPI Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between">
+      {/* Unified Hairline-Divided Supplier KPI Ledger Strip */}
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+        <div className="p-4 flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-slate-500 block">
+            <span className="text-[11px] font-semibold text-[#525A65] block">
               إجمالي مسحوبات المشتريات
             </span>
-            <span className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1 block">
+            <span className="text-xl font-bold text-[#0B0F14] font-mono tabular-nums mt-1 block">
               {formatCurrency(totalSupplierPurchases, currency, dialect)}
             </span>
           </div>
-          <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-[#F4F4F2] border border-[#E4E4DF] text-[#525A65] flex items-center justify-center shrink-0">
             <TrendingUp className="h-4 w-4" />
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between">
+        <div className="p-4 flex items-center justify-between bg-[#0B0F14] text-white">
           <div>
-            <span className="text-xs font-medium text-slate-500 block">
+            <span className="text-[11px] font-semibold text-slate-300 block">
               إجمالي مديونيات الموردين (آجل مستحق)
             </span>
-            <span className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1 block">
+            <span className="text-xl font-bold text-amber-400 font-mono tabular-nums mt-1 block">
               {formatCurrency(totalSupplierDebt, currency, dialect)}
             </span>
           </div>
-          <div className="h-9 w-9 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-[#131A22] border border-white/10 text-amber-400 flex items-center justify-center shrink-0">
             <AlertCircle className="h-4 w-4" />
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between">
+        <div className="p-4 flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-slate-500 block">
+            <span className="text-[11px] font-semibold text-[#525A65] block">
               أذون الإضافة المخزنية المعتمدة (GRN)
             </span>
             <span className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-1 block">
               {grnList.length} إذن استلام
             </span>
           </div>
-          <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
             <CheckCircle2 className="h-4 w-4" />
           </div>
         </div>
@@ -654,7 +654,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           {suppliers.map((sup) => (
             <div
               key={sup.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-300 transition-colors flex flex-col justify-between"
+              className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 hover:border-[#0B0F14]/35 transition-colors flex flex-col justify-between"
             >
               <div>
                 {/* Header */}
@@ -757,7 +757,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                         setSelectedSupplierForPayment(sup);
                         setPaymentAmount(Math.min(5000, sup.balanceDue));
                       }}
-                      className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white py-2 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="rounded-lg bg-[#0B0F14] hover:bg-[#161F29] text-white py-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       سداد دفعة
                     </button>
@@ -773,13 +773,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         </div>
       ) : (
         /* GRN / Purchase Invoices Table */
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between">
+        <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-[#E4E4DF] flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-[#0B0F14]">
                 دفتر فواتير المشتريات وأذون الإضافة المخزنية (Goods Received Notes)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#525A65] mt-0.5">
                 كل فاتورة مشتريات تغذي رصيد المخزن وتحدث حساب المورد المالي تلقائياً
               </p>
             </div>
@@ -788,7 +788,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
+                <tr className="border-b border-[#E4E4DF] bg-[#F9F9F7] text-[#525A65] font-bold">
                   <th className="p-3.5">رقم إذن الاستلام</th>
                   <th className="p-3.5">المورد</th>
                   <th className="p-3.5">مرجع فاتورة المورد</th>
@@ -800,9 +800,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                   <th className="p-3.5">إجراء</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-[#E4E4DF]">
                 {grnList.map((grn) => (
-                  <tr key={grn.id} className="hover:bg-slate-50">
+                  <tr key={grn.id} className="hover:bg-[#F9F9F7]">
                     <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
                       {grn.grnNumber}
                     </td>

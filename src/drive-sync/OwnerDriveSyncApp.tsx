@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Archive,
-  ArrowRight,
   Ban,
   Camera,
   CheckCircle2,
@@ -38,6 +37,7 @@ import {
 import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
 import {
   clearCachedDriveAccessToken,
+  formatFirebaseAuthErrorAr,
   getCachedDriveAccessToken,
   initDriveAuth,
   isDriveAccessTokenLikelyValid,
@@ -443,7 +443,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
       setDriveAccessToken(accessToken);
     } catch (err) {
       setAuthError(
-        err instanceof Error ? err.message : 'تعذر تسجيل الدخول ومنح صلاحية Google Drive.'
+        formatFirebaseAuthErrorAr(err) || 'تعذر تسجيل الدخول ومنح صلاحية Google Drive.'
       );
     } finally {
       setIsSigningIn(false);
@@ -1349,7 +1349,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </h1>
               </div>
               <p className="text-xs text-emerald-200/75 mt-0.5">
-                متاح في بيئة التطوير فقط (Zero-Website-Exposure في الموقع المنشور)
+                متاح في بيئة التطوير فقط لإدارة التراخيص والتوزيع للمالك
               </p>
             </div>
           </div>
@@ -1357,10 +1357,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
           <div className="rounded-xl bg-black/35 border border-white/10 p-4 text-xs leading-6 text-slate-300 space-y-2">
             <div className="flex items-center gap-2 text-emerald-300 font-bold">
               <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span>عزل ١٠٠٪ عن الموقع العام + صلاحية Google Drive في الذاكرة فقط</span>
+              <span>خزنة التطوير والتوزيع للمالك + صلاحية Google Drive في الذاكرة فقط</span>
             </div>
             <p>
-              الموقع العام لا يحتوي على أي تحميلات أو صفحات سرية. سجّل الدخول بحسابك الرسمي لربط Google Drive ورفع كل القطاعات الـ ١٢ (١٣ نسخة + ملفات .EXE + أداة التفعيل المعزولة) مباشرة إلى حسابك الشخصي:
+              سجّل الدخول بحسابك الرسمي لربط Google Drive وتجهيز نسخ القطاعات الـ ١٢ + أدوات التفعيل المعزولة مباشرة إلى حسابك الشخصي:
             </p>
             <div
               dir="ltr"
@@ -1425,22 +1425,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
               </div>
             </button>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <a
-                href="/preview-erp"
-                className="h-10 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-1.5"
-              >
-                <Play className="h-3.5 w-3.5" />
-                <span>معاينة البرنامج (Dev)</span>
-              </a>
-              <a
-                href="/"
-                className="h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-xs font-bold flex items-center justify-center gap-1.5"
-              >
-                <ArrowRight className="h-3.5 w-3.5" />
-                <span>الموقع العام</span>
-              </a>
-            </div>
+            <a
+              href="/"
+              className="w-full h-10 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-1.5"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>فتح برنامج الكاشير والإدارة (POS &amp; ERP)</span>
+            </a>
           </div>
         </div>
       </div>
@@ -1471,18 +1462,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2">
             <a
-              href="/preview-erp"
+              href="/"
               className="h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#050C0A] text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>فتح البرنامج للمعاينة (Dev)</span>
-            </a>
-            <a
-              href="/"
-              className="h-9 px-3.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5"
-            >
-              <ArrowRight className="h-3.5 w-3.5" />
-              <span>الموقع العام</span>
+              <span>فتح البرنامج (POS &amp; ERP)</span>
             </a>
             <button
               type="button"
@@ -1777,7 +1761,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     <span>٣. رابط المتابعة السحابية للمالك (/app)</span>
                   </div>
                   <p className="text-[11px] text-emerald-900 leading-5">
-                    نقطة <code className="font-mono">/app</code> معزولة عن الموقع العام وتعرض تقارير المبيعات والمراقبة اللحظية للمالك والإدارة على الهاتف والآيباد.
+                    نقطة <code className="font-mono">/app</code> معزولة للمالك وتعرض تقارير المبيعات والمراقبة اللحظية على الهاتف والآيباد.
                   </p>
                 </div>
               </div>
@@ -1788,10 +1772,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
               <div className="border-b border-slate-200 pb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">
-                    رفع حزم القطاعات الـ ١٢ + .EXE + أداة التفعيل إلى Google Drive
+                    رفع حزم القطاعات الـ ١٢ + أداة التفعيل إلى Google Drive
                   </h2>
                   <p className="text-xs text-slate-600 mt-1 leading-5">
-                    يُنشئ مجلداً منظماً داخل حسابك في Google Drive ويرفع جميع نسخ التشغيل الأوفلاين والملفات المجهزة بعيداً تماماً عن الموقع العام. إعادة التشغيل تُحدّث الملفات دون تكرار.
+                    يُنشئ مجلداً منظماً داخل حسابك في Google Drive ويرفع جميع نسخ التشغيل الأوفلاين والملفات المجهزة. إعادة التشغيل تُحدّث الملفات دون تكرار.
                   </p>
                 </div>
                 <div className="text-[11px] font-bold">
@@ -2332,7 +2316,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       <span>١. رابط المتابعة السحابية الفورية للمالك والإدارة (/app)</span>
                     </div>
                     <p className="text-[11px] text-slate-600 leading-5">
-                      نقطة تشغيل سحابية معزولة تماماً عن الموقع العام لمتابعة تقارير الكاشير والفروع لحظياً من الموبايل أو الآيباد (مكمّلة للـ .APK وليس بديلاً عنه).
+                      نقطة تشغيل سحابية سريعة لمتابعة تقارير الكاشير والفروع لحظياً من الموبايل أو الآيباد (مكمّلة للـ .APK وليس بديلاً عنه).
                     </p>
                   </div>
                   <div className="flex items-center justify-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">

@@ -342,11 +342,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       : points[points.length - 1] || null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+    <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 sm:p-6">
       {/* TOP HEADER: TITLE + HORIZON SELECTOR + VIEW TYPE TABS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E4E4DF]">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <h3 className="text-base sm:text-lg font-bold text-[#0B0F14] flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-emerald-600 shrink-0" />
             <span>منحنى المبيعات وصافي الأرباح وتحليل الدخل (P&L)</span>
           </h3>
@@ -357,14 +357,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Chart Display Mode Switcher */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80">
+          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-lg border border-[#E4E4DF]">
             <button
               type="button"
               onClick={() => setChartType('area_trend')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'area_trend'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#0B0F14] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0B0F14]'
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
@@ -376,8 +376,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               onClick={() => setChartType('bar_compare')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'bar_compare'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#0B0F14] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0B0F14]'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
@@ -389,8 +389,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               onClick={() => setChartType('margin_pnl')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'margin_pnl'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#0B0F14] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0B0F14]'
               }`}
             >
               <PieChart className="h-3.5 w-3.5 text-emerald-600" />
@@ -399,7 +399,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
 
           {/* Time Horizon Filter */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80">
+          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-lg border border-[#E4E4DF]">
             {[
               { id: 'today', label: 'ساعات اليوم' },
               { id: '7days', label: 'آخر 7 أيام' },
@@ -414,8 +414,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 }}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   horizon === t.id
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B0F14] text-white'
+                    : 'text-slate-600 hover:text-[#0B0F14]'
                 }`}
               >
                 {t.label}
@@ -425,21 +425,21 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         </div>
       </div>
 
-      {/* SUMMARY EXECUTIVE STRIP (4 Micro KPIs for the selected period) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+      {/* SUMMARY EXECUTIVE LEDGER STRIP (Unified Hairline Cells — No Nested Cards) */}
+      <div className="my-5 rounded-xl border border-[#E4E4DF] bg-[#F9F9F7] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+        <div className="p-4 flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between text-xs font-medium text-slate-600">
             <span>مبيعات الفترة</span>
             <span className="text-slate-500 font-mono text-[11px] tabular-nums">
               {periodTotals.ordersCount} طلب
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-bold font-mono text-[#0B0F14] tabular-nums mt-1.5">
             {formatCurrency(periodTotals.revenue, currency, dialect)}
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col justify-between">
+        <div className="p-4 flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between text-xs font-medium text-emerald-800">
             <span>صافي الربح الفعلي</span>
             <span className="text-emerald-700 font-mono font-semibold text-[11px] tabular-nums">
@@ -451,7 +451,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+        <div className="p-4 flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between text-xs font-medium text-slate-600">
             <span>إجمالي التكاليف (خامات + مصاريف)</span>
             <span className="text-rose-600 font-mono font-semibold text-[11px] tabular-nums">
@@ -466,12 +466,12 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+        <div className="p-4 flex flex-col justify-between bg-[#F9F9F7]">
           <div className="flex items-center justify-between text-xs font-medium text-slate-600">
             <span>أعلى نقطة أداءً</span>
             <span className="text-slate-400 font-mono text-[11px]">ذروة</span>
           </div>
-          <div className="text-sm font-bold text-slate-900 truncate mt-1.5">
+          <div className="text-sm font-bold text-[#0B0F14] truncate mt-1.5">
             {periodTotals.topPerformingPoint?.label || 'اليوم'}
           </div>
           <div className="text-xs font-mono text-slate-600 tabular-nums mt-0.5">
@@ -488,7 +488,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           {/* Chart Legends */}
           <div className="flex flex-wrap items-center justify-end gap-5 text-xs font-medium text-slate-600 mb-3">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm bg-slate-900" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#0B0F14]" />
               <span>إجمالي المبيعات</span>
             </div>
             <div className="flex items-center gap-2">
@@ -509,13 +509,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 className="w-full h-auto overflow-visible select-none"
               >
                 <defs>
-                  {/* Revenue Gradient */}
                   <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0F172A" stopOpacity="0.12" />
-                    <stop offset="100%" stopColor="#0F172A" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#0B0F14" stopOpacity="0.12" />
+                    <stop offset="100%" stopColor="#0B0F14" stopOpacity="0.0" />
                   </linearGradient>
 
-                  {/* Net Profit Gradient */}
                   <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#059669" stopOpacity="0.22" />
                     <stop offset="100%" stopColor="#059669" stopOpacity="0.0" />
@@ -533,7 +531,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         y1={y}
                         x2={chartWidth - paddingX}
                         y2={y}
-                        stroke="#E2E8F0"
+                        stroke="#E4E4DF"
                         strokeWidth="1"
                         strokeDasharray="4 4"
                       />
@@ -551,22 +549,17 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   );
                 })}
 
-                {/* Revenue Filled Area */}
                 <path d={revAreaPath} fill="url(#revGradient)" />
-
-                {/* Profit Filled Area */}
                 <path d={profitAreaPath} fill="url(#profitGradient)" />
 
-                {/* Revenue Line */}
                 <path
                   d={revLinePath}
                   fill="none"
-                  stroke="#0F172A"
+                  stroke="#0B0F14"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
 
-                {/* Net Profit Line */}
                 <path
                   d={profitLinePath}
                   fill="none"

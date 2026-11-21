@@ -74,22 +74,35 @@ export function normalizeAuthInput(raw: string): string {
 }
 
 export const OFFICIAL_PUBLIC_APP_ORIGIN =
-  typeof window !== 'undefined' && window.location.origin && window.location.origin.startsWith('http')
-    ? window.location.origin
-    : 'https://ais-dev-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
+  'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
 
 export function getPublicShareableOrigin(): string {
   if (typeof window === 'undefined') return OFFICIAL_PUBLIC_APP_ORIGIN;
+  const win = window as unknown as {
+    __HESBA_SHARED_ORIGIN__?: string;
+    __HESBA_API_ORIGIN__?: string;
+  };
   const origin = window.location.origin || '';
   if (
     !origin ||
     origin === 'null' ||
     origin.startsWith('file:') ||
-    origin.startsWith('blob:')
+    origin.startsWith('blob:') ||
+    origin.startsWith('content:') ||
+    origin.startsWith('capacitor:') ||
+    !origin.startsWith('http')
   ) {
+    if (win.__HESBA_SHARED_ORIGIN__ && /^https?:\/\//i.test(win.__HESBA_SHARED_ORIGIN__)) {
+      return win.__HESBA_SHARED_ORIGIN__;
+    }
+    if (win.__HESBA_API_ORIGIN__ && /^https?:\/\//i.test(win.__HESBA_API_ORIGIN__)) {
+      return win.__HESBA_API_ORIGIN__.replace('//ais-dev-', '//ais-pre-');
+    }
     return OFFICIAL_PUBLIC_APP_ORIGIN;
   }
-  return origin;
+  return origin.includes('//ais-dev-')
+    ? origin.replace('//ais-dev-', '//ais-pre-')
+    : origin;
 }
 
 export function getPublicAppUrl(queryString: string = ''): string {

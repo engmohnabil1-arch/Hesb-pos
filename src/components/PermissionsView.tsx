@@ -474,42 +474,42 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
       {/* Top Section Header */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-[#0B0F14] text-emerald-400 flex items-center justify-center shrink-0">
             <Settings className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="text-base sm:text-lg font-bold text-[#0B0F14]">
               إعدادات النظام الشاملة (خاصة بالمالك فقط)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#525A65] mt-0.5">
               مقسمة إلى أقسام واضحة للتحكم في البون واللوجو، الضرائب والدرج، صلاحيات الكاشير، وأرقام الدخول والطابعات
             </p>
           </div>
         </div>
 
         {saveSuccess && (
-          <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold whitespace-nowrap shrink-0">
+          <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold whitespace-nowrap shrink-0">
             <Check className="h-4 w-4" />
             <span>تم حفظ الإعدادات تلقائياً</span>
           </div>
         )}
       </div>
 
-      {/* Clean 5-Tab Navigation for Settings */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+      {/* Clean 5-Tab Navigation for Settings (Zero Clipping) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
         {[
           {
             id: 'branding_printers',
             label: '1. هوية المكان والبون',
-            sub: 'اللوجو، الاسم، العنوان، والطابعات',
+            sub: 'اللوجو والاسم والعنوان والطابعات',
             icon: Printer,
           },
           {
             id: 'financial_rules',
             label: '2. الضرائب والدرج والخدمة',
-            sub: 'نسبة الضريبة، الفكة، والجرد الأعمى',
+            sub: 'الضريبة والفكة والجرد الأعمى',
             icon: Calculator,
           },
           {
@@ -521,13 +521,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           {
             id: 'security_themes',
             label: '4. أرقام الدخول والأجهزة',
-            sub: 'باسورد المالك والكاشير ووظيفة الجهاز',
+            sub: 'رموز الدخول ووظيفة كل جهاز',
             icon: Key,
           },
           {
             id: 'android_google_play',
-            label: '5. طابعات البلوتوث والشبكة',
-            sub: 'ربط طابعات البلوتوث وشبكة IP والكابل',
+            label: '5. الطابعات والأمان',
+            sub: 'طابعات البلوتوث والشبكة والخصوصية',
             icon: Bluetooth,
           },
         ].map((tab) => {
@@ -538,32 +538,32 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveSettingsTab(tab.id as any)}
-              className={`text-right p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
+              className={`text-right p-3.5 rounded-2xl border transition-colors flex items-start gap-2.5 cursor-pointer h-full ${
                 isActive
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
+                  : 'bg-white text-[#0B0F14] border-[#E4E4DF] hover:bg-[#F9F9F7]'
               }`}
             >
               <div
-                className={`p-2 rounded-lg shrink-0 ${
+                className={`p-2 rounded-xl shrink-0 mt-0.5 ${
                   isActive
-                    ? 'bg-slate-800 text-emerald-400'
-                    : 'bg-slate-100 text-slate-700'
+                    ? 'bg-[#131A22] border border-white/10 text-emerald-400'
+                    : 'bg-[#F4F4F2] text-[#525A65]'
                 }`}
               >
                 <Icon className="h-4 w-4" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div
-                  className={`font-bold text-xs sm:text-sm truncate ${
-                    isActive ? 'text-white' : 'text-slate-900'
+                  className={`font-bold text-xs sm:text-[13px] leading-snug ${
+                    isActive ? 'text-white' : 'text-[#0B0F14]'
                   }`}
                 >
                   {tab.label}
                 </div>
                 <div
-                  className={`text-[11px] mt-0.5 truncate ${
-                    isActive ? 'text-slate-300' : 'text-slate-500'
+                  className={`text-[11px] mt-0.5 leading-snug ${
+                    isActive ? 'text-slate-300' : 'text-[#525A65]'
                   }`}
                 >
                   {tab.sub}
@@ -578,10 +578,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       {activeSettingsTab === 'branding_printers' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Receipt Logo & Cafe Info (5 Cols) */}
-          <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
+          <div className="lg:col-span-5 rounded-2xl border border-[#E4E4DF] bg-white p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200">
-                <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-[#E4E4DF]">
+                <div className="h-9 w-9 rounded-xl bg-[#F4F4F2] text-[#0B0F14] border border-[#E4E4DF] flex items-center justify-center shrink-0">
                   <FileImage className="h-4 w-4" />
                 </div>
                 <div>
@@ -872,22 +872,22 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenReceiptSettings}
-                className="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Upload className="h-4 w-4" />
+                <Upload className="h-4 w-4 text-emerald-400" />
                 <span>رفع اللوجو ومعاينة شكل البون الحراري</span>
               </button>
             )}
           </div>
 
           {/* Printers & Kitchen Routing (7 Cols) */}
-          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Printer className="h-4 w-4 text-slate-700" />
+          <div className="lg:col-span-7 rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+            <div className="pb-3 border-b border-[#E4E4DF]">
+              <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
+                <Printer className="h-4 w-4 text-[#525A65]" />
                 <span>نظام الطابعات وإرسال الطلبات للبار والمطبخ</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[#525A65] mt-1">
                 يعمل تلقائياً عند ضغط الكاشير على زر الدفع
               </p>
             </div>
@@ -967,23 +967,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
       {/* TAB 2: TAX, SHIFT FLOAT & BLIND CLOSING */}
       {activeSettingsTab === 'financial_rules' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
-          <div className="pb-3.5 border-b border-slate-200">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Calculator className="h-4 w-4 text-slate-700" />
+        <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 sm:p-6 space-y-5">
+          <div className="pb-3.5 border-b border-[#E4E4DF]">
+            <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
+              <Calculator className="h-4 w-4 text-[#525A65]" />
               <span>قواعد الحسابات، الضرائب، ورقابة درج النقدية</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#525A65] mt-0.5">
               ضبط نسبة الضريبة، رسوم التوصيل، عهدة الفكة الافتراضية، ونظام الجرد الأعمى
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
-              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+            <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-2">
+              <label className="block font-semibold text-[#0B0F14] text-xs sm:text-sm">
                 نسبة ضريبة القيمة المضافة (%)
               </label>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#525A65]">
                 تُضاف تلقائياً على الفاتورة (الافتراضي في مصر 14%، أو 0% لإلغائها)
               </p>
               <input
@@ -1001,15 +1001,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 text-[#0B0F14] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0B0F14]"
               />
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
-              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+            <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-2">
+              <label className="block font-semibold text-[#0B0F14] text-xs sm:text-sm">
                 عهدة الفكة الافتراضية بداية الوردية (ج.م)
               </label>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#525A65]">
                 المبلغ الافتراضي الذي يستلمه الكاشير كفكة عند فتح الوردية
               </p>
               <input
@@ -1026,15 +1026,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-emerald-700 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 text-emerald-700 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-emerald-500"
               />
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
-              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+            <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-2">
+              <label className="block font-semibold text-[#0B0F14] text-xs sm:text-sm">
                 رسوم خدمة التوصيل الافتراضية (ج.م)
               </label>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#525A65]">
                 تظهر تلقائياً عند اختيار طلب دليفري في شاشة الكاشير
               </p>
               <input
@@ -1051,20 +1051,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 text-[#0B0F14] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0B0F14]"
               />
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2 md:col-span-3">
-              <label className="block font-semibold text-slate-900 text-xs sm:text-sm">
+            <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-2 md:col-span-3">
+              <label className="block font-semibold text-[#0B0F14] text-xs sm:text-sm">
                 ساعات تشغيل المحل (تتحكم في توقع إقفال اليوم)
               </label>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#525A65]">
                 بنظام 24 ساعة — مثال: من 9 إلى 23 يعني من 9 صباحاً حتى 11 مساءً لاحتساب معدل البيع في لوحة المالك.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md pt-1">
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">من ساعة (الفتح)</span>
+                  <span className="block text-[11px] font-semibold text-[#525A65] mb-1">من ساعة (الفتح)</span>
                   <input
                     type="number"
                     min="0"
@@ -1081,11 +1081,11 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                    className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 text-[#0B0F14] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0B0F14]"
                   />
                 </div>
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">إلى ساعة (الإقفال)</span>
+                  <span className="block text-[11px] font-semibold text-[#525A65] mb-1">إلى ساعة (الإقفال)</span>
                   <input
                     type="number"
                     min="1"
@@ -1102,7 +1102,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         triggerSavedBanner();
                       }
                     }}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-400"
+                    className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 text-[#0B0F14] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0B0F14]"
                   />
                 </div>
               </div>
@@ -1115,14 +1115,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           </div>
 
           {/* Blind Shift Closing Toggle */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] flex items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <EyeOff className="h-5 w-5 text-slate-700 shrink-0 mt-0.5" />
+              <EyeOff className="h-5 w-5 text-[#525A65] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-slate-900 text-xs sm:text-sm">
-                  تفعيل تقفيل الوردية الأعمى (Blind Shift Closing) لمنع التلاعب بالدرج
+                <div className="font-bold text-[#0B0F14] text-xs sm:text-sm">
+                  تفعيل تقفيل الوردية الأعمى لمنع التلاعب بالدرج
                 </div>
-                <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-[#525A65] mt-0.5 leading-relaxed">
                   عند التفعيل: يخفي النظام إجمالي الكاش المتوقع عن الكاشير وقت التقفيل ويجبره على عدّ النقدية الفعلية أولاً، ثم يظهر العجز أو الزيادة في تقرير المالك.
                 </p>
               </div>
@@ -1421,7 +1421,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 },
                 {
                   field: 'canCloseShiftZReport',
-                  title: 'صلاحية تقفيل شفت الكاشير والاطلاع على التقارير وسجل الرقابة (Z-Report)',
+                  title: 'صلاحية تقفيل شفت الكاشير والاطلاع على التقارير وسجل الرقابة',
                   desc: 'السماح لمدير الفرع باستلام إيراد الوردية ومراجعة تقارير المبيعات وسجل الرقابة',
                   checked: Boolean(localPerms.manager.canCloseShiftZReport),
                 },
@@ -1588,14 +1588,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           </div>
 
           {/* Device Role & Business Activity Configuration (7 Cols) */}
-          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="pb-3.5 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-slate-700" />
-                <span>تخصيص وظيفة هذا الجهاز على الأندرويد (Device Edition)</span>
+          <div className="lg:col-span-7 rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+            <div className="pb-3.5 border-b border-[#E4E4DF]">
+              <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-[#525A65]" />
+                <span>تخصيص وظيفة هذا الجهاز</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                حدد هل هذا التابلت أو الموبايل مخصص للكاشير في المحل أم لجهاز المالك للمتابعة أم لشاشة المطبخ
+              <p className="text-xs text-[#525A65] mt-0.5">
+                حدد هل هذا التابلت أو الموبايل أو الكمبيوتر مخصص للكاشير أم لجهاز المالك للمتابعة أم لشاشة المطبخ
               </p>
             </div>
 
@@ -1603,17 +1603,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               {[
                 {
                   id: 'cashier_edition' as const,
-                  title: 'نسخة الكاشير ونقطة البيع السريعة (POS Edition)',
+                  title: 'نسخة الكاشير ونقطة البيع السريعة',
                   desc: 'تفتح مباشرة على شاشة البيع والطاولات والدليفري، مع قفل كافة التقارير والأرباح والإعدادات الإدارية بباسورد المالك.',
                 },
                 {
                   id: 'owner_edition' as const,
-                  title: 'نسخة المالك والإدارة الشاملة (Owner ERP Edition)',
+                  title: 'نسخة المالك والإدارة الشاملة',
                   desc: 'تفتح على لوحة المؤشرات المالية، الأرباح الصافية، المخازن، الموردين، ومتابعة الفروع لحظياً.',
                 },
                 {
                   id: 'barista_kds' as const,
-                  title: 'نسخة شاشة المطبخ والبار التفاعلية (KDS Edition)',
+                  title: 'نسخة شاشة المطبخ والبار التفاعلية',
                   desc: 'تحول التابلت لشاشة عرض داخل المطبخ أو البار لاستقبال الطلبات الجديدة وتنبيه الكاشير فور انتهاء التحضير.',
                 },
               ].map((ed) => {
@@ -1667,36 +1667,38 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           <div className="space-y-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Universal Printer Engine (6 Cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-200">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+              <div className="lg:col-span-6 rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-[#E4E4DF]">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-[#F4F4F2] text-[#0B0F14] border border-[#E4E4DF] flex items-center justify-center shrink-0 mt-0.5">
                       <Printer className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">
-                        محرك الطباعة الشامل لجميع أنواع الطابعات (Universal Print Engine)
+                      <h3 className="text-sm font-bold text-[#0B0F14] leading-snug">
+                        محرك الطباعة الشامل لجميع الطابعات
                       </h3>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        يعمل مع كافة الماركات العالمية (Epson, Star, Bixolon, Xprinter, Rongta, HPRT, Zebra, HP, Canon)
+                      <p className="text-[11px] text-[#525A65] mt-0.5 leading-relaxed">
+                        يدعم كافة الطابعات الحرارية وطابعات المكتب (Epson, Xprinter, Star, Rongta, Zebra, HP, Canon)
                       </p>
                     </div>
                   </div>
                   <span
-                    className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
-                      btPrinterConnected ? 'text-emerald-700' : 'text-amber-700'
+                    className={`text-xs font-bold whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md border ${
+                      btPrinterConnected
+                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                        : 'text-amber-700 bg-amber-50 border-amber-200'
                     }`}
                   >
                     {btPrinterConnected ? 'متصل وجاهز' : 'غير مقترن'}
                   </span>
                 </div>
 
-                {/* 4 Connection Mode Selector */}
+                {/* 4 Connection Mode Selector (Zero Truncate) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   {[
-                    { id: 'bluetooth', label: 'بلوتوث (Bluetooth)', sub: 'للموبايل والتابلت' },
-                    { id: 'network_ip', label: 'واي فاي / شبكة IP', sub: 'Port 9100 LAN' },
-                    { id: 'usb_otg', label: 'كابل USB / OTG', sub: 'توصيل مباشر' },
+                    { id: 'bluetooth', label: 'بلوتوث لاسلكي', sub: 'للموبايل والتابلت' },
+                    { id: 'network_ip', label: 'شبكة واي فاي / IP', sub: 'ربط مباشر بالراوتر' },
+                    { id: 'usb_otg', label: 'كابل USB مباشر', sub: 'للكمبيوتر والتابلت' },
                     { id: 'system_print', label: 'طابعة النظام / A4', sub: 'أندرويد وويندوز' },
                   ].map((m) => (
                     <button
@@ -1706,16 +1708,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         setPrinterConnectionMode(m.id as any);
                         persistPrinterConfig(m.id as any);
                       }}
-                      className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer flex flex-col justify-between ${
                         printerConnectionMode === m.id
-                          ? 'border-slate-900 bg-slate-900 text-white font-semibold'
-                          : 'border-slate-200 bg-slate-50/70 text-slate-700 font-medium hover:bg-slate-100'
+                          ? 'border-[#0B0F14] bg-[#0B0F14] text-white font-semibold'
+                          : 'border-[#E4E4DF] bg-[#F9F9F7] text-[#0B0F14] font-medium hover:bg-[#F4F4F2]'
                       }`}
                     >
-                      <div className="truncate">{m.label}</div>
+                      <div className="leading-snug font-bold text-[11px]">{m.label}</div>
                       <div
-                        className={`text-[10px] mt-0.5 ${
-                          printerConnectionMode === m.id ? 'text-slate-300' : 'text-slate-500'
+                        className={`text-[10px] mt-1 leading-snug ${
+                          printerConnectionMode === m.id ? 'text-slate-300' : 'text-[#525A65]'
                         }`}
                       >
                         {m.sub}
@@ -1724,17 +1726,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   ))}
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 font-semibold shrink-0">الطابعة النشطة حالياً:</span>
-                    <span className="font-mono font-bold text-slate-900 truncate">{btPrinterName}</span>
+                <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#525A65] font-semibold shrink-0">الطابعة النشطة حالياً:</span>
+                    <span className="font-mono font-bold text-[#0B0F14] break-all">{btPrinterName}</span>
                   </div>
 
                   {printerConnectionMode === 'network_ip' && (
                     <div className="space-y-2.5 pt-1">
                       <div className="grid grid-cols-3 gap-2">
                         <div className="col-span-2">
-                          <label className="block text-slate-700 font-semibold mb-1">
+                          <label className="block text-[#0B0F14] font-semibold mb-1">
                             عنوان IP لطابعة الشبكة / الواي فاي
                           </label>
                           <input
@@ -1750,11 +1752,11 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                               );
                             }}
                             placeholder="192.168.1.200"
-                            className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-400"
+                            className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 font-mono tabular-nums font-bold text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
                           />
                         </div>
                         <div>
-                          <label className="block text-slate-700 font-semibold mb-1">المنفذ (Port)</label>
+                          <label className="block text-[#0B0F14] font-semibold mb-1">المنفذ</label>
                           <input
                             type="text"
                             dir="ltr"
@@ -1768,7 +1770,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                               );
                             }}
                             placeholder="9100"
-                            className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-400"
+                            className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 font-mono tabular-nums font-bold text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
                           />
                         </div>
                       </div>
@@ -1786,10 +1788,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                             `تم تنزيل موصل طابعة الشبكة (${networkPrinterIp}:${networkPrinterPort}) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً ويفعل الطباعة الصامتة.`
                           );
                         }}
-                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
+                        <span>
                           تحميل وتشغيل موصل طابعة الشبكة الفوري ({networkPrinterIp}:{networkPrinterPort})
                         </span>
                       </button>
@@ -1809,14 +1811,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                             'usb'
                           );
                           setBtStatusMessage(
-                            'تم تنزيل موصل طابعة الكابل (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً على طابعة الكابل ويفعل الطباعة الصامتة.'
+                            'تم تنزيل موصل طابعة الكابل — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً على طابعة الكابل ويفعل الطباعة الصامتة.'
                           );
                         }}
-                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                          تحميل وتشغيل موصل طابعة الكابل المباشر للويندوز (USB RAW Direct)
+                        <span>
+                          تحميل وتشغيل موصل طابعة الكابل المباشر للويندوز
                         </span>
                       </button>
                     </div>
@@ -1824,38 +1826,38 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div>
-                      <label className="block text-slate-700 font-semibold mb-1">
+                      <label className="block text-[#0B0F14] font-semibold mb-1">
                         مقاس الورق المدعوم
                       </label>
                       <select
                         value={btPaperWidth}
                         onChange={(e) => setBtPaperWidth(e.target.value as any)}
-                        className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
+                        className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-2 font-semibold text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
                       >
                         <option value="80mm">80 مم (جميع طابعات الكاشير المكتبية)</option>
                         <option value="58mm">58 مم (جميع الطابعات المحمولة والماكينات)</option>
-                        <option value="A4">ورق A4 عادي (طابعات الليزر والألوان HP/Canon)</option>
+                        <option value="A4">ورق A4 عادي (طابعات الليزر والألوان)</option>
                       </select>
                     </div>
 
                     <div className="flex flex-col justify-end gap-2">
-                      <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                      <label className="flex items-center gap-2 cursor-pointer font-medium text-[#0B0F14]">
                         <input
                           type="checkbox"
                           checked={btAutoCut}
                           onChange={(e) => setBtAutoCut(e.target.checked)}
                           className="rounded border-slate-300"
                         />
-                        <span>قص الورق تلقائياً (Auto-Cutter)</span>
+                        <span>قص الورق تلقائياً بعد الطباعة</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                      <label className="flex items-center gap-2 cursor-pointer font-medium text-[#0B0F14]">
                         <input
                           type="checkbox"
                           checked={btCashDrawerKick}
                           onChange={(e) => setBtCashDrawerKick(e.target.checked)}
                           className="rounded border-slate-300"
                         />
-                        <span>فتح درج النقدية تلقائياً (RJ11 Pulse)</span>
+                        <span>فتح درج النقدية تلقائياً مع الفاتورة</span>
                       </label>
                     </div>
                   </div>
@@ -1863,16 +1865,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
                 {btStatusMessage && (
                   <div
-                    className={`p-3 rounded-lg border text-xs font-semibold flex items-center gap-2 ${
+                    className={`p-3 rounded-xl border text-xs font-semibold flex items-start gap-2 leading-relaxed ${
                       isPrinterMsgError
                         ? 'bg-rose-50 border-rose-200 text-rose-800'
                         : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                     }`}
                   >
                     {isPrinterMsgError ? (
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
                     )}
                     <span>{btStatusMessage}</span>
                   </div>
@@ -1882,16 +1884,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <button
                     type="button"
                     onClick={handlePairBluetoothPrinter}
-                    className="py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
                   >
                     <Bluetooth className="h-4 w-4 shrink-0" />
-                    <span className="truncate">
+                    <span>
                       {printerConnectionMode === 'bluetooth'
                         ? 'بحث واقتران بأي طابعة بلوتوث'
                         : printerConnectionMode === 'network_ip'
-                        ? 'حفظ وربط طابعة الشبكة IP'
+                        ? 'حفظ وربط طابعة الشبكة'
                         : printerConnectionMode === 'usb_otg'
-                        ? 'تفعيل طابعة كابل USB / OTG'
+                        ? 'تفعيل طابعة كابل USB'
                         : 'تفعيل طابعة النظام الافتراضية'}
                     </span>
                   </button>
@@ -1899,7 +1901,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <button
                     type="button"
                     onClick={handleTestBluetoothPrint}
-                    className="py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-4 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] text-white font-semibold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer"
                   >
                     <Printer className="h-4 w-4 shrink-0" />
                     <span>طباعة صفحة اختبار فورية</span>
@@ -1908,17 +1910,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               </div>
 
               {/* Data Safety & Privacy Compliance Pack (6 Cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
+              <div className="lg:col-span-6 rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
+                <div className="flex items-center justify-between pb-3.5 border-b border-[#E4E4DF]">
                   <div className="flex items-center gap-2.5">
-                    <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                    <div className="h-9 w-9 rounded-xl bg-[#F4F4F2] text-[#0B0F14] border border-[#E4E4DF] flex items-center justify-center shrink-0">
                       <ShieldCheck className="h-4 w-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h3 className="text-sm font-bold text-[#0B0F14]">
                         أمان البيانات وسياسة الخصوصية
                       </h3>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-[#525A65]">
                         معايير التشفير والأمان المالي وحماية بيانات المنشأة والمبيعات
                       </p>
                     </div>
@@ -1926,23 +1928,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
 
                 {/* Data Safety Info Box */}
-                <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-1.5 text-xs">
-                  <span className="font-bold text-slate-900 block">
-                    الحماية والخصوصية المحلية (Offline-First Privacy)
+                <div className="p-4 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] space-y-1.5 text-xs">
+                  <span className="font-bold text-[#0B0F14] block">
+                    الحماية والخصوصية وحفظ البيانات محلياً
                   </span>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-[11px] text-[#525A65] leading-relaxed">
                     يتم حفظ جميع سجلات المبيعات، الفواتير، المخزون، وحسابات العملاء والموردين محلياً على جهازك وفق أعلى معايير الخصوصية، ولا تتم مشاركة أي بيانات مع أي جهة خارجية.
                   </p>
                 </div>
 
-                {/* Privacy Policy & Account Reset Buttons */}
+                {/* Privacy Policy & Account Reset Buttons (Zero Clipping) */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setShowPrivacyModal(true)}
-                    className="py-2.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-white hover:bg-[#F9F9F7] text-[#0B0F14] border border-[#E4E4DF] font-semibold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer"
                   >
-                    <FileText className="h-4 w-4 text-slate-600 shrink-0" />
+                    <FileText className="h-4 w-4 text-[#525A65] shrink-0" />
                     <span>سياسة الخصوصية</span>
                   </button>
 
@@ -1972,19 +1974,19 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         // ignore
                       }
                     }}
-                    className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer"
                   >
                     <RefreshCw className="h-4 w-4 shrink-0" />
-                    <span className="truncate">تصفير الداتا التجريبية</span>
+                    <span>تصفير الداتا التجريبية</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setShowDeleteAccountConfirm(true)}
-                    className="py-2.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4 shrink-0" />
-                    <span className="truncate">إعادة ضبط المصنع بالكامل</span>
+                    <span>إعادة ضبط المصنع بالكامل</span>
                   </button>
                 </div>
               </div>

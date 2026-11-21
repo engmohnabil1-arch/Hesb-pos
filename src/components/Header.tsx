@@ -98,7 +98,6 @@ interface HeaderProps {
   isOnline?: boolean;
   offlineQueueCount?: number;
   onOpenQrMenuModal?: (tab?: 'qr_menu' | 'customer_preview' | 'whatsapp_owner') => void;
-  onOpenLandingPage?: () => void;
   lowStockCount?: number;
   activeKdsCount?: number;
   occupiedTablesCount?: number;
@@ -139,7 +138,6 @@ export const Header: React.FC<HeaderProps> = ({
   isOnline = true,
   offlineQueueCount = 0,
   onOpenQrMenuModal,
-  onOpenLandingPage,
   lowStockCount = 0,
   activeKdsCount = 0,
   occupiedTablesCount = 0,
@@ -363,17 +361,17 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="relative z-20 border-b border-slate-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-5">
-        {/* RIGHT: Clean Institutional Brand + Store Context (Zero Pill Clutter) */}
+    <header className="relative z-20 border-b border-[#E4E4DF] bg-white">
+      <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-4 px-3 sm:px-5">
+        {/* RIGHT: Clean Architectural Brand + Store Context */}
         <div className="flex items-center gap-3 min-w-0">
-          <AppLogo size="sm" theme="crimson" />
+          <AppLogo size="sm" theme="obsidian" />
 
-          <div className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
+          <div className="h-5 w-px bg-[#E4E4DF] hidden sm:block shrink-0" />
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 truncate max-w-[140px] sm:max-w-[260px] lg:max-w-none">
+              <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-[#0B0F14] truncate max-w-[140px] sm:max-w-[260px] lg:max-w-none">
                 {cafeName || currentBrand.nameAr}
               </h1>
 
@@ -459,7 +457,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Segmented POS / Management Switcher */}
           {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
-            <div className="flex items-center rounded-lg bg-slate-100 border border-slate-200/80 p-0.5">
+            <div className="flex items-center rounded-lg bg-[#F4F4F2] border border-[#E4E4DF] p-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -469,13 +467,20 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('cashier');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'pos'
-                    ? 'font-bold bg-white text-slate-900 shadow-xs border border-slate-200/70'
-                    : 'font-medium text-slate-600 hover:text-slate-900'
+                    ? 'font-bold bg-[#0B0F14] text-white shadow-xs'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F14]'
                 }`}
               >
-                <ShoppingCart className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <ShoppingCart
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={
+                    activeTab === 'pos'
+                      ? { color: 'var(--hesba-accent-on-dark, #34D399)' }
+                      : { color: 'var(--hesba-accent, #059669)' }
+                  }
+                />
                 <span className="hidden md:inline">{isEn ? 'POS' : 'نقطة البيع'}</span>
               </button>
 
@@ -488,13 +493,20 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('admin');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab !== 'pos'
-                    ? 'font-bold bg-white text-slate-900 shadow-xs border border-slate-200/70'
-                    : 'font-medium text-slate-600 hover:text-slate-900'
+                    ? 'font-bold bg-[#0B0F14] text-white shadow-xs'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F14]'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5 text-slate-700 shrink-0" />
+                <ShieldCheck
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={
+                    activeTab !== 'pos'
+                      ? { color: 'var(--hesba-accent-on-dark, #34D399)' }
+                      : undefined
+                  }
+                />
                 <span className="hidden sm:inline">{isEn ? 'Console' : 'الإدارة'}</span>
               </button>
             </div>
@@ -846,20 +858,6 @@ export const Header: React.FC<HeaderProps> = ({
                         </span>
                       </button>
                     )}
-
-                    {onOpenLandingPage && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsMenuOpen(false);
-                          onOpenLandingPage();
-                        }}
-                        className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition border-t border-slate-100 mt-1 pt-2.5 cursor-pointer"
-                      >
-                        <Globe className="h-4 w-4 text-slate-600 shrink-0" />
-                        <span>الموقع التعريفي وباقات النظام</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}
@@ -1108,24 +1106,6 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     {isLicenseActivated ? (isEn ? 'Active' : 'مفعل') : isEn ? 'Preview' : 'معاينة'}
                   </span>
-                </button>
-              )}
-
-              {onOpenLandingPage && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onOpenLandingPage();
-                  }}
-                  className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200 transition cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="h-4 w-4 text-slate-600 shrink-0" />
-                    <span>
-                      {isEn ? 'Official Website & Showcase' : 'الموقع الرسمي والكتالوج التعريفي'}
-                    </span>
-                  </div>
                 </button>
               )}
 

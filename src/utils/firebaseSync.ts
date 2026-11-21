@@ -163,9 +163,151 @@ export async function testFirestoreConnection(): Promise<boolean> {
   }
 }
 
+const DEFAULT_CLOUD_ORIGIN =
+  'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
+
+export interface AuthOriginCompatibility {
+  supported: boolean;
+  reason: 'ok' | 'file_protocol' | 'non_http_protocol' | 'private_lan_ip';
+  protocol: string;
+  hostname: string;
+  liveCloudOrigin: string;
+}
+
+export function resolveLiveCloudOrigin(): string {
+  if (typeof window === 'undefined') return DEFAULT_CLOUD_ORIGIN;
+  const win = window as unknown as {
+    __HESBA_SHARED_ORIGIN__?: string;
+    __HESBA_API_ORIGIN__?: string;
+  };
+  const origin = window.location.origin || '';
+  if (origin && /^https?:\/\//i.test(origin)) {
+    return origin.includes('//ais-dev-')
+      ? origin.replace('//ais-dev-', '//ais-pre-')
+      : origin;
+  }
+  if (win.__HESBA_SHARED_ORIGIN__ && /^https?:\/\//i.test(win.__HESBA_SHARED_ORIGIN__)) {
+    return win.__HESBA_SHARED_ORIGIN__;
+  }
+  if (win.__HESBA_API_ORIGIN__ && /^https?:\/\//i.test(win.__HESBA_API_ORIGIN__)) {
+    return win.__HESBA_API_ORIGIN__.replace('//ais-dev-', '//ais-pre-');
+  }
+  return DEFAULT_CLOUD_ORIGIN;
+}
+
+export function getAuthOriginCompatibility(): AuthOriginCompatibility {
+  const liveCloudOrigin = resolveLiveCloudOrigin();
+  if (typeof window === 'undefined') {
+    return {
+      supported: true,
+      reason: 'ok',
+      protocol: 'https:',
+      hostname: '',
+      liveCloudOrigin,
+    };
+  }
+  const protocol = String(window.location.protocol || '').toLowerCase();
+  const hostname = String(window.location.hostname || '').toLowerCase();
+
+  if (protocol === 'file:') {
+    return {
+      supported: false,
+      reason: 'file_protocol',
+      protocol,
+      hostname,
+      liveCloudOrigin,
+    };
+  }
+  if (!protocol.startsWith('http')) {
+    return {
+      supported: false,
+      reason: 'non_http_protocol',
+      protocol,
+      hostname,
+      liveCloudOrigin,
+    };
+  }
+  const isPrivateIpv4 = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname);
+  if (isPrivateIpv4) {
+    return {
+      supported: false,
+      reason: 'private_lan_ip',
+      protocol,
+      hostname,
+      liveCloudOrigin,
+    };
+  }
+  return {
+    supported: true,
+    reason: 'ok',
+    protocol,
+    hostname,
+    liveCloudOrigin,
+  };
+}
+
+export function formatFirebaseAuthErrorAr(error: unknown): string {
+  const rawCode = String((error as { code?: string })?.code || '');
+  const rawMsg = error instanceof Error ? error.message : String(error || '');
+  const codeMatch = rawMsg.match(/auth\/[a-z0-9-]+/i);
+  const code = (rawCode || codeMatch?.[0] || '').toLowerCase();
+
+  if (code === 'auth/unauthorized-domain') {
+    const compat = getAuthOriginCompatibility();
+    if (compat.reason === 'file_protocol' || compat.reason === 'non_http_protocol') {
+      return 'لا يمكن ربط حساب Google مباشرة من ملف التشغيل المحلي المعزول (file://) وفق قيود أمان Google. افتح النسخة السحابية على المتصفح من الزر أدناه لإتمام الربط والمزامنة، بينما يعمل العمل والنسخ الاحتياطي أوفلاين هنا بشكل كامل.';
+    }
+    if (compat.reason === 'private_lan_ip') {
+      return `لا تسمح خدمة Google بتسجيل الدخول من عنوان شبكة محلية (${compat.hostname}). افتح النسخة السحابية عبر الرابط الرسمي لإتمام ربط الحساب.`;
+    }
+    const hostLabel =
+      compat.hostname ||
+      (typeof window !== 'undefined' ? window.location.host : '') ||
+      'النطاق الحالي';
+    return `النطاق الحالي (${hostLabel}) غير مضاف بعد في قائمة النطاقات المصرّح بها داخل إعدادات Firebase Authentication — أضفه في لوحة Firebase أو افتح الرابط السحابي الرسمي أدناه.`;
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return 'قام المتصفح بحظر نافذة تسجيل الدخول المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام ربط الحساب. يمكنك إعادة المحاولة في أي وقت.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'تعذر الاتصال بخوادم Google لعدم توفر إنترنت مستقر. يظل النظام يعمل محلياً أوفلاين دون أي تأثير.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'خدمة تسجيل الدخول بحساب Google غير مفعلة في إعدادات مشروع Firebase.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'هذا البريد مسجل بالفعل بطريقة دخول مختلفة في المنظومة.';
+  }
+  if (rawMsg && !rawMsg.includes('Firebase: Error')) {
+    return rawMsg;
+  }
+  return 'تعذر إتمام تسجيل الدخول السحابي عبر Google حالياً. تأكد من تشغيل النسخة عبر رابط متصفح معتمد واتصال إنترنت مستقر.';
+}
+
 export async function signInWithGoogleCloud(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  const compat = getAuthOriginCompatibility();
+  if (!compat.supported) {
+    const err = new Error(
+      formatFirebaseAuthErrorAr({ code: 'auth/unauthorized-domain' })
+    ) as Error & { code?: string };
+    err.code = 'auth/unauthorized-domain';
+    throw err;
+  }
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    const wrapped = new Error(formatFirebaseAuthErrorAr(error)) as Error & {
+      code?: string;
+    };
+    if (code) wrapped.code = code;
+    throw wrapped;
+  }
 }
 
 export function initDriveAuth(
@@ -259,6 +401,14 @@ export async function signInForGoogleDrive(options?: {
   user: User;
   accessToken: string;
 }> {
+  const compat = getAuthOriginCompatibility();
+  if (!compat.supported) {
+    const err = new Error(
+      formatFirebaseAuthErrorAr({ code: 'auth/unauthorized-domain' })
+    ) as Error & { code?: string };
+    err.code = 'auth/unauthorized-domain';
+    throw err;
+  }
   try {
     isDriveSigningIn = true;
     const provider = options?.forceConsent
@@ -291,6 +441,12 @@ export async function signInForGoogleDrive(options?: {
     cachedDriveAccessTokenExpiresAtMs =
       Date.now() + Math.max(60, tokenInfo.expiresInSec - 120) * 1000;
     return { user: result.user, accessToken: cachedDriveAccessToken };
+  } catch (error) {
+    const msg = formatFirebaseAuthErrorAr(error);
+    const wrapped = new Error(msg) as Error & { code?: string };
+    const code = (error as { code?: string })?.code;
+    if (code) wrapped.code = code;
+    throw wrapped;
   } finally {
     isDriveSigningIn = false;
   }

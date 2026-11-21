@@ -265,7 +265,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
           <label className="block text-xs font-bold text-slate-800">
             1. اختر منصة التوصيل التابع لها الأوردر:
           </label>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map(
               (platform) => {
                 const isSelected = selectedPlatform === platform.id;
@@ -274,7 +274,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                     key={platform.id}
                     type="button"
                     onClick={() => handleSelectPlatform(platform.id)}
-                    className={`py-2.5 px-2 rounded-lg flex flex-col items-center justify-center gap-1 border transition-colors cursor-pointer ${
+                    className={`py-2.5 px-3 rounded-lg flex flex-col items-center justify-center gap-1 border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-slate-900 border-slate-900 text-white'
                         : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
@@ -285,7 +285,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                       style={{ backgroundColor: platform.color }}
                       aria-hidden="true"
                     />
-                    <span className="text-[11px] font-bold truncate max-w-full">
+                    <span className="text-xs font-bold leading-snug text-center">
                       {platform.nameEn}
                     </span>
                     <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>

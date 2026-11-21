@@ -499,16 +499,16 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Stats Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+      {/* Top Stats Hairline-Divided Ledger Strip */}
+      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+        <div className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-600 text-xs font-medium">
+            <span className="text-slate-600 text-xs font-bold">
               كباتن الدليفري النشطين
             </span>
             <Bike className="h-4 w-4 text-slate-600" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
             {drivers.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
@@ -517,14 +517,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         </div>
 
         {canViewCustomerDb ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-slate-600 text-xs font-medium">
+              <span className="text-slate-600 text-xs font-bold">
                 قاعدة عملاء الدليفري
               </span>
               <Users className="h-4 w-4 text-slate-600" />
             </div>
-            <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+            <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
               {deliveryCustomers.length}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
@@ -532,14 +532,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-slate-600 text-xs font-medium">
+              <span className="text-slate-600 text-xs font-bold">
                 أوردرات التوصيل الجارية
               </span>
               <Clock className="h-4 w-4 text-slate-600" />
             </div>
-            <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+            <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
               {activeDeliveries.length}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
@@ -548,14 +548,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           </div>
         )}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-600 text-xs font-medium">
+            <span className="text-slate-600 text-xs font-bold">
               إجمالي نقدية مع الطيارين
             </span>
             <Banknote className="h-4 w-4 text-slate-600" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
+          <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
             {totalCashWithDrivers.toFixed(0)}{' '}
             <span className="text-xs font-sans font-semibold text-slate-500">ج.م</span>
           </div>
@@ -564,33 +564,33 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
+        <div className="p-4 bg-[#0B0F14] text-white">
           <div className="flex items-center justify-between">
-            <span className="text-emerald-800 text-xs font-semibold">
+            <span className="text-emerald-400 text-xs font-bold">
               صافي مستحق للمحل للدرج
             </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-emerald-800 font-mono tabular-nums">
+          <div className="mt-2 text-xl sm:text-2xl font-bold text-white font-mono tabular-nums">
             {totalStoreDueFromDrivers.toFixed(0)}{' '}
-            <span className="text-xs font-sans font-semibold text-emerald-700">ج.م</span>
+            <span className="text-xs font-sans font-semibold text-slate-400">ج.م</span>
           </div>
-          <div className="text-[11px] text-emerald-700 mt-0.5">
+          <div className="text-[11px] text-slate-400 mt-0.5">
             بعد خصم عمولات المشاوير
           </div>
         </div>
       </div>
 
       {/* Sub-Tabs Navigation */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white border border-slate-200 p-1.5 rounded-xl">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white border border-[#E4E4DF] p-1.5 rounded-2xl">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
           <button
             type="button"
             onClick={() => setActiveSubTab('drivers')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'drivers'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
             }`}
           >
             <Bike className="h-4 w-4" />
@@ -603,10 +603,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubTab('customers')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'customers'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
               }`}
             >
               <Users className="h-4 w-4" />
@@ -620,10 +620,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubTab('call_center')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'call_center'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-[#0B0F14] text-white'
+                  : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
               }`}
             >
               <Headphones className="h-4 w-4" />
@@ -634,10 +634,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubTab('aggregators')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'aggregators'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-[#0B0F14] text-white'
+                : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
             }`}
           >
             <ShoppingBag className="h-4 w-4" />
@@ -667,9 +667,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       {/* ===================================================================== */}
       {activeSubTab === 'drivers' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 p-4 rounded-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#E4E4DF] p-4 rounded-2xl">
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-[#0B0F14] flex items-center gap-2">
                 <Bike className="h-4 w-4 text-slate-700" />
                 <span>كشف طيارين الدليفري وتسوية العهد اليومية</span>
               </h2>
@@ -682,7 +682,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAddDriverOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>إضافة كابتن / طيار جديد</span>
@@ -697,7 +697,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               return (
                 <div
                   key={driver.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between divide-y divide-slate-100"
+                  className="rounded-2xl border border-[#E4E4DF] bg-white p-4 flex flex-col justify-between divide-y divide-[#E4E4DF]"
                 >
                   <div className="space-y-3 pb-3">
                     <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">

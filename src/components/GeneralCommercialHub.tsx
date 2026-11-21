@@ -1623,7 +1623,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 اسم السلك / الخرطوم / قطعة الغيار:
@@ -2224,7 +2224,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           </div>
 
           {/* Stylist, Chair, Price, Commission, and Customer Inputs */}
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             <div className="md:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 الخدمة أو الباقة المنفذة
@@ -2727,7 +2727,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   نوع الزجاجة:
                 </label>
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[
                     { id: 'refill_customer' as const, label: 'إعادة ملء' },
                     { id: 'standard_spray' as const, label: 'عادية' },
@@ -2738,7 +2738,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       key={pkg.id}
                       type="button"
                       onClick={() => applyPackagingPreset(pkg.id, bottleSizeMl)}
-                      className={`py-2 px-1.5 rounded-lg border text-[11px] font-semibold text-center transition whitespace-nowrap shrink-0 cursor-pointer truncate ${
+                      className={`py-2 px-2 rounded-lg border text-[11px] font-semibold text-center leading-snug transition cursor-pointer ${
                         bottlePackagingTier === pkg.id
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'

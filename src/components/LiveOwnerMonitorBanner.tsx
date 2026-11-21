@@ -113,20 +113,20 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   return (
     <section
       aria-label="مركز البث اللحظي لمتابعة المالك على الموبايل والكمبيوتر"
-      className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+      className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden"
     >
-      {/* Top Status Bar */}
-      <div className="bg-slate-900 text-white px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Obsidian Status Command Header */}
+      <div className="bg-[#0B0F14] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
         <div className="flex items-start sm:items-center gap-3">
           <div
             className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${
               isCloudConnected && isOnline
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
             }`}
           >
             {isCloudConnected && isOnline ? (
-              <Radio className="h-4 w-4 animate-pulse" />
+              <Radio className="h-4 w-4" />
             ) : (
               <WifiOff className="h-4 w-4" />
             )}
@@ -134,26 +134,32 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xs sm:text-sm font-bold text-white">
-                غرفة المراقبة اللحظية للمالك والفروع (Live Cloud Stream)
+                غرفة المراقبة اللحظية للمالك والفروع (Live Stream)
               </h3>
+              <span className="text-slate-600" aria-hidden="true">·</span>
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
-                  isCloudConnected && isOnline
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-amber-500/20 text-amber-200 border border-amber-500/30'
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap ${
+                  isCloudConnected && isOnline ? 'text-emerald-400' : 'text-amber-300'
                 }`}
               >
-                {isCloudConnected
-                  ? isOnline
-                    ? 'بث لحظي مُفعّل'
-                    : 'يعمل أوفلاين (حفظ مؤقت)'
-                  : 'غير مربوط سحابياً بعد'}
+                <span
+                  className={`hisba-status-pip ${
+                    isCloudConnected && isOnline ? 'online' : 'pending'
+                  }`}
+                />
+                <span>
+                  {isCloudConnected
+                    ? isOnline
+                      ? 'بث لحظي نشط'
+                      : 'وضع أوفلاين (حفظ مؤقت)'
+                    : 'غير مربوط سحابياً'}
+                </span>
               </span>
             </div>
-            <p className="text-[11px] text-slate-300 mt-0.5 truncate">
+            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
               {isCloudConnected
-                ? `أي فاتورة أو تقفيل وردية أو مصروف على الكاشير يظهر هنا فوراً سواء فتحت الإدارة من اللابتوب أو الموبايل.`
-                : 'اربط حساب Google الموحد الآن لتشغيل البث المباشر للفواتير والتقارير إلى موبايلك لحظة بلحظة.'}
+                ? 'متابعة فورية لكل فاتورة أو تقفيل وردية أو مصروف من اللابتوب والموبايل.'
+                : 'اربط حساب Google الموحد لتشغيل البث اللحظي للفواتير والتقارير لحظة بلحظة.'}
             </p>
           </div>
         </div>
@@ -163,11 +169,11 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           <button
             type="button"
             onClick={handleCopyStoreCode}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131A22] hover:bg-[#1C2632] border border-white/10 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
             title="انسخ كود المتجر لربط موبايل المالك وأجهزة الكاشير"
           >
             <span className="text-slate-400 font-sans">كود المتجر:</span>
-            <span className="font-bold text-emerald-300" dir="ltr">
+            <span className="font-bold text-emerald-400" dir="ltr">
               {storeCloudCode}
             </span>
             {copiedCode ? (
@@ -178,9 +184,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           </button>
 
           {pendingOutboxCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-bold">
               <UploadCloud className="h-3.5 w-3.5" />
-              <span>{pendingOutboxCount} حركة بانتظار الرفع</span>
+              <span>{pendingOutboxCount} بانتظار الرفع</span>
             </span>
           )}
 
@@ -189,7 +195,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               type="button"
               onClick={onSyncNow}
               disabled={isSyncingCloud}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B0F14] text-[11px] font-bold transition-colors cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
               <span>تحديث فوري</span>
@@ -198,7 +204,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B0F14] text-[11px] font-bold transition-colors cursor-pointer"
             >
               <Cloud className="h-3.5 w-3.5" />
               <span>تفعيل البث المباشر</span>
@@ -207,43 +213,43 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         </div>
       </div>
 
-      {/* Live Daily Cloud Rollup Strip */}
+      {/* Live Daily Cloud Rollup Ledger Strip (Unboxed Hairline Dividers) */}
       {isCloudConnected && liveDailySummary && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 p-3.5 sm:px-5 bg-emerald-50/40 border-b border-slate-200">
-          <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-            <div className="text-[10px] font-semibold text-slate-500">مبيعات السحابة اليوم</div>
-            <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 bg-white border-b border-[#E4E4DF] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-slate-500">مبيعات السحابة اليوم</div>
+            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
               {formatCurrency(liveDailySummary.totalSales, currency, dialect)}
             </div>
             <div className="text-[10px] text-emerald-700 font-semibold mt-0.5 tabular-nums">
               {liveDailySummary.ordersCount} فاتورة مسجلة
             </div>
           </div>
-          <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-            <div className="text-[10px] font-semibold text-slate-500">نقدي (كاش بالدرج)</div>
-            <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-slate-500">نقدي (كاش بالدرج)</div>
+            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
               {formatCurrency(liveDailySummary.cashSales, currency, dialect)}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">
+            <div className="text-[10px] text-slate-500 mt-0.5 font-mono tabular-nums">
               آخر بون: {liveDailySummary.lastOrderNumber || '—'}
             </div>
           </div>
-          <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-            <div className="text-[10px] font-semibold text-slate-500">فيزا ومدفوعات رقمية</div>
-            <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-slate-500">فيزا ومدفوعات رقمية</div>
+            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
               {formatCurrency(
                 liveDailySummary.cardSales + liveDailySummary.walletSales,
                 currency,
                 dialect
               )}
             </div>
-            <div className="text-[10px] text-sky-700 font-semibold mt-0.5">
+            <div className="text-[10px] text-slate-500 font-medium mt-0.5">
               بطاقات + محافظ/إنستاباي
             </div>
           </div>
-          <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-            <div className="text-[10px] font-semibold text-slate-500">مصروفات ومرتجعات</div>
-            <div className="text-sm font-bold text-rose-700 tabular-nums mt-0.5">
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-slate-500">مصروفات ومرتجعات</div>
+            <div className="text-sm sm:text-base font-bold font-mono text-rose-700 tabular-nums mt-0.5">
               {formatCurrency(
                 liveDailySummary.expensesTotal + liveDailySummary.refundsTotal,
                 currency,
@@ -254,9 +260,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               {liveDailySummary.refundsCount} مرتجع
             </div>
           </div>
-          <div className="col-span-2 sm:col-span-1 rounded-lg bg-white border border-slate-200 p-2.5">
-            <div className="text-[10px] font-semibold text-slate-500">صافي النقدية الحية</div>
-            <div className="text-sm font-bold text-emerald-700 tabular-nums mt-0.5">
+          <div className="col-span-2 sm:col-span-1 px-4 py-3 bg-[#F9F9F7]">
+            <div className="text-[11px] font-medium text-slate-500">صافي النقدية الحية</div>
+            <div className="text-sm sm:text-base font-bold font-mono text-emerald-700 tabular-nums mt-0.5">
               {formatCurrency(
                 Math.max(
                   0,
@@ -280,8 +286,8 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         </div>
       )}
 
-      {/* Compact Mobile-Friendly Sub-Tabs for Live Stream */}
-      <div className="px-3.5 sm:px-5 pt-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto">
+      {/* Compact Sub-Tabs for Live Stream */}
+      <div className="px-4 sm:px-5 pt-2 bg-[#F9F9F7] border-b border-[#E4E4DF] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setActiveLiveTab('devices')}

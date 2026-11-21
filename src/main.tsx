@@ -1,9 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import SoulLandingView, { type MarketingPageId } from './components/SoulLandingView';
+import App from './App.tsx';
 import './index.css';
 
-// Public website entrypoint contains ZERO imports of App.tsx, Owner Vault, or the ERP/POS packager.
+// Unregister stale Service Workers only inside Electron/file:// wrapper; keep active on https/http for PWA offline mode
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   const isElectronOrFile =
     window.location.protocol === 'file:' ||
@@ -22,47 +22,19 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   }
 }
 
-function resolveMarketingPage(): MarketingPageId {
-  if (typeof window === 'undefined') return 'home';
-  try {
-    const htmlPage = document.documentElement.getAttribute('data-page');
-    if (
-      htmlPage &&
-      ['home', 'sectors', 'try', 'features', 'gallery', 'video', 'pricing', 'story', 'faq'].includes(
-        htmlPage
-      )
-    ) {
-      return htmlPage as MarketingPageId;
-    }
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab') || params.get('page');
-    if (
-      tab &&
-      ['home', 'sectors', 'try', 'features', 'gallery', 'video', 'pricing', 'story', 'faq'].includes(
-        tab
-      )
-    ) {
-      return tab as MarketingPageId;
-    }
-  } catch {}
-  return 'home';
-}
-
-function mountPublicShowcase() {
+function mountHesbaErp() {
   const rootEl = document.getElementById('root');
   if (!rootEl) return false;
-
-  const initialPage = resolveMarketingPage();
   createRoot(rootEl).render(
     <StrictMode>
-      <SoulLandingView page={initialPage} />
+      <App />
     </StrictMode>
   );
   return true;
 }
 
-if (!mountPublicShowcase()) {
+if (!mountHesbaErp()) {
   window.addEventListener('DOMContentLoaded', () => {
-    mountPublicShowcase();
+    mountHesbaErp();
   });
 }

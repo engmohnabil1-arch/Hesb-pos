@@ -679,7 +679,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   <span className="block text-xs text-slate-600 font-semibold mb-1.5">
                     أو اختر صورة جاهزة عالية الجودة بضغطة واحدة:
                   </span>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
                     {activityPresets.map((preset, idx) => {
                       const isSelected = imageUrl === preset.url;
                       return (
@@ -691,7 +691,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             setPreviewImgError(false);
                           }}
                           title={preset.label}
-                          className={`group relative rounded-lg overflow-hidden border transition-colors p-0.5 bg-white flex flex-col items-center ${
+                          className={`group relative rounded-lg overflow-hidden border transition-colors p-1 bg-white flex flex-col items-center ${
                             isSelected
                               ? 'border-slate-900 ring-1 ring-slate-900'
                               : 'border-slate-200 hover:border-slate-400'
@@ -706,7 +706,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             }}
                             className="h-11 w-full object-cover rounded"
                           />
-                          <span className="text-[10px] text-slate-800 font-semibold truncate w-full text-center mt-0.5 px-0.5">
+                          <span className="text-[10px] text-slate-800 font-semibold leading-snug w-full text-center mt-1 px-0.5">
                             {preset.label}
                           </span>
                         </button>
@@ -769,7 +769,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               <span className="block text-slate-800 font-semibold mb-1.5 text-xs">
                 اختر القسم الرئيسي للصنف:
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {(isPatisserie
                   ? [
                       { id: 'specialty_beans', label: 'حلويات شرقية بالوزن', sub: 'كنافة وبقلاوة وبسبوسة وبلح شام' },

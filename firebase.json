@@ -16,34 +16,6 @@
         "destination": "/app.html"
       },
       {
-        "source": "/sectors",
-        "destination": "/sectors.html"
-      },
-      {
-        "source": "/video",
-        "destination": "/video.html"
-      },
-      {
-        "source": "/features",
-        "destination": "/features.html"
-      },
-      {
-        "source": "/pricing",
-        "destination": "/pricing.html"
-      },
-      {
-        "source": "/try",
-        "destination": "/try.html"
-      },
-      {
-        "source": "/story",
-        "destination": "/story.html"
-      },
-      {
-        "source": "/faq",
-        "destination": "/faq.html"
-      },
-      {
         "source": "**",
         "destination": "/index.html"
       }
