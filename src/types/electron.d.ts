@@ -11,6 +11,7 @@ export interface ElectronPrintOptions {
   silent?: boolean;
   printBackground?: boolean;
   copies?: number;
+  html?: string;
 }
 
 export interface ElectronPrintResult {

@@ -50,6 +50,7 @@ export interface SystemSetupConfig {
   kitchenWorkflow: KitchenWorkflowMode;
   themeId: AppThemeId;
   autoPrintOnCheckout: boolean;
+  instantPrintSkipPreview?: boolean;
   allowCashierThemeSwitch: boolean;
   taxRatePercent?: number;
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';

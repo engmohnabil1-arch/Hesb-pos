@@ -8,6 +8,7 @@ import {
   BellRing,
   CheckCircle2,
   LayoutDashboard,
+  Printer,
   X,
 } from 'lucide-react';
 import {
@@ -119,8 +120,12 @@ import {
   setActiveStoreCloudCode,
 } from './utils/firebaseSync';
 import {
+  checkLocalBridgeAlive,
   getDirectPrinterStatus,
+  hasActiveDirectHardware,
   printOrderDirectEscPos,
+  printOrderViaCleanIframe,
+  shouldIncludeKitchenSlip,
 } from './utils/directPrinter';
 import { playReadyBellSound } from './utils/formatters';
 import {
@@ -1051,6 +1056,7 @@ export default function App() {
         const parsed = JSON.parse(saved);
         return {
           ...parsed,
+          instantPrintSkipPreview: parsed.instantPrintSkipPreview !== false,
           businessType: bootMode,
           salonGenderMode:
             parsed.salonGenderMode === 'women_salon' ? 'women_salon' : bootGender,
@@ -1064,6 +1070,7 @@ export default function App() {
       kitchenWorkflow: 'dual_printers',
       themeId: 'royal_gold',
       autoPrintOnCheckout: true,
+      instantPrintSkipPreview: true,
       allowCashierThemeSwitch: false,
       taxRatePercent: 14,
       defaultDeliveryFee: 25,
@@ -1288,6 +1295,11 @@ export default function App() {
 
   // Modals
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [lastPrintToast, setLastPrintToast] = useState<{
+    order: Order;
+    message: string;
+    directPrinted: boolean;
+  } | null>(null);
   const [isBarcodeOpen, setIsBarcodeOpen] = useState<boolean>(false);
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState<boolean>(false);
   const [isReceiptSettingsOpen, setIsReceiptSettingsOpen] =
@@ -1584,6 +1596,24 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  // Auto-detect Hesba Local Windows Print Bridge on startup & window focus so direct ESC/POS cuts work automatically
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    checkLocalBridgeAlive().catch(() => {});
+    const onFocus = () => {
+      checkLocalBridgeAlive().catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  // Auto-dismiss non-blocking instant-print notification
+  useEffect(() => {
+    if (!lastPrintToast) return;
+    const timer = window.setTimeout(() => setLastPrintToast(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [lastPrintToast]);
 
   const getDefaultReceiptBrandingForMode = (
     mode: BusinessActivityMode,
@@ -3094,12 +3124,59 @@ export default function App() {
       },
     }).catch(() => {});
 
-    // Open thermal receipt modal automatically if configured, or print silently if Direct USB/Serial Printer is paired
-    if (getDirectPrinterStatus().connected) {
-      printOrderDirectEscPos(orderWithPrintCount, receiptSettings, currency).catch(() => {});
-    }
+    // Direct / Instant Checkout Printing without blocking cashier flow
+    const includeKitchenSlip = shouldIncludeKitchenSlip(
+      systemSetup.businessType,
+      systemSetup.kitchenWorkflow
+    );
+    const skipPreview = systemSetup.instantPrintSkipPreview !== false;
+
     if (systemSetup.autoPrintOnCheckout !== false) {
-      setReceiptOrder(orderWithPrintCount);
+      if (hasActiveDirectHardware() || getDirectPrinterStatus().connected) {
+        printOrderDirectEscPos(
+          orderWithPrintCount,
+          receiptSettings,
+          currency,
+          false,
+          includeKitchenSlip
+        )
+          .then((res) => {
+            if (res.handledDirectly) {
+              if (skipPreview) {
+                setLastPrintToast({
+                  order: orderWithPrintCount,
+                  message: res.message,
+                  directPrinted: true,
+                });
+              } else {
+                setReceiptOrder(orderWithPrintCount);
+              }
+            } else {
+              setReceiptOrder(orderWithPrintCount);
+            }
+          })
+          .catch(() => {
+            setReceiptOrder(orderWithPrintCount);
+          });
+      } else if (skipPreview) {
+        printOrderViaCleanIframe(
+          orderWithPrintCount,
+          receiptSettings,
+          currency,
+          undefined,
+          includeKitchenSlip,
+          'both'
+        );
+        setLastPrintToast({
+          order: orderWithPrintCount,
+          message: includeKitchenSlip
+            ? `تم إرسال فاتورة العميل + بون المطبخ للطباعة (${orderWithPrintCount.orderNumber})`
+            : `تم إرسال فاتورة ${orderWithPrintCount.orderNumber} للطباعة الفورية`,
+          directPrinted: false,
+        });
+      } else {
+        setReceiptOrder(orderWithPrintCount);
+      }
     }
   };
 
@@ -4372,7 +4449,7 @@ export default function App() {
       className={`flex flex-col bg-[#F4F4F2] text-[#0B0F14] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
-        activeTab === 'pos' ? 'h-screen overflow-hidden' : 'min-h-screen'
+        activeTab === 'pos' ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* POS Session Lock — PIN gate covering the whole session while the POS screen is open */}
@@ -4519,9 +4596,9 @@ export default function App() {
 
         {/* Viewport Content Area */}
         <main
-          className={`flex-1 min-w-0 ${
+          className={`flex-1 min-w-0 min-h-0 ${
             activeTab === 'pos'
-              ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full'
+              ? 'px-2 sm:px-3 py-1.5 flex flex-col lg:overflow-hidden max-w-full w-full'
               : 'p-4 sm:p-6 pb-24 max-w-[1480px] mx-auto w-full'
           }`}
         >
@@ -4574,7 +4651,7 @@ export default function App() {
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="mb-2 rounded-lg bg-slate-900 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
+              <div className="mb-1.5 shrink-0 rounded-lg bg-slate-900 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
                   <span className="hisba-status-pip online" />
                   <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
@@ -4621,6 +4698,7 @@ export default function App() {
             lastOrder={orders[0] || null}
             orders={orders}
             onReprintOrder={handleReprintOrder}
+            onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
             onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
               setOrders((prev) =>
                 prev.map((o) =>
@@ -5266,6 +5344,46 @@ export default function App() {
           pushDeviceStateToLocalBridge(true);
         }}
       />
+
+      {lastPrintToast && (
+        <div
+          dir="rtl"
+          className="fixed bottom-4 left-4 z-[85] max-w-md rounded-xl border border-emerald-300 bg-slate-900 text-white px-4 py-3 shadow-2xl flex items-center gap-3"
+        >
+          <div className="h-9 w-9 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+            <Printer className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-white truncate">
+              {lastPrintToast.message}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              {lastPrintToast.directPrinted
+                ? 'طباعة ESC/POS مباشرة بالقص التلقائي'
+                : 'للطباعة الصامتة والقص التلقائي فعّل جسر الطباعة من الإعدادات'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const target = lastPrintToast.order;
+              setLastPrintToast(null);
+              setReceiptOrder(target);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 transition cursor-pointer"
+          >
+            معاينة / واتساب
+          </button>
+          <button
+            type="button"
+            onClick={() => setLastPrintToast(null)}
+            className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+            aria-label="إغلاق"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <OfflineIndicator />
     </div>

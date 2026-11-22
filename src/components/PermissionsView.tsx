@@ -391,6 +391,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     kitchenWorkflow: 'dual_printers',
     themeId: 'royal_gold',
     autoPrintOnCheckout: true,
+    instantPrintSkipPreview: true,
     allowCashierThemeSwitch: false,
     taxRatePercent: 14,
     defaultDeliveryFee: 25,
@@ -960,6 +961,56 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            <div className="pt-3 border-t border-[#E4E4DF] space-y-2.5 text-xs">
+              <label className="flex items-start justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <div>
+                  <div className="font-bold text-slate-900">الطباعة التلقائية عند إتمام الدفع</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    إرسال الفاتورة تلقائياً بمجرد ضغط الكاشير على «كاش فوري» أو «فيزا»
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={currentSetup.autoPrintOnCheckout !== false}
+                  onChange={(e) => {
+                    if (onUpdateSystemSetup) {
+                      onUpdateSystemSetup({
+                        ...currentSetup,
+                        autoPrintOnCheckout: e.target.checked,
+                      });
+                      triggerSavedBanner();
+                    }
+                  }}
+                  className="mt-1 h-4 w-4 rounded border-slate-300"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 cursor-pointer">
+                <div>
+                  <div className="font-bold text-emerald-950">
+                    طباعة فورية مباشرة بدون فتح شاشة المعاينة (سلوك الكاشير السريع)
+                  </div>
+                  <div className="text-[11px] text-emerald-800 mt-0.5">
+                    يطبع فوراً على الطابعة المتصلة دون إظهار شاشة المعاينة أولاً (ويمكنك معاينة آخر بون أو إرساله واتساب من شريط الكاشير في أي وقت).
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={currentSetup.instantPrintSkipPreview !== false}
+                  onChange={(e) => {
+                    if (onUpdateSystemSetup) {
+                      onUpdateSystemSetup({
+                        ...currentSetup,
+                        instantPrintSkipPreview: e.target.checked,
+                      });
+                      triggerSavedBanner();
+                    }
+                  }}
+                  className="mt-1 h-4 w-4 rounded border-emerald-400"
+                />
+              </label>
             </div>
           </div>
         </div>

@@ -283,6 +283,48 @@ ipcMain.handle('print-silent', async (event, options = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) return { success: false, failureReason: 'No active window' };
 
+  if (options && typeof options.html === 'string' && options.html.trim().length > 0) {
+    let printWin = null;
+    try {
+      printWin = new BrowserWindow({
+        show: false,
+        width: 340,
+        height: 900,
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+        },
+      });
+      await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(options.html)}`);
+      return await new Promise((resolve) => {
+        printWin.webContents.print(
+          {
+            silent: options.silent !== false,
+            printBackground: options.printBackground !== false,
+            deviceName: options.printerName || '',
+            margins: { marginType: 'none' },
+            copies: options.copies || 1,
+          },
+          (success, failureReason) => {
+            try {
+              if (printWin && !printWin.isDestroyed()) printWin.close();
+            } catch {}
+            resolve({
+              success,
+              failureReason: failureReason || (success ? undefined : 'Print failed'),
+            });
+          }
+        );
+      });
+    } catch (err) {
+      try {
+        if (printWin && !printWin.isDestroyed()) printWin.close();
+      } catch {}
+      return { success: false, failureReason: err && err.message ? err.message : 'Print failed' };
+    }
+  }
+
   return new Promise((resolve) => {
     win.webContents.print(
       {

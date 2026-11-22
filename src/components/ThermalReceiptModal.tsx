@@ -28,6 +28,7 @@ import {
   pairWebSerialPrinter,
   checkLocalBridgeAlive,
   hasActiveDirectHardware,
+  shouldIncludeKitchenSlip,
 } from '../utils/directPrinter';
 import { AppLogo } from './AppLogo';
 
@@ -75,6 +76,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     );
   });
 
+  const [bridgeStatus, setBridgeStatus] = useState<{ online: boolean; printer?: string }>({
+    online: hasActiveDirectHardware(),
+  });
+
   const togglePaperWidth = (w: '80mm' | '58mm') => {
     setActivePaperWidth(w);
     try {
@@ -84,7 +89,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
   React.useEffect(() => {
     setWhatsappPhone(order?.deliveryDetails?.customerPhone || '');
-    checkLocalBridgeAlive().catch(() => {});
+    checkLocalBridgeAlive()
+      .then((res) => {
+        setBridgeStatus({
+          online: res.online || hasActiveDirectHardware(),
+          printer: res.usbPrinter || undefined,
+        });
+      })
+      .catch(() => {});
   }, [order]);
 
   const cafeName = receiptSettings?.cafeName || 'حِسبة | HESBA POS';
@@ -150,20 +162,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const isRoastery = businessType === 'coffee_mill_only';
   const isPatisserie = businessType === 'patisserie_sweets';
 
-  const isNonKitchenActivity =
-    isFashion ||
-    isSupermarket ||
-    isProduce ||
-    isSalon ||
-    isPerfumery ||
-    isElectrical ||
-    isBookstore ||
-    isGym ||
-    isRoastery;
-
-  const isDualPrinterActive =
-    !isNonKitchenActivity &&
-    (kitchenWorkflow === 'dual_printers' || kitchenWorkflow === 'hybrid_printers_kds');
+  const isDualPrinterActive = shouldIncludeKitchenSlip(businessType, kitchenWorkflow);
   const printMode = isDualPrinterActive ? 'both_printers' : 'customer_only';
 
   const qrPaths = generateSvgQrMatrix(qrContent, 120);
@@ -216,7 +215,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     } catch {}
   };
 
-  const handlePrint = async () => {
+  const handlePrint = async (slipScope: 'both' | 'customer' | 'kitchen' = 'both') => {
     try {
       navigator.vibrate?.(20);
     } catch {}
@@ -224,17 +223,39 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     // If no direct hardware (WebUSB / WebSerial / Local Bridge) is currently online,
     // call printOrderViaCleanIframe SYNCHRONOUSLY on the exact user click so the browser never blocks window.print()!
     if (!hasActiveDirectHardware()) {
-      printOrderViaCleanIframe(order, effectiveSettings, currency, activePaperWidth, isDualPrinterActive);
+      printOrderViaCleanIframe(
+        order,
+        effectiveSettings,
+        currency,
+        activePaperWidth,
+        isDualPrinterActive,
+        slipScope
+      );
       return;
     }
 
-    const res = await printOrderDirectEscPos(order, effectiveSettings, currency);
-    if (res.handledDirectly) {
-      setSharedFeedback('✅ تمت الطباعة المباشرة على الطابعة الحرارية وفتح الدرج بنجاح!');
-      setTimeout(() => setSharedFeedback(''), 3000);
-      return;
+    if (slipScope === 'both') {
+      const res = await printOrderDirectEscPos(
+        order,
+        effectiveSettings,
+        currency,
+        false,
+        isDualPrinterActive
+      );
+      if (res.handledDirectly) {
+        setSharedFeedback(`✅ ${res.message}`);
+        setTimeout(() => setSharedFeedback(''), 3500);
+        return;
+      }
     }
-    printOrderViaCleanIframe(order, effectiveSettings, currency, activePaperWidth, isDualPrinterActive);
+    printOrderViaCleanIframe(
+      order,
+      effectiveSettings,
+      currency,
+      activePaperWidth,
+      isDualPrinterActive,
+      slipScope
+    );
   };
 
   const handleAndroidRawBtPrint = () => {
@@ -440,6 +461,30 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <X className="h-4 w-4" />
             </button>
           </div>
+        </div>
+
+        {/* Hardware Silent Print Status Indicator */}
+        <div
+          className={`rounded-lg px-3 py-2 text-[11px] font-semibold flex flex-wrap items-center justify-between gap-2 border ${
+            bridgeStatus.online
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span>
+            {bridgeStatus.online
+              ? `طابعة مباشرة متصلة${bridgeStatus.printer ? ` (${bridgeStatus.printer})` : ''} — طباعة صامتة وقص ورقي تلقائي بين الفاتورة والمطبخ`
+              : 'وضع طباعة المتصفح: لطباعة فورية صامتة بدون نافذة وبقص تلقائي بين العميل والمطبخ، شغّل موصل الويندوز مرة واحدة من «توصيل الطابعة».'}
+          </span>
+          {!bridgeStatus.online && (
+            <button
+              type="button"
+              onClick={() => setShowQuickPrinterSetup(true)}
+              className="px-2.5 py-1 rounded-md bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              تفعيل الطباعة الفورية الصامتة
+            </button>
+          )}
         </div>
 
         {/* Quick Inline Network IP / USB Cable Printer Bar (Available on Cashier PC to pair hardware printer) */}
@@ -1178,9 +1223,32 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <span>بلوتوث أندرويد</span>
             </button>
 
+            {isDualPrinterActive && !bridgeStatus.online && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handlePrint('customer')}
+                  className="flex items-center justify-center gap-1 px-3 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="طباعة فاتورة العميل فقط لتقطع قبل بون المطبخ"
+                >
+                  <Printer className="h-3.5 w-3.5 text-slate-700" />
+                  <span>عميل فقط</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrint('kitchen')}
+                  className="flex items-center justify-center gap-1 px-3 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="طباعة بون تحضير المطبخ منفصل"
+                >
+                  <Printer className="h-3.5 w-3.5 text-slate-700" />
+                  <span>مطبخ فقط</span>
+                </button>
+              </>
+            )}
+
             <button
               type="button"
-              onClick={handlePrint}
+              onClick={() => handlePrint('both')}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="h-4 w-4" />

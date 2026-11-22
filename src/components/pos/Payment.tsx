@@ -111,9 +111,9 @@ export const Payment: React.FC<PaymentProps> = ({
     paymentMethod !== 'credit';
 
   return (
-    <div className="space-y-3 pt-3 border-t border-slate-200">
+    <div className="shrink-0 space-y-2 pt-2 border-t border-slate-200 max-h-[56vh] overflow-y-auto pr-0.5">
       {/* Financial Breakdown + Prominent Oversized Total */}
-      <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-2 text-xs">
+      <div className="bg-slate-50 rounded-xl p-2 sm:p-2.5 border border-slate-200 space-y-1 text-xs">
         {activeComboBadge && (
           <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-1.5 text-xs font-bold">
             <span>{activeComboBadge}</span>
@@ -176,18 +176,18 @@ export const Payment: React.FC<PaymentProps> = ({
         )}
 
         {/* Prominent High-Visibility Final Total Anchor */}
-        <div className="flex justify-between items-center px-4 py-3.5 rounded-xl bg-slate-900 text-white mt-1">
+        <div className="flex justify-between items-center px-3 py-2 sm:py-2.5 rounded-xl bg-slate-900 text-white mt-0.5">
           <div>
-            <span className="text-xs sm:text-sm font-bold text-slate-200 block">
+            <span className="text-xs font-bold text-slate-200 block">
               {isEnglish ? 'Total Due' : 'الإجمالي المطلوب'}
             </span>
-            <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1 mt-0.5">
+              <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />
               <span>{isEnglish ? 'VAT & Discounts Included' : 'شامل الضريبة والخصومات'}</span>
             </span>
           </div>
           <div className="text-left">
-            <span className="text-2xl sm:text-3xl xl:text-4xl font-extrabold font-mono tabular-nums text-white tracking-tight">
+            <span className="text-xl sm:text-2xl xl:text-3xl font-extrabold font-mono tabular-nums text-white tracking-tight">
               {formatCurrency(invoiceTotal, currency, dialect)}
             </span>
           </div>
@@ -197,22 +197,22 @@ export const Payment: React.FC<PaymentProps> = ({
       {/* Cash Tendered & Change Calculator */}
       {hasCartItems && (
         <div
-          className={`p-3 rounded-2xl border transition-colors ${
+          className={`p-2 rounded-xl border transition-colors ${
             isCashUnderpaid
               ? 'bg-rose-50 border-rose-300'
               : 'bg-slate-50 border-slate-200'
           }`}
         >
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs text-slate-800 font-bold flex items-center gap-1.5 shrink-0">
-              <Banknote className="h-4 w-4 text-emerald-600" />
+          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <span className="text-[11px] sm:text-xs text-slate-800 font-bold flex items-center gap-1 shrink-0">
+              <Banknote className="h-3.5 w-3.5 text-emerald-600" />
               <span>{isEnglish ? 'Cash Tendered:' : 'المستلم نقداً:'}</span>
             </span>
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <div className="flex items-center gap-1 flex-wrap justify-end">
               <button
                 type="button"
                 onClick={() => onChangeCashTendered(invoiceTotal.toFixed(2))}
-                className={`h-10 px-3 rounded-xl font-bold text-xs transition-colors cursor-pointer ${
+                className={`h-8 px-2.5 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
                   isCashExactOrEmpty
                     ? 'bg-emerald-600 text-white'
                     : 'bg-white border border-slate-200 text-slate-800 hover:bg-emerald-50'
@@ -228,7 +228,7 @@ export const Payment: React.FC<PaymentProps> = ({
                     key={billAmount}
                     type="button"
                     onClick={() => onChangeCashTendered(String(billAmount))}
-                    className={`h-10 px-3 rounded-xl font-mono font-bold text-xs transition-colors cursor-pointer ${
+                    className={`h-8 px-2.5 rounded-lg font-mono font-bold text-[11px] transition-colors cursor-pointer ${
                       cashTendered === String(billAmount)
                         ? 'bg-slate-900 text-white'
                         : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
@@ -244,7 +244,7 @@ export const Payment: React.FC<PaymentProps> = ({
                 placeholder={invoiceTotal.toFixed(0)}
                 value={cashTendered}
                 onChange={(event) => onChangeCashTendered(event.target.value)}
-                className={`h-10 w-24 rounded-xl bg-white border px-2.5 text-center font-mono font-bold text-sm focus:outline-none ${
+                className={`h-8 w-20 rounded-lg bg-white border px-2 text-center font-mono font-bold text-xs focus:outline-none ${
                   isCashUnderpaid
                     ? 'border-rose-400 text-rose-700'
                     : 'border-slate-300 text-slate-900 focus:border-emerald-600'
@@ -280,13 +280,13 @@ export const Payment: React.FC<PaymentProps> = ({
       )}
 
       {/* Tall Primary One-Touch Checkout Buttons */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onFastCash}
           disabled={!hasCartItems || invoiceTotal <= 0 || isCashUnderpaid}
           title="تحصيل نقدي فوري وطباعة الفاتورة (F2)"
-          className={`h-16 rounded-2xl flex items-center justify-between px-4 transition-all cursor-pointer ${
+          className={`h-12 sm:h-14 rounded-xl flex items-center justify-between px-3 transition-all cursor-pointer ${
             !hasCartItems || invoiceTotal <= 0 || isCashUnderpaid
               ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed'
               : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
@@ -331,7 +331,7 @@ export const Payment: React.FC<PaymentProps> = ({
           onClick={onFastCard}
           disabled={!hasCartItems || invoiceTotal <= 0}
           title="دفع إلكتروني بالبطاقة البنكية (F4)"
-          className={`h-16 rounded-2xl flex items-center justify-between px-4 transition-all cursor-pointer ${
+          className={`h-12 sm:h-14 rounded-xl flex items-center justify-between px-3 transition-all cursor-pointer ${
             !hasCartItems || invoiceTotal <= 0
               ? 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed'
               : 'bg-slate-900 hover:bg-slate-800 text-white shadow-sm'
@@ -369,12 +369,12 @@ export const Payment: React.FC<PaymentProps> = ({
       </div>
 
       {/* Secondary Payment Methods */}
-      <div className="space-y-2 pt-1">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <button
             type="button"
             onClick={() => onChangePaymentMethod('instapay')}
-            className={`h-10 px-3 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 border ${
+            className={`h-9 px-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1 border ${
               paymentMethod === 'instapay'
                 ? 'bg-emerald-600 text-white border-emerald-600'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -387,7 +387,7 @@ export const Payment: React.FC<PaymentProps> = ({
           <button
             type="button"
             onClick={() => onChangePaymentMethod('split')}
-            className={`h-10 px-3 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 border ${
+            className={`h-9 px-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1 border ${
               paymentMethod === 'split'
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -400,7 +400,7 @@ export const Payment: React.FC<PaymentProps> = ({
           <button
             type="button"
             onClick={() => onChangePaymentMethod('credit')}
-            className={`h-10 px-3 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 border ${
+            className={`h-9 px-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1 border ${
               paymentMethod === 'credit'
                 ? 'bg-rose-600 text-white border-rose-600'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -413,7 +413,7 @@ export const Payment: React.FC<PaymentProps> = ({
           <button
             type="button"
             onClick={onToggleMorePaymentMethods}
-            className={`h-10 px-3 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 border ${
+            className={`h-9 px-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1 border ${
               showMorePaymentMethods
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'

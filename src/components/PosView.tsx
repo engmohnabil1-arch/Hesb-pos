@@ -142,6 +142,7 @@ interface PosViewProps {
   lastOrder?: Order | null;
   orders?: Order[];
   onReprintOrder?: (order: Order) => void;
+  onPreviewLastOrder?: (order: Order) => void;
   onUpdateOrderPaymentMethod?: (
     orderId: string,
     newPaymentMethod: 'cash' | 'card' | 'instapay'
@@ -224,6 +225,7 @@ export const PosView: React.FC<PosViewProps> = ({
   lastOrder,
   orders = [],
   onReprintOrder,
+  onPreviewLastOrder,
   onUpdateOrderPaymentMethod,
   userRole = 'cashier',
   cashierName = 'كريم عاشور',
@@ -1920,9 +1922,9 @@ export const PosView: React.FC<PosViewProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start pb-20 lg:pb-6">
+    <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2.5 pb-16 lg:pb-1 lg:overflow-hidden">
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
-      <div className="lg:hidden col-span-1 flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
+      <div className="lg:hidden shrink-0 flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
         <button
           type="button"
           onClick={() => setMobilePosTab('catalog')}
@@ -1955,10 +1957,10 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* TOP FULL-WIDTH SEARCH & QUICK COMMAND BAR */}
-      <div className="col-span-1 lg:col-span-12 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
-          <div className="relative flex-1">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 pointer-events-none" />
+      <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 sm:p-2.5 space-y-2">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -1966,7 +1968,7 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-12 rounded-xl bg-slate-50 border border-slate-200 pr-11 pl-32 text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full h-10 sm:h-11 rounded-xl bg-slate-50 border border-slate-200 pr-10 pl-32 text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white"
             />
             <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery && (
@@ -1993,11 +1995,11 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`h-12 px-3.5 rounded-xl border text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-2 ${
+              className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 heldOrders.length > 0
                   ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
                   : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
@@ -2013,7 +2015,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRefundModal}
-                className="h-12 px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-2"
+                className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'Refund / Return' : 'استرجاع جزئي أو استبدال'}
               >
                 <RotateCcw className="h-4 w-4 shrink-0 text-rose-600" />
@@ -2025,7 +2027,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="h-12 px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-2"
+                className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'X-Report' : 'تقرير X للوردية'}
               >
                 <Receipt className="h-4 w-4 shrink-0 text-slate-600" />
@@ -2040,7 +2042,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast('تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3500);
               }}
-              className="h-12 px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-2"
+              className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
               title={isEn ? 'Open Cash Drawer (F12)' : 'فتح درج النقدية (F12)'}
             >
               <Coins className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -2051,7 +2053,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                className={`h-12 px-3.5 rounded-xl border text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-2 ${
+                className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                   isMoreToolsOpen
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
@@ -2288,6 +2290,29 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
               </button>
 
+              {lastOrder && onPreviewLastOrder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreToolsOpen(false);
+                    onPreviewLastOrder(lastOrder);
+                  }}
+                  className="w-full flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                >
+                  <div className="h-9 w-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <Receipt className="h-4 w-4" />
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-slate-900">
+                      معاينة / واتساب آخر بون ({lastOrder.orderNumber})
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-medium">
+                      عرض تفاصيل البون أو إرساله واتساب للعميل
+                    </div>
+                  </div>
+                </button>
+              )}
+
               {lastOrder && onReprintOrder && (
                 <button
                   type="button"
@@ -2337,10 +2362,12 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
       )}
 
+      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns on Desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 lg:overflow-hidden">
       {/* RIGHT SIDE (RTL Col 1): Calm Eye-Friendly Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-4 shadow-xs flex flex-col justify-between space-y-3 lg:sticky lg:top-[72px] ${
+        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-xs flex flex-col gap-2 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -2493,10 +2520,10 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
-      <div className={`lg:col-span-7 xl:col-span-8 space-y-3 ${mobilePosTab === 'cart' ? 'hidden lg:block' : 'block'}`}>
+      <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
         {isSpecialHubOpen &&
           hasSpecialSectorHub && (
-          <div className="mb-2">
+          <div className="shrink-0 max-h-[45%] overflow-y-auto">
             <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-200 mb-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-slate-700" />
@@ -2622,7 +2649,7 @@ export const PosView: React.FC<PosViewProps> = ({
           }).length;
 
           return (
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 flex flex-col gap-2.5">
+            <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2.5 flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   <span className="text-xs font-bold text-slate-600 shrink-0 ml-1 flex items-center gap-1.5">
@@ -2720,6 +2747,7 @@ export const PosView: React.FC<PosViewProps> = ({
           selectedVirtualBrandId={selectedVirtualBrandId}
           onSelectVirtualBrand={setSelectedVirtualBrandId}
         />
+      </div>
       </div>
 
       {/* Modal: Held / Parked Orders */}
