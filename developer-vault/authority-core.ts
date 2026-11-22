@@ -33,8 +33,30 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 ed.hashes.sha512 = sha512;
 
-export const EXPECTED_PUBLIC_KEY_HEX =
-  '2351fb73abd7efa197b02cd53f60c4b70664fb7b5c0a05790dd9abe13ecb178a';
+export const DEFAULT_PUBLIC_KEY_HEX =
+  '26e15d0d6c68936496bfefc4a9289214917ddf1f1b459c2b353a2c6a7fa78e78';
+
+export function getExpectedPublicKeyHex(): string {
+  try {
+    if (typeof window !== 'undefined') {
+      const injected = String(
+        (window as unknown as { __HESBA_EXPECTED_PUBLIC_KEY_HEX__?: string })
+          .__HESBA_EXPECTED_PUBLIC_KEY_HEX__ || ''
+      )
+        .trim()
+        .toLowerCase()
+        .replace(/[^0-9a-f]/g, '');
+      if (injected.length === 64) {
+        return injected;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_PUBLIC_KEY_HEX;
+}
+
+export const EXPECTED_PUBLIC_KEY_HEX = getExpectedPublicKeyHex();
 
 function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim().toLowerCase().replace(/[^0-9a-f]/g, '');
@@ -81,11 +103,12 @@ export function verifyPrivateKeyMatchesPublic(privHex: string): {
   try {
     const privBytes = hexToBytes(privHex);
     const derived = bytesToHex(ed.getPublicKey(privBytes));
-    if (derived !== EXPECTED_PUBLIC_KEY_HEX) {
+    const expectedPub = getExpectedPublicKeyHex();
+    if (derived !== expectedPub) {
       return {
         ok: false,
         derivedPublicHex: derived,
-        error: 'المفتاح الخاص لا يطابق المفتاح العام المزروع في نسخة حِسبة!',
+        error: `المفتاح الخاص لا يطابق المفتاح العام المزروع في نسخة حِسبة (${expectedPub.slice(0, 6)}...${expectedPub.slice(-4)})!`,
       };
     }
     return { ok: true, derivedPublicHex: derived };
@@ -214,7 +237,7 @@ export function inspectSignedToken(rawInput: string): {
     const prefix = isUnlock ? 'HESBA_UNLOCK_V2|' : 'HESBA_LIC_V2|';
     const msg = new TextEncoder().encode(prefix + parts[1]);
     const sig = fromBase64Url(parts[2]);
-    const pub = hexToBytes(EXPECTED_PUBLIC_KEY_HEX);
+    const pub = hexToBytes(getExpectedPublicKeyHex());
     const validSignature = ed.verify(sig, msg, pub);
     const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[1])));
     return {
@@ -345,6 +368,7 @@ export async function fetchCloudIssuedLicenses(): Promise<any[]> {
 
 (window as any).HesbaAuthorityCore = {
   EXPECTED_PUBLIC_KEY_HEX,
+  getExpectedPublicKeyHex,
   verifyPrivateKeyMatchesPublic,
   signLicensePayload,
   signUnlockPayload,

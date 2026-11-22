@@ -50,6 +50,7 @@ import {
   BusinessActivityMode,
   ShiftZReport,
   StoreRealtimeFeedState,
+  getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
@@ -155,6 +156,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const refundedOrders = orders.filter((o) => o.status === 'refunded');
 
   const totalRevenue = completedOrders.reduce((sum, o) => sum + o.total, 0);
+  const totalTaxCollected = completedOrders.reduce((sum, o) => sum + (o.taxAmount || 0), 0);
+  const totalDeliveryFees = completedOrders.reduce(
+    (sum, o) => sum + (o.deliveryDetails?.deliveryFee || 0),
+    0
+  );
+  const netRevenueExTaxAndDelivery = Math.max(
+    0,
+    totalRevenue - totalTaxCollected - totalDeliveryFees
+  );
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
 
   const totalCOGS = completedOrders.reduce((sum, o) => {
@@ -164,12 +174,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }, 0);
 
-  const grossProfit = totalRevenue - totalCOGS;
+  const grossProfit = netRevenueExTaxAndDelivery - totalCOGS;
   const netProfit = grossProfit - totalExpenses;
   const avgOrderValue =
     completedOrders.length > 0 ? totalRevenue / completedOrders.length : 0;
   const profitMarginPct =
-    totalRevenue > 0 ? Math.max(0, (grossProfit / totalRevenue) * 100) : 55;
+    netRevenueExTaxAndDelivery > 0
+      ? Math.max(0, (grossProfit / netRevenueExTaxAndDelivery) * 100)
+      : 0;
   const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold);
 
   // ===== DAILY BRIEFING (ملخص يوم المالك في نظرة واحدة) =====
@@ -241,8 +253,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const yesterdayRevenue = yesterdayOrders.reduce((s, o) => s + o.total, 0);
   const yesterdaySameTimeRevenue = yesterdayOrders
     .filter((o) => {
-      const d = resolveOrderDate(o) || new Date(o.timestamp);
-      return !isNaN(d.getTime()) && d.getHours() <= nowHour;
+      const d = resolveOrderDate(o);
+      return d !== null && !isNaN(d.getTime()) && d.getHours() <= nowHour;
     })
     .reduce((s, o) => s + o.total, 0);
   const compareBase = yesterdaySameTimeRevenue > 0 ? yesterdaySameTimeRevenue : yesterdayRevenue;
@@ -274,8 +286,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const weekSameTimeByDay = new Map<string, number>();
   const weekFullByDay = new Map<string, number>();
   completedOrders.forEach((o) => {
-    const d = new Date(o.timestamp);
-    if (isNaN(d.getTime())) return;
+    const d = resolveOrderDate(o);
+    if (!d || isNaN(d.getTime())) return;
     const key = d.toDateString();
     if (!last7DayKeys.includes(key)) return;
     weekFullByDay.set(key, (weekFullByDay.get(key) ?? 0) + o.total);
@@ -341,8 +353,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   completedOrders.forEach((order) => {
     order.items.forEach((item) => {
       const existing = productSalesMap.get(item.product.id);
-      const lineRev = item.product.price * item.quantity;
-      const lineProfit = (item.product.price - item.product.cost) * item.quantity;
+      const unitPrice = getCartItemUnitPrice(item);
+      const lineRev = unitPrice * item.quantity;
+      const lineProfit = (unitPrice - item.product.cost) * item.quantity;
       if (existing) {
         existing.qtySold += item.quantity;
         existing.revenue += lineRev;
@@ -1908,7 +1921,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               i.product.category === 'specialty_beans' ||
                               i.product.category === 'pastries'
                           )
-                          .reduce((acc, i) => acc + i.product.price * i.quantity, 0),
+                          .reduce((acc, i) => acc + getCartItemUnitPrice(i) * i.quantity, 0),
                       0
                     );
                     const ptRev = completedOrders.reduce(
@@ -1916,7 +1929,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         s +
                         o.items
                           .filter((i) => i.product.category === 'espresso_drinks')
-                          .reduce((acc, i) => acc + i.product.price * i.quantity, 0),
+                          .reduce((acc, i) => acc + getCartItemUnitPrice(i) * i.quantity, 0),
                       0
                     );
                     const suppRev = Math.max(0, totalRevenue - memRev - ptRev);

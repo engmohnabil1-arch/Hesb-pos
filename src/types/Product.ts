@@ -1,0 +1,167 @@
+export type BusinessActivityMode =
+  | 'restaurant_cafe'
+  | 'cafe_only'
+  | 'patisserie_sweets'
+  | 'coffee_mill_only'
+  | 'supermarket'
+  | 'retail_fashion'
+  | 'gym_fitness'
+  | 'electrical_hardware'
+  | 'bookstore_stationary'
+  | 'perfumery'
+  | 'produce_market'
+  | 'beauty_salon'
+  | 'general_commercial'
+  | 'both';
+
+export type GeneralSubActivityType =
+  | 'gym_fitness'
+  | 'hardware_electrical'
+  | 'bookstore_stationary'
+  | 'perfumery'
+  | 'produce_market'
+  | 'beauty_salon'
+  | 'patisserie_sweets';
+
+export type SalonGenderMode = 'men_barber' | 'women_salon' | 'both';
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  cost?: number;
+  sku?: string;
+  barcode?: string;
+}
+
+export interface ProductModifierOption {
+  id: string;
+  name: string;
+  priceDelta: number;
+}
+
+export interface ProductModifierGroup {
+  id: string;
+  name: string;
+  required?: boolean;
+  maxSelect?: number;
+  options: ProductModifierOption[];
+}
+
+export interface DynamicMenuCategory {
+  id: string;
+  nameAr: string;
+  nameEn?: string;
+  color?: string;
+  sortOrder?: number;
+  sourcePage?: 'front' | 'back' | 'both' | 'manual';
+}
+
+export interface CartItemSelectedModifier {
+  groupName: string;
+  optionName: string;
+  priceDelta: number;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  barcode: string;
+  nameAr: string;
+  nameEg: string;
+  nameEn: string;
+  category:
+    | 'specialty_beans'
+    | 'espresso_drinks'
+    | 'cold_signature'
+    | 'pastries'
+    | 'gear'
+    | (string & {});
+  categoryNameAr?: string;
+  categoryNameEn?: string;
+  description?: string;
+  price: number;
+  cost: number;
+  stock: number;
+  unit: string;
+  variants?: ProductVariant[];
+  modifiers?: ProductModifierGroup[];
+  needsPriceReview?: boolean;
+  reviewNote?: string;
+  roastDegree?:
+    | 'فاتح (Light)'
+    | 'وسط (Medium)'
+    | 'سيتي بلس (City+)'
+    | 'غامق (Dark)'
+    | 'اسبريسو كلاسيك';
+  origin?: string;
+  flavorNotes?: string[];
+  availableSizes?: string[];
+  availableColors?: string[];
+  imageUrl: string;
+  lowStockThreshold: number;
+  expiryDate?: string;
+  isOutOfStock86?: boolean;
+  isTaxExempt?: boolean;
+  virtualBrandId?: string;
+  wholesalePrice?: number;
+  semiWholesalePrice?: number;
+  activityMode?: BusinessActivityMode;
+}
+
+export interface RoastingBatch {
+  id: string;
+  batchNumber: string;
+  beanName: string;
+  origin: string;
+  greenWeightKg: number;
+  roastedWeightKg: number;
+  lossPercentage: number;
+  roastDegree: string;
+  roasterName: string;
+  machineId: string;
+  date: string;
+  cuppingScore: number;
+  notes: string;
+}
+
+export interface RecipeIngredient {
+  name: string;
+  amount: number;
+  unit: 'جرام' | 'مل' | 'حبة' | 'قطعة' | string;
+  cost: number;
+}
+
+export interface BOMRecipe {
+  id: string;
+  productName: string;
+  category: string;
+  ingredients: RecipeIngredient[];
+  totalCost: number;
+  sellingPrice: number;
+  profitMargin: number;
+}
+
+export interface CustomPerfumeFormula {
+  id: string;
+  formulaCode: string;
+  customerName: string;
+  customerPhone: string;
+  primaryOilName: string;
+  secondaryOilName?: string;
+  oilRatioPct?: number;
+  bottleSizeMl: number;
+  bottleTypeLabel?: string;
+  isRefillOnly?: boolean;
+  concentrationPct: number;
+  oilGrams: number;
+  primaryOilGrams?: number;
+  secondaryOilGrams?: number;
+  alcoholMl?: number;
+  fixativeDrops: number;
+  macerationNote?: string;
+  oilOriginHouse?: string;
+  pricePaid: number;
+  createdAt: string;
+  notes?: string;
+}

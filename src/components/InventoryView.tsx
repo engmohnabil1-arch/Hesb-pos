@@ -33,6 +33,7 @@ import {
   DynamicMenuCategory,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { multiplyMoney, subtractMoney } from '../utils/money';
 import {
   downloadMenuCsvTemplate,
   exportProductsToCsv,
@@ -159,13 +160,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const targetProd = products.find((p) => p.id === wasteProductId) || products[0];
     if (!targetProd || wasteQty <= 0) return;
 
-    const newStock = Math.max(0, Number((targetProd.stock - wasteQty).toFixed(2)));
+    const newStock = Math.max(0, subtractMoney(targetProd.stock, wasteQty));
     onUpdateProductStock(targetProd.id, newStock);
 
-    const lossAmount = Number((wasteQty * targetProd.cost).toFixed(2));
+    const lossAmount = multiplyMoney(wasteQty, targetProd.cost);
     const entry = {
       id: `wst-${Date.now()}`,
-      voucherNo: `WST-2026-${Math.floor(100 + Math.random() * 900)}`,
+      voucherNo: `WST-${new Date().getFullYear()}-${String(wastageHistory.length + 1).padStart(4, '0')}`,
       date:
         new Date().toLocaleDateString('ar-EG') +
         ' · ' +
@@ -503,20 +504,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     [products, legacyCategoryLabelsMap, customCategories]
   );
 
-  // [P1] Memoized: was re-filtering every product on each render.
-  const filteredProducts = React.useMemo(() => products.filter((p) => {
+  const filteredProducts = React.useMemo(() => products.filter((product) => {
     const matchesSearch =
-      p.nameEg.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.nameAr.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.barcode.includes(searchQuery);
+      product.nameEg.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.nameAr.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.barcode.includes(searchQuery);
 
     if (categoryFilter === 'all') return matchesSearch;
-    return matchesSearch && p.category === categoryFilter;
+    return matchesSearch && product.category === categoryFilter;
   }), [products, searchQuery, categoryFilter]);
 
-  // [P1] Bounded render window (analogue of limit(): 10k products used to be
-  // mounted in full, 4 separate tables per render -> multi-second inventory page).
   const [visibleProductCount, setVisibleProductCount] = useState(100);
   React.useEffect(() => {
     setVisibleProductCount(100);
@@ -540,10 +538,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       setTransferError('الكمية المطلوبة غير متوفرة بالكامل في مخزن هذا الفرع حالياً');
       return;
     }
-    onUpdateProductStock(prod.id, prod.stock - transferQty);
+    onUpdateProductStock(prod.id, Math.max(0, subtractMoney(prod.stock, transferQty)));
     const newSlip = {
       id: `trf-${Date.now()}`,
-      slipNumber: `TRF-2026-${Math.floor(100 + Math.random() * 900)}`,
+      slipNumber: `TRF-${new Date().getFullYear()}-${String(transferHistory.length + 1).padStart(4, '0')}`,
       sourceWarehouse: transferSourceWarehouse,
       targetWarehouse: transferTargetBranch,
       productName: prod.nameEg,

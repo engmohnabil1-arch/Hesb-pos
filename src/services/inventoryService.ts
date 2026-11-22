@@ -1,0 +1,301 @@
+import { CartItem, Invoice } from '../types/Invoice';
+import { Product } from '../types/Product';
+
+export interface StockCommitResult {
+  ok: boolean;
+  alreadyCommitted: boolean;
+  nextProducts: Product[];
+  previousSnapshot: Product[];
+  errorMessage?: string;
+}
+
+export interface StockDeltaLine {
+  productId: string;
+  quantityDelta: number;
+}
+
+const committedSaleTransactions = new Set<string>();
+
+function roundQuantity(quantity: number): number {
+  if (!Number.isFinite(quantity)) return 0;
+  return Math.round(quantity * 1000) / 1000;
+}
+
+export function cloneInventorySnapshot(products: readonly Product[]): Product[] {
+  return products.map((product) => ({ ...product }));
+}
+
+export function rollbackStockSnapshot(previousSnapshot: readonly Product[]): Product[] {
+  return cloneInventorySnapshot(previousSnapshot);
+}
+
+export function resetCommittedTransactionLog(): void {
+  committedSaleTransactions.clear();
+}
+
+export function hasCommittedTransaction(transactionKey: string): boolean {
+  return committedSaleTransactions.has(transactionKey);
+}
+
+export function aggregateOrderQuantities(items: readonly CartItem[]): Map<string, number> {
+  const quantitiesByProductId = new Map<string, number>();
+  for (const cartItem of items) {
+    const productId = cartItem.product.id;
+    const current = quantitiesByProductId.get(productId) ?? 0;
+    quantitiesByProductId.set(productId, roundQuantity(current + Math.max(0, cartItem.quantity)));
+  }
+  return quantitiesByProductId;
+}
+
+export function commitOrderStockDeduction(params: {
+  products: readonly Product[];
+  order: { orderNumber: string; items: readonly CartItem[] };
+  existingOrder?: { orderNumber: string; items: readonly CartItem[] } | null;
+  transactionKey?: string;
+}): StockCommitResult {
+  const previousSnapshot = cloneInventorySnapshot(params.products);
+  const txKey =
+    params.transactionKey ||
+    (params.existingOrder
+      ? `edit:${params.order.orderNumber}:${params.order.items.length}`
+      : `sale:${params.order.orderNumber}`);
+
+  if (!params.existingOrder && committedSaleTransactions.has(txKey)) {
+    return {
+      ok: true,
+      alreadyCommitted: true,
+      nextProducts: previousSnapshot,
+      previousSnapshot,
+    };
+  }
+
+  try {
+    const nextQtyMap = aggregateOrderQuantities(params.order.items);
+    const oldQtyMap = params.existingOrder
+      ? aggregateOrderQuantities(params.existingOrder.items)
+      : new Map<string, number>();
+
+    const nextProducts = params.products.map((product) => {
+      const requestedQty = nextQtyMap.get(product.id) ?? 0;
+      const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
+      const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
+
+      if (netDeduction === 0) {
+        return product;
+      }
+
+      const nextStock = Math.max(0, roundQuantity(product.stock - netDeduction));
+      return {
+        ...product,
+        stock: nextStock,
+      };
+    });
+
+    if (!params.existingOrder) {
+      committedSaleTransactions.add(txKey);
+    }
+
+    return {
+      ok: true,
+      alreadyCommitted: false,
+      nextProducts,
+      previousSnapshot,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      alreadyCommitted: false,
+      nextProducts: rollbackStockSnapshot(previousSnapshot),
+      previousSnapshot,
+      errorMessage: error instanceof Error ? error.message : 'فشل تحديث رصيد المخزون',
+    };
+  }
+}
+
+export function applyCartItemsDeduction(
+  products: readonly Product[],
+  items: readonly CartItem[],
+  transactionKey?: string
+): StockCommitResult {
+  return commitOrderStockDeduction({
+    products,
+    order: {
+      orderNumber: transactionKey || `batch-${Date.now()}`,
+      items,
+    },
+    transactionKey,
+  });
+}
+
+export function restoreStockFromRefund(params: {
+  products: readonly Product[];
+  items: readonly CartItem[];
+  restockToInventory: boolean;
+  refundTransactionKey?: string;
+}): StockCommitResult {
+  const previousSnapshot = cloneInventorySnapshot(params.products);
+  if (!params.restockToInventory) {
+    return {
+      ok: true,
+      alreadyCommitted: false,
+      nextProducts: previousSnapshot,
+      previousSnapshot,
+    };
+  }
+
+  if (params.refundTransactionKey && committedSaleTransactions.has(params.refundTransactionKey)) {
+    return {
+      ok: true,
+      alreadyCommitted: true,
+      nextProducts: previousSnapshot,
+      previousSnapshot,
+    };
+  }
+
+  try {
+    const qtyToRestore = aggregateOrderQuantities(params.items);
+    const nextProducts = params.products.map((product) => {
+      const restoreQty = qtyToRestore.get(product.id) ?? 0;
+      if (restoreQty <= 0) return product;
+      return {
+        ...product,
+        stock: roundQuantity(product.stock + restoreQty),
+      };
+    });
+
+    if (params.refundTransactionKey) {
+      committedSaleTransactions.add(params.refundTransactionKey);
+    }
+
+    return {
+      ok: true,
+      alreadyCommitted: false,
+      nextProducts,
+      previousSnapshot,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      alreadyCommitted: false,
+      nextProducts: rollbackStockSnapshot(previousSnapshot),
+      previousSnapshot,
+      errorMessage: error instanceof Error ? error.message : 'فشل استرداد المخزون',
+    };
+  }
+}
+
+export function applyExchangeInventoryDelta(params: {
+  products: readonly Product[];
+  returnedLines: { product: Product; quantity: number }[];
+  restockReturned: boolean;
+  replacementProduct?: Product | null;
+  replacementQty?: number;
+}): StockCommitResult {
+  const previousSnapshot = cloneInventorySnapshot(params.products);
+  try {
+    const deltaByProductId = new Map<string, number>();
+
+    if (params.restockReturned) {
+      for (const returnedLine of params.returnedLines) {
+        if (returnedLine.quantity <= 0) continue;
+        const currentDelta = deltaByProductId.get(returnedLine.product.id) ?? 0;
+        deltaByProductId.set(
+          returnedLine.product.id,
+          roundQuantity(currentDelta + returnedLine.quantity)
+        );
+      }
+    }
+
+    if (params.replacementProduct && (params.replacementQty ?? 0) > 0) {
+      const currentDelta = deltaByProductId.get(params.replacementProduct.id) ?? 0;
+      deltaByProductId.set(
+        params.replacementProduct.id,
+        roundQuantity(currentDelta - (params.replacementQty ?? 0))
+      );
+    }
+
+    const nextProducts = params.products.map((product) => {
+      const delta = deltaByProductId.get(product.id) ?? 0;
+      if (delta === 0) return product;
+      return {
+        ...product,
+        stock: Math.max(0, roundQuantity(product.stock + delta)),
+      };
+    });
+
+    return {
+      ok: true,
+      alreadyCommitted: false,
+      nextProducts,
+      previousSnapshot,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      alreadyCommitted: false,
+      nextProducts: rollbackStockSnapshot(previousSnapshot),
+      previousSnapshot,
+      errorMessage: error instanceof Error ? error.message : 'فشل تحديث مخزون الاستبدال',
+    };
+  }
+}
+
+export function deductProductStock(
+  products: readonly Product[],
+  productId: string,
+  quantityToDeduct: number
+): Product[] {
+  if (quantityToDeduct <= 0) return [...products];
+  return products.map((product) =>
+    product.id === productId
+      ? { ...product, stock: Math.max(0, roundQuantity(product.stock - quantityToDeduct)) }
+      : product
+  );
+}
+
+export function setAbsoluteProductStock(
+  products: readonly Product[],
+  productId: string,
+  nextStock: number
+): Product[] {
+  const safeStock = Math.max(0, roundQuantity(nextStock));
+  return products.map((product) =>
+    product.id === productId ? { ...product, stock: safeStock } : product
+  );
+}
+
+export function applyPurchaseReceiptStock(
+  products: readonly Product[],
+  receivedLines: readonly { productId: string; quantity: number; unitCost?: number }[]
+): Product[] {
+  const lineMap = new Map<string, { quantity: number; unitCost?: number }>();
+  for (const line of receivedLines) {
+    if (line.quantity <= 0) continue;
+    lineMap.set(line.productId, { quantity: line.quantity, unitCost: line.unitCost });
+  }
+  return products.map((product) => {
+    const matchedLine = lineMap.get(product.id);
+    if (!matchedLine) return product;
+    return {
+      ...product,
+      stock: roundQuantity(product.stock + matchedLine.quantity),
+      cost: matchedLine.unitCost || product.cost,
+    };
+  });
+}
+
+export function applyStocktakeAdjustments(
+  products: readonly Product[],
+  physicalCountsByProductId: Record<string, number>
+): Product[] {
+  return products.map((product) => {
+    const physicalCount = physicalCountsByProductId[product.id];
+    if (typeof physicalCount !== 'number' || !Number.isFinite(physicalCount)) {
+      return product;
+    }
+    return {
+      ...product,
+      stock: Math.max(0, roundQuantity(physicalCount)),
+    };
+  });
+}

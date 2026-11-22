@@ -1,0 +1,2030 @@
+import React from 'react';
+import {
+  Plus,
+  Minus,
+  Trash2,
+  Tag,
+  Banknote,
+  Check,
+  CheckCircle2,
+  ShoppingBag,
+  Lock,
+  Bike,
+  PauseCircle,
+  User,
+  Receipt,
+  SlidersHorizontal,
+  Scale,
+  RotateCcw,
+  Coins,
+  Award,
+  Users,
+  Scissors,
+  ArrowRight,
+  Split,
+} from 'lucide-react';
+import {
+  Branch,
+  BusinessActivityMode,
+  CafeTable,
+  CartItem,
+  Currency,
+  DeliveryCustomer,
+  DeliveryDriver,
+  Dialect,
+  OrderType,
+  PaymentMethod,
+  UserRole,
+  getCartItemDisplayTitle,
+  getCartItemLineKey,
+  getCartItemUnitPrice,
+} from '../../types';
+import { formatCurrency } from '../../utils/formatters';
+import { addMoney, multiplyMoney, roundMoney } from '../../utils/money';
+import { DiningTableGraphic, RealTableIcon } from '../DiningTableGraphic';
+import { LoyaltyCustomerAccount } from '../ComboDealsModal';
+
+const DRINK_SUGAR_OPTIONS = ['سادة', 'على الريحة', 'مظبوط', 'زيادة', 'عسل نحل', 'سكر دايت'];
+const DRINK_EXTRA_OPTIONS = [
+  'حليب كامل',
+  'حليب شوفان',
+  'خالي الدسم',
+  'دبل شوت إسبريسو',
+  'ثلج خفيف',
+  'بدون ثلج',
+];
+const PASTRY_SERVE_OPTIONS = [
+  'تقديم في طبق بالصالة',
+  'تغليف سفري',
+  'تسخين قبل التقديم',
+  'إضافة صوص نوتيلا/لوتس/بستاشيو',
+];
+const FASHION_DEFAULT_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
+const FASHION_DEFAULT_COLORS = ['أسود', 'كحلي', 'أبيض', 'بيج', 'جملي', 'زيتي', 'رمادي'];
+const FASHION_TAG_OPTIONS = [
+  'تغليف هدية فاخر',
+  'إرفاق كارت تبديل هدية (بدون سعر)',
+  'شامل سياسة الاستبدال 14 يوم',
+  'تعديل مقاس/طول بالترزي',
+];
+const SUPERMARKET_QTY_OPTIONS = [
+  { qty: 0.25, label: 'ربع كيلو (0.25)' },
+  { qty: 0.5, label: 'نصف كيلو (0.5)' },
+  { qty: 1, label: '1 قطعة / كجم' },
+  { qty: 2, label: '2 قطعة / كجم' },
+  { qty: 6, label: 'باكت (6 قطع)' },
+  { qty: 12, label: 'دستة / كرتونة (12)' },
+];
+const PRODUCE_WEIGHT_OPTIONS = [
+  { qty: 0.25, label: 'ربع كيلو (0.25 كجم)' },
+  { qty: 0.5, label: 'نصف كيلو (0.5 كجم)' },
+  { qty: 0.75, label: 'كيلو إلا ربع (0.75)' },
+  { qty: 1, label: '1 كيلو' },
+  { qty: 1.5, label: 'كيلو ونصف (1.5)' },
+  { qty: 2, label: '2 كيلو' },
+  { qty: 3, label: '3 كيلو' },
+  { qty: 5, label: '5 كيلو (شنطة/قفص)' },
+];
+
+export interface CartProps {
+  cart: CartItem[];
+  totalItemsCount: number;
+  cashierName: string;
+  branchName: string;
+  branches: Branch[];
+  userRole: UserRole;
+  businessType: BusinessActivityMode;
+  salonGenderMode: 'men_barber' | 'women_salon';
+  activeSalonStylist: string;
+  currency: Currency;
+  dialect: Dialect;
+  isEnglish: boolean;
+  isEditingPrintedOrder: boolean;
+  editingOrderNumber: string | null;
+  orderType: OrderType;
+  onChangeOrderType: (orderType: OrderType) => void;
+  paymentMethod: PaymentMethod;
+  tables: CafeTable[];
+  selectedTableId: string;
+  selectedTable?: CafeTable;
+  onSelectTableId: (tableId: string) => void;
+  guestCount: number;
+  onChangeGuestCount: (updater: number | ((prev: number) => number)) => void;
+  drivers: DeliveryDriver[];
+  selectedDriverId: string;
+  onSelectDriverId: (driverId: string) => void;
+  deliveryFee: number;
+  defaultDeliveryFee: number;
+  onChangeDeliveryFee: (fee: number) => void;
+  deliveryCustomers: DeliveryCustomer[];
+  matchedDeliveryCustomer?: DeliveryCustomer;
+  deliveryCustomerSuggestions: DeliveryCustomer[];
+  onSelectDeliveryCustomer: (customer: DeliveryCustomer) => void;
+  onOpenDeliveryCrm?: () => void;
+  canCashierViewCustomerDb: boolean;
+  canCashierAccessCallCenter: boolean;
+  deliveryTargetBranch: string;
+  onChangeDeliveryTargetBranch: (branchName: string) => void;
+  customerPhone: string;
+  onChangeCustomerPhone: (phone: string) => void;
+  customerName: string;
+  onChangeCustomerName: (name: string) => void;
+  customerAddress: string;
+  onChangeCustomerAddress: (address: string) => void;
+  onRepeatCustomerOrder: (items: CartItem[]) => void;
+  expandedItemProductId: string | null;
+  onToggleExpandItem: (lineKey: string | null) => void;
+  onUpdateQuantity: (lineKey: string, delta: number) => void;
+  onSetExactQuantity: (lineKey: string, exactQuantity: number) => void;
+  onRemoveItem: (lineKey: string) => void;
+  onClearEntireCart: () => void;
+  onUpdateItemDetails: (lineKey: string, updates: Partial<CartItem>) => void;
+  onAppendNoteTag: (lineKey: string, tag: string) => void;
+  onAdjustSalonLinePrice: (lineKey: string, extraAmount: number) => void;
+  showCustomerPanel: boolean;
+  onToggleCustomerPanel: () => void;
+  showDiscountPanel: boolean;
+  onOpenDiscountPanel: () => void;
+  isDiscountUnlockedByManager: boolean;
+  discountPercent: number;
+  maxDiscountAllowed: number;
+  onChangeDiscountPercent: (value: number) => void;
+  promoCode: string;
+  onChangePromoCode: (code: string) => void;
+  onApplyPromoCode: () => void;
+  loyaltyCustomers: LoyaltyCustomerAccount[];
+  matchedLoyaltyCustomer?: LoyaltyCustomerAccount;
+  availableCustomerCashbackEgp: number;
+  earnedPointsThisOrder: number;
+  redeemedCashbackEgp: number;
+  onToggleRedeemCashback: () => void;
+  onOpenAllLoyaltyCustomers: () => void;
+  onOpenSplitBillModal: () => void;
+  onHoldCurrentOrder: () => void;
+  isMobileCartTab: boolean;
+  onReturnToCatalogMobile: () => void;
+}
+
+export const Cart: React.FC<CartProps> = ({
+  cart,
+  totalItemsCount,
+  cashierName,
+  branchName,
+  branches,
+  userRole,
+  businessType,
+  salonGenderMode,
+  activeSalonStylist,
+  currency,
+  dialect,
+  isEnglish,
+  isEditingPrintedOrder,
+  editingOrderNumber,
+  orderType,
+  onChangeOrderType,
+  paymentMethod,
+  tables,
+  selectedTableId,
+  selectedTable,
+  onSelectTableId,
+  guestCount,
+  onChangeGuestCount,
+  drivers,
+  selectedDriverId,
+  onSelectDriverId,
+  deliveryFee,
+  defaultDeliveryFee,
+  onChangeDeliveryFee,
+  deliveryCustomers,
+  matchedDeliveryCustomer,
+  deliveryCustomerSuggestions,
+  onSelectDeliveryCustomer,
+  onOpenDeliveryCrm,
+  canCashierViewCustomerDb,
+  canCashierAccessCallCenter,
+  deliveryTargetBranch,
+  onChangeDeliveryTargetBranch,
+  customerPhone,
+  onChangeCustomerPhone,
+  customerName,
+  onChangeCustomerName,
+  customerAddress,
+  onChangeCustomerAddress,
+  onRepeatCustomerOrder,
+  expandedItemProductId,
+  onToggleExpandItem,
+  onUpdateQuantity,
+  onSetExactQuantity,
+  onRemoveItem,
+  onClearEntireCart,
+  onUpdateItemDetails,
+  onAppendNoteTag,
+  onAdjustSalonLinePrice,
+  showCustomerPanel,
+  onToggleCustomerPanel,
+  showDiscountPanel,
+  onOpenDiscountPanel,
+  isDiscountUnlockedByManager,
+  discountPercent,
+  maxDiscountAllowed,
+  onChangeDiscountPercent,
+  promoCode,
+  onChangePromoCode,
+  onApplyPromoCode,
+  loyaltyCustomers,
+  matchedLoyaltyCustomer,
+  availableCustomerCashbackEgp,
+  earnedPointsThisOrder,
+  redeemedCashbackEgp,
+  onToggleRedeemCashback,
+  onOpenAllLoyaltyCustomers,
+  onOpenSplitBillModal,
+  onHoldCurrentOrder,
+  isMobileCartTab,
+  onReturnToCatalogMobile,
+}) => {
+  const isDirectTwoChannelBusiness =
+    businessType === 'retail_fashion' ||
+    businessType === 'supermarket' ||
+    businessType === 'electrical_hardware' ||
+    businessType === 'bookstore_stationary' ||
+    businessType === 'perfumery' ||
+    businessType === 'produce_market' ||
+    businessType === 'patisserie_sweets' ||
+    businessType === 'coffee_mill_only' ||
+    businessType === 'general_commercial';
+
+  return (
+    <>
+      {isMobileCartTab && (
+        <button
+          type="button"
+          onClick={onReturnToCatalogMobile}
+          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900 text-xs font-bold transition-colors cursor-pointer"
+        >
+          <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-slate-600" />
+          <span>
+            {isEnglish ? 'Back to Products & Add Items' : 'العودة لقائمة الأصناف (إضافة المزيد)'}
+          </span>
+        </button>
+      )}
+
+      <div className="space-y-3">
+        {/* Clean Light Ticket Header */}
+        <div className="pb-3 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+              <Receipt className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                  {isEnglish ? 'Current Order' : 'فاتورة البيع الحالية'}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 font-medium truncate">
+                {cashierName} · {branchName}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {cart.length > 0 && (
+              <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums">
+                {totalItemsCount} {isEnglish ? 'items' : 'قطعة'}
+              </span>
+            )}
+            {cart.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearEntireCart}
+                className="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                title={userRole === 'cashier' ? 'يتطلب باسورد المدير لإلغاء الفاتورة' : 'تفريغ السلة'}
+              >
+                {userRole === 'cashier' && <Lock className="h-3.5 w-3.5" />}
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{isEnglish ? 'Clear' : 'إلغاء'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isEditingPrintedOrder && (
+          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between text-xs text-amber-900 font-bold">
+            <span>تعديل فاتورة مطبوعة ({editingOrderNumber}) بموافقة المدير</span>
+            <span className="text-[11px] font-mono text-amber-700">تحت المراجعة</span>
+          </div>
+        )}
+
+        {/* Order Type Selector */}
+        {businessType === 'gym_fitness' ? (
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800">
+                كاشير الجيم المباشر (تفعيل اشتراكات · PT · البروتين بار)
+              </span>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white whitespace-nowrap shrink-0">
+              استقبال النادي
+            </span>
+          </div>
+        ) : businessType === 'beauty_salon' ? (
+          <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Scissors
+                className={`h-4 w-4 ${
+                  salonGenderMode === 'women_salon' ? 'text-rose-600' : 'text-slate-700'
+                }`}
+              />
+              <span className="text-xs font-bold">الكرسي / المختص: {activeSalonStylist}</span>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white whitespace-nowrap shrink-0">
+              خدمة بالصالون
+            </span>
+          </div>
+        ) : isDirectTwoChannelBusiness ? (
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => onChangeOrderType('takeaway')}
+              className={`h-11 flex items-center justify-center gap-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                orderType === 'takeaway'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                {businessType === 'retail_fashion'
+                  ? 'بيع مباشر بالفرع'
+                  : businessType === 'electrical_hardware'
+                  ? 'بيع مباشر بالمعرض'
+                  : businessType === 'bookstore_stationary'
+                  ? 'بيع وتصوير بالمكتبة'
+                  : businessType === 'perfumery'
+                  ? 'بيع وتركيب بالمعرض'
+                  : businessType === 'produce_market'
+                  ? 'بيع ووزن مباشر'
+                  : businessType === 'patisserie_sweets'
+                  ? 'بيع مباشر بالحلواني'
+                  : businessType === 'coffee_mill_only'
+                  ? 'بيع وطحن بالمحمصة'
+                  : 'بيع مباشر بالكاشير'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeOrderType('delivery')}
+              className={`h-11 flex items-center justify-center gap-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                orderType === 'delivery'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Bike className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                {businessType === 'retail_fashion'
+                  ? 'شحن وتوصيل'
+                  : businessType === 'electrical_hardware'
+                  ? 'توريد للموقع'
+                  : 'توصيل دليفري'}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => onChangeOrderType('takeaway')}
+              className={`h-11 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                orderType === 'takeaway'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" />
+              <span>{isEnglish ? 'Takeaway' : 'سفري'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeOrderType('dine_in')}
+              className={`h-11 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                orderType === 'dine_in'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <RealTableIcon className="h-4 w-4 shrink-0" />
+              <span>{isEnglish ? 'Dine-In' : 'صالة'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeOrderType('delivery')}
+              className={`h-11 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                orderType === 'delivery'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Bike className="h-4 w-4 shrink-0" />
+              <span>{isEnglish ? 'Delivery' : 'دليفري'}</span>
+            </button>
+          </div>
+        )}
+
+        {orderType === 'dine_in' && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-white rounded-xl border border-slate-200 px-3 py-2">
+                <DiningTableGraphic
+                  tableNumber={selectedTable?.tableNumber || 'T1'}
+                  guestCount={guestCount}
+                  capacity={selectedTable?.capacity || 4}
+                  status={selectedTable?.status === 'occupied' ? 'occupied' : 'available'}
+                  size="sm"
+                />
+                <div className="space-y-1 text-right">
+                  <label htmlFor="pos-table-select" className="block text-[11px] font-bold text-slate-600">
+                    اختيار الطاولة:
+                  </label>
+                  <select
+                    id="pos-table-select"
+                    value={selectedTableId}
+                    onChange={(event) => {
+                      const nextId = event.target.value;
+                      onSelectTableId(nextId);
+                      const foundTable = tables.find((table) => table.id === nextId);
+                      if (foundTable?.activeOrder?.guestCount) {
+                        onChangeGuestCount(foundTable.activeOrder.guestCount);
+                      }
+                    }}
+                    className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-900 text-xs font-bold focus:outline-none focus:border-emerald-600 cursor-pointer"
+                  >
+                    {tables.map((table) => (
+                      <option key={table.id} value={table.id}>
+                        طاولة {table.tableNumber} — {table.section} (
+                        {table.status === 'occupied' ? 'مشغولة' : `سعة ${table.capacity}`})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="w-full sm:w-auto flex flex-col items-stretch sm:items-end gap-1.5">
+                <div className="flex items-center justify-between sm:justify-end gap-2">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>الضيوف:</span>
+                  </span>
+
+                  <div className="inline-flex items-center gap-1.5 bg-white rounded-xl border border-slate-200 p-1">
+                    <button
+                      type="button"
+                      aria-label="تقليل عدد الأفراد"
+                      onClick={() => onChangeGuestCount((prev) => Math.max(1, prev - 1))}
+                      disabled={guestCount <= 1}
+                      className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 text-slate-800 flex items-center justify-center font-bold transition cursor-pointer"
+                    >
+                      <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </button>
+
+                    <div className="min-w-[54px] text-center px-1">
+                      <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                        {guestCount}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label="زيادة عدد الأفراد"
+                      onClick={() => onChangeGuestCount((prev) => Math.min(12, prev + 1))}
+                      className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center font-bold transition cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {orderType === 'delivery' && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            {canCashierViewCustomerDb && (
+              <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-200">
+                <select
+                  aria-label="اختيار عميل دليفري محفوظ"
+                  value={matchedDeliveryCustomer?.id || ''}
+                  onChange={(event) => {
+                    const found = deliveryCustomers.find((cust) => cust.id === event.target.value);
+                    if (found) onSelectDeliveryCustomer(found);
+                  }}
+                  className="flex-1 rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-slate-900 font-bold text-xs focus:outline-none focus:border-emerald-600"
+                >
+                  <option value="">
+                    اختر عميل دليفري محفوظ ({deliveryCustomers.length} عميل)...
+                  </option>
+                  {deliveryCustomers.map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name} — {customer.phone} (
+                      {customer.zone || customer.address.slice(0, 20)})
+                    </option>
+                  ))}
+                </select>
+
+                {onOpenDeliveryCrm && (
+                  <button
+                    type="button"
+                    onClick={onOpenDeliveryCrm}
+                    className="shrink-0 h-9 px-3 rounded-lg bg-white hover:bg-slate-900 hover:text-white border border-slate-200 text-slate-800 font-bold text-xs transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    سجل العملاء
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="tel"
+                aria-label="موبايل العميل"
+                placeholder="موبايل العميل..."
+                value={customerPhone}
+                onChange={(event) => {
+                  const phoneVal = event.target.value;
+                  onChangeCustomerPhone(phoneVal);
+                  const exactMatch = deliveryCustomers.find(
+                    (cust) => cust.phone === phoneVal.trim() || cust.altPhone === phoneVal.trim()
+                  );
+                  if (exactMatch) {
+                    onChangeCustomerName(exactMatch.name);
+                    onChangeCustomerAddress(exactMatch.address);
+                    onChangeDeliveryFee(exactMatch.defaultDeliveryFee || defaultDeliveryFee);
+                  }
+                }}
+                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 font-mono tabular-nums text-xs focus:outline-none focus:border-emerald-600"
+              />
+              <input
+                type="text"
+                aria-label="اسم العميل"
+                placeholder="اسم العميل..."
+                value={customerName}
+                onChange={(event) => onChangeCustomerName(event.target.value)}
+                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            {deliveryCustomerSuggestions.length > 0 && (
+              <div className="rounded-lg bg-white border border-slate-200 p-2 space-y-1">
+                <div className="text-[11px] text-sky-700 font-bold px-1">
+                  عملاء مسجلين (اضغط للتعبئة):
+                </div>
+                {deliveryCustomerSuggestions.map((customer) => (
+                  <button
+                    key={customer.id}
+                    type="button"
+                    onClick={() => onSelectDeliveryCustomer(customer)}
+                    className="w-full text-right p-2 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 text-xs truncate">
+                        {customer.name}{' '}
+                        <span className="font-mono tabular-nums text-sky-700">
+                          ({customer.phone})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">{customer.address}</div>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 text-[11px] font-bold">
+                      اختر
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {matchedDeliveryCustomer && (
+              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      عميل مسجل (<span className="tabular-nums">{matchedDeliveryCustomer.ordersCount}</span>{' '}
+                      طلبات سابقة)
+                    </span>
+                  </div>
+                  {matchedDeliveryCustomer.notes && (
+                    <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                      ملاحظة: {matchedDeliveryCustomer.notes}
+                    </div>
+                  )}
+                </div>
+                {matchedDeliveryCustomer.lastOrderItems &&
+                  matchedDeliveryCustomer.lastOrderItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRepeatCustomerOrder(matchedDeliveryCustomer.lastOrderItems || [])
+                      }
+                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>تكرار آخر أوردر</span>
+                    </button>
+                  )}
+              </div>
+            )}
+
+            <input
+              type="text"
+              aria-label="العنوان التفصيلي"
+              placeholder="العنوان التفصيلي (الشارع، العمارة، الدور)..."
+              value={customerAddress}
+              onChange={(event) => onChangeCustomerAddress(event.target.value)}
+              className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-emerald-600"
+            />
+
+            {canCashierAccessCallCenter && branches.length > 0 && (
+              <div className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200">
+                <label htmlFor="pos-delivery-branch" className="text-xs font-bold text-emerald-800 shrink-0">
+                  فرع التنفيذ:
+                </label>
+                <select
+                  id="pos-delivery-branch"
+                  value={deliveryTargetBranch}
+                  onChange={(event) => onChangeDeliveryTargetBranch(event.target.value)}
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-slate-900 font-bold text-xs focus:outline-none"
+                >
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.name}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <select
+                aria-label="اختيار المندوب"
+                value={selectedDriverId}
+                onChange={(event) => onSelectDriverId(event.target.value)}
+                className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-900 text-xs focus:outline-none"
+              >
+                {drivers.map((driver) => (
+                  <option key={driver.id} value={driver.id}>
+                    {driver.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-1">
+                {[15, 25, 35].map((feeOption) => (
+                  <button
+                    key={feeOption}
+                    type="button"
+                    onClick={() => onChangeDeliveryFee(feeOption)}
+                    className={`h-9 px-2.5 rounded-lg text-xs font-mono font-bold tabular-nums cursor-pointer ${
+                      deliveryFee === feeOption
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {feeOption}ج
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Cart Items List */}
+        <div className="max-h-[34vh] xl:max-h-[38vh] overflow-y-auto no-scrollbar divide-y divide-slate-200/80 rounded-2xl bg-slate-50 border border-slate-200 p-2">
+          {cart.length === 0 ? (
+            <div className="py-10 text-center text-slate-400">
+              <ShoppingBag className="h-9 w-9 mx-auto text-slate-300 mb-2" />
+              <p className="text-sm font-bold text-slate-500">
+                {isEnglish ? 'Cart is empty' : 'السلة فارغة حالياً'}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                {isEnglish
+                  ? 'Tap any product on the left or scan a barcode'
+                  : 'اضغط على أي صنف من القائمة أو امسح الباركود مباشرة'}
+              </p>
+            </div>
+          ) : (
+            cart.map((cartItem, lineIndex) => {
+              const lineKey = getCartItemLineKey(cartItem);
+              const unitPrice = getCartItemUnitPrice(cartItem);
+              const lineTotal = multiplyMoney(unitPrice, cartItem.quantity);
+              const displayTitle = getCartItemDisplayTitle(cartItem);
+              const isExpanded = expandedItemProductId === lineKey;
+              const isDrink =
+                cartItem.product.category === 'espresso_drinks' ||
+                cartItem.product.category === 'cold_signature';
+              const isBeans = cartItem.product.category === 'specialty_beans';
+              const isPastry = cartItem.product.category === 'pastries';
+
+              return (
+                <div key={lineKey} className="py-3 px-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                      <span className="h-6 w-6 rounded-lg bg-white border border-slate-200 text-slate-600 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                        {lineIndex + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h5 className="font-bold text-sm text-slate-900 truncate">{displayTitle}</h5>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                          <span className="font-mono font-bold text-slate-600 tabular-nums">
+                            {unitPrice} ج
+                          </span>
+                          {cartItem.selectedModifiers && cartItem.selectedModifiers.length > 0 && (
+                            <span className="text-emerald-700 font-semibold">
+                              · +{cartItem.selectedModifiers.map((mod) => mod.optionName).join('، ')}
+                            </span>
+                          )}
+                          {cartItem.selectedSize && (
+                            <span className="text-amber-700 font-semibold">
+                              · مقاس: {cartItem.selectedSize}
+                            </span>
+                          )}
+                          {cartItem.selectedColor && (
+                            <span className="text-sky-700 font-semibold">
+                              · لون: {cartItem.selectedColor}
+                            </span>
+                          )}
+                          {cartItem.notes && (
+                            <span className="text-emerald-700 font-semibold">· {cartItem.notes}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Large Touch Quantity Stepper */}
+                    <div className="flex items-center gap-1 bg-white rounded-xl border border-slate-200 p-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`تقليل كمية ${displayTitle}`}
+                        onClick={() => onUpdateQuantity(lineKey, -1)}
+                        title={
+                          userRole === 'cashier' ? 'تقليل الكمية يتطلب باسورد المدير' : 'تقليل الكمية'
+                        }
+                        className="h-10 w-10 flex items-center justify-center rounded-lg text-slate-700 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer"
+                      >
+                        <Minus className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                      <span className="min-w-[32px] text-center font-mono font-extrabold text-slate-900 text-sm tabular-nums">
+                        {cartItem.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`زيادة كمية ${displayTitle}`}
+                        onClick={() => onUpdateQuantity(lineKey, 1)}
+                        className="h-10 w-10 flex items-center justify-center rounded-lg text-slate-800 bg-slate-50 hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono font-extrabold text-sm text-slate-900 min-w-[60px] text-left tabular-nums">
+                        {lineTotal.toFixed(2)} ج
+                      </span>
+
+                      {businessType !== 'produce_market' && businessType !== 'beauty_salon' && (
+                        <button
+                          type="button"
+                          aria-label="تخصيص الصنف"
+                          onClick={() => onToggleExpandItem(isExpanded ? null : lineKey)}
+                          className={`h-9 w-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                            isExpanded
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:text-slate-900'
+                          }`}
+                          title="تخصيص الصنف"
+                        >
+                          <SlidersHorizontal className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-label={`حذف ${displayTitle}`}
+                        onClick={() => onRemoveItem(lineKey)}
+                        title={
+                          userRole === 'cashier'
+                            ? 'حذف الصنف يتطلب باسورد المدير وتحديد السبب'
+                            : 'حذف الصنف'
+                        }
+                        className="h-9 w-9 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {businessType === 'produce_market' && (
+                    <div className="space-y-1.5 bg-white text-slate-900 p-2.5 rounded-xl border border-emerald-200">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-bold text-emerald-900 ml-1 flex items-center gap-1">
+                          <Scale className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>الوزن:</span>
+                        </span>
+                        {[
+                          { q: 0.25, lbl: 'ربع كيلو' },
+                          { q: 0.5, lbl: 'نصف كيلو' },
+                          { q: 0.75, lbl: 'كيلو إلا ربع' },
+                          { q: 1, lbl: '1 كيلو' },
+                          { q: 1.5, lbl: '1.5 ك' },
+                          { q: 2, lbl: '2 كيلو' },
+                          { q: 3, lbl: '3 كيلو' },
+                          { q: 5, lbl: '5 كيلو' },
+                        ].map((weightOpt) => {
+                          const isCurrentWeight = Math.abs(cartItem.quantity - weightOpt.q) < 0.01;
+                          return (
+                            <button
+                              key={weightOpt.lbl}
+                              type="button"
+                              onClick={() => onSetExactQuantity(lineKey, weightOpt.q)}
+                              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                isCurrentWeight
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-emerald-500'
+                              }`}
+                            >
+                              {weightOpt.lbl}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {unitPrice > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                          <span className="text-xs font-bold text-amber-900 ml-1 flex items-center gap-1">
+                            <Banknote className="h-3.5 w-3.5 text-amber-700" />
+                            <span>بالمبلغ:</span>
+                          </span>
+                          {[10, 15, 20, 25, 30, 50, 100].map((egpAmt) => {
+                            const targetQty = Number((egpAmt / unitPrice).toFixed(3));
+                            const currentLineTotal = Math.round(multiplyMoney(unitPrice, cartItem.quantity));
+                            const isCurrentAmt = currentLineTotal === egpAmt;
+                            return (
+                              <button
+                                key={egpAmt}
+                                type="button"
+                                onClick={() => onSetExactQuantity(lineKey, targetQty)}
+                                className={`h-8 px-2.5 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                                  isCurrentAmt
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-white border border-amber-300 text-amber-950 hover:bg-amber-50'
+                                }`}
+                              >
+                                {egpAmt} ج
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {businessType === 'patisserie_sweets' && (
+                    <div className="space-y-1.5 bg-white text-slate-900 p-2.5 rounded-xl border border-amber-200">
+                      {cartItem.product.unit.includes('كيلو') ? (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-amber-900 ml-1 flex items-center gap-1">
+                              <Scale className="h-3.5 w-3.5 text-amber-700" />
+                              <span>الوزن:</span>
+                            </span>
+                            {[
+                              { q: 0.25, lbl: 'ربع كيلو' },
+                              { q: 0.35, lbl: '350 جم' },
+                              { q: 0.5, lbl: 'نصف كيلو' },
+                              { q: 0.75, lbl: 'كيلو إلا ربع' },
+                              { q: 1, lbl: '1 كيلو' },
+                              { q: 1.5, lbl: '1.5 ك' },
+                              { q: 2, lbl: '2 كيلو' },
+                            ].map((weightOpt) => {
+                              const isCurrentWeight =
+                                Math.abs(cartItem.quantity - weightOpt.q) < 0.01;
+                              return (
+                                <button
+                                  key={weightOpt.lbl}
+                                  type="button"
+                                  onClick={() => onSetExactQuantity(lineKey, weightOpt.q)}
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    isCurrentWeight
+                                      ? 'bg-amber-600 text-white'
+                                      : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-amber-500'
+                                  }`}
+                                >
+                                  {weightOpt.lbl}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {unitPrice > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                              <span className="text-xs font-bold text-rose-900 ml-1 flex items-center gap-1">
+                                <Banknote className="h-3.5 w-3.5 text-rose-700" />
+                                <span>بالمبلغ:</span>
+                              </span>
+                              {[50, 75, 100, 150, 200, 300].map((egpAmt) => {
+                                const targetQty = Number((egpAmt / unitPrice).toFixed(3));
+                                const currentLineTotal = Math.round(
+                                  multiplyMoney(unitPrice, cartItem.quantity)
+                                );
+                                const isCurrentAmt = currentLineTotal === egpAmt;
+                                return (
+                                  <button
+                                    key={egpAmt}
+                                    type="button"
+                                    onClick={() => onSetExactQuantity(lineKey, targetQty)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                                      isCurrentAmt
+                                        ? 'bg-rose-700 text-white'
+                                        : 'bg-white border border-rose-200 text-rose-950 hover:bg-rose-50'
+                                    }`}
+                                  >
+                                    {egpAmt} ج
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-rose-900 ml-1">تجهيز سريع:</span>
+                          {[
+                            'كتابة إهداء بالشيكولاتة',
+                            'شامل شموع مجانية',
+                            'علبة هدايا بشريط ستان',
+                            'حفظ مبرد للطريق',
+                          ].map((tag) => {
+                            const active = cartItem.notes?.includes(tag);
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => onAppendNoteTag(lineKey, tag)}
+                                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  active
+                                    ? 'bg-rose-700 text-white'
+                                    : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-rose-400'
+                                }`}
+                              >
+                                {tag}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {businessType === 'beauty_salon' &&
+                    (() => {
+                      const isMenService = salonGenderMode === 'men_barber';
+                      const staffList = isMenService
+                        ? [
+                            'كابتن إسلام (كرسي 1)',
+                            'كابتن مازن (كرسي 2)',
+                            'كابتن كريم (كرسي 3)',
+                            'كابتن عمر (VIP)',
+                          ]
+                        : [
+                            'مدام سارة (شعر وصبغة)',
+                            'خبيرة ندى (بروتين)',
+                            'ميكب آرتست نورهان',
+                            'أخصائية مريم (بشرة وأظافر)',
+                          ];
+
+                      return (
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs bg-white text-slate-900 ${
+                            isMenService ? 'border-slate-200' : 'border-rose-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-700">
+                              {isMenService ? 'المنفذ:' : 'المختصة:'}
+                            </span>
+                            <select
+                              aria-label="اختيار المختص"
+                              value={
+                                staffList.find((staff) => cartItem.notes?.includes(staff)) ||
+                                activeSalonStylist
+                              }
+                              onChange={(event) => {
+                                onUpdateItemDetails(lineKey, { notes: event.target.value });
+                              }}
+                              className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 font-bold text-slate-900 text-xs focus:outline-none cursor-pointer"
+                            >
+                              {staffList.map((staff) => (
+                                <option key={staff} value={staff}>
+                                  {staff}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold text-slate-500">إضافي:</span>
+                            {[50, 100, 200].map((extraEgp) => (
+                              <button
+                                key={extraEgp}
+                                type="button"
+                                onClick={() => onAdjustSalonLinePrice(lineKey, extraEgp)}
+                                title={`إضافة ${extraEgp} ج.م فرق طول أو كثافة شعر`}
+                                className={`h-8 px-2 rounded-lg font-mono font-bold tabular-nums transition cursor-pointer ${
+                                  isMenService
+                                    ? 'bg-slate-50 hover:bg-slate-900 hover:text-white text-slate-800 border border-slate-200'
+                                    : 'bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-900 border border-rose-200'
+                                }`}
+                              >
+                                +{extraEgp}ج
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                  {isExpanded && (
+                    <div className="p-3 rounded-xl bg-white border border-slate-300 space-y-2.5 text-xs">
+                      {businessType === 'retail_fashion' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              1. اختر المقاس (Size):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(cartItem.product.availableSizes &&
+                              cartItem.product.availableSizes.length > 0
+                                ? cartItem.product.availableSizes
+                                : FASHION_DEFAULT_SIZES
+                              ).map((sizeOption) => {
+                                const active = cartItem.selectedSize === sizeOption;
+                                return (
+                                  <button
+                                    key={sizeOption}
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateItemDetails(lineKey, { selectedSize: sizeOption })
+                                    }
+                                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-slate-900 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-400'
+                                    }`}
+                                  >
+                                    {sizeOption}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              2. اختر اللون (Color):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(cartItem.product.availableColors &&
+                              cartItem.product.availableColors.length > 0
+                                ? cartItem.product.availableColors
+                                : FASHION_DEFAULT_COLORS
+                              ).map((colorOption) => {
+                                const active = cartItem.selectedColor === colorOption;
+                                return (
+                                  <button
+                                    key={colorOption}
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateItemDetails(lineKey, { selectedColor: colorOption })
+                                    }
+                                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
+                                    }`}
+                                  >
+                                    {colorOption}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                              3. التغليف والاستبدال:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {FASHION_TAG_OPTIONS.map((tag) => {
+                                const active = cartItem.notes?.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, tag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-slate-900 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : businessType === 'supermarket' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              تحديد سريع للكمية أو الوزن:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {SUPERMARKET_QTY_OPTIONS.map((opt) => {
+                                const active = Math.abs(cartItem.quantity - opt.qty) < 0.01;
+                                return (
+                                  <button
+                                    key={opt.label}
+                                    type="button"
+                                    onClick={() => onSetExactQuantity(lineKey, opt.qty)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-slate-900 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                              ملاحظات التعبئة والتسليم:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'تغليف مبرد منفصل',
+                                'كرتونة مقفولة',
+                                'تقطيع شرائح (تلاجة/جبن)',
+                                'توصيل منزلي مستعجل',
+                              ].map((tag) => {
+                                const active = cartItem.notes?.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, tag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : businessType === 'electrical_hardware' ? (
+                        <div>
+                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            شهادة الضمان وطريقة التسليم:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'شامل شهادة ضمان 12 شهر',
+                              'شامل شهادة ضمان 24 شهر',
+                              'تم الفحص والتجربة أمام العميل',
+                              'بيع باللفة / الكرتونة المقفولة',
+                              'قص بالمتر حسب الطلب',
+                              'توريد موقع مقاولات',
+                            ].map((tag) => {
+                              const active = cartItem.notes?.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => onAppendNoteTag(lineKey, tag)}
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : businessType === 'bookstore_stationary' ? (
+                        <div>
+                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            خيارات الطباعة والتغليف والقرطاسية:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'تغليف سلك حلزوني فاخر',
+                              'تغليف حراري شفاف',
+                              'طباعة وجهين (Duplex)',
+                              'طباعة ألوان ليزر',
+                              'تجهيز شنطة مدرسية كاملة',
+                            ].map((tag) => {
+                              const active = cartItem.notes?.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => onAppendNoteTag(lineKey, tag)}
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : businessType === 'perfumery' ? (
+                        <div>
+                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            تخصيص التركيز والزجاجة والتغليف العطري:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'تركيز إكسترا 35% ثابت',
+                              'إضافة مثبت فرنسي بيور',
+                              'تعتيق وتبريد خاص',
+                              'علبة هدايا قطيفة فاخرة',
+                              'زجاجة كريستال كبس ذهبي',
+                            ].map((tag) => {
+                              const active = cartItem.notes?.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => onAppendNoteTag(lineKey, tag)}
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-slate-900 text-white'
+                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : businessType === 'produce_market' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              1. تحديد سريع للوزن:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {PRODUCE_WEIGHT_OPTIONS.map((opt) => {
+                                const active = Math.abs(cartItem.quantity - opt.qty) < 0.01;
+                                return (
+                                  <button
+                                    key={opt.label}
+                                    type="button"
+                                    onClick={() => onSetExactQuantity(lineKey, opt.qty)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                              2. درجة الفرز والتجهيز والتعبئة:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'فرز أول فاخر',
+                                'جامدة للسلطة',
+                                'مستوية للطبخ والصلصة',
+                                'تنظيف وتقوير جاهز للحشو',
+                                'مغسول ومغلف بأطباق فوم',
+                                'تقطيع وتكييس للتفريز',
+                                'تعبئة في شنطة/كرتونة محكمة',
+                              ].map((tag) => {
+                                const active = cartItem.notes?.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, tag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : businessType === 'beauty_salon' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              1. تحديد المختص بالجلسة:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'كابتن حلاقة وتدريج VIP',
+                                'كوافيرة تصفيف واستشوار',
+                                'أخصائية بروتين وكيرياتين',
+                                'أخصائية بشرة وهيدرافيشل',
+                                'خبيرة ميكب آرتست وعرائس',
+                              ].map((specialist) => {
+                                const active = cartItem.notes?.includes(specialist);
+                                return (
+                                  <button
+                                    key={specialist}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, specialist)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-rose-700 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
+                                    }`}
+                                  >
+                                    {specialist}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                              2. تفضيلات الجلسة والعناية:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'منتجات خالية من الفورمالين والسلفات',
+                                'بشرة حساسة (عناية لطيفة)',
+                                'شامل غسيل وحمام كريم أرجان',
+                                'حجز VIP خاص',
+                                'خدمة خارجية / فندقية',
+                              ].map((tag) => {
+                                const active = cartItem.notes?.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, tag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-rose-700 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : businessType === 'gym_fitness' || businessType === 'general_commercial' ? (
+                        <div>
+                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            تفاصيل العضوية / المكملات الرياضية:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'شامل قياس InBody مجاني',
+                              'شامل حصة مدرب خاص (PT)',
+                              'تفعيل فوري للبوابة الذكية',
+                              'مسموح تجميد الاشتراك (Freeze)',
+                              'تحضير سكوب بروتين بالبار',
+                            ].map((tag) => {
+                              const active = cartItem.notes?.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => onAppendNoteTag(lineKey, tag)}
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : businessType === 'coffee_mill_only' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              1. تحديد سريع لوزن البن:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                { label: 'تمن كيلو (125 جم)', qty: 0.125 },
+                                { label: 'ربع كيلو (250 جم)', qty: 0.25 },
+                                { label: 'نصف كيلو (500 جم)', qty: 0.5 },
+                                { label: '1 كيلو صافي', qty: 1 },
+                              ].map((opt) => {
+                                const active = Math.abs(cartItem.quantity - opt.qty) < 0.01;
+                                return (
+                                  <button
+                                    key={opt.label}
+                                    type="button"
+                                    onClick={() => onSetExactQuantity(lineKey, opt.qty)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-amber-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              2. درجة التحميص والتحويج والطحن:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'محوج مخصوص بالحبهان والمستكة',
+                                'سادة بدون تحويج',
+                                'تحميص فاتح (Light)',
+                                'تحميص وسط (Medium)',
+                                'تحميص غامق (Dark)',
+                                'طحنة ناعمة للتركي',
+                                'طحنة إسبريسو',
+                                'حبوب كاملة (Whole Beans)',
+                              ].map((modTag) => {
+                                const active = cartItem.notes?.includes(modTag);
+                                return (
+                                  <button
+                                    key={modTag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, modTag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-amber-600 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {modTag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : businessType === 'patisserie_sweets' ? (
+                        <>
+                          <div>
+                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              1. تحديد سريع لوزن العلبة:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                { label: 'ربع كيلو', qty: 0.25 },
+                                { label: 'نصف كيلو', qty: 0.5 },
+                                { label: 'كيلو إلا ربع', qty: 0.75 },
+                                { label: '1 كيلو صافي', qty: 1 },
+                                { label: '1.5 كيلو', qty: 1.5 },
+                                { label: '2 كيلو عائلي', qty: 2 },
+                              ].map((opt) => {
+                                const active = Math.abs(cartItem.quantity - opt.qty) < 0.01;
+                                return (
+                                  <button
+                                    key={opt.label}
+                                    type="button"
+                                    onClick={() => onSetExactQuantity(lineKey, opt.qty)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-rose-700 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                              2. التغليف والملاحظات:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                'كتابة تهنئة بالشيكولاتة على التورتة',
+                                'علبة هدايا قطيفة بشريط ستان',
+                                'تم خصم وزن العلبة الفارغة (صافي)',
+                                'شربات خفيف / سمن بلدي',
+                                'إكسترا فستق ومكسرات',
+                                'حفظ مبرد للسفر والطريق',
+                                'شامل شموع وألعاب نارية',
+                              ].map((tag) => {
+                                const active = cartItem.notes?.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => onAppendNoteTag(lineKey, tag)}
+                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      active
+                                        ? 'bg-rose-700 text-white'
+                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {isDrink && (
+                            <>
+                              <div>
+                                <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                                  درجة السكر المطلوبة:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {DRINK_SUGAR_OPTIONS.map((sugar) => {
+                                    const active = cartItem.notes?.includes(sugar);
+                                    return (
+                                      <button
+                                        key={sugar}
+                                        type="button"
+                                        onClick={() => {
+                                          const otherNotes = (cartItem.notes || '')
+                                            .split(' • ')
+                                            .filter(
+                                              (notePart) =>
+                                                notePart &&
+                                                !DRINK_SUGAR_OPTIONS.includes(notePart) &&
+                                                !notePart.startsWith('سكر ')
+                                            );
+                                          const updated = [`سكر ${sugar}`, ...otherNotes].join(
+                                            ' • '
+                                          );
+                                          onUpdateItemDetails(lineKey, { notes: updated });
+                                        }}
+                                        className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                          active
+                                            ? 'bg-amber-600 text-white'
+                                            : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
+                                        }`}
+                                      >
+                                        {sugar}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div>
+                                <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                                  الإضافات والتسوية / الحليب:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(businessType === 'cafe_only'
+                                    ? DRINK_EXTRA_OPTIONS
+                                    : [
+                                        'سبايسي',
+                                        'عادي (بدون شطة)',
+                                        'إكسترا جبنة شيدر',
+                                        'بدون بصل',
+                                        'أطراف محشية جبنة',
+                                        'كومبو بطاطس ومشروب',
+                                      ]
+                                  ).map((extra) => {
+                                    const active = cartItem.notes?.includes(extra);
+                                    return (
+                                      <button
+                                        key={extra}
+                                        type="button"
+                                        onClick={() => onAppendNoteTag(lineKey, extra)}
+                                        className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                          active
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        }`}
+                                      >
+                                        {extra}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          {isBeans && (
+                            <div>
+                              <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                                ملاحظات التحضير للمطبخ والشيف:
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {[
+                                  'عادي (بدون شطة)',
+                                  'سبايسي',
+                                  'تسوية زيادة (Well Done)',
+                                  'بدون بصل',
+                                  'إكسترا جبنة شيدر',
+                                  'إكسترا ثومية وطحينة',
+                                  'كومبو بطاطس ومشروب',
+                                ].map((modTag) => {
+                                  const active = cartItem.notes?.includes(modTag);
+                                  return (
+                                    <button
+                                      key={modTag}
+                                      type="button"
+                                      onClick={() => onAppendNoteTag(lineKey, modTag)}
+                                      className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                        active
+                                          ? 'bg-amber-600 text-white'
+                                          : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      }`}
+                                    >
+                                      {modTag}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {isPastry && (
+                            <div>
+                              <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                                طريقة تقديم الحلو / المخبوزات:
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {PASTRY_SERVE_OPTIONS.map((opt) => {
+                                  const active = cartItem.notes?.includes(opt);
+                                  return (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => onAppendNoteTag(lineKey, opt)}
+                                      className={`h-8 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                                        active
+                                          ? 'bg-amber-600 text-white border-transparent'
+                                          : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          aria-label="ملاحظة خاصة على الصنف"
+                          placeholder={
+                            businessType === 'retail_fashion'
+                              ? 'ملاحظة على القطعة أو المقاس أو الاستبدال...'
+                              : businessType === 'supermarket'
+                              ? 'ملاحظة على التعبئة أو التوصيل...'
+                              : businessType === 'electrical_hardware'
+                              ? 'ملاحظة على الضمان أو الفحص أو قص الأمتار...'
+                              : businessType === 'bookstore_stationary'
+                              ? 'ملاحظة على الطباعة أو التكعيب أو التغليف...'
+                              : businessType === 'perfumery'
+                              ? 'ملاحظة على تركيز العطر أو حجم الزجاجة أو التغليف...'
+                              : businessType === 'produce_market'
+                              ? 'ملاحظة على الفرز أو التقوير أو الوزن أو التعبئة...'
+                              : businessType === 'beauty_salon'
+                              ? 'ملاحظة على اسم الكوافير/المختص أو تفضيلات الجلسة...'
+                              : businessType === 'gym_fitness' || businessType === 'general_commercial'
+                              ? 'ملاحظة على العضوية أو المدرب أو المكمل...'
+                              : businessType === 'coffee_mill_only'
+                              ? 'ملاحظة على درجة الطحن أو التحويجة...'
+                              : 'اكتب ملاحظة خاصة للتحضير...'
+                          }
+                          value={cartItem.notes || ''}
+                          onChange={(event) =>
+                            onUpdateItemDetails(lineKey, { notes: event.target.value })
+                          }
+                          className="flex-1 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-emerald-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onToggleExpandItem(null)}
+                          className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+                        >
+                          تم
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Large Touch Quick Actions Row */}
+        <div
+          className={`grid gap-2 text-xs ${
+            businessType === 'beauty_salon' ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onToggleCustomerPanel}
+            className={`h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer ${
+              showCustomerPanel || customerName || customerPhone
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+            }`}
+          >
+            <User className="h-4 w-4 shrink-0" />
+            <span className="truncate">{customerName || (isEnglish ? 'Customer' : 'العميل')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenDiscountPanel}
+            className={`h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer ${
+              showDiscountPanel || discountPercent > 0
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+            }`}
+          >
+            {userRole === 'cashier' && !isDiscountUnlockedByManager ? (
+              <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            ) : (
+              <Tag className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {discountPercent > 0
+                ? `${isEnglish ? 'Disc' : 'خصم'} ${discountPercent}%`
+                : isEnglish
+                ? 'Discount'
+                : 'خصم'}
+            </span>
+          </button>
+
+          {businessType !== 'beauty_salon' && (
+            <button
+              type="button"
+              onClick={onOpenSplitBillModal}
+              disabled={cart.length === 0}
+              className="h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+              title="تقسيم الفاتورة"
+            >
+              <Split className="h-4 w-4 text-slate-500 shrink-0" />
+              <span>{isEnglish ? 'Split' : 'تقسيم'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onHoldCurrentOrder}
+            disabled={cart.length === 0}
+            className="h-11 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+            title="تعليق الفاتورة"
+          >
+            <PauseCircle className="h-4 w-4 text-amber-600 shrink-0" />
+            <span>{isEnglish ? 'Hold' : 'تعليق'}</span>
+          </button>
+        </div>
+
+        {(showCustomerPanel || paymentMethod === 'credit' || matchedLoyaltyCustomer) && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                aria-label="اسم العميل"
+                placeholder="اسم العميل..."
+                value={customerName}
+                onChange={(event) => onChangeCustomerName(event.target.value)}
+                className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 font-semibold text-xs focus:outline-none focus:border-emerald-600"
+              />
+              <input
+                type="tel"
+                aria-label="موبايل العميل"
+                placeholder="موبايل العميل (النقاط)..."
+                value={customerPhone}
+                onChange={(event) => onChangeCustomerPhone(event.target.value)}
+                className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 font-mono font-bold tabular-nums text-xs focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            {!matchedLoyaltyCustomer && canCashierViewCustomerDb && (
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                    عملاء الولاء:
+                  </span>
+                  {loyaltyCustomers.slice(0, 2).map((loyaltyCustomer) => (
+                    <button
+                      key={loyaltyCustomer.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeCustomerName(loyaltyCustomer.name);
+                        onChangeCustomerPhone(loyaltyCustomer.phone);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-slate-200 text-[11px] font-bold text-slate-800 whitespace-nowrap cursor-pointer tabular-nums"
+                    >
+                      {loyaltyCustomer.name} ({roundMoney(loyaltyCustomer.points / 10).toFixed(0)}ج)
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenAllLoyaltyCustomers}
+                  className="text-xs font-bold text-emerald-700 hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  كل العملاء ←
+                </button>
+              </div>
+            )}
+
+            {matchedLoyaltyCustomer && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Award className="h-4 w-4 text-emerald-700" />
+                    <span className="font-bold text-slate-900 text-xs">
+                      {matchedLoyaltyCustomer.name}
+                    </span>
+                    <span className="text-amber-700 font-bold text-[11px] whitespace-nowrap shrink-0">
+                      ·{' '}
+                      {matchedLoyaltyCustomer.tier === 'platinum'
+                        ? 'VIP'
+                        : matchedLoyaltyCustomer.tier === 'gold'
+                        ? 'ذهبي'
+                        : 'فضي'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-semibold text-emerald-800 mt-0.5">
+                    رصيد النقاط:{' '}
+                    <strong className="font-mono tabular-nums text-slate-900">
+                      {matchedLoyaltyCustomer.points} نقطة
+                    </strong>{' '}
+                    (={' '}
+                    <strong className="font-mono tabular-nums text-slate-900">
+                      {formatCurrency(availableCustomerCashbackEgp, currency, dialect)}
+                    </strong>{' '}
+                    كاش باك) · سيكتسب{' '}
+                    <strong className="font-mono tabular-nums text-emerald-700">
+                      +{earnedPointsThisOrder} نقطة
+                    </strong>
+                  </div>
+                </div>
+
+                {availableCustomerCashbackEgp > 0 && (
+                  <button
+                    type="button"
+                    onClick={onToggleRedeemCashback}
+                    className={`h-9 px-3 rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+                      redeemedCashbackEgp > 0
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    }`}
+                  >
+                    <Coins className="h-3.5 w-3.5" />
+                    <span>
+                      {redeemedCashbackEgp > 0
+                        ? 'إلغاء الكاش باك'
+                        : `خصم الكاش باك (-${availableCustomerCashbackEgp} ج)`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {showDiscountPanel && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-emerald-200 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label htmlFor="pos-discount-pct-input" className="text-xs text-emerald-800 font-bold">
+                نسبة الخصم %:
+              </label>
+              <div className="flex items-center gap-1 bg-white rounded-xl border border-slate-200 p-1">
+                <button
+                  type="button"
+                  aria-label="تقليل الخصم"
+                  onClick={() => onChangeDiscountPercent(Math.max(0, discountPercent - 1))}
+                  className="h-8 w-8 rounded-lg bg-slate-100 text-slate-800 font-bold flex items-center justify-center cursor-pointer"
+                >
+                  -
+                </button>
+                <input
+                  id="pos-discount-pct-input"
+                  type="number"
+                  min="0"
+                  max={maxDiscountAllowed}
+                  step="any"
+                  value={discountPercent}
+                  onChange={(event) =>
+                    onChangeDiscountPercent(
+                      Math.min(maxDiscountAllowed, Math.max(0, parseFloat(event.target.value) || 0))
+                    )
+                  }
+                  className="w-12 text-center bg-transparent font-mono font-bold tabular-nums text-emerald-700 text-sm focus:outline-none"
+                />
+                <button
+                  type="button"
+                  aria-label="زيادة الخصم"
+                  onClick={() =>
+                    onChangeDiscountPercent(Math.min(maxDiscountAllowed, addMoney(discountPercent, 1)))
+                  }
+                  className="h-8 w-8 rounded-lg bg-emerald-600 text-white font-bold flex items-center justify-center cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+              {[0, 10, 15, 20].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => onChangeDiscountPercent(Math.min(pct, maxDiscountAllowed))}
+                  className={`h-8 px-2.5 rounded-lg font-mono font-bold tabular-nums text-xs cursor-pointer ${
+                    discountPercent === pct
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  {pct === 0 ? 'إلغاء' : `${pct}%`}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                aria-label="كود الخصم"
+                placeholder="أو كود خصم (ROYAL10)..."
+                value={promoCode}
+                onChange={(event) => onChangePromoCode(event.target.value)}
+                className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 text-xs uppercase focus:outline-none focus:border-emerald-600"
+              />
+              <button
+                type="button"
+                onClick={onApplyPromoCode}
+                className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer"
+              >
+                تطبيق
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};

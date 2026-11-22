@@ -530,10 +530,13 @@ export async function parseMenuImagesDirect(payload: {
   let lastNetworkOrCorsErr = false;
 
   for (const url of endpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 55_000);
     try {
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: bodyStr,
       });
 
@@ -556,11 +559,18 @@ export async function parseMenuImagesDirect(payload: {
       }
       return data;
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error(
+          'استغرق تحليل المنيو أكثر من المتوقع (٥٥ ثانية) — حاول تقليل عدد الصفحات أو اختيار صور أوضح.'
+        );
+      }
       if (err instanceof TypeError) {
         lastNetworkOrCorsErr = true;
         continue;
       }
       throw err;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

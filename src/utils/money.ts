@@ -1,0 +1,225 @@
+export interface InvoiceTotalsInput {
+  subtotal: number;
+  discountPercent?: number;
+  cashbackDiscount?: number;
+  taxRatePercent?: number;
+  taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
+  deliveryFee?: number;
+}
+
+export interface InvoiceTotalsResult {
+  subtotal: number;
+  safeDiscountPercent: number;
+  percentageDiscountAmount: number;
+  cashbackDiscountAmount: number;
+  discountAmount: number;
+  taxableAmount: number;
+  serviceChargeAmount: number;
+  taxAmount: number;
+  deliveryAmount: number;
+  total: number;
+}
+
+export interface CashPaymentBreakdown {
+  tendered: number;
+  isUnderpaid: boolean;
+  shortfall: number;
+  change: number;
+}
+
+export interface SplitPaymentBreakdown {
+  cashAmount: number;
+  cardAmount: number;
+  isValid: boolean;
+}
+
+export interface CreditPaymentBreakdown {
+  paidNow: number;
+  creditDue: number;
+  isValid: boolean;
+}
+
+export function toCents(amount: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  return Math.round((amount + Number.EPSILON) * 100);
+}
+
+export function fromCents(cents: number): number {
+  if (!Number.isFinite(cents)) return 0;
+  return Math.round(cents) / 100;
+}
+
+export function roundMoney(amount: number): number {
+  return fromCents(toCents(amount));
+}
+
+export function addMoney(left: number, right: number): number {
+  return fromCents(toCents(left) + toCents(right));
+}
+
+export function subtractMoney(left: number, right: number): number {
+  return fromCents(toCents(left) - toCents(right));
+}
+
+export function multiplyMoney(unitAmount: number, quantity: number): number {
+  if (!Number.isFinite(unitAmount) || !Number.isFinite(quantity)) return 0;
+  return fromCents(Math.round(toCents(unitAmount) * quantity));
+}
+
+export function sumMoney(amounts: readonly number[]): number {
+  let totalCents = 0;
+  for (const amount of amounts) {
+    totalCents += toCents(amount);
+  }
+  return fromCents(totalCents);
+}
+
+export function percentOfMoney(baseAmount: number, percent: number): number {
+  if (!Number.isFinite(baseAmount) || !Number.isFinite(percent)) return 0;
+  const boundedPercent = Math.max(0, percent);
+  return fromCents(Math.round((toCents(baseAmount) * boundedPercent) / 100));
+}
+
+export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotalsResult {
+  const subtotal = roundMoney(Math.max(0, input.subtotal));
+  const safeDiscountPercent = Math.min(100, Math.max(0, input.discountPercent ?? 0));
+  const percentageDiscountAmount = percentOfMoney(subtotal, safeDiscountPercent);
+  const maxRemainingAfterPct = Math.max(0, subtractMoney(subtotal, percentageDiscountAmount));
+  const cashbackDiscountAmount = Math.min(
+    roundMoney(Math.max(0, input.cashbackDiscount ?? 0)),
+    maxRemainingAfterPct
+  );
+  const discountAmount = addMoney(percentageDiscountAmount, cashbackDiscountAmount);
+  const netAfterDiscount = Math.max(0, subtractMoney(subtotal, discountAmount));
+
+  const effectiveServicePercent =
+    input.enableServiceCharge && (input.serviceChargePercent ?? 0) > 0
+      ? Math.max(0, input.serviceChargePercent ?? 0)
+      : 0;
+  const serviceChargeAmount =
+    effectiveServicePercent > 0 ? percentOfMoney(netAfterDiscount, effectiveServicePercent) : 0;
+
+  const effectiveTaxRate = Math.max(0, input.taxRatePercent ?? 0);
+  const taxMode = input.taxPricingMode ?? 'tax_exclusive';
+  const deliveryAmount = roundMoney(Math.max(0, input.deliveryFee ?? 0));
+
+  let taxableAmount = netAfterDiscount;
+  let taxAmount = 0;
+
+  if (effectiveTaxRate > 0) {
+    if (taxMode === 'tax_inclusive') {
+      const taxDivisor = 1 + effectiveTaxRate / 100;
+      const baseWithoutVat = roundMoney(netAfterDiscount / taxDivisor);
+      taxAmount = Math.max(0, subtractMoney(netAfterDiscount, baseWithoutVat));
+      taxableAmount = baseWithoutVat;
+      const total = addMoney(addMoney(netAfterDiscount, serviceChargeAmount), deliveryAmount);
+      return {
+        subtotal,
+        safeDiscountPercent,
+        percentageDiscountAmount,
+        cashbackDiscountAmount,
+        discountAmount,
+        taxableAmount,
+        serviceChargeAmount,
+        taxAmount,
+        deliveryAmount,
+        total,
+      };
+    }
+    taxAmount = percentOfMoney(taxableAmount, effectiveTaxRate);
+  }
+
+  const total = addMoney(addMoney(addMoney(taxableAmount, taxAmount), serviceChargeAmount), deliveryAmount);
+
+  return {
+    subtotal,
+    safeDiscountPercent,
+    percentageDiscountAmount,
+    cashbackDiscountAmount,
+    discountAmount,
+    taxableAmount,
+    serviceChargeAmount,
+    taxAmount,
+    deliveryAmount,
+    total,
+  };
+}
+
+export function calculateCashChange(totalDue: number, rawTendered: number | null): CashPaymentBreakdown {
+  const safeTotal = roundMoney(Math.max(0, totalDue));
+  if (rawTendered === null || !Number.isFinite(rawTendered)) {
+    return {
+      tendered: safeTotal,
+      isUnderpaid: false,
+      shortfall: 0,
+      change: 0,
+    };
+  }
+  const tendered = roundMoney(rawTendered);
+  const totalCents = toCents(safeTotal);
+  const tenderedCents = toCents(tendered);
+  if (tenderedCents < totalCents) {
+    return {
+      tendered,
+      isUnderpaid: true,
+      shortfall: fromCents(totalCents - tenderedCents),
+      change: 0,
+    };
+  }
+  return {
+    tendered,
+    isUnderpaid: false,
+    shortfall: 0,
+    change: fromCents(tenderedCents - totalCents),
+  };
+}
+
+export function calculateSplitPayment(totalDue: number, cashInput: number): SplitPaymentBreakdown {
+  const safeTotal = roundMoney(Math.max(0, totalDue));
+  const safeCash = roundMoney(Math.max(0, cashInput));
+  const totalCents = toCents(safeTotal);
+  const cashCents = toCents(safeCash);
+  const isValid = cashCents > 0 && cashCents < totalCents;
+  return {
+    cashAmount: safeCash,
+    cardAmount: isValid ? fromCents(totalCents - cashCents) : 0,
+    isValid,
+  };
+}
+
+export function calculateCreditDue(totalDue: number, paidNowInput: number): CreditPaymentBreakdown {
+  const safeTotal = roundMoney(Math.max(0, totalDue));
+  const safePaidNow = roundMoney(Math.max(0, paidNowInput));
+  const totalCents = toCents(safeTotal);
+  const paidCents = toCents(safePaidNow);
+  const isValid = totalCents > 0 && paidCents < totalCents;
+  return {
+    paidNow: safePaidNow,
+    creditDue: isValid ? fromCents(totalCents - paidCents) : 0,
+    isValid,
+  };
+}
+
+export function calculatePartialRefundTotals(
+  unitPricesAndQtys: readonly { unitPrice: number; quantity: number }[]
+): number {
+  let cents = 0;
+  for (const line of unitPricesAndQtys) {
+    if (line.quantity > 0 && line.unitPrice > 0) {
+      cents += toCents(multiplyMoney(line.unitPrice, line.quantity));
+    }
+  }
+  return fromCents(cents);
+}
+
+export function calculateInstantExchangeDiff(
+  replacementUnitPrice: number,
+  replacementQty: number,
+  refundValue: number
+): { replacementTotal: number; netDifference: number } {
+  const replacementTotal = multiplyMoney(replacementUnitPrice, Math.max(0, replacementQty));
+  const netDifference = subtractMoney(replacementTotal, Math.max(0, refundValue));
+  return { replacementTotal, netDifference };
+}

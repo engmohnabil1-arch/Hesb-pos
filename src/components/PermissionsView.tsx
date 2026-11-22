@@ -686,9 +686,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     }
                     triggerSavedBanner();
                   }}
-                  className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 text-center leading-snug transition-colors cursor-pointer"
                 >
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4 shrink-0" />
                   <span>حفظ وتثبيت اسم وبيانات المكان</span>
                 </button>
 
@@ -872,9 +872,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenReceiptSettings}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug transition-colors cursor-pointer"
               >
-                <Upload className="h-4 w-4 text-emerald-400" />
+                <Upload className="h-4 w-4 text-emerald-400 shrink-0" />
                 <span>رفع اللوجو ومعاينة شكل البون الحراري</span>
               </button>
             )}

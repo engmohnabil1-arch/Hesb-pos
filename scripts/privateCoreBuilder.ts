@@ -1,3 +1,5 @@
+import * as ed from '@noble/ed25519';
+import { sha512 } from '@noble/hashes/sha2.js';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import crypto from 'crypto';
@@ -6,6 +8,51 @@ import fs from 'fs';
 import path from 'path';
 import { build as viteBuild } from 'vite';
 import zlib from 'zlib';
+
+ed.hashes.sha512 = sha512;
+
+const DEFAULT_HESBA_PUBLIC_KEY_HEX =
+  '26e15d0d6c68936496bfefc4a9289214917ddf1f1b459c2b353a2c6a7fa78e78';
+
+export function resolveActiveLicensePublicKeyHex(rootDir: string): string {
+  try {
+    const envPriv = (process.env.HESBA_LICENSE_PRIVATE_KEY_HEX || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^0-9a-f]/g, '');
+    if (envPriv.length === 64) {
+      return Buffer.from(ed.getPublicKey(Buffer.from(envPriv, 'hex'))).toString('hex');
+    }
+  } catch {
+    // ignore invalid env hex
+  }
+  try {
+    const keyPath = path.join(rootDir, 'developer-vault', 'hesba-private-key.local.json');
+    if (fs.existsSync(keyPath)) {
+      const parsed = JSON.parse(fs.readFileSync(keyPath, 'utf8')) as {
+        privateKeyHex?: string;
+        publicKeyHex?: string;
+      };
+      const privHex = String(parsed.privateKeyHex || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^0-9a-f]/g, '');
+      if (privHex.length === 64) {
+        return Buffer.from(ed.getPublicKey(Buffer.from(privHex, 'hex'))).toString('hex');
+      }
+      const pubHex = String(parsed.publicKeyHex || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^0-9a-f]/g, '');
+      if (pubHex.length === 64) {
+        return pubHex;
+      }
+    }
+  } catch {
+    // ignore invalid key file
+  }
+  return DEFAULT_HESBA_PUBLIC_KEY_HEX;
+}
 
 export interface CoreSourceFreshness {
   latestSourceMtimeMs: number;
@@ -40,6 +87,7 @@ interface CoreMetaFile {
   builtAtIso: string;
   builtFromLatestSourceMtimeMs: number;
   builtFromLatestSourceUpdatedAt: string;
+  publicKeyHex?: string;
 }
 
 const pendingCoreBuilds = new Map<string, Promise<BuiltCoreTemplateResult>>();
@@ -162,13 +210,17 @@ export function inspectCoreVaultTemplate(
   const coreBundleHash =
     meta?.coreBundleHash || computeFileSha256Prefix(binPath);
 
-  // Consider stale if any source file is newer than the built .bin or recorded meta source mtime
+  const currentPublicKeyHex = resolveActiveLicensePublicKeyHex(rootDir);
+
+  // Consider stale if any source file is newer than the built .bin or recorded meta source mtime, or public key changed
   const sourceNewerThanBin =
     sourceState.latestSourceMtimeMs > binStat.mtimeMs + 250;
   const sourceNewerThanMeta =
     meta && typeof meta.builtFromLatestSourceMtimeMs === 'number'
       ? sourceState.latestSourceMtimeMs > meta.builtFromLatestSourceMtimeMs + 250
       : false;
+  const publicKeyChanged =
+    Boolean(meta?.publicKeyHex) && meta?.publicKeyHex !== currentPublicKeyHex;
 
   return {
     binExists: true,
@@ -179,7 +231,11 @@ export function inspectCoreVaultTemplate(
     coreBundleHash,
     latestSourceMtimeMs: sourceState.latestSourceMtimeMs,
     latestSourceUpdatedAt: sourceState.latestSourceUpdatedAt,
-    isStale: binStat.size < 1024 || sourceNewerThanBin || sourceNewerThanMeta,
+    isStale:
+      binStat.size < 1024 ||
+      sourceNewerThanBin ||
+      sourceNewerThanMeta ||
+      publicKeyChanged,
   };
 }
 
@@ -253,10 +309,20 @@ export async function buildPrivateCoreTemplateBin(
     }
   }
 
-  // Duplicate erp-core.html -> index.html so Capacitor (Android) and Electron load directly
+  const activePublicKeyHex = resolveActiveLicensePublicKeyHex(rootDir);
+
+  // Inject public verification key and duplicate erp-core.html -> index.html for Capacitor/Electron
   const builtErpHtmlPath = path.join(erpDistDir, 'erp-core.html');
   const nativeIndexHtmlPath = path.join(erpDistDir, 'index.html');
   if (fs.existsSync(builtErpHtmlPath)) {
+    let builtHtml = fs.readFileSync(builtErpHtmlPath, 'utf8');
+    if (!builtHtml.includes('__HESBA_LICENSE_PUBLIC_KEY__')) {
+      builtHtml = builtHtml.replace(
+        '</head>',
+        `<script>window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(activePublicKeyHex)};</script></head>`
+      );
+      fs.writeFileSync(builtErpHtmlPath, builtHtml, 'utf8');
+    }
     fs.copyFileSync(builtErpHtmlPath, nativeIndexHtmlPath);
   }
 
@@ -342,9 +408,12 @@ export async function buildPrivateCoreTemplateBin(
 })();
 </script>`;
 
+  const publicKeySeedScript = `<script>window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(activePublicKeyHex)};</script>`;
+
   const coreTemplateHtml = [
     '<!doctype html>',
     '<html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><meta name="theme-color" content="#050C0A" /><title>حِسبة POS | منظومة الكاشير وإدارة الأعمال</title>',
+    publicKeySeedScript,
     safeStoragePolyfill,
     `<style>${cssContent}</style></head><body class="bg-[#F8FAFC] text-slate-900 font-['Tajawal',sans-serif] antialiased"><div id="root"></div>`,
     `<script>(async()=>{try{const b=Uint8Array.from(atob("${gzipBase64}"),c=>c.charCodeAt(0));const ds=new DecompressionStream("gzip");const w=ds.writable.getWriter();w.write(b);w.close();const code=await new Response(ds.readable).text();const s=document.createElement("script");s.textContent=code;document.body.appendChild(s);}catch(e){console.error("Decompress error:", e);document.body.innerHTML="<div style=\\"padding:30px;color:#0F172A;font-family:sans-serif;text-align:center\\">يرجى فتح الملف باستخدام متصفح حديث (Chrome / Edge)</div>";}})();</script></body></html>`,
@@ -368,6 +437,7 @@ export async function buildPrivateCoreTemplateBin(
     builtAtIso: updatedAtIso,
     builtFromLatestSourceMtimeMs: sourceStateBefore.latestSourceMtimeMs,
     builtFromLatestSourceUpdatedAt: sourceStateBefore.latestSourceUpdatedAt,
+    publicKeyHex: activePublicKeyHex,
   };
   fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), 'utf8');
 

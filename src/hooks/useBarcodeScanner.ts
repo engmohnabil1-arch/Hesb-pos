@@ -9,39 +9,56 @@ export interface UseBarcodeScannerOptions {
 }
 
 /**
- * High-performance hardware barcode scanner hook.
- * Handles USB/Bluetooth laser scanners running in Keyboard Wedge mode.
- * Distinguishes scanner input (< 40ms burst interval) from human keyboard typing (> 60ms).
+ * Hardware barcode scanner hook for USB/Bluetooth Keyboard Wedge scanners.
+ * Captures rapid keystroke bursts (< maxIntervalMs between chars) whether focus
+ * is on the search input or anywhere else on the POS screen, without dropping
+ * the first character or interfering with normal manual typing.
  */
 export function useBarcodeScanner({
   onScan,
   enabled = true,
-  maxIntervalMs = 45,
+  maxIntervalMs = 55,
   minCodeLength = 3,
   playSound = true,
 }: UseBarcodeScannerOptions) {
   const [lastScannedCode, setLastScannedCode] = useState<string>('');
   const [scanCount, setScanCount] = useState<number>(0);
+
   const bufferRef = useRef<string>('');
+  const rapidStreakRef = useRef<number>(0);
   const lastKeyTimeRef = useRef<number>(0);
+  const onScanRef = useRef(onScan);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
 
   const playSuccessBeep = useCallback(() => {
     if (!playSound) return;
     try {
       if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate?.(40);
+        navigator.vibrate?.(35);
       }
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1760, ctx.currentTime); // High pitch crisp retail beep A6
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      osc.frequency.setValueAtTime(1760, ctx.currentTime);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
 
       osc.connect(gain);
@@ -49,7 +66,7 @@ export function useBarcodeScanner({
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.08);
     } catch {
-      // Audio autoplay policy fallback
+      // Ignore audio policy restrictions
     }
   }, [playSound]);
 
@@ -59,11 +76,11 @@ export function useBarcodeScanner({
       if (clean.length >= minCodeLength) {
         playSuccessBeep();
         setLastScannedCode(clean);
-        setScanCount((c) => c + 1);
-        onScan(clean);
+        setScanCount((count) => count + 1);
+        onScanRef.current(clean);
       }
     },
-    [minCodeLength, onScan, playSuccessBeep]
+    [minCodeLength, playSuccessBeep]
   );
 
   useEffect(() => {
@@ -76,55 +93,56 @@ export function useBarcodeScanner({
         tagName === 'input' ||
         tagName === 'textarea' ||
         tagName === 'select' ||
-        (activeElement as HTMLElement)?.isContentEditable;
+        Boolean((activeElement as HTMLElement | null)?.isContentEditable);
 
-      const now = Date.now();
-      const timeDiff = now - lastKeyTimeRef.current;
+      const now = performance.now();
+      const timeDiff = lastKeyTimeRef.current > 0 ? now - lastKeyTimeRef.current : Infinity;
       lastKeyTimeRef.current = now;
 
-      // Enter key indicates end of barcode sequence in standard scanners
-      if (event.key === 'Enter') {
+      if (event.key === 'Enter' || event.key === 'Tab') {
         const candidate = bufferRef.current.trim();
+        const streak = rapidStreakRef.current;
         bufferRef.current = '';
+        rapidStreakRef.current = 0;
 
-        if (candidate.length >= minCodeLength) {
-          // Scanner burst detected
+        const isBurstScan = isInputFocused
+          ? candidate.length >= minCodeLength && streak >= minCodeLength
+          : candidate.length >= minCodeLength;
+
+        if (isBurstScan) {
           event.preventDefault();
           event.stopPropagation();
           playSuccessBeep();
           setLastScannedCode(candidate);
-          setScanCount((c) => c + 1);
-          onScan(candidate);
+          setScanCount((count) => count + 1);
+          onScanRef.current(candidate);
         }
         return;
       }
 
-      // Ignore special modifier keys
       if (
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
         event.key === 'Shift' ||
         event.key === 'Control' ||
         event.key === 'Alt' ||
         event.key === 'Meta' ||
         event.key === 'CapsLock' ||
-        event.key === 'Tab' ||
+        event.key === 'Escape' ||
         event.key.startsWith('F')
       ) {
         return;
       }
 
-      // If key is printable character (length 1)
       if (event.key.length === 1) {
-        // If interval is longer than scanner threshold, reset buffer (it's human typing)
-        if (timeDiff > maxIntervalMs) {
-          bufferRef.current = '';
+        if (timeDiff > maxIntervalMs || bufferRef.current.length === 0) {
+          bufferRef.current = event.key;
+          rapidStreakRef.current = 1;
+        } else {
+          bufferRef.current += event.key;
+          rapidStreakRef.current += 1;
         }
-
-        // If user is focused on an input and typing slowly, don't intercept
-        if (isInputFocused && timeDiff > maxIntervalMs) {
-          return;
-        }
-
-        bufferRef.current += event.key;
       }
     };
 
@@ -132,7 +150,7 @@ export function useBarcodeScanner({
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [enabled, maxIntervalMs, minCodeLength, onScan, playSuccessBeep]);
+  }, [enabled, maxIntervalMs, minCodeLength, playSuccessBeep]);
 
   return {
     lastScannedCode,

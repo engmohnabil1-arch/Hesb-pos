@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -56,11 +56,81 @@ export interface SmartMenuVisionStudioProps {
   onShowToast?: (type: 'ok' | 'err', text: string) => void;
 }
 
+function compressImageFileToJpegPayload(
+  file: File,
+  slot: 'front' | 'back' | 'extra',
+  label: string
+): Promise<UploadedMenuPage> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1400;
+        let targetW = img.naturalWidth || img.width || 1200;
+        let targetH = img.naturalHeight || img.height || 1200;
+        if (targetW > maxDim || targetH > maxDim) {
+          const scale = maxDim / Math.max(targetW, targetH);
+          targetW = Math.max(1, Math.round(targetW * scale));
+          targetH = Math.max(1, Math.round(targetH * scale));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('تعذر تجهيز سياق ضغط الصورة في المتصفح.'));
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        URL.revokeObjectURL(objectUrl);
+        const commaIdx = dataUrl.indexOf(',');
+        if (!dataUrl || commaIdx === -1) {
+          reject(new Error(`تعذر ضغط الصورة: ${file.name}`));
+          return;
+        }
+        const base64Data = dataUrl.slice(commaIdx + 1);
+        const approxBytes = Math.round((base64Data.length * 3) / 4);
+        resolve({
+          id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          slot,
+          label,
+          fileName: file.name,
+          mimeType: 'image/jpeg',
+          dataUrl,
+          base64Data,
+          sizeKb: Math.max(1, Math.round(approxBytes / 1024)),
+        });
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error(`فشل ضغط الصورة: ${file.name}`));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(`تعذر قراءة ملف الصورة: ${file.name}`));
+    };
+    img.src = objectUrl;
+  });
+}
+
 function readFileAsPagePayload(
   file: File,
   slot: 'front' | 'back' | 'extra',
   label: string
 ): Promise<UploadedMenuPage> {
+  if (file.type.startsWith('image/')) {
+    return compressImageFileToJpegPayload(file, slot, label);
+  }
+  if (file.type !== 'application/pdf') {
+    return Promise.reject(
+      new Error(`صيغة الملف غير مدعومة (${file.name}). اختر صورة أو ملف PDF فقط.`)
+    );
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -71,7 +141,7 @@ function readFileAsPagePayload(
         return;
       }
       const mimeMatch = dataUrl.slice(0, commaIdx).match(/^data:([^;]+);base64$/i);
-      const mimeType = mimeMatch?.[1] || file.type || 'image/jpeg';
+      const mimeType = mimeMatch?.[1] || file.type || 'application/pdf';
       const base64Data = dataUrl.slice(commaIdx + 1);
       resolve({
         id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -109,7 +179,20 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
   const [extraPages, setExtraPages] = useState<UploadedMenuPage[]>([]);
 
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [analyzeError, setAnalyzeError] = useState<string>('');
+  const analyzeAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!isAnalyzing) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isAnalyzing]);
 
   const [categories, setCategories] = useState<DynamicMenuCategory[]>(
     activePreloadedMenu?.categories || []
@@ -228,13 +311,29 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     }
   };
 
+  const handleCancelAnalyze = () => {
+    try {
+      analyzeAbortRef.current?.abort();
+    } catch {}
+    analyzeAbortRef.current = null;
+    setIsAnalyzing(false);
+    setAnalyzeError('تم إلغاء تحليل صور المنيو.');
+  };
+
   const handleAnalyzeMenu = async () => {
     if (allUploadedPages.length === 0) {
       setAnalyzeError('ارفع صورة الوجه أو الظهر للمنيو أولاً.');
       return;
     }
 
+    try {
+      analyzeAbortRef.current?.abort();
+    } catch {}
+    const controller = new AbortController();
+    analyzeAbortRef.current = controller;
+
     setAnalyzeError('');
+    setElapsedSeconds(0);
     setIsAnalyzing(true);
     try {
       const resolvedToken = getOwnerIdToken
@@ -254,7 +353,8 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
           storeName: storeName.trim() || undefined,
           defaultCostPct: defaultCostPercent,
         },
-        resolvedToken
+        resolvedToken,
+        controller.signal
       );
 
       setCategories(res.categories);
@@ -275,6 +375,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
       setAnalyzeError(msg);
       onShowToast?.('err', msg);
     } finally {
+      analyzeAbortRef.current = null;
       setIsAnalyzing(false);
     }
   };
@@ -832,6 +933,16 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
               <Plus className="h-3.5 w-3.5" />
               <span>إضافة صنف يدوي</span>
             </button>
+            {isAnalyzing && (
+              <button
+                type="button"
+                onClick={handleCancelAnalyze}
+                className="h-10 px-4 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+                <span>إلغاء التحليل</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={isAnalyzing || allUploadedPages.length === 0}
@@ -841,7 +952,9 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
               {isAnalyzing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                  <span>جاري قراءة وتصنيف المنيو بالذكاء الاصطناعي...</span>
+                  <span>
+                    جاري قراءة وتصنيف المنيو... ({elapsedSeconds} ثانية)
+                  </span>
                 </>
               ) : (
                 <>

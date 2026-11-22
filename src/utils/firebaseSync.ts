@@ -1290,7 +1290,7 @@ export async function pushStoreOrderRealtime(params: {
     const mappedItems = rawItems.slice(0, 100).map((item) => ({
       productId: String(item.product?.id || 'item').slice(0, 64),
       name: String(item.product?.nameEg || item.product?.nameAr || 'صنف').slice(0, 100),
-      qty: Math.max(1, Number(item.quantity) || 1),
+      qty: Math.max(0.001, Number(item.quantity) || 1),
       unitPrice: Math.max(0, Number(item.appliedUnitPrice ?? item.product?.price ?? 0)),
     }));
     const itemsSummary =
@@ -1304,10 +1304,17 @@ export async function pushStoreOrderRealtime(params: {
               unitPrice: Math.max(0, Number(order.total) || 0),
             },
           ];
-    const itemsCount = Math.max(
-      1,
-      rawItems.reduce((acc, item) => acc + Math.max(1, Number(item.quantity) || 1), 0)
-    );
+    const itemsCount =
+      rawItems.length > 0
+        ? Math.max(
+            0.001,
+            Number(
+              rawItems
+                .reduce((acc, item) => acc + Math.max(0.001, Number(item.quantity) || 0), 0)
+                .toFixed(3)
+            )
+          )
+        : 1;
     const totalAmount = Math.max(0, Number(order.total) || 0);
     const bucket = classifyOrderPaymentBucket(order.paymentMethod);
 
@@ -1893,7 +1900,7 @@ export function subscribeToStoreRealtimeFeed(
             total: Number(data.total || 0),
             customerName: data.customerName ? String(data.customerName) : undefined,
             items: summaryItems.map((it: { productId?: string; name?: string; qty?: number; unitPrice?: number }) => ({
-              quantity: Math.max(1, Number(it.qty || 1)),
+              quantity: Math.max(0.001, Number(it.qty || 1)),
               appliedUnitPrice: Number(it.unitPrice || 0),
               product: {
                 id: String(it.productId || 'item'),

@@ -18,6 +18,11 @@ import {
   Trash2,
   QrCode,
   Globe,
+  KeyRound,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  LogOut,
 } from 'lucide-react';
 import {
   AppDedicatedMode,
@@ -30,6 +35,13 @@ import {
   setActiveStoreCloudCode,
 } from '../utils/firebaseSync';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
+import {
+  WebStoreSyncSession,
+  WebSyncDevicePresence,
+  normalizeStoreCodeInput,
+  pairWebStoreSyncRoom,
+  saveWebStoreSyncSession,
+} from '../utils/webStoreSync';
 import { getActivityThemeConfig } from './AppLogo';
 import { DeterministicQrSvg } from './SmartQrMenuModal';
 
@@ -43,8 +55,13 @@ interface DevicesAndAppsModalProps {
   branches: Branch[];
   activeBranch: Branch;
   businessType?: BusinessActivityMode;
+  storeName?: string;
   onForceSyncNow?: () => void;
   lastCloudSyncTime?: string | null;
+  webSyncSession?: WebStoreSyncSession | null;
+  webSyncConnected?: boolean;
+  webConnectedDevices?: WebSyncDevicePresence[];
+  onWebSyncSessionChange?: (session: WebStoreSyncSession | null) => void;
 }
 
 export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
@@ -57,8 +74,13 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
   branches,
   activeBranch,
   businessType = 'restaurant_cafe',
+  storeName = 'متجر حِسبة',
   onForceSyncNow,
   lastCloudSyncTime,
+  webSyncSession = null,
+  webSyncConnected = false,
+  webConnectedDevices = [],
+  onWebSyncSessionChange,
 }) => {
   const [activeTab, setActiveTab] = useState<'apps' | 'devices'>('apps');
   const [copiedLink, setCopiedLink] = useState<string>('');
@@ -70,20 +92,97 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
     activeBranch.id
   );
   const [storeCloudCode, setStoreCloudCodeState] = useState<string>(() => {
-    const current = getActiveStoreCloudCode('STR-84920');
+    const current = webSyncSession?.storeCode || getActiveStoreCloudCode('STR-84920');
     return current === 'main' ? 'STR-84920' : current;
   });
+  const [syncPinInput, setSyncPinInput] = useState<string>('');
+  const [showSyncPin, setShowSyncPin] = useState<boolean>(false);
+  const [isPairingOnline, setIsPairingOnline] = useState<boolean>(false);
+  const [pairingError, setPairingError] = useState<string>('');
   const [cloudCodeSavedMsg, setCloudCodeSavedMsg] = useState<string>('');
   const [showQrFor, setShowQrFor] = useState<{ label: string; url: string } | null>(null);
 
+  React.useEffect(() => {
+    if (isOpen && webSyncSession?.storeCode) {
+      setStoreCloudCodeState(webSyncSession.storeCode);
+    }
+  }, [isOpen, webSyncSession?.storeCode]);
+
   if (!isOpen) return null;
 
-  const handleSaveStoreCloudCode = (nextCode: string) => {
-    const cleaned = setActiveStoreCloudCode(nextCode || 'STR-84920');
+  const resolveCurrentSectorKey = (): string => {
+    if (businessType === 'beauty_salon') {
+      try {
+        const raw = localStorage.getItem('royal_system_setup');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.salonGenderMode === 'women_salon') return 'beauty_salon_women';
+        }
+        if (localStorage.getItem('hisba_salon_gender_mode_v1') === 'women_salon') {
+          return 'beauty_salon_women';
+        }
+      } catch (_e) {}
+      return 'beauty_salon_men';
+    }
+    return businessType;
+  };
+
+  const handleSaveStoreCloudCode = async (nextCode: string) => {
+    setPairingError('');
+    setCloudCodeSavedMsg('');
+    const normalized = normalizeStoreCodeInput(nextCode || storeCloudCode) || 'STR-84920';
+    const cleaned = setActiveStoreCloudCode(normalized);
     setStoreCloudCodeState(cleaned || 'STR-84920');
-    setCloudCodeSavedMsg('تم حفظ كود الغرفة السحابية للمتجر وتحديث روابط الأجهزة');
+
+    if (syncPinInput.trim().length > 0 && syncPinInput.trim().length < 4) {
+      setPairingError('رمز المزامنة السري (Sync PIN) يجب أن لا يقل عن 4 أرقام أو أحرف.');
+      return;
+    }
+
+    if (syncPinInput.trim().length >= 4) {
+      setIsPairingOnline(true);
+      try {
+        const session = await pairWebStoreSyncRoom({
+          storeCode: cleaned || normalized,
+          syncPin: syncPinInput.trim(),
+          action: 'auto',
+          sectorKey: resolveCurrentSectorKey(),
+          businessType,
+          storeName,
+          deviceRole: dedicatedMode || 'full',
+          deviceName:
+            dedicatedMode === 'pos'
+              ? `كاشير (${activeBranch.name})`
+              : dedicatedMode === 'admin'
+              ? 'جهاز الإدارة والمالك'
+              : dedicatedMode === 'kds'
+              ? 'شاشة المطبخ KDS'
+              : `جهاز موحد (${activeBranch.name})`,
+          branchName: activeBranch.name,
+        });
+        setSyncPinInput('');
+        onWebSyncSessionChange?.(session);
+        setCloudCodeSavedMsg(
+          `تم تفعيل الربط الأونلاين على غرفة (${session.storeCode})! جميع الأجهزة التي تدخل نفس الكود والرمز السري ستتزامن لحظياً.`
+        );
+        if (onForceSyncNow) onForceSyncNow();
+      } catch (err) {
+        setPairingError(
+          err instanceof Error ? err.message : 'تعذر الربط أونلاين بالخادم، تأكد من الإنترنت وحاول مجدداً.'
+        );
+      } finally {
+        setIsPairingOnline(false);
+      }
+      return;
+    }
+
+    setCloudCodeSavedMsg(
+      webSyncSession
+        ? 'تم تحديث كود المتجر وروابط التشغيل الأونلاين.'
+        : 'تم حفظ كود الغرفة — أدخل رمز المزامنة السري (4+ أرقام) واضغط «ربط وتشغيل أونلاين» لتفعيل الاتصال بين الأجهزة.'
+    );
     if (onForceSyncNow) onForceSyncNow();
-    setTimeout(() => setCloudCodeSavedMsg(''), 3000);
+    setTimeout(() => setCloudCodeSavedMsg(''), 4000);
   };
 
   const actTheme = getActivityThemeConfig(businessType);
@@ -94,16 +193,36 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
     businessType === 'coffee_mill_only' ||
     businessType === 'both';
 
+  const effectiveStoreCode = webSyncSession?.storeCode || storeCloudCode;
   const publicOrigin = getPublicShareableOrigin();
   const baseAppUrl = `${publicOrigin}/app`;
   const baseUrl = `${publicOrigin}/`;
-  const posAppUrl = `${baseAppUrl}?app=pos&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
-  const adminAppUrl = `${baseAppUrl}?app=admin&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
-  const kdsAppUrl = `${baseAppUrl}?app=kds&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(storeCloudCode)}`;
+  const posAppUrl = `${baseAppUrl}?app=pos&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(effectiveStoreCode)}`;
+  const adminAppUrl = `${baseAppUrl}?app=admin&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(effectiveStoreCode)}`;
+  const kdsAppUrl = `${baseAppUrl}?app=kds&activity=${encodeURIComponent(businessType)}&store=${encodeURIComponent(effectiveStoreCode)}`;
   const websiteUrl = `${baseUrl}?view=landing`;
 
-  const handleCopyUrl = (url: string, label: string) => {
-    navigator.clipboard?.writeText(url);
+  const handleCopyUrl = async (url: string, label: string) => {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch (_e) {}
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_e) {}
+    }
     setCopiedLink(label);
     setTimeout(() => setCopiedLink(''), 2500);
   };
@@ -257,50 +376,107 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
             </div>
           )}
 
-          {/* Unified Store Cloud Room Pairing Bar */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Wifi className="h-4 w-4 text-emerald-600" />
-                <label htmlFor="store-cloud-pairing-id" className="text-xs sm:text-sm font-bold text-slate-900">
-                  كود ربط الغرفة السحابية الموحد للمتجر (Store Cloud Pairing ID)
-                </label>
-              </div>
-              <p className="text-[11px] font-medium text-slate-600">
-                أي جهاز كاشير أو مطبخ KDS يدخل نفس هذا الكود (أو يفتح الرابط المنسوخ بالأسفل) يتصل فوراً بنفس قاعدة بيانات المتجر السحابية.
-              </p>
-              {cloudCodeSavedMsg && (
-                <div className="text-[11px] font-bold text-emerald-700">
-                  {cloudCodeSavedMsg}
+          {/* Unified Web Store Sync Pairing Bar (Zero Google Account Needed) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Wifi className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <label htmlFor="store-cloud-pairing-id" className="text-xs sm:text-sm font-bold text-slate-900">
+                    ربط الأجهزة أونلاين كـ Web Application (بدون إيميل Google)
+                  </label>
+                  {webSyncSession ? (
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                        webSyncConnected
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-amber-50 border-amber-200 text-amber-800'
+                      }`}
+                    >
+                      {webSyncConnected
+                        ? `متصل أونلاين (${webConnectedDevices.length || 1} جهاز)`
+                        : 'جاري المزامنة...'}
+                    </span>
+                  ) : null}
                 </div>
+                <p className="text-[11px] font-medium text-slate-600">
+                  أدخل نفس كود المتجر + رمز المزامنة السري (PIN) على جهاز الكاشير وجهاز الإدارة لربطهما فوراً أونلاين عبر الويب.
+                </p>
+              </div>
+              {webSyncSession && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveWebStoreSyncSession(null);
+                    onWebSyncSessionChange?.(null);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>فصل الربط</span>
+                </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            {pairingError && (
+              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-800 flex items-center gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{pairingError}</span>
+              </div>
+            )}
+            {cloudCodeSavedMsg && (
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>{cloudCodeSavedMsg}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 flex-wrap">
               <input
                 id="store-cloud-pairing-id"
                 type="text"
                 dir="ltr"
                 value={storeCloudCode}
-                onChange={(e) => setStoreCloudCodeState(e.target.value.toUpperCase())}
+                onChange={(e) => setStoreCloudCodeState(normalizeStoreCodeInput(e.target.value))}
                 placeholder="STR-84920"
-                className="w-36 rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 text-center focus:outline-none focus:border-slate-500"
+                className="w-36 rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 text-center focus:outline-none focus:border-emerald-600"
               />
+              <div className="relative">
+                <input
+                  type={showSyncPin ? 'text' : 'password'}
+                  dir="ltr"
+                  value={syncPinInput}
+                  onChange={(e) => setSyncPinInput(e.target.value)}
+                  placeholder="Sync PIN (4+)"
+                  aria-label="رمز المزامنة السري Sync PIN"
+                  className="w-36 rounded-lg bg-white border border-slate-300 pr-3 pl-8 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSyncPin(!showSyncPin)}
+                  aria-label={showSyncPin ? 'إخفاء الرمز' : 'إظهار الرمز'}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-800 cursor-pointer"
+                >
+                  {showSyncPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
               <button
                 type="button"
+                disabled={isPairingOnline}
                 onClick={() => handleSaveStoreCloudCode(storeCloudCode)}
-                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                ربط وحفظ
+                <KeyRound className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span>{isPairingOnline ? 'جاري الربط...' : 'ربط وتشغيل أونلاين'}</span>
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  handleCopyUrl(storeCloudCode, `كود الغرفة السحابية (${storeCloudCode})`)
+                  handleCopyUrl(effectiveStoreCode, `كود الغرفة السحابية (${effectiveStoreCode})`)
                 }
                 aria-label="نسخ كود المتجر السحابي"
                 className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
-                title="نسخ كود المتجر السحابي"
+                title="نسخ كود المتجر"
               >
                 <Copy className="h-4 w-4" />
               </button>
@@ -309,16 +485,30 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 onClick={() =>
                   setShowQrFor({
                     label: 'المنظومة الكاملة (فتح النظام على الموبايل)',
-                    url: `${baseAppUrl}?store=${encodeURIComponent(storeCloudCode)}`,
+                    url: `${baseAppUrl}?store=${encodeURIComponent(effectiveStoreCode)}`,
                   })
                 }
-                className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="مسح QR لفتح التطبيق على الموبايل"
               >
                 <QrCode className="h-4 w-4" />
                 <span>مسح بالموبايل</span>
               </button>
             </div>
+
+            {webConnectedDevices.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {webConnectedDevices.map((dev) => (
+                  <span
+                    key={dev.deviceId}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-white border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-slate-800"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span>{dev.deviceName}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {activeTab === 'apps' ? (

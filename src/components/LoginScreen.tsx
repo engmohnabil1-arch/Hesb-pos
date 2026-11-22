@@ -15,6 +15,7 @@ import {
   Clock,
   BadgeCheck,
   X,
+  Wifi,
 } from 'lucide-react';
 import {
   Branch,
@@ -34,6 +35,7 @@ import { AboutSoftwareView } from './AboutSoftwareView';
 import { verifyPinInput } from '../utils/securityEngine';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
 import { OfflineIndicator } from './PWAInstallButton';
+import type { WebStoreSyncSession } from '../utils/webStoreSync';
 
 interface LoginScreenProps {
   branches: Branch[];
@@ -76,6 +78,8 @@ interface LoginScreenProps {
   }) => void;
   onOpenSetupWizard?: () => void;
   isDeviceLocked?: boolean;
+  webSyncSession?: WebStoreSyncSession | null;
+  webSyncConnected?: boolean;
 }
 
 const ACTIVITY_LOGIN_META: Record<
@@ -233,9 +237,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onOpenLicenseModal,
   dedicatedMode = null,
   pairedDevices = [],
+  onOpenDevicesModal,
   onLoginAsOwner,
   onLoginAsCashier,
   onLoginSuccess,
+  webSyncSession = null,
+  webSyncConnected = false,
 }) => {
   const effectiveBusinessType: BusinessActivityMode =
     businessType === 'general_commercial' ? 'gym_fitness' : businessType;
@@ -724,13 +731,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="shrink-0" title="منظومة حِسبة">
             <AppLogo size="sm" theme="obsidian" />
           </div>
-          <div className="min-w-0 flex items-center gap-2">
-            <span className="text-sm font-bold text-[#0B0F14] truncate">
+          <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-bold text-[#0B0F14] leading-snug">
               {cafeName || brandInfo.nameAr}
             </span>
             <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
             <span
-              className="hidden sm:inline text-xs font-semibold truncate whitespace-nowrap"
+              className="hidden sm:inline text-xs font-semibold leading-snug"
               style={{ color: luxurySector.hex }}
             >
               {luxurySector.shortAr}
@@ -750,9 +757,32 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </span>
         </div>
 
-        {/* Zone 3: Branch & License Action */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] px-3 py-1.5 text-xs font-semibold text-[#0B0F14] whitespace-nowrap shrink-0">
+        {/* Zone 3: Web Sync Status, Branch & License Action */}
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {onOpenDevicesModal && (
+            <button
+              type="button"
+              onClick={onOpenDevicesModal}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                webSyncSession && webSyncConnected
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : webSyncSession
+                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                  : 'bg-[#F9F9F7] hover:bg-slate-100 text-[#525A65] border-[#E4E4DF]'
+              }`}
+              title="إدارة ربط الأجهزة أونلاين"
+            >
+              <Wifi className="h-3.5 w-3.5 shrink-0" />
+              <span className="tabular-nums">
+                {webSyncSession && webSyncConnected
+                  ? `أونلاين (${webSyncSession.storeCode})`
+                  : webSyncSession
+                  ? `غرفة ${webSyncSession.storeCode}`
+                  : 'ربط أونلاين'}
+              </span>
+            </button>
+          )}
+          <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#F9F9F7] border border-[#E4E4DF] px-3 py-1.5 text-xs font-semibold text-[#0B0F14] shrink-0">
             <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             {branches.length > 1 ? (
               <select
@@ -986,11 +1016,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
 
             {/* Quiet Station Metadata Footer */}
-            <div className="pt-3 border-t border-[#E4E4DF] flex items-center justify-between gap-2 text-[11px] text-[#525A65]">
-              <span className="font-medium truncate">{activeBranch.name}</span>
-              <span className="font-mono tabular-nums text-[#737B86]" dir="ltr">
-                {deviceSerial}
-              </span>
+            <div className="pt-3 border-t border-[#E4E4DF] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#525A65]">
+              <span className="font-medium">{activeBranch.name}</span>
+              <div className="flex items-center gap-2">
+                {webSyncSession && (
+                  <span className={webSyncConnected ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'}>
+                    {webSyncConnected ? `مزامنة أونلاين (${webSyncSession.storeCode})` : `غرفة ${webSyncSession.storeCode}`}
+                  </span>
+                )}
+                <span className="font-mono tabular-nums text-[#737B86]" dir="ltr">
+                  {deviceSerial}
+                </span>
+              </div>
             </div>
           </div>
 

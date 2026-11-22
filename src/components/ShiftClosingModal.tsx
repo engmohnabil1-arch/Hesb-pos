@@ -20,9 +20,10 @@ import {
 } from 'lucide-react';
 import { Order, Currency, Dialect, ShiftZReport, Branch, UserRole, Expense } from '../types';
 import { formatCurrency } from '../utils/formatters';
-import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
-import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
 import { verifyPinInput } from '../utils/securityEngine';
+import { calculateShiftExpectedSummary, closeShiftSessionAndBuildZReport } from '../services/posService';
+import { addMoney, roundMoney, sumMoney } from '../utils/money';
+import { printZReport80mm } from '../utils/printer';
 
 interface ShiftClosingModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ interface ShiftClosingModalProps {
   managerPin?: string;
   canPayoutDirectly?: boolean;
   blindShiftClosing?: boolean;
+  zReports?: ShiftZReport[];
   onConfirmCloseShift: (report: ShiftZReport) => void;
   onFinalCashierShiftLogout?: () => void;
 }
@@ -79,6 +81,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
   adminPin = '1234',
   managerPin = '2222',
   canPayoutDirectly = false,
+  zReports = [],
   onConfirmCloseShift,
   onFinalCashierShiftLogout,
 }) => {
@@ -105,6 +108,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState<string>('');
   const [submitted, setSubmitted] = useState(false);
+  const [closedReport, setClosedReport] = useState<ShiftZReport | null>(null);
   const [copiedZWhatsapp, setCopiedZWhatsapp] = useState(false);
   const [ownerWaPhone] = useState<string>(() => {
     return localStorage.getItem('hisba_owner_whatsapp') || '201000000000';
@@ -114,45 +118,9 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
 
   const isCashier = userRole === 'cashier';
 
-  // Calculate Shift Expected Totals from System Orders (Used for Owner Report)
-  const completedOrders = orders.filter((o) => o.status === 'completed');
-
-  const cashSales = completedOrders.reduce((sum, o) => {
-    if (o.paymentMethod === 'cash') return sum + o.total;
-    if (o.paymentMethod === 'split') return sum + (o.splitCashAmount ?? o.total / 2);
-    if (o.paymentMethod === 'credit') return sum + (o.paidAmount ?? 0);
-    return sum;
-  }, 0);
-
-  const visaSales = completedOrders
-    .filter(
-      (o) =>
-        o.paymentMethod === 'card' ||
-        o.paymentMethod === 'fawry' ||
-        o.paymentMethod === 'apple_pay' ||
-        o.paymentMethod === 'split'
-    )
-    .reduce(
-      (sum, o) =>
-        sum + (o.paymentMethod === 'split' ? (o.splitCardAmount ?? o.total / 2) : o.total),
-      0
-    );
-
-  const instapaySales = completedOrders
-    .filter(
-      (o) =>
-        o.paymentMethod === 'instapay' ||
-        o.paymentMethod === 'vodafone_cash' ||
-        o.paymentMethod === 'mobile_wallet'
-    )
-    .reduce((sum, o) => sum + o.total, 0);
-
-  const totalShiftSales = cashSales + visaSales + instapaySales;
-
-  // Add expense item handler
   const handleAddExpenseItem = () => {
     setValidationError('');
-    const amt = Math.max(0, parseFloat(draftExpenseAmount) || 0);
+    const amt = roundMoney(Math.max(0, parseFloat(draftExpenseAmount) || 0));
     if (amt <= 0) {
       setValidationError('يرجى كتابة مبلغ المصروف أولاً قبل الضغط على إضافة.');
       return;
@@ -164,7 +132,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
     const reason = draftExpenseReason.trim();
     setExpenseItems((prev) => [
       ...prev,
-      { id: `exp-${Date.now()}-${Math.random()}`, amount: amt, reason },
+      { id: `exp-${Date.now()}`, amount: amt, reason },
     ]);
     setDraftExpenseAmount('');
     setDraftExpenseReason('');
@@ -175,37 +143,36 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
     setExpenseItems((prev) => prev.filter((item) => item.id !== id));
   };
 
-  // Parsed Cashier Inputs (includes both added expense items + any un-added draft amount)
-  const pendingDraftExpense = Math.max(0, parseFloat(draftExpenseAmount) || 0);
-  const listedExpensesTotal = expenseItems.reduce((sum, i) => sum + i.amount, 0);
-  const parsedExtraExpenses = listedExpensesTotal + pendingDraftExpense;
-  const totalExpensesAndPayouts = drawerPayoutsTotal + parsedExtraExpenses;
+  const pendingDraftExpense = roundMoney(Math.max(0, parseFloat(draftExpenseAmount) || 0));
+  const listedExpensesTotal = sumMoney(expenseItems.map((expense) => expense.amount));
+  const parsedExtraExpenses = addMoney(listedExpensesTotal, pendingDraftExpense);
+  const totalExpensesAndPayouts = addMoney(drawerPayoutsTotal, parsedExtraExpenses);
 
   const combinedExpensesSummary = [
-    ...expenseItems.map((i) => `${i.reason} (${i.amount} ج)`),
+    ...expenseItems.map((expense) => `${expense.reason} (${expense.amount} ج)`),
     ...(pendingDraftExpense > 0
       ? [`${draftExpenseReason.trim() || 'مصاريف نثرية'} (${pendingDraftExpense} ج)`]
       : []),
   ].join(' + ');
 
-  const actualCash = Math.max(0, parseFloat(cashEntered) || 0);
-  const actualVisa = Math.max(0, parseFloat(visaEntered) || 0);
-  const actualInstapay = Math.max(0, parseFloat(instapayEntered) || 0);
-  const totalEnteredByCashier = actualCash + actualVisa + actualInstapay;
+  const actualCash = roundMoney(Math.max(0, parseFloat(cashEntered) || 0));
+  const actualVisa = roundMoney(Math.max(0, parseFloat(visaEntered) || 0));
+  const actualInstapay = roundMoney(Math.max(0, parseFloat(instapayEntered) || 0));
+  const totalEnteredByCashier = sumMoney([actualCash, actualVisa, actualInstapay]);
 
-  // Expected Amounts vs Cashier Entered Amounts
-  const expectedCashInDrawer = openingFloat + cashSales - totalExpensesAndPayouts;
-  const cashDiff = actualCash - expectedCashInDrawer;
-  const visaDiff = actualVisa - visaSales;
-  const instapayDiff = actualInstapay - instapaySales;
-
-  const totalExpectedAll = expectedCashInDrawer + visaSales + instapaySales;
-  const totalDiffAll = totalEnteredByCashier - totalExpectedAll;
+  const shiftSummary = calculateShiftExpectedSummary({
+    orders,
+    zReports,
+    branchName: currentBranch.name,
+    openingFloat,
+    totalExpensesAndPayouts,
+  });
+  const { visaSales, instapaySales, expectedCashInDrawer } = shiftSummary;
+  const totalDiffAll = roundMoney(totalEnteredByCashier - shiftSummary.totalExpectedAllMethods);
 
   const handleCloseShift = () => {
     setValidationError('');
 
-    // 1. Validate draft expense has a reason if amount > 0
     if (pendingDraftExpense > 0 && !draftExpenseReason.trim()) {
       setValidationError(
         `كتبت مبلغ مصروف (${pendingDraftExpense} ج.م) بدون كتابة السبب! اكتب بيان المصروف أو امسح المبلغ.`
@@ -213,7 +180,6 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       return;
     }
 
-    // 2. Validate that cashier either entered expenses OR confirmed "No Expenses"
     const hasAnyExpensesRecorded =
       expenseItems.length > 0 || pendingDraftExpense > 0 || drawerPayoutsTotal > 0;
     if (!hasAnyExpensesRecorded && !noExpensesConfirmed) {
@@ -223,7 +189,6 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       return;
     }
 
-    // 3. Validate that Cashier explicitly entered the Cash in Drawer!
     if (cashEntered.trim() === '') {
       setValidationError(
         'لا يمكن تقفيل الوردية قبل كتابة المبلغ الكاش الفعلي الموجود في الدرج في البند رقم (2)!'
@@ -231,48 +196,28 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       return;
     }
 
-    const newReport: ShiftZReport = {
-      id: `z-${Date.now()}`,
-      shiftNumber: `SH-${Math.floor(1000 + Math.random() * 9000)}`,
-      date: new Date().toLocaleString('ar-EG', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      branch: currentBranch.name,
+    const newReport = closeShiftSessionAndBuildZReport({
+      orders,
+      zReports,
+      branchName: currentBranch.name,
       cashierName,
-      openingCash: openingFloat,
-      drawerPayouts: totalExpensesAndPayouts,
-      extraExpensesTitle: combinedExpensesSummary || undefined,
-      expectedCash: expectedCashInDrawer,
+      openingFloat,
+      totalExpensesAndPayouts,
+      expensesSummary: combinedExpensesSummary,
       actualCashCounted: actualCash,
-      difference: cashDiff,
-      visaTotal: visaSales,
       actualVisaCounted: actualVisa,
-      visaDifference: visaDiff,
-      instapayTotal: instapaySales,
       actualInstapayCounted: actualInstapay,
-      instapayDifference: instapayDiff,
-      totalExpectedAllMethods: totalExpectedAll,
-      totalActualAllMethods: totalEnteredByCashier,
-      totalDifferenceAllMethods: totalDiffAll,
-      ordersCount: completedOrders.length,
-      totalShiftSales,
-      notes:
-        notes.trim() ||
-        (combinedExpensesSummary
-          ? `مصاريف الوردية: ${combinedExpensesSummary}`
-          : 'تقفيل وتسليم الوردية اليومية'),
-    };
+      notes,
+    });
 
+    setClosedReport(newReport);
     onConfirmCloseShift(newReport);
     setSubmitted(true);
   };
 
   const resetAndClose = () => {
     setSubmitted(false);
+    setClosedReport(null);
     setExpenseItems([]);
     setDraftExpenseAmount('');
     setDraftExpenseReason('');
@@ -506,16 +451,9 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const totalVat = completedOrders.reduce((sum, o) => sum + (o.taxAmount || 0), 0);
-                    const totalService = completedOrders.reduce((sum, o) => sum + (o.serviceChargeAmount || 0), 0);
-                    const totalExempt = completedOrders.reduce((sum, o) => sum + (o.taxExemptAmount || 0), 0);
-                    const refundedOrders = orders.filter((o) => o.status === 'refunded');
-                    const totalRefunds = refundedOrders.reduce((sum, o) => sum + o.total, 0);
-                    const creditNotesCount = refundedOrders.filter((o) => o.creditNoteNumber).length;
-                    const hijriDate = formatHijriDate(new Date(), 'ar');
-
-                    const zHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><style>@page{size:80mm auto;margin:0}body{width:76mm;margin:0 auto;padding:8px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;background:#fff}h2{text-align:center;margin:0 0 4px;font-size:14px;font-weight:700}.sub{text-align:center;font-size:10px;color:#555;margin-bottom:6px}.sec{border-top:1px solid #000;padding-top:4px;margin-top:4px;font-size:11px;font-weight:bold;text-align:center;background:#f3f3f3}.r{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed #ccc;font-size:11px}.rb{display:flex;justify-content:space-between;padding:3px 0;font-weight:700;border-bottom:1px solid #000;font-size:12px}</style></head><body><h2>تقرير Z اليومي لإغلاق الوردية</h2><div class="sub">مصلحة الضرائب وهيئة الزكاة — إشعار إغلاق معتمد</div><div class="r"><span>الفرع:</span><span>${currentBranch.name}</span></div><div class="r"><span>التاريخ الميلادي:</span><span>${new Date().toLocaleDateString('ar-EG')}</span></div><div class="r"><span>التقويم الهجري:</span><span>${hijriDate}</span></div><div class="r"><span>الكاشير:</span><span>${cashierName}</span></div><div class="r"><span>عدد الفواتير الصادرة:</span><span>${completedOrders.length} فاتورة</span></div><div class="sec">متحصلات وسائل الدفع</div><div class="r"><span>الكاش بالدرج:</span><span>${formatCurrency(actualCash, currency, dialect)}</span></div><div class="r"><span>فيزا وماكينات:</span><span>${formatCurrency(actualVisa, currency, dialect)}</span></div><div class="r"><span>إنستا باي ومحافظ:</span><span>${formatCurrency(actualInstapay, currency, dialect)}</span></div><div class="r"><span>المصاريف والنثرية:</span><span>-${formatCurrency(totalExpensesAndPayouts, currency, dialect)}</span></div><div class="sec">الوعاء الضريبي والخدمة</div><div class="r"><span>ضريبة القيمة المضافة:</span><span>${formatCurrency(totalVat, currency, dialect)}</span></div>${totalService > 0 ? `<div class="r"><span>خدمة صالة / مطاعم:</span><span>${formatCurrency(totalService, currency, dialect)}</span></div>` : ''}${totalExempt > 0 ? `<div class="r"><span>مبيعات معفاة (0%):</span><span>${formatCurrency(totalExempt, currency, dialect)}</span></div>` : ''}${refundedOrders.length > 0 ? `<div class="sec">المرتجعات والإشعارات الدائنة</div><div class="r"><span>فواتير مرتجعة (${refundedOrders.length}):</span><span>-${formatCurrency(totalRefunds, currency, dialect)}</span></div><div class="r"><span>إشعارات دائنة معتمدة:</span><span>${creditNotesCount} إشعار</span></div>` : ''}<div class="rb" style="font-size:13px;border-top:2px solid #000;margin-top:5px;padding-top:5px"><span>صافي تسليم الوردية:</span><span>${formatCurrency(totalEnteredByCashier, currency, dialect)}</span></div><div style="text-align:center;font-size:10px;margin-top:8px;border-top:1px dashed #aaa;padding-top:4px">تم التدقيق والإقفال الضريبي بنجاح</div></body></html>`;
-                    printHtmlDocumentViaIframe(zHtml);
+                    if (closedReport) {
+                      printZReport80mm(closedReport);
+                    }
                   }}
                   className="px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-900 font-semibold text-xs flex items-center gap-2 border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >

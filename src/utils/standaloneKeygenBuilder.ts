@@ -19,7 +19,11 @@ import { HESBA_ICO_BASE64 } from './hesbaIconBase64';
 import { getWindowsPrintBridgePsLines } from './directPrinter';
 import { signBootRoleAndMode } from './securityEngine';
 import { auth } from './firebaseSync';
-import { inspectSignedLicenseToken } from './licenseManager';
+import {
+  getActiveLicensePublicKeyHex,
+  getPublicShareableOrigin,
+  inspectSignedLicenseToken,
+} from './licenseManager';
 import {
   ALL_12_SECTORS_CATALOG,
   type SectorCatalogItem,
@@ -440,24 +444,72 @@ export async function parseMenuPagesViaOwnerVault(
     storeName?: string;
     defaultCostPct?: number;
   },
-  explicitIdToken?: string
+  explicitIdToken?: string,
+  externalSignal?: AbortSignal
 ): Promise<ParsedMenuParseResponse> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const resp = await fetch('/api/vault/parse-menu', {
-    method: 'POST',
-    headers: {
-      ...headers,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(params),
-  });
-  const data = (await resp.json().catch(() => ({}))) as ParsedMenuParseResponse;
-  if (!resp.ok || !data.ok) {
-    throw new Error(
-      data.error || `تعذر تحليل المنيو من الخادم (HTTP ${resp.status}).`
-    );
+  const controller = new AbortController();
+  let timedOut = false;
+  let abortedByUser = false;
+
+  const onExternalAbort = () => {
+    abortedByUser = true;
+    controller.abort();
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      throw new Error('تم إلغاء تحليل صور المنيو.');
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
   }
-  return data;
+
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 55_000);
+
+  const proto = typeof window !== 'undefined' ? window.location.protocol : 'https:';
+  const endpoint =
+    proto === 'http:' || proto === 'https:'
+      ? '/api/vault/parse-menu'
+      : `${getPublicShareableOrigin()}/api/vault/parse-menu`;
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json',
+      },
+      signal: controller.signal,
+      body: JSON.stringify(params),
+    });
+    const data = (await resp.json().catch(() => ({}))) as ParsedMenuParseResponse;
+    if (!resp.ok || !data.ok) {
+      throw new Error(
+        data.error || `تعذر تحليل المنيو من الخادم (HTTP ${resp.status}).`
+      );
+    }
+    return data;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      if (abortedByUser) {
+        throw new Error('تم إلغاء تحليل صور المنيو.');
+      }
+      if (timedOut) {
+        throw new Error(
+          'استغرق تحليل المنيو أكثر من ٥٥ ثانية — حاول تقليل عدد الصور أو ضغطها وأعد المحاولة.'
+        );
+      }
+      throw new Error('تم إيقاف طلب التحليل.');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
 }
 
 export interface OwnerVaultBackendStatus {
@@ -473,6 +525,10 @@ export interface OwnerVaultBackendStatus {
   coreBundleError?: string | null;
   authorityConsoleReady: boolean;
   authorityConsoleSizeBytes: number;
+  signingKeyConfigured?: boolean;
+  signingKeySource?: 'env' | 'local_file' | 'none';
+  publicKeyHex?: string;
+  matchesDefaultPublicKey?: boolean;
 }
 
 async function getOwnerVaultAuthHeaders(
@@ -513,6 +569,49 @@ export async function fetchOwnerVaultStatus(
     throw new Error(errText);
   }
   return (await res.json()) as OwnerVaultBackendStatus;
+}
+
+export async function initOwnerSigningKey(
+  params: {
+    mode: 'generate' | 'import';
+    privateKeyHex?: string;
+    overwrite?: boolean;
+  },
+  explicitIdToken?: string
+): Promise<{
+  ok: boolean;
+  signingKeyConfigured: boolean;
+  signingKeySource: 'local_file';
+  publicKeyHex: string;
+  matchesDefaultPublicKey: boolean;
+}> {
+  const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
+  const res = await fetch('/api/vault/init-signing-key', {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    signingKeyConfigured?: boolean;
+    signingKeySource?: 'local_file';
+    publicKeyHex?: string;
+    matchesDefaultPublicKey?: boolean;
+  };
+  if (!res.ok || !data.ok || !data.publicKeyHex) {
+    throw new Error(data.error || `تعذر تهيئة مفتاح التوقيع على الخادم (HTTP ${res.status})`);
+  }
+  return {
+    ok: true,
+    signingKeyConfigured: true,
+    signingKeySource: data.signingKeySource || 'local_file',
+    publicKeyHex: data.publicKeyHex,
+    matchesDefaultPublicKey: Boolean(data.matchesDefaultPublicKey),
+  };
 }
 
 export async function fetchProtectedCoreHtml(
@@ -774,6 +873,7 @@ export async function buildStandaloneBundleHtmlString(
   const preloadedMenuSafeJson = options?.preloadedMenu
     ? JSON.stringify(options.preloadedMenu).replace(/</g, '\\u003c')
     : 'null';
+  const activeLicensePubKeyHex = getActiveLicensePublicKeyHex();
   const bootScript = [
     S_OPEN,
     '(function(){',
@@ -782,6 +882,7 @@ export async function buildStandaloneBundleHtmlString(
     '  var embeddedLic = ' + JSON.stringify(embeddedLicRaw) + ';',
     '  var preloadedMenuObj = ' + preloadedMenuSafeJson + ';',
     '  if (preloadedMenuObj) window.__HESBA_PRELOADED_MENU__ = preloadedMenuObj;',
+    '  window.__HESBA_LICENSE_PUBLIC_KEY__ = ' + JSON.stringify(activeLicensePubKeyHex) + ';',
     '  window.__HESBA_API_ORIGIN__ = ' + JSON.stringify(runtimeOrigin) + ';',
     '  window.__HESBA_SHARED_ORIGIN__ = ' + JSON.stringify(sharedOrigin) + ';',
     '  if (embeddedSerial) memStore["hisba_device_serial_v1"] = embeddedSerial;',
@@ -853,6 +954,14 @@ export async function buildStandaloneBundleHtmlString(
     '      localStorage.setItem("royal_zreports_v3", "[]");',
     '      localStorage.setItem("royal_delivery_customers_v3", "[]");',
     '      localStorage.setItem("royal_auditlogs_v3", "[]");',
+    '      try {',
+    '        for (var kIdx = localStorage.length - 1; kIdx >= 0; kIdx--) {',
+    '          var kName = localStorage.key(kIdx) || "";',
+    '          if (/^hesba_(products|orders|recipes|kds|zreports|tables|drivers|delivery_customers|auditlogs|expenses|suppliers|wholesale|employees)_v5_/.test(kName)) {',
+    '            localStorage.setItem(kName, "[]");',
+    '          }',
+    '        }',
+    '      } catch(_eClean) {}',
     '      localStorage.setItem("hisba_gym_members_v1", "[]");',
     '      localStorage.setItem("hisba_turnstile_logs_v1", "[]");',
     '      localStorage.setItem("hisba_biometric_logs_v1", "[]");',

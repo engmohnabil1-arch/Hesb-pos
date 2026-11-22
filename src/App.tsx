@@ -38,20 +38,23 @@ import {
   PairedPosDevice,
   DynamicMenuCategory,
   StoreRealtimeFeedState,
+  getCartItemUnitPrice,
 } from './types';
 import {
   INITIAL_BRANCHES,
-  INITIAL_RECIPES,
-  INITIAL_KDS_TICKETS,
-  INITIAL_TABLES,
-  INITIAL_DRIVERS,
-  INITIAL_DELIVERY_CUSTOMERS,
   getInitialProductsForActivity,
   getInitialOrdersForActivity,
   getInitialExpensesForActivity,
   getInitialSuppliersForActivity,
   getInitialEmployeesForActivity,
   getInitialWholesaleForActivity,
+  getInitialRecipesForActivity,
+  getInitialKdsTicketsForActivity,
+  getInitialTablesForActivity,
+  getInitialDriversForActivity,
+  getInitialDeliveryCustomersForActivity,
+  getInitialZReportsForActivity,
+  getInitialAuditLogsForActivity,
 } from './data/initialData';
 import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
@@ -91,6 +94,7 @@ import {
   getSavedLicenseState,
   pullDeviceStateFromLocalBridge,
   pushDeviceStateToLocalBridge,
+  refreshLicensePublicKeyFromServer,
   syncCloudActivationForDevice,
 } from './utils/licenseManager';
 import {
@@ -112,6 +116,7 @@ import {
   getOrCreateLocalTerminalDeviceId,
   detectRuntimePlatform,
   getActiveStoreCloudCode,
+  setActiveStoreCloudCode,
 } from './utils/firebaseSync';
 import {
   getDirectPrinterStatus,
@@ -124,6 +129,7 @@ import {
   verifyBootSignature,
   getPinDigestForRole,
   setRolePinHash,
+  encryptPinForStorage,
   verifyPinInput,
 } from './utils/securityEngine';
 import {
@@ -136,38 +142,36 @@ import {
   HesbaMenuCatalogPackage,
   parseHesbaMenuPackage,
 } from './utils/menuCatalogPackage';
-
-const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
-  {
-    id: 'aud-init-1',
-    timestamp: '10:45 ص',
-    actionType: 'void_item',
-    title: 'حذف صنف (دبل سماش برجر شيدر) من الفاتورة',
-    description: 'حذف صنف (دبل سماش برجر شيدر) من الفاتورة',
-    details: 'قيمة الصنف: 185.00 ج.م',
-    cashierName: 'كريم عاشور (كاشير أول)',
-    approvedBy: 'المدير المناوب (PIN)',
-    authorizedBy: 'المدير المناوب (PIN)',
-    reason: 'العميل غير رأيه قبل التحضير (يعود للمخزون)',
-    orderNumber: 'ORD-10241',
-    amountImpact: 185,
-    isWaste: false,
-  },
-  {
-    id: 'aud-init-2',
-    timestamp: '12:20 م',
-    actionType: 'drawer_payout',
-    title: 'صرف نثرية ومشتريات طارئة من درج النقدية',
-    description: 'صرف نثرية ومشتريات طارئة من درج النقدية',
-    details: 'توريد خبز طازج ومستلزمات تشغيل',
-    cashierName: 'كريم عاشور (كاشير أول)',
-    approvedBy: 'المدير المناوب (PIN)',
-    authorizedBy: 'المدير المناوب (PIN)',
-    reason: 'توريد خبز طازج ومستلزمات تشغيل',
-    amountImpact: 180,
-    isWaste: false,
-  },
-];
+import {
+  WebStoreSyncSession,
+  WebSyncDevicePresence,
+  WebStoreSyncStateResponse,
+  getSavedWebStoreSyncSession,
+  saveWebStoreSyncSession,
+  fetchWebStoreSyncState,
+  pushWebStoreSyncDelta,
+  subscribeWebStoreSyncStream,
+  getOrCreateWebSyncDeviceId,
+} from './utils/webStoreSync';
+import {
+  applyExchangeInventoryDelta,
+  applyPurchaseReceiptStock,
+  commitOrderStockDeduction,
+  deductProductStock,
+  restoreStockFromRefund,
+  rollbackStockSnapshot,
+  setAbsoluteProductStock,
+} from './services/inventoryService';
+import {
+  buildCompletedInvoice,
+  deleteInvoiceIfAuthorized,
+} from './services/invoiceService';
+import { openShiftSession } from './services/posService';
+import {
+  addMoney,
+  calculateInvoiceTotals,
+  subtractMoney,
+} from './utils/money';
 
 export default function App() {
   // Device Serial & Anti-Piracy License State
@@ -487,6 +491,9 @@ export default function App() {
     salonGender?: 'men_barber' | 'women_salon' | 'both'
   ): boolean => {
     if (!prod || !prod.id) return false;
+    if (prod.activityMode && prod.activityMode !== mode) {
+      return false;
+    }
     if (mode === 'beauty_salon') {
       const effectiveGender =
         salonGender ||
@@ -537,14 +544,26 @@ export default function App() {
     ) {
       return false;
     }
-    if (
-      mode === 'electrical_hardware' &&
-      (catStr === 'مشويات' ||
-        catStr === 'سندوتشات' ||
-        catStr === 'مشروبات ساخنة' ||
-        catStr === 'مشروبات باردة' ||
-        catStr === 'مخبوزات وحلويات')
-    ) {
+    const isNonFnbMode =
+      mode === 'gym_fitness' ||
+      mode === 'electrical_hardware' ||
+      mode === 'bookstore_stationary' ||
+      mode === 'retail_fashion' ||
+      mode === 'perfumery' ||
+      mode === 'beauty_salon' ||
+      mode === 'produce_market' ||
+      mode === 'supermarket';
+    const fnbCategories = [
+      'مشويات',
+      'سندوتشات',
+      'بيتزا',
+      'باستا',
+      'مشروبات ساخنة',
+      'مشروبات باردة',
+      'مخبوزات وحلويات',
+      'حلويات',
+    ];
+    if (isNonFnbMode && fnbCategories.includes(catStr)) {
       return false;
     }
     return true;
@@ -646,24 +665,42 @@ export default function App() {
     return 'restaurant_cafe';
   };
 
-  const isCleanEmptyModeActive = (): boolean => {
+  const isCleanEmptyModeActive = (
+    modeOverride?: BusinessActivityMode,
+    salonGenderOverride?: 'men_barber' | 'women_salon' | 'both'
+  ): boolean => {
     try {
-      // Clear legacy stuck flag that hid default products on desktop browsers
+      // Clear legacy stuck flags that hid default products on desktop browsers
       if (localStorage.getItem('hisba_clean_empty_mode_v1')) {
         localStorage.removeItem('hisba_clean_empty_mode_v1');
         localStorage.removeItem('hisba_clean_initialized_v1');
       }
       const params = new URLSearchParams(window.location.search);
       const qClean = params.get('clean');
+      if (qClean === '0' || qClean === 'false') {
+        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+        localStorage.removeItem('hisba_clean_initialized_v2');
+        return false;
+      }
       if (qClean === '1' || qClean === 'true') {
-        localStorage.setItem('hisba_explicit_empty_catalog_v2', '1');
         return true;
       }
-      if ((window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ === true) {
+      const winClean = (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__;
+      if (winClean === false) {
+        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+        localStorage.removeItem('hisba_clean_initialized_v2');
+        return false;
+      }
+      if (winClean === true) {
         return true;
       }
-      const cleanVal = localStorage.getItem('hisba_explicit_empty_catalog_v2');
-      return cleanVal === '1' || cleanVal === 'true';
+      // Clear any stale sticky flag from an earlier ?clean=1 visit in regular web mode
+      if (localStorage.getItem('hisba_explicit_empty_catalog_v2')) {
+        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+      }
+      const targetMode = modeOverride || resolveBootActivityMode();
+      const suffix = getModeStorageKeySuffix(targetMode, salonGenderOverride);
+      return localStorage.getItem(`hisba_factory_blank_mode_v3_${suffix}`) === '1';
     } catch (_e) {
       return false;
     }
@@ -748,6 +785,8 @@ export default function App() {
       localStorage.removeItem('hisba_clean_empty_mode_v1');
       localStorage.removeItem('hisba_clean_initialized_v1');
       localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+      localStorage.removeItem('hisba_clean_initialized_v2');
+      localStorage.removeItem(`hisba_factory_blank_mode_v3_${suffix}`);
       localStorage.removeItem(`hisba_preloaded_menu_only_v1_${suffix}`);
       (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ = false;
     } catch (_e) {}
@@ -768,7 +807,7 @@ export default function App() {
     const isMenuOnlyReplaced =
       typeof localStorage !== 'undefined' &&
       localStorage.getItem(`hisba_preloaded_menu_only_v1_${suffix}`) === '1';
-    if (isCleanEmptyModeActive() || isMenuOnlyReplaced) {
+    if (isCleanEmptyModeActive(mode, salonGender) || isMenuOnlyReplaced) {
       return loadStoredState<Product[]>(storageKey, []).filter((p) =>
         isProductMatchingMode(p, mode, salonGender)
       );
@@ -790,7 +829,7 @@ export default function App() {
   ): Order[] => {
     const suffix = getModeStorageKeySuffix(mode, salonGender);
     const storageKey = `hesba_orders_v5_${suffix}`;
-    if (isCleanEmptyModeActive()) {
+    if (isCleanEmptyModeActive(mode, salonGender)) {
       return loadStoredState<Order[]>(storageKey, []).filter((o) =>
         isOrderMatchingMode(o, mode, salonGender)
       );
@@ -914,10 +953,15 @@ export default function App() {
     return [...customEmps, ...getInitialEmployeesForActivity(currentMode)];
   });
 
-  // ERP Modules State
-  const [recipes, setRecipes] = useState<BOMRecipe[]>(() =>
-    loadStoredState('royal_recipes_v3', isCleanEmptyModeActive() ? [] : INITIAL_RECIPES)
-  );
+  // ERP Modules State (100% Isolated per Business Sector)
+  const [recipes, setRecipes] = useState<BOMRecipe[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    return loadStoredState(
+      `hesba_recipes_v5_${suffix}`,
+      isCleanEmptyModeActive() ? [] : getInitialRecipesForActivity(currentMode)
+    );
+  });
   const [wholesaleCustomers, setWholesaleCustomers] = useState<WholesaleCustomer[]>(() => {
     const currentMode = resolveBootActivityMode();
     const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
@@ -930,63 +974,66 @@ export default function App() {
     );
     return [...customWs, ...getInitialWholesaleForActivity(currentMode)];
   });
-  const [kdsTickets, setKdsTickets] = useState<KdsTicket[]>(() =>
-    loadStoredState('royal_kds_v3', isCleanEmptyModeActive() ? [] : INITIAL_KDS_TICKETS)
-  );
-  const [zReports, setZReports] = useState<ShiftZReport[]>(() =>
-    loadStoredState(
-      'royal_zreports_v3',
+  const [kdsTickets, setKdsTickets] = useState<KdsTicket[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    return loadStoredState(
+      `hesba_kds_v5_${suffix}`,
+      isCleanEmptyModeActive() ? [] : getInitialKdsTicketsForActivity(currentMode)
+    );
+  });
+  const [zReports, setZReports] = useState<ShiftZReport[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    return loadStoredState(
+      `hesba_zreports_v5_${suffix}`,
       isCleanEmptyModeActive()
         ? []
-        : [
-            {
-              id: 'z-sample-morning',
-              shiftNumber: 'SH-4820',
-              date: new Date().toLocaleDateString('ar-EG') + ' · 03:00 م',
-              branch: INITIAL_BRANCHES[0].name,
-              cashierName: 'كريم عاشور (كاشير أول)',
-              openingCash: 1500,
-              drawerPayouts: 250,
-              extraExpensesTitle: 'توريد خبز طازج ومستلزمات تشغيل',
-              expectedCash: 3750,
-              actualCashCounted: 3750,
-              difference: 0,
-              visaTotal: 1450,
-              actualVisaCounted: 1450,
-              visaDifference: 0,
-              instapayTotal: 1050,
-              actualInstapayCounted: 1050,
-              instapayDifference: 0,
-              totalExpectedAllMethods: 6250,
-              totalActualAllMethods: 6250,
-              totalDifferenceAllMethods: 0,
-              ordersCount: 38,
-              totalShiftSales: 5000,
-              notes: 'إغلاق الوردية الصباحية — جميع الإيصالات والتحويلات مطابقة',
-            },
-          ]
-    )
-  );
-  const [tables, setTables] = useState<CafeTable[]>(() =>
-    loadStoredState(
-      'royal_tables_v3',
+        : getInitialZReportsForActivity(currentMode, INITIAL_BRANCHES[0].name)
+    );
+  });
+  const [tables, setTables] = useState<CafeTable[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    const initialTables = getInitialTablesForActivity(currentMode, bootGender);
+    return loadStoredState(
+      `hesba_tables_v5_${suffix}`,
       isCleanEmptyModeActive()
-        ? INITIAL_TABLES.map((t) => ({ ...t, status: 'available' as const, activeOrder: undefined }))
-        : INITIAL_TABLES
-    )
-  );
-  const [drivers, setDrivers] = useState<DeliveryDriver[]>(() =>
-    loadStoredState('royal_drivers_v3', isCleanEmptyModeActive() ? [] : INITIAL_DRIVERS)
-  );
-  const [deliveryCustomers, setDeliveryCustomers] = useState<DeliveryCustomer[]>(() =>
-    loadStoredState(
-      'royal_delivery_customers_v3',
-      isCleanEmptyModeActive() ? [] : INITIAL_DELIVERY_CUSTOMERS
-    )
-  );
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() =>
-    loadStoredState('royal_auditlogs_v3', isCleanEmptyModeActive() ? [] : INITIAL_AUDIT_LOGS)
-  );
+        ? initialTables.map((t) => ({ ...t, status: 'available' as const, activeOrder: undefined }))
+        : initialTables
+    );
+  });
+  const [drivers, setDrivers] = useState<DeliveryDriver[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    return loadStoredState(
+      `hesba_drivers_v5_${suffix}`,
+      isCleanEmptyModeActive() ? [] : getInitialDriversForActivity(currentMode)
+    );
+  });
+  const [deliveryCustomers, setDeliveryCustomers] = useState<DeliveryCustomer[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    return loadStoredState(
+      `hesba_delivery_customers_v5_${suffix}`,
+      isCleanEmptyModeActive()
+        ? []
+        : getInitialDeliveryCustomersForActivity(currentMode, bootGender)
+    );
+  });
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => {
+    const currentMode = resolveBootActivityMode();
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    return loadStoredState(
+      `hesba_auditlogs_v5_${suffix}`,
+      isCleanEmptyModeActive()
+        ? []
+        : getInitialAuditLogsForActivity(currentMode, bootGender)
+    );
+  });
 
   // Security PIN State (Stored & verified as Salted Cryptographic Digests — Zero Plaintext PINs)
   const [adminPin, setAdminPin] = useState<string>(() => getPinDigestForRole('admin'));
@@ -1056,14 +1103,14 @@ export default function App() {
       writeEncryptedJson(`hesba_suppliers_v5_${suffix}`, suppliers, serial);
       writeEncryptedJson(`hesba_expenses_v5_${suffix}`, expenses, serial);
       writeEncryptedJson(`hesba_employees_v5_${suffix}`, employees, serial);
-      writeEncryptedJson('royal_recipes_v3', recipes, serial);
+      writeEncryptedJson(`hesba_recipes_v5_${suffix}`, recipes, serial);
       writeEncryptedJson(`hesba_wholesale_v5_${suffix}`, wholesaleCustomers, serial);
-      writeEncryptedJson('royal_kds_v3', kdsTickets, serial);
-      writeEncryptedJson('royal_zreports_v3', zReports, serial);
-      writeEncryptedJson('royal_tables_v3', tables, serial);
-      writeEncryptedJson('royal_drivers_v3', drivers, serial);
-      writeEncryptedJson('royal_delivery_customers_v3', deliveryCustomers, serial);
-      writeEncryptedJson('royal_auditlogs_v3', auditLogs, serial);
+      writeEncryptedJson(`hesba_kds_v5_${suffix}`, kdsTickets, serial);
+      writeEncryptedJson(`hesba_zreports_v5_${suffix}`, zReports, serial);
+      writeEncryptedJson(`hesba_tables_v5_${suffix}`, tables, serial);
+      writeEncryptedJson(`hesba_drivers_v5_${suffix}`, drivers, serial);
+      writeEncryptedJson(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, serial);
+      writeEncryptedJson(`hesba_auditlogs_v5_${suffix}`, auditLogs, serial);
       setRolePinHash('admin', adminPin);
       setRolePinHash('manager', managerPin);
       setRolePinHash('cashier', cashierPin);
@@ -1107,16 +1154,16 @@ export default function App() {
         } else if (e.key === `hesba_products_v5_${suffix}`) {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed) && parsed.length > 0) setProducts(parsed);
-        } else if (e.key === 'royal_kds_v3') {
+        } else if (e.key === `hesba_kds_v5_${suffix}`) {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setKdsTickets(parsed);
-        } else if (e.key === 'royal_tables_v3') {
+        } else if (e.key === `hesba_tables_v5_${suffix}`) {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setTables(parsed);
         } else if (e.key === `hesba_expenses_v5_${suffix}`) {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setExpenses(parsed);
-        } else if (e.key === 'royal_zreports_v3') {
+        } else if (e.key === `hesba_zreports_v5_${suffix}`) {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setZReports(parsed);
         } else if (e.key === 'hesba_permissions_v2') {
@@ -1251,7 +1298,7 @@ export default function App() {
     'qr_menu' | 'customer_preview' | 'whatsapp_owner'
   >('qr_menu');
 
-  // Live Cloud Sync State (Firebase Firestore)
+  // Live Cloud Sync State (Web Store Sync Primary + Optional Firebase Backup)
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
@@ -1259,6 +1306,11 @@ export default function App() {
   const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() =>
     getOutboxPendingCount()
   );
+  const [webSyncSession, setWebSyncSession] = useState<WebStoreSyncSession | null>(() =>
+    getSavedWebStoreSyncSession()
+  );
+  const [webSyncConnected, setWebSyncConnected] = useState<boolean>(false);
+  const [webConnectedDevices, setWebConnectedDevices] = useState<WebSyncDevicePresence[]>([]);
   const isApplyingRemoteUpdateRef = React.useRef<boolean>(false);
 
   const handleSaveSystemSetup = (newConfig: SystemSetupConfig) => {
@@ -1382,7 +1434,7 @@ export default function App() {
     const nextOrders = loadOrdersForMode(businessType, resolvedSalonGender);
     setOrders(nextOrders);
 
-    if (!isCleanEmptyModeActive()) {
+    if (!isCleanEmptyModeActive(businessType, resolvedSalonGender)) {
       const storedExp = loadStoredState<Expense[]>(`hesba_expenses_v5_${suffix}`, []);
       const customExp = storedExp.filter(
         (e) => e.id !== 'exp-1' && e.id !== 'exp-2' && e.id !== 'exp-3' && e.id !== 'exp-4'
@@ -1417,6 +1469,56 @@ export default function App() {
         emp.id !== 'emp-4'
     );
     setEmployees([...customEmps, ...getInitialEmployeesForActivity(businessType)]);
+
+    // Switch remaining 7 sector-specific operational collections so zero restaurant leaks remain
+    const cleanMode = isCleanEmptyModeActive(businessType, resolvedSalonGender);
+    setRecipes(
+      loadStoredState<BOMRecipe[]>(
+        `hesba_recipes_v5_${suffix}`,
+        cleanMode ? [] : getInitialRecipesForActivity(businessType)
+      )
+    );
+    setKdsTickets(
+      loadStoredState<KdsTicket[]>(
+        `hesba_kds_v5_${suffix}`,
+        cleanMode ? [] : getInitialKdsTicketsForActivity(businessType)
+      )
+    );
+    setZReports(
+      loadStoredState<ShiftZReport[]>(
+        `hesba_zreports_v5_${suffix}`,
+        cleanMode
+          ? []
+          : getInitialZReportsForActivity(businessType, activeBranch.name)
+      )
+    );
+    const sectorTables = getInitialTablesForActivity(businessType, resolvedSalonGender);
+    setTables(
+      loadStoredState<CafeTable[]>(
+        `hesba_tables_v5_${suffix}`,
+        cleanMode
+          ? sectorTables.map((t) => ({ ...t, status: 'available' as const, activeOrder: undefined }))
+          : sectorTables
+      )
+    );
+    setDrivers(
+      loadStoredState<DeliveryDriver[]>(
+        `hesba_drivers_v5_${suffix}`,
+        cleanMode ? [] : getInitialDriversForActivity(businessType)
+      )
+    );
+    setDeliveryCustomers(
+      loadStoredState<DeliveryCustomer[]>(
+        `hesba_delivery_customers_v5_${suffix}`,
+        cleanMode ? [] : getInitialDeliveryCustomersForActivity(businessType, resolvedSalonGender)
+      )
+    );
+    setAuditLogs(
+      loadStoredState<AuditLogEntry[]>(
+        `hesba_auditlogs_v5_${suffix}`,
+        cleanMode ? [] : getInitialAuditLogsForActivity(businessType, resolvedSalonGender)
+      )
+    );
 
     // Update default receipt header/footer to match the active business mode & salon specialization (preserving custom store name if set)
     setReceiptSettings((prev) => {
@@ -1458,8 +1560,11 @@ export default function App() {
     }
     let cancelled = false;
     const serial = licenseState.deviceSerial;
-    syncCloudActivationForDevice(serial, systemSetup.businessType)
-      .then((res) => {
+    (async () => {
+      try {
+        await refreshLicensePublicKeyFromServer();
+        if (cancelled) return;
+        const res = await syncCloudActivationForDevice(serial, systemSetup.businessType);
         if (cancelled) return;
         if (res.status === 'activated' && res.state && res.activityMode) {
           setLicenseState(res.state);
@@ -1468,9 +1573,13 @@ export default function App() {
           }
         } else if (res.status === 'revoked' && res.state) {
           setLicenseState(res.state);
+        } else {
+          setLicenseState(getSavedLicenseState(systemSetup.businessType));
         }
-      })
-      .catch(() => {});
+      } catch {
+        // ignore network errors
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -1723,6 +1832,13 @@ export default function App() {
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       setCloudUser(u);
     });
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlStore = params.get('store');
+      if (urlStore && urlStore.trim()) {
+        setActiveStoreCloudCode(urlStore.trim().toUpperCase());
+      }
+    } catch (_e) {}
     return () => unsubAuth();
   }, []);
 
@@ -1981,6 +2097,7 @@ export default function App() {
       if (!ev.key || !ev.newValue) return;
       try {
         const activeMode = systemSetup.businessType || 'restaurant_cafe';
+        const suffix = getModeStorageKeySuffix(activeMode, systemSetup.salonGenderMode);
         if (ev.key === 'royal_receipt_settings') {
           const parsed = JSON.parse(ev.newValue);
           if (parsed && typeof parsed === 'object') {
@@ -1997,13 +2114,13 @@ export default function App() {
         } else if (ev.key === 'hisba_paired_devices_v1') {
           const parsed = JSON.parse(ev.newValue);
           if (Array.isArray(parsed)) setPairedDevices(parsed);
-        } else if (ev.key === 'royal_orders_v3') {
+        } else if (ev.key === `hesba_orders_v5_${suffix}`) {
           const parsed = JSON.parse(ev.newValue);
           if (Array.isArray(parsed)) {
             const valid = parsed.filter((o: Order) => isOrderMatchingMode(o, activeMode));
             if (valid.length > 0) setOrders(valid);
           }
-        } else if (ev.key === 'royal_kds_v3') {
+        } else if (ev.key === `hesba_kds_v5_${suffix}`) {
           const parsed = JSON.parse(ev.newValue);
           if (Array.isArray(parsed)) setKdsTickets(parsed);
         }
@@ -2017,7 +2134,189 @@ export default function App() {
       window.removeEventListener('storage', onStorageChange);
       broadcastChannelRef.current?.close();
     };
-  }, [systemSetup.businessType]);
+  }, [systemSetup.businessType, systemSetup.salonGenderMode]);
+
+  // Apply remote Web Store Sync payload into isolated local state
+  const applyRemoteWebSyncState = React.useCallback(
+    (res: WebStoreSyncStateResponse) => {
+      const currentMode = systemSetup.businessType || 'restaurant_cafe';
+      const currentGender =
+        systemSetup.salonGenderMode === 'women_salon' ? 'women_salon' : 'men_barber';
+      const expectedSector = getModeStorageKeySuffix(currentMode, currentGender);
+      if (res.sectorKey && res.sectorKey !== expectedSector) {
+        return;
+      }
+      const d = res.data || {};
+      isApplyingRemoteUpdateRef.current = true;
+      if (Array.isArray(d.orders) && d.orders.length > 0) {
+        const valid = d.orders.filter((o) => isOrderMatchingMode(o, currentMode, currentGender));
+        if (valid.length > 0) setOrders(valid);
+      }
+      if (Array.isArray(d.products) && d.products.length > 0) {
+        const valid = d.products.filter((p) => isProductMatchingMode(p, currentMode, currentGender));
+        if (valid.length > 0) setProducts(valid);
+      }
+      if (Array.isArray(d.customCategories)) setCustomCategories(d.customCategories);
+      if (Array.isArray(d.recipes)) setRecipes(d.recipes);
+      if (Array.isArray(d.kdsTickets)) setKdsTickets(d.kdsTickets);
+      if (Array.isArray(d.tables)) setTables(d.tables);
+      if (Array.isArray(d.expenses)) setExpenses(d.expenses);
+      if (Array.isArray(d.zReports)) setZReports(d.zReports);
+      if (Array.isArray(d.auditLogs)) setAuditLogs(d.auditLogs);
+      if (Array.isArray(d.suppliers)) setSuppliers(d.suppliers);
+      if (Array.isArray(d.employees)) setEmployees(d.employees);
+      if (Array.isArray(d.wholesaleCustomers)) setWholesaleCustomers(d.wholesaleCustomers);
+      if (Array.isArray(d.drivers)) setDrivers(d.drivers);
+      if (Array.isArray(d.deliveryCustomers)) setDeliveryCustomers(d.deliveryCustomers);
+      if (d.receiptSettings && typeof d.receiptSettings === 'object') {
+        setReceiptSettings(d.receiptSettings);
+      }
+      if (Array.isArray(d.pairedDevices) && d.pairedDevices.length > 0) {
+        setPairedDevices(d.pairedDevices);
+        try {
+          localStorage.setItem('hisba_paired_devices_v1', JSON.stringify(d.pairedDevices));
+        } catch (_e) {}
+      }
+      if (Array.isArray(res.connectedDevices)) {
+        setWebConnectedDevices(res.connectedDevices);
+      }
+      if (res.updatedAtIso) {
+        setLastCloudSyncIso(res.updatedAtIso);
+      }
+      window.setTimeout(() => {
+        isApplyingRemoteUpdateRef.current = false;
+      }, 350);
+    },
+    [systemSetup.businessType, systemSetup.salonGenderMode]
+  );
+
+  // Subscribe to Web Store Sync (SSE + Initial Pull — Zero Google Login Needed)
+  React.useEffect(() => {
+    if (!webSyncSession) {
+      setWebSyncConnected(false);
+      setWebConnectedDevices([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetchWebStoreSyncState(webSyncSession)
+      .then((res) => {
+        if (!cancelled) {
+          setWebSyncConnected(true);
+          applyRemoteWebSyncState(res);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setWebSyncConnected(false);
+      });
+
+    const localDevId = getOrCreateWebSyncDeviceId();
+    const unsub = subscribeWebStoreSyncStream({
+      session: webSyncSession,
+      onConnectionChange: (conn) => {
+        if (!cancelled) setWebSyncConnected(conn);
+      },
+      onUpdate: (ev) => {
+        if (cancelled) return;
+        if (Array.isArray(ev.connectedDevices)) {
+          setWebConnectedDevices(ev.connectedDevices);
+        }
+        if (ev.updatedByDeviceId && ev.updatedByDeviceId !== localDevId) {
+          fetchWebStoreSyncState(webSyncSession)
+            .then((res) => {
+              if (!cancelled) applyRemoteWebSyncState(res);
+            })
+            .catch(() => {});
+        }
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [webSyncSession, applyRemoteWebSyncState]);
+
+  // Debounced auto-push to Web Store Sync room whenever store data changes
+  React.useEffect(() => {
+    if (!webSyncSession || isApplyingRemoteUpdateRef.current) return;
+    const roleForSync: 'pos' | 'admin' | 'kds' | 'full' =
+      dedicatedMode === 'pos'
+        ? 'pos'
+        : dedicatedMode === 'admin'
+        ? 'admin'
+        : dedicatedMode === 'kds'
+        ? 'kds'
+        : userRole === 'cashier'
+        ? 'pos'
+        : 'admin';
+
+    const timer = window.setTimeout(() => {
+      pushWebStoreSyncDelta({
+        session: webSyncSession,
+        deviceRole: roleForSync,
+        deviceName:
+          roleForSync === 'pos'
+            ? `كاشير (${cashierName || activeBranch.name})`
+            : roleForSync === 'kds'
+            ? `شاشة مطبخ (${activeBranch.name})`
+            : `لوحة الإدارة (${activeBranch.name})`,
+        branchName: activeBranch.name,
+        cashierName,
+        storeName: receiptSettings.cafeName || 'حِسبة POS',
+        data: {
+          orders,
+          products,
+          customCategories,
+          recipes,
+          kdsTickets,
+          tables,
+          expenses,
+          zReports,
+          auditLogs,
+          suppliers,
+          employees,
+          wholesaleCustomers,
+          drivers,
+          deliveryCustomers,
+          receiptSettings,
+          pairedDevices,
+        },
+      })
+        .then((res) => {
+          setWebSyncConnected(true);
+          if (Array.isArray(res.connectedDevices)) {
+            setWebConnectedDevices(res.connectedDevices);
+          }
+          setLastCloudSyncIso(res.updatedAtIso);
+        })
+        .catch(() => {});
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    webSyncSession,
+    dedicatedMode,
+    userRole,
+    activeBranch.name,
+    cashierName,
+    receiptSettings,
+    orders,
+    products,
+    customCategories,
+    recipes,
+    kdsTickets,
+    tables,
+    expenses,
+    zReports,
+    auditLogs,
+    suppliers,
+    employees,
+    wholesaleCustomers,
+    drivers,
+    deliveryCustomers,
+    pairedDevices,
+  ]);
 
   // Broadcast upward changes when Cashier operates, or downward changes when Admin updates catalog/devices/branding
   React.useEffect(() => {
@@ -2068,6 +2367,58 @@ export default function App() {
       if (latestProducts.length > 0) setProducts(latestProducts);
       const latestDevices = loadStoredState<PairedPosDevice[]>('hisba_paired_devices_v1', pairedDevices);
       if (latestDevices.length > 0) setPairedDevices(latestDevices);
+
+      if (webSyncSession) {
+        const remote = await fetchWebStoreSyncState(webSyncSession).catch(() => null);
+        if (remote) {
+          applyRemoteWebSyncState(remote);
+        }
+        const roleForSync: 'pos' | 'admin' | 'kds' | 'full' =
+          dedicatedMode === 'pos'
+            ? 'pos'
+            : dedicatedMode === 'admin'
+            ? 'admin'
+            : dedicatedMode === 'kds'
+            ? 'kds'
+            : userRole === 'cashier'
+            ? 'pos'
+            : 'admin';
+        const pushed = await pushWebStoreSyncDelta({
+          session: webSyncSession,
+          deviceRole: roleForSync,
+          deviceName:
+            roleForSync === 'pos'
+              ? `كاشير (${cashierName || activeBranch.name})`
+              : roleForSync === 'kds'
+              ? `شاشة مطبخ (${activeBranch.name})`
+              : `لوحة الإدارة (${activeBranch.name})`,
+          branchName: activeBranch.name,
+          cashierName,
+          storeName: receiptSettings.cafeName || 'حِسبة POS',
+          data: {
+            orders,
+            products,
+            customCategories,
+            recipes,
+            kdsTickets,
+            tables,
+            expenses,
+            zReports,
+            auditLogs,
+            suppliers,
+            employees,
+            wholesaleCustomers,
+            drivers,
+            deliveryCustomers,
+            receiptSettings,
+            pairedDevices,
+          },
+        }).catch(() => null);
+        if (pushed) {
+          setWebSyncConnected(true);
+          setWebConnectedDevices(pushed.connectedDevices || []);
+        }
+      }
 
       if (cloudUser) {
         const flushRes = await flushStoreOutboxQueue(cloudUser);
@@ -2344,6 +2695,13 @@ export default function App() {
     setIsTemporaryBreakLock(false);
     setLastClosedShiftMessage(null);
     recordCashierClockIn(selectedName);
+    openShiftSession({
+      cashierName: selectedName,
+      role: 'cashier',
+      branchName: selectedBranch.name,
+      openingCash: floatAmount,
+      existingReports: zReports,
+    });
     setIsPosSessionArmed(true);
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
@@ -2413,6 +2771,13 @@ export default function App() {
     if (enforcedRole === 'cashier') {
       recordCashierClockIn(params.cashierName);
     }
+    openShiftSession({
+      cashierName: params.cashierName,
+      role: enforcedRole,
+      branchName: activeBranch.name,
+      openingCash: params.openingFloat,
+      existingReports: zReports,
+    });
     setIsPosSessionArmed(true);
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
@@ -2518,46 +2883,38 @@ export default function App() {
     const orderWithPrintCount: Order = {
       ...newOrder,
       id: existingOrder ? existingOrder.id : newOrder.id,
+      createdAtIso: newOrder.createdAtIso || existingOrder?.createdAtIso || new Date().toISOString(),
       printCount: existingOrder ? (existingOrder.printCount || 1) + 1 : 1,
       isEditedAfterPrint: Boolean(existingOrder),
     };
 
+    const stockCommit = commitOrderStockDeduction({
+      products,
+      order: orderWithPrintCount,
+      existingOrder: existingOrder || null,
+      transactionKey: existingOrder
+        ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
+        : `sale:${orderWithPrintCount.orderNumber}`,
+    });
+
+    if (!stockCommit.ok) {
+      setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+      return;
+    }
+
     if (existingOrder) {
-      // Update existing order in-place instead of duplicating
       setOrders((prev) =>
         prev.map((o) => (o.orderNumber === newOrder.orderNumber ? orderWithPrintCount : o))
       );
-
-      // Adjust net stock difference (restore old quantities, deduct new quantities)
-      setProducts((prev) =>
-        prev.map((prod) => {
-          const oldQty =
-            existingOrder.items.find((i) => i.product.id === prod.id)?.quantity || 0;
-          const newQty =
-            newOrder.items.find((i) => i.product.id === prod.id)?.quantity || 0;
-          const netDiff = newQty - oldQty;
-          if (netDiff !== 0) {
-            return { ...prod, stock: Math.max(0, prod.stock - netDiff) };
-          }
-          return prod;
-        })
-      );
     } else {
       setOrders((prev) => [orderWithPrintCount, ...prev]);
-
-      // Deduct stock for new order
-      setProducts((prev) =>
-        prev.map((prod) => {
-          const item = newOrder.items.find((i) => i.product.id === prod.id);
-          if (item) {
-            return { ...prod, stock: Math.max(0, prod.stock - item.quantity) };
-          }
-          return prod;
-        })
-      );
     }
 
-    // If Credit Sale (آجل / ذمم), automatically record debt in Wholesale / Credit Customers
+    if (!stockCommit.alreadyCommitted) {
+      setProducts(stockCommit.nextProducts);
+      persistProductsSafely(stockCommit.nextProducts);
+    }
+
     if (
       newOrder.paymentMethod === 'credit' &&
       (newOrder.creditDueAmount || 0) > 0
@@ -2577,8 +2934,8 @@ export default function App() {
             idx === matchIdx
               ? {
                   ...c,
-                  balanceDue: c.balanceDue + debtAmount,
-                  totalPurchased: (c.totalPurchased || 0) + newOrder.total,
+                  balanceDue: addMoney(c.balanceDue, debtAmount),
+                  totalPurchased: addMoney(c.totalPurchased || 0, newOrder.total),
                   lastOrderDate: new Date().toISOString().split('T')[0],
                 }
               : c
@@ -2821,11 +3178,89 @@ export default function App() {
   };
 
   const handleRecordWasteStock = (product: Product, quantity: number) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === product.id ? { ...p, stock: Math.max(0, p.stock - quantity) } : p
-      )
-    );
+    setProducts((prev) => {
+      const next = deductProductStock(prev, product.id, quantity);
+      persistProductsSafely(next);
+      return next;
+    });
+  };
+
+  const handleApplyPartialRefundRestock = (params: {
+    order: Order;
+    returnedLines: { product: Product; quantity: number }[];
+    restock: boolean;
+    refundReason: string;
+    totalRefundAmount: number;
+  }) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    if (params.restock) {
+      const refundItems: CartItem[] = params.returnedLines.map((line) => ({
+        product: line.product,
+        quantity: line.quantity,
+      }));
+      setProducts((prev) => {
+        const result = restoreStockFromRefund({
+          products: prev,
+          items: refundItems,
+          restockToInventory: true,
+        });
+        persistProductsSafely(result.nextProducts);
+        return result.nextProducts;
+      });
+    } else {
+      setProducts((prev) => {
+        let next = prev;
+        for (const line of params.returnedLines) {
+          next = deductProductStock(next, line.product.id, line.quantity);
+        }
+        persistProductsSafely(next);
+        return next;
+      });
+    }
+  };
+
+  const handleApplyInstantExchangeStock = (params: {
+    order: Order;
+    returnedLines: { product: Product; quantity: number }[];
+    restockReturned: boolean;
+    replacementProduct: Product;
+    replacementQty: number;
+    netPriceDiff: number;
+  }) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    setProducts((prev) => {
+      const result = applyExchangeInventoryDelta({
+        products: prev,
+        returnedLines: params.returnedLines,
+        restockReturned: params.restockReturned,
+        replacementProduct: params.replacementProduct,
+        replacementQty: params.replacementQty,
+      });
+      persistProductsSafely(result.nextProducts);
+      return result.nextProducts;
+    });
+  };
+
+  const handleDeleteInvoice = (invoiceId: string) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const targetInvoice = orders.find((inv) => inv.id === invoiceId);
+    const result = deleteInvoiceIfAuthorized(orders, invoiceId, userRole);
+    if (!result.ok) {
+      return;
+    }
+    setOrders(result.nextInvoices);
+    if (targetInvoice) {
+      handleAddAuditLog({
+        actionType: 'refund_order',
+        title: `حذف الفاتورة (${targetInvoice.orderNumber}) بواسطة الأدمن`,
+        description: `تم حذف الفاتورة بقيمة ${targetInvoice.total.toFixed(2)} ج.م`,
+        cashierName,
+        approvedBy: 'الأدمن',
+        reason: 'حذف إداري من سجل الفواتير',
+        orderNumber: targetInvoice.orderNumber,
+        amountImpact: targetInvoice.total,
+      });
+    }
   };
 
   const handleConfirmManagerRefundOrder = (
@@ -2837,7 +3272,6 @@ export default function App() {
     const targetOrder = orderPendingManagerRefund;
     const resolvedApprover = approvedByLabel || 'مدير الفرع / الأونر (PIN)';
 
-    // If manager selected to reopen the invoice in POS to edit items or discount:
     if (reason && reason.includes('إعادة فتح الفاتورة في الكاشير')) {
       setReopenedOrderForPos(targetOrder);
       handleAddAuditLog({
@@ -2874,15 +3308,16 @@ export default function App() {
     }).catch(() => {});
 
     if (!isWaste) {
-      setProducts((prev) =>
-        prev.map((prod) => {
-          const item = targetOrder.items.find((i) => i.product.id === prod.id);
-          if (item) {
-            return { ...prod, stock: prod.stock + item.quantity };
-          }
-          return prod;
-        })
-      );
+      setProducts((prev) => {
+        const result = restoreStockFromRefund({
+          products: prev,
+          items: targetOrder.items,
+          restockToInventory: true,
+          refundTransactionKey: `refund:${targetOrder.id}`,
+        });
+        persistProductsSafely(result.nextProducts);
+        return result.nextProducts;
+      });
     }
 
     handleAddAuditLog({
@@ -2901,7 +3336,6 @@ export default function App() {
     setReceiptOrder(null);
   };
 
-  // Table Handlers
   const handleAddTable = (newTableData: Omit<CafeTable, 'id'>) => {
     const newTable: CafeTable = {
       ...newTableData,
@@ -2941,43 +3375,51 @@ export default function App() {
       ? allTableItems.filter((_, idx) => !paymentInfo?.partialItemIndices?.includes(idx))
       : [];
 
-    const paidSubtotal = Number(
-      paidItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0).toFixed(2)
+    const rawPaidSubtotal = paidItems.reduce(
+      (sum, item) => addMoney(sum, getCartItemUnitPrice(item) * item.quantity),
+      0
     );
-    const taxRate = (systemSetup.taxRatePercent ?? 14) / 100;
-    const taxAmount = Number((paidSubtotal * taxRate).toFixed(2));
-    const total = Number((paidSubtotal + taxAmount).toFixed(2));
+    const totals = calculateInvoiceTotals({
+      subtotal: rawPaidSubtotal,
+      taxRatePercent: systemSetup.taxRatePercent ?? 14,
+      taxPricingMode: receiptSettings.taxPricingMode,
+      serviceChargePercent: receiptSettings.serviceChargePercent,
+      enableServiceCharge: receiptSettings.enableServiceCharge,
+    });
 
-    const completedOrder: Order = {
-      id: `ord-${Date.now()}`,
-      orderNumber: isPartialByItem
-        ? `${table.activeOrder.orderNumber}-P`
-        : table.activeOrder.orderNumber,
-      timestamp: new Date().toLocaleTimeString('ar-EG', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
-      branch: activeBranch.name,
+    const completedOrder = buildCompletedInvoice({
+      existingInvoices: orders,
+      items: paidItems,
+      branchName: activeBranch.name,
+      taxNumber: activeBranch.taxNumber,
       cashierName,
       orderType: 'dine_in',
+      paymentMethod: paymentInfo?.paymentMethod ?? 'cash',
       tableNumber: table.tableNumber,
       guestCount: table.activeOrder.guestCount,
       customerName: table.activeOrder.customerName,
-      items: paidItems,
-      subtotal: paidSubtotal,
-      taxAmount,
-      discountAmount: 0,
-      total,
-      paidAmount: paymentInfo?.paidAmount ?? total,
+      taxRatePercent: systemSetup.taxRatePercent ?? 14,
+      receiptSettings,
+      paidAmount: paymentInfo?.paidAmount ?? totals.total,
       changeAmount: paymentInfo?.changeAmount ?? 0,
-      paymentMethod: paymentInfo?.paymentMethod ?? 'cash',
-      status: 'completed',
-      printCount: 1,
-      invoiceQrData: `ROYAL-COFFEE|${activeBranch.taxNumber}|${Date.now()}|${total.toFixed(2)}`,
-    };
+    });
+
+    const stockCommit = commitOrderStockDeduction({
+      products,
+      order: completedOrder,
+      transactionKey: `sale:${completedOrder.orderNumber}`,
+    });
+    if (!stockCommit.ok) {
+      setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+      return;
+    }
 
     setOrders((prev) => [completedOrder, ...prev]);
+    if (!stockCommit.alreadyCommitted) {
+      setProducts(stockCommit.nextProducts);
+      persistProductsSafely(stockCommit.nextProducts);
+    }
+
     pushStoreOrderRealtime({
       user: cloudUser,
       brandName: receiptSettings.cafeName || 'حِسبة POS',
@@ -2988,25 +3430,13 @@ export default function App() {
       },
     }).catch(() => {});
 
-    // Deduct stock for paid table items
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const item = paidItems.find((i) => i.product.id === prod.id);
-        if (item) {
-          return { ...prod, stock: Math.max(0, prod.stock - item.quantity) };
-        }
-        return prod;
-      })
-    );
-
     setTables((prev) =>
       prev.map((t) => {
         if (t.id !== table.id) return t;
         if (remainingItems.length > 0 && t.activeOrder) {
-          const remainingSubtotal = Number(
-            remainingItems
-              .reduce((sum, item) => sum + item.product.price * item.quantity, 0)
-              .toFixed(2)
+          const remainingSubtotal = remainingItems.reduce(
+            (sum, item) => addMoney(sum, getCartItemUnitPrice(item) * item.quantity),
+            0
           );
           return {
             ...t,
@@ -3042,7 +3472,7 @@ export default function App() {
           const existingItems = t.activeOrder?.items || [];
           const combinedItems = [...existingItems, ...items];
           const newSubtotal = combinedItems.reduce(
-            (s, it) => s + it.product.price * it.quantity,
+            (s, it) => s + getCartItemUnitPrice(it) * it.quantity,
             0
           );
           return {
@@ -3110,7 +3540,7 @@ export default function App() {
         ? sourceTable.activeOrder.items.filter((_, idx) => !partialItemIndices!.includes(idx))
         : [];
 
-      // Merge items into target table (combine quantities of identical product IDs without custom notes)
+      // Merge items into target table (combine quantities of identical product IDs & variants without custom notes)
       const existingTargetItems = targetTable.activeOrder?.items || [];
       const mergedTargetItems: CartItem[] = [...existingTargetItems];
 
@@ -3120,7 +3550,9 @@ export default function App() {
             existing.product.id === movedItem.product.id &&
             (existing.notes || '') === (movedItem.notes || '') &&
             (existing.selectedRoast || '') === (movedItem.selectedRoast || '') &&
-            (existing.selectedGrind || '') === (movedItem.selectedGrind || '')
+            (existing.selectedGrind || '') === (movedItem.selectedGrind || '') &&
+            (existing.selectedVariantId || '') === (movedItem.selectedVariantId || '') &&
+            (existing.selectedVariantLabel || '') === (movedItem.selectedVariantLabel || '')
         );
         if (matchIndex >= 0) {
           mergedTargetItems[matchIndex] = {
@@ -3136,13 +3568,13 @@ export default function App() {
 
       const newTargetSubtotal = Number(
         mergedTargetItems
-          .reduce((sum, it) => sum + it.product.price * it.quantity, 0)
+          .reduce((sum, it) => sum + getCartItemUnitPrice(it) * it.quantity, 0)
           .toFixed(2)
       );
 
       const newRemainingSubtotal = Number(
         remainingSourceItems
-          .reduce((sum, it) => sum + it.product.price * it.quantity, 0)
+          .reduce((sum, it) => sum + getCartItemUnitPrice(it) * it.quantity, 0)
           .toFixed(2)
       );
 
@@ -3297,8 +3729,8 @@ export default function App() {
         c.id === customerId
           ? {
               ...c,
-              balanceDue: c.balanceDue + amount,
-              totalPurchased: (c.totalPurchased || 0) + amount,
+              balanceDue: addMoney(c.balanceDue, amount),
+              totalPurchased: addMoney(c.totalPurchased || 0, amount),
               lastOrderDate: new Date().toISOString().split('T')[0],
             }
           : c
@@ -3307,11 +3739,7 @@ export default function App() {
 
     if (productId && productQty && productQty > 0) {
       setProducts((prev) => {
-        const next = prev.map((p) =>
-          p.id === productId
-            ? { ...p, stock: Math.max(0, Number((p.stock - productQty).toFixed(3))) }
-            : p
-        );
+        const next = deductProductStock(prev, productId, productQty);
         persistProductsSafely(next);
         return next;
       });
@@ -3388,7 +3816,9 @@ export default function App() {
     setZReports((prev) => {
       const next = [report, ...prev];
       try {
-        localStorage.setItem('royal_zreports_v3', JSON.stringify(next));
+        const activeMode = systemSetup.businessType || 'restaurant_cafe';
+        const suffix = getModeStorageKeySuffix(activeMode, systemSetup.salonGenderMode);
+        writeEncryptedJson(`hesba_zreports_v5_${suffix}`, next, licenseState.deviceSerial);
       } catch (_e) {}
       return next;
     });
@@ -3417,7 +3847,9 @@ export default function App() {
       setExpenses((prev) => {
         const nextExp = [closingExpense, ...prev];
         try {
-          localStorage.setItem('royal_expenses_v3', JSON.stringify(nextExp));
+          const activeMode = systemSetup.businessType || 'restaurant_cafe';
+          const suffix = getModeStorageKeySuffix(activeMode, systemSetup.salonGenderMode);
+          writeEncryptedJson(`hesba_expenses_v5_${suffix}`, nextExp, licenseState.deviceSerial);
         } catch (_e) {}
         return nextExp;
       });
@@ -3503,7 +3935,7 @@ export default function App() {
   const handleUpdateProductStock = (productId: string, newStock: number) => {
     if (!requireActivatedLicenseForOperation()) return;
     setProducts((prev) => {
-      const next = prev.map((p) => (p.id === productId ? { ...p, stock: newStock } : p));
+      const next = setAbsoluteProductStock(prev, productId, newStock);
       persistProductsSafely(next);
       return next;
     });
@@ -3511,8 +3943,12 @@ export default function App() {
 
   const handleAddProduct = (prod: Product) => {
     if (!requireActivatedLicenseForOperation()) return;
+    const stamped: Product = {
+      ...prod,
+      activityMode: prod.activityMode || systemSetup.businessType || 'restaurant_cafe',
+    };
     setProducts((prev) => {
-      const next = [prod, ...prev];
+      const next = [stamped, ...prev];
       persistProductsSafely(next);
       return next;
     });
@@ -3520,8 +3956,12 @@ export default function App() {
 
   const handleEditProduct = (updatedProd: Product) => {
     if (!requireActivatedLicenseForOperation()) return;
+    const stamped: Product = {
+      ...updatedProd,
+      activityMode: updatedProd.activityMode || systemSetup.businessType || 'restaurant_cafe',
+    };
     setProducts((prev) => {
-      const next = prev.map((p) => (p.id === updatedProd.id ? updatedProd : p));
+      const next = prev.map((p) => (p.id === stamped.id ? stamped : p));
       persistProductsSafely(next);
       return next;
     });
@@ -3532,8 +3972,13 @@ export default function App() {
     extraCustomCategories?: DynamicMenuCategory[]
   ) => {
     if (!requireActivatedLicenseForOperation()) return;
-    setProducts(updatedProducts);
-    persistProductsSafely(updatedProducts);
+    const mode = systemSetup.businessType || 'restaurant_cafe';
+    const stampedList = updatedProducts.map((p) => ({
+      ...p,
+      activityMode: p.activityMode || mode,
+    }));
+    setProducts(stampedList);
+    persistProductsSafely(stampedList);
     if (extraCustomCategories) {
       setCustomCategories(extraCustomCategories);
       persistCustomCategoriesSafely(extraCustomCategories);
@@ -3552,6 +3997,7 @@ export default function App() {
 
     const normalizedIncomingProducts: Product[] = pkg.products.map((p, idx) => ({
       ...p,
+      activityMode: activeMode,
       id: p.id && p.id.startsWith('prod-') ? p.id : `prod-menu-${Date.now()}-${idx}`,
     }));
 
@@ -3658,19 +4104,15 @@ export default function App() {
         s.id === supplierId
           ? {
               ...s,
-              balanceDue: Math.max(0, s.balanceDue - returnAmount),
-              totalPurchases: Math.max(0, s.totalPurchases - returnAmount),
+              balanceDue: Math.max(0, subtractMoney(s.balanceDue, returnAmount)),
+              totalPurchases: Math.max(0, subtractMoney(s.totalPurchases, returnAmount)),
             }
           : s
       )
     );
     if (productId && quantity && quantity > 0) {
       setProducts((prev) => {
-        const next = prev.map((p) =>
-          p.id === productId
-            ? { ...p, stock: Math.max(0, Number((p.stock - quantity).toFixed(3))) }
-            : p
-        );
+        const next = deductProductStock(prev, productId, quantity);
         persistProductsSafely(next);
         return next;
       });
@@ -3788,6 +4230,8 @@ export default function App() {
           onLoginAsCashier={handleLoginAsCashier}
           onLoginSuccess={handleUnifiedLoginSuccess}
           isDeviceLocked={Boolean(getLockedDeviceActivity())}
+          webSyncSession={webSyncSession}
+          webSyncConnected={webSyncConnected}
         />
 
         <DeviceSetupWizardModal
@@ -3839,7 +4283,12 @@ export default function App() {
           branches={branches}
           activeBranch={activeBranch}
           businessType={systemSetup.businessType}
+          storeName={receiptSettings.cafeName}
           onForceSyncNow={handleTriggerManualCloudSync}
+          webSyncSession={webSyncSession}
+          webSyncConnected={webSyncConnected}
+          webConnectedDevices={webConnectedDevices}
+          onWebSyncSessionChange={setWebSyncSession}
           lastCloudSyncTime={
             lastCloudSyncIso
               ? new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG', {
@@ -3981,7 +4430,7 @@ export default function App() {
           onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
           onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
           onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          isCloudConnected={Boolean(cloudUser)}
+          isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
           isSyncingCloud={isSyncingCloud}
           licenseTrialDaysLeft={
             licenseState.isActivated
@@ -4186,6 +4635,8 @@ export default function App() {
             onEditDrawerPayout={handleEditExpense}
             onDeleteDrawerPayout={handleDeleteExpense}
             onRecordWasteStock={handleRecordWasteStock}
+            onApplyPartialRefundRestock={handleApplyPartialRefundRestock}
+            onApplyInstantExchangeStock={handleApplyInstantExchangeStock}
             reopenedOrder={reopenedOrderForPos}
             onClearReopenedOrder={() => setReopenedOrderForPos(null)}
             scannedProduct={scannedProductForPos}
@@ -4282,10 +4733,10 @@ export default function App() {
               setQrMenuModalInitialTab(tab || 'qr_menu');
               setIsQrMenuModalOpen(true);
             }}
-            isCloudConnected={Boolean(cloudUser)}
+            isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
             isOnline={isOnline}
             isSyncingCloud={isSyncingCloud}
-            storeCloudCode={getActiveStoreCloudCode(cloudUser?.uid)}
+            storeCloudCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
             pendingOutboxCount={pendingOutboxCount}
             liveFeedState={liveStoreFeed}
             onSyncNow={handleTriggerManualCloudSync}
@@ -4354,29 +4805,21 @@ export default function App() {
             onReturnSupplierPurchase={handleReturnSupplierPurchase}
             onReceivePurchaseOrder={(supplierId, totalAmount, paidAmount, grnItems) => {
               const targetSup = suppliers.find((s) => s.id === supplierId);
-              const creditPart = Math.max(0, totalAmount - paidAmount);
+              const creditPart = Math.max(0, subtractMoney(totalAmount, paidAmount));
               setSuppliers((prev) =>
                 prev.map((sup) =>
                   sup.id === supplierId
                     ? {
                         ...sup,
-                        totalPurchases: sup.totalPurchases + totalAmount,
-                        balanceDue: sup.balanceDue + creditPart,
+                        totalPurchases: addMoney(sup.totalPurchases, totalAmount),
+                        balanceDue: addMoney(sup.balanceDue, creditPart),
                         lastDelivery: new Date().toISOString().split('T')[0],
                       }
                     : sup
                 )
               );
               setProducts((prev) => {
-                const next = prev.map((prod) => {
-                  const matchedLine = grnItems.find((i) => i.productId === prod.id);
-                  if (!matchedLine) return prod;
-                  return {
-                    ...prod,
-                    stock: prod.stock + matchedLine.quantity,
-                    cost: matchedLine.unitCost || prod.cost,
-                  };
-                });
+                const next = applyPurchaseReceiptStock(prev, grnItems);
                 persistProductsSafely(next);
                 return next;
               });
@@ -4464,10 +4907,13 @@ export default function App() {
             dialect={dialect}
             activeBranch={activeBranch}
             businessType={systemSetup.businessType}
+            userRole={userRole}
+            cashierName={cashierName}
+            onDeleteInvoice={userRole === 'admin' ? handleDeleteInvoice : undefined}
             ownerEmail={systemSetup.ownerAlertEmail || 'engmohnabil1@gmail.com'}
-            isCloudConnected={Boolean(cloudUser)}
+            isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
             lastCloudSyncIso={lastCloudSyncIso}
-            storeCloudCode={getActiveStoreCloudCode(cloudUser?.uid)}
+            storeCloudCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
             pendingOutboxCount={pendingOutboxCount}
             onSyncNow={handleTriggerManualCloudSync}
             onOpenCloudModal={() => setIsCloudModalOpen(true)}
@@ -4607,6 +5053,7 @@ export default function App() {
         isOpen={isShiftClosingOpen}
         onClose={() => setIsShiftClosingOpen(false)}
         orders={orders}
+        zReports={zReports}
         currentBranch={activeBranch}
         currency={currency}
         dialect={dialect}
@@ -4650,20 +5097,24 @@ export default function App() {
         onTriggerManualCloudSync={handleTriggerManualCloudSync}
         products={products}
         onBulkUpdateProducts={(updatedProducts) => {
-          setProducts(updatedProducts);
-          persistProductsSafely(updatedProducts);
+          const mode = systemSetup.businessType || 'restaurant_cafe';
+          const stamped = updatedProducts.map((p) => ({
+            ...p,
+            activityMode: p.activityMode || mode,
+          }));
+          setProducts(stamped);
+          persistProductsSafely(stamped);
         }}
         currentStoreName={receiptSettings.cafeName}
         currentBusinessType={systemSetup.businessType}
         pendingOutboxCount={pendingOutboxCount}
+        webSyncSession={webSyncSession}
+        webSyncConnected={webSyncConnected}
+        webConnectedDevices={webConnectedDevices}
+        onWebSyncSessionChange={setWebSyncSession}
         onFactoryResetNewStore={(cfg) => {
-          // 1. Update System Setup & Business Mode
-          const nextSetup: SystemSetupConfig = {
-            ...systemSetup,
-            businessType: cfg.businessType,
-          };
-          setSystemSetup(nextSetup);
-          localStorage.setItem('royal_system_setup', JSON.stringify(nextSetup));
+          // 1. Update System Setup & Business Mode cleanly (switches & isolates all sector collections)
+          handleSelectBusinessType(cfg.businessType, systemSetup.salonGenderMode, true);
 
           // 2. Update Store Branding & Receipt Header
           const nextReceipt: ReceiptSettings = {
@@ -4674,21 +5125,27 @@ export default function App() {
           };
           handleSaveReceiptSettings(nextReceipt);
 
-          // 3. Update Admin PIN
-          if (cfg.newAdminPin) {
-            setAdminPin(cfg.newAdminPin);
-            localStorage.setItem('bunni_admin_pin_v1', JSON.stringify(cfg.newAdminPin));
+          // 3. Update Admin PIN via encrypted storage (NEVER plaintext)
+          if (cfg.newAdminPin && cfg.newAdminPin.trim()) {
+            const encryptedPin = encryptPinForStorage(cfg.newAdminPin.trim());
+            setAdminPin(encryptedPin);
+            setRolePinHash('admin', encryptedPin);
           }
 
-          // 4. Clear all Demo Transactions (Orders, KDS, Expenses, Z-Reports, Audit Logs, Wastage, Active Tables)
+          // 4. Clear all Demo Transactions (Orders, KDS, Expenses, Z-Reports, Audit Logs, Recipes, Wastage, Active Tables)
           setOrders([]);
           setKdsTickets([]);
           setExpenses([]);
           setZReports([]);
           setAuditLogs([]);
+          setRecipes([]);
           setDrawerPayoutsTotal(0);
-          setTables((prev) =>
-            prev.map((t) => ({
+          const sectorTables = getInitialTablesForActivity(
+            cfg.businessType,
+            systemSetup.salonGenderMode
+          );
+          setTables(
+            sectorTables.map((t) => ({
               ...t,
               status: 'available',
               activeOrder: undefined,
@@ -4702,13 +5159,24 @@ export default function App() {
           } catch (_e) {}
 
           // 5. Handle Menu Catalog Scope
+          const targetSuffix = getModeStorageKeySuffix(cfg.businessType, systemSetup.salonGenderMode);
           if (cfg.resetScope === 'factory_blank_store') {
+            try {
+              localStorage.setItem(`hisba_factory_blank_mode_v3_${targetSuffix}`, '1');
+            } catch (_e) {}
             setProducts([]);
-            persistProductsSafely([]);
+            setCustomCategories([]);
+            persistProductsSafely([], cfg.businessType, systemSetup.salonGenderMode);
+            persistCustomCategoriesSafely([], cfg.businessType, systemSetup.salonGenderMode);
           } else {
-            const freshCatalog = getBaseCatalogForMode(cfg.businessType);
+            try {
+              localStorage.removeItem(`hisba_factory_blank_mode_v3_${targetSuffix}`);
+            } catch (_e) {}
+            const freshCatalog = getBaseCatalogForMode(cfg.businessType, systemSetup.salonGenderMode);
             setProducts(freshCatalog);
-            persistProductsSafely(freshCatalog);
+            setCustomCategories([]);
+            persistProductsSafely(freshCatalog, cfg.businessType, systemSetup.salonGenderMode);
+            persistCustomCategoriesSafely([], cfg.businessType, systemSetup.salonGenderMode);
           }
         }}
       />
@@ -4724,7 +5192,12 @@ export default function App() {
         branches={branches}
         activeBranch={activeBranch}
         businessType={systemSetup.businessType}
+        storeName={receiptSettings.cafeName}
         onForceSyncNow={handleTriggerManualCloudSync}
+        webSyncSession={webSyncSession}
+        webSyncConnected={webSyncConnected}
+        webConnectedDevices={webConnectedDevices}
+        onWebSyncSessionChange={setWebSyncSession}
         lastCloudSyncTime={
           lastCloudSyncIso
             ? new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG', {

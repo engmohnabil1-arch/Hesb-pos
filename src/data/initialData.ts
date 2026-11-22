@@ -13,6 +13,8 @@ import {
   DeliveryDriver,
   DeliveryCustomer,
   BusinessActivityMode,
+  ShiftZReport,
+  AuditLogEntry,
 } from '../types';
 import { hashCredential } from '../utils/securityEngine';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
@@ -4249,4 +4251,426 @@ export function getInitialWholesaleForActivity(mode?: BusinessActivityMode): Who
   }
 
   return INITIAL_WHOLESALE;
+}
+
+export function getInitialRecipesForActivity(mode?: BusinessActivityMode): BOMRecipe[] {
+  if (!mode || mode === 'restaurant_cafe') {
+    return INITIAL_RECIPES;
+  }
+  if (mode === 'cafe_only') {
+    return [
+      {
+        id: 'rec-cafe-1',
+        productName: 'سبانش لاتيه مثلج سبيشيال (Ice Spanish Latte)',
+        category: 'مشروبات باردة',
+        ingredients: [
+          { name: 'بن إسبريسو سبيشيال دبل شوت', amount: 18, unit: 'جرام', cost: 14 },
+          { name: 'حليب طازج كامل الدسم', amount: 180, unit: 'مل', cost: 10 },
+          { name: 'حليب مكثف محلى وثلج', amount: 40, unit: 'جرام', cost: 8 },
+        ],
+        totalCost: 32,
+        sellingPrice: 85,
+        profitMargin: 62.4,
+      },
+      {
+        id: 'rec-cafe-2',
+        productName: 'كابتشينو أرابيكا كريمي (Cappuccino)',
+        category: 'مشروبات ساخنة',
+        ingredients: [
+          { name: 'بن إسبريسو محمص متوسط', amount: 18, unit: 'جرام', cost: 14 },
+          { name: 'حليب مبخر وفوم ناعم', amount: 160, unit: 'مل', cost: 9 },
+        ],
+        totalCost: 23,
+        sellingPrice: 70,
+        profitMargin: 67.1,
+      },
+    ];
+  }
+  if (mode === 'patisserie_sweets') {
+    return [
+      {
+        id: 'rec-swt-1',
+        productName: 'كنافة بالمانجو والقشطة الفلاحي (صينية كيلو)',
+        category: 'حلويات شرقية',
+        ingredients: [
+          { name: 'كنافة شعر طازجة بالسمن البلدي', amount: 450, unit: 'جرام', cost: 95 },
+          { name: 'مانجو فص طبيعي وكريمة لباني', amount: 400, unit: 'جرام', cost: 110 },
+          { name: 'شربات فانيليا وتغليف فاخر', amount: 150, unit: 'جرام', cost: 25 },
+        ],
+        totalCost: 230,
+        sellingPrice: 380,
+        profitMargin: 39.5,
+      },
+      {
+        id: 'rec-swt-2',
+        productName: 'تورتة لوتس ونوتيلا سبيشيال مقاس 26',
+        category: 'تورت وجاتوهات',
+        ingredients: [
+          { name: 'كيك إسفنجي شوكولاتة وفانيليا', amount: 600, unit: 'جرام', cost: 75 },
+          { name: 'سبريد لوتس ونوتيلا وكريمة شانتيه', amount: 500, unit: 'جرام', cost: 165 },
+        ],
+        totalCost: 240,
+        sellingPrice: 460,
+        profitMargin: 47.8,
+      },
+    ];
+  }
+  if (mode === 'coffee_mill_only') {
+    return [
+      {
+        id: 'rec-mill-1',
+        productName: 'كرواسون فرنسي بالزبدة الطبيعية (باتش 12 قطعة)',
+        category: 'المخبوزات الصباحية',
+        ingredients: [
+          { name: 'دقيق مخبوزات فاخر وزبدة نيوزيلندي', amount: 750, unit: 'جرام', cost: 140 },
+          { name: 'خميرة وسكر وبيض وتوريق', amount: 180, unit: 'جرام', cost: 40 },
+        ],
+        totalCost: 180,
+        sellingPrice: 420,
+        profitMargin: 57.1,
+      },
+    ];
+  }
+  if (mode === 'perfumery') {
+    return [
+      {
+        id: 'rec-prf-1',
+        productName: 'تركيبة عطر عود رويال سويسري (زجاجة 100 مل)',
+        category: 'عطور مركبة',
+        ingredients: [
+          { name: 'زيت خام عود رويال سويسري مركز', amount: 28, unit: 'مل', cost: 145 },
+          { name: 'كحول طبي نقي 99% ومثبت فرنسي', amount: 72, unit: 'مل', cost: 22 },
+          { name: 'زجاجة كريستال 100 مل + أتوميزر ذهبي', amount: 1, unit: 'قطعة', cost: 33 },
+        ],
+        totalCost: 200,
+        sellingPrice: 450,
+        profitMargin: 55.6,
+      },
+    ];
+  }
+  // All non-F&B/non-formula sectors (Gym, Electrical, Supermarket, Fashion, Bookstore, Produce, Salon)
+  return [];
+}
+
+export function getInitialKdsTicketsForActivity(mode?: BusinessActivityMode): KdsTicket[] {
+  if (!mode || mode === 'restaurant_cafe') {
+    return INITIAL_KDS_TICKETS;
+  }
+  if (mode === 'cafe_only') {
+    return [
+      {
+        id: 'kds-cafe-1',
+        orderNumber: 'ORD-2011',
+        customerName: 'طاولة 2 - ركن الإسبريسو',
+        timestamp: 'منذ دقيقتين',
+        elapsedMinutes: 2,
+        status: 'preparing',
+        items: [
+          { name: 'سبانش لاتيه مثلج (Ice Spanish Latte)', quantity: 2, notes: 'حليب شوفان — ثلج متوسط' },
+          { name: 'فلات وايت مزدوج (Double Shot)', quantity: 1, notes: 'تحميص إثيوبي متوسط' },
+        ],
+      },
+      {
+        id: 'kds-cafe-2',
+        orderNumber: 'ORD-2012',
+        customerName: 'تيك أواي - أ/ سيف الدين',
+        timestamp: 'الآن',
+        elapsedMinutes: 0,
+        status: 'new',
+        items: [
+          { name: 'فرابتشينو كراميل بارد', quantity: 2, notes: 'إكسترا ويبنج كريم' },
+        ],
+      },
+    ];
+  }
+  if (mode === 'patisserie_sweets') {
+    return [
+      {
+        id: 'kds-swt-1',
+        orderNumber: 'ORD-3014',
+        customerName: 'استلام صالة — م/ ندى محمود',
+        timestamp: 'منذ 3 دقائق',
+        elapsedMinutes: 3,
+        status: 'preparing',
+        items: [
+          { name: 'تورتة شوكولاتة وبندق مقاس 26', quantity: 1, notes: 'كتابة: عيد ميلاد سعيد على الشوكولاتة' },
+          { name: 'علبة كنافة بالمانجو (كيلو)', quantity: 1 },
+        ],
+      },
+    ];
+  }
+  if (mode === 'coffee_mill_only') {
+    return [
+      {
+        id: 'kds-mill-1',
+        orderNumber: 'ORD-4010',
+        customerName: 'تجهيز طلب فرن الصباح',
+        timestamp: 'منذ دقيقتين',
+        elapsedMinutes: 2,
+        status: 'preparing',
+        items: [
+          { name: 'كرواسون فرنسي بالزبدة الطبيعية', quantity: 4, notes: 'تسخين سريع قبل التغليف' },
+          { name: 'باتيه جبنة رومي وزيتون ساخن', quantity: 3 },
+        ],
+      },
+    ];
+  }
+  // Gym, Electrical, Supermarket, Fashion, Bookstore, Perfumery, Produce, Salon do NOT have kitchen KDS food tickets
+  return [];
+}
+
+export function getInitialTablesForActivity(
+  mode?: BusinessActivityMode,
+  salonGender?: 'men_barber' | 'women_salon' | 'both'
+): CafeTable[] {
+  if (!mode || mode === 'restaurant_cafe') {
+    return INITIAL_TABLES;
+  }
+  if (mode === 'cafe_only') {
+    const cafeProds = getInitialProductsForActivity('cafe_only');
+    return [
+      {
+        id: 'tbl-c1',
+        tableNumber: 'C1',
+        section: 'ركن الإسبريسو الداخلي',
+        capacity: 4,
+        status: 'occupied',
+        activeOrder: cafeProds[0]
+          ? {
+              orderNumber: 'CAF-2041',
+              customerName: 'د/ كريم عبد الحميد',
+              guestCount: 2,
+              openedAt: 'منذ 15 دقيقة',
+              subtotal: cafeProds[0].price * 2,
+              items: [{ product: cafeProds[0], quantity: 2 }],
+            }
+          : undefined,
+      },
+      { id: 'tbl-c2', tableNumber: 'C2', section: 'ركن الإسبريسو الداخلي', capacity: 2, status: 'available' },
+      { id: 'tbl-c3', tableNumber: 'T1', section: 'التراس الخارجي', capacity: 4, status: 'available' },
+      { id: 'tbl-c4', tableNumber: 'T2', section: 'التراس الخارجي', capacity: 6, status: 'available' },
+      { id: 'tbl-c5', tableNumber: 'VIP 1', section: 'صالة العمل والاجتماعات', capacity: 6, status: 'available' },
+    ];
+  }
+  if (mode === 'patisserie_sweets') {
+    return [
+      { id: 'tbl-s1', tableNumber: 'P1', section: 'طاولات الضيافة والقهوة', capacity: 4, status: 'available' },
+      { id: 'tbl-s2', tableNumber: 'P2', section: 'طاولات الضيافة والقهوة', capacity: 4, status: 'available' },
+      { id: 'tbl-s3', tableNumber: 'P3', section: 'ركن العائلات', capacity: 6, status: 'available' },
+    ];
+  }
+  if (mode === 'beauty_salon') {
+    const isWomen =
+      salonGender === 'women_salon' || resolveActiveSalonGenderMode() === 'women_salon';
+    if (isWomen) {
+      return [
+        { id: 'tbl-sw1', tableNumber: 'كابينة 1', section: 'قسم الشعر والبروتين', capacity: 1, status: 'available' },
+        { id: 'tbl-sw2', tableNumber: 'كابينة 2', section: 'قسم الميكب والأظافر', capacity: 1, status: 'available' },
+        { id: 'tbl-sw3', tableNumber: 'VIP العرائس', section: 'غرفة تجهيز العروسة VIP', capacity: 2, status: 'available' },
+      ];
+    }
+    return [
+      { id: 'tbl-sm1', tableNumber: 'كرسي 1', section: 'الصالة الرئيسية', capacity: 1, status: 'available' },
+      { id: 'tbl-sm2', tableNumber: 'كرسي 2', section: 'الصالة الرئيسية', capacity: 1, status: 'available' },
+      { id: 'tbl-sm3', tableNumber: 'غرفة VIP', section: 'تجهيز العرسان VIP', capacity: 1, status: 'available' },
+    ];
+  }
+  // Retail, Gym, Electrical, Supermarket, etc. do not have dining tables
+  return [];
+}
+
+export function getInitialDriversForActivity(mode?: BusinessActivityMode): DeliveryDriver[] {
+  if (mode === 'gym_fitness' || mode === 'general_commercial' || mode === 'beauty_salon') {
+    return [];
+  }
+  if (!mode || mode === 'restaurant_cafe') {
+    return INITIAL_DRIVERS;
+  }
+  return INITIAL_DRIVERS.map((d) => ({
+    ...d,
+    status: 'available',
+    activeDeliveriesCount: 0,
+    completedOrdersToday: 0,
+    totalCollectedCashToday: 0,
+    earnedCommissionToday: 0,
+    storeDueAmountToday: 0,
+  }));
+}
+
+export function getInitialDeliveryCustomersForActivity(
+  mode?: BusinessActivityMode,
+  salonGender?: 'men_barber' | 'women_salon' | 'both'
+): DeliveryCustomer[] {
+  if (!mode || mode === 'restaurant_cafe') {
+    return INITIAL_DELIVERY_CUSTOMERS;
+  }
+  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+    return [];
+  }
+  const prods = getInitialProductsForActivity(mode, salonGender);
+  const p0 = prods[0];
+  const p1 = prods[1] || prods[0];
+  const sectorNote =
+    mode === 'electrical_hardware'
+      ? 'عميل مقاولات كهربائية — يفضل التواصل قبل إرسال المندوب'
+      : mode === 'supermarket'
+      ? 'عميل طلبات منزلية يومية — توصيل أمام الباب'
+      : mode === 'bookstore_stationary'
+      ? 'عميل أدوات مكتبية وطباعة — التوصيل للمكتب'
+      : mode === 'perfumery'
+      ? 'عميل عطور خاصة — محتفظ بتركيبته المعتمدة'
+      : mode === 'produce_market'
+      ? 'عميل فرز طازج يومي — تغليف محكم'
+      : mode === 'patisserie_sweets'
+      ? 'عميل تورت وحلويات — توصيل مبرد'
+      : mode === 'retail_fashion'
+      ? 'عميل ملابس — إمكانية المعاينة قبل الاستلام'
+      : 'عميل مميز — التوصيل السريع للفرع الرئيسي';
+
+  return [
+    {
+      id: `dc-${mode}-1`,
+      name: 'م/ شريف عثمان',
+      phone: '01224455667',
+      altPhone: '01009988771',
+      zone: 'المعادي - دجلة',
+      address: 'المعادي - دجلة شارع 206 عمارة 14 الدور 3',
+      buildingFloor: 'عمارة 14 - الدور 3',
+      landmark: 'بجوار المدرسة الأمريكية',
+      defaultDeliveryFee: 25,
+      notes: sectorNote,
+      ordersCount: 6,
+      totalSpent: p0 ? Number((p0.price * 2).toFixed(2)) : 500,
+      lastOrderDate: new Date().toISOString().split('T')[0],
+      lastOrderItems: p0 ? [{ product: p0, quantity: 1 }] : [],
+    },
+    {
+      id: `dc-${mode}-2`,
+      name: 'أ/ نرمين سامي',
+      phone: '01115566778',
+      zone: 'المعادي - شارع 9',
+      address: 'المعادي - شارع 9 الرئيسي برج الأطباء',
+      buildingFloor: 'الدور 2',
+      landmark: 'أمام محطة المترو',
+      defaultDeliveryFee: 20,
+      notes: sectorNote,
+      ordersCount: 4,
+      totalSpent: p1 ? Number((p1.price * 2).toFixed(2)) : 350,
+      lastOrderDate: new Date().toISOString().split('T')[0],
+      lastOrderItems: p1 ? [{ product: p1, quantity: 1 }] : [],
+    },
+  ];
+}
+
+export function getInitialZReportsForActivity(
+  mode?: BusinessActivityMode,
+  branchName: string = INITIAL_BRANCHES[0].name
+): ShiftZReport[] {
+  const sampleOrders = getInitialOrdersForActivity(mode);
+  const sampleTotal = Number(
+    sampleOrders.reduce((s, o) => s + (o.status === 'completed' ? o.total : 0), 0).toFixed(2)
+  );
+  const memoBySector: Record<string, string> = {
+    gym_fitness: 'مصاريف مياه معدنية ومناديل تعقيم وأدوات نظافة للاستقبال',
+    electrical_hardware: 'مصاريف أكياس تغليف وشريط لحام وتوصيل طلبية سريعة',
+    supermarket: 'مصاريف أكياس كاشير وبكر ريسيت ومستلزمات نظافة',
+    retail_fashion: 'مصاريف أكياس براند و شماعات ومستلزمات تغليف',
+    bookstore_stationary: 'مصاريف دبابيس وتغليف حلزوني وبكر ريسيت',
+    perfumery: 'مصاريف زجاجات اختبار وسرنغات سحب وعلب هدايا',
+    produce_market: 'مصاريف أكياس تعبئة وبكر ميزان إلكتروني وتلج حفظ',
+    beauty_salon: 'مصاريف فوط استخدام مرة واحدة ومطهرات تعقيم',
+    patisserie_sweets: 'مصاريف علب كرتون للتورت وأكياس تغليف وبكر ريسيت',
+    cafe_only: 'مصاريف ثلج وفلاتر ورقية وأكواب تيك أواي',
+    coffee_mill_only: 'مصاريف أكياس ورقية وأكياس تفريغ بن وبكر ريسيت',
+    restaurant_cafe: 'توريد خبز طازج ومستلزمات تشغيل',
+  };
+  const activeKey = mode || 'restaurant_cafe';
+  const memo = memoBySector[activeKey] || 'مستلزمات تشغيل الفرع اليومية';
+
+  return [
+    {
+      id: `z-sample-${activeKey}`,
+      shiftNumber: 'SH-4820',
+      date: new Date().toLocaleDateString('ar-EG') + ' · 03:00 م',
+      branch: branchName,
+      cashierName: 'كريم عاشور',
+      openingCash: 1500,
+      drawerPayouts: 150,
+      extraExpensesTitle: memo,
+      expectedCash: Number((1500 - 150 + sampleTotal * 0.5).toFixed(2)),
+      actualCashCounted: Number((1500 - 150 + sampleTotal * 0.5).toFixed(2)),
+      difference: 0,
+      visaTotal: Number((sampleTotal * 0.3).toFixed(2)),
+      actualVisaCounted: Number((sampleTotal * 0.3).toFixed(2)),
+      visaDifference: 0,
+      instapayTotal: Number((sampleTotal * 0.2).toFixed(2)),
+      actualInstapayCounted: Number((sampleTotal * 0.2).toFixed(2)),
+      instapayDifference: 0,
+      totalExpectedAllMethods: Number((1500 - 150 + sampleTotal).toFixed(2)),
+      totalActualAllMethods: Number((1500 - 150 + sampleTotal).toFixed(2)),
+      totalDifferenceAllMethods: 0,
+      ordersCount: sampleOrders.length,
+      totalShiftSales: sampleTotal,
+      notes: `إغلاق الوردية الصباحية — جميع الإيصالات والتحويلات مطابقة (${memo})`,
+    },
+  ];
+}
+
+export function getInitialAuditLogsForActivity(
+  mode?: BusinessActivityMode,
+  salonGender?: 'men_barber' | 'women_salon' | 'both'
+): AuditLogEntry[] {
+  const prods = getInitialProductsForActivity(mode, salonGender);
+  const firstProd = prods[0];
+  const itemTitle = firstProd?.nameAr || 'صنف بالنشاط';
+  const itemPrice = firstProd?.price || 150;
+
+  const expenseMemoBySector: Record<string, string> = {
+    gym_fitness: 'شراء عبوات مطهر ومناديل تعقيم وأكواب مياه للاشتراكات',
+    electrical_hardware: 'شراء بكر شريط لحام ومستلزمات تغليف شحنات المقاولين',
+    supermarket: 'شراء بكر ريسيت حراري وأكياس كاشير سريعة',
+    retail_fashion: 'شراء أكياس تغليف مطبوعة واستيكرات باركود',
+    bookstore_stationary: 'شراء عبوة أحبار طابعة وبكر ريسيت للمكتبة',
+    perfumery: 'شراء زجاجات تستر وعلب هدايا عاجلة',
+    produce_market: 'شراء أكياس تغليف طازجة وثلج لحفظ الخضار',
+    beauty_salon: 'شراء شفرات وأدوات تعقيم واستخدام فردي',
+    patisserie_sweets: 'شراء شرائط ستان وعلب تورت سريعة',
+    cafe_only: 'شراء ثلج مكعبات وفلاتر قهوة إضافية',
+    coffee_mill_only: 'شراء أكياس تغليف محكم وملصقات أوزان',
+    restaurant_cafe: 'توريد خبز طازج ومستلزمات تشغيل',
+  };
+  const memo =
+    expenseMemoBySector[mode || 'restaurant_cafe'] || 'مستلزمات تشغيل سريعة من الدرج';
+
+  return [
+    {
+      id: `aud-init-${mode || 'rest'}-1`,
+      timestamp: '10:45 ص',
+      actionType: 'void_item',
+      title: `تعديل/إلغاء (${itemTitle}) قبل الإغلاق النهائي`,
+      description: `تعديل/إلغاء (${itemTitle}) قبل الإغلاق النهائي`,
+      details: `قيمة الصنف: ${itemPrice.toFixed(2)} ج.م`,
+      cashierName: 'كريم عاشور',
+      approvedBy: 'المدير المناوب (PIN)',
+      authorizedBy: 'المدير المناوب (PIN)',
+      reason: 'العميل غير رأيه قبل الدفع النهائي',
+      orderNumber: 'ORD-10241',
+      amountImpact: itemPrice,
+      isWaste: false,
+    },
+    {
+      id: `aud-init-${mode || 'rest'}-2`,
+      timestamp: '12:20 م',
+      actionType: 'drawer_payout',
+      title: 'صرف نثرية ومشتريات طارئة من درج النقدية',
+      description: 'صرف نثرية ومشتريات طارئة من درج النقدية',
+      details: memo,
+      cashierName: 'كريم عاشور',
+      approvedBy: 'المدير المناوب (PIN)',
+      authorizedBy: 'المدير المناوب (PIN)',
+      reason: memo,
+      amountImpact: 120,
+      isWaste: false,
+    },
+  ];
 }

@@ -1,0 +1,309 @@
+import {
+  CartItem,
+  DeliveryAggregatorPlatform,
+  DeliveryDetails,
+  Invoice,
+  OrderType,
+  PaymentMethod,
+  ReceiptSettings,
+  ShiftZReport,
+  getCartItemUnitPrice,
+} from '../types/Invoice';
+import { AppPermissions, UserRole } from '../types/User';
+import { DEFAULT_STORE_CONFIG } from '../config/storeConfig';
+import { generateInvoiceQrData } from '../utils/formatters';
+import { DEFAULT_DELIVERY_AGGREGATORS, DEFAULT_VIRTUAL_BRANDS } from '../utils/i18n';
+import {
+  calculateInvoiceTotals,
+  multiplyMoney,
+  percentOfMoney,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from '../utils/money';
+import { generateUuidV4, generateZatcaTlvBase64 } from '../utils/taxAndEInvoicingEngine';
+
+const INVOICE_SEQ_STORAGE_PREFIX = 'hisba_invoice_seq_v1_';
+const SHIFT_SEQ_STORAGE_PREFIX = 'hisba_shift_seq_v1_';
+
+function parseInvoiceSequence(orderNumber: string, year: number): number {
+  const formattedMatch = new RegExp(`^${DEFAULT_STORE_CONFIG.invoicePrefix}-${year}-(\\d+)$`).exec(
+    orderNumber.trim()
+  );
+  if (formattedMatch) {
+    return parseInt(formattedMatch[1], 10) || 0;
+  }
+  return 0;
+}
+
+export function getNextSequentialInvoiceNumber(
+  existingInvoices: readonly Invoice[],
+  targetYear: number = new Date().getFullYear()
+): string {
+  const storageKey = `${INVOICE_SEQ_STORAGE_PREFIX}${targetYear}`;
+  let storedSequence = 0;
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      storedSequence = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+    }
+  } catch {
+    storedSequence = 0;
+  }
+
+  let maxObservedSequence = 0;
+  for (const invoice of existingInvoices) {
+    const seq = parseInvoiceSequence(invoice.orderNumber || '', targetYear);
+    if (seq > maxObservedSequence) {
+      maxObservedSequence = seq;
+    }
+  }
+
+  const nextSequence = Math.max(storedSequence, maxObservedSequence) + 1;
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(storageKey, String(nextSequence));
+    }
+  } catch {
+    // ignore storage quota failure
+  }
+
+  return `${DEFAULT_STORE_CONFIG.invoicePrefix}-${targetYear}-${String(nextSequence).padStart(5, '0')}`;
+}
+
+export function getNextSequentialShiftNumber(
+  existingReports: readonly ShiftZReport[],
+  targetYear: number = new Date().getFullYear()
+): string {
+  const storageKey = `${SHIFT_SEQ_STORAGE_PREFIX}${targetYear}`;
+  let storedSequence = 0;
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      storedSequence = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+    }
+  } catch {
+    storedSequence = 0;
+  }
+
+  let maxObservedSequence = 0;
+  const pattern = new RegExp(`^${DEFAULT_STORE_CONFIG.shiftPrefix}-${targetYear}-(\\d+)$`);
+  for (const report of existingReports) {
+    const match = pattern.exec((report.shiftNumber || '').trim());
+    if (match) {
+      const seq = parseInt(match[1], 10) || 0;
+      if (seq > maxObservedSequence) maxObservedSequence = seq;
+    }
+  }
+
+  const nextSequence = Math.max(storedSequence, maxObservedSequence) + 1;
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(storageKey, String(nextSequence));
+    }
+  } catch {
+    // ignore storage quota failure
+  }
+
+  return `${DEFAULT_STORE_CONFIG.shiftPrefix}-${targetYear}-${String(nextSequence).padStart(4, '0')}`;
+}
+
+export interface BuildInvoiceParams {
+  existingInvoices: readonly Invoice[];
+  editingOrderNumber?: string | null;
+  items: readonly CartItem[];
+  branchName: string;
+  taxNumber: string;
+  cashierName: string;
+  orderType: OrderType;
+  paymentMethod: PaymentMethod;
+  tableNumber?: string;
+  guestCount?: number;
+  customerName?: string;
+  customerPhone?: string;
+  deliveryDetails?: DeliveryDetails;
+  discountPercent?: number;
+  cashbackDiscount?: number;
+  taxRatePercent?: number;
+  receiptSettings?: ReceiptSettings;
+  paidAmount?: number;
+  changeAmount?: number;
+  splitCashAmount?: number;
+  splitCardAmount?: number;
+  creditDueAmount?: number;
+  aggregatorPlatform?: DeliveryAggregatorPlatform;
+  aggregatorOrderReference?: string;
+  virtualBrandId?: string;
+}
+
+export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
+  const now = new Date();
+  const createdAtIso = now.toISOString();
+  const invoiceNumber =
+    params.editingOrderNumber || getNextSequentialInvoiceNumber(params.existingInvoices);
+
+  const rawSubtotal = sumMoney(
+    params.items.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
+
+  const effectiveDeliveryFee =
+    params.orderType === 'delivery' ? params.deliveryDetails?.deliveryFee ?? 0 : 0;
+
+  const totals = calculateInvoiceTotals({
+    subtotal: rawSubtotal,
+    discountPercent: params.discountPercent ?? 0,
+    cashbackDiscount: params.cashbackDiscount ?? 0,
+    taxRatePercent: params.taxRatePercent ?? params.receiptSettings?.taxRatePercent ?? 14,
+    taxPricingMode: params.receiptSettings?.taxPricingMode ?? 'tax_exclusive',
+    serviceChargePercent: params.receiptSettings?.serviceChargePercent ?? 0,
+    enableServiceCharge: Boolean(params.receiptSettings?.enableServiceCharge),
+    deliveryFee: effectiveDeliveryFee,
+  });
+
+  const taxExemptAmount = sumMoney(
+    params.items
+      .filter((cartItem) => cartItem.product.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
+
+  const sellerName = params.receiptSettings?.cafeName || params.branchName;
+  const sellerTaxNumber = params.receiptSettings?.taxNumber || params.taxNumber || '300000000000003';
+
+  const invoiceQrData = generateInvoiceQrData(
+    params.branchName,
+    sellerTaxNumber,
+    createdAtIso,
+    totals.total,
+    totals.taxAmount
+  );
+
+  const zatcaTlvBase64 = generateZatcaTlvBase64({
+    sellerName,
+    vatNumber: sellerTaxNumber,
+    timestampIso: createdAtIso,
+    totalWithVat: totals.total,
+    vatAmount: totals.taxAmount,
+  });
+
+  const aggregatorConfig =
+    params.orderType === 'delivery' && params.aggregatorPlatform
+      ? DEFAULT_DELIVERY_AGGREGATORS.find((agg) => agg.id === params.aggregatorPlatform)
+      : undefined;
+  const aggregatorCommissionPercent = aggregatorConfig?.defaultCommissionPercent ?? 0;
+  const aggregatorCommissionAmount =
+    params.orderType === 'delivery' && aggregatorCommissionPercent > 0
+      ? percentOfMoney(totals.total, aggregatorCommissionPercent)
+      : undefined;
+  const netAfterAggregatorCommission =
+    aggregatorCommissionAmount !== undefined
+      ? subtractMoney(totals.total, aggregatorCommissionAmount)
+      : undefined;
+
+  const virtualBrand =
+    params.virtualBrandId && params.virtualBrandId !== 'all'
+      ? DEFAULT_VIRTUAL_BRANDS.find((brand) => brand.id === params.virtualBrandId)
+      : undefined;
+
+  return {
+    id: `ord-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    orderNumber: invoiceNumber,
+    timestamp: now.toLocaleTimeString('ar-EG', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }),
+    createdAtIso,
+    branch: params.branchName,
+    cashierName: params.cashierName,
+    orderType: params.orderType,
+    tableNumber: params.orderType === 'dine_in' ? params.tableNumber || 'T1' : undefined,
+    guestCount: params.orderType === 'dine_in' ? params.guestCount : undefined,
+    customerName: params.customerName || undefined,
+    customerPhone: params.customerPhone || undefined,
+    deliveryDetails: params.deliveryDetails,
+    items: params.items.map((cartItem) => ({ ...cartItem })),
+    subtotal: totals.subtotal,
+    taxAmount: totals.taxAmount,
+    discountAmount: totals.discountAmount,
+    total: totals.total,
+    paidAmount: roundMoney(params.paidAmount ?? totals.total),
+    changeAmount: roundMoney(params.changeAmount ?? 0),
+    splitCashAmount:
+      params.paymentMethod === 'split' ? roundMoney(params.splitCashAmount ?? 0) : undefined,
+    splitCardAmount:
+      params.paymentMethod === 'split' ? roundMoney(params.splitCardAmount ?? 0) : undefined,
+    creditDueAmount:
+      params.paymentMethod === 'credit' ? roundMoney(params.creditDueAmount ?? 0) : undefined,
+    printCount: 1,
+    paymentMethod: params.paymentMethod,
+    status: 'completed',
+    invoiceQrData,
+    eInvoiceUuid: generateUuidV4(),
+    zatcaTlvBase64,
+    etaStatus: params.receiptSettings?.eInvoiceSystem === 'eta_egypt' ? 'draft' : undefined,
+    serviceChargeAmount: totals.serviceChargeAmount,
+    taxExemptAmount,
+    taxableAmount: totals.taxableAmount,
+    isTaxInclusive: params.receiptSettings?.taxPricingMode === 'tax_inclusive',
+    isLocked: Boolean(params.receiptSettings?.lockAfterPrint),
+    aggregatorPlatform: params.orderType === 'delivery' ? params.aggregatorPlatform : undefined,
+    aggregatorCommissionPercent:
+      params.orderType === 'delivery' ? aggregatorCommissionPercent : undefined,
+    aggregatorCommissionAmount,
+    netAfterAggregatorCommission,
+    aggregatorOrderReference:
+      params.orderType === 'delivery' && params.aggregatorOrderReference
+        ? params.aggregatorOrderReference.trim()
+        : undefined,
+    virtualBrandId: virtualBrand?.id,
+    virtualBrandName: virtualBrand?.nameAr,
+  };
+}
+
+export function canUserDeleteInvoice(role: UserRole): boolean {
+  return role === 'admin';
+}
+
+export function canUserRefundInvoice(role: UserRole, permissions?: AppPermissions): boolean {
+  if (role === 'admin') return true;
+  if (role === 'manager') return permissions?.manager?.canVoidAndRefund !== false;
+  return false;
+}
+
+export function canUserViewAllSales(role: UserRole): boolean {
+  return role === 'admin' || role === 'manager' || role === 'accountant';
+}
+
+export function getVisibleInvoicesForRole(
+  invoices: readonly Invoice[],
+  role: UserRole,
+  currentCashierName: string
+): Invoice[] {
+  if (canUserViewAllSales(role)) {
+    return [...invoices];
+  }
+  const normalizedCashier = currentCashierName.trim().toLowerCase();
+  return invoices.filter(
+    (invoice) => (invoice.cashierName || '').trim().toLowerCase() === normalizedCashier
+  );
+}
+
+export function deleteInvoiceIfAuthorized(
+  invoices: readonly Invoice[],
+  invoiceId: string,
+  role: UserRole
+): { ok: boolean; nextInvoices: Invoice[]; errorMessage?: string } {
+  if (!canUserDeleteInvoice(role)) {
+    return {
+      ok: false,
+      nextInvoices: [...invoices],
+      errorMessage: 'غير مسموح للكاشير بحذف الفواتير. هذه الصلاحية خاصة بالأدمن فقط.',
+    };
+  }
+  return {
+    ok: true,
+    nextInvoices: invoices.filter((invoice) => invoice.id !== invoiceId),
+  };
+}

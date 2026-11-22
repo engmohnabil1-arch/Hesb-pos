@@ -9,3 +9,4 @@ coverage/
 developer-vault/hesba-private-key*.json
 developer-vault/*.key
 private-vault/
+.hesba-store-sync/

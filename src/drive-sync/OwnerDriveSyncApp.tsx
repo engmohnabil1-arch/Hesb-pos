@@ -62,9 +62,13 @@ import {
   uploadDriveFile,
 } from '../utils/googleDriveUploader';
 import {
+  ACTIVITY_LICENSE_CODES,
+  DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX,
   getActivityArabicTitle,
+  getActiveLicensePublicKeyHex,
   getPublicShareableOrigin,
   inspectSignedLicenseToken,
+  setActiveLicensePublicKeyHex,
   type InspectedSignedLicense,
 } from '../utils/licenseManager';
 import { DeterministicQrSvg } from '../components/SmartQrMenuModal';
@@ -86,6 +90,7 @@ import {
   fetchOwnerVaultStatus,
   fetchPrivateAuthorityConsoleBytes,
   fetchProtectedCoreHtml,
+  initOwnerSigningKey,
   type OwnerVaultBackendStatus,
 } from '../utils/standaloneKeygenBuilder';
 import type { HesbaMenuCatalogPackage } from '../utils/menuCatalogPackage';
@@ -192,8 +197,6 @@ function buildSectorDriveReadme(variant: SectorUploadVariant): string {
 
 const DRIVE_GUIDE_FILENAME = '00 - ابدأ من هنا - دليل التشغيل والتفعيل السريع.html';
 const DRIVE_MANIFEST_FILENAME = 'hesba-release-manifest.json';
-const EXPECTED_PUBLIC_KEY_HEX =
-  '2351fb73abd7efa197b02cd53f60c4b70664fb7b5c0a05790dd9abe13ecb178a';
 
 interface DriveReleaseManifest {
   version: number;
@@ -207,7 +210,7 @@ interface DriveReleaseManifest {
   publicKeyHex: string;
 }
 
-function buildAuthorityFolderReadme(): string {
+function buildAuthorityFolderReadme(shortPublicKey: string): string {
   return [
     '====================================================================',
     '  برنامج تفعيل التراخيص المعزول للمالك فقط — م. محمد نبيل',
@@ -219,13 +222,13 @@ function buildAuthorityFolderReadme(): string {
     '  2) ارفع له ملف مفتاحك الشخصي (hesba-private-key.local.json) المحفوظ في حاسوبك',
     '     أو فلاشتك (تنزيله يتم من استوديو التطوير فقط ولا يُرفع إلى Google Drive لأمانك).',
     '  3) أدخل سيريال جهاز العميل (HSB-XXXX-XXXX) واختر قطاعه واضغط توليد.',
-    '• المفتاح العام المعتمد في هذه الحزمة: 2351fb...178a',
+    `• المفتاح العام المعتمد في هذه الحزمة: ${shortPublicKey}`,
     '• تحذير: لا تشارك هذا المجلد ولا ترسل محتوياته لأي عميل نهائياً.',
     '====================================================================',
   ].join('\r\n');
 }
 
-function buildDriveStartHereGuideHtml(): string {
+function buildDriveStartHereGuideHtml(shortPublicKey: string): string {
   const sectorRows = ALL_13_SECTOR_VARIANTS.map(
     (v) => `
       <tr>
@@ -271,7 +274,7 @@ function buildDriveStartHereGuideHtml(): string {
     '<body>',
     '  <div class="hero">',
     '    <div class="hero-inner">',
-    '      <div class="badge">خزنة الإصدارات الرسمية — م. محمد نبيل (Ed25519 Key: 2351fb...178a)</div>',
+    `      <div class="badge">خزنة الإصدارات الرسمية — م. محمد نبيل (Ed25519 Key: ${shortPublicKey})</div>`,
     '      <h1>ابدأ من هنا: دليل استخدام وتشغيل وتفعيل منظومة حِسبة على أي جهاز</h1>',
     '      <p>هذا الملف يشرح لك ببساطة معنى كل مجلد وكل ملف داخل Google Drive وكيف تشغّل البرنامج وتفعّله على كمبيوتر خارجي أو جهاز عميل في دقيقتين.</p>',
     '    </div>',
@@ -337,7 +340,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
   const [selectedVariantKeys, setSelectedVariantKeys] = useState<string[]>(() =>
     ALL_13_SECTOR_VARIANTS.map((v) => v.variantKey)
   );
-  const [driveCleanStart, setDriveCleanStart] = useState<boolean>(true);
+  const [driveCleanStart, setDriveCleanStart] = useState<boolean>(false);
   const [includeHtmlBundles, setIncludeHtmlBundles] = useState<boolean>(true);
   const [includeExeWizard, setIncludeExeWizard] = useState<boolean>(true);
   const [includeApkZip, setIncludeApkZip] = useState<boolean>(false);
@@ -373,7 +376,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
   const [selectedRole, setSelectedRole] = useState<'pos_only' | 'admin_only' | 'kds_only' | 'all'>('all');
   const [customStoreName, setCustomStoreName] = useState<string>('');
   const [pairingStoreCode, setPairingStoreCode] = useState<string>('');
-  const [cleanStart, setCleanStart] = useState<boolean>(true);
+  const [cleanStart, setCleanStart] = useState<boolean>(false);
   const [embeddedHsb2Input, setEmbeddedHsb2Input] = useState<string>('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [activePreloadedMenu, setActivePreloadedMenu] =
@@ -458,6 +461,9 @@ export const OwnerDriveSyncApp: React.FC = () => {
       const idToken = await authUser.getIdToken();
       const status = await fetchOwnerVaultStatus(idToken);
       setVaultStatus(status);
+      if (status.publicKeyHex) {
+        setActiveLicensePublicKeyHex(status.publicKeyHex);
+      }
       if (status.coreBundleError) {
         setVaultStatusError(status.coreBundleError);
       }
@@ -474,6 +480,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
       setIsLoadingVaultStatus(false);
     }
   }, [authUser]);
+
+  const activePublicKeyHex =
+    vaultStatus?.publicKeyHex ||
+    getActiveLicensePublicKeyHex() ||
+    DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX;
+  const shortPublicKey = `${activePublicKeyHex.slice(0, 6)}...${activePublicKeyHex.slice(-4)}`;
 
   const checkDriveReleaseManifest = useCallback(
     async (explicitVault?: OwnerVaultBackendStatus | null) => {
@@ -574,7 +586,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
           return;
         }
 
-        const keyMismatch = manifest.publicKeyHex !== EXPECTED_PUBLIC_KEY_HEX;
+        const expectedPkForCheck =
+          activeVault.publicKeyHex ||
+          getActiveLicensePublicKeyHex() ||
+          DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX;
+        const keyMismatch = manifest.publicKeyHex !== expectedPkForCheck;
         const hashMismatch = Boolean(
           activeVault.coreBundleHash &&
             manifest.coreBundleHash &&
@@ -822,6 +838,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
         setVaultStatus(freshVaultAfterCore);
       }
 
+      const livePublicKeyHex =
+        freshVaultAfterCore?.publicKeyHex || activePublicKeyHex;
+      if (freshVaultAfterCore?.publicKeyHex) {
+        setActiveLicensePublicKeyHex(freshVaultAfterCore.publicKeyHex);
+      }
+      const liveShortPublicKey = `${livePublicKeyHex.slice(0, 6)}...${livePublicKeyHex.slice(-4)}`;
+
       updateStepProgress(
         `جاري تجهيز المجلد الرئيسي «${releaseFolderName.trim()}» في Google Drive...`
       );
@@ -838,7 +861,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           existingMap: rootExistingMap,
           fileName: DRIVE_GUIDE_FILENAME,
           mimeType: 'text/html; charset=utf-8',
-          data: buildDriveStartHereGuideHtml(),
+          data: buildDriveStartHereGuideHtml(liveShortPublicKey),
           sectorCode: 'GUIDE',
         });
       }
@@ -879,7 +902,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           existingMap,
           fileName: 'README-Owner-Key-Security.txt',
           mimeType: 'text/plain; charset=utf-8',
-          data: withUtf8Bom(buildAuthorityFolderReadme()),
+          data: withUtf8Bom(buildAuthorityFolderReadme(liveShortPublicKey)),
           sectorCode: 'OWNER-AUTH',
         });
       }
@@ -1032,6 +1055,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
         if (latestVaultStatus) {
           setVaultStatus(latestVaultStatus);
         }
+        const finalPublicKeyHex =
+          latestVaultStatus?.publicKeyHex || livePublicKeyHex;
         const uploadedAtIso = new Date().toISOString();
         const manifestPayload: DriveReleaseManifest = {
           version: 3,
@@ -1042,7 +1067,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           uploadedAtIso,
           sectorsCount: selectedVariants.length,
           totalFiles: done + 1,
-          publicKeyHex: EXPECTED_PUBLIC_KEY_HEX,
+          publicKeyHex: finalPublicKeyHex,
         };
         await uploadWithMap({
           folderId: rootFolder.id,
@@ -1056,7 +1081,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           status: 'up_to_date',
           lastUploadedIso: uploadedAtIso,
           driveCoreUpdatedAt: manifestPayload.coreBundleUpdatedAt,
-          drivePublicKeyHex: EXPECTED_PUBLIC_KEY_HEX,
+          drivePublicKeyHex: finalPublicKeyHex,
           driveUrl: rootFolder.webViewLink,
           authorityFolderUrl: uploadedAuthorityFolderUrl,
           hasAuthorityInDrive: includeAuthorityConsole,
@@ -1204,6 +1229,231 @@ export const OwnerDriveSyncApp: React.FC = () => {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  // ---------------- SERVER VAULT DIRECT LICENSE GENERATOR & SIGNING KEY INIT ----------------
+  const [vaultGenSerial, setVaultGenSerial] = useState<string>('');
+  const [vaultGenSector, setVaultGenSector] = useState<string>('RST');
+  const [vaultGenDuration, setVaultGenDuration] = useState<
+    'lifetime' | '1_year' | '1_month' | '7_days'
+  >('lifetime');
+  const [vaultGenCustomer, setVaultGenCustomer] = useState<string>('');
+  const [vaultGenPhone, setVaultGenPhone] = useState<string>('');
+  const [vaultGenToken, setVaultGenToken] = useState<string>('');
+  const [vaultGenHesbalicJson, setVaultGenHesbalicJson] = useState<string>('');
+  const [vaultGenBusy, setVaultGenBusy] = useState<boolean>(false);
+  const [vaultGenCopied, setVaultGenCopied] = useState<boolean>(false);
+
+  const [isInitializingSigningKey, setIsInitializingSigningKey] = useState<boolean>(false);
+  const [showImportPrivKeyBox, setShowImportPrivKeyBox] = useState<boolean>(false);
+  const [importPrivKeyInput, setImportPrivKeyInput] = useState<string>('');
+  const [signingKeyOverwrite, setSigningKeyOverwrite] = useState<boolean>(false);
+  const importPrivKeyFileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleInitSigningKey = async (
+    mode: 'generate' | 'import',
+    explicitInput?: string
+  ) => {
+    if (!authUser || !isVerifiedOwnerUser(authUser)) {
+      showToast('err', 'يرجى تسجيل الدخول بحساب المالك أولاً.');
+      return;
+    }
+    const keyText = (explicitInput ?? importPrivKeyInput).trim();
+    if (mode === 'import' && !keyText) {
+      showToast('err', 'يرجى لصق المفتاح الخاص (64 حرفاً Hex) أو اختيار ملف hesba-private-key.local.json.');
+      return;
+    }
+    setIsInitializingSigningKey(true);
+    try {
+      const idToken = await authUser.getIdToken(true);
+      const res = await initOwnerSigningKey(
+        {
+          mode,
+          privateKeyHex: mode === 'import' ? keyText : undefined,
+          overwrite: signingKeyOverwrite || !vaultStatus?.signingKeyConfigured,
+        },
+        idToken
+      );
+      setActiveLicensePublicKeyHex(res.publicKeyHex);
+      setImportPrivKeyInput('');
+      setShowImportPrivKeyBox(false);
+      setSigningKeyOverwrite(false);
+      await refreshVaultBackendStatus();
+      showToast(
+        'ok',
+        'تم تهيئة وحفظ مفتاح التوقيع Ed25519 على السيرفر بنجاح! يمكنك الآن إصدار الأكواد وتنزيل ملف المفتاح الخاص فوراً.'
+      );
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'تعذر تهيئة مفتاح التوقيع على الخادم.'
+      );
+    } finally {
+      setIsInitializingSigningKey(false);
+    }
+  };
+
+  const handleImportPrivKeyFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = typeof reader.result === 'string' ? reader.result.trim() : '';
+      if (!raw) {
+        showToast('err', 'الملف فارغ ولا يحتوي على مفتاح خاص.');
+        return;
+      }
+      if (raw.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(raw) as {
+            privateKeyHex?: string;
+            publicKeyHex?: string;
+            sectorsCount?: number;
+          };
+          if (!parsed.privateKeyHex) {
+            if (parsed.publicKeyHex || parsed.sectorsCount !== undefined) {
+              showToast(
+                'err',
+                'ملف hesba-release-manifest.json لا يحتوي على المفتاح السري — اختر ملف hesba-private-key.local.json أو اضغط توليد مفتاح جديد.'
+              );
+            } else {
+              showToast('err', 'ملف JSON لا يحتوي على privateKeyHex.');
+            }
+            return;
+          }
+        } catch {
+          showToast('err', 'ملف JSON غير صالح.');
+          return;
+        }
+      }
+      setImportPrivKeyInput(raw);
+      void handleInitSigningKey('import', raw);
+    };
+    reader.readAsText(f, 'UTF-8');
+  };
+
+  const handleIssueLicenseFromVault = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authUser || !isVerifiedOwnerUser(authUser)) {
+      showToast('err', 'يرجى تسجيل الدخول بحساب المالك أولاً.');
+      return;
+    }
+    const cleanSerial = vaultGenSerial.trim().toUpperCase();
+    if (!cleanSerial || cleanSerial.length < 4) {
+      showToast('err', 'يرجى إدخال سيريال جهاز العميل (مثال: HSB-XXXX-XXXX).');
+      return;
+    }
+    setVaultGenBusy(true);
+    setVaultGenHesbalicJson('');
+    try {
+      const idToken = await authUser.getIdToken(true);
+      const durationDaysMap: Record<string, number> = {
+        lifetime: 0,
+        '1_year': 365,
+        '1_month': 30,
+        '7_days': 7,
+      };
+      const daysVal = durationDaysMap[vaultGenDuration] ?? 0;
+      const resp = await fetch('/api/vault/issue-license', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          deviceSerial: cleanSerial,
+          activityCode: vaultGenSector,
+          days: daysVal,
+          durationDays: daysVal,
+          customerName: vaultGenCustomer.trim() || 'عميل حِسبة',
+          customerPhone: vaultGenPhone.trim() || undefined,
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        token?: string;
+        hesbalicJson?: string;
+        publicKeyHex?: string;
+        error?: string;
+      };
+      if (!resp.ok || !data.ok || !data.token) {
+        throw new Error(data.error || `تعذر إصدار الترخيص (HTTP ${resp.status})`);
+      }
+      if (data.publicKeyHex) {
+        setActiveLicensePublicKeyHex(data.publicKeyHex);
+      }
+      setVaultGenToken(data.token);
+      setVaultGenHesbalicJson(data.hesbalicJson || '');
+      setTokenInput(data.token);
+      if (vaultGenCustomer.trim()) setCustomerName(vaultGenCustomer.trim());
+      if (vaultGenPhone.trim()) setCustomerPhone(vaultGenPhone.trim());
+      showToast('ok', `تم توقيع وإصدار ترخيص (${cleanSerial}) بنجاح من خزنة السيرفر!`);
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof Error ? err.message : 'فشل إصدار كود التفعيل من الخزنة.'
+      );
+    } finally {
+      setVaultGenBusy(false);
+    }
+  };
+
+  const handleCopyVaultToken = async () => {
+    if (!vaultGenToken) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(vaultGenToken);
+      } else {
+        throw new Error('fallback');
+      }
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = vaultGenToken;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {}
+      document.body.removeChild(ta);
+    }
+    setVaultGenCopied(true);
+    setTimeout(() => setVaultGenCopied(false), 2200);
+    showToast('ok', 'تم نسخ كود التفعيل (HSB2) بنجاح.');
+  };
+
+  const handleDownloadVaultHesbalic = () => {
+    if (!vaultGenToken) return;
+    const cleanSerial = (vaultGenSerial.trim() || 'CLIENT').replace(/[^A-Za-z0-9_-]/g, '');
+    const fileContent =
+      vaultGenHesbalicJson ||
+      JSON.stringify(
+        {
+          format: 'HESBA_SIGNED_LICENSE_V2',
+          token: vaultGenToken,
+          deviceSerial: vaultGenSerial.trim().toUpperCase(),
+          activityCode: vaultGenSector,
+          customerName: vaultGenCustomer.trim() || 'عميل حِسبة',
+          phone: vaultGenPhone.trim() || '',
+          issuedAt: new Date().toISOString().slice(0, 10),
+        },
+        null,
+        2
+      );
+    const blob = new Blob([fileContent], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hesba-license-${cleanSerial}.hesbalic`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1000);
+    showToast('ok', `تم تنزيل ملف التفعيل: hesba-license-${cleanSerial}.hesbalic`);
   };
 
   // ---------------- CLOUD LICENSING HELPERS ----------------
@@ -1626,21 +1876,48 @@ export const OwnerDriveSyncApp: React.FC = () => {
               {/* B. Owner Activation Tool & Private Key Card */}
               <div className="rounded-2xl bg-[#050C0A] text-white border border-emerald-500/30 p-4 sm:p-5 flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
                       <KeyRound className="h-4 w-4 shrink-0" />
                       <span>أدوات التفعيل الخاصة بالمالك فقط (ملفان يكملان بعضهما)</span>
                     </span>
-                    <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                      PK: 2351fb...178a
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                          vaultStatus?.signingKeyConfigured
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                            : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        }`}
+                      >
+                        {vaultStatus?.signingKeyConfigured ? 'المفتاح مفعّل ✓' : 'غير مهيأ'}
+                      </span>
+                      <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
+                        PK: {shortPublicKey}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11.5px] text-slate-300 leading-5">
-                    ١) <strong className="text-white">برنامج التفعيل</strong> يوجد على Drive داخل مجلد <code className="font-mono text-emerald-300">00 - أداة التفعيل المعزولة للمالك</code> باسم <code className="font-mono">Hesba-Private-Authority.html</code> ويمكنك تنزيله هنا فوراً. ٢) <strong className="text-amber-300">ملف المفتاح الخاص</strong> (<code className="font-mono text-amber-300">hesba-private-key.local.json</code>) لا يُرفع لـ Drive أبداً — نزّله لجهازك هنا وارفعْه داخل برنامج التفعيل عند إصدار كود لأي عميل.
+                    ١) <strong className="text-white">برنامج التفعيل</strong> يوجد على Drive داخل مجلد <code className="font-mono text-emerald-300">00 - أداة التفعيل المعزولة للمالك</code> باسم <code className="font-mono">Hesba-Private-Authority.html</code> ويمكنك تنزيله هنا فوراً. ٢) <strong className="text-amber-300">ملف المفتاح الخاص</strong> (<code className="font-mono text-amber-300">hesba-private-key.local.json</code>) لا يُرفع لـ Drive أبداً — هيّئه على السيرفر بضغطة زر ثم نزّله لجهازك لرفعه داخل برنامج التفعيل عند الحاجة.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {vaultStatus && !vaultStatus.signingKeyConfigured && (
+                    <button
+                      type="button"
+                      disabled={isInitializingSigningKey}
+                      onClick={() => handleInitSigningKey('generate')}
+                      className="h-10 px-3.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {isInitializingSigningKey ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="h-4 w-4" />
+                      )}
+                      <span>تهيئة وتوليد مفتاح التوقيع الآن</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={busyAction !== null}
@@ -1950,7 +2227,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onChange={(e) => setDriveCleanStart(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>بداية نظيفة Clean-Start (جاهزة للعميل مباشرة)</span>
+                    <span>بدء فارغ بدون الأصناف الافتراضية (Clean-Start — اتركه غير محدد لتظهر أصناف القطاع الجاهزة للعميل)</span>
                   </label>
                 </div>
               </div>
@@ -2239,7 +2516,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   onChange={(e) => setCleanStart(e.target.checked)}
                   className="h-4 w-4 accent-emerald-600"
                 />
-                <span>بداية نظيفة (Clean-Start)</span>
+                <span>بدء فارغ بدون الأصناف الافتراضية (اتركه غير محدد لعرض أصناف القطاع الجاهزة)</span>
               </label>
 
               <input
@@ -2637,6 +2914,333 @@ export const OwnerDriveSyncApp: React.FC = () => {
         {/* ================= TAB 3: CLOUD LICENSING & KILL SWITCH ================= */}
         {activeTab === 'cloud_licenses' && (
           <div className="space-y-6">
+            {/* Signing Key Initialization & Management Panel */}
+            <div
+              className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
+                vaultStatus?.signingKeyConfigured
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                  : 'bg-rose-50 border-rose-300 text-rose-950'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  {vaultStatus?.signingKeyConfigured ? (
+                    <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <ShieldAlert className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <div className="text-sm font-extrabold">
+                      {vaultStatus?.signingKeyConfigured
+                        ? 'مفتاح التوقيع الرقمي Ed25519 مفعّل وجاهز على خزنة السيرفر ✓'
+                        : 'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم بعد'}
+                    </div>
+                    <p className="text-xs mt-1 leading-5 opacity-90">
+                      {vaultStatus?.signingKeyConfigured
+                        ? `المصدر: ${
+                            vaultStatus.signingKeySource === 'env'
+                              ? 'متغير البيئة الآمن (HESBA_LICENSE_PRIVATE_KEY_HEX)'
+                              : 'ملف الخزنة المحلي المحمي (hesba-private-key.local.json)'
+                          }. يُنصح بتنزيل نسخة احتياطية للمفتاح الخاص وأداة التفعيل لجهازك، وفي حال إنشاء مفتاح جديد أعد رفع Drive أو تنزيل الحزم الأوفلاين لتطابقه.`
+                        : 'لأمانك، السيرفر لا يخزن مفتاحاً سرياً افتراضياً داخل الكود. اضغط الزر التالي لتهيئة وتوليد مفتاح التوقيع الآن بضغطة واحدة، أو استورد مفتاحك السابق (Hex / hesba-private-key.local.json).'}
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#050C0A] text-emerald-300 shrink-0">
+                  PK: {shortPublicKey}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!vaultStatus?.signingKeyConfigured && (
+                  <button
+                    type="button"
+                    disabled={isInitializingSigningKey}
+                    onClick={() => handleInitSigningKey('generate')}
+                    className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    {isInitializingSigningKey ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="h-4 w-4" />
+                    )}
+                    <span>تهيئة وتوليد مفتاح توقيع Ed25519 الآن على السيرفر</span>
+                  </button>
+                )}
+
+                {vaultStatus?.signingKeyConfigured && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        runPackagerAction(
+                          'owner_private_key_tab3',
+                          'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
+                          async (idToken) => {
+                            await downloadOwnerPrivateKeyJson(idToken);
+                            setOwnerKeyDownloaded(true);
+                          }
+                        )
+                      }
+                      className="h-9 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050C0A] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>تنزيل ملف المفتاح الخاص (.json)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        runPackagerAction(
+                          'authority_tab3',
+                          'تم تنزيل برنامج التفعيل المعزول (Hesba-Private-Authority.html)',
+                          (idToken) => downloadPrivateAuthorityConsole(idToken)
+                        )
+                      }
+                      className="h-9 px-3.5 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      <span>تنزيل أداة التفعيل المعزولة (.html)</span>
+                    </button>
+                  </>
+                )}
+
+                {vaultStatus?.signingKeySource !== 'env' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowImportPrivKeyBox((prev) => !prev)}
+                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>
+                      {vaultStatus?.signingKeyConfigured
+                        ? 'استبدال / استيراد مفتاح خاص آخر'
+                        : 'لديّ مفتاح خاص سابق (استيراد Hex أو JSON)'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {showImportPrivKeyBox && vaultStatus?.signingKeySource !== 'env' && (
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 text-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold">
+                      استيراد مفتاح Ed25519 خاص موجود (hesba-private-key.local.json أو 64 حرف Hex):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => importPrivKeyFileRef.current?.click()}
+                      className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>اختيار ملف hesba-private-key.local.json</span>
+                    </button>
+                    <input
+                      ref={importPrivKeyFileRef}
+                      type="file"
+                      accept=".json,.txt"
+                      onChange={handleImportPrivKeyFileUpload}
+                      className="hidden"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="password"
+                      dir="ltr"
+                      spellCheck={false}
+                      value={importPrivKeyInput}
+                      onChange={(e) => setImportPrivKeyInput(e.target.value)}
+                      placeholder="64 hex chars or JSON with privateKeyHex..."
+                      className="flex-1 min-w-[220px] h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-900"
+                    />
+                    <button
+                      type="button"
+                      disabled={isInitializingSigningKey}
+                      onClick={() => handleInitSigningKey('import')}
+                      className="h-10 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                    >
+                      حفظ وتفعيل المفتاح المستورد
+                    </button>
+                  </div>
+                  {vaultStatus?.signingKeyConfigured && (
+                    <label className="flex items-center gap-2 text-[11.5px] font-bold text-rose-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={signingKeyOverwrite}
+                        onChange={(e) => setSigningKeyOverwrite(e.target.checked)}
+                        className="h-4 w-4 accent-rose-600"
+                      />
+                      <span>
+                        أوافق على استبدال المفتاح المحفوظ حالياً على السيرفر (تذكّر إعادة رفع Drive بعد التغيير)
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 1-Click Direct Server-Signed License & .hesbalic Generator */}
+            <form
+              onSubmit={handleIssueLicenseFromVault}
+              className="bg-white rounded-2xl border border-emerald-300 p-5 sm:p-6 space-y-4 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+                <div>
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <KeyRound className="h-5 w-5 text-emerald-600 shrink-0" />
+                    <span>توليد ترخيص رقمي وملف (.hesbalic) مباشرة من خزنة السيرفر (بضغطة واحدة)</span>
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1">
+                    أصدر كود التفعيل الموقّع (Ed25519) أو نزّل ملف <code className="font-mono">.hesbalic</code> فوراً دون الحاجة لفتح الأداة الخارجية أو رفع المفتاح الخاص يدوياً.
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-emerald-300">
+                  PK: {shortPublicKey}
+                </span>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    سيريال جهاز العميل:
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    required
+                    value={vaultGenSerial}
+                    onChange={(e) => setVaultGenSerial(e.target.value.toUpperCase())}
+                    placeholder="HSB-XXXX-XXXX"
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-xs font-bold text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    القطاع المرخّص:
+                  </label>
+                  <select
+                    value={vaultGenSector}
+                    onChange={(e) => setVaultGenSector(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
+                  >
+                    {ALL_12_SECTORS_CATALOG.map((sec) => {
+                      const optCode =
+                        ACTIVITY_LICENSE_CODES[
+                          sec.id as keyof typeof ACTIVITY_LICENSE_CODES
+                        ] || sec.code;
+                      return (
+                        <option key={sec.id} value={optCode}>
+                          {sec.labelAr} ({optCode})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    مدة الاشتراك:
+                  </label>
+                  <select
+                    value={vaultGenDuration}
+                    onChange={(e) =>
+                      setVaultGenDuration(
+                        e.target.value as 'lifetime' | '1_year' | '1_month' | '7_days'
+                      )
+                    }
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
+                  >
+                    <option value="lifetime">مدى الحياة (Lifetime)</option>
+                    <option value="1_year">سنة كاملة (365 يوم)</option>
+                    <option value="1_month">شهر واحد (30 يوم)</option>
+                    <option value="7_days">تجربة 7 أيام</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    اسم العميل / المنشأة:
+                  </label>
+                  <input
+                    type="text"
+                    value={vaultGenCustomer}
+                    onChange={(e) => setVaultGenCustomer(e.target.value)}
+                    placeholder="مثال: رويال جريل"
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    واتساب العميل (اختياري):
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={vaultGenPhone}
+                    onChange={(e) => setVaultGenPhone(e.target.value)}
+                    placeholder="010xxxxxxxx"
+                    className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={vaultGenBusy}
+                  className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  {vaultGenBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-4 w-4" />
+                  )}
+                  <span>توليد كود التفعيل وملف (.hesbalic) الآن</span>
+                </button>
+              </div>
+
+              {vaultGenToken && (
+                <div className="rounded-xl bg-slate-950 text-slate-100 p-4 space-y-3 border border-emerald-500/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-emerald-400">
+                      الكود الموقّع (HSB2) جاهز للتسليم والنشر:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyVaultToken}
+                        className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{vaultGenCopied ? 'تم النسخ!' : 'نسخ كود التفعيل'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadVaultHesbalic}
+                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>تنزيل ملف (.hesbalic)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTokenInput(vaultGenToken)}
+                        className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>إدراج في نموذج النشر السحابي أدناه</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="font-mono text-[11px] break-all bg-black/50 border border-white/10 rounded-lg p-3 text-emerald-300 select-all"
+                  >
+                    {vaultGenToken}
+                  </div>
+                </div>
+              )}
+            </form>
+
             <form
               onSubmit={handlePublishToCloud}
               className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"

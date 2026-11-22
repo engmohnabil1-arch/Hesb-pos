@@ -95,7 +95,7 @@ const html = `<!DOCTYPE html>
   <div class="card" id="keyVaultCard">
     <div class="card-title">
       <span>1. تحميل مفتاح التوقيع الخاص (Ed25519 Private Key)</span>
-      <span class="mono" style="font-size:11px;color:#64748B;">Public Key: 2351fb...178a</span>
+      <span id="publicKeyBadge" class="mono" style="font-size:11px;color:#64748B;">Public Key: 26e15d...8e78</span>
     </div>
     <p style="font-size:12px;color:#475569;line-height:1.7;margin-bottom:12px;">
       هذا الملف لا يحتوي على أي مفتاح سري مدمج. قم باستيراد ملف <code>hesba-private-key.local.json</code> أو لصق المفتاح الخاص (64 حرفاً Hex) للتحقق من مطابقته مع المفتاح العام وتفعيل التوقيع.
@@ -264,12 +264,66 @@ const html = `<!DOCTYPE html>
   var CRM_STORAGE = 'hesba_private_crm_v2';
 
   var core = window.HesbaAuthorityCore;
+  try {
+    var activePk = core.getExpectedPublicKeyHex ? core.getExpectedPublicKeyHex() : core.EXPECTED_PUBLIC_KEY_HEX;
+    var pkBadgeEl = document.getElementById('publicKeyBadge');
+    if (pkBadgeEl && activePk && activePk.length >= 10) {
+      pkBadgeEl.textContent = 'Public Key: ' + activePk.slice(0, 6) + '...' + activePk.slice(-4);
+    }
+  } catch (e) {}
 
   function showToast(msg) {
     var t = document.getElementById('toast');
     t.textContent = msg;
     t.style.display = 'block';
     setTimeout(function() { t.style.display = 'none'; }, 2600);
+  }
+
+  function safeCopyText(text, successMsg) {
+    var clean = String(text || '');
+    if (!clean) { showToast('لا يوجد كود للنسخ'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(clean).then(function() {
+        showToast(successMsg || 'تم النسخ بنجاح');
+      }).catch(function() {
+        fallbackCopy(clean, successMsg);
+      });
+    } else {
+      fallbackCopy(clean, successMsg);
+    }
+  }
+
+  function fallbackCopy(text, successMsg) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(ok ? (successMsg || 'تم النسخ بنجاح') : 'تعذر النسخ التلقائي — حدد النص واضغط Ctrl+C');
+    } catch (e) {
+      showToast('تعذر النسخ التلقائي — حدد النص واضغط Ctrl+C');
+    }
+  }
+
+  function safeDownloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() {
+      try { document.body.removeChild(a); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 1500);
   }
 
   function renderSectors() {
@@ -319,8 +373,12 @@ const html = `<!DOCTYPE html>
           if (activatePrivateKey(obj.privateKeyHex, true)) {
             showToast('تم تحميل مفتاح التوقيع الخاص بنجاح');
           }
+        } else if (obj && (obj.publicKeyHex || obj.sectorsCount !== undefined)) {
+          document.getElementById('keyCheckMsg').innerHTML =
+            '<div class="status-err">تنبيه: هذا الملف (مثل hesba-release-manifest.json) هو ملف بيان عام للمنظومة ولا يحتوي على المفتاح الخاص السري (privateKeyHex). يرجى تنزيل ملف <b>hesba-private-key.local.json</b> من استوديو المالك في المنصة ثم رفعه هنا.</div>';
         } else {
-          document.getElementById('keyCheckMsg').innerHTML = '<div class="status-err">الملف لا يحتوي على privateKeyHex</div>';
+          document.getElementById('keyCheckMsg').innerHTML =
+            '<div class="status-err">الملف لا يحتوي على privateKeyHex — تأكد من اختيار ملف hesba-private-key.local.json الصحيح.</div>';
         }
       } catch (e) {
         document.getElementById('keyCheckMsg').innerHTML = '<div class="status-err">فشل قراءة ملف JSON</div>';
@@ -405,18 +463,14 @@ const html = `<!DOCTYPE html>
   };
 
   window.copySignedToken = function() {
-    if (!lastIssued) return;
-    navigator.clipboard.writeText(lastIssued.token);
-    showToast('تم نسخ كود التفعيل الموقّع بنجاح');
+    if (!lastIssued) { showToast('أدخل سيريال الجهاز الصحيح أولاً لتوليد الكود'); return; }
+    safeCopyText(lastIssued.token, 'تم نسخ كود التفعيل الموقّع بنجاح');
   };
 
   window.downloadHesbalic = function() {
-    if (!lastIssued) return;
+    if (!lastIssued) { showToast('أدخل سيريال الجهاز الصحيح أولاً لتنزيل ملف .hesbalic'); return; }
     var blob = new Blob([lastIssued.hesbalicJson], { type: 'application/json;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Hesba-License-' + lastIssued.payload.ser + '-' + lastIssued.payload.act + '.hesbalic';
-    a.click();
+    safeDownloadBlob(blob, 'Hesba-License-' + lastIssued.payload.ser + '-' + lastIssued.payload.act + '.hesbalic');
     showToast('تم تحميل ملف الترخيص الموقّع .hesbalic');
   };
 
@@ -490,7 +544,7 @@ const html = `<!DOCTYPE html>
       '</div>';
     }).join('');
   };
-  window.__copyAny = function(t) { navigator.clipboard.writeText(t); showToast('تم النسخ'); };
+  window.__copyAny = function(t) { safeCopyText(t, 'تم النسخ'); };
   window.__revokeCloud = async function(ser, id) {
     try {
       await core.revokeDeviceActivationInCloud(ser, id);
@@ -501,11 +555,8 @@ const html = `<!DOCTYPE html>
   };
 
   window.exportCrm = function() {
-    var blob = new Blob([JSON.stringify(getCrm(), null, 2)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Hesba-CRM-Backup-' + new Date().toISOString().slice(0, 10) + '.json';
-    a.click();
+    var blob = new Blob([JSON.stringify(getCrm(), null, 2)], { type: 'application/json;charset=utf-8' });
+    safeDownloadBlob(blob, 'Hesba-CRM-Backup-' + new Date().toISOString().slice(0, 10) + '.json');
   };
 
   window.importCrm = function(ev) {
@@ -541,8 +592,7 @@ const html = `<!DOCTYPE html>
 
   window.copyUnlockToken = function() {
     var t = document.getElementById('unlockTokenOut').textContent;
-    navigator.clipboard.writeText(t);
-    showToast('تم نسخ توكن فك القفل');
+    safeCopyText(t, 'تم نسخ توكن فك القفل');
   };
 
   window.runInspect = function() {

@@ -18,8 +18,10 @@ ed.hashes.sha512 = sha512;
  *   - Mathematically impossible to forge or generate licenses from client code.
  */
 
-const HESBA_LICENSE_PUBLIC_KEY_HEX =
-  '2351fb73abd7efa197b02cd53f60c4b70664fb7b5c0a05790dd9abe13ecb178a';
+export const DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX =
+  '26e15d0d6c68936496bfefc4a9289214917ddf1f1b459c2b353a2c6a7fa78e78';
+
+const ACTIVE_PUBLIC_KEY_STORAGE = 'hisba_active_license_pk_v1';
 
 const DEVICE_SERIAL_STORAGE_KEY = 'hisba_device_serial_v1';
 const LICENSE_RECORD_STORAGE_KEY = 'hisba_license_record_v2';
@@ -53,7 +55,106 @@ function fromBase64Url(b64u: string): Uint8Array {
   return out;
 }
 
-const PUBLIC_KEY_BYTES = hexToBytes(HESBA_LICENSE_PUBLIC_KEY_HEX);
+export function getActiveLicensePublicKeyHex(): string {
+  try {
+    if (typeof window !== 'undefined') {
+      const injected = String(
+        (window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string })
+          .__HESBA_LICENSE_PUBLIC_KEY__ || ''
+      )
+        .trim()
+        .toLowerCase()
+        .replace(/[^0-9a-f]/g, '');
+      if (injected.length === 64) {
+        return injected;
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      const stored = (localStorage.getItem(ACTIVE_PUBLIC_KEY_STORAGE) || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^0-9a-f]/g, '');
+      if (stored.length === 64) {
+        return stored;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX;
+}
+
+export function setActiveLicensePublicKeyHex(pkHex: string): void {
+  const clean = (pkHex || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^0-9a-f]/g, '');
+  if (clean.length !== 64) return;
+  try {
+    if (typeof window !== 'undefined') {
+      (
+        window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string }
+      ).__HESBA_LICENSE_PUBLIC_KEY__ = clean;
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ACTIVE_PUBLIC_KEY_STORAGE, clean);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function refreshLicensePublicKeyFromServer(): Promise<string> {
+  const current = getActiveLicensePublicKeyHex();
+  if (typeof window === 'undefined') return current;
+  const proto = window.location?.protocol || '';
+  if (proto !== 'http:' && proto !== 'https:') return current;
+  try {
+    const resp = await fetch('/api/license/public-key', { cache: 'no-store' });
+    if (!resp.ok) return current;
+    const data = (await resp.json().catch(() => null)) as {
+      ok?: boolean;
+      publicKeyHex?: string;
+    } | null;
+    const cleanPk = String(data?.publicKeyHex || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^0-9a-f]/g, '');
+    if (data?.ok && cleanPk.length === 64) {
+      setActiveLicensePublicKeyHex(cleanPk);
+      return cleanPk;
+    }
+  } catch {
+    // offline or unreachable
+  }
+  return current;
+}
+
+function verifyEd25519WithKnownKeys(
+  sigBytes: Uint8Array,
+  msgBytes: Uint8Array
+): boolean {
+  const activeHex = getActiveLicensePublicKeyHex();
+  try {
+    if (ed.verify(sigBytes, msgBytes, hexToBytes(activeHex))) {
+      return true;
+    }
+  } catch {
+    // try fallback
+  }
+  if (activeHex !== DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX) {
+    try {
+      return ed.verify(
+        sigBytes,
+        msgBytes,
+        hexToBytes(DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX)
+      );
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 export function isClientBundleLocked(): boolean {
   if (typeof window === 'undefined') return false;
@@ -171,6 +272,7 @@ export const CODE_TO_ACTIVITY_MAP: Record<string, BusinessActivityMode> = {
   PRF: 'perfumery',
   VEG: 'produce_market',
   SLN: 'beauty_salon',
+  SAL: 'beauty_salon',
   GEN: 'gym_fitness',
 };
 
@@ -500,7 +602,7 @@ export function verifyCustomerLicenseKey(
       };
     }
 
-    const isSigValid = ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES);
+    const isSigValid = verifyEd25519WithKnownKeys(sigBytes, msgBytes);
     if (!isSigValid) {
       return {
         valid: false,
@@ -639,7 +741,7 @@ export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLice
   try {
     const msgBytes = new TextEncoder().encode(`HESBA_LIC_V2|${parts[1]}`);
     const sigBytes = fromBase64Url(parts[2]);
-    if (sigBytes.length !== 64 || !ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES)) {
+    if (sigBytes.length !== 64 || !verifyEd25519WithKnownKeys(sigBytes, msgBytes)) {
       return {
         valid: false,
         errorMessage: 'التوقيع الرقمي (Ed25519) غير صحيح أو تم تعديل التوكن.',
@@ -709,7 +811,7 @@ export function verifySignedUnlockToken(
   try {
     const msgBytes = new TextEncoder().encode(`HESBA_UNLOCK_V2|${parts[1]}`);
     const sigBytes = fromBase64Url(parts[2]);
-    if (sigBytes.length !== 64 || !ed.verify(sigBytes, msgBytes, PUBLIC_KEY_BYTES)) {
+    if (sigBytes.length !== 64 || !verifyEd25519WithKnownKeys(sigBytes, msgBytes)) {
       return { valid: false, errorMessage: 'التوقيع الرقمي لتوكن فك القفل غير صحيح.' };
     }
     const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[1]))) as {
@@ -1102,13 +1204,20 @@ export function saveDeviceSetupWizardLock(params: {
       localStorage.setItem('hisba_dedicated_app_mode_v1', dedicatedRole);
     }
 
+    const wizardSuffix =
+      activityMode === 'beauty_salon'
+        ? salonGenderMode === 'women_salon'
+          ? 'beauty_salon_women'
+          : 'beauty_salon_men'
+        : activityMode;
     if (cleanStart) {
-      localStorage.setItem('hisba_explicit_empty_catalog_v2', '1');
+      localStorage.setItem(`hisba_factory_blank_mode_v3_${wizardSuffix}`, '1');
       if (typeof window !== 'undefined') {
         (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ = true;
       }
     } else {
       localStorage.removeItem('hisba_explicit_empty_catalog_v2');
+      localStorage.removeItem(`hisba_factory_blank_mode_v3_${wizardSuffix}`);
       if (typeof window !== 'undefined') {
         (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__ = false;
       }

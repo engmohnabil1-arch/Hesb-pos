@@ -22,6 +22,10 @@ import {
   ExternalLink,
   Copy,
   Check,
+  Wifi,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { BusinessActivityMode, Product } from '../types';
 import {
@@ -48,6 +52,13 @@ import {
   formatFirebaseAuthErrorAr,
 } from '../utils/firebaseSync';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
+import {
+  WebStoreSyncSession,
+  WebSyncDevicePresence,
+  normalizeStoreCodeInput,
+  pairWebStoreSyncRoom,
+  saveWebStoreSyncSession,
+} from '../utils/webStoreSync';
 import {
   exportProductsToCsv,
   downloadMenuCsvTemplate,
@@ -102,6 +113,10 @@ interface CloudAndBackupModalProps {
   currentBusinessType?: BusinessActivityMode;
   onFactoryResetNewStore?: (config: NewStoreResetConfig) => void;
   pendingOutboxCount?: number;
+  webSyncSession?: WebStoreSyncSession | null;
+  webSyncConnected?: boolean;
+  webConnectedDevices?: WebSyncDevicePresence[];
+  onWebSyncSessionChange?: (session: WebStoreSyncSession | null) => void;
 }
 
 export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
@@ -117,8 +132,12 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   currentBusinessType = 'restaurant_cafe',
   onFactoryResetNewStore,
   pendingOutboxCount = 0,
+  webSyncSession = null,
+  webSyncConnected = false,
+  webConnectedDevices = [],
+  onWebSyncSessionChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<'cloud' | 'excel' | 'printer' | 'onboarding'>('printer');
+  const [activeTab, setActiveTab] = useState<'cloud' | 'excel' | 'printer' | 'onboarding'>('cloud');
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -149,8 +168,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   const [modalScaleReading, setModalScaleReading] = useState<{ ok: boolean; text: string } | null>(null);
   const [liveBarcodeTestInput, setLiveBarcodeTestInput] = useState<string>('');
   const [branchCloudCode, setBranchCloudCode] = useState<string>(() =>
-    getActiveStoreCloudCode(cloudUser?.uid || 'BRANCH-MAIN-01')
+    webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid || 'BRANCH-MAIN-01')
   );
+  const [webStoreCodeInput, setWebStoreCodeInput] = useState<string>(() =>
+    webSyncSession?.storeCode || getActiveStoreCloudCode('STORE-01') || 'STORE-01'
+  );
+  const [webSyncPinInput, setWebSyncPinInput] = useState<string>('');
+  const [showWebSyncPin, setShowWebSyncPin] = useState<boolean>(false);
+  const [webPairingBusy, setWebPairingBusy] = useState<boolean>(false);
 
   // New Store Onboarding & Factory Reset State
   const [newStoreName, setNewStoreName] = useState<string>(currentStoreName);
@@ -176,17 +201,39 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
 
   const authOriginStatus = getAuthOriginCompatibility();
   const liveCloudOrigin = getPublicShareableOrigin() || authOriginStatus.liveCloudOrigin;
+  const effectiveStoreCode = webSyncSession?.storeCode || branchCloudCode || 'BRANCH-MAIN-01';
   const liveCloudAppUrl = `${liveCloudOrigin}/app?app=admin&store=${encodeURIComponent(
-    branchCloudCode || 'BRANCH-MAIN-01'
+    effectiveStoreCode
   )}`;
+
+  const resolveCurrentSectorKey = (): string => {
+    if (currentBusinessType === 'beauty_salon') {
+      try {
+        const raw = localStorage.getItem('royal_system_setup');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.salonGenderMode === 'women_salon') return 'beauty_salon_women';
+        }
+        if (localStorage.getItem('hisba_salon_gender_mode_v1') === 'women_salon') {
+          return 'beauty_salon_women';
+        }
+      } catch (_e) {}
+      return 'beauty_salon_men';
+    }
+    return currentBusinessType;
+  };
 
   React.useEffect(() => {
     if (isOpen) {
       getStorageHealthInfo().then(setStorageHealth);
       listVaultSnapshots().then(setVaultSnapshots);
       setConfirmVaultRestoreId(null);
+      if (webSyncSession?.storeCode) {
+        setWebStoreCodeInput(webSyncSession.storeCode);
+        setBranchCloudCode(webSyncSession.storeCode);
+      }
     }
-  }, [isOpen, activeTab]);
+  }, [isOpen, activeTab, webSyncSession?.storeCode]);
 
   const handleRequestPersistence = async () => {
     setIsRequestingPersistence(true);
@@ -264,17 +311,105 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     }
   };
 
-  const handleCopyCloudUrl = async () => {
+  const copyTextSafely = async (text: string): Promise<boolean> => {
     try {
-      await navigator.clipboard?.writeText(liveCloudAppUrl);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_e) {
+      return false;
+    }
+  };
+
+  const handleCopyCloudUrl = async (customUrl?: string) => {
+    const targetUrl = customUrl || liveCloudAppUrl;
+    const copied = await copyTextSafely(targetUrl);
+    if (copied) {
       setCopiedCloudUrl(true);
       setTimeout(() => setCopiedCloudUrl(false), 2200);
-    } catch {
+    } else {
       setStatusMessage({
         type: 'info',
-        text: `انسخ هذا الرابط وافتحه في المتصفح: ${liveCloudAppUrl}`,
+        text: `انسخ هذا الرابط وافتحه في المتصفح: ${targetUrl}`,
       });
     }
+  };
+
+  const handlePairWebStoreSync = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanedCode = normalizeStoreCodeInput(webStoreCodeInput);
+    if (cleanedCode.length < 3) {
+      setStatusMessage({
+        type: 'error',
+        text: 'يرجى كتابة كود متجر لا يقل عن 3 حروف أو أرقام إنجليزية (مثال: ROYAL-01).',
+      });
+      return;
+    }
+    if (webSyncPinInput.trim().length < 4) {
+      setStatusMessage({
+        type: 'error',
+        text: 'يرجى إدخال رمز المزامنة السري (Sync PIN) لا يقل عن 4 أرقام أو أحرف لحماية بيانات المتجر.',
+      });
+      return;
+    }
+
+    setWebPairingBusy(true);
+    setStatusMessage({
+      type: 'info',
+      text: 'جاري تفعيل غرفة المزامنة الأونلاين عبر الويب بدون الحاجة لحساب Google...',
+    });
+
+    try {
+      const session = await pairWebStoreSyncRoom({
+        storeCode: cleanedCode,
+        syncPin: webSyncPinInput.trim(),
+        action: 'auto',
+        sectorKey: resolveCurrentSectorKey(),
+        businessType: currentBusinessType,
+        storeName: currentStoreName,
+        deviceRole: 'admin',
+        deviceName: 'لوحة الإدارة الرئيسية',
+        branchName: 'الفرع الرئيسي',
+      });
+      setActiveStoreCloudCode(session.storeCode);
+      setBranchCloudCode(session.storeCode);
+      setWebStoreCodeInput(session.storeCode);
+      setWebSyncPinInput('');
+      onWebSyncSessionChange?.(session);
+      setStatusMessage({
+        type: 'success',
+        text: `تم الربط الأونلاين بنجاح على غرفة المتجر (${session.storeCode})! افتح نفس الكود والرمز السري على جهاز الكاشير للمزامنة اللحظية الفورية.`,
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'تعذر الربط أونلاين بالخادم، تأكد من الإنترنت وحاول مجدداً.',
+      });
+    } finally {
+      setWebPairingBusy(false);
+    }
+  };
+
+  const handleDisconnectWebStoreSync = () => {
+    saveWebStoreSyncSession(null);
+    onWebSyncSessionChange?.(null);
+    setStatusMessage({
+      type: 'info',
+      text: 'تم فصل هذا الجهاز عن غرفة المزامنة الأونلاين والعودة للعمل المحلي.',
+    });
   };
 
   const handleGoogleSignOut = async () => {
@@ -489,13 +624,189 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
 
           {activeTab === 'cloud' && (
             <div className="space-y-5">
-              {/* Live Firebase Cloud Section */}
+              {/* HERO SECTION: Direct Web Store Sync (Zero Google Auth Required) */}
+              <div className="rounded-xl border-2 border-emerald-600/30 bg-white p-5 space-y-4 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="h-8 w-8 rounded-lg bg-[#0B0F14] text-emerald-400 flex items-center justify-center shrink-0">
+                        <Wifi className="h-4 w-4" />
+                      </div>
+                      <span className="text-sm sm:text-base font-bold text-slate-900">
+                        المزامنة اللحظية عبر الويب بين الأجهزة (بدون الحاجة لحساب Google)
+                      </span>
+                      {webSyncSession ? (
+                        webSyncConnected ? (
+                          <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                            متصل أونلاين الآن
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                            جاري إعادة الاتصال
+                          </span>
+                        )
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold">
+                          غير مربوط بعد
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                      اربط جهاز الكاشير بجهاز الإدارة وموبايل المالك وشاشة المطبخ أونلاين فوراً باستخدام كود المتجر ورمز المزامنة السري (PIN) فقط — يعمل على أي متصفح وجهاز بدون إيميل مطور أو حساب Google.
+                    </p>
+                  </div>
+                </div>
+
+                {!webSyncSession ? (
+                  <form onSubmit={handlePairWebStoreSync} className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
+                    <div className="sm:col-span-4 space-y-1">
+                      <label htmlFor="web-sync-store-code" className="block text-[11px] font-bold text-slate-700">
+                        كود المتجر الموحد (Store Code)
+                      </label>
+                      <input
+                        id="web-sync-store-code"
+                        type="text"
+                        dir="ltr"
+                        value={webStoreCodeInput}
+                        onChange={(e) => setWebStoreCodeInput(normalizeStoreCodeInput(e.target.value))}
+                        placeholder="ROYAL-01"
+                        className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                      />
+                    </div>
+                    <div className="sm:col-span-4 space-y-1">
+                      <label htmlFor="web-sync-pin-input" className="block text-[11px] font-bold text-slate-700">
+                        رمز المزامنة السري (Sync PIN · 4+ أرقام)
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="web-sync-pin-input"
+                          type={showWebSyncPin ? 'text' : 'password'}
+                          dir="ltr"
+                          value={webSyncPinInput}
+                          onChange={(e) => setWebSyncPinInput(e.target.value)}
+                          placeholder="••••"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-300 pr-3 pl-9 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowWebSyncPin(!showWebSyncPin)}
+                          aria-label={showWebSyncPin ? 'إخفاء الرمز السري' : 'إظهار الرمز السري'}
+                          className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-800 p-1 cursor-pointer"
+                        >
+                          {showWebSyncPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-4 flex items-end">
+                      <button
+                        type="submit"
+                        disabled={webPairingBusy}
+                        className="w-full py-2.5 px-4 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <KeyRound className="h-4 w-4 text-emerald-400 shrink-0" />
+                        <span>{webPairingBusy ? 'جاري التفعيل...' : 'تفعيل وربط المتجر أونلاين الآن'}</span>
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-3 pt-2 border-t border-slate-100">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                        <span className="text-[11px] text-slate-500 block">غرفة المتجر النشطة</span>
+                        <span className="font-mono font-bold text-slate-900 text-sm block mt-0.5" dir="ltr">
+                          {webSyncSession.storeCode}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                        <span className="text-[11px] text-slate-500 block">الأجهزة المتصلة بالغرفة</span>
+                        <span className="font-bold text-emerald-700 text-sm block mt-0.5 tabular-nums">
+                          {Math.max(1, webConnectedDevices.length)} جهاز متصل
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                        <span className="text-[11px] text-slate-500 block">آخر تحديث مزامنة</span>
+                        <span className="font-mono font-bold text-slate-900 text-xs block mt-0.5 tabular-nums">
+                          {lastCloudSyncIso ? new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG') : 'مزامنة تلقائية فورية'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {webConnectedDevices.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {webConnectedDevices.map((dev) => (
+                          <div
+                            key={dev.deviceId}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-900"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                            <span>{dev.deviceName}</span>
+                            <span className="text-emerald-700/80">
+                              ({dev.deviceRole === 'pos' ? 'كاشير' : dev.deviceRole === 'admin' ? 'إدارة' : dev.deviceRole === 'kds' ? 'مطبخ' : 'شامل'})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCloudUrl(`${liveCloudOrigin}/?app=pos&store=${encodeURIComponent(webSyncSession.storeCode)}`)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>نسخ رابط الكاشير</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCloudUrl(`${liveCloudOrigin}/?app=admin&store=${encodeURIComponent(webSyncSession.storeCode)}`)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>نسخ رابط الإدارة</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCloudUrl(`${liveCloudOrigin}/?app=kds&store=${encodeURIComponent(webSyncSession.storeCode)}`)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>نسخ رابط المطبخ KDS</span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={onTriggerManualCloudSync}
+                          disabled={isSyncingCloud}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                          <span>مزامنة الآن</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDisconnectWebStoreSync}
+                          className="px-3 py-2 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>فصل هذا الجهاز</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Secondary Optional Google/Firebase Cloud Section */}
               <div className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-slate-900">
-                        الربط السحابي الفوري بين الأجهزة
+                        النسخ الاحتياطي والمزامنة السحابية عبر حساب Google (اختياري)
                       </span>
                       {cloudUser ? (
                         <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
@@ -503,12 +814,12 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0">
-                          وضع محلي (بدون إنترنت)
+                          غير مفعل (اختياري)
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-600 font-medium">
-                      عند تسجيل الدخول بحساب Google الموحد في الكاشير وشاشة المطبخ وموبايل المدير، تنتقل الطلبات والفواتير لحظياً بين جميع الأجهزة.
+                      خيار إضافي إذا أردت ربط حساب Google الشخصي كنسخة احتياطية سحابية إضافية بجانب المزامنة المباشرة عبر الويب بالأعلى.
                     </p>
                   </div>
 
@@ -585,7 +896,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       </a>
                       <button
                         type="button"
-                        onClick={handleCopyCloudUrl}
+                        onClick={() => handleCopyCloudUrl()}
                         className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {copiedCloudUrl ? (

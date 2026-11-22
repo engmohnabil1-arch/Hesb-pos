@@ -41,9 +41,21 @@ import {
   ShiftZReport,
   Branch,
   BusinessActivityMode,
+  UserRole,
+  getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
+import {
+  addMoney,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from '../utils/money';
+import {
+  canUserDeleteInvoice,
+  getVisibleInvoicesForRole,
+} from '../services/invoiceService';
 
 interface ReportsViewProps {
   orders: Order[];
@@ -56,6 +68,9 @@ interface ReportsViewProps {
   activeBranch?: Branch;
   ownerEmail?: string;
   businessType?: BusinessActivityMode;
+  userRole?: UserRole;
+  cashierName?: string;
+  onDeleteInvoice?: (invoiceId: string) => void;
   isCloudConnected?: boolean;
   lastCloudSyncIso?: string | null;
   storeCloudCode?: string;
@@ -75,6 +90,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   activeBranch,
   ownerEmail: initialOwnerEmail = 'engmohnabil1@gmail.com',
   businessType = 'restaurant_cafe',
+  userRole = 'admin',
+  cashierName = '',
+  onDeleteInvoice,
   isCloudConnected = false,
   lastCloudSyncIso = null,
   storeCloudCode = 'BRANCH-MAIN-01',
@@ -112,15 +130,64 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [channelFilter, setChannelFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'cash' | 'card' | 'instapay' | 'credit'>('all');
 
-  // Period multiplier for realistic multi-day/week/month Enterprise aggregation when viewing historical ranges
-  const periodMultiplier =
-    periodFilter === 'today'
-      ? 1
-      : periodFilter === 'yesterday'
-      ? 0.92
-      : periodFilter === 'week'
-      ? 6.4
-      : 26.5;
+  const resolveReportOrderDate = (order: Order): Date | null => {
+    if (order.createdAtIso) {
+      const d = new Date(order.createdAtIso);
+      if (!isNaN(d.getTime())) return d;
+    }
+    const raw = order.timestamp || '';
+    if (raw.includes('اليوم')) return new Date();
+    if (raw.includes('أمس') || raw.includes('امس')) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      return y;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) return d;
+    }
+    if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
+      return new Date();
+    }
+    return null;
+  };
+
+  const isDateInPeriod = (
+    d: Date | null,
+    period: 'today' | 'yesterday' | 'week' | 'month'
+  ): boolean => {
+    if (!d || isNaN(d.getTime())) return period === 'today';
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfToday = startOfToday + 24 * 60 * 60 * 1000 - 1;
+    const targetMs = d.getTime();
+    if (period === 'today') {
+      return d.toDateString() === now.toDateString();
+    }
+    if (period === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      return d.toDateString() === y.toDateString();
+    }
+    if (period === 'week') {
+      const startOfWeek = startOfToday - 6 * 24 * 60 * 60 * 1000;
+      return targetMs >= startOfWeek && targetMs <= endOfToday;
+    }
+    const startOfMonth = startOfToday - 29 * 24 * 60 * 60 * 1000;
+    return targetMs >= startOfMonth && targetMs <= endOfToday;
+  };
+
+  const resolveExpenseDate = (raw?: string): Date | null => {
+    if (!raw) return null;
+    if (raw.includes('اليوم')) return new Date();
+    if (raw.includes('أمس') || raw.includes('امس')) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      return y;
+    }
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? null : d;
+  };
 
   // Owner Email & Alert Thresholds Configuration
   const [ownerEmail, setOwnerEmail] = useState<string>(() => {
@@ -148,62 +215,80 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     localStorage.setItem('bunni_owner_alert_email', val);
   };
 
-  // Apply Interactive Channel & Payment Filters
-  const filteredOrders = orders.filter((o) => {
+  const roleVisibleOrders = getVisibleInvoicesForRole(orders, userRole, cashierName);
+  const periodOrders = roleVisibleOrders.filter((invoice) =>
+    isDateInPeriod(resolveReportOrderDate(invoice), periodFilter)
+  );
+  const filteredOrders = periodOrders.filter((invoice) => {
     if (channelFilter !== 'all') {
-      const normalizedType = o.orderType || 'takeaway';
+      const normalizedType = invoice.orderType || 'takeaway';
       if (normalizedType !== channelFilter) return false;
     }
     if (paymentFilter !== 'all') {
       if (paymentFilter === 'instapay') {
-        if (o.paymentMethod !== 'instapay' && o.paymentMethod !== 'mobile_wallet') return false;
-      } else if (o.paymentMethod !== paymentFilter) {
+        if (invoice.paymentMethod !== 'instapay' && invoice.paymentMethod !== 'mobile_wallet') return false;
+      } else if (invoice.paymentMethod !== paymentFilter) {
         return false;
       }
     }
     return true;
   });
 
-  // 1. Core Financial & Sales Velocity Calculations
-  const completedOrders = filteredOrders.filter((o) => o.status === 'completed');
-  const refundedOrders = filteredOrders.filter((o) => o.status === 'refunded');
+  const completedOrders = filteredOrders.filter((invoice) => invoice.status === 'completed');
+  const refundedOrders = filteredOrders.filter((invoice) => invoice.status === 'refunded');
 
-  const rawGrossSales = completedOrders.reduce((sum, o) => sum + o.subtotal, 0);
-  const rawTaxCollected = completedOrders.reduce((sum, o) => sum + o.taxAmount, 0);
-  const rawDiscountsFromOrders = completedOrders.reduce(
-    (sum, o) => sum + o.discountAmount,
-    0
+  const grossSales = sumMoney(completedOrders.map((invoice) => invoice.subtotal));
+  const totalTaxCollected = sumMoney(completedOrders.map((invoice) => invoice.taxAmount));
+  const totalDiscountsFromOrders = sumMoney(completedOrders.map((invoice) => invoice.discountAmount));
+  const totalDeliveryFees = sumMoney(
+    completedOrders.map((invoice) => invoice.deliveryDetails?.deliveryFee || 0)
   );
-  const rawDeliveryFeesCollected = completedOrders.reduce(
-    (sum, o) => sum + (o.deliveryDetails?.deliveryFee || 0),
-    0
-  );
-
-  const grossSales = rawGrossSales * periodMultiplier;
-  const totalTaxCollected = rawTaxCollected * periodMultiplier;
-  const totalDiscountsFromOrders = rawDiscountsFromOrders * periodMultiplier;
-  const totalDeliveryFees = rawDeliveryFeesCollected * periodMultiplier;
-  const netSales = Math.max(0, grossSales - totalDiscountsFromOrders);
-  const totalGrossWithTaxAndDelivery = netSales + totalTaxCollected + totalDeliveryFees;
-  const scaledOrdersCount = Math.max(
-    completedOrders.length,
-    Math.round(completedOrders.length * periodMultiplier)
-  );
+  const netSales = Math.max(0, subtractMoney(grossSales, totalDiscountsFromOrders));
+  const totalGrossWithTaxAndDelivery = addMoney(addMoney(netSales, totalTaxCollected), totalDeliveryFees);
+  const scaledOrdersCount = completedOrders.length;
   const avgTicketValue =
-    scaledOrdersCount > 0 ? netSales / scaledOrdersCount : 0;
+    scaledOrdersCount > 0 ? roundMoney(netSales / scaledOrdersCount) : 0;
 
-  // 2. Order Channels Breakdown (Enterprise Channel Matrix: Dine-in vs Takeaway vs Delivery)
-  const allCompletedOrders = orders.filter((o) => o.status === 'completed');
-  const dineInOrders = allCompletedOrders.filter((o) => o.orderType === 'dine_in');
-  const takeawayOrders = allCompletedOrders.filter(
-    (o) => !o.orderType || o.orderType === 'takeaway'
+  const nowRef = new Date();
+  const yRef = new Date(nowRef);
+  yRef.setDate(yRef.getDate() - 1);
+  const todayRealRevenue = sumMoney(
+    roleVisibleOrders
+      .filter((invoice) => {
+        if (invoice.status !== 'completed') return false;
+        const d = resolveReportOrderDate(invoice);
+        return d ? d.toDateString() === nowRef.toDateString() : false;
+      })
+      .map((invoice) => invoice.total)
   );
-  const deliveryOrders = allCompletedOrders.filter((o) => o.orderType === 'delivery');
+  const yesterdayRealRevenue = sumMoney(
+    roleVisibleOrders
+      .filter((invoice) => {
+        if (invoice.status !== 'completed') return false;
+        const d = resolveReportOrderDate(invoice);
+        return d ? d.toDateString() === yRef.toDateString() : false;
+      })
+      .map((invoice) => invoice.total)
+  );
+  const realGrowthPct =
+    yesterdayRealRevenue > 0
+      ? ((todayRealRevenue - yesterdayRealRevenue) / yesterdayRealRevenue) * 100
+      : null;
 
-  const dineInRevenue = dineInOrders.reduce((s, o) => s + o.total, 0) * periodMultiplier;
-  const takeawayRevenue = takeawayOrders.reduce((s, o) => s + o.total, 0) * periodMultiplier;
-  const deliveryRevenue = deliveryOrders.reduce((s, o) => s + o.total, 0) * periodMultiplier;
-  const totalAllChannelsRevenue = Math.max(1, dineInRevenue + takeawayRevenue + deliveryRevenue);
+  const allCompletedOrders = periodOrders.filter((invoice) => invoice.status === 'completed');
+  const dineInOrders = allCompletedOrders.filter((invoice) => invoice.orderType === 'dine_in');
+  const takeawayOrders = allCompletedOrders.filter(
+    (invoice) => !invoice.orderType || invoice.orderType === 'takeaway'
+  );
+  const deliveryOrders = allCompletedOrders.filter((invoice) => invoice.orderType === 'delivery');
+
+  const dineInRevenue = sumMoney(dineInOrders.map((invoice) => invoice.total));
+  const takeawayRevenue = sumMoney(takeawayOrders.map((invoice) => invoice.total));
+  const deliveryRevenue = sumMoney(deliveryOrders.map((invoice) => invoice.total));
+  const totalAllChannelsRevenue = Math.max(
+    1,
+    sumMoney([dineInRevenue, takeawayRevenue, deliveryRevenue])
+  );
 
   // 3. Voids, Cancellations & Waste Analytics
   const voidAuditEntries = auditLogs.filter(
@@ -260,34 +345,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const isHighVoidsAlert = totalCancellationEventsCount >= voidOrdersThreshold;
   const isHighDiscountAlert = discountRatePct >= discountPctThreshold;
 
-  // 5. Payment Method Breakdown
-  const cashSalesTotal =
-    completedOrders.reduce((s, o) => {
-      if (o.paymentMethod === 'cash') return s + o.total;
-      if (o.paymentMethod === 'split') return s + (o.splitCashAmount || 0);
-      if (o.paymentMethod === 'credit') return s + (o.paidAmount || 0);
-      return s;
-    }, 0) * periodMultiplier;
+  const cashSalesTotal = sumMoney(
+    completedOrders.map((invoice) => {
+      if (invoice.paymentMethod === 'cash') return invoice.total;
+      if (invoice.paymentMethod === 'split') return invoice.splitCashAmount || 0;
+      if (invoice.paymentMethod === 'credit') return invoice.paidAmount || 0;
+      return 0;
+    })
+  );
 
-  const cardSalesTotal =
-    completedOrders.reduce((s, o) => {
-      if (o.paymentMethod === 'card') return s + o.total;
-      if (o.paymentMethod === 'split') return s + (o.splitCardAmount || 0);
-      return s;
-    }, 0) * periodMultiplier;
+  const cardSalesTotal = sumMoney(
+    completedOrders.map((invoice) => {
+      if (invoice.paymentMethod === 'card') return invoice.total;
+      if (invoice.paymentMethod === 'split') return invoice.splitCardAmount || 0;
+      return 0;
+    })
+  );
 
-  const instapaySalesTotal =
+  const instapaySalesTotal = sumMoney(
     completedOrders
       .filter(
-        (o) => o.paymentMethod === 'instapay' || o.paymentMethod === 'mobile_wallet'
+        (invoice) =>
+          invoice.paymentMethod === 'instapay' || invoice.paymentMethod === 'mobile_wallet'
       )
-      .reduce((s, o) => s + o.total, 0) * periodMultiplier;
+      .map((invoice) => invoice.total)
+  );
 
-  const creditDueTotal =
+  const creditDueTotal = sumMoney(
     completedOrders
-      .filter((o) => o.paymentMethod === 'credit')
-      .reduce((s, o) => s + (o.creditDueAmount || o.total - (o.paidAmount || 0)), 0) *
-    periodMultiplier;
+      .filter((invoice) => invoice.paymentMethod === 'credit')
+      .map((invoice) =>
+        invoice.creditDueAmount || subtractMoney(invoice.total, invoice.paidAmount || 0)
+      )
+  );
 
   // 6. Category Matrix (Sales, COGS, Cost %, Net Profit per Category - Adapted to Activity)
   const categoryDefinitions: { id: Product['category']; name: string }[] = isGym
@@ -388,14 +478,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         .filter((it) => it.product.category === catDef.id)
         .forEach((it) => {
           soldQty += it.quantity;
-          revenue += it.product.price * it.quantity;
+          revenue += getCartItemUnitPrice(it) * it.quantity;
           cogs += it.product.cost * it.quantity;
         });
     });
 
-    soldQty = Math.round(soldQty * periodMultiplier);
-    revenue = revenue * periodMultiplier;
-    cogs = cogs * periodMultiplier;
+    soldQty = Number(soldQty.toFixed(2));
     const profit = Math.max(0, revenue - cogs);
     const foodCostPct = revenue > 0 ? (cogs / revenue) * 100 : 0;
 
@@ -423,8 +511,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'بودرة واي بروتين أيزوليت (سيرفنج بالبار)',
           unit: 'سكوب',
           unitCost: 42,
-          theoreticalQty: Number((45 * periodMultiplier).toFixed(0)),
-          actualQty: Number((47 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 45,
+          actualQty: 47,
           reason: 'زيادة معيار السكوب في تحضير مشروبات البروتين بار للأعضاء',
         },
         {
@@ -432,8 +520,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'مكمل طاقة Pre-Workout (سيرفنج قبل التمرين)',
           unit: 'سكوب',
           unitCost: 28,
-          theoreticalQty: Number((32 * periodMultiplier).toFixed(0)),
-          actualQty: Number((32 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 32,
+          actualQty: 32,
           reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
         },
         {
@@ -441,8 +529,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'عبوات مياه معدنية ومشروبات طاقة بالثلاجة',
           unit: 'عبوة',
           unitCost: 8,
-          theoreticalQty: Number((85 * periodMultiplier).toFixed(0)),
-          actualQty: Number((87 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 85,
+          actualQty: 87,
           reason: 'ضيافة كباتن التدريب الشخصي عند التعاقد مع مشتركين VIP',
         },
         {
@@ -450,8 +538,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'ورق تقارير جهاز تحليل الجسم (InBody Rolls)',
           unit: 'تقرير',
           unitCost: 15,
-          theoreticalQty: Number((24 * periodMultiplier).toFixed(0)),
-          actualQty: Number((25 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 24,
+          actualQty: 25,
           reason: 'إعادة طباعة تقرير InBody واحد بسبب ضبط الورق',
         },
       ]
@@ -462,8 +550,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'كابل نحاس السويدي 6 مم (قص بالمتر)',
           unit: 'متر',
           unitCost: 46,
-          theoreticalQty: Number((120 * periodMultiplier).toFixed(1)),
-          actualQty: Number((121.5 * periodMultiplier).toFixed(1)),
+          theoreticalQty: 120,
+          actualQty: 121.5,
           reason: 'هامش قص البكرات بالمتر للعملاء والفنيين',
         },
         {
@@ -471,8 +559,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'خرطوم كهرباء مرن وخراطيم سقف (متر)',
           unit: 'متر',
           unitCost: 7,
-          theoreticalQty: Number((210 * periodMultiplier).toFixed(0)),
-          actualQty: Number((210 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 210,
+          actualQty: 210,
           reason: 'مطابق تماماً لرصيد المخزن الفعلي (0% انحراف)',
         },
         {
@@ -480,8 +568,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'شريط لحام كهرباء عازل أصلي (لفة)',
           unit: 'لفة',
           unitCost: 14,
-          theoreticalQty: Number((40 * periodMultiplier).toFixed(0)),
-          actualQty: Number((41 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 40,
+          actualQty: 41,
           reason: 'عينة تجربة داخل المعرض',
         },
       ]
@@ -492,8 +580,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'ورق تصوير أبيض A4 80 جرام (بالورقة)',
           unit: 'ورقة',
           unitCost: 0.45,
-          theoreticalQty: Number((2500 * periodMultiplier).toFixed(0)),
-          actualQty: Number((2540 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 2500,
+          actualQty: 2540,
           reason: 'فاقد طبيعي في ماكينة التصوير وتجربة الطباعة (أقل من 1.6%)',
         },
         {
@@ -501,8 +589,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'سلك حلزوني وكعب تغليف ملازم ومذكرات',
           unit: 'قطعة',
           unitCost: 8,
-          theoreticalQty: Number((65 * periodMultiplier).toFixed(0)),
-          actualQty: Number((66 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 65,
+          actualQty: 66,
           reason: 'استبدال سلك حلزوني واحد أثناء التغليف الحراري',
         },
         {
@@ -510,8 +598,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'أفلام تغليف حراري (Lamination Pouches)',
           unit: 'غلاف',
           unitCost: 4,
-          theoreticalQty: Number((90 * periodMultiplier).toFixed(0)),
-          actualQty: Number((90 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 90,
+          actualQty: 90,
           reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
         },
       ]
@@ -522,8 +610,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'زيت خام سوفاج إكسترا سويسري (Givaudan)',
           unit: 'جرام',
           unitCost: 5.5,
-          theoreticalQty: Number((180 * periodMultiplier).toFixed(0)),
-          actualQty: Number((183 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 180,
+          actualQty: 183,
           reason: 'قطرات إضافية لتعزيز التركيز أو عينات تجربة للعملاء',
         },
         {
@@ -531,8 +619,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'زيت خام بكرات روج 540 سويسري (Luzi)',
           unit: 'جرام',
           unitCost: 7.0,
-          theoreticalQty: Number((140 * periodMultiplier).toFixed(0)),
-          actualQty: Number((140 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 140,
+          actualQty: 140,
           reason: 'مطابق تماماً لرصيد أسطوانة الألومنيوم (0% انحراف)',
         },
         {
@@ -540,8 +628,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'كحول إيثيلي طبي عالي النقاوة 96% ومثبت',
           unit: 'مل',
           unitCost: 0.25,
-          theoreticalQty: Number((1200 * periodMultiplier).toFixed(0)),
-          actualQty: Number((1225 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 1200,
+          actualQty: 1225,
           reason: 'تطاير طبيعي طفيف أثناء الكبس والتحضير بالمعمل',
         },
         {
@@ -549,8 +637,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'زجاجات كريستال وبمب كبس ذهبي 50 مل',
           unit: 'زجاجة',
           unitCost: 18,
-          theoreticalQty: Number((35 * periodMultiplier).toFixed(0)),
-          actualQty: Number((36 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 35,
+          actualQty: 36,
           reason: 'استبدال بخاخ واحد للعميل ضمن ضمان التغليف',
         },
       ]
@@ -561,8 +649,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'بن كولومبي وبرازيلي محمص (تحميص وسط/غامق)',
           unit: 'كجم',
           unitCost: 340,
-          theoreticalQty: Number((14.5 * periodMultiplier).toFixed(2)),
-          actualQty: Number((14.7 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 14.5,
+          actualQty: 14.7,
           reason: 'فاقد طبيعي في المطحنة عند طحن الأوزان للعملاء',
         },
         {
@@ -570,8 +658,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'حبهان أخضر جامبو وجوزة الطيب (تحويجة)',
           unit: 'جرام',
           unitCost: 1.4,
-          theoreticalQty: Number((650 * periodMultiplier).toFixed(0)),
-          actualQty: Number((650 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 650,
+          actualQty: 650,
           reason: 'مطابق تماماً للميزان الرقمي (0% انحراف)',
         },
       ]
@@ -582,8 +670,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'موديلات ملابس كاجوال وجينز (جرد الباركود)',
           unit: 'قطعة',
           unitCost: 420,
-          theoreticalQty: Number((28 * periodMultiplier).toFixed(0)),
-          actualQty: Number((28 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 28,
+          actualQty: 28,
           reason: 'مطابق تماماً لجرد الرفوف والباركود (0% انحراف)',
         },
         {
@@ -591,8 +679,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'شنط تغليف مطبوعة واستيكرات باركود مقاسات',
           unit: 'قطعة',
           unitCost: 6,
-          theoreticalQty: Number((45 * periodMultiplier).toFixed(0)),
-          actualQty: Number((47 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 45,
+          actualQty: 47,
           reason: 'تغليف هدايا واستبدال مقاسات للعملاء',
         },
       ]
@@ -603,8 +691,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'أجبان رومي وشيدر ولانشون بالوزن (ثلاجة الألبان)',
           unit: 'كجم',
           unitCost: 210,
-          theoreticalQty: Number((11.0 * periodMultiplier).toFixed(2)),
-          actualQty: Number((11.2 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 11.0,
+          actualQty: 11.2,
           reason: 'هامش تقطيع وتغليف أطباق الميزان الإلكتروني',
         },
         {
@@ -612,8 +700,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'سلع البقالة الجافة والمعلبات (باركود)',
           unit: 'عبوة',
           unitCost: 45,
-          theoreticalQty: Number((120 * periodMultiplier).toFixed(0)),
-          actualQty: Number((120 * periodMultiplier).toFixed(0)),
+          theoreticalQty: 120,
+          actualQty: 120,
           reason: 'مطابق تماماً لجرد الباركود (0% انحراف)',
         },
       ]
@@ -623,8 +711,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'لحم بقري بلدي مفروم وشرايح (كجم)',
           unit: 'كجم',
           unitCost: 380,
-          theoreticalQty: Number((8.5 * periodMultiplier).toFixed(2)),
-          actualQty: Number((9.1 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 8.5,
+          actualQty: 9.1,
           reason: 'زيادة وزن الفرد في الكفتة والبرجر عن الريسبي المعياري',
         },
         {
@@ -632,8 +720,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'صدور دجاج فيليه وكرسبي (كجم)',
           unit: 'كجم',
           unitCost: 195,
-          theoreticalQty: Number((12.0 * periodMultiplier).toFixed(2)),
-          actualQty: Number((12.2 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 12.0,
+          actualQty: 12.2,
           reason: 'انحراف طبيعي مقبول ضمن حدود التحضير (أقل من 2%)',
         },
         {
@@ -641,8 +729,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'جبنة موتزاريلا وشيدر طبيعي (كجم)',
           unit: 'كجم',
           unitCost: 240,
-          theoreticalQty: Number((6.4 * periodMultiplier).toFixed(2)),
-          actualQty: Number((7.2 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 6.4,
+          actualQty: 7.2,
           reason: 'إكسترا جبنة على البيتزا والساندوتشات بدون تسجيلها كإضافة مدفوعة',
         },
         {
@@ -650,8 +738,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'بطاطس فارم فريتس نصف مقلية (كجم)',
           unit: 'كجم',
           unitCost: 65,
-          theoreticalQty: Number((18.0 * periodMultiplier).toFixed(2)),
-          actualQty: Number((19.5 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 18.0,
+          actualQty: 19.5,
           reason: 'فاقد قلي وتقديم حصص أكبر في أطباق الصالة',
         },
         {
@@ -659,8 +747,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'زيت قلي عباد الشمس نقي (لتر)',
           unit: 'لتر',
           unitCost: 85,
-          theoreticalQty: Number((9.0 * periodMultiplier).toFixed(2)),
-          actualQty: Number((9.0 * periodMultiplier).toFixed(2)),
+          theoreticalQty: 9.0,
+          actualQty: 9.0,
           reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
         },
         {
@@ -668,8 +756,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           item: 'حليب كامل الدسم وكريمة خفق (لتر)',
       unit: 'لتر',
       unitCost: 45,
-      theoreticalQty: Number((14.5 * periodMultiplier).toFixed(2)),
-      actualQty: Number((15.0 * periodMultiplier).toFixed(2)),
+      theoreticalQty: 14.5,
+      actualQty: 15.0,
       reason: 'هدير تبخير الحليب في بار الكافيه',
     },
   ];
@@ -706,38 +794,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       map.set(dName, existing);
     });
 
-    if (map.size === 0) {
-      map.set('كابتن حسن عبدالله (طيار أول)', {
-        driverName: 'كابتن حسن عبدالله (طيار أول)',
-        ordersCount: Math.round(9 * periodMultiplier),
-        ordersRevenue: Math.round(2850 * periodMultiplier),
-        deliveryFeesTotal: Math.round(225 * periodMultiplier),
-        cashToCollect: Math.round(2410 * periodMultiplier),
-      });
-      map.set('كابتن محمود سعيد (شفت مسائي)', {
-        driverName: 'كابتن محمود سعيد (شفت مسائي)',
-        ordersCount: Math.round(6 * periodMultiplier),
-        ordersRevenue: Math.round(1920 * periodMultiplier),
-        deliveryFeesTotal: Math.round(150 * periodMultiplier),
-        cashToCollect: Math.round(1620 * periodMultiplier),
-      });
-    }
-
     return Array.from(map.values());
-  }, [deliveryOrders, periodMultiplier]);
+  }, [deliveryOrders]);
 
   // 9. Cashier Forensic Matrix
   const cashierNames = Array.from(
     new Set([
-      ...orders.map((o) => o.cashierName),
+      ...periodOrders.map((o) => o.cashierName),
       ...auditLogs.map((a) => a.cashierName),
     ])
   ).filter(Boolean);
 
   const cashierStats = cashierNames.map((cName) => {
     const cOrders = completedOrders.filter((o) => o.cashierName === cName);
-    const cSales = cOrders.reduce((s, o) => s + o.total, 0) * periodMultiplier;
-    const cDiscounts = cOrders.reduce((s, o) => s + o.discountAmount, 0) * periodMultiplier;
+    const cSales = cOrders.reduce((s, o) => s + o.total, 0);
+    const cDiscounts = cOrders.reduce((s, o) => s + o.discountAmount, 0);
     const cVoids = auditLogs.filter(
       (a) =>
         a.cashierName === cName &&
@@ -751,7 +822,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     );
     return {
       name: cName,
-      ordersCount: Math.max(cOrders.length, Math.round(cOrders.length * periodMultiplier)),
+      ordersCount: cOrders.length,
       totalSales: cSales,
       totalDiscounts: cDiscounts,
       voidsCount: cVoids.length,
@@ -761,25 +832,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   });
 
   // 10. COGS & P&L
-  const estimatedCogs =
-    completedOrders.reduce((sum, o) => {
-      return (
-        sum +
-        o.items.reduce((iSum, item) => iSum + item.product.cost * item.quantity, 0)
-      );
-    }, 0) * periodMultiplier;
-  const totalExpenses =
-    expenses.reduce((sum, e) => sum + e.amount, 0) * periodMultiplier;
+  const estimatedCogs = completedOrders.reduce((sum, o) => {
+    return (
+      sum +
+      o.items.reduce((iSum, item) => iSum + item.product.cost * item.quantity, 0)
+    );
+  }, 0);
+  const periodExpenses = expenses.filter((e) =>
+    isDateInPeriod(resolveExpenseDate(e.date), periodFilter)
+  );
+  const totalExpenses = periodExpenses.reduce((sum, e) => sum + e.amount, 0);
   const grossProfit = netSales - estimatedCogs;
   const netOperatingProfit = grossProfit - totalExpenses;
 
   // 11. Menu Engineering
   const productPerformance = products.map((prod) => {
-    const soldQtyRaw = completedOrders.reduce((acc, ord) => {
-      const found = ord.items.find((i) => i.product.id === prod.id);
-      return acc + (found ? found.quantity : 0);
+    const soldQty = completedOrders.reduce((acc, ord) => {
+      const matchingItems = ord.items.filter((i) => i.product.id === prod.id);
+      return acc + matchingItems.reduce((s, i) => s + i.quantity, 0);
     }, 0);
-    const soldQty = Math.round(soldQtyRaw * periodMultiplier);
     const unitProfit = Math.max(0, prod.price - prod.cost);
     const profitMarginPct =
       prod.price > 0 ? Math.round((unitProfit / prod.price) * 100) : 0;
@@ -817,7 +888,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           .map(
             (it) =>
               `   • ${it.quantity}× ${it.product.nameEg || it.product.nameAr} (${(
-                it.product.price * it.quantity
+                getCartItemUnitPrice(it) * it.quantity
               ).toFixed(0)} ج.م)${it.notes ? ` - ${it.notes}` : ''}`
           )
           .join('\n');
@@ -875,7 +946,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           .map(
             (i) =>
               `${i.quantity}× ${i.product.nameEg || i.product.nameAr} (${
-                i.product.price * i.quantity
+                getCartItemUnitPrice(i) * i.quantity
               } ج.م)`
           )
           .join(' + ');
@@ -1222,12 +1293,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         <div className="p-4 col-span-2 md:col-span-1">
-          <div className="text-[11px] font-semibold text-[#525A65]">ضريبة القيمة المضافة 14%</div>
+          <div className="text-[11px] font-semibold text-[#525A65]">ضريبة القيمة المضافة المحصلة</div>
           <div className="text-lg font-bold font-mono text-[#0B0F14] mt-1 tabular-nums">
-            {formatCurrency(totalTaxCollected > 0 ? totalTaxCollected : netSales * 0.14, currency, dialect)}
+            {formatCurrency(totalTaxCollected, currency, dialect)}
           </div>
           <div className="text-[11px] text-[#737B86] mt-1">
-            إقرار ضريبي معتمد
+            ضريبة محصلة فعلياً من الفواتير
           </div>
         </div>
       </div>
@@ -1270,7 +1341,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-xs tabular-nums">
-                معدل النمو: +14.6% عن الفترة السابقة
+                {realGrowthPct !== null
+                  ? `معدل النمو مقارنة بأمس: ${realGrowthPct >= 0 ? '+' : ''}${realGrowthPct.toFixed(1)}%`
+                  : `${completedOrders.length} فاتورة فعلية في النطاق المحدد`}
               </span>
             </div>
 
@@ -1280,7 +1353,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     {
                       id: 'gym_memberships',
                       title: 'باقات العضوية وتجديد الاشتراكات',
-                      ordersCount: Math.max(1, Math.round(completedOrders.length * periodMultiplier)),
+                      ordersCount: completedOrders.length,
                       revenue:
                         (categoryAnalytics.find((c) => c.id === 'specialty_beans')?.revenue || 0) +
                         (categoryAnalytics.find((c) => c.id === 'pastries')?.revenue || 0),
@@ -1295,7 +1368,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     {
                       id: 'gym_pt',
                       title: 'التدريب الشخصي (PT) والتأهيل',
-                      ordersCount: Math.max(1, Math.round((completedOrders.length / 2) * periodMultiplier)),
+                      ordersCount: completedOrders.filter((o) =>
+                        o.items.some((i) => i.product.category === 'espresso_drinks')
+                      ).length,
                       revenue: categoryAnalytics.find((c) => c.id === 'espresso_drinks')?.revenue || 0,
                       sharePct:
                         ((categoryAnalytics.find((c) => c.id === 'espresso_drinks')?.revenue || 0) /
@@ -1307,7 +1382,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     {
                       id: 'gym_supplements',
                       title: 'البروتين بار والمكملات والإكسسوارات',
-                      ordersCount: Math.max(1, Math.round((completedOrders.length / 2) * periodMultiplier)),
+                      ordersCount: completedOrders.filter((o) =>
+                        o.items.some(
+                          (i) =>
+                            i.product.category === 'cold_signature' ||
+                            i.product.category === 'gear'
+                        )
+                      ).length,
                       revenue:
                         (categoryAnalytics.find((c) => c.id === 'cold_signature')?.revenue || 0) +
                         (categoryAnalytics.find((c) => c.id === 'gear')?.revenue || 0),
@@ -1330,10 +1411,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : isBookstore
                         ? 'مركز التصوير والطباعة الليزر'
                         : 'مبيعات الجملة والتعاقدات',
-                      ordersCount: Math.max(
-                        1,
-                        Math.round((dineInOrders.length || 2) * periodMultiplier)
-                      ),
+                      ordersCount: dineInOrders.length,
                       revenue: showDineIn
                         ? dineInRevenue
                         : categoryAnalytics[0]?.revenue || dineInRevenue,
@@ -1355,10 +1433,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : isFashion || isSupermarket
                         ? 'مبيعات الفرع المباشرة'
                         : 'التيك أواي السريع (Takeaway)',
-                      ordersCount: Math.max(
-                        takeawayOrders.length,
-                        Math.round(takeawayOrders.length * periodMultiplier)
-                      ),
+                      ordersCount: takeawayOrders.length,
                       revenue: takeawayRevenue,
                       sharePct: (takeawayRevenue / totalAllChannelsRevenue) * 100,
                       icon: ShoppingBag,
@@ -1373,10 +1448,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : isFashion
                         ? 'شحن الأوردرات والمناديب'
                         : 'الدليفري والطيارين (Delivery)',
-                      ordersCount: Math.max(
-                        deliveryOrders.length,
-                        Math.round(deliveryOrders.length * periodMultiplier)
-                      ),
+                      ordersCount: deliveryOrders.length,
                       revenue: deliveryRevenue,
                       sharePct: (deliveryRevenue / totalAllChannelsRevenue) * 100,
                       icon: Bike,
@@ -1473,7 +1545,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-[#0B0F14] flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-emerald-600" />
-                  <span>أداء الأقسام ونسبة تكلفة الخامات</span>
+                  <span>
+                    {!isGym && !isElectrical && !isBookstore && !isFashion && !isPerfumery
+                      ? 'أداء الأقسام ونسبة تكلفة الخامات'
+                      : 'أداء الأقسام ونسبة التكلفة المباشرة (COGS)'}
+                  </span>
                 </h3>
                 <p className="text-xs text-[#525A65] mt-0.5">
                   تحليل إيرادات كل قسم رئيسي ومقارنتها بتكلفة الخامات المباشرة وصافي الربح المحقق
@@ -1563,11 +1639,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     ضريبة القيمة المضافة المحصلة (VAT 14%)
                   </span>
                   <strong className="font-mono font-bold text-amber-800 tabular-nums">
-                    {formatCurrency(
-                      totalTaxCollected > 0 ? totalTaxCollected : netSales * 0.14,
-                      currency,
-                      dialect
-                    )}
+                    {formatCurrency(totalTaxCollected, currency, dialect)}
                   </strong>
                 </div>
                 <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
@@ -1653,6 +1725,75 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 })}
               </div>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-900">
+                سجل الفواتير الصادرة ({filteredOrders.length})
+              </h3>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {canUserDeleteInvoice(userRole)
+                  ? 'صلاحية المالك: عرض وحذف الفواتير متاح'
+                  : 'صلاحية الكاشير: عرض مبيعاتك فقط (الحذف مغلق)'}
+              </span>
+            </div>
+            {filteredOrders.length === 0 ? (
+              <div className="py-6 text-center text-xs font-bold text-slate-400">
+                لا توجد فواتير مطابقة للفلتر الحالي.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
+                      <th className="p-2.5">رقم الفاتورة</th>
+                      <th className="p-2.5">الوقت</th>
+                      <th className="p-2.5">الكاشير</th>
+                      <th className="p-2.5">القناة</th>
+                      <th className="p-2.5">طريقة الدفع</th>
+                      <th className="p-2.5">الإجمالي</th>
+                      {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
+                        <th className="p-2.5 text-center">إجراء</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                    {filteredOrders.slice(0, 50).map((invoice) => (
+                      <tr key={invoice.id} className="hover:bg-slate-50">
+                        <td className="p-2.5 font-mono font-bold text-slate-900">
+                          {invoice.orderNumber}
+                        </td>
+                        <td className="p-2.5 text-slate-600">{invoice.timestamp}</td>
+                        <td className="p-2.5 font-semibold">{invoice.cashierName}</td>
+                        <td className="p-2.5">
+                          {invoice.orderType === 'dine_in'
+                            ? 'صالة'
+                            : invoice.orderType === 'delivery'
+                            ? 'دليفري'
+                            : 'تيك أواي'}
+                        </td>
+                        <td className="p-2.5 font-mono">{invoice.paymentMethod}</td>
+                        <td className="p-2.5 font-mono font-bold tabular-nums text-emerald-700">
+                          {formatCurrency(invoice.total, currency, dialect)}
+                        </td>
+                        {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
+                          <td className="p-2.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => onDeleteInvoice(invoice.id)}
+                              className="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              حذف
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1815,44 +1956,52 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-slate-800">
-                    {(isGym
-                      ? [
-                          {
-                            driverName: 'كابتن سيف الدين طارق (Head Coach)',
-                            ordersCount: 9,
-                            deliveryFeesTotal: 3240,
-                            cashToCollect: 7560,
-                          },
-                          {
-                            driverName: 'كابتن مريم وائل (Fitness & Rehab)',
-                            ordersCount: 6,
-                            deliveryFeesTotal: 2160,
-                            cashToCollect: 5040,
-                          },
-                          {
-                            driverName: 'كابتن عمر الجبالي (CrossFit & Strength)',
-                            ordersCount: 5,
-                            deliveryFeesTotal: 1800,
-                            cashToCollect: 4200,
-                          },
-                        ]
-                      : driverSettlements
-                    ).map((drv, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-bold text-slate-900">
-                          {drv.driverName}
-                        </td>
-                        <td className="p-2.5 font-mono font-medium tabular-nums">
-                          {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
-                        </td>
-                        <td className="p-2.5 font-mono text-sky-700 font-semibold tabular-nums">
-                          {drv.deliveryFeesTotal} ج.م
-                        </td>
-                        <td className="p-2.5 font-mono font-bold text-emerald-700 tabular-nums">
-                          {drv.cashToCollect} ج.م
+                    {(!isGym && driverSettlements.length === 0) ? (
+                      <tr>
+                        <td colSpan={4} className="p-4 text-center text-slate-500 font-medium">
+                          لا توجد طلبات توصيل (دليفري) مسجلة في هذه الفترة حتى الآن.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      (isGym
+                        ? [
+                            {
+                              driverName: 'كابتن سيف الدين طارق (Head Coach)',
+                              ordersCount: 9,
+                              deliveryFeesTotal: 3240,
+                              cashToCollect: 7560,
+                            },
+                            {
+                              driverName: 'كابتن مريم وائل (Fitness & Rehab)',
+                              ordersCount: 6,
+                              deliveryFeesTotal: 2160,
+                              cashToCollect: 5040,
+                            },
+                            {
+                              driverName: 'كابتن عمر الجبالي (CrossFit & Strength)',
+                              ordersCount: 5,
+                              deliveryFeesTotal: 1800,
+                              cashToCollect: 4200,
+                            },
+                          ]
+                        : driverSettlements
+                      ).map((drv, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          <td className="p-2.5 font-bold text-slate-900">
+                            {drv.driverName}
+                          </td>
+                          <td className="p-2.5 font-mono font-medium tabular-nums">
+                            {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
+                          </td>
+                          <td className="p-2.5 font-mono text-sky-700 font-semibold tabular-nums">
+                            {drv.deliveryFeesTotal} ج.م
+                          </td>
+                          <td className="p-2.5 font-mono font-bold text-emerald-700 tabular-nums">
+                            {drv.cashToCollect} ج.م
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1994,7 +2143,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 {it.quantity}× {it.product.nameEg || it.product.nameAr}
                               </span>
                               <span className="font-mono tabular-nums">
-                                {(it.product.price * it.quantity).toFixed(0)} ج
+                                {(getCartItemUnitPrice(it) * it.quantity).toFixed(0)} ج
                               </span>
                             </div>
                             {it.notes && (
@@ -2954,7 +3103,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               <span>
                                 {it.quantity}× {it.product.nameEg || it.product.nameAr}
                               </span>
-                              <span className="font-mono tabular-nums">{(it.product.price * it.quantity).toFixed(0)} ج</span>
+                              <span className="font-mono tabular-nums">{(getCartItemUnitPrice(it) * it.quantity).toFixed(0)} ج</span>
                             </div>
                           ))}
                         </div>
