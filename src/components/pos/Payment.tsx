@@ -60,6 +60,8 @@ export interface PaymentProps {
   onFastCash: () => void;
   onFastCard: () => void;
   onCheckout: () => void;
+  /** Rejection coming from the atomic sale engine (stock, tender, licence). */
+  paymentError?: string;
 }
 
 export const Payment: React.FC<PaymentProps> = ({
@@ -102,6 +104,7 @@ export const Payment: React.FC<PaymentProps> = ({
   onFastCash,
   onFastCard,
   onCheckout,
+  paymentError,
 }) => {
   const isCashExactOrEmpty = !hasCashInput || Math.abs(parsedCashTendered - invoiceTotal) < 0.01;
   const isWalletOrOtherMethod =
@@ -262,6 +265,13 @@ export const Payment: React.FC<PaymentProps> = ({
                   {cashShortfall.toFixed(2)} ج.م
                 </strong>
               </span>
+            </div>
+          )}
+
+          {paymentError && (
+            <div className="mt-2 p-2.5 rounded-xl bg-rose-100/80 border border-rose-300 text-rose-900 flex items-center gap-2 text-xs font-bold">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>{paymentError}</span>
             </div>
           )}
 
