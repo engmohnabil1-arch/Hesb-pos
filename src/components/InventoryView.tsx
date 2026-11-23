@@ -31,8 +31,10 @@ import {
   BOMRecipe,
   BusinessActivityMode,
   DynamicMenuCategory,
+  SalonGenderMode,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { getSectorCategoryLabelMap } from '../data/sectorCategories';
 import { multiplyMoney, subtractMoney } from '../utils/money';
 import {
   downloadMenuCsvTemplate,
@@ -58,6 +60,8 @@ interface InventoryViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  /** Needed to resolve the beauty-salon taxonomy (men / women). */
+  salonGenderMode?: SalonGenderMode;
   storeName?: string;
   onUpdateProductStock: (productId: string, newStock: number) => void;
   onAddProduct: (product: Product) => void;
@@ -84,6 +88,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode = 'men_barber',
   storeName = '',
   onUpdateProductStock,
   onAddProduct,
@@ -366,137 +371,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     ];
   });
 
+  // The inventory headings come from the same taxonomy registry as the POS
+  // tabs and the add-product cards — one map, no drift.
   const legacyCategoryLabelsMap: Record<string, string> = React.useMemo(
-    () => ({
-      specialty_beans: isPatisserie
-        ? 'شرقي بالوزن وسمن بلدي'
-        : isProduce
-        ? 'خضروات يومية طازجة'
-        : isSalon
-        ? 'قص وتصفيف واستشوار'
-        : isGym
-        ? 'باقات واشتراكات العضوية'
-        : isElectrical
-        ? 'أسلاك وكابلات'
-        : isBookstore
-        ? 'كتب ومناهج'
-        : isPerfumery
-        ? 'عطور تركيب'
-        : isCoffeeMill
-        ? 'بن محمص وتوليفات'
-        : isFashion
-        ? 'رجالي وكاجوال'
-        : isSupermarket
-        ? 'بقالة وسلع أساسية'
-        : isCafe
-        ? 'مخبوزات وكرواسون'
-        : 'مشويات وأطباق رئيسية',
-      espresso_drinks: isPatisserie
-        ? 'تورت وجاتوهات وغربي'
-        : isProduce
-        ? 'فواكه الموسم والمانجو'
-        : isSalon
-        ? 'تنظيف بشرة وبروتين وصبغات'
-        : isGym
-        ? 'تدريب PT ومكملات'
-        : isElectrical
-        ? 'إضاءة ليد وكشافات'
-        : isBookstore
-        ? 'تصوير وطباعة'
-        : isPerfumery
-        ? 'دهن عود ومسك أصلي'
-        : isCoffeeMill
-        ? 'مشروبات تذوق'
-        : isFashion
-        ? 'حريمي وفساتين'
-        : isSupermarket
-        ? 'ألبان ومجمدات'
-        : isCafe
-        ? 'قهوة ومشروبات ساخنة'
-        : 'برجر وساندوتشات',
-      cold_signature: isPatisserie
-        ? 'كحك وبسكويت وعلب مواسم'
-        : isProduce
-        ? 'خضار مجهز ومقور'
-        : isSalon
-        ? 'صبغات وبروتين وعناية'
-        : isGym
-        ? 'مشروبات طاقة ومكملات'
-        : isElectrical
-        ? 'شفاطات وتركيبات'
-        : isBookstore
-        ? 'أدوات هندسية وفنية'
-        : isPerfumery
-        ? 'زيوت عطرية خام'
-        : isCoffeeMill
-        ? 'حبهان وتوابل'
-        : isFashion
-        ? 'بناطيل وجينز'
-        : isSupermarket
-        ? 'عصائر ومشروبات'
-        : isCafe
-        ? 'آيس كوفي وبارد'
-        : 'عصائر ومشروبات باردة',
-      pastries: isPatisserie
-        ? 'كرواسون ومخبوزات وساليزون'
-        : isProduce
-        ? 'ورقيات وخضرة محشي وسلطة'
-        : isSalon
-        ? 'باقات العريس والعروسة والميكب'
-        : isGym
-        ? 'حصص يومية وInBody'
-        : isElectrical
-        ? 'مفاتيح وبرايز'
-        : isBookstore
-        ? 'كشاكيل وأقلام'
-        : isPerfumery
-        ? 'بخور ومعطرات'
-        : isCoffeeMill
-        ? 'تمور ومكسرات وضيافة'
-        : isFashion
-        ? 'أحذية وشنط'
-        : isSupermarket
-        ? 'سناكس وحلويات ومخبوزات'
-        : isCafe
-        ? 'وافل وتشيز كيك'
-        : 'حلويات شرقية وغربية',
-      gear: isPatisserie
-        ? 'بولات جيلاتو وإضافات وحفلات'
-        : isProduce
-        ? 'تمور وبوكسات وشنط التوفير'
-        : isSalon
-        ? 'سيروم وواكس وعناية منزلية'
-        : isGym
-        ? 'إكسسوارات ومستلزمات رياضية'
-        : isElectrical
-        ? 'عدد ومعدات كهربائية'
-        : isBookstore
-        ? 'شنط وآلات حاسبة'
-        : isPerfumery
-        ? 'زجاجات وعلب هدايا'
-        : isCoffeeMill
-        ? 'كنك ومطاحن وفلاتر'
-        : isFashion
-        ? 'إكسسوارات وأحزمة'
-        : isSupermarket
-        ? 'منظفات وعناية منزلية'
-        : isCafe
-        ? 'إضافات باريستا ومياه'
-        : 'مقبلات وإضافات',
-    }),
-    [
-      isPatisserie,
-      isProduce,
-      isSalon,
-      isGym,
-      isElectrical,
-      isBookstore,
-      isPerfumery,
-      isCoffeeMill,
-      isFashion,
-      isSupermarket,
-      isCafe,
-    ]
+    () => getSectorCategoryLabelMap(businessType, salonGenderMode),
+    [businessType, salonGenderMode]
   );
 
   const dynamicFilterCategories = React.useMemo(
@@ -2883,6 +2762,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         currency={currency}
         dialect={dialect}
         businessType={businessType}
+        salonGenderMode={salonGenderMode}
         customCategories={customCategories}
         onSaveProduct={(prod, isEdit) => {
           if (isEdit && onEditProduct) {

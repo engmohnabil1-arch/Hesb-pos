@@ -11,6 +11,8 @@
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit",
     "check:money": "tsx bench/money-invariants.ts",
+    "check:sectors": "node --experimental-loader ./bench/image-stub-loader.mjs --import tsx bench/sector-isolation.ts",
+    "check": "npm run check:money && npm run check:sectors",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
     "prepare:native": "tsx scripts/prepare-native-dist.ts",

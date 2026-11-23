@@ -81,6 +81,7 @@ import {
   sumMoney,
 } from '../utils/money';
 import { printReturnSlip80mm } from '../utils/printer';
+import { getSectorCategoryLabelMap } from '../data/sectorCategories';
 import {
   addItemToCart,
   calculateCartFinancials,
@@ -882,118 +883,9 @@ export const PosView: React.FC<PosViewProps> = ({
       : products;
 
   // Single-row clean category tabs adapted to Business Activity Mode (12 Standalone Activities)
-  const categoryLabels =
-    businessType === 'gym_fitness'
-      ? {
-          specialty_beans: 'باقات واشتراكات الجيم',
-          espresso_drinks: 'تدريب شخصي PT وتأهيل',
-          cold_signature: 'مكملات وبروتين بار',
-          pastries: 'حصص يومية وInBody وساونا',
-          gear: 'إكسسوارات ومستلزمات رياضية',
-        }
-      : businessType === 'electrical_hardware'
-      ? {
-          specialty_beans: 'أسلاك وكابلات',
-          espresso_drinks: 'إضاءة ليد وكشافات',
-          cold_signature: 'شفاطات وتركيبات',
-          pastries: 'مفاتيح وبرايز',
-          gear: 'عدد ومعدات كهربائية',
-        }
-      : businessType === 'bookstore_stationary'
-      ? {
-          specialty_beans: 'كتب ومناهج',
-          espresso_drinks: 'تصوير وطباعة',
-          cold_signature: 'أدوات هندسية وفنية',
-          pastries: 'كشاكيل وأقلام',
-          gear: 'شنط وآلات حاسبة',
-        }
-      : businessType === 'perfumery'
-      ? {
-          specialty_beans: 'عطور تركيب',
-          espresso_drinks: 'دهن عود ومسك',
-          cold_signature: 'زيوت عطرية بالجرام',
-          pastries: 'بخور ومعطرات',
-          gear: 'زجاجات وعلب هدايا',
-        }
-      : businessType === 'produce_market'
-      ? {
-          specialty_beans: 'خضروات يومية طازجة',
-          espresso_drinks: 'فواكه الموسم والمانجو',
-          cold_signature: 'ورقيات وخضرة محشي وسلطة',
-          pastries: 'خضار مجهز ومقور للطبخ',
-          gear: 'شنط وبوكسات التوفير العائلية',
-        }
-      : businessType === 'beauty_salon'
-      ? salonGenderMode === 'women_salon'
-        ? {
-            specialty_beans: 'قص وسشوار وبيبي ليس',
-            espresso_drinks: 'تنظيف بشرة وباديكير وأظافر',
-            cold_signature: 'بروتين وفيلر وصبغات وهايلايت',
-            pastries: 'باقات العروسة والميك آب السواريه',
-            gear: 'شامبو وسيروم وعناية بالشعر',
-          }
-        : {
-            specialty_beans: 'قص وتدريج شعر وذقن',
-            espresso_drinks: 'تنظيف بشرة وبخار وماسك',
-            cold_signature: 'فرد بروتين وصبغة رجالي',
-            pastries: 'باقات العريس VIP وحمام مغربي',
-            gear: 'واكس وسيروم وعناية رجالي',
-          }
-      : businessType === 'coffee_mill_only'
-      ? {
-          specialty_beans: 'بن محمص وتوليفات خاصة',
-          espresso_drinks: 'مشروبات تذوق إسبريسو وتركي',
-          cold_signature: 'حبهان وزعفران وتوابل',
-          pastries: 'تمور ومكسرات وضيافة',
-          gear: 'كنك ومطاحن وفلاتر قهوة',
-        }
-      : businessType === 'general_commercial'
-      ? {
-          specialty_beans: 'اشتراكات جيم وتدريب',
-          espresso_drinks: 'أسلاك وكشافات وكهرباء',
-          cold_signature: 'مكملات ومشروبات طاقة',
-          pastries: 'مكتبة وورق وتصوير',
-          gear: 'مفاتيح وعدد وقطع غيار',
-        }
-      : businessType === 'retail_fashion'
-      ? {
-          specialty_beans: 'رجالي وكاجوال',
-          espresso_drinks: 'حريمي وفساتين',
-          cold_signature: 'ملابس أطفال',
-          pastries: 'أحذية وسنيكرز',
-          gear: 'شنط وإكسسوارات',
-        }
-      : businessType === 'supermarket'
-      ? {
-          specialty_beans: 'بقالة جافة وأرز وزيت',
-          espresso_drinks: 'ألبان وأجبان وثلاجة',
-          cold_signature: 'مشروبات وعصائر ومياه',
-          pastries: 'سناكس وحلويات ومخبوزات',
-          gear: 'منظفات وعناية منزلية',
-        }
-      : businessType === 'cafe_only'
-      ? {
-          specialty_beans: 'ساندوتشات ومخبوزات كافيه',
-          espresso_drinks: 'مشروبات ساخنة وإسبريسو',
-          cold_signature: 'آيس كوفي وعصائر وفرابيه',
-          pastries: 'وافل وكريب وحلويات',
-          gear: 'إضافات وآيس كريم وصوصات',
-        }
-      : businessType === 'patisserie_sweets'
-      ? {
-          specialty_beans: 'شرقي بالميزان وصواني',
-          espresso_drinks: 'تورت وجاتوهات وغربي',
-          cold_signature: 'كرواسون ومخبوزات وساليزون',
-          pastries: 'كحك وبسكويت وعلب مواسم',
-          gear: 'بولات جيلاتو وإضافات وحفلات',
-        }
-      : {
-          specialty_beans: 'مشويات ووجبات رئيسية',
-          espresso_drinks: 'برجر وساندوتشات وبيتزا',
-          cold_signature: 'مشروبات وعصائر طبيعية',
-          pastries: 'حلويات شرقية وغربية',
-          gear: 'مقبلات وبطاطس وسلطات',
-        };
+  // The taxonomy of the sector now lives in one registry — the POS tabs, the
+  // inventory headings and the add-product cards can no longer drift apart.
+  const categoryLabels = getSectorCategoryLabelMap(businessType, salonGenderMode);
 
   const allCategories = React.useMemo(
     () => resolveResolvedCategories(modeProducts, categoryLabels, customCategories),
@@ -3385,6 +3277,7 @@ export const PosView: React.FC<PosViewProps> = ({
           currency={currency}
           dialect={dialect}
           businessType={businessType}
+          salonGenderMode={salonGenderMode}
           customCategories={customCategories}
           defaultCategory={
             selectedCategory !== 'all'

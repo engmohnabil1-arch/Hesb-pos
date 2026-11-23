@@ -182,7 +182,6 @@ export const INITIAL_RESTAURANT_PRODUCTS: Product[] = [
   },
 ];
 
-export const INITIAL_PRODUCTS: Product[] = INITIAL_RESTAURANT_PRODUCTS;
 
 export const INITIAL_SUPERMARKET_PRODUCTS: Product[] = [
   {
@@ -1075,7 +1074,6 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
   },
 ];
 
-export const INITIAL_GENERAL_COMMERCIAL_PRODUCTS: Product[] = INITIAL_GYM_PRODUCTS;
 
 export const INITIAL_BATCHES: RoastingBatch[] = [];
 
@@ -2366,10 +2364,6 @@ export const INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS: Product[] = [
   },
 ];
 
-export const INITIAL_BEAUTY_SALON_PRODUCTS: Product[] = [
-  ...INITIAL_BEAUTY_SALON_MEN_PRODUCTS,
-  ...INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS,
-];
 
 export const INITIAL_PATISSERIE_PRODUCTS: Product[] = [
   // 1. Oriental Sweets by Weight / Tray (specialty_beans)
