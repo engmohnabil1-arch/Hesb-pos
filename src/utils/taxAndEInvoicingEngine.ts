@@ -73,31 +73,7 @@ export function generateUuidV4(): string {
   });
 }
 
-/**
- * حساب قيمة التجزئة SHA-256 كود غير متزامن أو بديل متوافق سريع
- */
-export async function computeSha256Hex(content: string): Promise<string> {
-  try {
-    if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
-      const msgBuffer = new TextEncoder().encode(content);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch (_e) {}
-  // Deterministic fallback hash for offline / non-crypto contexts
-  let hash = 0;
-  for (let i = 0; i < content.length; i++) {
-    hash = (hash << 5) - hash + content.charCodeAt(i);
-    hash |= 0;
-  }
-  const hex = Math.abs(hash).toString(16).padStart(8, '0');
-  return `${hex}${hex}${hex}${hex}${hex}${hex}${hex}${hex}`.substring(0, 64);
-}
 
-/**
- * تحويل التاريخ الميلادي إلى التاريخ الهجري (تقويم أم القرى التقريبي الدقيق)
- */
 export function formatHijriDate(date: Date = new Date(), lang: 'ar' | 'en' = 'ar'): string {
   try {
     const formatter = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura', {
@@ -410,86 +386,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   };
 }
 
-/**
- * حساب تفاصيل الضرائب والخدمة والإعفاءات للطلب بدقة فائقة
- */
-export function calculateOrderTaxes(params: {
-  items: CartItem[];
-  discountAmount?: number;
-  taxRatePercent?: number;
-  serviceChargePercent?: number;
-  enableServiceCharge?: boolean;
-  isTaxInclusive?: boolean;
-}): TaxCalculationResult {
-  const {
-    items,
-    discountAmount = 0,
-    taxRatePercent = 14,
-    serviceChargePercent = 12,
-    enableServiceCharge = false,
-    isTaxInclusive = false,
-  } = params;
 
-  let rawSubtotal = 0;
-  let taxableRaw = 0;
-  let exemptRaw = 0;
-
-  for (const item of items) {
-    const itemTotal = (getCartItemUnitPrice(item) || 0) * (item.quantity || 1);
-    rawSubtotal += itemTotal;
-    if (item.product?.isTaxExempt) {
-      exemptRaw += itemTotal;
-    } else {
-      taxableRaw += itemTotal;
-    }
-  }
-
-  const effectiveDiscount = Math.min(discountAmount, rawSubtotal);
-  const discountRatio = rawSubtotal > 0 ? (rawSubtotal - effectiveDiscount) / rawSubtotal : 1;
-
-  const discountedTaxable = taxableRaw * discountRatio;
-  const discountedExempt = exemptRaw * discountRatio;
-  const discountedSubtotal = rawSubtotal - effectiveDiscount;
-
-  let serviceChargeAmount = 0;
-  if (enableServiceCharge && serviceChargePercent > 0) {
-    serviceChargeAmount = Number((discountedSubtotal * (serviceChargePercent / 100)).toFixed(2));
-  }
-
-  let taxAmount = 0;
-  let grandTotal = 0;
-
-  if (isTaxInclusive) {
-    // السعر شامل الضريبة: يتم استخراج الضريبة من أصل السعر
-    // Tax = Amount - (Amount / (1 + Rate))
-    const rateFactor = 1 + taxRatePercent / 100;
-    const baseBeforeTax = discountedTaxable / rateFactor;
-    taxAmount = Number((discountedTaxable - baseBeforeTax).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount).toFixed(2));
-  } else {
-    // السعر غير شامل الضريبة: يتم إضافة الضريبة فوق السعر والخدمة
-    const taxableBase = discountedTaxable + (enableServiceCharge ? serviceChargeAmount * (discountedTaxable / (discountedSubtotal || 1)) : 0);
-    taxAmount = Number((taxableBase * (taxRatePercent / 100)).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount + taxAmount).toFixed(2));
-  }
-
-  return {
-    subtotal: Number(rawSubtotal.toFixed(2)),
-    taxableSubtotal: Number(discountedTaxable.toFixed(2)),
-    taxExemptSubtotal: Number(discountedExempt.toFixed(2)),
-    taxRatePercent,
-    taxAmount,
-    serviceChargePercent: enableServiceCharge ? serviceChargePercent : 0,
-    serviceChargeAmount,
-    discountAmount: Number(effectiveDiscount.toFixed(2)),
-    grandTotal,
-    isTaxInclusive,
-  };
-}
-
-/**
- * حساب بيانات تقرير X اللحظي (X-Report) أو تقرير Z للإغلاق (Z-Report)
- */
 export function buildShiftReportSnapshot(params: {
   orders: Order[];
   openingCash: number;
@@ -656,25 +553,3 @@ export function buildShiftReportSnapshot(params: {
   };
 }
 
-/**
- * إنشاء إشعار دائن رسمي (Credit Note) عند استرجاع فاتورة معتمدة
- */
-export function generateOfficialCreditNote(originalOrder: Order, cashierName: string, reason: string): Order {
-  const cnNumber = `CN-${originalOrder.orderNumber.replace(/\D/g, '') || Date.now().toString().slice(-5)}`;
-  const uuid = generateUuidV4();
-
-  return {
-    ...originalOrder,
-    id: `refund-${originalOrder.id}-${Date.now()}`,
-    orderNumber: cnNumber,
-    timestamp: new Date().toISOString(),
-    status: 'refunded',
-    creditNoteNumber: cnNumber,
-    originalInvoiceNumber: originalOrder.orderNumber,
-    originalInvoiceUuid: originalOrder.eInvoiceUuid || originalOrder.id,
-    refundedBy: cashierName,
-    refundReason: reason || 'مرتجع رسمي وإشعار دائن مسجل',
-    eInvoiceUuid: uuid,
-    isLocked: true,
-  };
-}

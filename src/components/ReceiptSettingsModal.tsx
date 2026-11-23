@@ -24,6 +24,7 @@ import {
   EGYPT_VAT_RATE_PERCENT,
   SAUDI_VAT_RATE_PERCENT,
   isSaudiVatNumber,
+  taxProfileLabel,
 } from '../config/taxConfig';
 
 interface ReceiptSettingsModalProps {
@@ -426,6 +427,9 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 {/* E-Invoicing System Selector */}
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   <label className="block text-slate-900 font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
+                  <p className="text-[11px] text-slate-500">
+                    {taxProfileLabel(localSettings.eInvoiceSystem, 'ج.م')}
+                  </p>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"

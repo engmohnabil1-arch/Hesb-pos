@@ -29,13 +29,6 @@ export function rollbackStockSnapshot(previousSnapshot: readonly Product[]): Pro
   return cloneInventorySnapshot(previousSnapshot);
 }
 
-export function resetCommittedTransactionLog(): void {
-  committedSaleTransactions.clear();
-}
-
-export function hasCommittedTransaction(transactionKey: string): boolean {
-  return committedSaleTransactions.has(transactionKey);
-}
 
 export function aggregateOrderQuantities(items: readonly CartItem[]): Map<string, number> {
   const quantitiesByProductId = new Map<string, number>();
@@ -112,20 +105,6 @@ export function commitOrderStockDeduction(params: {
   }
 }
 
-export function applyCartItemsDeduction(
-  products: readonly Product[],
-  items: readonly CartItem[],
-  transactionKey?: string
-): StockCommitResult {
-  return commitOrderStockDeduction({
-    products,
-    order: {
-      orderNumber: transactionKey || `batch-${Date.now()}`,
-      items,
-    },
-    transactionKey,
-  });
-}
 
 export function restoreStockFromRefund(params: {
   products: readonly Product[];
@@ -284,18 +263,3 @@ export function applyPurchaseReceiptStock(
   });
 }
 
-export function applyStocktakeAdjustments(
-  products: readonly Product[],
-  physicalCountsByProductId: Record<string, number>
-): Product[] {
-  return products.map((product) => {
-    const physicalCount = physicalCountsByProductId[product.id];
-    if (typeof physicalCount !== 'number' || !Number.isFinite(physicalCount)) {
-      return product;
-    }
-    return {
-      ...product,
-      stock: Math.max(0, roundQuantity(physicalCount)),
-    };
-  });
-}
