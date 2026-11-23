@@ -339,6 +339,12 @@ export interface ShiftZReport {
   totalDifferenceAllMethods?: number;
   ordersCount: number;
   totalShiftSales: number;
+  /**
+   * Outstanding credit (آجل) debt of the shift.
+   * It is part of `totalShiftSales` but never part of the expected cash in
+   * the drawer — it is a receivable, so it is reported on its own line.
+   */
+  creditDueTotal?: number;
   notes: string;
   madaTotal?: number;
   stcPayTotal?: number;
