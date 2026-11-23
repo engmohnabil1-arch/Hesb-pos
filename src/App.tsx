@@ -4847,6 +4847,7 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode || 'men_barber'}
             storeName={receiptSettings.cafeName}
             onUpdateProductStock={handleUpdateProductStock}
             onAddProduct={handleAddProduct}
