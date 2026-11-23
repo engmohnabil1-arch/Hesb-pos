@@ -30,6 +30,7 @@ import {
   CartItem,
 } from '../types';
 import { formatCurrency, generateInvoiceQrData } from '../utils/formatters';
+import { calculateInvoiceTotals, multiplyMoney, sumMoney } from '../utils/money';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
 import { getActivityThemeConfig, AppLogo } from './AppLogo';
 
@@ -47,6 +48,10 @@ interface SmartQrMenuModalProps {
   openingFloat: number;
   currency: Currency;
   dialect: Dialect;
+  taxRatePercent?: number;
+  taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
   onSubmitCustomerQrOrder?: (order: Order) => void;
 }
 
@@ -145,6 +150,10 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   openingFloat,
   currency,
   dialect,
+  taxRatePercent = 14,
+  taxPricingMode = 'tax_exclusive',
+  serviceChargePercent = 0,
+  enableServiceCharge = false,
   onSubmitCustomerQrOrder,
 }) => {
   const [activeTab, setActiveTab] = useState<
@@ -361,16 +370,24 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     );
   };
 
-  const customerSubtotal = customerCart.reduce(
-    (s, i) => s + i.product.price * i.quantity,
-    0
+  const customerSubtotal = sumMoney(
+    customerCart.map((item) => multiplyMoney(item.product.price, item.quantity))
   );
 
   const handleSendOrderToPos = () => {
     if (customerCart.length === 0) return;
     const orderNum = `QR-${Math.floor(1000 + Math.random() * 9000)}`;
-    const taxAmt = Number((customerSubtotal * 0.14).toFixed(2));
-    const totalAmt = Number((customerSubtotal + taxAmt).toFixed(2));
+    // The QR menu runs through the same totals engine as the counter, so the
+    // customer sees exactly what the cashier will charge.
+    const qrTotals = calculateInvoiceTotals({
+      subtotal: customerSubtotal,
+      taxRatePercent: taxRatePercent,
+      taxPricingMode: taxPricingMode,
+      serviceChargePercent: serviceChargePercent,
+      enableServiceCharge: enableServiceCharge,
+    });
+    const taxAmt = qrTotals.taxAmount;
+    const totalAmt = qrTotals.total;
     const newQrOrder: Order = {
       id: `ord-qr-${Date.now()}`,
       orderNumber: orderNum,

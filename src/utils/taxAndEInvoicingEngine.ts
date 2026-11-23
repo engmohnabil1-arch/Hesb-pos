@@ -12,6 +12,11 @@ import {
   getCartItemDisplayTitle,
   getCartItemUnitPrice,
 } from '../types';
+import {
+  resolveEInvoiceSystem,
+  resolveTaxRatePercent,
+  taxCurrencyForSystem,
+} from '../config/taxConfig';
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -192,20 +197,23 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
   const issueTime = new Date(order.timestamp).toTimeString().split(' ')[0] || '12:00:00';
   const sellerVat = (settings.taxNumber || '300000000000003').replace(/\D/g, '');
   const sellerName = settings.cafeName || 'متجر معتمد';
+  const eInvoiceSystem = resolveEInvoiceSystem(settings.eInvoiceSystem, sellerVat);
+  const vatPercent = resolveTaxRatePercent(eInvoiceSystem, settings.taxRatePercent);
+  const currencyId = taxCurrencyForSystem(eInvoiceSystem);
 
   const linesXml = order.items
     .map((item, idx) => {
       const unitPrice = getCartItemUnitPrice(item);
       const lineTotal = Number((unitPrice * item.quantity).toFixed(2));
-      const vatRate = item.product.isTaxExempt ? 0 : (settings.taxRatePercent || 15);
+      const vatRate = item.product.isTaxExempt ? 0 : vatPercent;
       const lineTax = Number((lineTotal * (vatRate / 100)).toFixed(2));
       return `    <cac:InvoiceLine>
       <cbc:ID>${idx + 1}</cbc:ID>
       <cbc:InvoicedQuantity unitCode="PCE">${item.quantity}</cbc:InvoicedQuantity>
-      <cbc:LineExtensionAmount currencyID="SAR">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
+      <cbc:LineExtensionAmount currencyID="${currencyId}">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
       <cac:TaxTotal>
-        <cbc:TaxAmount currencyID="SAR">${lineTax.toFixed(2)}</cbc:TaxAmount>
-        <cbc:RoundingAmount currencyID="SAR">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
+        <cbc:TaxAmount currencyID="${currencyId}">${lineTax.toFixed(2)}</cbc:TaxAmount>
+        <cbc:RoundingAmount currencyID="${currencyId}">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
       </cac:TaxTotal>
       <cac:Item>
         <cbc:Name>${escapeXml(getCartItemDisplayTitle(item))}</cbc:Name>
@@ -218,7 +226,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         </cac:ClassifiedTaxCategory>
       </cac:Item>
       <cac:Price>
-        <cbc:PriceAmount currencyID="SAR">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
+        <cbc:PriceAmount currencyID="${currencyId}">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
       </cac:Price>
     </cac:InvoiceLine>`;
     })
@@ -260,10 +268,10 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:Party>
   </cac:AccountingSupplierParty>
   <cac:TaxTotal>
-    <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+    <cbc:TaxAmount currencyID="${currencyId}">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
     <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxableAmount>
-      <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+      <cbc:TaxableAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="${currencyId}">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
       <cac:TaxCategory>
         <cbc:ID>S</cbc:ID>
         <cbc:Percent>${settings.taxRatePercent || 15}</cbc:Percent>
@@ -274,10 +282,10 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:TaxSubtotal>
   </cac:TaxTotal>
   <cac:LegalMonetaryTotal>
-    <cbc:LineExtensionAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
-    <cbc:TaxExclusiveAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:PayableAmount>
+    <cbc:LineExtensionAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="${currencyId}">${Number(order.total).toFixed(2)}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="${currencyId}">${Number(order.total).toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
 ${linesXml}
 </Invoice>`;
@@ -303,9 +311,16 @@ function escapeXml(unsafe: string): string {
 export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings): Record<string, unknown> {
   const uuid = order.eInvoiceUuid || generateUuidV4();
   const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
+  const etaSystem = resolveEInvoiceSystem(settings.eInvoiceSystem, taxId);
+  const etaVatPercent = resolveTaxRatePercent(etaSystem, settings.taxRatePercent);
 
   const totalDiscount = order.discountAmount || 0;
-  const netAmount = order.subtotal - totalDiscount;
+  // The taxable base is the one the invoice itself was calculated with — the
+  // exempt lines and their share of the discount are already excluded.
+  const netAmount =
+    order.taxableAmount !== undefined && order.taxableAmount !== null
+      ? order.taxableAmount
+      : order.subtotal - totalDiscount;
   const taxAmount = order.taxAmount || 0;
   const totalAmount = order.total || 0;
 
@@ -314,7 +329,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
     const quantity = item.quantity;
     const lineSubtotal = unitPrice * quantity;
     const isExempt = !!item.product.isTaxExempt;
-    const taxRate = isExempt ? 0 : (settings.taxRatePercent || 14);
+    const taxRate = isExempt ? 0 : etaVatPercent;
     const lineTax = Number((lineSubtotal * (taxRate / 100)).toFixed(2));
 
     return {

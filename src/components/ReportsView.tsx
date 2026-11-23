@@ -56,6 +56,7 @@ import {
   canUserDeleteInvoice,
   getVisibleInvoicesForRole,
 } from '../services/invoiceService';
+import { classifyInvoicePaymentChannels } from '../services/posService';
 
 interface ReportsViewProps {
   orders: Order[];
@@ -345,39 +346,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const isHighVoidsAlert = totalCancellationEventsCount >= voidOrdersThreshold;
   const isHighDiscountAlert = discountRatePct >= discountPctThreshold;
 
-  const cashSalesTotal = sumMoney(
-    completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'cash') return invoice.total;
-      if (invoice.paymentMethod === 'split') return invoice.splitCashAmount || 0;
-      if (invoice.paymentMethod === 'credit') return invoice.paidAmount || 0;
-      return 0;
-    })
+  // One classifier for the whole app: the daily report and the Z report must
+  // never disagree on how much cash or card money a day produced.
+  const paymentChannels = completedOrders.map((invoice) =>
+    classifyInvoicePaymentChannels(invoice)
   );
 
-  const cardSalesTotal = sumMoney(
-    completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'card') return invoice.total;
-      if (invoice.paymentMethod === 'split') return invoice.splitCardAmount || 0;
-      return 0;
-    })
-  );
-
-  const instapaySalesTotal = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'instapay' || invoice.paymentMethod === 'mobile_wallet'
-      )
-      .map((invoice) => invoice.total)
-  );
-
-  const creditDueTotal = sumMoney(
-    completedOrders
-      .filter((invoice) => invoice.paymentMethod === 'credit')
-      .map((invoice) =>
-        invoice.creditDueAmount || subtractMoney(invoice.total, invoice.paidAmount || 0)
-      )
-  );
+  const cashSalesTotal = sumMoney(paymentChannels.map((channel) => channel.cash));
+  const cardSalesTotal = sumMoney(paymentChannels.map((channel) => channel.card));
+  const instapaySalesTotal = sumMoney(paymentChannels.map((channel) => channel.wallet));
+  const creditDueTotal = sumMoney(paymentChannels.map((channel) => channel.creditDue));
 
   // 6. Category Matrix (Sales, COGS, Cost %, Net Profit per Category - Adapted to Activity)
   const categoryDefinitions: { id: Product['category']; name: string }[] = isGym
