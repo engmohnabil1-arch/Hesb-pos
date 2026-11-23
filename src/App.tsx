@@ -2906,7 +2906,7 @@ export default function App() {
   };
 
   // Order Handlers
-  const handleOrderCompleted = (newOrder: Order) => {
+  const handleOrderCompleted = (newOrder: Order, committedProducts?: Product[]) => {
     if (!requireActivatedLicenseForOperation()) return;
     const existingOrder = orders.find((o) => o.orderNumber === newOrder.orderNumber);
 
@@ -2918,14 +2918,25 @@ export default function App() {
       isEditedAfterPrint: Boolean(existingOrder),
     };
 
-    const stockCommit = commitOrderStockDeduction({
-      products,
-      order: orderWithPrintCount,
-      existingOrder: existingOrder || null,
-      transactionKey: existingOrder
-        ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
-        : `sale:${orderWithPrintCount.orderNumber}`,
-    });
+    // The POS sale engine commits the stock atomically together with the
+    // invoice. When it hands us the committed catalogue we must NOT deduct a
+    // second time — that double deduction is what drove stock negative.
+    const stockCommit = committedProducts
+      ? {
+          ok: true as const,
+          alreadyCommitted: true,
+          nextProducts: committedProducts,
+          previousSnapshot: products,
+          errorMessage: undefined as string | undefined,
+        }
+      : commitOrderStockDeduction({
+          products,
+          order: orderWithPrintCount,
+          existingOrder: existingOrder || null,
+          transactionKey: existingOrder
+            ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
+            : `sale:${orderWithPrintCount.orderNumber}`,
+        });
 
     if (!stockCommit.ok) {
       setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
@@ -2934,7 +2945,7 @@ export default function App() {
 
     if (existingOrder) {
       setOrders((prev) =>
-        prev.map((o) => (o.orderNumber === newOrder.orderNumber ? orderWithPrintCount : o))
+        prev.map((o) => (o.orderNumber === orderWithPrintCount.orderNumber ? orderWithPrintCount : o))
       );
     } else {
       setOrders((prev) => [orderWithPrintCount, ...prev]);
@@ -5301,6 +5312,10 @@ export default function App() {
         openingFloat={openingFloat}
         currency={currency}
         dialect={dialect}
+        taxRatePercent={systemSetup.taxRatePercent ?? 14}
+        taxPricingMode={receiptSettings.taxPricingMode}
+        serviceChargePercent={receiptSettings.serviceChargePercent}
+        enableServiceCharge={receiptSettings.enableServiceCharge}
         onSubmitCustomerQrOrder={(qrOrder) => {
           handleOrderCompleted(qrOrder);
         }}
