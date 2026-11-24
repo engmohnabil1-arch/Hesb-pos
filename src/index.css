@@ -193,19 +193,169 @@ html, body {
   font-feature-settings: "tnum" 1, "lnum" 1 !important;
 }
 
+/* ------------------------------------------------------------------ */
+/* Appearance: light / dark                                            */
+/* ------------------------------------------------------------------ */
+/*
+ * The screens were written with literal Tailwind colours, so the dark
+ * appearance is done by re-pointing those utilities inside one scoped
+ * container instead of rewriting ten thousand class names.
+ *
+ * The scope lives on the application root, so every screen (POS, reports,
+ * inventory) follows the cashier's choice, and the obsidian command zones
+ * and the thermal paper keep their own colours.
+ */
+.hesba-color-scheme-dark {
+  color-scheme: dark;
+}
+
+/* Surfaces */
+.hesba-color-scheme-dark .bg-white {
+  background-color: #131A22 !important;
+}
+.hesba-color-scheme-dark .bg-white\/95 {
+  background-color: rgba(19, 26, 34, 0.95) !important;
+}
+.hesba-color-scheme-dark .bg-white\/90 {
+  background-color: rgba(19, 26, 34, 0.9) !important;
+}
+.hesba-color-scheme-dark .bg-white\/80 {
+  background-color: rgba(19, 26, 34, 0.8) !important;
+}
+.hesba-color-scheme-dark .bg-white\/70 {
+  background-color: rgba(19, 26, 34, 0.7) !important;
+}
+.hesba-color-scheme-dark .bg-white\/60 {
+  background-color: rgba(19, 26, 34, 0.6) !important;
+}
+.hesba-color-scheme-dark .bg-white\/50 {
+  background-color: rgba(19, 26, 34, 0.5) !important;
+}
+.hesba-color-scheme-dark .bg-white\/40 {
+  background-color: rgba(19, 26, 34, 0.4) !important;
+}
+.hesba-color-scheme-dark .bg-white\/30 {
+  background-color: rgba(19, 26, 34, 0.3) !important;
+}
+.hesba-color-scheme-dark .bg-white\/20 {
+  background-color: rgba(19, 26, 34, 0.2) !important;
+}
+.hesba-color-scheme-dark .bg-white\/15 {
+  background-color: rgba(19, 26, 34, 0.15) !important;
+}
+.hesba-color-scheme-dark .bg-white\/10 {
+  background-color: rgba(19, 26, 34, 0.1) !important;
+}
+.hesba-color-scheme-dark .bg-slate-50 {
+  background-color: #151D27 !important;
+}
+.hesba-color-scheme-dark .bg-slate-100 {
+  background-color: #1C2632 !important;
+}
+.hesba-color-scheme-dark .bg-slate-200 {
+  background-color: #24303D !important;
+}
+
+/* Ink */
+.hesba-color-scheme-dark .text-slate-900 {
+  color: #F1F5F9 !important;
+}
+.hesba-color-scheme-dark .text-slate-800 {
+  color: #E2E8F0 !important;
+}
+.hesba-color-scheme-dark .text-slate-700 {
+  color: #CBD5E1 !important;
+}
+.hesba-color-scheme-dark .text-slate-600 {
+  color: #AEBBCB !important;
+}
+.hesba-color-scheme-dark .text-slate-500 {
+  color: #94A3B8 !important;
+}
+.hesba-color-scheme-dark .text-slate-400 {
+  color: #7C8CA0 !important;
+}
+.hesba-color-scheme-dark .text-slate-300 {
+  color: #CBD5E1 !important;
+}
+.hesba-color-scheme-dark .text-slate-200 {
+  color: #E2E8F0 !important;
+}
+
+/* Lines */
+.hesba-color-scheme-dark .border-slate-100 {
+  border-color: #212B37 !important;
+}
+.hesba-color-scheme-dark .border-slate-200 {
+  border-color: #2A3646 !important;
+}
+.hesba-color-scheme-dark .border-slate-300 {
+  border-color: #3A4859 !important;
+}
+.hesba-color-scheme-dark .divide-slate-200 {
+  border-color: #2A3646 !important;
+}
+.hesba-color-scheme-dark .divide-slate-100 {
+  border-color: #212B37 !important;
+}
+
+/* Inputs */
+.hesba-color-scheme-dark input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input),
+.hesba-color-scheme-dark select:not(.hisba-luxury-input):not(.hesba-obsidian-input),
+.hesba-color-scheme-dark textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input) {
+  background-color: #151D27 !important;
+  color: #E2E8F0 !important;
+  border-color: #2A3646 !important;
+}
+.hesba-color-scheme-dark input::placeholder,
+.hesba-color-scheme-dark textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* The command zones stay obsidian in both appearances. */
+.hesba-color-scheme-dark .hesba-obsidian-panel,
+.hesba-color-scheme-dark .hesba-obsidian-card,
+.hesba-color-scheme-dark .hesba-obsidian-key {
+  background-color: #0B0F14 !important;
+  color: #F8FAFC !important;
+}
+.hesba-color-scheme-dark .hesba-obsidian-card {
+  background-color: #131A22 !important;
+}
+.hesba-color-scheme-dark .hesba-obsidian-key {
+  background-color: #161F29 !important;
+}
+/* …and so does the thermal paper. */
+.hesba-color-scheme-dark .thermal-receipt-paper,
+.hesba-color-scheme-dark .thermal-receipt-paper * {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+}
+
+/* The scrollbars follow the appearance. */
+.hesba-color-scheme-dark ::-webkit-scrollbar-thumb {
+  background: #33404F;
+}
+.hesba-color-scheme-dark ::-webkit-scrollbar-thumb:hover {
+  background: #44536A;
+}
+
+/* ------------------------------------------------------------------ */
+
 /* Clean Architectural Daylight Surface (1px hairline, single elevation) */
 .hesba-surface,
 .hisba-card {
   background-color: #FFFFFF;
   border: 1px solid #E4E4DF;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 .hisba-card-elevated {
   background-color: #FFFFFF;
   border: 1px solid #E4E4DF;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px -4px rgba(11, 15, 20, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px -10px rgba(11, 15, 20, 0.10),
+              0 2px 6px -3px rgba(11, 15, 20, 0.06);
 }
 
 /* Obsidian Carbon Command Zones (Sidebar Rail, Hero Cockpit, Hardware Keypad, POS Checkout) */
@@ -235,23 +385,24 @@ html, body {
 .titan-card {
   background-color: #FFFFFF;
   border: 1px solid #E4E4DF;
-  border-radius: 12px;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px -6px rgba(11, 15, 20, 0.10);
   transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .titan-card:hover {
   border-color: #CECEC6;
-  box-shadow: 0 4px 12px -4px rgba(11, 15, 20, 0.07);
+  box-shadow: 0 10px 26px -12px rgba(11, 15, 20, 0.16);
 }
 .titan-card-dark {
   background-color: #0B0F14;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 12px;
+  border-radius: 16px;
   color: #F8FAFC;
 }
 .titan-btn-action {
   font-weight: 700;
   letter-spacing: -0.01em;
-  border-radius: 10px;
+  border-radius: 12px;
   transition: all 0.14s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;

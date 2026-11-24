@@ -1072,6 +1072,7 @@ export default function App() {
       autoPrintOnCheckout: true,
       instantPrintSkipPreview: true,
       allowCashierThemeSwitch: false,
+      colorScheme: 'light',
       taxRatePercent: 14,
       defaultDeliveryFee: 25,
       blindShiftClosing: true,
@@ -4455,11 +4456,29 @@ export default function App() {
     setActiveTab(tab);
   };
 
+  /**
+   * Light / dark appearance. It is stored inside the existing
+   * `royal_system_setup` object — no new storage key is introduced.
+   */
+  const toggleColorScheme = () => {
+    const nextScheme: 'light' | 'dark' =
+      systemSetup.colorScheme === 'dark' ? 'light' : 'dark';
+    const updated: SystemSetupConfig = { ...systemSetup, colorScheme: nextScheme };
+    setSystemSetup(updated);
+    try {
+      localStorage.setItem('royal_system_setup', JSON.stringify(updated));
+    } catch (_e) {
+      // ignore
+    }
+  };
+
   const renderInnerApp = () => (
     <div
       className={`flex flex-col bg-[#F4F4F2] text-[#0B0F14] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
+        systemSetup.colorScheme === 'dark' ? 'hesba-color-scheme-dark' : ''
+      } ${
         activeTab === 'pos' ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'
       }`}
     >
@@ -4555,6 +4574,8 @@ export default function App() {
           suppliersDueCount={suppliers.filter((s) => s.balanceDue > 0).length}
           activeTab={activeTab}
           onNavigateTab={(tab) => setActiveTab(tab)}
+          colorScheme={systemSetup.colorScheme || 'light'}
+          onToggleColorScheme={toggleColorScheme}
         />
 
         {/* Top Navigation Rail (Shown always on POS/Cashier, or on Mobile/Tablet for Back-Office) */}

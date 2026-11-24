@@ -52,6 +52,12 @@ export interface SystemSetupConfig {
   autoPrintOnCheckout: boolean;
   instantPrintSkipPreview?: boolean;
   allowCashierThemeSwitch: boolean;
+  /**
+   * Light / dark appearance of the working screens.
+   * It lives inside the existing `royal_system_setup` object — no new
+   * storage key is introduced.
+   */
+  colorScheme?: 'light' | 'dark';
   taxRatePercent?: number;
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
   serviceChargePercent?: number;

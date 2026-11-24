@@ -2287,164 +2287,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns on Desktop */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 lg:overflow-hidden">
-      {/* RIGHT SIDE (RTL Col 1): Calm Eye-Friendly Cart & Payment Ticket (4-5 cols) */}
-      <div
-        id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-xs flex flex-col gap-2 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${
-          mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
-        }`}
-      >
-        <Cart
-          cart={cart}
-          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
-          cashierName={cashierName}
-          branchName={currentBranch.name}
-          branches={branches}
-          userRole={userRole}
-          businessType={businessType}
-          salonGenderMode={salonGenderMode}
-          activeSalonStylist={activeSalonStylist}
-          currency={currency}
-          dialect={dialect}
-          isEnglish={isEn}
-          isEditingPrintedOrder={isEditingPrintedOrder}
-          editingOrderNumber={editingOrderNumber}
-          orderType={orderType}
-          onChangeOrderType={setOrderType}
-          paymentMethod={paymentMethod}
-          tables={tables}
-          selectedTableId={selectedTableId}
-          selectedTable={selectedTable}
-          onSelectTableId={setSelectedTableId}
-          guestCount={guestCount}
-          onChangeGuestCount={setGuestCount}
-          drivers={drivers}
-          selectedDriverId={selectedDriverId}
-          onSelectDriverId={setSelectedDriverId}
-          deliveryFee={deliveryFee}
-          defaultDeliveryFee={defaultDeliveryFee}
-          onChangeDeliveryFee={setDeliveryFee}
-          deliveryCustomers={deliveryCustomers}
-          matchedDeliveryCustomer={matchedDeliveryCustomer}
-          deliveryCustomerSuggestions={deliveryCustomerSuggestions}
-          onSelectDeliveryCustomer={handleSelectDeliveryCustomer}
-          onOpenDeliveryCrm={onOpenDeliveryCrm}
-          canCashierViewCustomerDb={canCashierViewCustomerDb}
-          canCashierAccessCallCenter={canCashierAccessCallCenter}
-          deliveryTargetBranch={deliveryTargetBranch}
-          onChangeDeliveryTargetBranch={setDeliveryTargetBranch}
-          customerPhone={customerPhone}
-          onChangeCustomerPhone={setCustomerPhone}
-          customerName={customerName}
-          onChangeCustomerName={setCustomerName}
-          customerAddress={customerAddress}
-          onChangeCustomerAddress={setCustomerAddress}
-          onRepeatCustomerOrder={(items) => setCart((prev) => [...prev, ...items])}
-          expandedItemProductId={expandedItemProductId}
-          onToggleExpandItem={setExpandedItemProductId}
-          onUpdateQuantity={updateQuantity}
-          onSetExactQuantity={setExactQuantity}
-          onRemoveItem={removeFromCart}
-          onClearEntireCart={handleClearEntireCart}
-          onUpdateItemDetails={updateItemDetails}
-          onAppendNoteTag={appendNoteTag}
-          onAdjustSalonLinePrice={(lineKey, extraAmount) =>
-            setCart((prev) =>
-              prev.map((cartLine) =>
-                getCartItemLineKey(cartLine) === lineKey
-                  ? {
-                      ...cartLine,
-                      appliedUnitPrice: Math.max(
-                        0,
-                        addMoney(getCartItemUnitPrice(cartLine), extraAmount)
-                      ),
-                      product: {
-                        ...cartLine.product,
-                        price: Math.max(0, addMoney(cartLine.product.price, extraAmount)),
-                      },
-                    }
-                  : cartLine
-              )
-            )
-          }
-          showCustomerPanel={showCustomerPanel}
-          onToggleCustomerPanel={() => {
-            setShowCustomerPanel((prev) => !prev);
-            setShowDiscountPanel(false);
-          }}
-          showDiscountPanel={showDiscountPanel}
-          onOpenDiscountPanel={handleOpenDiscountPanel}
-          isDiscountUnlockedByManager={isDiscountUnlockedByManager}
-          discountPercent={discountPercent}
-          maxDiscountAllowed={maxDiscountAllowed}
-          onChangeDiscountPercent={setDiscountPercent}
-          promoCode={promoCode}
-          onChangePromoCode={setPromoCode}
-          onApplyPromoCode={handleApplyPromo}
-          loyaltyCustomers={loyaltyCustomers}
-          matchedLoyaltyCustomer={matchedLoyaltyCustomer}
-          availableCustomerCashbackEgp={availableCustomerCashbackEgp}
-          earnedPointsThisOrder={earnedPointsThisOrder}
-          redeemedCashbackEgp={redeemedCashbackEgp}
-          onToggleRedeemCashback={() =>
-            setRedeemedCashbackEgp((prev) => (prev > 0 ? 0 : availableCustomerCashbackEgp))
-          }
-          onOpenAllLoyaltyCustomers={() => {
-            setComboLoyaltyInitialTab('loyalty');
-            setIsComboLoyaltyOpen(true);
-          }}
-          onOpenSplitBillModal={() => setIsSplitBillModalOpen(true)}
-          onHoldCurrentOrder={handleHoldCurrentOrder}
-          isMobileCartTab={mobilePosTab === 'cart'}
-          onReturnToCatalogMobile={() => setMobilePosTab('catalog')}
-        />
-
-        <Payment
-          hasCartItems={cart.length > 0}
-          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
-          subtotal={subtotal}
-          safeDiscountPercent={safeDiscountPercent}
-          percentageDiscountAmount={percentageDiscountAmount}
-          effectiveCashbackDiscount={effectiveCashbackDiscount}
-          taxRatePercent={taxRatePercent}
-          taxAmount={taxAmount}
-          orderType={orderType}
-          deliveryFee={deliveryAmount}
-          invoiceTotal={total}
-          activeComboBadge={activeComboBadge}
-          onDismissComboBadge={() => setActiveComboBadge('')}
-          paymentMethod={paymentMethod}
-          onChangePaymentMethod={setPaymentMethod}
-          showMorePaymentMethods={showMorePaymentMethods}
-          onToggleMorePaymentMethods={() => setShowMorePaymentMethods((prev) => !prev)}
-          cashTendered={cashTendered}
-          onChangeCashTendered={setCashTendered}
-          hasCashInput={hasCashInput}
-          parsedCashTendered={parsedCashTendered}
-          isCashUnderpaid={isCashUnderpaid}
-          cashShortfall={cashShortfall}
-          cashChange={cashChange}
-          splitCashInput={splitCashInput}
-          onChangeSplitCashInput={setSplitCashInput}
-          isSplitValid={isSplitValid}
-          calculatedSplitCard={calculatedSplitCard}
-          creditPaidNowInput={creditPaidNowInput}
-          onChangeCreditPaidNowInput={setCreditPaidNowInput}
-          creditRemainingDebt={creditRemainingDebt}
-          isCreditCustomerValid={isCreditCustomerValid}
-          userRole={userRole}
-          currency={currency}
-          dialect={dialect}
-          isEnglish={isEn}
-          onFastCash={handleFastCash}
-          onFastCard={handleFastCard}
-          onCheckout={handleCheckout}
-          paymentError={paymentError}
-        />
-      </div>
-
-      {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
-      <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
+      {/* RIGHT SIDE (RTL Col 1): Products Catalog & Categories Workspace (7-8 cols) */}
+      <div className={`lg:col-span-7 xl:col-span-8 order-1 flex flex-col gap-2.5 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
         {isSpecialHubOpen &&
           hasSpecialSectorHub && (
           <div className="shrink-0 max-h-[45%] overflow-y-auto">
@@ -2672,6 +2516,162 @@ export const PosView: React.FC<PosViewProps> = ({
           onSelectVirtualBrand={setSelectedVirtualBrandId}
         />
       </div>
+      {/* LEFT SIDE (RTL Col 2): Cart & Payment Ticket — the cashier's working column (4-5 cols) */}
+      <div
+        id="pos-checkout-panel"
+        className={`lg:col-span-5 xl:col-span-4 order-2 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-[0_10px_30px_-18px_rgba(11,15,20,0.28)] flex flex-col gap-2 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${
+          mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <Cart
+          cart={cart}
+          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
+          cashierName={cashierName}
+          branchName={currentBranch.name}
+          branches={branches}
+          userRole={userRole}
+          businessType={businessType}
+          salonGenderMode={salonGenderMode}
+          activeSalonStylist={activeSalonStylist}
+          currency={currency}
+          dialect={dialect}
+          isEnglish={isEn}
+          isEditingPrintedOrder={isEditingPrintedOrder}
+          editingOrderNumber={editingOrderNumber}
+          orderType={orderType}
+          onChangeOrderType={setOrderType}
+          paymentMethod={paymentMethod}
+          tables={tables}
+          selectedTableId={selectedTableId}
+          selectedTable={selectedTable}
+          onSelectTableId={setSelectedTableId}
+          guestCount={guestCount}
+          onChangeGuestCount={setGuestCount}
+          drivers={drivers}
+          selectedDriverId={selectedDriverId}
+          onSelectDriverId={setSelectedDriverId}
+          deliveryFee={deliveryFee}
+          defaultDeliveryFee={defaultDeliveryFee}
+          onChangeDeliveryFee={setDeliveryFee}
+          deliveryCustomers={deliveryCustomers}
+          matchedDeliveryCustomer={matchedDeliveryCustomer}
+          deliveryCustomerSuggestions={deliveryCustomerSuggestions}
+          onSelectDeliveryCustomer={handleSelectDeliveryCustomer}
+          onOpenDeliveryCrm={onOpenDeliveryCrm}
+          canCashierViewCustomerDb={canCashierViewCustomerDb}
+          canCashierAccessCallCenter={canCashierAccessCallCenter}
+          deliveryTargetBranch={deliveryTargetBranch}
+          onChangeDeliveryTargetBranch={setDeliveryTargetBranch}
+          customerPhone={customerPhone}
+          onChangeCustomerPhone={setCustomerPhone}
+          customerName={customerName}
+          onChangeCustomerName={setCustomerName}
+          customerAddress={customerAddress}
+          onChangeCustomerAddress={setCustomerAddress}
+          onRepeatCustomerOrder={(items) => setCart((prev) => [...prev, ...items])}
+          expandedItemProductId={expandedItemProductId}
+          onToggleExpandItem={setExpandedItemProductId}
+          onUpdateQuantity={updateQuantity}
+          onSetExactQuantity={setExactQuantity}
+          onRemoveItem={removeFromCart}
+          onClearEntireCart={handleClearEntireCart}
+          onUpdateItemDetails={updateItemDetails}
+          onAppendNoteTag={appendNoteTag}
+          onAdjustSalonLinePrice={(lineKey, extraAmount) =>
+            setCart((prev) =>
+              prev.map((cartLine) =>
+                getCartItemLineKey(cartLine) === lineKey
+                  ? {
+                      ...cartLine,
+                      appliedUnitPrice: Math.max(
+                        0,
+                        addMoney(getCartItemUnitPrice(cartLine), extraAmount)
+                      ),
+                      product: {
+                        ...cartLine.product,
+                        price: Math.max(0, addMoney(cartLine.product.price, extraAmount)),
+                      },
+                    }
+                  : cartLine
+              )
+            )
+          }
+          showCustomerPanel={showCustomerPanel}
+          onToggleCustomerPanel={() => {
+            setShowCustomerPanel((prev) => !prev);
+            setShowDiscountPanel(false);
+          }}
+          showDiscountPanel={showDiscountPanel}
+          onOpenDiscountPanel={handleOpenDiscountPanel}
+          isDiscountUnlockedByManager={isDiscountUnlockedByManager}
+          discountPercent={discountPercent}
+          maxDiscountAllowed={maxDiscountAllowed}
+          onChangeDiscountPercent={setDiscountPercent}
+          promoCode={promoCode}
+          onChangePromoCode={setPromoCode}
+          onApplyPromoCode={handleApplyPromo}
+          loyaltyCustomers={loyaltyCustomers}
+          matchedLoyaltyCustomer={matchedLoyaltyCustomer}
+          availableCustomerCashbackEgp={availableCustomerCashbackEgp}
+          earnedPointsThisOrder={earnedPointsThisOrder}
+          redeemedCashbackEgp={redeemedCashbackEgp}
+          onToggleRedeemCashback={() =>
+            setRedeemedCashbackEgp((prev) => (prev > 0 ? 0 : availableCustomerCashbackEgp))
+          }
+          onOpenAllLoyaltyCustomers={() => {
+            setComboLoyaltyInitialTab('loyalty');
+            setIsComboLoyaltyOpen(true);
+          }}
+          onOpenSplitBillModal={() => setIsSplitBillModalOpen(true)}
+          onHoldCurrentOrder={handleHoldCurrentOrder}
+          isMobileCartTab={mobilePosTab === 'cart'}
+          onReturnToCatalogMobile={() => setMobilePosTab('catalog')}
+        />
+
+        <Payment
+          hasCartItems={cart.length > 0}
+          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
+          subtotal={subtotal}
+          safeDiscountPercent={safeDiscountPercent}
+          percentageDiscountAmount={percentageDiscountAmount}
+          effectiveCashbackDiscount={effectiveCashbackDiscount}
+          taxRatePercent={taxRatePercent}
+          taxAmount={taxAmount}
+          orderType={orderType}
+          deliveryFee={deliveryAmount}
+          invoiceTotal={total}
+          activeComboBadge={activeComboBadge}
+          onDismissComboBadge={() => setActiveComboBadge('')}
+          paymentMethod={paymentMethod}
+          onChangePaymentMethod={setPaymentMethod}
+          showMorePaymentMethods={showMorePaymentMethods}
+          onToggleMorePaymentMethods={() => setShowMorePaymentMethods((prev) => !prev)}
+          cashTendered={cashTendered}
+          onChangeCashTendered={setCashTendered}
+          hasCashInput={hasCashInput}
+          parsedCashTendered={parsedCashTendered}
+          isCashUnderpaid={isCashUnderpaid}
+          cashShortfall={cashShortfall}
+          cashChange={cashChange}
+          splitCashInput={splitCashInput}
+          onChangeSplitCashInput={setSplitCashInput}
+          isSplitValid={isSplitValid}
+          calculatedSplitCard={calculatedSplitCard}
+          creditPaidNowInput={creditPaidNowInput}
+          onChangeCreditPaidNowInput={setCreditPaidNowInput}
+          creditRemainingDebt={creditRemainingDebt}
+          isCreditCustomerValid={isCreditCustomerValid}
+          userRole={userRole}
+          currency={currency}
+          dialect={dialect}
+          isEnglish={isEn}
+          onFastCash={handleFastCash}
+          onFastCard={handleFastCard}
+          onCheckout={handleCheckout}
+          paymentError={paymentError}
+        />
+      </div>
+
       </div>
 
       {/* Modal: Held / Parked Orders */}

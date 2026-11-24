@@ -106,7 +106,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 onClick={() =>
                   onUpdateItemDetails(lineKey, { selectedSize: sizeOption })
                 }
-                className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-400'
@@ -137,7 +137,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 onClick={() =>
                   onUpdateItemDetails(lineKey, { selectedColor: colorOption })
                 }
-                className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
@@ -162,7 +162,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={tag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -189,7 +189,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={opt.label}
                 type="button"
                 onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -219,7 +219,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={tag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -252,7 +252,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
               key={tag}
               type="button"
               onClick={() => onAppendNoteTag(lineKey, tag)}
-              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-emerald-600 text-white'
                   : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -283,7 +283,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
               key={tag}
               type="button"
               onClick={() => onAppendNoteTag(lineKey, tag)}
-              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-emerald-600 text-white'
                   : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -314,7 +314,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
               key={tag}
               type="button"
               onClick={() => onAppendNoteTag(lineKey, tag)}
-              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -340,7 +340,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={opt.label}
                 type="button"
                 onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
@@ -373,7 +373,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={tag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -406,7 +406,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={specialist}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, specialist)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-rose-700 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
@@ -437,7 +437,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={tag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-rose-700 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -469,7 +469,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
               key={tag}
               type="button"
               onClick={() => onAppendNoteTag(lineKey, tag)}
-              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-emerald-600 text-white'
                   : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -500,7 +500,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={opt.label}
                 type="button"
                 onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-amber-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
@@ -533,7 +533,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={modTag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, modTag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-amber-600 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -567,7 +567,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={opt.label}
                 type="button"
                 onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-rose-700 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
@@ -600,7 +600,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                 key={tag}
                 type="button"
                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   active
                     ? 'bg-rose-700 text-white'
                     : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -642,7 +642,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                       );
                       onUpdateItemDetails(lineKey, { notes: updated });
                     }}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       active
                         ? 'bg-amber-600 text-white'
                         : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
@@ -677,7 +677,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                     key={extra}
                     type="button"
                     onClick={() => onAppendNoteTag(lineKey, extra)}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       active
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -713,7 +713,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                   key={modTag}
                   type="button"
                   onClick={() => onAppendNoteTag(lineKey, modTag)}
-                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`h-11 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     active
                       ? 'bg-amber-600 text-white'
                       : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -740,7 +740,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
                   key={opt}
                   type="button"
                   onClick={() => onAppendNoteTag(lineKey, opt)}
-                  className={`h-8 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                  className={`h-11 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                     active
                       ? 'bg-amber-600 text-white border-transparent'
                       : 'bg-slate-50 text-slate-800 border border-slate-200'
@@ -790,7 +790,7 @@ const CartLineOptionsImpl: React.FC<CartLineOptionsProps> = ({
     <button
       type="button"
       onClick={() => onToggleExpandItem(null)}
-      className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+      className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
     >
       تم
     </button>
