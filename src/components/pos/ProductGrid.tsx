@@ -152,7 +152,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => scrollCategoriesBy(220)}
                 aria-label="تمرير الأقسام لليمين"
-                className="h-9 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer border border-slate-200"
+                className="h-11 w-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer border border-slate-200"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -200,7 +200,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               className={
                 categoryWrapMode === 'wrapped'
                   ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 max-h-[104px] overflow-y-auto pr-0.5'
-                  : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-1 cursor-grab active:cursor-grabbing select-none'
+                  : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-1 cursor-grab active:cursor-grabbing select-none snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
               }
             >
               {categories.map((category) => {
@@ -236,10 +236,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       if (dragStateRef.current.moved) return;
                       onSelectCategory(category.id);
                     }}
-                    className={`h-9 sm:h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                    className={`h-11 sm:h-12 px-3.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 border cursor-pointer shrink-0 snap-start ${
                       isSelected
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-[0_6px_16px_-8px_rgba(11,15,20,0.45)]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     <CategoryIcon
@@ -265,7 +265,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => scrollCategoriesBy(-220)}
                 aria-label="تمرير الأقسام لليسار"
-                className="h-9 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer border border-slate-200"
+                className="h-11 w-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer border border-slate-200"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -284,7 +284,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                     ? 'ضغط الأقسام في شريط أفقي قابل للسحب'
                     : 'عرض كل الأقسام بالكامل في صفوف'
                 }
-                className={`h-9 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`h-11 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   categoryWrapMode === 'wrapped'
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                     : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
@@ -300,7 +300,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             type="button"
             onClick={() => onLayoutModeChange('grid')}
             title="عرض بطاقات كبيرة"
-            className={`h-9 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-11 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               layoutMode === 'grid'
                 ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
                 : 'text-slate-600 hover:text-slate-900'
@@ -313,7 +313,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             type="button"
             onClick={() => onLayoutModeChange('compact')}
             title="عرض شبكي مكثف"
-            className={`h-9 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-11 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               layoutMode === 'compact'
                 ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
                 : 'text-slate-600 hover:text-slate-900'
@@ -326,7 +326,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             type="button"
             onClick={() => onLayoutModeChange('list')}
             title="عرض قائمة سريعة"
-            className={`h-9 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-11 flex items-center gap-1.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               layoutMode === 'list'
                 ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
                 : 'text-slate-600 hover:text-slate-900'
@@ -351,7 +351,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           <button
             type="button"
             onClick={onToggle86ManageMode}
-            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white font-bold text-xs cursor-pointer whitespace-nowrap"
+            className="h-11 px-3.5 rounded-lg bg-slate-900 text-white font-bold text-xs cursor-pointer whitespace-nowrap"
           >
             إنهاء وضع 86
           </button>
@@ -502,7 +502,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                               event.stopPropagation();
                               if (!isOutOfStock) onActivateProduct(product, weightOption.qty);
                             }}
-                            className="h-8 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-900 hover:text-white border border-emerald-200 text-xs font-bold transition-colors cursor-pointer"
+                            className="h-11 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-900 hover:text-white border border-emerald-200 text-xs font-bold transition-colors cursor-pointer"
                           >
                             +{weightOption.label}
                           </button>
@@ -523,7 +523,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                               event.stopPropagation();
                               if (!isOutOfStock) onActivateProduct(product, weightOption.qty);
                             }}
-                            className="h-8 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-950 hover:text-white border border-amber-200 text-xs font-bold transition-colors cursor-pointer"
+                            className="h-11 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-950 hover:text-white border border-amber-200 text-xs font-bold transition-colors cursor-pointer"
                           >
                             +{weightOption.label}
                           </button>
@@ -548,13 +548,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                             onEditProductRequest(product);
                           }}
                           title="تعديل الصنف"
-                          className="h-9 w-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors border border-slate-200 cursor-pointer"
+                          className="h-11 w-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors border border-slate-200 cursor-pointer"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
                       )}
                       <span
-                        className={`h-9 w-9 rounded-xl flex items-center justify-center transition-colors ${
+                        className={`h-11 w-11 rounded-xl flex items-center justify-center transition-colors ${
                           isOutOfStock
                             ? 'bg-slate-100 text-slate-400'
                             : inCartQty > 0
@@ -589,7 +589,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   }
                   if (!isOutOfStock) onActivateProduct(product);
                 }}
-                className={`group relative flex flex-col justify-between p-3 rounded-xl border transition-all select-none cursor-pointer ${
+                className={`group relative flex flex-col justify-between p-3 rounded-2xl border transition-all select-none cursor-pointer shadow-[0_2px_10px_-8px_rgba(11,15,20,0.18)] hover:shadow-[0_12px_28px_-16px_rgba(11,15,20,0.28)] ${
                   is86ManageMode
                     ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white'
                     : isOutOfStock
@@ -638,7 +638,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       {inCartQty}×
                     </span>
                   ) : (
-                    <span className="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
+                    <span className="h-11 w-11 rounded-lg bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
                       <Plus className="h-4 w-4" />
                     </span>
                   )}

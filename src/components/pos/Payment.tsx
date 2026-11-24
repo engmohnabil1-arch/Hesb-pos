@@ -19,6 +19,7 @@ import {
   UserRole,
 } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
+import { formatDisplayNumber } from '../../utils/arabicNumerals';
 
 export interface PaymentProps {
   hasCartItems: boolean;
@@ -114,9 +115,14 @@ export const Payment: React.FC<PaymentProps> = ({
     paymentMethod !== 'credit';
 
   return (
-    <div className="shrink-0 space-y-2 pt-2 border-t border-slate-200 max-h-[56vh] overflow-y-auto pr-0.5">
+    <div
+      className="shrink-0 flex flex-col gap-2 pt-2 border-t border-slate-200 pr-0.5
+                 lg:max-h-[58%] lg:min-h-0 lg:overflow-hidden
+                 lg:bg-white/95 lg:backdrop-blur-sm lg:-mx-3 lg:px-3 lg:pb-3
+                 lg:shadow-[0_-8px_24px_-12px_rgba(11,15,20,0.18)]"
+    >
       {/* Financial Breakdown + Prominent Oversized Total */}
-      <div className="bg-slate-50 rounded-xl p-2 sm:p-2.5 border border-slate-200 space-y-1 text-xs">
+      <div className="bg-slate-50 rounded-xl p-2 sm:p-2.5 border border-slate-200 space-y-1 text-xs overflow-y-auto lg:min-h-0 lg:shrink">
         {activeComboBadge && (
           <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-1.5 text-xs font-bold">
             <span>{activeComboBadge}</span>
@@ -163,7 +169,11 @@ export const Payment: React.FC<PaymentProps> = ({
         )}
 
         <div className="flex justify-between text-slate-600 text-xs font-semibold px-1">
-          <span>{isEnglish ? `VAT (${taxRatePercent}%)` : `الضريبة (${taxRatePercent}%)`}</span>
+          <span>
+            {isEnglish
+              ? `VAT (${taxRatePercent}%)`
+              : `الضريبة (${formatDisplayNumber(taxRatePercent, dialect)}%)`}
+          </span>
           <span className="font-mono font-bold text-slate-900 tabular-nums">
             +{formatCurrency(taxAmount, currency, dialect)}
           </span>
@@ -178,8 +188,11 @@ export const Payment: React.FC<PaymentProps> = ({
           </div>
         )}
 
-        {/* Prominent High-Visibility Final Total Anchor */}
-        <div className="flex justify-between items-center px-3 py-2 sm:py-2.5 rounded-xl bg-slate-900 text-white mt-0.5">
+      </div>
+
+      {/* THE FIXED TOTAL BAR — the amount never scrolls out of the cashier's sight */}
+      <div className="shrink-0">
+        <div className="flex justify-between items-center px-3 py-2 sm:py-2.5 rounded-xl bg-slate-900 text-white shadow-[0_10px_24px_-14px_rgba(11,15,20,0.65)]">
           <div>
             <span className="text-xs font-bold text-slate-200 block">
               {isEnglish ? 'Total Due' : 'الإجمالي المطلوب'}
@@ -215,13 +228,15 @@ export const Payment: React.FC<PaymentProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeCashTendered(invoiceTotal.toFixed(2))}
-                className={`h-8 px-2.5 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
+                className={`h-11 px-3 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
                   isCashExactOrEmpty
                     ? 'bg-emerald-600 text-white'
                     : 'bg-white border border-slate-200 text-slate-800 hover:bg-emerald-50'
                 }`}
               >
-                {isEnglish ? 'Exact' : `بالظبط (${invoiceTotal.toFixed(0)}ج)`}
+                {isEnglish
+                  ? 'Exact'
+                  : `بالظبط (${formatDisplayNumber(invoiceTotal, dialect)}ج)`}
               </button>
               {[50, 100, 200, 500, 1000]
                 .filter((billAmount) => billAmount >= invoiceTotal)
@@ -231,7 +246,7 @@ export const Payment: React.FC<PaymentProps> = ({
                     key={billAmount}
                     type="button"
                     onClick={() => onChangeCashTendered(String(billAmount))}
-                    className={`h-8 px-2.5 rounded-lg font-mono font-bold text-[11px] transition-colors cursor-pointer ${
+                    className={`h-11 px-3 rounded-lg font-mono font-bold text-xs transition-colors cursor-pointer ${
                       cashTendered === String(billAmount)
                         ? 'bg-slate-900 text-white'
                         : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
@@ -244,10 +259,10 @@ export const Payment: React.FC<PaymentProps> = ({
                 type="number"
                 step="any"
                 aria-label="المستلم نقداً"
-                placeholder={invoiceTotal.toFixed(0)}
+                placeholder={formatDisplayNumber(invoiceTotal, dialect)}
                 value={cashTendered}
                 onChange={(event) => onChangeCashTendered(event.target.value)}
-                className={`h-8 w-20 rounded-lg bg-white border px-2 text-center font-mono font-bold text-xs focus:outline-none ${
+                className={`h-11 w-24 rounded-lg bg-white border px-2 text-center font-mono font-bold text-xs focus:outline-none ${
                   isCashUnderpaid
                     ? 'border-rose-400 text-rose-700'
                     : 'border-slate-300 text-slate-900 focus:border-emerald-600'
@@ -262,7 +277,7 @@ export const Payment: React.FC<PaymentProps> = ({
               <span>
                 المبلغ أقل من الإجمالي — متبقي:{' '}
                 <strong className="font-mono tabular-nums underline">
-                  {cashShortfall.toFixed(2)} ج.م
+                  {formatDisplayNumber(cashShortfall, dialect, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م
                 </strong>
               </span>
             </div>
@@ -318,7 +333,7 @@ export const Payment: React.FC<PaymentProps> = ({
               </div>
               <div className="text-[11px] opacity-90 font-medium">
                 {hasCashInput && cashChange > 0
-                  ? `باقي ${cashChange.toFixed(2)} ج`
+                  ? `باقي ${formatDisplayNumber(cashChange, dialect, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج`
                   : isEnglish
                   ? 'Pay & Print'
                   : 'تحصيل وطباعة'}
@@ -529,7 +544,7 @@ export const Payment: React.FC<PaymentProps> = ({
             </div>
           ) : (
             <p className="text-xs text-slate-500 font-medium">
-              أدخل مبلغ الكاش (أقل من {invoiceTotal.toFixed(0)} ج.م) وسيتم حساب الباقي على الفيزا.
+              أدخل مبلغ الكاش (أقل من {formatDisplayNumber(invoiceTotal, dialect)} ج.م) وسيتم حساب الباقي على الفيزا.
             </p>
           )}
 
