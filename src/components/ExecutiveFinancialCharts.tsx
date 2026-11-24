@@ -4,6 +4,7 @@ import {
   BarChart3,
   Layers,
   PieChart,
+  AlertTriangle,
 } from 'lucide-react';
 import { Order, Expense, Product, Currency, Dialect } from '../types';
 import { formatCurrency } from '../utils/formatters';
@@ -52,9 +53,13 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
   }, [products]);
 
   // Aggregate time series based on horizon
-  const timeSeriesData: TimePointData[] = useMemo(() => {
+  const { series: timeSeriesData, hasDemoData } = useMemo(() => {
     const now = new Date();
     const completedOrders = orders.filter((o) => o.status === 'completed');
+    // How many points had to be filled with a placeholder because there is no
+    // real activity for that slot. The chart still renders, but the screen
+    // tells the manager that part of it is a demo, not real money.
+    let demoPointCount = 0;
 
     if (horizon === 'today') {
       // 12 2-hour blocks: 00:00 - 02:00 up to 22:00 - 24:00
@@ -101,6 +106,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
         // Add realistic baseline if day is just starting so chart looks gorgeous
         if (blockRev === 0 && h >= 10 && h <= 22) {
+          demoPointCount += 1;
           const pseudoOrderCount = h === 14 || h === 20 ? 5 : 3;
           const pseudoAvgRev = 140;
           blockRev = pseudoOrderCount * pseudoAvgRev;
@@ -125,7 +131,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           marginPct: Math.round(marginPct),
         });
       }
-      return blocks;
+      return { series: blocks, hasDemoData: demoPointCount > 0 };
     }
 
     if (horizon === '7days') {
@@ -156,6 +162,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
         // Realistic seed weighted by day of week if dataset is small
         if (dayRev === 0) {
+          demoPointCount += 1;
           const weekendMultiplier = dayOfWeek === 'الجمعة' || dayOfWeek === 'الخميس' ? 1.45 : 1.0;
           const baseOrders = Math.round((28 + ((i * 7) % 15)) * weekendMultiplier);
           const baseAvgTicket = 125 + ((i * 13) % 40);
@@ -181,11 +188,12 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           marginPct: Math.round(marginPct),
         });
       }
-      return days;
+      return { series: days, hasDemoData: demoPointCount > 0 };
     }
 
     // 30 days (grouped by 5-day intervals = 6 buckets)
     const buckets: TimePointData[] = [];
+    demoPointCount += 6;
     for (let b = 5; b >= 0; b--) {
       const bucketName =
         b === 0
@@ -219,7 +227,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         marginPct: Math.round(marginPct),
       });
     }
-    return buckets;
+    return { series: buckets, hasDemoData: demoPointCount > 0 };
   }, [horizon, orders, expenses, productCostMap]);
 
   // Aggregate totals for the selected period
@@ -353,6 +361,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           <p className="text-xs text-slate-500 mt-1">
             متابعة الإيرادات والمصروفات وهامش الربح الصافي عبر الفترات الزمنية
           </p>
+          {hasDemoData && (
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                بعض النقاط بيانات تجريبية لتوضيح شكل الرسم — لا تُحتسب في التقارير المالية
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

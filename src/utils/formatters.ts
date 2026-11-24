@@ -1,43 +1,5 @@
 import { BusinessActivityMode, Currency, Dialect, Product } from '../types';
 
-export function getCategoriesForBusinessMode(
-  businessType?: BusinessActivityMode
-): { id: Product['category']; name: string; shortName: string }[] {
-  if (businessType === 'supermarket') {
-    return [
-      { id: 'specialty_beans', name: '🛒 البقالة والسلع الغذائية', shortName: 'البقالة والأغذية' },
-      { id: 'espresso_drinks', name: '🧀 الألبان والجبن والمبردات', shortName: 'الألبان والجبن' },
-      { id: 'cold_signature', name: '🧃 المشروبات والعصائر والمياه', shortName: 'المشروبات والعصائر' },
-      { id: 'pastries', name: '🍫 السناكس والحلويات والمخبوزات', shortName: 'السناكس والمخبوزات' },
-      { id: 'gear', name: '🧼 المنظفات والعناية المنزلية', shortName: 'المنظفات والمنزل' },
-    ];
-  }
-  if (businessType === 'retail_fashion') {
-    return [
-      { id: 'specialty_beans', name: '👔 الملابس الرجالي والكاجوال', shortName: 'ملابس رجالي' },
-      { id: 'espresso_drinks', name: '👗 الأزياء الحريمي والعبايات', shortName: 'أزياء حريمي' },
-      { id: 'cold_signature', name: '👟 الأحذية والشنط الجلدية', shortName: 'أحذية وشنط' },
-      { id: 'pastries', name: '👕 ملابس الأطفال والشباب', shortName: 'ملابس أطفال' },
-      { id: 'gear', name: '⌚ الإكسسوارات والساعات والعطور', shortName: 'إكسسوارات وعطور' },
-    ];
-  }
-  if (businessType === 'cafe_only') {
-    return [
-      { id: 'specialty_beans', name: '☕ القهوة الساخنة والإسبريسو', shortName: 'قهوة وإسبريسو' },
-      { id: 'espresso_drinks', name: '🧊 القهوة الباردة والفرابيه', shortName: 'قهوة باردة' },
-      { id: 'cold_signature', name: '🍹 الموهيتو والسموذي والعصائر', shortName: 'موهيتو وعصائر' },
-      { id: 'pastries', name: '🍰 الحلويات والتشيز كيك والوافل', shortName: 'حلويات وكيك' },
-      { id: 'gear', name: '🥐 الكرواسون والمخبوزات الطازجة', shortName: 'كرواسون ومخبوزات' },
-    ];
-  }
-  return [
-    { id: 'specialty_beans', name: '🍖 المشويات والأطباق الرئيسية', shortName: 'المشويات والأطباق' },
-    { id: 'espresso_drinks', name: '🍔 الساندوتشات والبيتزا والبرجر', shortName: 'ساندوتشات وبرجر' },
-    { id: 'cold_signature', name: '🥤 المشروبات الساخنة والباردة', shortName: 'المشروبات' },
-    { id: 'pastries', name: '🍰 الحلويات الشرقية والغربية', shortName: 'الحلويات' },
-    { id: 'gear', name: '🍟 المقبلات والسلطات والإضافات', shortName: 'المقبلات والسلطات' },
-  ];
-}
 
 export function playReadyBellSound(): void {
   try {

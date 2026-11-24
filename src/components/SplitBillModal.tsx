@@ -21,6 +21,8 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { calculateSplitItemsInvoiceTotals } from '../services/posService';
+import { calculateCashChange, roundMoney } from '../utils/money';
 
 interface SplitBillModalProps {
   isOpen: boolean;
@@ -30,6 +32,12 @@ interface SplitBillModalProps {
   discountPercent: number;
   currency: Currency;
   dialect: Dialect;
+  /** Cashback already redeemed on the whole bill — shared with this part. */
+  cashbackDiscount?: number;
+  taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
+  deliveryFee?: number;
   onConfirmSplitPayment: (params: {
     paidItems: CartItem[];
     paymentMethod: 'cash' | 'card' | 'instapay';
@@ -46,6 +54,11 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   discountPercent,
   currency,
   dialect,
+  cashbackDiscount = 0,
+  taxPricingMode = 'tax_exclusive',
+  serviceChargePercent = 0,
+  enableServiceCharge = false,
+  deliveryFee = 0,
   onConfirmSplitPayment,
 }) => {
   const [splitTab, setSplitTab] = useState<'by_items' | 'equal_shares'>('by_items');
@@ -105,43 +118,60 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     })
     .filter(Boolean) as CartItem[];
 
-  // Full cart total (for equal split reference)
-  const fullSubtotal = cart.reduce((s, i) => s + getCartItemUnitPrice(i) * i.quantity, 0);
-  const fullDiscount = (fullSubtotal * Math.min(100, Math.max(0, discountPercent))) / 100;
-  const fullTaxable = Math.max(0, fullSubtotal - fullDiscount);
-  const fullTax = (fullTaxable * Math.max(0, taxRatePercent)) / 100;
-  const fullTotal = Number((fullTaxable + fullTax).toFixed(2));
+  // The split part runs through the very same totals engine as the whole
+  // invoice — a float calculation here used to show the customer a total
+  // that differed from the invoice by a few piastres.
+  const fullTotals = calculateSplitItemsInvoiceTotals({
+    paidItems: cart,
+    discountPercent,
+    taxRatePercent,
+    taxPricingMode,
+    cashbackDiscount,
+    serviceChargePercent,
+    enableServiceCharge,
+    deliveryFee,
+  });
+  const fullTotal = fullTotals.total;
+  const fullSubtotal = fullTotals.subtotal;
 
-  // Partial split calculations
-  const partialRawSubtotal = selectedSplitItems.reduce(
-    (s, i) => s + getCartItemUnitPrice(i) * i.quantity,
+  // The cashback and the service charge of the whole bill are shared with the
+  // part that is being paid now, proportionally to its share of the cart.
+  const partSubtotal = selectedSplitItems.reduce(
+    (sum, item) => sum + getCartItemUnitPrice(item) * item.quantity,
     0
   );
-  const partialSubtotal = Number(partialRawSubtotal.toFixed(2));
-  const partialDiscount = Number(
-    ((partialSubtotal * Math.min(100, Math.max(0, discountPercent))) / 100).toFixed(2)
-  );
-  const partialTaxable = Math.max(0, partialSubtotal - partialDiscount);
-  const partialTax = Number(((partialTaxable * Math.max(0, taxRatePercent)) / 100).toFixed(2));
-  const partialTotal = Number((partialTaxable + partialTax).toFixed(2));
+  const partShare = fullSubtotal > 0 ? partSubtotal / fullSubtotal : 0;
+  const partCashback = roundMoney(cashbackDiscount * partShare);
+  const partServiceCharge = roundMoney(fullTotals.serviceChargeAmount * partShare);
+  const partDeliveryFee = roundMoney(deliveryFee * partShare);
+
+  const partialTotals = calculateSplitItemsInvoiceTotals({
+    paidItems: selectedSplitItems,
+    discountPercent,
+    taxRatePercent,
+    taxPricingMode,
+    cashbackDiscount: partCashback,
+    serviceChargePercent,
+    enableServiceCharge,
+    deliveryFee: partDeliveryFee,
+  });
+  const partialSubtotal = partialTotals.subtotal;
+  const partialTotal = partialTotals.total;
 
   // Remaining in cart after this split
-  const remainingTotal = Math.max(0, Number((fullTotal - partialTotal).toFixed(2)));
+  const remainingTotal = Math.max(0, roundMoney(fullTotal - partialTotal));
 
-  // Cash validation
+  // Cash validation — the same helper the POS uses, so the shortfall is
+  // calculated in cents and never with a float comparison.
   const hasCashInput = cashTendered.trim() !== '';
   const parsedCash = hasCashInput ? parseFloat(cashTendered) : partialTotal;
-  const isCashUnderpaid =
-    paymentMethod === 'cash' &&
-    hasCashInput &&
-    (isNaN(parsedCash) || parsedCash < partialTotal - 0.01);
-  const cashShortfall = isCashUnderpaid
-    ? Number((partialTotal - (isNaN(parsedCash) ? 0 : parsedCash)).toFixed(2))
-    : 0;
-  const cashChange =
-    paymentMethod === 'cash' && !isCashUnderpaid && hasCashInput
-      ? Math.max(0, Number((parsedCash - partialTotal).toFixed(2)))
-      : 0;
+  const cashBreakdown = calculateCashChange(
+    partialTotal,
+    hasCashInput && !Number.isNaN(parsedCash) ? parsedCash : null
+  );
+  const isCashUnderpaid = paymentMethod === 'cash' && cashBreakdown.isUnderpaid;
+  const cashShortfall = cashBreakdown.shortfall;
+  const cashChange = paymentMethod === 'cash' && !isCashUnderpaid ? cashBreakdown.change : 0;
 
   const canConfirm =
     selectedSplitItems.length > 0 &&
@@ -365,18 +395,18 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                   {formatCurrency(partialSubtotal, currency, dialect)}
                 </span>
               </div>
-              {partialDiscount > 0 && (
+              {partialTotals.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold">
                   <span>خصم نسبي (<span className="font-mono tabular-nums">{discountPercent}%</span>):</span>
                   <span className="font-mono tabular-nums">
-                    -{formatCurrency(partialDiscount, currency, dialect)}
+                    -{formatCurrency(partialTotals.discountAmount, currency, dialect)}
                   </span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600 font-medium">
                 <span>ضريبة القيمة المضافة (<span className="font-mono tabular-nums">{taxRatePercent}%</span>):</span>
                 <span className="font-mono font-bold text-slate-900 tabular-nums">
-                  +{formatCurrency(partialTax, currency, dialect)}
+                  +{formatCurrency(partialTotals.taxAmount, currency, dialect)}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-200 flex items-center justify-between">

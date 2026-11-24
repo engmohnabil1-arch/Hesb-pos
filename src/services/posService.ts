@@ -87,6 +87,8 @@ export interface ShiftExpectedSummary {
   cashSales: number;
   visaSales: number;
   instapaySales: number;
+  /** Outstanding credit (آجل) debt of the shift — reported, never in the till. */
+  creditDueSales: number;
   totalShiftSales: number;
   expectedCashInDrawer: number;
   totalExpectedAllMethods: number;
@@ -206,6 +208,17 @@ export function removeCartLine(currentCart: readonly CartItem[], lineKey: string
   return currentCart.filter((cartItem) => getCartItemLineKey(cartItem) !== lineKey);
 }
 
+/**
+ * Sum of the lines that are legally exempt from VAT.
+ */
+export function sumTaxExemptLineAmounts(items: readonly CartItem[]): number {
+  return sumMoney(
+    items
+      .filter((cartItem) => cartItem.product?.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
+}
+
 export function calculateCartFinancials(input: PosCartCalculationInput) {
   const subtotal = sumMoney(
     input.cart.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
@@ -220,14 +233,27 @@ export function calculateCartFinancials(input: PosCartCalculationInput) {
     serviceChargePercent: input.serviceChargePercent,
     enableServiceCharge: input.enableServiceCharge,
     deliveryFee,
+    taxExemptAmount: sumTaxExemptLineAmounts(input.cart),
   });
 }
 
+/**
+ * Totals for one part of a split-by-items bill.
+ *
+ * It must run through the very same engine as the full invoice — otherwise
+ * the amount shown to the customer and the amount stored on the invoice drift
+ * apart by a piastre (and by a whole VAT percentage when the store prices
+ * tax-inclusive).
+ */
 export function calculateSplitItemsInvoiceTotals(params: {
   paidItems: readonly CartItem[];
   discountPercent: number;
   taxRatePercent: number;
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  cashbackDiscount?: number;
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
+  deliveryFee?: number;
 }) {
   const subtotal = sumMoney(
     params.paidItems.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
@@ -235,10 +261,13 @@ export function calculateSplitItemsInvoiceTotals(params: {
   return calculateInvoiceTotals({
     subtotal,
     discountPercent: params.discountPercent,
-    cashbackDiscount: 0,
+    cashbackDiscount: params.cashbackDiscount ?? 0,
     taxRatePercent: params.taxRatePercent,
     taxPricingMode: params.taxPricingMode,
-    deliveryFee: 0,
+    serviceChargePercent: params.serviceChargePercent,
+    enableServiceCharge: params.enableServiceCharge,
+    deliveryFee: params.deliveryFee ?? 0,
+    taxExemptAmount: sumTaxExemptLineAmounts(params.paidItems),
   });
 }
 
@@ -268,6 +297,7 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     deliveryFee: params.deliveryDetails?.deliveryFee ?? 0,
   });
 
+
   if (financials.total <= 0) {
     return { ok: false, errorMessage: 'إجمالي الفاتورة يجب أن يكون أكبر من صفر.' };
   }
@@ -290,6 +320,12 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
   );
   if (params.paymentMethod === 'split' && !splitBreakdown.isValid) {
     return { ok: false, errorMessage: 'قيمة الدفع المختلط (كاش + فيزا) غير صحيحة.' };
+  }
+  if (
+    params.paymentMethod === 'split' &&
+    addMoney(splitBreakdown.cashAmount, splitBreakdown.cardAmount) !== financials.total
+  ) {
+    return { ok: false, errorMessage: 'مجموع الدفع المختلط لا يساوي إجمالي الفاتورة.' };
   }
 
   const creditBreakdown = calculateCreditDue(
@@ -427,6 +463,93 @@ export function clearActiveShiftSession(): void {
   }
 }
 
+/**
+ * How one invoice is split across the money channels.
+ *
+ * This is the SINGLE source of truth for "which till did this money land in".
+ * The Z report, the daily financial report and the executive charts used to
+ * each carry their own payment-method switch, so the same invoice was counted
+ * as "visa" in one report and as "nothing at all" in the other.
+ */
+export interface InvoicePaymentChannels {
+  /** Physical cash that must be in the drawer. */
+  cash: number;
+  /** Card / POS / electronic card rails. */
+  card: number;
+  /** Mobile wallets (InstaPay, Vodafone Cash, STC Pay, Aman, …). */
+  wallet: number;
+  /** Part of a credit sale that was actually paid today. */
+  creditPaidNow: number;
+  /** Outstanding debt of a credit sale. */
+  creditDue: number;
+  /** The invoice total, exactly as stored. */
+  total: number;
+}
+
+export const CARD_PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'card',
+  'fawry',
+  'apple_pay',
+  'mada',
+];
+
+export const WALLET_PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'instapay',
+  'vodafone_cash',
+  'mobile_wallet',
+  'stc_pay',
+  'aman',
+];
+
+export function classifyInvoicePaymentChannels(invoice: Invoice): InvoicePaymentChannels {
+  const total = roundMoney(Math.max(0, invoice.total ?? 0));
+  const empty: InvoicePaymentChannels = {
+    cash: 0,
+    card: 0,
+    wallet: 0,
+    creditPaidNow: 0,
+    creditDue: 0,
+    total,
+  };
+
+  if (invoice.paymentMethod === 'cash') {
+    return { ...empty, cash: total };
+  }
+
+  if (invoice.paymentMethod === 'split') {
+    // Never invent a 50/50 split: derive the missing side from the invoice
+    // total so cash + card always reconciles to the exact total.
+    const storedCash = invoice.splitCashAmount;
+    const cash = roundMoney(Math.max(0, storedCash ?? 0));
+    const storedCard = invoice.splitCardAmount;
+    const card =
+      storedCard !== undefined && storedCard !== null
+        ? roundMoney(Math.max(0, storedCard))
+        : Math.max(0, subtractMoney(total, cash));
+    return { ...empty, cash, card };
+  }
+
+  if (invoice.paymentMethod === 'credit') {
+    const paidNow = roundMoney(Math.max(0, invoice.paidAmount ?? 0));
+    const due =
+      invoice.creditDueAmount !== undefined && invoice.creditDueAmount !== null
+        ? roundMoney(Math.max(0, invoice.creditDueAmount))
+        : Math.max(0, subtractMoney(total, paidNow));
+    return { ...empty, cash: paidNow, creditPaidNow: paidNow, creditDue: due };
+  }
+
+  if (CARD_PAYMENT_METHODS.includes(invoice.paymentMethod)) {
+    return { ...empty, card: total };
+  }
+
+  if (WALLET_PAYMENT_METHODS.includes(invoice.paymentMethod)) {
+    return { ...empty, wallet: total };
+  }
+
+  // Unknown method: keep it visible in the card bucket instead of dropping it.
+  return { ...empty, card: total };
+}
+
 export function calculateShiftExpectedSummary(params: {
   orders: readonly Invoice[];
   zReports: readonly ShiftZReport[];
@@ -458,48 +581,18 @@ export function calculateShiftExpectedSummary(params: {
     return true;
   });
 
-  const cashSales = sumMoney(
-    completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'cash') return invoice.total;
-      if (invoice.paymentMethod === 'split') {
-        return invoice.splitCashAmount ?? roundMoney(invoice.total / 2);
-      }
-      if (invoice.paymentMethod === 'credit') return invoice.paidAmount ?? 0;
-      return 0;
-    })
-  );
+  const channels = completedOrders.map((invoice) => classifyInvoicePaymentChannels(invoice));
 
-  const visaSales = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'card' ||
-          invoice.paymentMethod === 'fawry' ||
-          invoice.paymentMethod === 'apple_pay' ||
-          invoice.paymentMethod === 'mada' ||
-          invoice.paymentMethod === 'split'
-      )
-      .map((invoice) =>
-        invoice.paymentMethod === 'split'
-          ? invoice.splitCardAmount ?? roundMoney(invoice.total / 2)
-          : invoice.total
-      )
-  );
+  const cashSales = sumMoney(channels.map((c) => c.cash));
+  const visaSales = sumMoney(channels.map((c) => c.card));
+  const instapaySales = sumMoney(channels.map((c) => c.wallet));
+  const creditDueSales = sumMoney(channels.map((c) => c.creditDue));
 
-  const instapaySales = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'instapay' ||
-          invoice.paymentMethod === 'vodafone_cash' ||
-          invoice.paymentMethod === 'mobile_wallet' ||
-          invoice.paymentMethod === 'stc_pay' ||
-          invoice.paymentMethod === 'aman'
-      )
-      .map((invoice) => invoice.total)
-  );
+  // The shift sales are the sum of the invoice totals — to the piastre.
+  // Credit sales are part of them; only the part that was not collected today
+  // stays as a receivable, and it is reported separately below.
+  const totalShiftSales = sumMoney(completedOrders.map((invoice) => invoice.total));
 
-  const totalShiftSales = addMoney(addMoney(cashSales, visaSales), instapaySales);
   const expectedCashInDrawer = subtractMoney(
     addMoney(params.openingFloat, cashSales),
     params.totalExpensesAndPayouts
@@ -514,6 +607,7 @@ export function calculateShiftExpectedSummary(params: {
     cashSales,
     visaSales,
     instapaySales,
+    creditDueSales,
     totalShiftSales,
     expectedCashInDrawer,
     totalExpectedAllMethods,
@@ -584,6 +678,7 @@ export function closeShiftSessionAndBuildZReport(params: {
     instapayTotal: expected.instapaySales,
     actualInstapayCounted: instapayCounted,
     instapayDifference,
+    creditDueTotal: expected.creditDueSales,
     totalExpectedAllMethods: expected.totalExpectedAllMethods,
     totalActualAllMethods: totalEnteredAll,
     totalDifferenceAllMethods,

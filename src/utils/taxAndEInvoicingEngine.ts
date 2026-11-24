@@ -12,6 +12,11 @@ import {
   getCartItemDisplayTitle,
   getCartItemUnitPrice,
 } from '../types';
+import {
+  resolveEInvoiceSystem,
+  resolveTaxRatePercent,
+  taxCurrencyForSystem,
+} from '../config/taxConfig';
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -68,31 +73,7 @@ export function generateUuidV4(): string {
   });
 }
 
-/**
- * حساب قيمة التجزئة SHA-256 كود غير متزامن أو بديل متوافق سريع
- */
-export async function computeSha256Hex(content: string): Promise<string> {
-  try {
-    if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
-      const msgBuffer = new TextEncoder().encode(content);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch (_e) {}
-  // Deterministic fallback hash for offline / non-crypto contexts
-  let hash = 0;
-  for (let i = 0; i < content.length; i++) {
-    hash = (hash << 5) - hash + content.charCodeAt(i);
-    hash |= 0;
-  }
-  const hex = Math.abs(hash).toString(16).padStart(8, '0');
-  return `${hex}${hex}${hex}${hex}${hex}${hex}${hex}${hex}`.substring(0, 64);
-}
 
-/**
- * تحويل التاريخ الميلادي إلى التاريخ الهجري (تقويم أم القرى التقريبي الدقيق)
- */
 export function formatHijriDate(date: Date = new Date(), lang: 'ar' | 'en' = 'ar'): string {
   try {
     const formatter = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura', {
@@ -192,20 +173,23 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
   const issueTime = new Date(order.timestamp).toTimeString().split(' ')[0] || '12:00:00';
   const sellerVat = (settings.taxNumber || '300000000000003').replace(/\D/g, '');
   const sellerName = settings.cafeName || 'متجر معتمد';
+  const eInvoiceSystem = resolveEInvoiceSystem(settings.eInvoiceSystem, sellerVat);
+  const vatPercent = resolveTaxRatePercent(eInvoiceSystem, settings.taxRatePercent);
+  const currencyId = taxCurrencyForSystem(eInvoiceSystem);
 
   const linesXml = order.items
     .map((item, idx) => {
       const unitPrice = getCartItemUnitPrice(item);
       const lineTotal = Number((unitPrice * item.quantity).toFixed(2));
-      const vatRate = item.product.isTaxExempt ? 0 : (settings.taxRatePercent || 15);
+      const vatRate = item.product.isTaxExempt ? 0 : vatPercent;
       const lineTax = Number((lineTotal * (vatRate / 100)).toFixed(2));
       return `    <cac:InvoiceLine>
       <cbc:ID>${idx + 1}</cbc:ID>
       <cbc:InvoicedQuantity unitCode="PCE">${item.quantity}</cbc:InvoicedQuantity>
-      <cbc:LineExtensionAmount currencyID="SAR">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
+      <cbc:LineExtensionAmount currencyID="${currencyId}">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
       <cac:TaxTotal>
-        <cbc:TaxAmount currencyID="SAR">${lineTax.toFixed(2)}</cbc:TaxAmount>
-        <cbc:RoundingAmount currencyID="SAR">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
+        <cbc:TaxAmount currencyID="${currencyId}">${lineTax.toFixed(2)}</cbc:TaxAmount>
+        <cbc:RoundingAmount currencyID="${currencyId}">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
       </cac:TaxTotal>
       <cac:Item>
         <cbc:Name>${escapeXml(getCartItemDisplayTitle(item))}</cbc:Name>
@@ -218,7 +202,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         </cac:ClassifiedTaxCategory>
       </cac:Item>
       <cac:Price>
-        <cbc:PriceAmount currencyID="SAR">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
+        <cbc:PriceAmount currencyID="${currencyId}">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
       </cac:Price>
     </cac:InvoiceLine>`;
     })
@@ -260,10 +244,10 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:Party>
   </cac:AccountingSupplierParty>
   <cac:TaxTotal>
-    <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+    <cbc:TaxAmount currencyID="${currencyId}">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
     <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxableAmount>
-      <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+      <cbc:TaxableAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="${currencyId}">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
       <cac:TaxCategory>
         <cbc:ID>S</cbc:ID>
         <cbc:Percent>${settings.taxRatePercent || 15}</cbc:Percent>
@@ -274,10 +258,10 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:TaxSubtotal>
   </cac:TaxTotal>
   <cac:LegalMonetaryTotal>
-    <cbc:LineExtensionAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
-    <cbc:TaxExclusiveAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:PayableAmount>
+    <cbc:LineExtensionAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="${currencyId}">${Number(order.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="${currencyId}">${Number(order.total).toFixed(2)}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="${currencyId}">${Number(order.total).toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
 ${linesXml}
 </Invoice>`;
@@ -303,9 +287,16 @@ function escapeXml(unsafe: string): string {
 export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings): Record<string, unknown> {
   const uuid = order.eInvoiceUuid || generateUuidV4();
   const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
+  const etaSystem = resolveEInvoiceSystem(settings.eInvoiceSystem, taxId);
+  const etaVatPercent = resolveTaxRatePercent(etaSystem, settings.taxRatePercent);
 
   const totalDiscount = order.discountAmount || 0;
-  const netAmount = order.subtotal - totalDiscount;
+  // The taxable base is the one the invoice itself was calculated with — the
+  // exempt lines and their share of the discount are already excluded.
+  const netAmount =
+    order.taxableAmount !== undefined && order.taxableAmount !== null
+      ? order.taxableAmount
+      : order.subtotal - totalDiscount;
   const taxAmount = order.taxAmount || 0;
   const totalAmount = order.total || 0;
 
@@ -314,7 +305,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
     const quantity = item.quantity;
     const lineSubtotal = unitPrice * quantity;
     const isExempt = !!item.product.isTaxExempt;
-    const taxRate = isExempt ? 0 : (settings.taxRatePercent || 14);
+    const taxRate = isExempt ? 0 : etaVatPercent;
     const lineTax = Number((lineSubtotal * (taxRate / 100)).toFixed(2));
 
     return {
@@ -395,86 +386,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   };
 }
 
-/**
- * حساب تفاصيل الضرائب والخدمة والإعفاءات للطلب بدقة فائقة
- */
-export function calculateOrderTaxes(params: {
-  items: CartItem[];
-  discountAmount?: number;
-  taxRatePercent?: number;
-  serviceChargePercent?: number;
-  enableServiceCharge?: boolean;
-  isTaxInclusive?: boolean;
-}): TaxCalculationResult {
-  const {
-    items,
-    discountAmount = 0,
-    taxRatePercent = 14,
-    serviceChargePercent = 12,
-    enableServiceCharge = false,
-    isTaxInclusive = false,
-  } = params;
 
-  let rawSubtotal = 0;
-  let taxableRaw = 0;
-  let exemptRaw = 0;
-
-  for (const item of items) {
-    const itemTotal = (getCartItemUnitPrice(item) || 0) * (item.quantity || 1);
-    rawSubtotal += itemTotal;
-    if (item.product?.isTaxExempt) {
-      exemptRaw += itemTotal;
-    } else {
-      taxableRaw += itemTotal;
-    }
-  }
-
-  const effectiveDiscount = Math.min(discountAmount, rawSubtotal);
-  const discountRatio = rawSubtotal > 0 ? (rawSubtotal - effectiveDiscount) / rawSubtotal : 1;
-
-  const discountedTaxable = taxableRaw * discountRatio;
-  const discountedExempt = exemptRaw * discountRatio;
-  const discountedSubtotal = rawSubtotal - effectiveDiscount;
-
-  let serviceChargeAmount = 0;
-  if (enableServiceCharge && serviceChargePercent > 0) {
-    serviceChargeAmount = Number((discountedSubtotal * (serviceChargePercent / 100)).toFixed(2));
-  }
-
-  let taxAmount = 0;
-  let grandTotal = 0;
-
-  if (isTaxInclusive) {
-    // السعر شامل الضريبة: يتم استخراج الضريبة من أصل السعر
-    // Tax = Amount - (Amount / (1 + Rate))
-    const rateFactor = 1 + taxRatePercent / 100;
-    const baseBeforeTax = discountedTaxable / rateFactor;
-    taxAmount = Number((discountedTaxable - baseBeforeTax).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount).toFixed(2));
-  } else {
-    // السعر غير شامل الضريبة: يتم إضافة الضريبة فوق السعر والخدمة
-    const taxableBase = discountedTaxable + (enableServiceCharge ? serviceChargeAmount * (discountedTaxable / (discountedSubtotal || 1)) : 0);
-    taxAmount = Number((taxableBase * (taxRatePercent / 100)).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount + taxAmount).toFixed(2));
-  }
-
-  return {
-    subtotal: Number(rawSubtotal.toFixed(2)),
-    taxableSubtotal: Number(discountedTaxable.toFixed(2)),
-    taxExemptSubtotal: Number(discountedExempt.toFixed(2)),
-    taxRatePercent,
-    taxAmount,
-    serviceChargePercent: enableServiceCharge ? serviceChargePercent : 0,
-    serviceChargeAmount,
-    discountAmount: Number(effectiveDiscount.toFixed(2)),
-    grandTotal,
-    isTaxInclusive,
-  };
-}
-
-/**
- * حساب بيانات تقرير X اللحظي (X-Report) أو تقرير Z للإغلاق (Z-Report)
- */
 export function buildShiftReportSnapshot(params: {
   orders: Order[];
   openingCash: number;
@@ -641,25 +553,3 @@ export function buildShiftReportSnapshot(params: {
   };
 }
 
-/**
- * إنشاء إشعار دائن رسمي (Credit Note) عند استرجاع فاتورة معتمدة
- */
-export function generateOfficialCreditNote(originalOrder: Order, cashierName: string, reason: string): Order {
-  const cnNumber = `CN-${originalOrder.orderNumber.replace(/\D/g, '') || Date.now().toString().slice(-5)}`;
-  const uuid = generateUuidV4();
-
-  return {
-    ...originalOrder,
-    id: `refund-${originalOrder.id}-${Date.now()}`,
-    orderNumber: cnNumber,
-    timestamp: new Date().toISOString(),
-    status: 'refunded',
-    creditNoteNumber: cnNumber,
-    originalInvoiceNumber: originalOrder.orderNumber,
-    originalInvoiceUuid: originalOrder.eInvoiceUuid || originalOrder.id,
-    refundedBy: cashierName,
-    refundReason: reason || 'مرتجع رسمي وإشعار دائن مسجل',
-    eInvoiceUuid: uuid,
-    isLocked: true,
-  };
-}

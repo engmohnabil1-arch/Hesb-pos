@@ -7,6 +7,17 @@ export interface InvoiceTotalsInput {
   serviceChargePercent?: number;
   enableServiceCharge?: boolean;
   deliveryFee?: number;
+  /**
+   * Part of the subtotal that is legally exempt from VAT (Egypt: some
+   * food items / medicines / books are taxed differently).
+   *
+   * The invoice-level discount is allocated between the taxable and the
+   * exempt portions proportionally, so the VAT base never includes an
+   * exempt line. Before this field existed the whole subtotal was taxed
+   * while the ZATCA/ETA XML exempted the same lines — the printed invoice
+   * and the e-invoice disagreed on the total.
+   */
+  taxExemptAmount?: number;
 }
 
 export interface InvoiceTotalsResult {
@@ -83,55 +94,73 @@ export function percentOfMoney(baseAmount: number, percent: number): number {
 }
 
 export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotalsResult {
-  const subtotal = roundMoney(Math.max(0, input.subtotal));
+  const subtotalCents = toCents(Math.max(0, input.subtotal));
+  const subtotal = fromCents(subtotalCents);
+
   const safeDiscountPercent = Math.min(100, Math.max(0, input.discountPercent ?? 0));
   const percentageDiscountAmount = percentOfMoney(subtotal, safeDiscountPercent);
+
+  // The cashback can never eat more than what is left after the percentage.
   const maxRemainingAfterPct = Math.max(0, subtractMoney(subtotal, percentageDiscountAmount));
   const cashbackDiscountAmount = Math.min(
     roundMoney(Math.max(0, input.cashbackDiscount ?? 0)),
     maxRemainingAfterPct
   );
   const discountAmount = addMoney(percentageDiscountAmount, cashbackDiscountAmount);
-  const netAfterDiscount = Math.max(0, subtractMoney(subtotal, discountAmount));
+
+  // --- Split the subtotal into a taxable base and an exempt base ----------
+  const exemptCents = Math.min(
+    subtotalCents,
+    Math.max(0, toCents(Math.max(0, input.taxExemptAmount ?? 0)))
+  );
+  const taxableGrossCents = subtotalCents - exemptCents;
+
+  // The invoice discount is shared between both bases proportionally, so the
+  // exempt portion is discounted by exactly the same ratio as the taxable one.
+  const discountCents = toCents(discountAmount);
+  const taxableDiscountCents =
+    subtotalCents > 0 ? Math.round((discountCents * taxableGrossCents) / subtotalCents) : 0;
+  const taxableBase = fromCents(Math.max(0, taxableGrossCents - taxableDiscountCents));
+
+  const exemptBase = fromCents(
+    Math.max(0, exemptCents - Math.max(0, discountCents - taxableDiscountCents))
+  );
+  const netAfterDiscount = addMoney(taxableBase, exemptBase);
 
   const effectiveServicePercent =
     input.enableServiceCharge && (input.serviceChargePercent ?? 0) > 0
       ? Math.max(0, input.serviceChargePercent ?? 0)
       : 0;
-  const serviceChargeAmount =
-    effectiveServicePercent > 0 ? percentOfMoney(netAfterDiscount, effectiveServicePercent) : 0;
 
   const effectiveTaxRate = Math.max(0, input.taxRatePercent ?? 0);
   const taxMode = input.taxPricingMode ?? 'tax_exclusive';
   const deliveryAmount = roundMoney(Math.max(0, input.deliveryFee ?? 0));
 
-  let taxableAmount = netAfterDiscount;
+  let taxableAmount = taxableBase;
   let taxAmount = 0;
 
-  if (effectiveTaxRate > 0) {
+  if (effectiveTaxRate > 0 && taxableGrossCents > 0) {
     if (taxMode === 'tax_inclusive') {
+      // The price already carries the VAT: extract it from the taxable base.
       const taxDivisor = 1 + effectiveTaxRate / 100;
-      const baseWithoutVat = roundMoney(netAfterDiscount / taxDivisor);
-      taxAmount = Math.max(0, subtractMoney(netAfterDiscount, baseWithoutVat));
+      const baseWithoutVat = roundMoney(taxableBase / taxDivisor);
+      taxAmount = Math.max(0, subtractMoney(taxableBase, baseWithoutVat));
       taxableAmount = baseWithoutVat;
-      const total = addMoney(addMoney(netAfterDiscount, serviceChargeAmount), deliveryAmount);
-      return {
-        subtotal,
-        safeDiscountPercent,
-        percentageDiscountAmount,
-        cashbackDiscountAmount,
-        discountAmount,
-        taxableAmount,
-        serviceChargeAmount,
-        taxAmount,
-        deliveryAmount,
-        total,
-      };
+    } else {
+      taxAmount = percentOfMoney(taxableAmount, effectiveTaxRate);
     }
-    taxAmount = percentOfMoney(taxableAmount, effectiveTaxRate);
   }
 
-  const total = addMoney(addMoney(addMoney(taxableAmount, taxAmount), serviceChargeAmount), deliveryAmount);
+  // Service charge is computed on the discounted net, then added on top.
+  const serviceChargeAmount =
+    effectiveServicePercent > 0
+      ? percentOfMoney(netAfterDiscount, effectiveServicePercent)
+      : 0;
+
+  const total = addMoney(
+    addMoney(addMoney(taxableAmount, exemptBase), taxAmount),
+    addMoney(serviceChargeAmount, deliveryAmount)
+  );
 
   return {
     subtotal,

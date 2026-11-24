@@ -17,6 +17,8 @@ import {
   QrCode,
   MessageCircle,
   Globe,
+  Moon,
+  Sun,
   SlidersHorizontal,
   ChevronDown,
   Bell,
@@ -87,6 +89,9 @@ interface HeaderProps {
   activeThemeId?: AppThemeId;
   allowCashierThemeSwitch?: boolean;
   onQuickSelectTheme?: (themeId: AppThemeId) => void;
+  /** Current appearance of the working screens. */
+  colorScheme?: 'light' | 'dark';
+  onToggleColorScheme?: () => void;
   onSimulateIncomingCall?: () => void;
   businessType?: BusinessActivityMode;
   onSelectBusinessType?: (mode: BusinessActivityMode) => void;
@@ -146,6 +151,8 @@ export const Header: React.FC<HeaderProps> = ({
   suppliersDueCount = 0,
   activeTab,
   onNavigateTab,
+  colorScheme = 'light',
+  onToggleColorScheme,
 }) => {
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -523,6 +530,31 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span>{isEn ? 'EN' : 'AR'}</span>
+            </button>
+          )}
+
+          {/* Appearance Toggle — light / dark */}
+          {onToggleColorScheme && (
+            <button
+              type="button"
+              onClick={onToggleColorScheme}
+              aria-label={isEn ? 'Switch appearance' : 'تبديل المظهر الليلي / النهاري'}
+              className="inline-flex items-center justify-center h-11 w-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer shrink-0"
+              title={
+                isEn
+                  ? colorScheme === 'dark'
+                    ? 'Switch to the light appearance'
+                    : 'Switch to the dark appearance'
+                  : colorScheme === 'dark'
+                  ? 'التبديل إلى المظهر النهاري'
+                  : 'التبديل إلى المظهر الليلي'
+              }
+            >
+              {colorScheme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-500 shrink-0" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-500 shrink-0" />
+              )}
             </button>
           )}
 

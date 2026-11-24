@@ -20,6 +20,12 @@ import {
 } from 'lucide-react';
 import { ReceiptSettings } from '../types';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
+import {
+  EGYPT_VAT_RATE_PERCENT,
+  SAUDI_VAT_RATE_PERCENT,
+  isSaudiVatNumber,
+  taxProfileLabel,
+} from '../config/taxConfig';
 
 interface ReceiptSettingsModalProps {
   isOpen: boolean;
@@ -51,6 +57,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     paperWidth: settings.paperWidth || (typeof window !== 'undefined' && (localStorage.getItem('hisba_printer_paper_width') as any)) || '80mm',
     ownerWhatsappPhone: settings.ownerWhatsappPhone || (typeof window !== 'undefined' && localStorage.getItem('hisba_owner_whatsapp_phone')) || '01012345678',
   }));
+
+  // ZATCA is a Saudi system: it may only be selected by a store that has a
+  // Saudi VAT registration number (15 digits starting with 3).
+  const canUseZatca = isSaudiVatNumber(localSettings.taxNumber || settings.taxNumber);
   const [previewError, setPreviewError] = useState<boolean>(false);
   const [uploadErrorMsg, setUploadErrorMsg] = useState<string>('');
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
@@ -417,10 +427,19 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 {/* E-Invoicing System Selector */}
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   <label className="block text-slate-900 font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
+                  <p className="text-[11px] text-slate-500">
+                    {taxProfileLabel(localSettings.eInvoiceSystem, 'ج.م')}
+                  </p>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
-                      onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'eta_egypt', taxRatePercent: 14 }))}
+                      onClick={() =>
+                        setLocalSettings((p) => ({
+                          ...p,
+                          eInvoiceSystem: 'eta_egypt',
+                          taxRatePercent: EGYPT_VAT_RATE_PERCENT,
+                        }))
+                      }
                       className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
                         localSettings.eInvoiceSystem === 'eta_egypt'
                           ? 'bg-slate-900 border-slate-900 text-white font-semibold'
@@ -436,9 +455,23 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'zatca_sa', taxRatePercent: 15 }))}
+                      disabled={!canUseZatca}
+                      title={
+                        canUseZatca
+                          ? 'تفعيل الفاتورة الإلكترونية السعودية (ZATCA)'
+                          : 'يتطلب رقم ضريبة سعودي (15 رقماً يبدأ بالرقم 3)'
+                      }
+                      onClick={() =>
+                        setLocalSettings((p) => ({
+                          ...p,
+                          eInvoiceSystem: 'zatca_sa',
+                          taxRatePercent: SAUDI_VAT_RATE_PERCENT,
+                        }))
+                      }
                       className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
-                        localSettings.eInvoiceSystem === 'zatca_sa'
+                        !canUseZatca
+                          ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
+                          : localSettings.eInvoiceSystem === 'zatca_sa'
                           ? 'bg-emerald-600 border-emerald-600 text-white font-semibold'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
@@ -446,7 +479,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       <QrCode className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">السعودية (ZATCA Phase 1 & 2)</span>
                       <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'zatca_sa' ? 'text-emerald-100' : 'text-slate-500'}`}>
-                        هيئة الزكاة والضريبة
+                        {canUseZatca ? 'هيئة الزكاة والضريبة' : 'يتطلب رقم ضريبة سعودي'}
                       </span>
                     </button>
 
