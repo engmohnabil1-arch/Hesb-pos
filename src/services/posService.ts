@@ -21,12 +21,14 @@ import {
   calculateSplitPayment,
   multiplyMoney,
   roundMoney,
+  roundQuantity,
   subtractMoney,
   sumMoney,
 } from '../utils/money';
 import {
   commitOrderStockDeduction,
   rollbackStockSnapshot,
+  validateOrderStockAvailability,
 } from './inventoryService';
 import {
   buildCompletedInvoice,
@@ -75,6 +77,27 @@ export interface AtomicSaleParams {
   virtualBrandId?: string;
 }
 
+export interface AtomicSplitSaleParams {
+  isLicenseActivated: boolean;
+  products: readonly Product[];
+  existingInvoices: readonly Invoice[];
+  paidItems: readonly CartItem[];
+  branchName: string;
+  taxNumber: string;
+  cashierName: string;
+  orderType: OrderType;
+  paymentMethod: 'cash' | 'card' | 'instapay';
+  tableNumber?: string;
+  guestCount?: number;
+  customerName?: string;
+  customerPhone?: string;
+  discountPercent: number;
+  taxRatePercent: number;
+  receiptSettings?: ReceiptSettings;
+  paidAmount: number;
+  changeAmount: number;
+}
+
 export interface AtomicSaleResult {
   ok: boolean;
   invoice?: Invoice;
@@ -84,15 +107,55 @@ export interface AtomicSaleResult {
 
 export interface ShiftExpectedSummary {
   completedOrders: Invoice[];
+  refundedOrders: Invoice[];
   cashSales: number;
   visaSales: number;
+  madaSales: number;
+  applePaySales: number;
+  stcPaySales: number;
   instapaySales: number;
+  vodafoneCashSales: number;
+  fawrySales: number;
+  amanSales: number;
+  tabbySales: number;
+  tamaraSales: number;
+  creditSales: number;
+  aggregatorSales: number;
+  taxTotalCollected: number;
+  serviceChargeCollected: number;
+  taxExemptSalesTotal: number;
+  refundsTotal: number;
+  refundsCount: number;
   totalShiftSales: number;
   expectedCashInDrawer: number;
   totalExpectedAllMethods: number;
 }
 
 let saleCommitLockUntilMs = 0;
+
+function parseZReportTimestampMs(zReport: ShiftZReport): number {
+  const idStr = String(zReport.id || '').trim();
+  const match = /^z(?:-report)?-(\d+)/.exec(idStr);
+  if (match) {
+    const ts = Number(match[1]);
+    if (Number.isFinite(ts)) return ts;
+  }
+  const dateTs = zReport.date ? Date.parse(zReport.date) : NaN;
+  return Number.isFinite(dateTs) ? dateTs : 0;
+}
+
+function resolveInvoiceTimestampMs(invoice: Invoice): number {
+  if (invoice.createdAtIso) {
+    const isoTs = Date.parse(invoice.createdAtIso);
+    if (Number.isFinite(isoTs)) return isoTs;
+  }
+  const match = /^(?:ord|refund)-(?:[a-z]+-)?(\d+)/i.exec(String(invoice.id || ''));
+  if (match) {
+    const idTs = Number(match[1]);
+    if (Number.isFinite(idTs)) return idTs;
+  }
+  return NaN;
+}
 
 export function addItemToCart(
   currentCart: readonly CartItem[],
@@ -105,7 +168,8 @@ export function addItemToCart(
     activeSalonStylist?: string;
   }
 ): CartItem[] {
-  if (product.stock <= 0 || customQuantity <= 0) {
+  const safeQty = roundQuantity(customQuantity);
+  if (product.stock <= 0 || safeQty <= 0) {
     return [...currentCart];
   }
 
@@ -119,7 +183,7 @@ export function addItemToCart(
 
   const candidateItem: CartItem = {
     product,
-    quantity: Number(customQuantity.toFixed(3)),
+    quantity: safeQty,
     selectedVariantId: chosenVariant?.id,
     selectedVariantLabel: chosenVariant?.label,
     selectedModifiers: chosenModifiers,
@@ -145,18 +209,20 @@ export function addItemToCart(
   candidateItem.cartLineId = lineKey;
 
   const existingLine = currentCart.find((cartItem) => getCartItemLineKey(cartItem) === lineKey);
-  const totalProductQtyInCart = currentCart
-    .filter((cartItem) => cartItem.product.id === product.id)
-    .reduce((sum, cartItem) => sum + cartItem.quantity, 0);
+  const totalProductQtyInCart = roundQuantity(
+    currentCart
+      .filter((cartItem) => cartItem.product.id === product.id)
+      .reduce((sum, cartItem) => sum + cartItem.quantity, 0)
+  );
 
-  if (totalProductQtyInCart + customQuantity > product.stock) {
+  if (roundQuantity(totalProductQtyInCart + safeQty) > product.stock + 0.0001) {
     return [...currentCart];
   }
 
   if (existingLine) {
     return currentCart.map((cartItem) =>
       getCartItemLineKey(cartItem) === lineKey
-        ? { ...cartItem, quantity: Number((cartItem.quantity + customQuantity).toFixed(3)) }
+        ? { ...cartItem, quantity: roundQuantity(cartItem.quantity + safeQty) }
         : cartItem
     );
   }
@@ -175,8 +241,16 @@ export function updateCartLineQuantity(
       updated.push(cartItem);
       continue;
     }
-    const nextQty = Number((cartItem.quantity + delta).toFixed(3));
-    if (nextQty > cartItem.product.stock) {
+    const nextQty = roundQuantity(cartItem.quantity + delta);
+    const otherLinesQty = roundQuantity(
+      currentCart
+        .filter(
+          (other) =>
+            other.product.id === cartItem.product.id && getCartItemLineKey(other) !== lineKey
+        )
+        .reduce((sum, other) => sum + other.quantity, 0)
+    );
+    if (delta > 0 && roundQuantity(otherLinesQty + nextQty) > cartItem.product.stock + 0.0001) {
       updated.push(cartItem);
       continue;
     }
@@ -197,7 +271,16 @@ export function setCartLineExactQuantity(
   }
   return currentCart.map((cartItem) => {
     if (getCartItemLineKey(cartItem) !== lineKey) return cartItem;
-    const boundedQty = Math.min(cartItem.product.stock, Number(exactQuantity.toFixed(3)));
+    const otherLinesQty = roundQuantity(
+      currentCart
+        .filter(
+          (other) =>
+            other.product.id === cartItem.product.id && getCartItemLineKey(other) !== lineKey
+        )
+        .reduce((sum, other) => sum + other.quantity, 0)
+    );
+    const maxForThisLine = Math.max(0, roundQuantity(cartItem.product.stock - otherLinesQty));
+    const boundedQty = Math.min(maxForThisLine, roundQuantity(exactQuantity));
     return { ...cartItem, quantity: boundedQty };
   });
 }
@@ -210,9 +293,15 @@ export function calculateCartFinancials(input: PosCartCalculationInput) {
   const subtotal = sumMoney(
     input.cart.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
   );
+  const taxExemptSubtotal = sumMoney(
+    input.cart
+      .filter((cartItem) => cartItem.product.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
   const deliveryFee = input.orderType === 'delivery' ? input.deliveryFee : 0;
   return calculateInvoiceTotals({
     subtotal,
+    taxExemptSubtotal,
     discountPercent: input.discountPercent,
     cashbackDiscount: input.redeemedCashbackEgp,
     taxRatePercent: input.taxRatePercent,
@@ -228,16 +317,26 @@ export function calculateSplitItemsInvoiceTotals(params: {
   discountPercent: number;
   taxRatePercent: number;
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
 }) {
   const subtotal = sumMoney(
     params.paidItems.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
   );
+  const taxExemptSubtotal = sumMoney(
+    params.paidItems
+      .filter((cartItem) => cartItem.product.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
   return calculateInvoiceTotals({
     subtotal,
+    taxExemptSubtotal,
     discountPercent: params.discountPercent,
     cashbackDiscount: 0,
     taxRatePercent: params.taxRatePercent,
     taxPricingMode: params.taxPricingMode,
+    serviceChargePercent: params.serviceChargePercent,
+    enableServiceCharge: params.enableServiceCharge,
     deliveryFee: 0,
   });
 }
@@ -254,7 +353,6 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
   if (nowMs < saleCommitLockUntilMs) {
     return { ok: false, errorMessage: 'جاري حفظ الفاتورة الحالية، برجاء الانتظار لحظة.' };
   }
-  saleCommitLockUntilMs = nowMs + 400;
 
   const financials = calculateCartFinancials({
     cart: params.cart,
@@ -296,8 +394,30 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     financials.total,
     parseFloat(params.creditPaidNowRaw) || 0
   );
-  if (params.paymentMethod === 'credit' && !creditBreakdown.isValid) {
-    return { ok: false, errorMessage: 'بيانات البيع الآجل غير صالحة.' };
+  if (params.paymentMethod === 'credit') {
+    if (!creditBreakdown.isValid) {
+      return { ok: false, errorMessage: 'بيانات البيع الآجل غير صالحة.' };
+    }
+    if ((params.customerName || '').trim().length < 2 || (params.customerPhone || '').trim().length < 8) {
+      return { ok: false, errorMessage: 'يرجى إدخال اسم ورقم هاتف العميل لإتمام البيع الآجل.' };
+    }
+  }
+
+  const existingOrder = params.editingOrderNumber
+    ? params.existingInvoices.find((inv) => inv.orderNumber === params.editingOrderNumber) || null
+    : null;
+
+  // Validate stock BEFORE setting lock or incrementing sequential invoice counter
+  const stockPrecheck = validateOrderStockAvailability({
+    products: params.products,
+    items: params.cart,
+    existingOrder,
+  });
+  if (!stockPrecheck.ok) {
+    return {
+      ok: false,
+      errorMessage: stockPrecheck.errorMessage || 'الرصيد المتاح في المخزن لا يكفي لإتمام الفاتورة.',
+    };
   }
 
   const actualPaid =
@@ -307,9 +427,7 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
       ? creditBreakdown.paidNow
       : financials.total;
 
-  const existingOrder = params.editingOrderNumber
-    ? params.existingInvoices.find((inv) => inv.orderNumber === params.editingOrderNumber) || null
-    : null;
+  saleCommitLockUntilMs = nowMs + 400;
 
   const builtInvoice = buildCompletedInvoice({
     existingInvoices: params.existingInvoices,
@@ -344,15 +462,15 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     order: builtInvoice,
     existingOrder,
     transactionKey: existingOrder
-      ? `edit:${builtInvoice.orderNumber}:${Date.now()}`
+      ? `edit:${builtInvoice.orderNumber}:${nowMs}`
       : `sale:${builtInvoice.orderNumber}`,
   });
 
   if (!stockCommit.ok) {
-    rollbackStockSnapshot(stockCommit.previousSnapshot);
+    saleCommitLockUntilMs = 0;
     return {
       ok: false,
-      nextProducts: stockCommit.previousSnapshot,
+      nextProducts: rollbackStockSnapshot(stockCommit.previousSnapshot),
       errorMessage: stockCommit.errorMessage || 'تعذر خصم المخزون — تم التراجع عن العملية.',
     };
   }
@@ -360,6 +478,88 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
   return {
     ok: true,
     invoice: builtInvoice,
+    nextProducts: stockCommit.nextProducts,
+  };
+}
+
+export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSaleResult {
+  if (!params.isLicenseActivated) {
+    return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً قبل إتمام عملية البيع.' };
+  }
+  if (params.paidItems.length === 0) {
+    return { ok: false, errorMessage: 'يرجى اختيار صنف واحد على الأقل لتقسيم الفاتورة.' };
+  }
+
+  const partialTotals = calculateSplitItemsInvoiceTotals({
+    paidItems: params.paidItems,
+    discountPercent: params.discountPercent,
+    taxRatePercent: params.taxRatePercent,
+    taxPricingMode: params.receiptSettings?.taxPricingMode,
+    serviceChargePercent: params.receiptSettings?.serviceChargePercent,
+    enableServiceCharge: params.receiptSettings?.enableServiceCharge,
+  });
+
+  if (partialTotals.total <= 0) {
+    return { ok: false, errorMessage: 'إجمالي الجزء المدفوع يجب أن يكون أكبر من صفر.' };
+  }
+
+  if (params.paymentMethod === 'cash') {
+    const cashCheck = calculateCashChange(partialTotals.total, params.paidAmount);
+    if (cashCheck.isUnderpaid) {
+      return {
+        ok: false,
+        errorMessage: `المبلغ المدفوع أقل من المطلوب بمقدار ${cashCheck.shortfall.toFixed(2)} ج.م`,
+      };
+    }
+  }
+
+  const stockPrecheck = validateOrderStockAvailability({
+    products: params.products,
+    items: params.paidItems,
+  });
+  if (!stockPrecheck.ok) {
+    return {
+      ok: false,
+      errorMessage: stockPrecheck.errorMessage || 'الرصيد المتاح في المخزن لا يكفي لإتمام التقسيم.',
+    };
+  }
+
+  const partialOrder = buildCompletedInvoice({
+    existingInvoices: params.existingInvoices,
+    items: params.paidItems,
+    branchName: params.branchName,
+    taxNumber: params.taxNumber,
+    cashierName: params.cashierName,
+    orderType: params.orderType,
+    paymentMethod: params.paymentMethod,
+    tableNumber: params.tableNumber,
+    guestCount: params.guestCount,
+    customerName: params.customerName,
+    customerPhone: params.customerPhone,
+    discountPercent: params.discountPercent,
+    taxRatePercent: params.taxRatePercent,
+    receiptSettings: params.receiptSettings,
+    paidAmount: params.paidAmount,
+    changeAmount: params.changeAmount,
+  });
+
+  const stockCommit = commitOrderStockDeduction({
+    products: params.products,
+    order: partialOrder,
+    transactionKey: `sale:${partialOrder.orderNumber}`,
+  });
+
+  if (!stockCommit.ok) {
+    return {
+      ok: false,
+      nextProducts: rollbackStockSnapshot(stockCommit.previousSnapshot),
+      errorMessage: stockCommit.errorMessage || 'تعذر خصم المخزون للجزء المقسوم.',
+    };
+  }
+
+  return {
+    ok: true,
+    invoice: partialOrder,
     nextProducts: stockCommit.nextProducts,
   };
 }
@@ -437,83 +637,136 @@ export function calculateShiftExpectedSummary(params: {
   let lastClosedShiftMs = 0;
   for (const zReport of params.zReports) {
     if (zReport.branch && zReport.branch !== params.branchName) continue;
-    const match = /^z-(\d+)/.exec(String(zReport.id || ''));
-    if (match) {
-      const ts = Number(match[1]);
-      if (Number.isFinite(ts) && ts > lastClosedShiftMs) lastClosedShiftMs = ts;
-    }
+    const ts = parseZReportTimestampMs(zReport);
+    if (ts > lastClosedShiftMs) lastClosedShiftMs = ts;
   }
 
-  const completedOrders = params.orders.filter((invoice) => {
-    if (invoice.status !== 'completed') return false;
+  const currentShiftOrders = params.orders.filter((invoice) => {
     if (invoice.branch && invoice.branch !== params.branchName) return false;
     if (lastClosedShiftMs > 0) {
-      let orderTs = invoice.createdAtIso ? Date.parse(invoice.createdAtIso) : NaN;
-      if (!Number.isFinite(orderTs)) {
-        const match = /^ord-(\d+)/.exec(String(invoice.id || ''));
-        if (match) orderTs = Number(match[1]);
-      }
+      const orderTs = resolveInvoiceTimestampMs(invoice);
       if (Number.isFinite(orderTs) && orderTs <= lastClosedShiftMs) return false;
     }
     return true;
   });
 
-  const cashSales = sumMoney(
-    completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'cash') return invoice.total;
-      if (invoice.paymentMethod === 'split') {
-        return invoice.splitCashAmount ?? roundMoney(invoice.total / 2);
-      }
-      if (invoice.paymentMethod === 'credit') return invoice.paidAmount ?? 0;
-      return 0;
-    })
-  );
+  const completedOrders = currentShiftOrders.filter((invoice) => invoice.status === 'completed');
+  const refundedOrders = currentShiftOrders.filter((invoice) => invoice.status === 'refunded');
 
-  const visaSales = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'card' ||
-          invoice.paymentMethod === 'fawry' ||
-          invoice.paymentMethod === 'apple_pay' ||
-          invoice.paymentMethod === 'mada' ||
-          invoice.paymentMethod === 'split'
-      )
-      .map((invoice) =>
-        invoice.paymentMethod === 'split'
-          ? invoice.splitCardAmount ?? roundMoney(invoice.total / 2)
-          : invoice.total
-      )
-  );
+  let cashSales = 0;
+  let cardOnlySales = 0;
+  let madaSales = 0;
+  let applePaySales = 0;
+  let stcPaySales = 0;
+  let instapayOnlySales = 0;
+  let vodafoneCashSales = 0;
+  let fawrySales = 0;
+  let amanSales = 0;
+  let tabbySales = 0;
+  let tamaraSales = 0;
+  let creditSales = 0;
+  let aggregatorSales = 0;
 
-  const instapaySales = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'instapay' ||
-          invoice.paymentMethod === 'vodafone_cash' ||
-          invoice.paymentMethod === 'mobile_wallet' ||
-          invoice.paymentMethod === 'stc_pay' ||
-          invoice.paymentMethod === 'aman'
-      )
-      .map((invoice) => invoice.total)
-  );
+  for (const invoice of completedOrders) {
+    const isAggregator = Boolean(
+      invoice.aggregatorPlatform && invoice.aggregatorPlatform !== 'direct'
+    );
+    if (isAggregator) {
+      aggregatorSales = addMoney(aggregatorSales, invoice.total);
+      continue;
+    }
 
-  const totalShiftSales = addMoney(addMoney(cashSales, visaSales), instapaySales);
+    const pm = invoice.paymentMethod;
+    if (pm === 'cash') {
+      cashSales = addMoney(cashSales, invoice.total);
+    } else if (pm === 'card') {
+      cardOnlySales = addMoney(cardOnlySales, invoice.total);
+    } else if (pm === 'mada') {
+      madaSales = addMoney(madaSales, invoice.total);
+    } else if (pm === 'apple_pay') {
+      applePaySales = addMoney(applePaySales, invoice.total);
+    } else if (pm === 'stc_pay') {
+      stcPaySales = addMoney(stcPaySales, invoice.total);
+    } else if (pm === 'instapay') {
+      instapayOnlySales = addMoney(instapayOnlySales, invoice.total);
+    } else if (pm === 'vodafone_cash' || pm === 'mobile_wallet') {
+      vodafoneCashSales = addMoney(vodafoneCashSales, invoice.total);
+    } else if (pm === 'fawry') {
+      fawrySales = addMoney(fawrySales, invoice.total);
+    } else if (pm === 'aman') {
+      amanSales = addMoney(amanSales, invoice.total);
+    } else if (pm === 'tabby') {
+      tabbySales = addMoney(tabbySales, invoice.total);
+    } else if (pm === 'tamara') {
+      tamaraSales = addMoney(tamaraSales, invoice.total);
+    } else if (pm === 'credit') {
+      const paidNow = Math.min(invoice.total, Math.max(0, invoice.paidAmount ?? 0));
+      const dueAmount =
+        invoice.creditDueAmount !== undefined
+          ? invoice.creditDueAmount
+          : Math.max(0, subtractMoney(invoice.total, paidNow));
+      if (paidNow > 0) cashSales = addMoney(cashSales, paidNow);
+      if (dueAmount > 0) creditSales = addMoney(creditSales, dueAmount);
+    } else if (pm === 'split') {
+      const splitCash = Math.min(
+        invoice.total,
+        Math.max(0, invoice.splitCashAmount ?? roundMoney(invoice.total / 2))
+      );
+      const splitCard =
+        invoice.splitCardAmount !== undefined
+          ? invoice.splitCardAmount
+          : Math.max(0, subtractMoney(invoice.total, splitCash));
+      cashSales = addMoney(cashSales, splitCash);
+      cardOnlySales = addMoney(cardOnlySales, splitCard);
+    }
+  }
+
+  // Group into Shift Closing settlement buckets (preserving granular breakdown too)
+  const visaSales = sumMoney([cardOnlySales, madaSales, applePaySales, fawrySales]);
+  const instapaySales = sumMoney([instapayOnlySales, vodafoneCashSales, stcPaySales, amanSales]);
+
+  const taxTotalCollected = sumMoney(completedOrders.map((inv) => inv.taxAmount || 0));
+  const serviceChargeCollected = sumMoney(
+    completedOrders.map((inv) => inv.serviceChargeAmount || 0)
+  );
+  const taxExemptSalesTotal = sumMoney(completedOrders.map((inv) => inv.taxExemptAmount || 0));
+  const refundsTotal = sumMoney(refundedOrders.map((inv) => inv.total || 0));
+  const refundsCount = refundedOrders.length;
+
+  const totalShiftSales = sumMoney(completedOrders.map((inv) => inv.total));
   const expectedCashInDrawer = subtractMoney(
     addMoney(params.openingFloat, cashSales),
     params.totalExpensesAndPayouts
   );
-  const totalExpectedAllMethods = addMoney(
-    addMoney(expectedCashInDrawer, visaSales),
-    instapaySales
-  );
+  const totalExpectedAllMethods = sumMoney([
+    expectedCashInDrawer,
+    visaSales,
+    instapaySales,
+    tabbySales,
+    tamaraSales,
+  ]);
 
   return {
     completedOrders,
+    refundedOrders,
     cashSales,
     visaSales,
+    madaSales,
+    applePaySales,
+    stcPaySales,
     instapaySales,
+    vodafoneCashSales,
+    fawrySales,
+    amanSales,
+    tabbySales,
+    tamaraSales,
+    creditSales,
+    aggregatorSales,
+    taxTotalCollected,
+    serviceChargeCollected,
+    taxExemptSalesTotal,
+    refundsTotal,
+    refundsCount,
     totalShiftSales,
     expectedCashInDrawer,
     totalExpectedAllMethods,
@@ -589,6 +842,21 @@ export function closeShiftSessionAndBuildZReport(params: {
     totalDifferenceAllMethods,
     ordersCount: expected.completedOrders.length,
     totalShiftSales: expected.totalShiftSales,
+    madaTotal: expected.madaSales,
+    applePayTotal: expected.applePaySales,
+    stcPayTotal: expected.stcPaySales,
+    vodafoneCashTotal: expected.vodafoneCashSales,
+    fawryTotal: expected.fawrySales,
+    amanTotal: expected.amanSales,
+    tabbyTotal: expected.tabbySales,
+    tamaraTotal: expected.tamaraSales,
+    creditSalesTotal: expected.creditSales,
+    aggregatorSalesTotal: expected.aggregatorSales,
+    taxTotalCollected: expected.taxTotalCollected,
+    serviceChargeCollected: expected.serviceChargeCollected,
+    taxExemptSalesTotal: expected.taxExemptSalesTotal,
+    refundsTotal: expected.refundsTotal,
+    refundsCount: expected.refundsCount,
     notes:
       params.notes.trim() ||
       (params.expensesSummary

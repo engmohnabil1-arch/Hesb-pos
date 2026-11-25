@@ -122,7 +122,9 @@ import {
 import {
   checkLocalBridgeAlive,
   getDirectPrinterStatus,
+  getSavedPrinterConfig,
   hasActiveDirectHardware,
+  printHtmlDocumentViaIframe,
   printOrderDirectEscPos,
   printOrderViaCleanIframe,
   shouldIncludeKitchenSlip,
@@ -166,17 +168,30 @@ import {
   restoreStockFromRefund,
   rollbackStockSnapshot,
   setAbsoluteProductStock,
+  validateOrderStockAvailability,
 } from './services/inventoryService';
 import {
   buildCompletedInvoice,
+  canUserEditInvoice,
   deleteInvoiceIfAuthorized,
+  getVisibleInvoicesForRole,
 } from './services/invoiceService';
 import { openShiftSession } from './services/posService';
 import {
   addMoney,
   calculateInvoiceTotals,
+  multiplyMoney,
+  roundQuantity,
   subtractMoney,
+  sumMoney,
 } from './utils/money';
+import {
+  executeDemoDataReset,
+  isBlankModeActiveFor,
+  isDemoTransactionsClearedFor,
+  isResetInProgress,
+  resolveStorageSuffix,
+} from './services/resetService';
 
 export default function App() {
   // Device Serial & Anti-Piracy License State
@@ -204,7 +219,7 @@ export default function App() {
     } catch (_e) {}
     return 'cashier';
   });
-  const [cashierName, setCashierName] = useState<string>('كريم عاشور (كاشير أول)');
+  const [cashierName, setCashierName] = useState<string>('الكاشير');
   const [openingFloat, setOpeningFloat] = useState<number>(1500);
   const [drawerPayoutsTotal, setDrawerPayoutsTotal] = useState<number>(0);
 
@@ -311,7 +326,7 @@ export default function App() {
         status: 'active',
         isOnline: true,
         lastSyncIso: new Date().toISOString(),
-        activeCashierName: 'كريم عاشور',
+        activeCashierName: 'كاشير الفرع',
       },
       {
         id: 'dev-kds-main',
@@ -376,29 +391,7 @@ export default function App() {
   const getModeStorageKeySuffix = (
     mode: BusinessActivityMode,
     salonGender?: 'men_barber' | 'women_salon' | 'both'
-  ): string => {
-    if (mode === 'beauty_salon') {
-      const effectiveGender =
-        salonGender ||
-        (() => {
-          try {
-            const raw = localStorage.getItem('royal_system_setup');
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (parsed?.salonGenderMode === 'women_salon') return 'women_salon';
-            }
-            if (localStorage.getItem('hisba_salon_gender_mode_v1') === 'women_salon') {
-              return 'women_salon';
-            }
-          } catch (_e) {}
-          return 'men_barber';
-        })();
-      return effectiveGender === 'women_salon'
-        ? 'beauty_salon_women'
-        : 'beauty_salon_men';
-    }
-    return mode;
-  };
+  ): string => resolveStorageSuffix(mode, salonGender);
 
   const getActivityPrefix = (mode: BusinessActivityMode): string => {
     if (mode === 'supermarket') return 'mkt-';
@@ -674,41 +667,8 @@ export default function App() {
     modeOverride?: BusinessActivityMode,
     salonGenderOverride?: 'men_barber' | 'women_salon' | 'both'
   ): boolean => {
-    try {
-      // Clear legacy stuck flags that hid default products on desktop browsers
-      if (localStorage.getItem('hisba_clean_empty_mode_v1')) {
-        localStorage.removeItem('hisba_clean_empty_mode_v1');
-        localStorage.removeItem('hisba_clean_initialized_v1');
-      }
-      const params = new URLSearchParams(window.location.search);
-      const qClean = params.get('clean');
-      if (qClean === '0' || qClean === 'false') {
-        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
-        localStorage.removeItem('hisba_clean_initialized_v2');
-        return false;
-      }
-      if (qClean === '1' || qClean === 'true') {
-        return true;
-      }
-      const winClean = (window as unknown as { __HESBA_CLEAN_START__?: boolean }).__HESBA_CLEAN_START__;
-      if (winClean === false) {
-        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
-        localStorage.removeItem('hisba_clean_initialized_v2');
-        return false;
-      }
-      if (winClean === true) {
-        return true;
-      }
-      // Clear any stale sticky flag from an earlier ?clean=1 visit in regular web mode
-      if (localStorage.getItem('hisba_explicit_empty_catalog_v2')) {
-        localStorage.removeItem('hisba_explicit_empty_catalog_v2');
-      }
-      const targetMode = modeOverride || resolveBootActivityMode();
-      const suffix = getModeStorageKeySuffix(targetMode, salonGenderOverride);
-      return localStorage.getItem(`hisba_factory_blank_mode_v3_${suffix}`) === '1';
-    } catch (_e) {
-      return false;
-    }
+    const targetMode = modeOverride || resolveBootActivityMode();
+    return isBlankModeActiveFor(targetMode, salonGenderOverride);
   };
 
   const persistCustomCategoriesSafely = (
@@ -834,7 +794,7 @@ export default function App() {
   ): Order[] => {
     const suffix = getModeStorageKeySuffix(mode, salonGender);
     const storageKey = `hesba_orders_v5_${suffix}`;
-    if (isCleanEmptyModeActive(mode, salonGender)) {
+    if (isDemoTransactionsClearedFor(mode, salonGender)) {
       return loadStoredState<Order[]>(storageKey, []).filter((o) =>
         isOrderMatchingMode(o, mode, salonGender)
       );
@@ -918,8 +878,9 @@ export default function App() {
   );
   const [suppliers, setSuppliers] = useState<Supplier[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
-    if (isCleanEmptyModeActive()) {
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    if (isDemoTransactionsClearedFor(currentMode, bootGender)) {
       return loadStoredState<Supplier[]>(`hesba_suppliers_v5_${suffix}`, []);
     }
     const stored = loadStoredState<Supplier[]>(`hesba_suppliers_v5_${suffix}`, []);
@@ -930,8 +891,9 @@ export default function App() {
   });
   const [expenses, setExpenses] = useState<Expense[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
-    if (isCleanEmptyModeActive()) {
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    if (isDemoTransactionsClearedFor(currentMode, bootGender)) {
       return loadStoredState<Expense[]>(`hesba_expenses_v5_${suffix}`, []);
     }
     const stored = loadStoredState<Expense[]>(`hesba_expenses_v5_${suffix}`, []);
@@ -946,8 +908,12 @@ export default function App() {
   });
   const [employees, setEmployees] = useState<Employee[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     const stored = loadStoredState<Employee[]>(`hesba_employees_v5_${suffix}`, []);
+    if (isDemoTransactionsClearedFor(currentMode, bootGender)) {
+      return Array.isArray(stored) ? stored : [];
+    }
     const customEmps = stored.filter(
       (emp) =>
         emp.id !== 'emp-1' &&
@@ -961,16 +927,20 @@ export default function App() {
   // ERP Modules State (100% Isolated per Business Sector)
   const [recipes, setRecipes] = useState<BOMRecipe[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_recipes_v5_${suffix}`,
-      isCleanEmptyModeActive() ? [] : getInitialRecipesForActivity(currentMode)
+      isDemoTransactionsClearedFor(currentMode, bootGender)
+        ? []
+        : getInitialRecipesForActivity(currentMode)
     );
   });
   const [wholesaleCustomers, setWholesaleCustomers] = useState<WholesaleCustomer[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
-    if (isCleanEmptyModeActive()) {
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
+    if (isDemoTransactionsClearedFor(currentMode, bootGender)) {
       return loadStoredState<WholesaleCustomer[]>(`hesba_wholesale_v5_${suffix}`, []);
     }
     const stored = loadStoredState<WholesaleCustomer[]>(`hesba_wholesale_v5_${suffix}`, []);
@@ -981,18 +951,22 @@ export default function App() {
   });
   const [kdsTickets, setKdsTickets] = useState<KdsTicket[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_kds_v5_${suffix}`,
-      isCleanEmptyModeActive() ? [] : getInitialKdsTicketsForActivity(currentMode)
+      isDemoTransactionsClearedFor(currentMode, bootGender)
+        ? []
+        : getInitialKdsTicketsForActivity(currentMode)
     );
   });
   const [zReports, setZReports] = useState<ShiftZReport[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_zreports_v5_${suffix}`,
-      isCleanEmptyModeActive()
+      isDemoTransactionsClearedFor(currentMode, bootGender)
         ? []
         : getInitialZReportsForActivity(currentMode, INITIAL_BRANCHES[0].name)
     );
@@ -1004,17 +978,20 @@ export default function App() {
     const initialTables = getInitialTablesForActivity(currentMode, bootGender);
     return loadStoredState(
       `hesba_tables_v5_${suffix}`,
-      isCleanEmptyModeActive()
+      isDemoTransactionsClearedFor(currentMode, bootGender)
         ? initialTables.map((t) => ({ ...t, status: 'available' as const, activeOrder: undefined }))
         : initialTables
     );
   });
   const [drivers, setDrivers] = useState<DeliveryDriver[]>(() => {
     const currentMode = resolveBootActivityMode();
-    const suffix = getModeStorageKeySuffix(currentMode, resolveBootSalonGender());
+    const bootGender = resolveBootSalonGender();
+    const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_drivers_v5_${suffix}`,
-      isCleanEmptyModeActive() ? [] : getInitialDriversForActivity(currentMode)
+      isDemoTransactionsClearedFor(currentMode, bootGender)
+        ? []
+        : getInitialDriversForActivity(currentMode)
     );
   });
   const [deliveryCustomers, setDeliveryCustomers] = useState<DeliveryCustomer[]>(() => {
@@ -1023,7 +1000,7 @@ export default function App() {
     const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_delivery_customers_v5_${suffix}`,
-      isCleanEmptyModeActive()
+      isDemoTransactionsClearedFor(currentMode, bootGender)
         ? []
         : getInitialDeliveryCustomersForActivity(currentMode, bootGender)
     );
@@ -1034,7 +1011,7 @@ export default function App() {
     const suffix = getModeStorageKeySuffix(currentMode, bootGender);
     return loadStoredState(
       `hesba_auditlogs_v5_${suffix}`,
-      isCleanEmptyModeActive()
+      isDemoTransactionsClearedFor(currentMode, bootGender)
         ? []
         : getInitialAuditLogsForActivity(currentMode, bootGender)
     );
@@ -1086,16 +1063,15 @@ export default function App() {
 
   // Sync key operational states to Encrypted localStorage (Bound to Device Serial & isolated per sector)
   React.useEffect(() => {
+    if (isResetInProgress()) return;
     const activeMode = systemSetup.businessType || 'restaurant_cafe';
     const activeSalonGender =
       systemSetup.salonGenderMode === 'women_salon' ? 'women_salon' : 'men_barber';
     const suffix = getModeStorageKeySuffix(activeMode, activeSalonGender);
     const serial = licenseState.deviceSerial;
-    // [P1] Coalesce the encrypted write burst. Without this, every state change
-    // synchronously re-serializes orders + products + 16 more collections on the
-    // main thread (unusable once orders/products grow into the thousands).
     const persistTimer = window.setTimeout(() => {
-    try {
+      if (isResetInProgress()) return;
+      try {
       try {
         persistProductsSafely(products, activeMode, activeSalonGender);
         persistCustomCategoriesSafely(customCategories, activeMode, activeSalonGender);
@@ -1299,6 +1275,7 @@ export default function App() {
     order: Order;
     message: string;
     directPrinted: boolean;
+    pendingKitchenHtml?: string;
   } | null>(null);
   const [isBarcodeOpen, setIsBarcodeOpen] = useState<boolean>(false);
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState<boolean>(false);
@@ -1446,7 +1423,8 @@ export default function App() {
     const nextOrders = loadOrdersForMode(businessType, resolvedSalonGender);
     setOrders(nextOrders);
 
-    if (!isCleanEmptyModeActive(businessType, resolvedSalonGender)) {
+    const demoTxCleared = isDemoTransactionsClearedFor(businessType, resolvedSalonGender);
+    if (!demoTxCleared) {
       const storedExp = loadStoredState<Expense[]>(`hesba_expenses_v5_${suffix}`, []);
       const customExp = storedExp.filter(
         (e) => e.id !== 'exp-1' && e.id !== 'exp-2' && e.id !== 'exp-3' && e.id !== 'exp-4'
@@ -1464,26 +1442,27 @@ export default function App() {
         (w) => w.id !== 'ws-1' && w.id !== 'ws-2' && w.id !== 'ws-3'
       );
       setWholesaleCustomers([...customWs, ...getInitialWholesaleForActivity(businessType)]);
+
+      const storedEmps = loadStoredState<Employee[]>(`hesba_employees_v5_${suffix}`, []);
+      const customEmps = storedEmps.filter(
+        (emp) =>
+          emp.id !== 'emp-1' &&
+          emp.id !== 'emp-2' &&
+          emp.id !== 'emp-3' &&
+          emp.id !== 'emp-4'
+      );
+      setEmployees([...customEmps, ...getInitialEmployeesForActivity(businessType)]);
     } else {
       setExpenses(loadStoredState<Expense[]>(`hesba_expenses_v5_${suffix}`, []));
       setSuppliers(loadStoredState<Supplier[]>(`hesba_suppliers_v5_${suffix}`, []));
       setWholesaleCustomers(
         loadStoredState<WholesaleCustomer[]>(`hesba_wholesale_v5_${suffix}`, [])
       );
+      setEmployees(loadStoredState<Employee[]>(`hesba_employees_v5_${suffix}`, []));
     }
 
-    const storedEmps = loadStoredState<Employee[]>(`hesba_employees_v5_${suffix}`, []);
-    const customEmps = storedEmps.filter(
-      (emp) =>
-        emp.id !== 'emp-1' &&
-        emp.id !== 'emp-2' &&
-        emp.id !== 'emp-3' &&
-        emp.id !== 'emp-4'
-    );
-    setEmployees([...customEmps, ...getInitialEmployeesForActivity(businessType)]);
-
     // Switch remaining 7 sector-specific operational collections so zero restaurant leaks remain
-    const cleanMode = isCleanEmptyModeActive(businessType, resolvedSalonGender);
+    const cleanMode = demoTxCleared;
     setRecipes(
       loadStoredState<BOMRecipe[]>(
         `hesba_recipes_v5_${suffix}`,
@@ -2546,7 +2525,7 @@ export default function App() {
 
   // Petty Cash Drawer Payout Handler
   const handleAddDrawerPayout = (amount: number, reason: string, paidTo?: string, approvedByLabel?: string) => {
-    setDrawerPayoutsTotal((prev) => prev + amount);
+    setDrawerPayoutsTotal((prev) => addMoney(prev, amount));
     const newExpense: Expense = {
       id: `exp-drawer-${Date.now()}`,
       title: reason.startsWith('نثرية من درج الكاشير:') ? reason : `نثرية من درج الكاشير: ${reason}`,
@@ -2580,14 +2559,14 @@ export default function App() {
     if (!targetExp || isNaN(newAmount) || newAmount <= 0) return;
 
     const oldAmount = targetExp.amount;
-    const diff = Number((newAmount - oldAmount).toFixed(2));
+    const diff = subtractMoney(newAmount, oldAmount);
     const isDrawerExp =
       targetExp.id.startsWith('exp-drawer-') ||
       targetExp.id.startsWith('exp-close-') ||
       targetExp.paymentMethod === 'كاش من الدرج';
 
     if (isDrawerExp && diff !== 0) {
-      setDrawerPayoutsTotal((prev) => Math.max(0, Number((prev + diff).toFixed(2))));
+      setDrawerPayoutsTotal((prev) => Math.max(0, addMoney(prev, diff)));
     }
 
     const resolvedTitle = newTitle?.trim() || targetExp.title;
@@ -2648,7 +2627,7 @@ export default function App() {
       targetExp.paymentMethod === 'كاش من الدرج';
 
     if (isDrawerExp) {
-      setDrawerPayoutsTotal((prev) => Math.max(0, Number((prev - targetExp.amount).toFixed(2))));
+      setDrawerPayoutsTotal((prev) => Math.max(0, subtractMoney(prev, targetExp.amount)));
     }
 
     const resolvedApprover = approvedByLabel || (userRole === 'admin' ? 'مالك النشاط (الأونر)' : 'مدير الفرع (PIN)');
@@ -2669,9 +2648,17 @@ export default function App() {
 
   // Login Screen Handlers
   const handleLoginAsOwner = () => {
+    const ownerName = 'مالك النشاط (الإدارة)';
     setUserRole('admin');
-    setCashierName('أحمد فؤاد (مدير النظام)');
+    setCashierName(ownerName);
     setActiveTab('dashboard');
+    openShiftSession({
+      cashierName: ownerName,
+      role: 'admin',
+      branchName: activeBranch.name,
+      openingCash: openingFloat,
+      existingReports: zReports,
+    });
     setIsPosSessionArmed(true);
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
@@ -2906,8 +2893,13 @@ export default function App() {
   };
 
   // Order Handlers
-  const handleOrderCompleted = (newOrder: Order) => {
-    if (!requireActivatedLicenseForOperation()) return;
+  const handleOrderCompleted = (
+    newOrder: Order,
+    precommittedProducts?: Product[]
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
     const existingOrder = orders.find((o) => o.orderNumber === newOrder.orderNumber);
 
     const orderWithPrintCount: Order = {
@@ -2918,18 +2910,31 @@ export default function App() {
       isEditedAfterPrint: Boolean(existingOrder),
     };
 
-    const stockCommit = commitOrderStockDeduction({
-      products,
-      order: orderWithPrintCount,
-      existingOrder: existingOrder || null,
-      transactionKey: existingOrder
-        ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
-        : `sale:${orderWithPrintCount.orderNumber}`,
-    });
+    if (precommittedProducts) {
+      setProducts(precommittedProducts);
+      persistProductsSafely(precommittedProducts);
+    } else {
+      const stockCommit = commitOrderStockDeduction({
+        products,
+        order: orderWithPrintCount,
+        existingOrder: existingOrder || null,
+        transactionKey: existingOrder
+          ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
+          : `sale:${orderWithPrintCount.orderNumber}`,
+      });
 
-    if (!stockCommit.ok) {
-      setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
-      return;
+      if (!stockCommit.ok) {
+        setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+        return {
+          ok: false,
+          errorMessage: stockCommit.errorMessage || 'تعذر خصم المخزون — تم التراجع عن العملية.',
+        };
+      }
+
+      if (!stockCommit.alreadyCommitted) {
+        setProducts(stockCommit.nextProducts);
+        persistProductsSafely(stockCommit.nextProducts);
+      }
     }
 
     if (existingOrder) {
@@ -2938,11 +2943,6 @@ export default function App() {
       );
     } else {
       setOrders((prev) => [orderWithPrintCount, ...prev]);
-    }
-
-    if (!stockCommit.alreadyCommitted) {
-      setProducts(stockCommit.nextProducts);
-      persistProductsSafely(stockCommit.nextProducts);
     }
 
     if (
@@ -3016,7 +3016,7 @@ export default function App() {
                     ordersCount: existingOrder ? c.ordersCount : c.ordersCount + 1,
                     totalSpent: existingOrder
                       ? c.totalSpent
-                      : c.totalSpent + newOrder.total,
+                      : addMoney(c.totalSpent, newOrder.total),
                     lastOrderDate: new Date().toISOString().split('T')[0],
                     lastOrderItems: newOrder.items,
                   }
@@ -3054,14 +3054,14 @@ export default function App() {
       setDrivers((prev) =>
         prev.map((d) => {
           if (d.id === driverId) {
-            const newCollected = d.totalCollectedCashToday + newOrder.total;
-            const newCommission = d.earnedCommissionToday + commission;
+            const newCollected = addMoney(d.totalCollectedCashToday, newOrder.total);
+            const newCommission = addMoney(d.earnedCommissionToday, commission);
             return {
               ...d,
               completedOrdersToday: d.completedOrdersToday + 1,
               totalCollectedCashToday: newCollected,
               earnedCommissionToday: newCommission,
-              storeDueAmountToday: newCollected - newCommission,
+              storeDueAmountToday: subtractMoney(newCollected, newCommission),
             };
           }
           return d;
@@ -3125,58 +3125,116 @@ export default function App() {
     }).catch(() => {});
 
     // Direct / Instant Checkout Printing without blocking cashier flow
+    dispatchOrderAutoPrint(orderWithPrintCount);
+    return { ok: true };
+  };
+
+  const dispatchOrderAutoPrint = (targetOrder: Order) => {
     const includeKitchenSlip = shouldIncludeKitchenSlip(
       systemSetup.businessType,
       systemSetup.kitchenWorkflow
     );
     const skipPreview = systemSetup.instantPrintSkipPreview !== false;
 
-    if (systemSetup.autoPrintOnCheckout !== false) {
-      if (hasActiveDirectHardware() || getDirectPrinterStatus().connected) {
-        printOrderDirectEscPos(
-          orderWithPrintCount,
-          receiptSettings,
-          currency,
-          false,
-          includeKitchenSlip
-        )
-          .then((res) => {
-            if (res.handledDirectly) {
-              if (skipPreview) {
-                setLastPrintToast({
-                  order: orderWithPrintCount,
-                  message: res.message,
-                  directPrinted: true,
-                });
-              } else {
-                setReceiptOrder(orderWithPrintCount);
-              }
-            } else {
-              setReceiptOrder(orderWithPrintCount);
-            }
-          })
-          .catch(() => {
-            setReceiptOrder(orderWithPrintCount);
-          });
-      } else if (skipPreview) {
-        printOrderViaCleanIframe(
-          orderWithPrintCount,
-          receiptSettings,
-          currency,
-          undefined,
-          includeKitchenSlip,
-          'both'
-        );
-        setLastPrintToast({
-          order: orderWithPrintCount,
-          message: includeKitchenSlip
-            ? `تم إرسال فاتورة العميل + بون المطبخ للطباعة (${orderWithPrintCount.orderNumber})`
-            : `تم إرسال فاتورة ${orderWithPrintCount.orderNumber} للطباعة الفورية`,
-          directPrinted: false,
-        });
-      } else {
-        setReceiptOrder(orderWithPrintCount);
+    if (systemSetup.autoPrintOnCheckout === false) {
+      if (!skipPreview) {
+        setReceiptOrder(targetOrder);
       }
+      return;
+    }
+
+    const printerCfg = getSavedPrinterConfig();
+    const canTryDirectEscPos =
+      hasActiveDirectHardware() ||
+      (printerCfg.mode === 'network_ip' && getDirectPrinterStatus().connected);
+
+    if (canTryDirectEscPos) {
+      printOrderDirectEscPos(
+        targetOrder,
+        receiptSettings,
+        currency,
+        false,
+        includeKitchenSlip,
+        'both'
+      )
+        .then((res) => {
+          if (res.handledDirectly) {
+            if (skipPreview) {
+              setLastPrintToast({
+                order: targetOrder,
+                message: res.message,
+                directPrinted: true,
+              });
+            } else {
+              setReceiptOrder(targetOrder);
+            }
+          } else if (skipPreview) {
+            const cleanOutcome = printOrderViaCleanIframe(
+              targetOrder,
+              receiptSettings,
+              currency,
+              undefined,
+              includeKitchenSlip,
+              'both'
+            );
+            setLastPrintToast({
+              order: targetOrder,
+              message: includeKitchenSlip
+                ? `تم إرسال فاتورة العميل + بون المطبخ للطباعة (${targetOrder.orderNumber})`
+                : `تم إرسال فاتورة ${targetOrder.orderNumber} للطباعة الفورية`,
+              directPrinted: cleanOutcome.mode === 'electron',
+              pendingKitchenHtml: cleanOutcome.pendingKitchenHtml,
+            });
+          } else {
+            setReceiptOrder(targetOrder);
+          }
+        })
+        .catch(() => {
+          if (skipPreview) {
+            const cleanOutcome = printOrderViaCleanIframe(
+              targetOrder,
+              receiptSettings,
+              currency,
+              undefined,
+              includeKitchenSlip,
+              'both'
+            );
+            setLastPrintToast({
+              order: targetOrder,
+              message: includeKitchenSlip
+                ? `تم إرسال فاتورة العميل + بون المطبخ للطباعة (${targetOrder.orderNumber})`
+                : `تم إرسال فاتورة ${targetOrder.orderNumber} للطباعة الفورية`,
+              directPrinted: cleanOutcome.mode === 'electron',
+              pendingKitchenHtml: cleanOutcome.pendingKitchenHtml,
+            });
+          } else {
+            setReceiptOrder(targetOrder);
+          }
+        });
+      return;
+    }
+
+    if (skipPreview) {
+      const cleanOutcome = printOrderViaCleanIframe(
+        targetOrder,
+        receiptSettings,
+        currency,
+        undefined,
+        includeKitchenSlip,
+        'both'
+      );
+      setLastPrintToast({
+        order: targetOrder,
+        message: includeKitchenSlip
+          ? cleanOutcome.mode === 'electron'
+            ? `تمت طباعة فاتورة العميل وبون المطبخ منفصلين (${targetOrder.orderNumber})`
+            : `تم إرسال فاتورة العميل أولاً، وسيُرسل بون المطبخ منفصلاً بعد الطباعة (${targetOrder.orderNumber})`
+          : `تم إرسال فاتورة ${targetOrder.orderNumber} للطباعة الفورية`,
+        directPrinted: cleanOutcome.mode === 'electron',
+        pendingKitchenHtml: cleanOutcome.pendingKitchenHtml,
+      });
+    } else {
+      setReceiptOrder(targetOrder);
     }
   };
 
@@ -3452,17 +3510,30 @@ export default function App() {
       ? allTableItems.filter((_, idx) => !paymentInfo?.partialItemIndices?.includes(idx))
       : [];
 
-    const rawPaidSubtotal = paidItems.reduce(
-      (sum, item) => addMoney(sum, getCartItemUnitPrice(item) * item.quantity),
-      0
+    const rawPaidSubtotal = sumMoney(
+      paidItems.map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
+    );
+    const paidTaxExemptSubtotal = sumMoney(
+      paidItems
+        .filter((item) => item.product.isTaxExempt)
+        .map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
     );
     const totals = calculateInvoiceTotals({
       subtotal: rawPaidSubtotal,
+      taxExemptSubtotal: paidTaxExemptSubtotal,
       taxRatePercent: systemSetup.taxRatePercent ?? 14,
       taxPricingMode: receiptSettings.taxPricingMode,
       serviceChargePercent: receiptSettings.serviceChargePercent,
       enableServiceCharge: receiptSettings.enableServiceCharge,
     });
+
+    const precheck = validateOrderStockAvailability({
+      products,
+      items: paidItems,
+    });
+    if (!precheck.ok) {
+      return;
+    }
 
     const completedOrder = buildCompletedInvoice({
       existingInvoices: orders,
@@ -3511,9 +3582,8 @@ export default function App() {
       prev.map((t) => {
         if (t.id !== table.id) return t;
         if (remainingItems.length > 0 && t.activeOrder) {
-          const remainingSubtotal = remainingItems.reduce(
-            (sum, item) => addMoney(sum, getCartItemUnitPrice(item) * item.quantity),
-            0
+          const remainingSubtotal = sumMoney(
+            remainingItems.map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
           );
           return {
             ...t,
@@ -3528,7 +3598,7 @@ export default function App() {
         return { ...t, status: 'available', activeOrder: undefined, elapsedMinutes: 0 };
       })
     );
-    setReceiptOrder(completedOrder);
+    dispatchOrderAutoPrint(completedOrder);
   };
 
   const handleHoldTableOrder = (
@@ -3548,9 +3618,8 @@ export default function App() {
         if (t.id === tableId) {
           const existingItems = t.activeOrder?.items || [];
           const combinedItems = [...existingItems, ...items];
-          const newSubtotal = combinedItems.reduce(
-            (s, it) => s + getCartItemUnitPrice(it) * it.quantity,
-            0
+          const newSubtotal = sumMoney(
+            combinedItems.map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
           );
           return {
             ...t,
@@ -3634,8 +3703,8 @@ export default function App() {
         if (matchIndex >= 0) {
           mergedTargetItems[matchIndex] = {
             ...mergedTargetItems[matchIndex],
-            quantity: Number(
-              (mergedTargetItems[matchIndex].quantity + movedItem.quantity).toFixed(3)
+            quantity: roundQuantity(
+              mergedTargetItems[matchIndex].quantity + movedItem.quantity
             ),
           };
         } else {
@@ -3643,16 +3712,12 @@ export default function App() {
         }
       }
 
-      const newTargetSubtotal = Number(
-        mergedTargetItems
-          .reduce((sum, it) => sum + getCartItemUnitPrice(it) * it.quantity, 0)
-          .toFixed(2)
+      const newTargetSubtotal = sumMoney(
+        mergedTargetItems.map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
       );
 
-      const newRemainingSubtotal = Number(
-        remainingSourceItems
-          .reduce((sum, it) => sum + getCartItemUnitPrice(it) * it.quantity, 0)
-          .toFixed(2)
+      const newRemainingSubtotal = sumMoney(
+        remainingSourceItems.map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
       );
 
       return prev.map((t) => {
@@ -3693,7 +3758,7 @@ export default function App() {
               orderNumber:
                 t.activeOrder?.orderNumber ||
                 sourceTable.activeOrder!.orderNumber ||
-                `ROYAL-${Math.floor(10000 + Math.random() * 90000)}`,
+                `TBL-${Math.floor(10000 + Math.random() * 90000)}`,
               customerName:
                 t.activeOrder?.customerName || sourceTable.activeOrder!.customerName,
               guestCount: combinedGuests,
@@ -3830,7 +3895,7 @@ export default function App() {
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId
-          ? { ...c, balanceDue: Math.max(0, c.balanceDue - amount) }
+          ? { ...c, balanceDue: Math.max(0, subtractMoney(c.balanceDue, amount)) }
           : c
       )
     );
@@ -3907,7 +3972,7 @@ export default function App() {
     }).catch(() => {});
 
     // If cashier entered extra expenses before closing, add them to Expenses log
-    const extraExpenseDiff = Math.max(0, (report.drawerPayouts || 0) - drawerPayoutsTotal);
+    const extraExpenseDiff = Math.max(0, subtractMoney(report.drawerPayouts || 0, drawerPayoutsTotal));
     if (extraExpenseDiff > 0) {
       const closingExpense: Expense = {
         id: `exp-close-${Date.now()}`,
@@ -4150,7 +4215,7 @@ export default function App() {
         s.id === supplierId
           ? {
               ...s,
-              balanceDue: Math.max(0, s.balanceDue - amount),
+              balanceDue: Math.max(0, subtractMoney(s.balanceDue, amount)),
             }
           : s
       )
@@ -4214,7 +4279,7 @@ export default function App() {
       e.id.startsWith('exp-close-') ||
       e.paymentMethod === 'كاش من الدرج'
   );
-  const computedDrawerExpensesSum = shiftDrawerExpenses.reduce((s, e) => s + e.amount, 0);
+  const computedDrawerExpensesSum = sumMoney(shiftDrawerExpenses.map((e) => e.amount || 0));
   const effectiveDrawerPayoutsTotal =
     shiftDrawerExpenses.length > 0 ? computedDrawerExpensesSum : drawerPayoutsTotal;
 
@@ -4449,7 +4514,7 @@ export default function App() {
       className={`flex flex-col bg-[#F4F4F2] text-[#0B0F14] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
-        activeTab === 'pos' ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'
+        activeTab === 'pos' ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* POS Session Lock — PIN gate covering the whole session while the POS screen is open */}
@@ -4571,7 +4636,7 @@ export default function App() {
       </div>
 
       {/* Workspace Body: Enterprise Sidebar (lg+ Back-Office) + Main Viewport */}
-      <div className="flex-1 flex min-h-0">
+      <div className={`flex-1 flex min-h-0 ${activeTab === 'pos' ? 'overflow-hidden' : ''}`}>
         {useManagementSidebar && (
           <Navigation
             variant="sidebar"
@@ -4598,7 +4663,7 @@ export default function App() {
         <main
           className={`flex-1 min-w-0 min-h-0 ${
             activeTab === 'pos'
-              ? 'px-2 sm:px-3 py-1.5 flex flex-col lg:overflow-hidden max-w-full w-full'
+              ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full w-full'
               : 'p-4 sm:p-6 pb-24 max-w-[1480px] mx-auto w-full'
           }`}
         >
@@ -4674,6 +4739,8 @@ export default function App() {
             branches={branches}
             currency={currency}
             dialect={dialect}
+            isLicenseActivated={licenseState.isActivated}
+            openingFloat={openingFloat}
             userRole={userRole}
             cashierName={cashierName}
             adminPin={adminPin}
@@ -4695,11 +4762,12 @@ export default function App() {
             onHoldTableOrder={handleHoldTableOrder}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
-            lastOrder={orders[0] || null}
+            lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
             orders={orders}
             onReprintOrder={handleReprintOrder}
             onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
             onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
+              if (!canUserEditInvoice(userRole)) return;
               setOrders((prev) =>
                 prev.map((o) =>
                   o.id === orderId ? { ...o, paymentMethod: newPaymentMethod } : o
@@ -4931,6 +4999,7 @@ export default function App() {
             currentBranch={activeBranch}
             currency={currency}
             dialect={dialect}
+            businessType={systemSetup.businessType}
             openingFloat={openingFloat}
             onAddExpense={handleAddExpense}
             onEditExpense={handleEditExpense}
@@ -5059,6 +5128,13 @@ export default function App() {
           setOrderPendingManagerRefund(ord);
         }}
         kitchenWorkflow={systemSetup.kitchenWorkflow}
+        instantPrintSkipPreview={systemSetup.instantPrintSkipPreview !== false}
+        onToggleSkipPreview={(nextSkip) => {
+          handleSaveSystemSetup({
+            ...systemSetup,
+            instantPrintSkipPreview: nextSkip,
+          });
+        }}
       />
 
       {/* Manager Override Modal for Editing/Refunding a Printed Receipt */}
@@ -5191,10 +5267,15 @@ export default function App() {
         webConnectedDevices={webConnectedDevices}
         onWebSyncSessionChange={setWebSyncSession}
         onFactoryResetNewStore={(cfg) => {
-          // 1. Update System Setup & Business Mode cleanly (switches & isolates all sector collections)
-          handleSelectBusinessType(cfg.businessType, systemSetup.salonGenderMode, true);
+          const nextSetup: SystemSetupConfig = {
+            ...systemSetup,
+            businessType: cfg.businessType,
+          };
+          try {
+            localStorage.setItem('royal_system_setup', JSON.stringify(nextSetup));
+            localStorage.setItem('hisba_business_activity_mode', cfg.businessType);
+          } catch (_e) {}
 
-          // 2. Update Store Branding & Receipt Header
           const nextReceipt: ReceiptSettings = {
             ...receiptSettings,
             cafeName: cfg.storeName,
@@ -5203,59 +5284,19 @@ export default function App() {
           };
           handleSaveReceiptSettings(nextReceipt);
 
-          // 3. Update Admin PIN via encrypted storage (NEVER plaintext)
           if (cfg.newAdminPin && cfg.newAdminPin.trim()) {
             const encryptedPin = encryptPinForStorage(cfg.newAdminPin.trim());
             setAdminPin(encryptedPin);
             setRolePinHash('admin', encryptedPin);
           }
 
-          // 4. Clear all Demo Transactions (Orders, KDS, Expenses, Z-Reports, Audit Logs, Recipes, Wastage, Active Tables)
-          setOrders([]);
-          setKdsTickets([]);
-          setExpenses([]);
-          setZReports([]);
-          setAuditLogs([]);
-          setRecipes([]);
-          setDrawerPayoutsTotal(0);
-          const sectorTables = getInitialTablesForActivity(
-            cfg.businessType,
-            systemSetup.salonGenderMode
-          );
-          setTables(
-            sectorTables.map((t) => ({
-              ...t,
-              status: 'available',
-              activeOrder: undefined,
-              reservation: undefined,
-              elapsedMinutes: 0,
-            }))
-          );
-          try {
-            localStorage.removeItem('hisba_daily_wastage_v1');
-            localStorage.removeItem('hisba_pos_86_items_v1');
-          } catch (_e) {}
-
-          // 5. Handle Menu Catalog Scope
-          const targetSuffix = getModeStorageKeySuffix(cfg.businessType, systemSetup.salonGenderMode);
-          if (cfg.resetScope === 'factory_blank_store') {
-            try {
-              localStorage.setItem(`hisba_factory_blank_mode_v3_${targetSuffix}`, '1');
-            } catch (_e) {}
-            setProducts([]);
-            setCustomCategories([]);
-            persistProductsSafely([], cfg.businessType, systemSetup.salonGenderMode);
-            persistCustomCategoriesSafely([], cfg.businessType, systemSetup.salonGenderMode);
-          } else {
-            try {
-              localStorage.removeItem(`hisba_factory_blank_mode_v3_${targetSuffix}`);
-            } catch (_e) {}
-            const freshCatalog = getBaseCatalogForMode(cfg.businessType, systemSetup.salonGenderMode);
-            setProducts(freshCatalog);
-            setCustomCategories([]);
-            persistProductsSafely(freshCatalog, cfg.businessType, systemSetup.salonGenderMode);
-            persistCustomCategoriesSafely([], cfg.businessType, systemSetup.salonGenderMode);
-          }
+          void executeDemoDataReset({
+            businessType: cfg.businessType,
+            salonGender: systemSetup.salonGenderMode,
+            resetScope: cfg.resetScope,
+            customStoreName: cfg.storeName,
+            reloadPage: true,
+          });
         }}
       />
 
@@ -5302,7 +5343,26 @@ export default function App() {
         currency={currency}
         dialect={dialect}
         onSubmitCustomerQrOrder={(qrOrder) => {
-          handleOrderCompleted(qrOrder);
+          const precheck = validateOrderStockAvailability({
+            products,
+            items: qrOrder.items,
+          });
+          if (!precheck.ok) return;
+          const sequentialQrOrder = buildCompletedInvoice({
+            existingInvoices: orders,
+            items: qrOrder.items,
+            branchName: qrOrder.branch || activeBranch.name,
+            taxNumber: activeBranch.taxNumber,
+            cashierName: qrOrder.cashierName || 'طلب ذاتي عبر QR Menu',
+            orderType: qrOrder.orderType,
+            paymentMethod: qrOrder.paymentMethod,
+            tableNumber: qrOrder.tableNumber,
+            customerName: qrOrder.customerName,
+            customerPhone: qrOrder.customerPhone,
+            taxRatePercent: systemSetup.taxRatePercent ?? 14,
+            receiptSettings,
+          });
+          handleOrderCompleted(sequentialQrOrder);
         }}
       />
 
@@ -5348,7 +5408,7 @@ export default function App() {
       {lastPrintToast && (
         <div
           dir="rtl"
-          className="fixed bottom-4 left-4 z-[85] max-w-md rounded-xl border border-emerald-300 bg-slate-900 text-white px-4 py-3 shadow-2xl flex items-center gap-3"
+          className="fixed bottom-20 lg:bottom-4 left-4 z-[85] max-w-lg rounded-xl border border-emerald-300 bg-slate-900 text-white px-4 py-3 shadow-2xl flex flex-wrap items-center gap-2.5"
         >
           <div className="h-9 w-9 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
             <Printer className="h-4 w-4" />
@@ -5359,10 +5419,28 @@ export default function App() {
             </div>
             <div className="text-[11px] text-slate-300 mt-0.5">
               {lastPrintToast.directPrinted
-                ? 'طباعة ESC/POS مباشرة بالقص التلقائي'
-                : 'للطباعة الصامتة والقص التلقائي فعّل جسر الطباعة من الإعدادات'}
+                ? 'طباعة مباشرة وقص ورقي تلقائي بين فاتورة العميل والمطبخ'
+                : lastPrintToast.pendingKitchenHtml
+                ? 'تم فصل فاتورة العميل عن بون المطبخ — أتمم الطباعة أو اطبع المطبخ بضغطة'
+                : 'للطباعة الصامتة دون نافذة المتصفح، شغّل موصل الطباعة من الإعدادات'}
             </div>
           </div>
+          {lastPrintToast.pendingKitchenHtml && (
+            <button
+              type="button"
+              onClick={() => {
+                const kHtml = lastPrintToast.pendingKitchenHtml;
+                if (kHtml) {
+                  printHtmlDocumentViaIframe(kHtml, {
+                    paperWidth: receiptSettings.paperWidth || '80mm',
+                  });
+                }
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
+            >
+              طباعة بون المطبخ
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -5370,7 +5448,7 @@ export default function App() {
               setLastPrintToast(null);
               setReceiptOrder(target);
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 transition cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
           >
             معاينة / واتساب
           </button>

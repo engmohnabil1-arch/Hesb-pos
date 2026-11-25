@@ -447,6 +447,17 @@ export async function parseMenuPagesViaOwnerVault(
   explicitIdToken?: string,
   externalSignal?: AbortSignal
 ): Promise<ParsedMenuParseResponse> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('لا يوجد اتصال بالإنترنت حالياً — تأكد من الشبكة وأعد المحاولة.');
+  }
+
+  const bodyStr = JSON.stringify(params);
+  if (bodyStr.length > 25_000_000) {
+    throw new Error(
+      'إجمالي حجم الصور المرفوعة كبير جداً (يتجاوز الحد المسموح) — قلل عدد الصفحات أو حاول على دفعتين.'
+    );
+  }
+
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
   const controller = new AbortController();
   let timedOut = false;
@@ -466,7 +477,7 @@ export async function parseMenuPagesViaOwnerVault(
   const timer = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 55_000);
+  }, 60_000);
 
   const proto = typeof window !== 'undefined' ? window.location.protocol : 'https:';
   const endpoint =
@@ -482,10 +493,41 @@ export async function parseMenuPagesViaOwnerVault(
         'Content-Type': 'application/json',
       },
       signal: controller.signal,
-      body: JSON.stringify(params),
+      body: bodyStr,
     });
-    const data = (await resp.json().catch(() => ({}))) as ParsedMenuParseResponse;
+    const data = (await resp.json().catch(() => ({}))) as ParsedMenuParseResponse & {
+      code?: string;
+    };
     if (!resp.ok || !data.ok) {
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(
+          data.error ||
+            'انتهت صلاحية جلسة المالك أو الحساب غير مصرح له — أعد تسجيل الدخول بحساب المالك وحاول مجدداً.'
+        );
+      }
+      if (resp.status === 413) {
+        throw new Error(
+          data.error || 'حجم الصور كبير جداً على الخادم — قلل عدد الصفحات وحاول مجدداً.'
+        );
+      }
+      if (resp.status === 429) {
+        throw new Error(
+          data.error ||
+            'تم تجاوز حصة طلبات Gemini API مؤقتاً — انتظر دقيقة ثم أعد المحاولة.'
+        );
+      }
+      if (resp.status === 503 || data.code === 'GEMINI_KEY_MISSING') {
+        throw new Error(
+          data.error ||
+            'مفتاح GEMINI_API_KEY غير مفعّل على الخادم — أضفه في Settings > Secrets ثم أعد المحاولة.'
+        );
+      }
+      if (resp.status === 504 || data.code === 'VISION_TIMEOUT') {
+        throw new Error(
+          data.error ||
+            'انتهت مهلة تحليل المنيو على الخادم — قلل عدد الصور وحاول مرة أخرى.'
+        );
+      }
       throw new Error(
         data.error || `تعذر تحليل المنيو من الخادم (HTTP ${resp.status}).`
       );
@@ -498,10 +540,15 @@ export async function parseMenuPagesViaOwnerVault(
       }
       if (timedOut) {
         throw new Error(
-          'استغرق تحليل المنيو أكثر من ٥٥ ثانية — حاول تقليل عدد الصور أو ضغطها وأعد المحاولة.'
+          'استغرق تحليل المنيو أكثر من ٦٠ ثانية — حاول تقليل عدد الصور إلى ٢–٣ صور وأعد المحاولة.'
         );
       }
       throw new Error('تم إيقاف طلب التحليل.');
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        'تعذر الاتصال بخادم التحليل (تحقق من استقرار الإنترنت أو أن السيرفر يعمل وحاول مجدداً).'
+      );
     }
     throw err;
   } finally {
@@ -515,6 +562,7 @@ export async function parseMenuPagesViaOwnerVault(
 export interface OwnerVaultBackendStatus {
   ok: boolean;
   ownerEmail?: string;
+  geminiConfigured?: boolean;
   coreBundleReady: boolean;
   coreBundleSizeBytes: number;
   coreBundleUpdatedAt: string | null;
@@ -711,7 +759,7 @@ const ACTIVITY_SHORT_META: Record<
   bookstore_stationary: { code: 'BKS', labelAr: 'مكتبة ومركز تصوير' },
   perfumery: { code: 'PRF', labelAr: 'برفانات وعطور تركيب' },
   produce_market: { code: 'VEG', labelAr: 'محل خضار وفاكهة' },
-  beauty_salon: { code: 'SAL', labelAr: 'صالون حلاقة وبيوتي سنتر' },
+  beauty_salon: { code: 'SLN', labelAr: 'صالون حلاقة وبيوتي سنتر' },
 };
 
 /**

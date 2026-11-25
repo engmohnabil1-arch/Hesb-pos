@@ -184,10 +184,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
         }
       : businessType === 'coffee_mill_only'
       ? {
-          head_roaster: 'ماستر تحميص وخلطات بن',
-          branch_manager: 'مدير المحمصة',
-          senior_barista: 'كاشير وميزان المحمصة',
-          cashier: 'كاشير المحمصة',
+          head_roaster: 'شيف مخبوزات وفرن ومعجنات',
+          branch_manager: 'مدير المخبز والبيكري',
+          senior_barista: 'كاشير وميزان المخبز',
+          cashier: 'كاشير المخبز والفرن',
           accountant: 'محاسب مالي',
         }
       : businessType === 'supermarket'

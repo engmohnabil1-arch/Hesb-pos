@@ -55,6 +55,7 @@ import {
 } from '../types';
 import { AppLogo, BUSINESS_ACTIVITY_MODES, SOFTWARE_BRANDS } from './AppLogo';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
+import { isDemoTransactionsClearedFor } from '../services/resetService';
 
 interface HeaderProps {
   branches: Branch[];
@@ -205,12 +206,19 @@ export const Header: React.FC<HeaderProps> = ({
   if (
     (businessType === 'restaurant_cafe' ||
       businessType === 'cafe_only' ||
+      businessType === 'patisserie_sweets' ||
+      businessType === 'coffee_mill_only' ||
       businessType === 'both') &&
     activeKdsCount > 0
   ) {
     notifications.push({
       id: 'kds-active',
-      title: `طلبات قيد التحضير بالمطبخ/البار (${activeKdsCount})`,
+      title:
+        businessType === 'coffee_mill_only'
+          ? `طلبات قيد التجهيز بالفرن والبيكري (${activeKdsCount})`
+          : businessType === 'patisserie_sweets'
+          ? `طلبات قيد التجهيز بالمعمل (${activeKdsCount})`
+          : `طلبات قيد التحضير بالمطبخ/البار (${activeKdsCount})`,
       subtitle: 'بونات مفتوحة تنتظر التجهيز والتسليم',
       badge: `${activeKdsCount}`,
       tone: 'amber',
@@ -246,14 +254,34 @@ export const Header: React.FC<HeaderProps> = ({
   }
 
   if (!isCashier && businessType === 'gym_fitness') {
-    notifications.push({
-      id: 'gym-renewals',
-      title: 'تنبيهات تجديد اشتراكات الأعضاء (3 أعضاء)',
-      subtitle: 'اشتراكات تنتهي خلال 72 ساعة — أرسل تذكير واتساب',
-      badge: '3',
-      tone: 'amber',
-      targetTab: 'pos',
-    });
+    let gymRenewalsCount = 0;
+    try {
+      const rawMembers = localStorage.getItem('hisba_gym_members_v1');
+      if (rawMembers) {
+        const parsedMembers = JSON.parse(rawMembers);
+        if (Array.isArray(parsedMembers)) {
+          const nowMs = Date.now();
+          gymRenewalsCount = parsedMembers.filter((m: { endDate?: string }) => {
+            if (!m?.endDate) return false;
+            const diffDays = Math.ceil((new Date(m.endDate).getTime() - nowMs) / 86400000);
+            return diffDays <= 3;
+          }).length;
+        }
+      } else if (!isDemoTransactionsClearedFor('gym_fitness')) {
+        gymRenewalsCount = 3;
+      }
+    } catch (_e) {}
+
+    if (gymRenewalsCount > 0) {
+      notifications.push({
+        id: 'gym-renewals',
+        title: `تنبيهات تجديد اشتراكات الأعضاء (${gymRenewalsCount} عضو)`,
+        subtitle: 'اشتراكات تنتهي خلال 72 ساعة — أرسل تذكير واتساب',
+        badge: `${gymRenewalsCount}`,
+        tone: 'amber',
+        targetTab: 'pos',
+      });
+    }
   }
 
   if (!isCashier && creditCustomersDueCount > 0) {

@@ -2,9 +2,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { defineConfig, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { buildPrivateCoreTemplateBin } from './scripts/privateCoreBuilder';
+
+const ROOT_DIR =
+  typeof import.meta.dirname === 'string'
+    ? import.meta.dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
   return {
@@ -14,7 +19,10 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
         return;
       }
       try {
-        await buildPrivateCoreTemplateBin(__dirname);
+        const { buildPrivateCoreTemplateBin } = await import(
+          './scripts/privateCoreBuilder.ts'
+        );
+        await buildPrivateCoreTemplateBin(ROOT_DIR);
       } catch (err) {
         console.error('Failed updating private ERP core bundle:', err);
       }
@@ -33,7 +41,7 @@ function hesbaAppManifestCleanupPlugin(): Plugin {
       return html;
     },
     closeBundle() {
-      const distAppHtml = path.resolve(__dirname, 'dist', 'app.html');
+      const distAppHtml = path.resolve(ROOT_DIR, 'dist', 'app.html');
       if (fs.existsSync(distAppHtml)) {
         const html = fs.readFileSync(distAppHtml, 'utf8');
         const cleaned = html.replace('<link rel="manifest" href="/manifest.webmanifest">', '');
@@ -161,14 +169,13 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': ROOT_DIR,
       },
     },
     optimizeDeps: {
@@ -179,8 +186,8 @@ export default defineConfig(() => {
       rollupOptions: {
         // الرئيسية = البرنامج الرئيسي، /app = نقطة تشغيل مستقلة أو للمتابعة السحابية
         input: {
-          main: path.resolve(__dirname, 'index.html'),
-          app: path.resolve(__dirname, 'app.html'),
+          main: path.resolve(ROOT_DIR, 'index.html'),
+          app: path.resolve(ROOT_DIR, 'app.html'),
         },
       },
     },

@@ -7,7 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import {
   ensurePrivateCoreTemplateBuilt,
@@ -20,9 +20,31 @@ ed.hashes.sha512 = sha512;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function parseCliFlag(flagName: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === flagName && i + 1 < args.length) return args[i + 1];
+    if (arg.startsWith(`${flagName}=`)) return arg.slice(flagName.length + 1);
+  }
+  return undefined;
+}
+
 const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
-const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+const cliPort = Number(parseCliFlag('--port'));
+const envPort = Number(process.env.PORT);
+const nginxPort = Number(process.env.NGINX_PORT);
+const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+const PORT =
+  Number.isFinite(cliPort) && cliPort > 0
+    ? cliPort
+    : !IS_PROD && Number.isFinite(nginxPort) && envPort === nginxPort
+      ? defaultAppPort
+      : Number.isFinite(envPort) && envPort > 0
+        ? envPort
+        : defaultAppPort;
+const HOST = parseCliFlag('--host') || '0.0.0.0';
 const HESBA_SYNC_DIR = path.resolve(__dirname, '.hesba-store-sync');
 
 const AUTHORITY_CONSOLE_PATH = path.resolve(
@@ -184,12 +206,31 @@ async function startServer() {
   app.post('/api/hardware/print-network', (req: Request, res: Response) => {
     try {
       const ip = String(req.body?.ip || '').trim();
-      const port = Number(req.body?.port) || 9100;
-      const buffer = Buffer.from(String(req.body?.data || ''), 'base64');
-      if (!ip || !buffer.length) {
-        res.status(400).json({ ok: false, error: 'Invalid IP or payload' });
+      const rawPort = Number(req.body?.port ?? 9100);
+      const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 9100;
+      const rawData = typeof req.body?.data === 'string' ? req.body.data.trim() : '';
+
+      if (!net.isIPv4(ip) || !rawData || rawData.length > 750_000) {
+        res.status(400).json({ ok: false, error: 'Invalid IPv4 address or payload' });
         return;
       }
+
+      const octets = ip.split('.').map((o) => Number(o));
+      if (
+        octets[0] === 0 ||
+        octets[0] === 127 ||
+        (octets[0] === 169 && octets[1] === 254)
+      ) {
+        res.status(400).json({ ok: false, error: 'Unsupported loopback or link-local printer IP' });
+        return;
+      }
+
+      const buffer = Buffer.from(rawData, 'base64');
+      if (!buffer.length || buffer.length > 524_288) {
+        res.status(400).json({ ok: false, error: 'Invalid or oversized print buffer' });
+        return;
+      }
+
       const socket = new net.Socket();
       let settled = false;
       const finish = (status: number, payload: object) => {
@@ -388,6 +429,7 @@ async function startServer() {
     res.json({
       ok: true,
       ownerEmail: ownerUser?.email,
+      geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
       coreBundleReady: inspection.binExists,
       coreBundleSizeBytes: inspection.binSizeBytes,
       coreBundleUpdatedAt: inspection.coreBundleUpdatedAt,
@@ -401,6 +443,39 @@ async function startServer() {
       ...keyStatus,
     });
   });
+
+  const persistLocalSigningKeyFile = (
+    privateKeyHex: string
+  ): {
+    privateKeyHex: string;
+    publicKeyHex: string;
+    source: 'local_file';
+  } => {
+    const privBytes = Buffer.from(privateKeyHex, 'hex');
+    const publicKeyHex = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
+    const vaultDir = path.dirname(LOCAL_PRIVATE_KEY_PATH);
+    fs.mkdirSync(vaultDir, { recursive: true });
+    const fileContent = JSON.stringify(
+      {
+        version: 2,
+        algorithm: 'Ed25519',
+        publicKeyHex,
+        privateKeyHex,
+        createdAtIso: new Date().toISOString(),
+      },
+      null,
+      2
+    );
+    const tmpPath = `${LOCAL_PRIVATE_KEY_PATH}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, fileContent, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmpPath, LOCAL_PRIVATE_KEY_PATH);
+    try {
+      fs.chmodSync(LOCAL_PRIVATE_KEY_PATH, 0o600);
+    } catch {
+      // ignore chmod errors on unsupported fs
+    }
+    return { privateKeyHex, publicKeyHex, source: 'local_file' };
+  };
 
   app.post('/api/vault/init-signing-key', requireVerifiedOwner, (req: Request, res: Response) => {
     if (IS_PROD) {
@@ -468,38 +543,15 @@ async function startServer() {
         return;
       }
 
-      const privBytes = Buffer.from(privateKeyHex, 'hex');
-      const publicKeyHex = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
-
-      const vaultDir = path.dirname(LOCAL_PRIVATE_KEY_PATH);
-      fs.mkdirSync(vaultDir, { recursive: true });
-      const fileContent = JSON.stringify(
-        {
-          version: 2,
-          algorithm: 'Ed25519',
-          publicKeyHex,
-          privateKeyHex,
-          createdAtIso: new Date().toISOString(),
-        },
-        null,
-        2
-      );
-      const tmpPath = `${LOCAL_PRIVATE_KEY_PATH}.${process.pid}.${Date.now()}.tmp`;
-      fs.writeFileSync(tmpPath, fileContent, { encoding: 'utf8', mode: 0o600 });
-      fs.renameSync(tmpPath, LOCAL_PRIVATE_KEY_PATH);
-      try {
-        fs.chmodSync(LOCAL_PRIVATE_KEY_PATH, 0o600);
-      } catch {
-        // ignore chmod errors on unsupported fs
-      }
+      const savedKey = persistLocalSigningKeyFile(privateKeyHex);
 
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         ok: true,
         signingKeyConfigured: true,
-        signingKeySource: 'local_file',
-        publicKeyHex,
-        matchesDefaultPublicKey: publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX,
+        signingKeySource: savedKey.source,
+        publicKeyHex: savedKey.publicKeyHex,
+        matchesDefaultPublicKey: savedKey.publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX,
       });
     } catch (err: unknown) {
       res.status(500).json({
@@ -598,8 +650,18 @@ async function startServer() {
 
   const VALID_ISSUE_ACTIVITIES = new Set([
     'RST', 'CAF', 'SWT', 'MIL', 'MKT', 'FAS',
-    'GYM', 'ELC', 'BKS', 'PRF', 'VEG', 'SLN',
+    'GYM', 'ELC', 'BKS', 'PRF', 'VEG',
+    'SLN', 'SAL-MEN', 'SAL-WOMEN',
   ]);
+
+  const normalizeIssueActivityCode = (rawCode: string): string => {
+    const clean = String(rawCode || 'RST').trim().toUpperCase();
+    if (clean === 'REST') return 'RST';
+    if (clean === 'SAL') return 'SLN';
+    if (clean === 'SLN-MEN') return 'SAL-MEN';
+    if (clean === 'SLN-WOMEN' || clean === 'SLN-WOM') return 'SAL-WOMEN';
+    return clean;
+  };
 
   app.post('/api/vault/issue-license', requireVerifiedOwner, (req: Request, res: Response) => {
     if (IS_PROD) {
@@ -607,23 +669,24 @@ async function startServer() {
       return;
     }
     try {
-      const keyPayload = resolveOwnerPrivateKeyPayload();
+      let keyPayload = resolveOwnerPrivateKeyPayload();
+      let autoInitializedKey = false;
       if (!keyPayload) {
-        res.status(500).json({
-          ok: false,
-          error:
-            'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم. اضغط «تهيئة وتوليد مفتاح التوقيع الآن» من لوحة التراخيص.',
-        });
-        return;
+        if (req.body?.autoInitKey === true) {
+          const generatedHex = crypto.randomBytes(32).toString('hex');
+          keyPayload = persistLocalSigningKeyFile(generatedHex);
+          autoInitializedKey = true;
+        } else {
+          res.status(412).json({
+            ok: false,
+            error:
+              'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم. اضغط «تهيئة وتوليد مفتاح التوقيع الآن» أو شغّل: node developer-vault/issue-license.mjs keygen',
+          });
+          return;
+        }
       }
       const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
-      const rawActivityCode = String(req.body?.activityCode || 'RST').trim().toUpperCase();
-      const activityCode =
-        rawActivityCode === 'REST'
-          ? 'RST'
-          : rawActivityCode === 'SAL'
-            ? 'SLN'
-            : rawActivityCode;
+      const activityCode = normalizeIssueActivityCode(req.body?.activityCode || 'RST');
       const customerName = String(req.body?.customerName || '').trim().slice(0, 80);
       const rawDays =
         req.body?.days !== undefined ? req.body.days : req.body?.durationDays;
@@ -694,6 +757,8 @@ async function startServer() {
         hesbalicJson,
         payload,
         publicKeyHex: keyPayload.publicKeyHex,
+        autoInitializedKey,
+        matchesDefaultPublicKey: keyPayload.publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX,
       });
     } catch (err: unknown) {
       res.status(500).json({
@@ -748,11 +813,30 @@ async function startServer() {
   });
 
   const handleMenuImagesParse = async (req: Request, res: Response) => {
+    const VISION_TOTAL_TIMEOUT_MS = 52_000;
+    const overallAbortController = new AbortController();
+    let timedOut = false;
+    let clientDisconnected = false;
+
+    const timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      overallAbortController.abort(new Error('MENU_VISION_TIMEOUT'));
+    }, VISION_TOTAL_TIMEOUT_MS);
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        clientDisconnected = true;
+        overallAbortController.abort(new Error('CLIENT_DISCONNECTED'));
+      }
+    };
+    res.on('close', onClientClose);
+
     try {
       const apiKey = (process.env.GEMINI_API_KEY || '').trim();
       if (!apiKey) {
         res.status(503).json({
           ok: false,
+          code: 'GEMINI_KEY_MISSING',
           error:
             'مفتاح الذكاء الاصطناعي GEMINI_API_KEY غير مهيأ في متغيرات الخادم (Settings > Secrets). أضفه ثم أعد المحاولة.',
         });
@@ -763,6 +847,7 @@ async function startServer() {
       if (rawPages.length === 0) {
         res.status(400).json({
           ok: false,
+          code: 'NO_PAGES',
           error: 'يرجى رفع صورة الوجه أو الظهر للمنيو قبل التحليل.',
         });
         return;
@@ -770,6 +855,7 @@ async function startServer() {
       if (rawPages.length > 6) {
         res.status(400).json({
           ok: false,
+          code: 'TOO_MANY_PAGES',
           error: 'الحد الأقصى للتحليل في المرة الواحدة هو 6 صفحات.',
         });
         return;
@@ -786,12 +872,22 @@ async function startServer() {
       > = [];
 
       const pageLabels: string[] = [];
+      let totalBase64Length = 0;
       for (let i = 0; i < rawPages.length; i++) {
         const p = rawPages[i] as { label?: string; mimeType?: string; base64Data?: string };
         const b64 = String(p?.base64Data || '').replace(/^data:[^;]+;base64,/, '').trim();
         const mimeType = String(p?.mimeType || 'image/jpeg').trim();
         const label = String(p?.label || `صفحة ${i + 1}`).trim();
         if (!b64) continue;
+        if (!/^(image\/(jpeg|jpg|png|webp)|application\/pdf)$/i.test(mimeType)) {
+          res.status(400).json({
+            ok: false,
+            code: 'UNSUPPORTED_MIME',
+            error: `صيغة الملف غير مدعومة (${mimeType}). يرجى استخدام صور JPEG/PNG/WebP أو PDF.`,
+          });
+          return;
+        }
+        totalBase64Length += b64.length;
         pageLabels.push(`${i + 1}: ${label}`);
         parts.push({ text: `[صفحة رقم ${i + 1} — ${label}]` });
         parts.push({
@@ -803,7 +899,21 @@ async function startServer() {
       }
 
       if (parts.length === 0) {
-        res.status(400).json({ ok: false, error: 'تعذر قراءة محتوى الملفات المرفوعة.' });
+        res.status(400).json({
+          ok: false,
+          code: 'EMPTY_PAYLOAD',
+          error: 'تعذر قراءة محتوى الملفات المرفوعة.',
+        });
+        return;
+      }
+
+      if (totalBase64Length > 26_000_000) {
+        res.status(413).json({
+          ok: false,
+          code: 'PAYLOAD_TOO_LARGE',
+          error:
+            'حجم صور المنيو المرفوعة كبير جداً — يرجى ضغط الصور أو تقليل عدد الصفحات والمحاولة مرة أخرى.',
+        });
         return;
       }
 
@@ -828,119 +938,162 @@ async function startServer() {
         },
       });
 
-      const callGeminiWithTimeout = async () => {
-        const generateOnce = () =>
-          ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
-            contents: { parts },
-            config: {
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              systemInstruction:
-                'أنت مهندس رقمنة منيوهات تجارية لنقاط البيع (POS). اقرأ صور المنيو المرفوعة بدقة عالية وأخرج JSON متوافقاً مع responseSchema فقط دون اختراع أصناف غير موجودة في الصور.',
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  detectedStoreName: { type: Type.STRING },
-                  categories: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        nameAr: { type: Type.STRING },
-                        nameEn: { type: Type.STRING },
-                        sourcePage: { type: Type.STRING },
+      const generateOnce = (modelName: string) =>
+        ai.models.generateContent({
+          model: modelName,
+          contents: { parts },
+          config: {
+            abortSignal: overallAbortController.signal,
+            systemInstruction:
+              'أنت مهندس رقمنة منيوهات تجارية لنقاط البيع (POS). اقرأ صور المنيو المرفوعة بدقة عالية وأخرج JSON متوافقاً مع responseSchema فقط دون اختراع أصناف غير موجودة في الصور.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                detectedStoreName: { type: Type.STRING },
+                categories: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      nameAr: { type: Type.STRING },
+                      nameEn: { type: Type.STRING },
+                      sourcePage: { type: Type.STRING },
+                      items: {
+                        type: Type.ARRAY,
                         items: {
-                          type: Type.ARRAY,
-                          items: {
-                            type: Type.OBJECT,
-                            properties: {
-                              nameAr: { type: Type.STRING },
-                              nameEn: { type: Type.STRING },
-                              description: { type: Type.STRING },
-                              unit: { type: Type.STRING },
-                              price: { type: Type.NUMBER },
-                              needsReview: { type: Type.BOOLEAN },
-                              reviewNote: { type: Type.STRING },
-                              variants: {
-                                type: Type.ARRAY,
-                                items: {
-                                  type: Type.OBJECT,
-                                  properties: {
-                                    label: { type: Type.STRING },
-                                    price: { type: Type.NUMBER },
-                                  },
-                                  required: ['label', 'price'],
+                          type: Type.OBJECT,
+                          properties: {
+                            nameAr: { type: Type.STRING },
+                            nameEn: { type: Type.STRING },
+                            description: { type: Type.STRING },
+                            unit: { type: Type.STRING },
+                            price: { type: Type.NUMBER },
+                            needsReview: { type: Type.BOOLEAN },
+                            reviewNote: { type: Type.STRING },
+                            variants: {
+                              type: Type.ARRAY,
+                              items: {
+                                type: Type.OBJECT,
+                                properties: {
+                                  label: { type: Type.STRING },
+                                  price: { type: Type.NUMBER },
                                 },
-                              },
-                              modifiers: {
-                                type: Type.ARRAY,
-                                items: {
-                                  type: Type.OBJECT,
-                                  properties: {
-                                    groupName: { type: Type.STRING },
-                                    options: {
-                                      type: Type.ARRAY,
-                                      items: {
-                                        type: Type.OBJECT,
-                                        properties: {
-                                          name: { type: Type.STRING },
-                                          priceDelta: { type: Type.NUMBER },
-                                        },
-                                        required: ['name', 'priceDelta'],
-                                      },
-                                    },
-                                  },
-                                  required: ['groupName', 'options'],
-                                },
+                                required: ['label', 'price'],
                               },
                             },
-                            required: ['nameAr', 'price'],
+                            modifiers: {
+                              type: Type.ARRAY,
+                              items: {
+                                type: Type.OBJECT,
+                                properties: {
+                                  groupName: { type: Type.STRING },
+                                  options: {
+                                    type: Type.ARRAY,
+                                    items: {
+                                      type: Type.OBJECT,
+                                      properties: {
+                                        name: { type: Type.STRING },
+                                        priceDelta: { type: Type.NUMBER },
+                                      },
+                                      required: ['name', 'priceDelta'],
+                                    },
+                                  },
+                                },
+                                required: ['groupName', 'options'],
+                              },
+                            },
                           },
+                          required: ['nameAr', 'price'],
                         },
                       },
-                      required: ['nameAr', 'items'],
                     },
+                    required: ['nameAr', 'items'],
                   },
                 },
-                required: ['categories'],
               },
+              required: ['categories'],
             },
-          });
+          },
+        });
 
-        const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
-          new Promise<T>((resolve, reject) => {
-            const timer = setTimeout(
-              () => reject(new Error('MENU_VISION_TIMEOUT')),
-              ms
-            );
-            promise
-              .then((val) => {
-                clearTimeout(timer);
-                resolve(val);
-              })
-              .catch((err) => {
-                clearTimeout(timer);
-                reject(err);
-              });
-          });
+      const raceWithAbort = <T,>(promise: Promise<T>): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+          if (overallAbortController.signal.aborted) {
+            reject(new Error(timedOut ? 'MENU_VISION_TIMEOUT' : 'CLIENT_DISCONNECTED'));
+            return;
+          }
+          const onAbort = () => {
+            reject(new Error(timedOut ? 'MENU_VISION_TIMEOUT' : 'CLIENT_DISCONNECTED'));
+          };
+          overallAbortController.signal.addEventListener('abort', onAbort, { once: true });
+          promise
+            .then((val) => {
+              overallAbortController.signal.removeEventListener('abort', onAbort);
+              resolve(val);
+            })
+            .catch((err) => {
+              overallAbortController.signal.removeEventListener('abort', onAbort);
+              reject(err);
+            });
+        });
 
+      const callModelWithRetry = async (modelName: string) => {
         try {
-          return await withTimeout(generateOnce(), 45000);
+          return await raceWithAbort(generateOnce(modelName));
         } catch (err) {
+          if (overallAbortController.signal.aborted) {
+            throw new Error(timedOut ? 'MENU_VISION_TIMEOUT' : 'CLIENT_DISCONNECTED');
+          }
           const errMsg = err instanceof Error ? err.message : String(err);
           const isTransient =
             errMsg.includes('429') ||
             errMsg.includes('503') ||
             errMsg.includes('RESOURCE_EXHAUSTED') ||
+            errMsg.includes('UNAVAILABLE') ||
             errMsg.includes('ECONNRESET');
           if (!isTransient) throw err;
-          await new Promise((r) => setTimeout(r, 900));
-          return await withTimeout(generateOnce(), 45000);
+          await new Promise<void>((resolve, reject) => {
+            if (overallAbortController.signal.aborted) {
+              reject(new Error(timedOut ? 'MENU_VISION_TIMEOUT' : 'CLIENT_DISCONNECTED'));
+              return;
+            }
+            const retryWait = setTimeout(resolve, 900);
+            overallAbortController.signal.addEventListener(
+              'abort',
+              () => {
+                clearTimeout(retryWait);
+                reject(new Error(timedOut ? 'MENU_VISION_TIMEOUT' : 'CLIENT_DISCONNECTED'));
+              },
+              { once: true }
+            );
+          });
+          return await raceWithAbort(generateOnce(modelName));
         }
       };
 
-      const response = await callGeminiWithTimeout();
+      const MODEL_CANDIDATES = ['gemini-2.5-flash', 'gemini-4-hydrogen'] as const;
+      let usedModel: string = MODEL_CANDIDATES[0];
+      let response: Awaited<ReturnType<typeof generateOnce>> | null = null;
+      let lastModelErr: unknown = null;
+      for (const candidate of MODEL_CANDIDATES) {
+        try {
+          usedModel = candidate;
+          response = await callModelWithRetry(candidate);
+          break;
+        } catch (err) {
+          lastModelErr = err;
+          const msgUpper = (err instanceof Error ? err.message : String(err)).toUpperCase();
+          const isMissingModel =
+            msgUpper.includes('NOT_FOUND') ||
+            msgUpper.includes('404') ||
+            msgUpper.includes('IS NOT FOUND FOR API VERSION');
+          if (!isMissingModel) throw err;
+        }
+      }
+      if (!response) {
+        throw lastModelErr || new Error('NOT_FOUND');
+      }
       const rawJsonText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawJsonText) as {
         detectedStoreName?: string;
@@ -1114,9 +1267,11 @@ async function startServer() {
         });
       });
 
+      if (res.headersSent || clientDisconnected) return;
       const outCategories = Array.from(mergedCategoriesMap.values());
       res.json({
         ok: true,
+        model: usedModel,
         storeName: storeNameInput || parsed.detectedStoreName || undefined,
         categories: outCategories,
         products: outProducts,
@@ -1128,19 +1283,68 @@ async function startServer() {
         },
       });
     } catch (err: unknown) {
+      if (clientDisconnected || res.headersSent) return;
       const rawMsg =
         err instanceof Error
           ? err.message
           : 'حدث خطأ أثناء تحليل المنيو عبر خادم الذكاء البصري.';
-      const isTimeout = rawMsg === 'MENU_VISION_TIMEOUT';
-      const userFriendlyMsg = isTimeout
-        ? 'انتهت مهلة تحليل صور المنيو (45 ثانية) — جرب تقليل عدد الصور إلى صفحتين (وش وضهر) أو تحسين الإضاءة وإعادة المحاولة.'
-        : rawMsg;
+      const upper = rawMsg.toUpperCase();
+      const isTimeout =
+        timedOut ||
+        rawMsg === 'MENU_VISION_TIMEOUT' ||
+        upper.includes('ABORT') ||
+        upper.includes('TIMEOUT');
+      const isKeyErr =
+        upper.includes('API_KEY_INVALID') ||
+        upper.includes('PERMISSION_DENIED') ||
+        upper.includes('API KEY NOT VALID');
+      const isQuotaErr =
+        upper.includes('RESOURCE_EXHAUSTED') || upper.includes('429');
+      const isModelNotFound =
+        upper.includes('NOT_FOUND') || upper.includes('404');
+      const isJsonSyntax = err instanceof SyntaxError;
+
+      let statusCode = 502;
+      let errCode = 'VISION_UPSTREAM_ERROR';
+      let userFriendlyMsg =
+        'تعذر تحليل صور المنيو حالياً من خادم الذكاء البصري — حاول تقليل عدد الصفحات أو وضوح الصورة وأعد المحاولة.';
+
+      if (isTimeout) {
+        statusCode = 504;
+        errCode = 'VISION_TIMEOUT';
+        userFriendlyMsg =
+          'انتهت مهلة تحليل صور المنيو (52 ثانية) — جرب تقليل عدد الصور إلى صفحتين (وش وضهر) أو تحسين الإضاءة وإعادة المحاولة.';
+      } else if (isKeyErr) {
+        statusCode = 502;
+        errCode = 'GEMINI_KEY_INVALID';
+        userFriendlyMsg =
+          'مفتاح GEMINI_API_KEY على الخادم غير صالح أو يفتقر للصلاحية — راجع إعداد المفتاح في Settings > Secrets.';
+      } else if (isQuotaErr) {
+        statusCode = 429;
+        errCode = 'GEMINI_QUOTA_EXCEEDED';
+        userFriendlyMsg =
+          'تم تجاوز حصة طلبات Gemini API مؤقتاً (Rate Limit / Quota) — انتظر دقيقة ثم أعد المحاولة أو حدّث خطة المفتاح في Settings > Secrets.';
+      } else if (isModelNotFound) {
+        statusCode = 502;
+        errCode = 'GEMINI_MODEL_NOT_FOUND';
+        userFriendlyMsg =
+          'موديل التحليل (gemini-2.5-flash) غير متاح لهذا المفتاح في هذه المنطقة حالياً.';
+      } else if (isJsonSyntax) {
+        statusCode = 502;
+        errCode = 'VISION_JSON_INVALID';
+        userFriendlyMsg =
+          'أرجع الذكاء الاصطناعي بيانات غير مكتملة — تأكد أن الصور أوضح وأعد التحليل.';
+      }
+
       console.error('[Hesba Menu Vision] Parse error:', rawMsg);
-      res.status(isTimeout ? 504 : 502).json({
+      res.status(statusCode).json({
         ok: false,
+        code: errCode,
         error: userFriendlyMsg,
       });
+    } finally {
+      clearTimeout(timeoutHandle);
+      res.off('close', onClientClose);
     }
   };
 
@@ -1619,14 +1823,20 @@ async function startServer() {
 
   // 4. FRONTEND STATIC / VITE MIDDLEWARE
   if (!IS_PROD) {
-    const vite = await createViteServer({
+    const vitePromise = createViteServer({
       root: __dirname,
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'mpa',
     });
 
+    vitePromise.catch((err) => {
+      console.error('[Hesba Server] Fatal Vite startup error:', err);
+      process.exit(1);
+    });
+
     app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const result = await vite.transformRequest('/@vite/client');
         if (!result || !result.code) {
           next();
@@ -1658,73 +1868,61 @@ async function startServer() {
       }
     });
 
-    app.get(['/', '/index.html'], (_req: Request, res: Response, next: NextFunction) => {
+    app.get(['/', '/index.html'], async (_req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const htmlPath = path.resolve(__dirname, 'index.html');
         const raw = fs.readFileSync(htmlPath, 'utf8');
-        vite
-          .transformIndexHtml('/index.html', raw)
-          .then((transformed) => {
-            res
-              .status(200)
-              .setHeader('Content-Type', 'text/html; charset=utf-8')
-              .end(injectPublicKeyIntoHtml(transformed));
-          })
-          .catch(next);
+        const transformed = await vite.transformIndexHtml('/index.html', raw);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
       }
     });
 
-    app.get('/owner-drive-sync', (_req: Request, res: Response, next: NextFunction) => {
+    app.get('/owner-drive-sync', async (_req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const htmlPath = path.resolve(__dirname, 'owner-drive-sync.html');
         const raw = fs.readFileSync(htmlPath, 'utf8');
-        vite
-          .transformIndexHtml('/owner-drive-sync.html', raw)
-          .then((transformed) => {
-            res
-              .status(200)
-              .setHeader('Content-Type', 'text/html; charset=utf-8')
-              .end(injectPublicKeyIntoHtml(transformed));
-          })
-          .catch(next);
+        const transformed = await vite.transformIndexHtml('/owner-drive-sync.html', raw);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
       }
     });
 
-    app.get('/preview-erp', (_req: Request, res: Response, next: NextFunction) => {
+    app.get('/preview-erp', async (_req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const htmlPath = path.resolve(__dirname, 'erp-core.html');
         const raw = fs.readFileSync(htmlPath, 'utf8');
-        vite
-          .transformIndexHtml('/erp-core.html', raw)
-          .then((transformed) => {
-            res
-              .status(200)
-              .setHeader('Content-Type', 'text/html; charset=utf-8')
-              .end(injectPublicKeyIntoHtml(transformed));
-          })
-          .catch(next);
+        const transformed = await vite.transformIndexHtml('/erp-core.html', raw);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
       }
     });
 
-    app.get(['/app', '/app/'], (_req: Request, res: Response, next: NextFunction) => {
+    app.get(['/app', '/app/'], async (_req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const htmlPath = path.resolve(__dirname, 'app.html');
         const raw = fs.readFileSync(htmlPath, 'utf8');
-        vite
-          .transformIndexHtml('/app.html', raw)
-          .then((transformed) => {
-            const cleanHtml = injectPublicKeyIntoHtml(
-              transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', '')
-            );
-            res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(cleanHtml);
-          })
-          .catch(next);
+        const transformed = await vite.transformIndexHtml('/app.html', raw);
+        const cleanHtml = injectPublicKeyIntoHtml(
+          transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', '')
+        );
+        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(cleanHtml);
       } catch (e) {
         next(e);
       }
@@ -1734,7 +1932,14 @@ async function startServer() {
       res.status(404).type('text/plain').send('Not Found');
     });
 
-    app.use(vite.middlewares);
+    app.use(async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (e) {
+        next(e);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.get(['/', '/index.html'], (_req: Request, res: Response) => {
@@ -1779,10 +1984,15 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, HOST, () => {
     console.log(
-      `[Hesba Server] Listening on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`
+      `[Hesba Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? 'production' : 'development'})`
     );
+  });
+
+  httpServer.on('error', (err) => {
+    console.error('[Hesba Server] Listen error:', err);
+    process.exit(1);
   });
 }
 

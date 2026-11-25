@@ -4,11 +4,15 @@
  * ---------------------------------------------------------------------
  * Strictly for Developer / Architect use (kept outside src/, public/, dist/).
  * Usage:
+ *   node developer-vault/issue-license.mjs keygen [--force]
+ *   node developer-vault/issue-license.mjs import-key --key <64-hex|path-to-json> [--force]
+ *   node developer-vault/issue-license.mjs status
  *   node developer-vault/issue-license.mjs issue --serial HSB-XXXX-XXXX --activity RST --days 365 --name "Store Name" --out ./client.hesbalic
  *   node developer-vault/issue-license.mjs unlock --serial HSB-XXXX-XXXX --days 7
  *   node developer-vault/issue-license.mjs verify --token "HSB2...." --serial HSB-XXXX-XXXX
  */
 
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import * as ed from '@noble/ed25519';
@@ -20,8 +24,18 @@ const KEY_FILE = path.resolve(process.cwd(), 'developer-vault', 'hesba-private-k
 
 const VALID_ACTIVITIES = new Set([
   'RST', 'CAF', 'SWT', 'MIL', 'MKT', 'FAS',
-  'GYM', 'ELC', 'BKS', 'PRF', 'VEG', 'SLN',
+  'GYM', 'ELC', 'BKS', 'PRF', 'VEG',
+  'SLN', 'SAL-MEN', 'SAL-WOMEN',
 ]);
+
+function normalizeActivityCode(rawCode) {
+  const clean = String(rawCode || 'RST').trim().toUpperCase();
+  if (clean === 'REST') return 'RST';
+  if (clean === 'SAL') return 'SLN';
+  if (clean === 'SLN-MEN') return 'SAL-MEN';
+  if (clean === 'SLN-WOMEN' || clean === 'SLN-WOM') return 'SAL-WOMEN';
+  return clean;
+}
 
 function toBase64Url(bytes) {
   return Buffer.from(bytes)
@@ -38,24 +52,79 @@ function fromBase64Url(str) {
 }
 
 function hexToBytes(hex) {
-  const clean = hex.trim().toLowerCase();
-  const out = new Uint8Array(clean.length / 2);
+  const clean = String(hex || '').trim().toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (clean.length !== 64 || /^0{64}$/.test(clean)) {
+    throw new Error('Private/Public key must be a valid non-zero 64-char hex Ed25519 string.');
+  }
+  const out = new Uint8Array(32);
   for (let i = 0; i < out.length; i++) {
     out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
 }
 
+function writeLocalKeyFile(privateKeyHex, force = false) {
+  const privBytes = hexToBytes(privateKeyHex);
+  const cleanPrivHex = Buffer.from(privBytes).toString('hex');
+  const publicKeyHex = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
+
+  if (fs.existsSync(KEY_FILE) && !force) {
+    throw new Error(
+      `Private key file already exists at ${KEY_FILE}. Pass --force to overwrite it.`
+    );
+  }
+
+  fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true });
+  const payload = {
+    version: 2,
+    algorithm: 'Ed25519',
+    publicKeyHex,
+    privateKeyHex: cleanPrivHex,
+    createdAtIso: new Date().toISOString(),
+  };
+  const tmpPath = `${KEY_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  fs.renameSync(tmpPath, KEY_FILE);
+  try {
+    fs.chmodSync(KEY_FILE, 0o600);
+  } catch {
+    // ignore chmod on unsupported filesystems
+  }
+  return { privateKeyHex: cleanPrivHex, publicKeyHex, keyFile: KEY_FILE };
+}
+
 function loadKeys() {
+  const envHex = String(process.env.HESBA_LICENSE_PRIVATE_KEY_HEX || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^0-9a-f]/g, '');
+  if (envHex.length === 64 && !/^0{64}$/.test(envHex)) {
+    const privBytes = hexToBytes(envHex);
+    const pubBytes = ed.getPublicKey(privBytes);
+    return {
+      source: 'env',
+      privateKey: privBytes,
+      publicKey: pubBytes,
+      publicKeyHex: Buffer.from(pubBytes).toString('hex'),
+    };
+  }
+
   if (!fs.existsSync(KEY_FILE)) {
     console.error(`Missing private key file: ${KEY_FILE}`);
+    console.error('Run `node developer-vault/issue-license.mjs keygen` or set HESBA_LICENSE_PRIVATE_KEY_HEX.');
     process.exit(1);
   }
   const data = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'));
+  const privBytes = hexToBytes(data.privateKeyHex);
+  const pubBytes = ed.getPublicKey(privBytes);
   return {
-    privateKey: hexToBytes(data.privateKeyHex),
-    publicKey: hexToBytes(data.publicKeyHex),
-    publicKeyHex: data.publicKeyHex,
+    source: 'local_file',
+    privateKey: privBytes,
+    publicKey: pubBytes,
+    publicKeyHex: Buffer.from(pubBytes).toString('hex'),
   };
 }
 
@@ -103,7 +172,7 @@ export function signLicenseToken({
   customerName = '',
 }) {
   const cleanSerial = String(deviceSerial || '').trim().toUpperCase();
-  const cleanAct = String(activityCode || 'RST').trim().toUpperCase();
+  const cleanAct = normalizeActivityCode(activityCode || 'RST');
   if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cleanSerial)) {
     throw new Error(`Invalid Device Serial format: ${cleanSerial}`);
   }
@@ -165,9 +234,73 @@ export function signUnlockToken({
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = parseArgs(process.argv);
   const cmd = args._[0] || 'help';
-  const keys = loadKeys();
 
-  if (cmd === 'issue') {
+  if (cmd === 'keygen') {
+    const force = args.force === 'true';
+    const generatedHex = crypto.randomBytes(32).toString('hex');
+    const saved = writeLocalKeyFile(generatedHex, force);
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          keyFile: saved.keyFile,
+          publicKeyHex: saved.publicKeyHex,
+        },
+        null,
+        2
+      )
+    );
+  } else if (cmd === 'import-key') {
+    const force = args.force === 'true';
+    const rawArg = String(args.key || args.file || '').trim();
+    if (!rawArg) {
+      console.error('Provide --key <64-hex> or --key <path-to-json>');
+      process.exit(1);
+    }
+    let candidateHex = rawArg;
+    const maybeFile = path.resolve(process.cwd(), rawArg);
+    if (fs.existsSync(maybeFile)) {
+      const parsed = JSON.parse(fs.readFileSync(maybeFile, 'utf8'));
+      candidateHex = parsed.privateKeyHex || '';
+    }
+    const saved = writeLocalKeyFile(candidateHex, force);
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          keyFile: saved.keyFile,
+          publicKeyHex: saved.publicKeyHex,
+        },
+        null,
+        2
+      )
+    );
+  } else if (cmd === 'status') {
+    const envSet = Boolean((process.env.HESBA_LICENSE_PRIVATE_KEY_HEX || '').trim());
+    const fileExists = fs.existsSync(KEY_FILE);
+    let publicKeyHex = null;
+    let source = 'none';
+    if (envSet || fileExists) {
+      const keys = loadKeys();
+      publicKeyHex = keys.publicKeyHex;
+      source = keys.source;
+    }
+    console.log(
+      JSON.stringify(
+        {
+          configured: source !== 'none',
+          source,
+          keyFile: KEY_FILE,
+          keyFileExists: fileExists,
+          envConfigured: envSet,
+          publicKeyHex,
+        },
+        null,
+        2
+      )
+    );
+  } else if (cmd === 'issue') {
+    const keys = loadKeys();
     const expIso = args.exp || computeExpiryIso(args.days || '365');
     const privHex = Buffer.from(keys.privateKey).toString('hex');
     const result = signLicenseToken({
@@ -192,6 +325,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     console.log(JSON.stringify(result, null, 2));
   } else if (cmd === 'unlock') {
+    const keys = loadKeys();
     const privHex = Buffer.from(keys.privateKey).toString('hex');
     const res = signUnlockToken({
       privateKeyHex: privHex,
@@ -200,6 +334,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     });
     console.log(JSON.stringify(res, null, 2));
   } else if (cmd === 'verify') {
+    const keys = loadKeys();
     const token = String(args.token || '').trim();
     const parts = token.split('.');
     if (parts.length !== 3 || (parts[0] !== 'HSB2' && parts[0] !== 'HSB2U')) {
@@ -214,6 +349,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const serialOk = !args.serial || payload.ser === String(args.serial).trim().toUpperCase();
     console.log(JSON.stringify({ valid: valid && serialOk, signatureValid: valid, serialOk, payload }, null, 2));
   } else {
-    console.log('Commands: issue | unlock | verify');
+    console.log('Commands: keygen | import-key | status | issue | unlock | verify');
   }
 }
+

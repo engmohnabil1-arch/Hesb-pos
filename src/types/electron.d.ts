@@ -12,6 +12,7 @@ export interface ElectronPrintOptions {
   printBackground?: boolean;
   copies?: number;
   html?: string;
+  paperWidth?: '80mm' | '58mm' | 'A4';
 }
 
 export interface ElectronPrintResult {

@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { getSectorCategoryLabels } from '../data/sectorsCatalog';
+import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
   Product,
   CartItem,
@@ -75,19 +77,22 @@ import {
   calculatePartialRefundTotals,
   calculateSplitPayment,
   percentOfMoney,
+  roundMoney,
+  roundQuantity,
   subtractMoney,
+  sumMoney,
 } from '../utils/money';
 import { printReturnSlip80mm } from '../utils/printer';
 import {
   addItemToCart,
   calculateCartFinancials,
-  calculateSplitItemsInvoiceTotals,
+  executeAtomicSale,
+  executeSplitItemsSale,
   removeCartLine,
   setCartLineExactQuantity,
   updateCartLineQuantity,
 } from '../services/posService';
 import {
-  buildCompletedInvoice,
   getVisibleInvoicesForRole,
 } from '../services/invoiceService';
 import { ShiftXReportModal } from './ShiftXReportModal';
@@ -128,7 +133,12 @@ interface PosViewProps {
   branches?: Branch[];
   currency: Currency;
   dialect: Dialect;
-  onOrderCompleted: (order: Order) => void;
+  isLicenseActivated?: boolean;
+  openingFloat?: number;
+  onOrderCompleted: (
+    order: Order,
+    precommittedProducts?: Product[]
+  ) => { ok: boolean; errorMessage?: string } | void;
   onOpenBarcodeScanner: () => void;
   onOpenDeliveryCrm?: () => void;
   kdsTickets?: KdsTicket[];
@@ -213,6 +223,8 @@ export const PosView: React.FC<PosViewProps> = ({
   branches = [],
   currency,
   dialect,
+  isLicenseActivated = true,
+  openingFloat,
   onOrderCompleted,
   onOpenBarcodeScanner,
   onOpenDeliveryCrm,
@@ -277,6 +289,7 @@ export const PosView: React.FC<PosViewProps> = ({
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
   const [drawerKickToast, setDrawerKickToast] = useState<string>('');
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [scanFeedback, setScanFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -464,9 +477,10 @@ export const PosView: React.FC<PosViewProps> = ({
       const saved = localStorage.getItem('hisba_salon_appointments_v2');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
         id: 'sal-bk-1',
@@ -615,9 +629,9 @@ export const PosView: React.FC<PosViewProps> = ({
         ]
       : businessType === 'coffee_mill_only'
       ? [
-          'تعديل درجة التحميص أو نعومة الطحن',
-          'استبدال توليفة بن بتوليفة أخرى',
-          'مرتجع عبوة مغلقة للمخزن',
+          'استبدال صنف مخبوزات أو فطائر بصنف آخر طازج',
+          'تعديل وزن أو كمية العلبة / الطلب قبل التسليم',
+          'ملاحظة جودة على التسوية أو التغليف',
         ]
       : businessType === 'supermarket'
       ? [
@@ -731,11 +745,21 @@ export const PosView: React.FC<PosViewProps> = ({
         setDeliveryTargetBranch(targetBranchName);
       }
       if (repeatLastOrder && customer.lastOrderItems && customer.lastOrderItems.length > 0) {
-        setCart(customer.lastOrderItems);
+        setCart((prev) => {
+          let next = [...prev];
+          for (const item of customer.lastOrderItems || []) {
+            const matchedProduct = products.find((p) => p.id === item.product.id) || item.product;
+            next = addItemToCart(next, matchedProduct, item.quantity, {
+              businessType,
+              activeSalonStylist,
+            });
+          }
+          return next;
+        });
       }
       if (onClearPreselectedDeliveryCustomer) onClearPreselectedDeliveryCustomer();
     }
-  }, [preselectedDeliveryCustomer, onClearPreselectedDeliveryCustomer, defaultDeliveryFee]);
+  }, [preselectedDeliveryCustomer, onClearPreselectedDeliveryCustomer, defaultDeliveryFee, products, businessType]);
 
   // Match registered delivery customer by phone
   const matchedDeliveryCustomer = deliveryCustomers.find(
@@ -802,29 +826,13 @@ export const PosView: React.FC<PosViewProps> = ({
   // Add scanned product from Barcode Scanner / Electronic Scale to cart
   useEffect(() => {
     if (scannedProduct) {
-      setCart((prev) => {
-        const existingIndex = prev.findIndex((item) => item.product.id === scannedProduct.id);
-        if (existingIndex > -1) {
-          const updated = [...prev];
-          updated[existingIndex].quantity += 1;
-          return updated;
-        }
-        return [
-          ...prev,
-          {
-            product: scannedProduct,
-            quantity: 1,
-            selectedSize:
-              businessType === 'retail_fashion'
-                ? scannedProduct.availableSizes?.[1] || scannedProduct.availableSizes?.[0] || 'L'
-                : undefined,
-            selectedColor:
-              businessType === 'retail_fashion'
-                ? scannedProduct.availableColors?.[0] || 'أسود'
-                : undefined,
-          },
-        ];
-      });
+      setCheckoutError(null);
+      setCart((prev) =>
+        addItemToCart(prev, scannedProduct, 1, {
+          businessType,
+          activeSalonStylist,
+        })
+      );
       if (onClearScannedProduct) onClearScannedProduct();
     }
   }, [scannedProduct, onClearScannedProduct, businessType]);
@@ -872,118 +880,10 @@ export const PosView: React.FC<PosViewProps> = ({
       : products;
 
   // Single-row clean category tabs adapted to Business Activity Mode (12 Standalone Activities)
-  const categoryLabels =
-    businessType === 'gym_fitness'
-      ? {
-          specialty_beans: 'باقات واشتراكات الجيم',
-          espresso_drinks: 'تدريب شخصي PT وتأهيل',
-          cold_signature: 'مكملات وبروتين بار',
-          pastries: 'حصص يومية وInBody وساونا',
-          gear: 'إكسسوارات ومستلزمات رياضية',
-        }
-      : businessType === 'electrical_hardware'
-      ? {
-          specialty_beans: 'أسلاك وكابلات',
-          espresso_drinks: 'إضاءة ليد وكشافات',
-          cold_signature: 'شفاطات وتركيبات',
-          pastries: 'مفاتيح وبرايز',
-          gear: 'عدد ومعدات كهربائية',
-        }
-      : businessType === 'bookstore_stationary'
-      ? {
-          specialty_beans: 'كتب ومناهج',
-          espresso_drinks: 'تصوير وطباعة',
-          cold_signature: 'أدوات هندسية وفنية',
-          pastries: 'كشاكيل وأقلام',
-          gear: 'شنط وآلات حاسبة',
-        }
-      : businessType === 'perfumery'
-      ? {
-          specialty_beans: 'عطور تركيب',
-          espresso_drinks: 'دهن عود ومسك',
-          cold_signature: 'زيوت عطرية بالجرام',
-          pastries: 'بخور ومعطرات',
-          gear: 'زجاجات وعلب هدايا',
-        }
-      : businessType === 'produce_market'
-      ? {
-          specialty_beans: 'خضروات يومية طازجة',
-          espresso_drinks: 'فواكه الموسم والمانجو',
-          cold_signature: 'ورقيات وخضرة محشي وسلطة',
-          pastries: 'خضار مجهز ومقور للطبخ',
-          gear: 'شنط وبوكسات التوفير العائلية',
-        }
-      : businessType === 'beauty_salon'
-      ? salonGenderMode === 'women_salon'
-        ? {
-            specialty_beans: 'قص وسشوار وبيبي ليس',
-            espresso_drinks: 'تنظيف بشرة وباديكير وأظافر',
-            cold_signature: 'بروتين وفيلر وصبغات وهايلايت',
-            pastries: 'باقات العروسة والميك آب السواريه',
-            gear: 'شامبو وسيروم وعناية بالشعر',
-          }
-        : {
-            specialty_beans: 'قص وتدريج شعر وذقن',
-            espresso_drinks: 'تنظيف بشرة وبخار وماسك',
-            cold_signature: 'فرد بروتين وصبغة رجالي',
-            pastries: 'باقات العريس VIP وحمام مغربي',
-            gear: 'واكس وسيروم وعناية رجالي',
-          }
-      : businessType === 'coffee_mill_only'
-      ? {
-          specialty_beans: 'بن محمص وتوليفات خاصة',
-          espresso_drinks: 'مشروبات تذوق إسبريسو وتركي',
-          cold_signature: 'حبهان وزعفران وتوابل',
-          pastries: 'تمور ومكسرات وضيافة',
-          gear: 'كنك ومطاحن وفلاتر قهوة',
-        }
-      : businessType === 'general_commercial'
-      ? {
-          specialty_beans: 'اشتراكات جيم وتدريب',
-          espresso_drinks: 'أسلاك وكشافات وكهرباء',
-          cold_signature: 'مكملات ومشروبات طاقة',
-          pastries: 'مكتبة وورق وتصوير',
-          gear: 'مفاتيح وعدد وقطع غيار',
-        }
-      : businessType === 'retail_fashion'
-      ? {
-          specialty_beans: 'رجالي وكاجوال',
-          espresso_drinks: 'حريمي وفساتين',
-          cold_signature: 'ملابس أطفال',
-          pastries: 'أحذية وسنيكرز',
-          gear: 'شنط وإكسسوارات',
-        }
-      : businessType === 'supermarket'
-      ? {
-          specialty_beans: 'بقالة جافة وأرز وزيت',
-          espresso_drinks: 'ألبان وأجبان وثلاجة',
-          cold_signature: 'مشروبات وعصائر ومياه',
-          pastries: 'سناكس وحلويات ومخبوزات',
-          gear: 'منظفات وعناية منزلية',
-        }
-      : businessType === 'cafe_only'
-      ? {
-          specialty_beans: 'ساندوتشات ومخبوزات كافيه',
-          espresso_drinks: 'مشروبات ساخنة وإسبريسو',
-          cold_signature: 'آيس كوفي وعصائر وفرابيه',
-          pastries: 'وافل وكريب وحلويات',
-          gear: 'إضافات وآيس كريم وصوصات',
-        }
-      : businessType === 'patisserie_sweets'
-      ? {
-          specialty_beans: 'شرقي بالميزان وصواني',
-          espresso_drinks: 'تورت وجاتوهات وغربي',
-          cold_signature: 'كرواسون ومخبوزات وساليزون',
-          pastries: 'كحك وبسكويت وعلب مواسم',
-          gear: 'بولات جيلاتو وإضافات وحفلات',
-        }
-      : {
-          specialty_beans: 'مشويات ووجبات رئيسية',
-          espresso_drinks: 'برجر وساندوتشات وبيتزا',
-          cold_signature: 'مشروبات وعصائر طبيعية',
-          pastries: 'حلويات شرقية وغربية',
-          gear: 'مقبلات وبطاطس وسلطات',
-        };
+  const categoryLabels = React.useMemo(
+    () => getSectorCategoryLabels(businessType, salonGenderMode),
+    [businessType, salonGenderMode]
+  );
 
   const allCategories = React.useMemo(
     () => resolveResolvedCategories(modeProducts, categoryLabels, customCategories),
@@ -1324,7 +1224,7 @@ export const PosView: React.FC<PosViewProps> = ({
       (customer) => customerName.trim().length >= 3 && customer.name === customerName.trim()
     );
   const availableCustomerCashbackEgp = matchedLoyaltyCustomer
-    ? Number((matchedLoyaltyCustomer.points / 10).toFixed(2))
+    ? roundMoney(matchedLoyaltyCustomer.points / 10)
     : 0;
   const earnedPointsThisOrder = Math.max(0, Math.floor(total));
 
@@ -1364,11 +1264,13 @@ export const PosView: React.FC<PosViewProps> = ({
   const canProceedToCheckout =
     cart.length > 0 &&
     total > 0 &&
-    (paymentMethod === 'card' ||
-      paymentMethod === 'instapay' ||
-      (paymentMethod === 'cash' && !isCashUnderpaid) ||
-      (paymentMethod === 'split' && isSplitValid) ||
-      (paymentMethod === 'credit' && isCreditAmountValid && isCreditCustomerValid));
+    (paymentMethod === 'cash'
+      ? !isCashUnderpaid
+      : paymentMethod === 'split'
+      ? isSplitValid
+      : paymentMethod === 'credit'
+      ? isCreditAmountValid && isCreditCustomerValid
+      : true);
 
   const handleOpenDiscountPanel = () => {
     if (showDiscountPanel) {
@@ -1522,135 +1424,141 @@ export const PosView: React.FC<PosViewProps> = ({
   const finalizeOrderCreation = (overridePaymentMethod?: Order['paymentMethod']) => {
     if (isFinalizingOrderRef.current || cart.length === 0) return;
     isFinalizingOrderRef.current = true;
-    setTimeout(() => {
-      isFinalizingOrderRef.current = false;
-    }, 400);
+    setCheckoutError(null);
 
-    const effectivePaymentMethod = overridePaymentMethod || paymentMethod;
-    const actualPaid =
-      effectivePaymentMethod === 'cash'
-        ? hasCashInput && (!overridePaymentMethod || overridePaymentMethod === 'cash')
-          ? parsedCashTendered
-          : total
-        : effectivePaymentMethod === 'credit'
-        ? parsedCreditPaidNow
-        : total;
+    try {
+      const effectivePaymentMethod = overridePaymentMethod || paymentMethod;
+      const resolvedOrderBranch =
+        orderType === 'delivery' && deliveryTargetBranch
+          ? deliveryTargetBranch
+          : currentBranch.name;
 
-    const resolvedOrderBranch =
-      orderType === 'delivery' && deliveryTargetBranch
-        ? deliveryTargetBranch
-        : currentBranch.name;
-
-    const newOrder = buildCompletedInvoice({
-      existingInvoices: orders,
-      editingOrderNumber,
-      items: cart,
-      branchName: resolvedOrderBranch,
-      taxNumber: currentBranch.taxNumber,
-      cashierName,
-      orderType,
-      paymentMethod: effectivePaymentMethod,
-      tableNumber: orderType === 'dine_in' ? selectedTable?.tableNumber || 'T1' : undefined,
-      guestCount: orderType === 'dine_in' ? guestCount : undefined,
-      customerName: customerName || undefined,
-      customerPhone: customerPhone || undefined,
-      deliveryDetails:
-        orderType === 'delivery'
-          ? {
-              customerPhone: customerPhone || undefined,
-              customerAddress: customerAddress || 'توصيل محلي',
-              deliveryFee,
-              driverId: selectedDriver?.id,
-              driverName: selectedDriver?.name,
-              driverCommission,
-              storeFeeShare,
-              targetBranchName: resolvedOrderBranch,
-              status: 'assigned',
-            }
-          : undefined,
-      discountPercent: safeDiscountPercent,
-      cashbackDiscount: effectiveCashbackDiscount,
-      taxRatePercent,
-      receiptSettings,
-      paidAmount: actualPaid,
-      changeAmount:
-        effectivePaymentMethod === 'cash'
-          ? hasCashInput && (!overridePaymentMethod || overridePaymentMethod === 'cash')
-            ? cashChange
-            : 0
-          : 0,
-      splitCashAmount: effectivePaymentMethod === 'split' ? parsedSplitCash : undefined,
-      splitCardAmount: effectivePaymentMethod === 'split' ? calculatedSplitCard : undefined,
-      creditDueAmount: effectivePaymentMethod === 'credit' ? creditRemainingDebt : undefined,
-      aggregatorPlatform: orderType === 'delivery' ? selectedAggregator : undefined,
-      aggregatorOrderReference:
-        orderType === 'delivery' && aggregatorOrderRef ? aggregatorOrderRef.trim() : undefined,
-      virtualBrandId: selectedVirtualBrandId !== 'all' ? selectedVirtualBrandId : undefined,
-    });
-
-    if (discountAmount > 0 && emitAuditLog) {
-      emitAuditLog({
-        actionType: 'discount_applied',
-        title: `تطبيق خصم ${safeDiscountPercent}% على فاتورة ${newOrder.orderNumber}`,
-        details: `قيمة الخصم: ${discountAmount.toFixed(2)} ج.م من أصل ${subtotal.toFixed(2)} ج.م`,
-        reason: 'خصم معتمد على الفاتورة',
+      const saleResult = executeAtomicSale({
+        isLicenseActivated,
+        products,
+        existingInvoices: orders,
+        editingOrderNumber,
+        cart,
+        branchName: resolvedOrderBranch,
+        taxNumber: currentBranch.taxNumber,
         cashierName,
-        approvedBy: userRole === 'admin' ? 'المالك' : 'المدير (PIN)',
-        orderNumber: newOrder.orderNumber,
-        amountImpact: discountAmount,
+        orderType,
+        paymentMethod: effectivePaymentMethod,
+        tableNumber: orderType === 'dine_in' ? selectedTable?.tableNumber || 'T1' : undefined,
+        guestCount: orderType === 'dine_in' ? guestCount : undefined,
+        customerName: customerName || undefined,
+        customerPhone: customerPhone || undefined,
+        deliveryDetails:
+          orderType === 'delivery'
+            ? {
+                customerPhone: customerPhone || undefined,
+                customerAddress: customerAddress || 'توصيل محلي',
+                deliveryFee,
+                driverId: selectedDriver?.id,
+                driverName: selectedDriver?.name,
+                driverCommission,
+                storeFeeShare,
+                targetBranchName: resolvedOrderBranch,
+                status: 'assigned',
+              }
+            : undefined,
+        discountPercent: safeDiscountPercent,
+        cashbackDiscount: effectiveCashbackDiscount,
+        taxRatePercent,
+        receiptSettings,
+        cashTenderedRaw:
+          effectivePaymentMethod === 'cash' && (!overridePaymentMethod || overridePaymentMethod === 'cash')
+            ? cashTendered
+            : '',
+        splitCashRaw: splitCashInput,
+        creditPaidNowRaw: creditPaidNowInput,
+        aggregatorPlatform: orderType === 'delivery' ? selectedAggregator : undefined,
+        aggregatorOrderReference:
+          orderType === 'delivery' && aggregatorOrderRef ? aggregatorOrderRef.trim() : undefined,
+        virtualBrandId: selectedVirtualBrandId !== 'all' ? selectedVirtualBrandId : undefined,
       });
+
+      if (!saleResult.ok || !saleResult.invoice) {
+        setCheckoutError(saleResult.errorMessage || 'تعذر إتمام عملية البيع. تحقق من البيانات والمخزون.');
+        return;
+      }
+
+      const newOrder = saleResult.invoice;
+      const parentCommitResult = onOrderCompleted(newOrder, saleResult.nextProducts);
+      if (parentCommitResult && parentCommitResult.ok === false) {
+        setCheckoutError(
+          parentCommitResult.errorMessage || 'لم يتم اعتماد الفاتورة — تم الإبقاء على السلة كما هي.'
+        );
+        return;
+      }
+
+      if (discountAmount > 0 && emitAuditLog) {
+        emitAuditLog({
+          actionType: 'discount_applied',
+          title: `تطبيق خصم ${safeDiscountPercent}% على فاتورة ${newOrder.orderNumber}`,
+          details: `قيمة الخصم: ${discountAmount.toFixed(2)} ج.م من أصل ${subtotal.toFixed(2)} ج.م`,
+          reason: 'خصم معتمد على الفاتورة',
+          cashierName,
+          approvedBy: userRole === 'admin' ? 'المالك' : 'المدير (PIN)',
+          orderNumber: newOrder.orderNumber,
+          amountImpact: discountAmount,
+        });
+      }
+
+      const pointsRedeemed = Math.round(effectiveCashbackDiscount * 10);
+      if (matchedLoyaltyCustomer) {
+        setLoyaltyCustomers((prev) =>
+          prev.map((customer) => {
+            if (customer.id !== matchedLoyaltyCustomer.id) return customer;
+            const nextPoints = Math.max(0, customer.points - pointsRedeemed + earnedPointsThisOrder);
+            const nextSpent = addMoney(customer.totalSpent, total);
+            return {
+              ...customer,
+              points: nextPoints,
+              totalSpent: nextSpent,
+              visitsCount: customer.visitsCount + 1,
+              tier: nextSpent >= 3500 ? 'platinum' : nextSpent >= 1500 ? 'gold' : 'silver',
+            };
+          })
+        );
+      } else if (customerName.trim() && customerPhone.trim().length >= 8) {
+        setLoyaltyCustomers((prev) => [
+          {
+            id: `loy-${Date.now()}`,
+            name: customerName.trim(),
+            phone: customerPhone.trim(),
+            points: earnedPointsThisOrder,
+            totalSpent: total,
+            visitsCount: 1,
+            tier: 'silver',
+          },
+          ...prev,
+        ]);
+      }
+
+      setCart([]);
+      setCashTendered('');
+      setSplitCashInput('');
+      setCreditPaidNowInput('0');
+      setDiscountPercent(0);
+      setRedeemedCashbackEgp(0);
+      setActiveComboBadge('');
+      setPromoCode('');
+      setCustomerName('');
+      setCustomerPhone('');
+      setCustomerAddress('');
+      setExpandedItemProductId(null);
+      setShowCustomerPanel(false);
+      setShowDiscountPanel(false);
+      setIsDiscountUnlockedByManager(false);
+      setIsEditingPrintedOrder(false);
+      setEditingOrderNumber(null);
+      setMobilePosTab('catalog');
+    } finally {
+      setTimeout(() => {
+        isFinalizingOrderRef.current = false;
+      }, 400);
     }
-
-    onOrderCompleted(newOrder);
-
-    if (matchedLoyaltyCustomer) {
-      setLoyaltyCustomers((prev) =>
-        prev.map((customer) => {
-          if (customer.id !== matchedLoyaltyCustomer.id) return customer;
-          const nextPoints = Math.max(0, customer.points + earnedPointsThisOrder);
-          const nextSpent = addMoney(customer.totalSpent, total);
-          return {
-            ...customer,
-            points: nextPoints,
-            totalSpent: nextSpent,
-            visitsCount: customer.visitsCount + 1,
-            tier: nextSpent >= 3500 ? 'platinum' : nextSpent >= 1500 ? 'gold' : 'silver',
-          };
-        })
-      );
-    } else if (customerName.trim() && customerPhone.trim().length >= 8) {
-      setLoyaltyCustomers((prev) => [
-        {
-          id: `loy-${Date.now()}`,
-          name: customerName.trim(),
-          phone: customerPhone.trim(),
-          points: earnedPointsThisOrder,
-          totalSpent: total,
-          visitsCount: 1,
-          tier: 'silver',
-        },
-        ...prev,
-      ]);
-    }
-
-    setCart([]);
-    setCashTendered('');
-    setSplitCashInput('');
-    setCreditPaidNowInput('0');
-    setDiscountPercent(0);
-    setRedeemedCashbackEgp(0);
-    setActiveComboBadge('');
-    setPromoCode('');
-    setCustomerName('');
-    setCustomerPhone('');
-    setCustomerAddress('');
-    setExpandedItemProductId(null);
-    setShowCustomerPanel(false);
-    setShowDiscountPanel(false);
-    setIsDiscountUnlockedByManager(false);
-    setIsEditingPrintedOrder(false);
-    setEditingOrderNumber(null);
-    setMobilePosTab('catalog');
   };
 
   const handleConfirmSplitByItemsPayment = ({
@@ -1664,17 +1572,13 @@ export const PosView: React.FC<PosViewProps> = ({
     paidAmount: number;
     changeAmount: number;
   }) => {
-    const partialTotals = calculateSplitItemsInvoiceTotals({
-      paidItems,
-      discountPercent,
-      taxRatePercent,
-      taxPricingMode: receiptSettings?.taxPricingMode,
-    });
-
+    setCheckoutError(null);
     const selectedTableObj = tables.find((table) => table.id === selectedTableId);
-    const partialOrder = buildCompletedInvoice({
+    const splitResult = executeSplitItemsSale({
+      isLicenseActivated,
+      products,
       existingInvoices: orders,
-      items: paidItems,
+      paidItems,
       branchName: currentBranch.name,
       taxNumber: currentBranch.taxNumber,
       cashierName,
@@ -1692,12 +1596,17 @@ export const PosView: React.FC<PosViewProps> = ({
       paidAmount: splitPaidAmt,
       changeAmount: splitChangeAmt,
     });
-    partialOrder.subtotal = partialTotals.subtotal;
-    partialOrder.taxAmount = partialTotals.taxAmount;
-    partialOrder.discountAmount = partialTotals.discountAmount;
-    partialOrder.total = partialTotals.total;
 
-    onOrderCompleted(partialOrder);
+    if (!splitResult.ok || !splitResult.invoice) {
+      setCheckoutError(splitResult.errorMessage || 'تعذر إتمام دفع الجزء المقسوم.');
+      return;
+    }
+
+    const parentCommitResult = onOrderCompleted(splitResult.invoice, splitResult.nextProducts);
+    if (parentCommitResult && parentCommitResult.ok === false) {
+      setCheckoutError(parentCommitResult.errorMessage || 'لم يتم اعتماد الفاتورة المقسومة.');
+      return;
+    }
 
     setCart((prevCart) => {
       const updated: CartItem[] = [];
@@ -1707,7 +1616,7 @@ export const PosView: React.FC<PosViewProps> = ({
         if (!paidMatch) {
           updated.push(cartItem);
         } else {
-          const remainingQty = Number((cartItem.quantity - paidMatch.quantity).toFixed(3));
+          const remainingQty = roundQuantity(cartItem.quantity - paidMatch.quantity);
           if (remainingQty > 0) {
             updated.push({ ...cartItem, quantity: remainingQty });
           }
@@ -1795,7 +1704,8 @@ export const PosView: React.FC<PosViewProps> = ({
         return;
       }
       if (/^\d{4,}$/.test(rawCode)) {
-        showScanFeedback('error', `لم يتم العثور على صنف بالباركود: ${rawCode}`);
+        event.preventDefault();
+        showScanFeedback('error', `صنف غير معرف — الباركود (${rawCode}) غير مسجل في قائمة الأصناف`);
         setSearchQuery('');
       }
     }
@@ -1820,7 +1730,7 @@ export const PosView: React.FC<PosViewProps> = ({
         if (isFocusedInSearch) setSearchQuery('');
         return;
       }
-      showScanFeedback('error', `لم يتم العثور على صنف بالباركود: ${scannedCode}`);
+      showScanFeedback('error', `صنف غير معرف — الباركود (${scannedCode}) غير مسجل في قائمة الأصناف`);
       if (isFocusedInSearch) setSearchQuery('');
     },
   });
@@ -1901,11 +1811,12 @@ export const PosView: React.FC<PosViewProps> = ({
     businessType === 'general_commercial';
 
   const handleOpenRefundModal = () => {
+    const visibleOrders = getVisibleInvoicesForRole(orders, userRole, cashierName);
     const openRefundModal = () => {
       setRefundQuantities({ 0: 1 });
       setRefundSuccessMsg('');
       setRefundOrderSearch('');
-      setSelectedRefundOrderId(lastOrder?.id || orders[0]?.id || '');
+      setSelectedRefundOrderId(lastOrder?.id || visibleOrders[0]?.id || '');
       setIsPartialRefundOpen(true);
     };
     if (!canVoidDirectly) {
@@ -1922,7 +1833,7 @@ export const PosView: React.FC<PosViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2.5 pb-16 lg:pb-1 lg:overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
       <div className="lg:hidden shrink-0 flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
         <button
@@ -1957,7 +1868,11 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* TOP FULL-WIDTH SEARCH & QUICK COMMAND BAR */}
-      <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 sm:p-2.5 space-y-2">
+      <div
+        className={`shrink-0 rounded-2xl border border-slate-200 bg-white p-2 sm:p-2.5 space-y-2 ${
+          mobilePosTab === 'cart' ? 'hidden lg:block' : ''
+        }`}
+      >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -2089,6 +2004,23 @@ export const PosView: React.FC<PosViewProps> = ({
               onClick={() => setScanFeedback(null)}
               className="text-slate-500 hover:text-slate-900 cursor-pointer p-1"
               aria-label="إغلاق التنبيه"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {checkoutError && (
+          <div className="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border bg-rose-50 border-rose-300 text-rose-900">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>{checkoutError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCheckoutError(null)}
+              className="text-rose-600 hover:text-rose-900 cursor-pointer p-1"
+              aria-label="إغلاق تنبيه الفاتورة"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2362,12 +2294,12 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
       )}
 
-      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns on Desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 lg:overflow-hidden">
+      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across all screen sizes */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
       {/* RIGHT SIDE (RTL Col 1): Calm Eye-Friendly Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-xs flex flex-col gap-2 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${
+        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-xs flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -2416,7 +2348,19 @@ export const PosView: React.FC<PosViewProps> = ({
           onChangeCustomerName={setCustomerName}
           customerAddress={customerAddress}
           onChangeCustomerAddress={setCustomerAddress}
-          onRepeatCustomerOrder={(items) => setCart((prev) => [...prev, ...items])}
+          onRepeatCustomerOrder={(items) =>
+            setCart((prev) => {
+              let next = [...prev];
+              for (const item of items) {
+                const matchedProduct = products.find((p) => p.id === item.product.id) || item.product;
+                next = addItemToCart(next, matchedProduct, item.quantity, {
+                  businessType,
+                  activeSalonStylist,
+                });
+              }
+              return next;
+            })
+          }
           expandedItemProductId={expandedItemProductId}
           onToggleExpandItem={setExpandedItemProductId}
           onUpdateQuantity={updateQuantity}
@@ -2520,7 +2464,7 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
-      <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-2.5 min-h-0 min-w-0 lg:h-full lg:overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
+      <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
         {isSpecialHubOpen &&
           hasSpecialSectorHub && (
           <div className="shrink-0 max-h-[45%] overflow-y-auto">
@@ -3427,37 +3371,28 @@ export const PosView: React.FC<PosViewProps> = ({
           setCustomerPhone(cust.phone);
           setShowCustomerPanel(true);
           if (redeemNow) {
-            const rawCashback = Number((cust.points / 10).toFixed(2));
-            const maxRedeemableNow = Math.max(0, subtotal - percentageDiscountAmount);
+            const rawCashback = roundMoney(cust.points / 10);
+            const maxRedeemableNow = Math.max(0, subtractMoney(subtotal, percentageDiscountAmount));
             const appliedCashback = Math.min(rawCashback, maxRedeemableNow);
-            const pointsDeducted = Math.round(appliedCashback * 10);
             setRedeemedCashbackEgp(appliedCashback);
-            if (pointsDeducted > 0) {
-              setLoyaltyCustomers((prev) =>
-                prev.map((c) =>
-                  c.id === cust.id
-                    ? { ...c, points: Math.max(0, c.points - pointsDeducted) }
-                    : c
-                )
-              );
-            }
           }
         }}
         onApplyComboToCart={({ comboTitle, items, discountPercent: comboDisc }) => {
           setCart((prev) => {
-            const updated = [...prev];
+            let updated = [...prev];
             for (const comboItem of items) {
-              const existingIdx = updated.findIndex(
-                (i) => i.product.id === comboItem.product.id
-              );
-              if (existingIdx >= 0) {
-                updated[existingIdx] = {
-                  ...updated[existingIdx],
-                  quantity: updated[existingIdx].quantity + comboItem.quantity,
-                  notes: comboItem.notes,
-                };
-              } else {
-                updated.push({ ...comboItem });
+              const matchedProduct =
+                products.find((p) => p.id === comboItem.product.id) || comboItem.product;
+              updated = addItemToCart(updated, matchedProduct, comboItem.quantity, {
+                businessType,
+                activeSalonStylist,
+              });
+              if (comboItem.notes) {
+                updated = updated.map((line) =>
+                  line.product.id === matchedProduct.id && !line.notes
+                    ? { ...line, notes: comboItem.notes }
+                    : line
+                );
               }
             }
             return updated;
@@ -4604,7 +4539,7 @@ export const PosView: React.FC<PosViewProps> = ({
             if (pickedIds.includes(opt.id)) modsSum += opt.priceDelta || 0;
           });
         });
-        const liveUnitTotal = Number((baseVarPrice + modsSum).toFixed(2));
+        const liveUnitTotal = addMoney(baseVarPrice, modsSum);
 
         return (
           <div
@@ -4759,8 +4694,8 @@ export const PosView: React.FC<PosViewProps> = ({
         isOpen={isLocalXReportOpen}
         onClose={() => setIsLocalXReportOpen(false)}
         orders={orders.length > 0 ? orders : lastOrder ? [lastOrder] : []}
-        openingFloat={(currentBranch as any).openingCash ?? 500}
-        drawerPayoutsTotal={shiftDrawerExpenses.reduce((s, e) => s + (e.amount || 0), 0)}
+        openingFloat={openingFloat ?? (currentBranch as any).openingCash ?? 500}
+        drawerPayoutsTotal={sumMoney(shiftDrawerExpenses.map((e) => e.amount || 0))}
         cashierName={cashierName}
         branchName={currentBranch.name}
         currency={currency}
@@ -4770,18 +4705,18 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* Floating Sticky Mobile Cart Bar when in catalog mode */}
       {mobilePosTab === 'catalog' && cart.length > 0 && (
-        <div className="fixed bottom-3 inset-x-3 z-30 lg:hidden">
+        <div className="fixed bottom-2.5 inset-x-3 z-30 lg:hidden">
           <button
             type="button"
             onClick={() => setMobilePosTab('cart')}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-900 text-white shadow-lg border border-slate-800 cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-slate-900 text-white shadow-lg border border-slate-800 cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                <ShoppingBag className="h-5 w-5 text-white" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+                <ShoppingBag className="h-4 w-4 text-white" />
               </div>
-              <div className="text-right">
-                <div className="text-xs font-bold">
+              <div className="text-right min-w-0">
+                <div className="text-[11px] font-bold truncate">
                   {isEn
                     ? `${cart.reduce((s, i) => s + i.quantity, 0)} items in cart`
                     : `سلة البيع (${cart.reduce((s, i) => s + i.quantity, 0)} قطع)`}
@@ -4791,7 +4726,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs shrink-0">
+            <div className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-600 text-white font-bold text-xs shrink-0 whitespace-nowrap">
               <span>{isEn ? 'Pay Now' : 'عرض السلة والدفع'}</span>
               <span className="text-sm">←</span>
             </div>

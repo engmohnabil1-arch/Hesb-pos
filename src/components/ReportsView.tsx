@@ -48,7 +48,9 @@ import { formatCurrency } from '../utils/formatters';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 import {
   addMoney,
+  multiplyMoney,
   roundMoney,
+  roundQuantity,
   subtractMoney,
   sumMoney,
 } from '../utils/money';
@@ -56,6 +58,11 @@ import {
   canUserDeleteInvoice,
   getVisibleInvoicesForRole,
 } from '../services/invoiceService';
+import { getSectorCategoryDefinitions } from '../data/sectorsCatalog';
+import {
+  isDemoTransactionsClearedFor,
+  resolveSalonGenderFromStorage,
+} from '../services/resetService';
 
 interface ReportsViewProps {
   orders: Order[];
@@ -124,6 +131,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     | 'pnl'
     | 'menu_engineering'
   >('Enterprise_channels');
+
+  React.useEffect(() => {
+    if (
+      userRole === 'cashier' &&
+      (activeReportSubTab === 'pnl' || activeReportSubTab === 'menu_engineering')
+    ) {
+      setActiveReportSubTab('Enterprise_channels');
+    }
+  }, [userRole, activeReportSubTab]);
 
   // Interactive Enterprise Filters (Period + Order Channel + Payment Method)
   const [periodFilter, setPeriodFilter] = useState<'today' | 'yesterday' | 'week' | 'month'>('today');
@@ -306,27 +322,33 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     (l) => l.actionType !== 'waste_item' && !l.isWaste
   );
 
-  const totalWasteCostValue =
-    wasteOnlyEntries.reduce((s, e) => s + (e.amountImpact || 0), 0) +
-    refundedOrders.filter((o) => o.isWasteRefund).reduce((s, o) => s + o.total, 0);
+  const totalWasteCostValue = addMoney(
+    sumMoney(wasteOnlyEntries.map((e) => e.amountImpact || 0)),
+    sumMoney(refundedOrders.filter((o) => o.isWasteRefund).map((o) => o.total))
+  );
 
-  const totalReturnToStockValue =
-    returnToStockEntries.reduce((s, e) => s + (e.amountImpact || 0), 0) +
-    refundedOrders.filter((o) => !o.isWasteRefund).reduce((s, o) => s + o.total, 0);
+  const totalReturnToStockValue = addMoney(
+    sumMoney(returnToStockEntries.map((e) => e.amountImpact || 0)),
+    sumMoney(refundedOrders.filter((o) => !o.isWasteRefund).map((o) => o.total))
+  );
 
   const totalCancellationEventsCount =
     refundedOrders.length +
     voidAuditEntries.filter((e) => e.actionType !== 'refund_order').length;
 
-  const totalCancelledMoneyValue =
-    refundedOrders.reduce((s, o) => s + o.total, 0) +
-    voidAuditEntries
-      .filter((e) => e.actionType !== 'refund_order')
-      .reduce((s, e) => s + (e.amountImpact || 0), 0);
+  const totalCancelledMoneyValue = addMoney(
+    sumMoney(refundedOrders.map((o) => o.total)),
+    sumMoney(
+      voidAuditEntries
+        .filter((e) => e.actionType !== 'refund_order')
+        .map((e) => e.amountImpact || 0)
+    )
+  );
 
+  const cancellationRateBase = addMoney(grossSales, totalCancelledMoneyValue);
   const cancellationRatePct =
-    grossSales + totalCancelledMoneyValue > 0
-      ? (totalCancelledMoneyValue / (grossSales + totalCancelledMoneyValue)) * 100
+    cancellationRateBase > 0
+      ? (totalCancelledMoneyValue / cancellationRateBase) * 100
       : 0;
 
   // 4. Discounts Analytics
@@ -336,7 +358,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
   const totalDiscountValue = Math.max(
     totalDiscountsFromOrders,
-    discountAuditEntries.reduce((s, e) => s + (e.amountImpact || 0), 0)
+    sumMoney(discountAuditEntries.map((e) => e.amountImpact || 0))
   );
   const discountRatePct =
     grossSales > 0 ? (totalDiscountValue / grossSales) * 100 : 0;
@@ -380,93 +402,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
 
   // 6. Category Matrix (Sales, COGS, Cost %, Net Profit per Category - Adapted to Activity)
-  const categoryDefinitions: { id: Product['category']; name: string }[] = isGym
-    ? [
-        { id: 'specialty_beans', name: 'باقات واشتراكات العضوية' },
-        { id: 'espresso_drinks', name: 'التدريب الشخصي (PT) والتأهيل' },
-        { id: 'cold_signature', name: 'المكملات الغذائية والبروتين بار' },
-        { id: 'pastries', name: 'الحصص اليومية وInBody والساونا' },
-        { id: 'gear', name: 'الإكسسوارات والمستلزمات الرياضية' },
-      ]
-    : isProduce
-    ? [
-        { id: 'specialty_beans', name: 'الخضروات اليومية الطازجة بالوزن' },
-        { id: 'espresso_drinks', name: 'فواكه الموسم والمانجو والفواكه المستوردة' },
-        { id: 'cold_signature', name: 'الورقيات وخضرة المحشي والسلطة' },
-        { id: 'pastries', name: 'الخضار المجهز والمقور الجاهز للطبخ' },
-        { id: 'gear', name: 'شنط وبوكسات التوفير العائلية والتمور' },
-      ]
-    : isSalon
-    ? [
-        { id: 'specialty_beans', name: 'خدمات القص والتدريج والتصفيف والسشوار' },
-        { id: 'espresso_drinks', name: 'تنظيف البشرة والهيدرافيشال والباديكير' },
-        { id: 'cold_signature', name: 'جلسات البروتين والفيلر والصبغات' },
-        { id: 'pastries', name: 'باقات العرسان والعرايس VIP والميك آب' },
-        { id: 'gear', name: 'مستحضرات العناية المنزلية والسيروم والواكس' },
-      ]
-    : isElectrical
-    ? [
-        { id: 'specialty_beans', name: 'الأسلاك والكابلات ولوحات التوزيع' },
-        { id: 'espresso_drinks', name: 'الإضاءة الليد والكشافات والسبوتات' },
-        { id: 'pastries', name: 'المفاتيح والبرايز والتشطيبات' },
-        { id: 'gear', name: 'العدد اليدوية والمعدات الكهربائية' },
-        { id: 'cold_signature', name: 'الشفاطات ومستلزمات التركيب' },
-      ]
-    : isBookstore
-    ? [
-        { id: 'specialty_beans', name: 'الكتب الخارجية والمناهج الدراسية' },
-        { id: 'espresso_drinks', name: 'خدمات التصوير والطباعة والتغليف' },
-        { id: 'pastries', name: 'الكشاكيل والدفاتر والأقلام' },
-        { id: 'cold_signature', name: 'الأدوات الهندسية والفنية' },
-        { id: 'gear', name: 'الشنط المدرسية والآلات الحاسبة' },
-      ]
-    : isPerfumery
-    ? [
-        { id: 'specialty_beans', name: 'العطور المركبة الجاهزة والخلطات الملكية' },
-        { id: 'espresso_drinks', name: 'دهن العود والمسك الأبيض والتولات' },
-        { id: 'cold_signature', name: 'الزيوت العطرية الخام (سويسري وفرنسي)' },
-        { id: 'pastries', name: 'البخور الملكي والمعطرات' },
-        { id: 'gear', name: 'الزجاجات الكريستال وبوكسات الهدايا' },
-      ]
-    : isCoffeeMill
-    ? [
-        { id: 'specialty_beans', name: 'حبوب البن المحمص والتوليفات' },
-        { id: 'cold_signature', name: 'الحبهان والزعفران والتوابل' },
-        { id: 'espresso_drinks', name: 'مشروبات التذوق والإسبريسو' },
-        { id: 'pastries', name: 'التمور الفاخرة والمكسرات' },
-        { id: 'gear', name: 'معدات القهوة والكنك والفلاتر' },
-      ]
-    : isFashion
-    ? [
-        { id: 'specialty_beans', name: 'الملابس الرجالي والكاجوال' },
-        { id: 'espresso_drinks', name: 'الأزياء الحريمي والعبايات' },
-        { id: 'cold_signature', name: 'ملابس الأطفال وحديثي الولادة' },
-        { id: 'pastries', name: 'الأحذية والشنط والجلود' },
-        { id: 'gear', name: 'الإكسسوارات والساعات والعطور' },
-      ]
-    : isSupermarket
-    ? [
-        { id: 'specialty_beans', name: 'البقالة الجافة والسلع الأساسية' },
-        { id: 'espresso_drinks', name: 'الألبان والأجبان والمبردات' },
-        { id: 'cold_signature', name: 'المشروبات والعصائر والمياه' },
-        { id: 'pastries', name: 'السناكس والحلويات والمخبوزات' },
-        { id: 'gear', name: 'المنظفات والعناية المنزلية' },
-      ]
-    : isCafe
-    ? [
-        { id: 'espresso_drinks', name: 'بار الإسبريسو والمشروبات الساخنة' },
-        { id: 'cold_signature', name: 'الآيس كوفي والفرابيه والسموزي' },
-        { id: 'specialty_beans', name: 'الكرواسون وساندوتشات الكافيه' },
-        { id: 'pastries', name: 'الوافل والكريب والتشيز كيك' },
-        { id: 'gear', name: 'الإضافات والآيس كريم والصوصات' },
-      ]
-    : [
-        { id: 'specialty_beans', name: 'المشويات والأطباق الرئيسية' },
-        { id: 'espresso_drinks', name: 'الساندوتشات والبيتزا والبرجر' },
-        { id: 'cold_signature', name: 'المشروبات الساخنة والباردة' },
-        { id: 'pastries', name: 'الحلويات الشرقية والغربية' },
-        { id: 'gear', name: 'المقبلات والسلطات والإضافات' },
-      ];
+  const categoryDefinitions: { id: Product['category']; name: string }[] =
+    getSectorCategoryDefinitions(businessType, resolveSalonGenderFromStorage());
 
   const categoryAnalytics = categoryDefinitions.map((catDef) => {
     let soldQty = 0;
@@ -477,14 +414,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       ord.items
         .filter((it) => it.product.category === catDef.id)
         .forEach((it) => {
-          soldQty += it.quantity;
-          revenue += getCartItemUnitPrice(it) * it.quantity;
-          cogs += it.product.cost * it.quantity;
+          soldQty = roundQuantity(soldQty + it.quantity);
+          revenue = addMoney(revenue, multiplyMoney(getCartItemUnitPrice(it), it.quantity));
+          cogs = addMoney(cogs, multiplyMoney(it.product.cost, it.quantity));
         });
     });
 
-    soldQty = Number(soldQty.toFixed(2));
-    const profit = Math.max(0, revenue - cogs);
+    soldQty = roundQuantity(soldQty);
+    const profit = Math.max(0, subtractMoney(revenue, cogs));
     const foodCostPct = revenue > 0 ? (cogs / revenue) * 100 : 0;
 
     return {
@@ -503,264 +440,267 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     (categoryAnalytics.find((c) => c.id === 'espresso_drinks')?.revenue || 0) +
     (categoryAnalytics.find((c) => c.id === 'cold_signature')?.revenue || 0);
 
-  // 7. Enterprise Inventory Variance Report (Adapted per Business Activity)
-  const inventoryVarianceItems = isGym
-    ? [
-        {
-          id: 'var-gym-1',
-          item: 'بودرة واي بروتين أيزوليت (سيرفنج بالبار)',
-          unit: 'سكوب',
-          unitCost: 42,
-          theoreticalQty: 45,
-          actualQty: 47,
-          reason: 'زيادة معيار السكوب في تحضير مشروبات البروتين بار للأعضاء',
-        },
-        {
-          id: 'var-gym-2',
-          item: 'مكمل طاقة Pre-Workout (سيرفنج قبل التمرين)',
-          unit: 'سكوب',
-          unitCost: 28,
-          theoreticalQty: 32,
-          actualQty: 32,
-          reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-        },
-        {
-          id: 'var-gym-3',
-          item: 'عبوات مياه معدنية ومشروبات طاقة بالثلاجة',
-          unit: 'عبوة',
-          unitCost: 8,
-          theoreticalQty: 85,
-          actualQty: 87,
-          reason: 'ضيافة كباتن التدريب الشخصي عند التعاقد مع مشتركين VIP',
-        },
-        {
-          id: 'var-gym-4',
-          item: 'ورق تقارير جهاز تحليل الجسم (InBody Rolls)',
-          unit: 'تقرير',
-          unitCost: 15,
-          theoreticalQty: 24,
-          actualQty: 25,
-          reason: 'إعادة طباعة تقرير InBody واحد بسبب ضبط الورق',
-        },
-      ]
-    : isElectrical
-    ? [
-        {
-          id: 'var-elc-1',
-          item: 'كابل نحاس السويدي 6 مم (قص بالمتر)',
-          unit: 'متر',
-          unitCost: 46,
-          theoreticalQty: 120,
-          actualQty: 121.5,
-          reason: 'هامش قص البكرات بالمتر للعملاء والفنيين',
-        },
-        {
-          id: 'var-elc-2',
-          item: 'خرطوم كهرباء مرن وخراطيم سقف (متر)',
-          unit: 'متر',
-          unitCost: 7,
-          theoreticalQty: 210,
-          actualQty: 210,
-          reason: 'مطابق تماماً لرصيد المخزن الفعلي (0% انحراف)',
-        },
-        {
-          id: 'var-elc-3',
-          item: 'شريط لحام كهرباء عازل أصلي (لفة)',
-          unit: 'لفة',
-          unitCost: 14,
-          theoreticalQty: 40,
-          actualQty: 41,
-          reason: 'عينة تجربة داخل المعرض',
-        },
-      ]
-    : isBookstore
-    ? [
-        {
-          id: 'var-bks-1',
-          item: 'ورق تصوير أبيض A4 80 جرام (بالورقة)',
-          unit: 'ورقة',
-          unitCost: 0.45,
-          theoreticalQty: 2500,
-          actualQty: 2540,
-          reason: 'فاقد طبيعي في ماكينة التصوير وتجربة الطباعة (أقل من 1.6%)',
-        },
-        {
-          id: 'var-bks-2',
-          item: 'سلك حلزوني وكعب تغليف ملازم ومذكرات',
-          unit: 'قطعة',
-          unitCost: 8,
-          theoreticalQty: 65,
-          actualQty: 66,
-          reason: 'استبدال سلك حلزوني واحد أثناء التغليف الحراري',
-        },
-        {
-          id: 'var-bks-3',
-          item: 'أفلام تغليف حراري (Lamination Pouches)',
-          unit: 'غلاف',
-          unitCost: 4,
-          theoreticalQty: 90,
-          actualQty: 90,
-          reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-        },
-      ]
-    : isPerfumery
-    ? [
-        {
-          id: 'var-prf-1',
-          item: 'زيت خام سوفاج إكسترا سويسري (Givaudan)',
-          unit: 'جرام',
-          unitCost: 5.5,
-          theoreticalQty: 180,
-          actualQty: 183,
-          reason: 'قطرات إضافية لتعزيز التركيز أو عينات تجربة للعملاء',
-        },
-        {
-          id: 'var-prf-2',
-          item: 'زيت خام بكرات روج 540 سويسري (Luzi)',
-          unit: 'جرام',
-          unitCost: 7.0,
-          theoreticalQty: 140,
-          actualQty: 140,
-          reason: 'مطابق تماماً لرصيد أسطوانة الألومنيوم (0% انحراف)',
-        },
-        {
-          id: 'var-prf-3',
-          item: 'كحول إيثيلي طبي عالي النقاوة 96% ومثبت',
-          unit: 'مل',
-          unitCost: 0.25,
-          theoreticalQty: 1200,
-          actualQty: 1225,
-          reason: 'تطاير طبيعي طفيف أثناء الكبس والتحضير بالمعمل',
-        },
-        {
-          id: 'var-prf-4',
-          item: 'زجاجات كريستال وبمب كبس ذهبي 50 مل',
-          unit: 'زجاجة',
-          unitCost: 18,
-          theoreticalQty: 35,
-          actualQty: 36,
-          reason: 'استبدال بخاخ واحد للعميل ضمن ضمان التغليف',
-        },
-      ]
-    : isCoffeeMill
-    ? [
-        {
-          id: 'var-mil-1',
-          item: 'بن كولومبي وبرازيلي محمص (تحميص وسط/غامق)',
-          unit: 'كجم',
-          unitCost: 340,
-          theoreticalQty: 14.5,
-          actualQty: 14.7,
-          reason: 'فاقد طبيعي في المطحنة عند طحن الأوزان للعملاء',
-        },
-        {
-          id: 'var-mil-2',
-          item: 'حبهان أخضر جامبو وجوزة الطيب (تحويجة)',
-          unit: 'جرام',
-          unitCost: 1.4,
-          theoreticalQty: 650,
-          actualQty: 650,
-          reason: 'مطابق تماماً للميزان الرقمي (0% انحراف)',
-        },
-      ]
-    : isFashion
-    ? [
-        {
-          id: 'var-fsh-1',
-          item: 'موديلات ملابس كاجوال وجينز (جرد الباركود)',
-          unit: 'قطعة',
-          unitCost: 420,
-          theoreticalQty: 28,
-          actualQty: 28,
-          reason: 'مطابق تماماً لجرد الرفوف والباركود (0% انحراف)',
-        },
-        {
-          id: 'var-fsh-2',
-          item: 'شنط تغليف مطبوعة واستيكرات باركود مقاسات',
-          unit: 'قطعة',
-          unitCost: 6,
-          theoreticalQty: 45,
-          actualQty: 47,
-          reason: 'تغليف هدايا واستبدال مقاسات للعملاء',
-        },
-      ]
-    : isSupermarket
-    ? [
-        {
-          id: 'var-mkt-1',
-          item: 'أجبان رومي وشيدر ولانشون بالوزن (ثلاجة الألبان)',
-          unit: 'كجم',
-          unitCost: 210,
-          theoreticalQty: 11.0,
-          actualQty: 11.2,
-          reason: 'هامش تقطيع وتغليف أطباق الميزان الإلكتروني',
-        },
-        {
-          id: 'var-mkt-2',
-          item: 'سلع البقالة الجافة والمعلبات (باركود)',
-          unit: 'عبوة',
-          unitCost: 45,
-          theoreticalQty: 120,
-          actualQty: 120,
-          reason: 'مطابق تماماً لجرد الباركود (0% انحراف)',
-        },
-      ]
-    : [
-        {
-          id: 'var-1',
-          item: 'لحم بقري بلدي مفروم وشرايح (كجم)',
-          unit: 'كجم',
-          unitCost: 380,
-          theoreticalQty: 8.5,
-          actualQty: 9.1,
-          reason: 'زيادة وزن الفرد في الكفتة والبرجر عن الريسبي المعياري',
-        },
-        {
-          id: 'var-2',
-          item: 'صدور دجاج فيليه وكرسبي (كجم)',
-          unit: 'كجم',
-          unitCost: 195,
-          theoreticalQty: 12.0,
-          actualQty: 12.2,
-          reason: 'انحراف طبيعي مقبول ضمن حدود التحضير (أقل من 2%)',
-        },
-        {
-          id: 'var-3',
-          item: 'جبنة موتزاريلا وشيدر طبيعي (كجم)',
-          unit: 'كجم',
-          unitCost: 240,
-          theoreticalQty: 6.4,
-          actualQty: 7.2,
-          reason: 'إكسترا جبنة على البيتزا والساندوتشات بدون تسجيلها كإضافة مدفوعة',
-        },
-        {
-          id: 'var-4',
-          item: 'بطاطس فارم فريتس نصف مقلية (كجم)',
-          unit: 'كجم',
-          unitCost: 65,
-          theoreticalQty: 18.0,
-          actualQty: 19.5,
-          reason: 'فاقد قلي وتقديم حصص أكبر في أطباق الصالة',
-        },
-        {
-          id: 'var-5',
-          item: 'زيت قلي عباد الشمس نقي (لتر)',
-          unit: 'لتر',
-          unitCost: 85,
-          theoreticalQty: 9.0,
-          actualQty: 9.0,
-          reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-        },
-        {
-          id: 'var-6',
-          item: 'حليب كامل الدسم وكريمة خفق (لتر)',
-      unit: 'لتر',
-      unitCost: 45,
-      theoreticalQty: 14.5,
-      actualQty: 15.0,
-      reason: 'هدير تبخير الحليب في بار الكافيه',
-    },
-  ];
+  // 7. Enterprise Inventory Variance Report (Adapted per Business Activity — Empty when cleared/no orders)
+  const inventoryVarianceItems =
+    completedOrders.length === 0 || isDemoTransactionsClearedFor(businessType)
+      ? []
+      : isGym
+      ? [
+          {
+            id: 'var-gym-1',
+            item: 'بودرة واي بروتين أيزوليت (سيرفنج بالبار)',
+            unit: 'سكوب',
+            unitCost: 42,
+            theoreticalQty: 45,
+            actualQty: 47,
+            reason: 'زيادة معيار السكوب في تحضير مشروبات البروتين بار للأعضاء',
+          },
+          {
+            id: 'var-gym-2',
+            item: 'مكمل طاقة Pre-Workout (سيرفنج قبل التمرين)',
+            unit: 'سكوب',
+            unitCost: 28,
+            theoreticalQty: 32,
+            actualQty: 32,
+            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
+          },
+          {
+            id: 'var-gym-3',
+            item: 'عبوات مياه معدنية ومشروبات طاقة بالثلاجة',
+            unit: 'عبوة',
+            unitCost: 8,
+            theoreticalQty: 85,
+            actualQty: 87,
+            reason: 'ضيافة كباتن التدريب الشخصي عند التعاقد مع مشتركين VIP',
+          },
+          {
+            id: 'var-gym-4',
+            item: 'ورق تقارير جهاز تحليل الجسم (InBody Rolls)',
+            unit: 'تقرير',
+            unitCost: 15,
+            theoreticalQty: 24,
+            actualQty: 25,
+            reason: 'إعادة طباعة تقرير InBody واحد بسبب ضبط الورق',
+          },
+        ]
+      : isElectrical
+      ? [
+          {
+            id: 'var-elc-1',
+            item: 'كابل نحاس السويدي 6 مم (قص بالمتر)',
+            unit: 'متر',
+            unitCost: 46,
+            theoreticalQty: 120,
+            actualQty: 121.5,
+            reason: 'هامش قص البكرات بالمتر للعملاء والفنيين',
+          },
+          {
+            id: 'var-elc-2',
+            item: 'خرطوم كهرباء مرن وخراطيم سقف (متر)',
+            unit: 'متر',
+            unitCost: 7,
+            theoreticalQty: 210,
+            actualQty: 210,
+            reason: 'مطابق تماماً لرصيد المخزن الفعلي (0% انحراف)',
+          },
+          {
+            id: 'var-elc-3',
+            item: 'شريط لحام كهرباء عازل أصلي (لفة)',
+            unit: 'لفة',
+            unitCost: 14,
+            theoreticalQty: 40,
+            actualQty: 41,
+            reason: 'عينة تجربة داخل المعرض',
+          },
+        ]
+      : isBookstore
+      ? [
+          {
+            id: 'var-bks-1',
+            item: 'ورق تصوير أبيض A4 80 جرام (بالورقة)',
+            unit: 'ورقة',
+            unitCost: 0.45,
+            theoreticalQty: 2500,
+            actualQty: 2540,
+            reason: 'فاقد طبيعي في ماكينة التصوير وتجربة الطباعة (أقل من 1.6%)',
+          },
+          {
+            id: 'var-bks-2',
+            item: 'سلك حلزوني وكعب تغليف ملازم ومذكرات',
+            unit: 'قطعة',
+            unitCost: 8,
+            theoreticalQty: 65,
+            actualQty: 66,
+            reason: 'استبدال سلك حلزوني واحد أثناء التغليف الحراري',
+          },
+          {
+            id: 'var-bks-3',
+            item: 'أفلام تغليف حراري (Lamination Pouches)',
+            unit: 'غلاف',
+            unitCost: 4,
+            theoreticalQty: 90,
+            actualQty: 90,
+            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
+          },
+        ]
+      : isPerfumery
+      ? [
+          {
+            id: 'var-prf-1',
+            item: 'زيت خام سوفاج إكسترا سويسري (Givaudan)',
+            unit: 'جرام',
+            unitCost: 5.5,
+            theoreticalQty: 180,
+            actualQty: 183,
+            reason: 'قطرات إضافية لتعزيز التركيز أو عينات تجربة للعملاء',
+          },
+          {
+            id: 'var-prf-2',
+            item: 'زيت خام بكرات روج 540 سويسري (Luzi)',
+            unit: 'جرام',
+            unitCost: 7.0,
+            theoreticalQty: 140,
+            actualQty: 140,
+            reason: 'مطابق تماماً لرصيد أسطوانة الألومنيوم (0% انحراف)',
+          },
+          {
+            id: 'var-prf-3',
+            item: 'كحول إيثيلي طبي عالي النقاوة 96% ومثبت',
+            unit: 'مل',
+            unitCost: 0.25,
+            theoreticalQty: 1200,
+            actualQty: 1225,
+            reason: 'تطاير طبيعي طفيف أثناء الكبس والتحضير بالمعمل',
+          },
+          {
+            id: 'var-prf-4',
+            item: 'زجاجات كريستال وبمب كبس ذهبي 50 مل',
+            unit: 'زجاجة',
+            unitCost: 18,
+            theoreticalQty: 35,
+            actualQty: 36,
+            reason: 'استبدال بخاخ واحد للعميل ضمن ضمان التغليف',
+          },
+        ]
+      : isCoffeeMill
+      ? [
+          {
+            id: 'var-mil-1',
+            item: 'دقيق مخبوزات فاخر استخراج 72% (كجم)',
+            unit: 'كجم',
+            unitCost: 28,
+            theoreticalQty: 42.0,
+            actualQty: 42.6,
+            reason: 'نثر دقيق طبيعي على طاولة الفرد والتجهيز بالفرن',
+          },
+          {
+            id: 'var-mil-2',
+            item: 'زبدة طبيعي للكرواسون والباتيه (كجم)',
+            unit: 'كجم',
+            unitCost: 240,
+            theoreticalQty: 8.5,
+            actualQty: 8.5,
+            reason: 'مطابق تماماً لميزان العجين المعياري (0% انحراف)',
+          },
+        ]
+      : isFashion
+      ? [
+          {
+            id: 'var-fsh-1',
+            item: 'موديلات ملابس كاجوال وجينز (جرد الباركود)',
+            unit: 'قطعة',
+            unitCost: 420,
+            theoreticalQty: 28,
+            actualQty: 28,
+            reason: 'مطابق تماماً لجرد الرفوف والباركود (0% انحراف)',
+          },
+          {
+            id: 'var-fsh-2',
+            item: 'شنط تغليف مطبوعة واستيكرات باركود مقاسات',
+            unit: 'قطعة',
+            unitCost: 6,
+            theoreticalQty: 45,
+            actualQty: 47,
+            reason: 'تغليف هدايا واستبدال مقاسات للعملاء',
+          },
+        ]
+      : isSupermarket
+      ? [
+          {
+            id: 'var-mkt-1',
+            item: 'أجبان رومي وشيدر ولانشون بالوزن (ثلاجة الألبان)',
+            unit: 'كجم',
+            unitCost: 210,
+            theoreticalQty: 11.0,
+            actualQty: 11.2,
+            reason: 'هامش تقطيع وتغليف أطباق الميزان الإلكتروني',
+          },
+          {
+            id: 'var-mkt-2',
+            item: 'سلع البقالة الجافة والمعلبات (باركود)',
+            unit: 'عبوة',
+            unitCost: 45,
+            theoreticalQty: 120,
+            actualQty: 120,
+            reason: 'مطابق تماماً لجرد الباركود (0% انحراف)',
+          },
+        ]
+      : [
+          {
+            id: 'var-1',
+            item: 'لحم بقري بلدي مفروم وشرايح (كجم)',
+            unit: 'كجم',
+            unitCost: 380,
+            theoreticalQty: 8.5,
+            actualQty: 9.1,
+            reason: 'زيادة وزن الفرد في الكفتة والبرجر عن الريسبي المعياري',
+          },
+          {
+            id: 'var-2',
+            item: 'صدور دجاج فيليه وكرسبي (كجم)',
+            unit: 'كجم',
+            unitCost: 195,
+            theoreticalQty: 12.0,
+            actualQty: 12.2,
+            reason: 'انحراف طبيعي مقبول ضمن حدود التحضير (أقل من 2%)',
+          },
+          {
+            id: 'var-3',
+            item: 'جبنة موتزاريلا وشيدر طبيعي (كجم)',
+            unit: 'كجم',
+            unitCost: 240,
+            theoreticalQty: 6.4,
+            actualQty: 7.2,
+            reason: 'إكسترا جبنة على البيتزا والساندوتشات بدون تسجيلها كإضافة مدفوعة',
+          },
+          {
+            id: 'var-4',
+            item: 'بطاطس فارم فريتس نصف مقلية (كجم)',
+            unit: 'كجم',
+            unitCost: 65,
+            theoreticalQty: 18.0,
+            actualQty: 19.5,
+            reason: 'فاقد قلي وتقديم حصص أكبر في أطباق الصالة',
+          },
+          {
+            id: 'var-5',
+            item: 'زيت قلي عباد الشمس نقي (لتر)',
+            unit: 'لتر',
+            unitCost: 85,
+            theoreticalQty: 9.0,
+            actualQty: 9.0,
+            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
+          },
+          {
+            id: 'var-6',
+            item: 'حليب كامل الدسم وكريمة خفق (لتر)',
+            unit: 'لتر',
+            unitCost: 45,
+            theoreticalQty: 14.5,
+            actualQty: 15.0,
+            reason: 'هدير تبخير الحليب في بار الكافيه',
+          },
+        ];
 
   // 8. Delivery Drivers Financial Settlement (Enterprise Drivers Report)
   const driverSettlements = React.useMemo(() => {
@@ -832,29 +772,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   });
 
   // 10. COGS & P&L
-  const estimatedCogs = completedOrders.reduce((sum, o) => {
-    return (
-      sum +
-      o.items.reduce((iSum, item) => iSum + item.product.cost * item.quantity, 0)
-    );
-  }, 0);
+  const estimatedCogs = sumMoney(
+    completedOrders.flatMap((o) =>
+      o.items.map((item) => multiplyMoney(item.product.cost, item.quantity))
+    )
+  );
   const periodExpenses = expenses.filter((e) =>
     isDateInPeriod(resolveExpenseDate(e.date), periodFilter)
   );
-  const totalExpenses = periodExpenses.reduce((sum, e) => sum + e.amount, 0);
-  const grossProfit = netSales - estimatedCogs;
-  const netOperatingProfit = grossProfit - totalExpenses;
+  const totalExpenses = sumMoney(periodExpenses.map((e) => e.amount));
+  const grossProfit = subtractMoney(netSales, estimatedCogs);
+  const netOperatingProfit = subtractMoney(grossProfit, totalExpenses);
 
   // 11. Menu Engineering
   const productPerformance = products.map((prod) => {
-    const soldQty = completedOrders.reduce((acc, ord) => {
-      const matchingItems = ord.items.filter((i) => i.product.id === prod.id);
-      return acc + matchingItems.reduce((s, i) => s + i.quantity, 0);
-    }, 0);
-    const unitProfit = Math.max(0, prod.price - prod.cost);
+    const soldQty = roundQuantity(
+      completedOrders.reduce((acc, ord) => {
+        const matchingItems = ord.items.filter((i) => i.product.id === prod.id);
+        return acc + matchingItems.reduce((s, i) => s + i.quantity, 0);
+      }, 0)
+    );
+    const unitProfit = Math.max(0, subtractMoney(prod.price, prod.cost));
     const profitMarginPct =
       prod.price > 0 ? Math.round((unitProfit / prod.price) * 100) : 0;
-    const totalProfitGenerated = soldQty * unitProfit;
+    const totalProfitGenerated = multiplyMoney(unitProfit, soldQty);
 
     return {
       product: prod,
@@ -1229,7 +1170,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             label: 'تحليل ربحية الأصناف',
             icon: PieChart,
           },
-        ].map((tab) => {
+        ]
+          .filter(
+            (tab) =>
+              userRole !== 'cashier' ||
+              (tab.id !== 'pnl' && tab.id !== 'menu_engineering')
+          )
+          .map((tab) => {
           const Icon = tab.icon;
           const active = activeReportSubTab === tab.id;
           return (
@@ -1262,15 +1209,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        <div className="p-4">
-          <div className="text-[11px] font-semibold text-[#525A65]">تكلفة البضاعة (COGS)</div>
-          <div className="text-lg font-bold font-mono text-rose-700 mt-1 tabular-nums">
-            {formatCurrency(estimatedCogs, currency, dialect)}
+        {userRole !== 'cashier' && (
+          <div className="p-4">
+            <div className="text-[11px] font-semibold text-[#525A65]">تكلفة البضاعة (COGS)</div>
+            <div className="text-lg font-bold font-mono text-rose-700 mt-1 tabular-nums">
+              {formatCurrency(estimatedCogs, currency, dialect)}
+            </div>
+            <div className="text-[11px] text-rose-600 font-mono mt-1 tabular-nums">
+              {netSales > 0 ? ((estimatedCogs / netSales) * 100).toFixed(1) : '0.0'}% من الإيراد
+            </div>
           </div>
-          <div className="text-[11px] text-rose-600 font-mono mt-1 tabular-nums">
-            {netSales > 0 ? ((estimatedCogs / netSales) * 100).toFixed(1) : '0.0'}% من الإيراد
-          </div>
-        </div>
+        )}
 
         <div className="p-4">
           <div className="text-[11px] font-semibold text-[#525A65]">المصروفات التشغيلية</div>
@@ -1282,15 +1231,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        <div className="p-4 bg-[#0B0F14] text-white">
-          <div className="text-[11px] font-semibold text-slate-300">صافي أرباح التشغيل</div>
-          <div className="text-lg font-bold font-mono text-emerald-400 mt-1 tabular-nums">
-            {formatCurrency(netOperatingProfit, currency, dialect)}
+        {userRole !== 'cashier' && (
+          <div className="p-4 bg-[#0B0F14] text-white">
+            <div className="text-[11px] font-semibold text-slate-300">صافي أرباح التشغيل</div>
+            <div className="text-lg font-bold font-mono text-emerald-400 mt-1 tabular-nums">
+              {formatCurrency(netOperatingProfit, currency, dialect)}
+            </div>
+            <div className="text-[11px] text-emerald-300/90 font-mono mt-1 font-semibold tabular-nums">
+              هامش: {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : '0.0'}%
+            </div>
           </div>
-          <div className="text-[11px] text-emerald-300/90 font-mono mt-1 font-semibold tabular-nums">
-            هامش: {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : '0.0'}%
-          </div>
-        </div>
+        )}
 
         <div className="p-4 col-span-2 md:col-span-1">
           <div className="text-[11px] font-semibold text-[#525A65]">ضريبة القيمة المضافة المحصلة</div>
@@ -1699,7 +1650,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 ].map((pm, idx) => {
                   const totalPayments = Math.max(
                     1,
-                    cashSalesTotal + cardSalesTotal + instapaySalesTotal + creditDueTotal
+                    sumMoney([cashSalesTotal, cardSalesTotal, instapaySalesTotal, creditDueTotal])
                   );
                   const pct = (pm.amount / totalPayments) * 100;
                   const PmIcon = pm.icon;
@@ -1840,40 +1791,48 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-slate-800">
-                  {inventoryVarianceItems.map((v) => {
-                    const diffQty = v.actualQty - v.theoreticalQty;
-                    const diffCost = diffQty * v.unitCost;
-                    const diffPct =
-                      v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
-                    return (
-                      <tr key={v.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-bold text-slate-900">{v.item}</td>
-                        <td className="p-3 font-mono font-medium text-slate-700 tabular-nums">
-                          {v.theoreticalQty} {v.unit}
-                        </td>
-                        <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
-                          {v.actualQty} {v.unit}
-                        </td>
-                        <td className="p-3 font-mono font-bold tabular-nums">
-                          {diffQty <= 0.01 ? (
-                            <span className="text-emerald-700">0.00 (مطابق)</span>
-                          ) : (
-                            <span className="text-rose-700">
-                              +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 font-mono font-bold tabular-nums">
-                          {diffCost <= 1 ? (
-                            <span className="text-emerald-700">0 ج.م</span>
-                          ) : (
-                            <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
-                          )}
-                        </td>
-                        <td className="p-3 text-slate-600">{v.reason}</td>
-                      </tr>
-                    );
-                  })}
+                  {inventoryVarianceItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-xs text-slate-500">
+                        لا توجد بيانات انحراف معياري مسجلة حتى الآن — يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون.
+                      </td>
+                    </tr>
+                  ) : (
+                    inventoryVarianceItems.map((v) => {
+                      const diffQty = v.actualQty - v.theoreticalQty;
+                      const diffCost = diffQty * v.unitCost;
+                      const diffPct =
+                        v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
+                      return (
+                        <tr key={v.id} className="hover:bg-slate-50">
+                          <td className="p-3 font-bold text-slate-900">{v.item}</td>
+                          <td className="p-3 font-mono font-medium text-slate-700 tabular-nums">
+                            {v.theoreticalQty} {v.unit}
+                          </td>
+                          <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
+                            {v.actualQty} {v.unit}
+                          </td>
+                          <td className="p-3 font-mono font-bold tabular-nums">
+                            {diffQty <= 0.01 ? (
+                              <span className="text-emerald-700">0.00 (مطابق)</span>
+                            ) : (
+                              <span className="text-rose-700">
+                                +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 font-mono font-bold tabular-nums">
+                            {diffCost <= 1 ? (
+                              <span className="text-emerald-700">0 ج.م</span>
+                            ) : (
+                              <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
+                            )}
+                          </td>
+                          <td className="p-3 text-slate-600">{v.reason}</td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -2859,7 +2818,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       )}
 
       {/* SUB-TAB 4: PROFIT & LOSS STATEMENT */}
-      {activeReportSubTab === 'pnl' && (
+      {userRole !== 'cashier' && activeReportSubTab === 'pnl' && (
         <div className="space-y-5">
           <ExecutiveFinancialCharts
             orders={orders}
@@ -2888,7 +2847,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 إجمالي تكلفة الخامات والمصروفات
               </div>
               <div className="text-2xl font-bold font-mono text-rose-700 tabular-nums tracking-tight">
-                {formatCurrency(totalExpenses + estimatedCogs, currency, dialect)}
+                {formatCurrency(addMoney(totalExpenses, estimatedCogs), currency, dialect)}
               </div>
               <div className="mt-2 text-xs text-slate-500">
                 شامل تكلفة البضاعة والخامات والمصروفات التشغيلية
@@ -2912,7 +2871,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       )}
 
       {/* SUB-TAB 5: MENU ENGINEERING */}
-      {activeReportSubTab === 'menu_engineering' && (
+      {userRole !== 'cashier' && activeReportSubTab === 'menu_engineering' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-200">

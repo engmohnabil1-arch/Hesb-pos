@@ -148,13 +148,18 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
   const finalizeSetupWithVerifiedLicense = (
     verifiedActivity: BusinessActivityMode,
     durationLabelAr: string,
-    customerNameFromToken?: string
+    customerNameFromToken?: string,
+    forcedSalonGender?: 'men_barber' | 'women_salon'
   ) => {
     const cleanStore = storeNameInput.trim() || customerNameFromToken || '';
+    const resolvedSalonGender = forcedSalonGender || salonGender;
+    if (forcedSalonGender) {
+      setSalonGender(forcedSalonGender);
+    }
 
     saveDeviceSetupWizardLock({
       activityMode: verifiedActivity,
-      salonGenderMode: salonGender,
+      salonGenderMode: resolvedSalonGender,
       dedicatedRole: selectedRole,
       customStoreName: cleanStore || undefined,
       cleanStart,
@@ -180,7 +185,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
 
     onCompleteSetup({
       activityMode: verifiedActivity,
-      salonGenderMode: salonGender,
+      salonGenderMode: resolvedSalonGender,
       dedicatedMode: nextDedicated,
       customStoreName: cleanStore || undefined,
       cleanStart,
@@ -223,13 +228,15 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
       verification.activityMode,
       cleanStore,
       verification.expiresAt,
-      verification.durationLabelAr
+      verification.durationLabelAr,
+      verification.salonGenderMode
     );
 
     finalizeSetupWithVerifiedLicense(
       verification.activityMode,
       verification.durationLabelAr,
-      verification.customerName
+      verification.customerName,
+      verification.salonGenderMode
     );
   };
 
@@ -244,7 +251,8 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         finalizeSetupWithVerifiedLicense(
           res.activityMode,
           res.state.durationLabelAr,
-          res.state.customerName
+          res.state.customerName,
+          res.salonGenderMode
         );
       } else {
         setErrorMsg(

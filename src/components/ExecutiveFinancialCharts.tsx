@@ -51,16 +51,79 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
     return map;
   }, [products]);
 
-  // Aggregate time series based on horizon
+  // Parse real dates from orders & expenses without injecting synthetic numbers
+  const resolveOrderDate = (ord: Order): Date | null => {
+    if (ord.createdAtIso) {
+      const parsed = new Date(ord.createdAtIso);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    const raw = (ord.timestamp || '').trim();
+    if (!raw) return null;
+    if (raw.includes('اليوم')) return new Date();
+    if (raw.includes('أمس') || raw.includes('امس')) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      return y;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      const parsed = new Date(raw);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
+      return new Date();
+    }
+    return null;
+  };
+
+  const resolveExpenseDate = (exp: Expense): Date | null => {
+    const raw = (exp.date || '').trim();
+    if (!raw) return null;
+    if (raw.includes('اليوم')) return new Date();
+    if (raw.includes('أمس') || raw.includes('امس')) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      return y;
+    }
+    const parsed = new Date(raw);
+    return !Number.isNaN(parsed.getTime()) ? parsed : null;
+  };
+
+  const getOrderHour = (ord: Order): number | null => {
+    const ts = ord.timestamp || '';
+    const matchH = ts.match(/(\d+):/);
+    if (matchH) {
+      let ordH = parseInt(matchH[1], 10);
+      const isPM = ts.includes('م') || ts.includes('PM');
+      const isAM = ts.includes('ص') || ts.includes('AM');
+      if (isPM && ordH < 12) ordH += 12;
+      if (isAM && ordH === 12) ordH = 0;
+      return ordH;
+    }
+    const d = resolveOrderDate(ord);
+    return d ? d.getHours() : null;
+  };
+
+  // Aggregate time series strictly from real orders & expenses
   const timeSeriesData: TimePointData[] = useMemo(() => {
     const now = new Date();
+    const todayKey = now.toDateString();
     const completedOrders = orders.filter((o) => o.status === 'completed');
 
     if (horizon === 'today') {
-      // 12 2-hour blocks: 00:00 - 02:00 up to 22:00 - 24:00
-      const blocks: TimePointData[] = [];
+      const todayOrders = completedOrders.filter((ord) => {
+        const d = resolveOrderDate(ord);
+        return d ? d.toDateString() === todayKey : false;
+      });
+      const todayExpensesTotal = expenses
+        .filter((exp) => {
+          const d = resolveExpenseDate(exp);
+          return d ? d.toDateString() === todayKey : false;
+        })
+        .reduce((sum, exp) => sum + exp.amount, 0);
+      const totalTodayRev = todayOrders.reduce((sum, o) => sum + o.total, 0);
 
-      for (let h = 8; h <= 24; h += 2) {
+      const blocks: TimePointData[] = [];
+      for (let h = 8; h <= 22; h += 2) {
         const startH = h;
         const endH = h + 2;
         const startLabel = `${startH > 12 ? startH - 12 : startH}:00 ${startH >= 12 ? 'م' : 'ص'}`;
@@ -72,24 +135,10 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         let blockCogs = 0;
         let blockOrdersCount = 0;
 
-        completedOrders.forEach((ord) => {
-          // Check if order belongs to this block
-          const ordDate = ord.timestamp; // e.g. "10:30 ص" or full date
-          let matches = false;
-          if (ordDate) {
-            // Parse order hour
-            const isPM = ordDate.includes('م') || ordDate.includes('PM');
-            const matchH = ordDate.match(/(\d+):/);
-            if (matchH) {
-              let ordH = parseInt(matchH[1], 10);
-              if (isPM && ordH < 12) ordH += 12;
-              if (!isPM && ordH === 12) ordH = 0;
-              if (ordH >= startH && ordH < endH) {
-                matches = true;
-              }
-            }
-          }
-          if (matches) {
+        todayOrders.forEach((ord) => {
+          const ordH = getOrderHour(ord);
+          const matchesFirstBlock = ordH !== null && ordH < 8 && h === 8;
+          if ((ordH !== null && ordH >= startH && ordH < endH) || matchesFirstBlock) {
             blockRev += ord.total;
             blockOrdersCount += 1;
             ord.items.forEach((it) => {
@@ -99,16 +148,12 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           }
         });
 
-        // Add realistic baseline if day is just starting so chart looks gorgeous
-        if (blockRev === 0 && h >= 10 && h <= 22) {
-          const pseudoOrderCount = h === 14 || h === 20 ? 5 : 3;
-          const pseudoAvgRev = 140;
-          blockRev = pseudoOrderCount * pseudoAvgRev;
-          blockCogs = blockRev * 0.42;
-          blockOrdersCount = pseudoOrderCount;
-        }
-
-        const blockExp = Math.round(blockRev * 0.12);
+        const blockExp =
+          totalTodayRev > 0
+            ? (todayExpensesTotal * blockRev) / totalTodayRev
+            : h === 8
+            ? todayExpensesTotal
+            : 0;
         const totalCost = blockCogs + blockExp;
         const netProfit = blockRev - totalCost;
         const marginPct = blockRev > 0 ? (netProfit / blockRev) * 100 : 0;
@@ -133,8 +178,9 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       const dayNames = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
       for (let i = 6; i >= 0; i--) {
-        const d = new Date();
+        const d = new Date(now);
         d.setDate(now.getDate() - i);
+        const dayKey = d.toDateString();
         const dayOfWeek = dayNames[d.getDay()];
         const dateStr = `${d.getDate()}/${d.getMonth() + 1}`;
         const isToday = i === 0;
@@ -143,28 +189,25 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         let dayCogs = 0;
         let dayOrdersCount = 0;
 
-        if (isToday) {
-          completedOrders.forEach((ord) => {
+        completedOrders.forEach((ord) => {
+          const ordDate = resolveOrderDate(ord);
+          if (ordDate && ordDate.toDateString() === dayKey) {
             dayRev += ord.total;
             dayOrdersCount += 1;
             ord.items.forEach((it) => {
               const cost = productCostMap.get(it.product.id) ?? it.product.cost ?? 0;
               dayCogs += cost * it.quantity;
             });
-          });
-        }
+          }
+        });
 
-        // Realistic seed weighted by day of week if dataset is small
-        if (dayRev === 0) {
-          const weekendMultiplier = dayOfWeek === 'الجمعة' || dayOfWeek === 'الخميس' ? 1.45 : 1.0;
-          const baseOrders = Math.round((28 + ((i * 7) % 15)) * weekendMultiplier);
-          const baseAvgTicket = 125 + ((i * 13) % 40);
-          dayRev = Math.round(baseOrders * baseAvgTicket);
-          dayCogs = Math.round(dayRev * (0.38 + ((i * 3) % 6) / 100));
-          dayOrdersCount = baseOrders;
-        }
+        const dayExp = expenses
+          .filter((exp) => {
+            const expDate = resolveExpenseDate(exp);
+            return expDate ? expDate.toDateString() === dayKey : false;
+          })
+          .reduce((sum, exp) => sum + exp.amount, 0);
 
-        const dayExp = Math.round(dayRev * 0.14 + ((i * 20) % 80));
         const totalCost = dayCogs + dayExp;
         const netProfit = dayRev - totalCost;
         const marginPct = dayRev > 0 ? (netProfit / dayRev) * 100 : 0;
@@ -186,6 +229,9 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
     // 30 days (grouped by 5-day intervals = 6 buckets)
     const buckets: TimePointData[] = [];
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+
     for (let b = 5; b >= 0; b--) {
       const bucketName =
         b === 0
@@ -200,22 +246,60 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           ? 'من 21-25 يوماً'
           : 'من 26-30 يوماً';
 
-      const baseRev = Math.round(18500 + ((b * 3241) % 7200));
-      const baseCogs = Math.round(baseRev * 0.41);
-      const baseExp = Math.round(baseRev * 0.15);
-      const totalCost = baseCogs + baseExp;
-      const netProfit = baseRev - totalCost;
-      const marginPct = baseRev > 0 ? (netProfit / baseRev) * 100 : 0;
+      const minDaysAgo = b * 5;
+      const maxDaysAgo = minDaysAgo + 4;
+
+      let bucketRev = 0;
+      let bucketCogs = 0;
+      let bucketOrdersCount = 0;
+      let bucketExp = 0;
+
+      completedOrders.forEach((ord) => {
+        const ordDate = resolveOrderDate(ord);
+        if (!ordDate) return;
+        const ordDayStart = new Date(
+          ordDate.getFullYear(),
+          ordDate.getMonth(),
+          ordDate.getDate()
+        ).getTime();
+        const diffDays = Math.floor((todayStart - ordDayStart) / dayMs);
+        if (diffDays >= minDaysAgo && diffDays <= maxDaysAgo) {
+          bucketRev += ord.total;
+          bucketOrdersCount += 1;
+          ord.items.forEach((it) => {
+            const cost = productCostMap.get(it.product.id) ?? it.product.cost ?? 0;
+            bucketCogs += cost * it.quantity;
+          });
+        }
+      });
+
+      expenses.forEach((exp) => {
+        const expDate = resolveExpenseDate(exp);
+        if (!expDate) return;
+        const expDayStart = new Date(
+          expDate.getFullYear(),
+          expDate.getMonth(),
+          expDate.getDate()
+        ).getTime();
+        const diffDays = Math.floor((todayStart - expDayStart) / dayMs);
+        if (diffDays >= minDaysAgo && diffDays <= maxDaysAgo) {
+          bucketExp += exp.amount;
+        }
+      });
+
+      const totalCost = bucketCogs + bucketExp;
+      const netProfit = bucketRev - totalCost;
+      const marginPct = bucketRev > 0 ? (netProfit / bucketRev) * 100 : 0;
 
       buckets.push({
         label: bucketName,
         shortLabel: b === 0 ? 'الحالية' : `فترة -${b}`,
-        revenue: baseRev,
-        cogs: baseCogs,
-        expenses: baseExp,
-        totalCost,
-        netProfit,
-        ordersCount: Math.round(baseRev / 135),
+        revenue: Math.round(bucketRev),
+        cogs: Math.round(bucketCogs),
+        expenses: Math.round(bucketExp),
+        totalCost: Math.round(totalCost),
+        netProfit: Math.round(netProfit),
+        ordersCount: bucketOrdersCount,
         marginPct: Math.round(marginPct),
       });
     }
@@ -744,47 +828,39 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
             {/* Stacked Waterfall Strip */}
             <div className="h-7 w-full rounded-lg overflow-hidden flex bg-slate-200 border border-slate-300/70">
-              <div
-                className="h-full bg-emerald-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
-                style={{ width: `${Math.max(5, periodTotals.marginPct)}%` }}
-                title={`صافي الربح: ${periodTotals.marginPct.toFixed(1)}%`}
-              >
-                ربح {periodTotals.marginPct.toFixed(0)}%
-              </div>
-              <div
-                className="h-full bg-rose-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
-                style={{
-                  width: `${
-                    periodTotals.revenue > 0
-                      ? (periodTotals.cogs / periodTotals.revenue) * 100
-                      : 40
-                  }%`,
-                }}
-                title="تكلفة البضاعة (COGS)"
-              >
-                خامات{' '}
-                {periodTotals.revenue > 0
-                  ? ((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)
-                  : 40}
-                %
-              </div>
-              <div
-                className="h-full bg-amber-500 flex items-center justify-center text-[11px] font-bold text-slate-950 truncate px-1.5"
-                style={{
-                  width: `${
-                    periodTotals.revenue > 0
-                      ? (periodTotals.expenses / periodTotals.revenue) * 100
-                      : 15
-                  }%`,
-                }}
-                title="المصروفات التشغيلية (OPEX)"
-              >
-                مصاريف{' '}
-                {periodTotals.revenue > 0
-                  ? ((periodTotals.expenses / periodTotals.revenue) * 100).toFixed(0)
-                  : 15}
-                %
-              </div>
+              {periodTotals.revenue <= 0 ? (
+                <div className="h-full w-full flex items-center justify-center text-[11px] font-semibold text-slate-600">
+                  لا توجد مبيعات مسجلة لهذه الفترة حتى الآن (0%)
+                </div>
+              ) : (
+                <>
+                  <div
+                    className="h-full bg-emerald-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
+                    style={{ width: `${Math.max(0, periodTotals.marginPct)}%` }}
+                    title={`صافي الربح: ${periodTotals.marginPct.toFixed(1)}%`}
+                  >
+                    ربح {Math.max(0, periodTotals.marginPct).toFixed(0)}%
+                  </div>
+                  <div
+                    className="h-full bg-rose-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
+                    style={{
+                      width: `${(periodTotals.cogs / periodTotals.revenue) * 100}%`,
+                    }}
+                    title="تكلفة البضاعة (COGS)"
+                  >
+                    خامات {((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)}%
+                  </div>
+                  <div
+                    className="h-full bg-amber-500 flex items-center justify-center text-[11px] font-bold text-slate-950 truncate px-1.5"
+                    style={{
+                      width: `${(periodTotals.expenses / periodTotals.revenue) * 100}%`,
+                    }}
+                    title="المصروفات التشغيلية (OPEX)"
+                  >
+                    مصاريف {((periodTotals.expenses / periodTotals.revenue) * 100).toFixed(0)}%
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">

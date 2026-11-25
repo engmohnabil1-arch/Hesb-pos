@@ -15,6 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
+import {
+  getSavedPrinterConfig,
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
 
 export interface PatisserieCustomOrderItem {
   nameAr: string;
@@ -292,9 +298,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       const raw = localStorage.getItem('hisba_patisserie_cake_orders_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor('patisserie_sweets')) return [];
     return [
       {
         id: 'ck-101',
@@ -341,6 +348,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
 
   const saveCakeReservations = (next: CakeReservationRecord[]) => {
     setCakeReservations(next);
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem('hisba_patisserie_cake_orders_v1', JSON.stringify(next));
     } catch (_e) {}
@@ -365,57 +373,100 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const calculatedCakeRemaining = Math.max(0, calculatedTotalCakePrice - parsedCakeDeposit);
 
   const printCustomCakeTicket80mm = (rec: CakeReservationRecord) => {
-    const win = window.open('', '_blank', 'width=420,height=720');
-    if (!win) return;
-    const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>إيصال حجز تورتة وأمر تشغيل المعمل - ${rec.orderCode}</title>
-  <style>
-    @page { size: 80mm auto; margin: 2mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', Tahoma, sans-serif; }
-    body { margin: 0; padding: 6px; width: 76mm; color: #000; background: #fff; font-size: 12px; }
-    .box { border: 2px solid #000; border-radius: 6px; padding: 6px; margin-bottom: 8px; }
-    .title { font-size: 14px; font-weight: 700; text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 4px; margin-bottom: 5px; }
-    .row { display: flex; justify-content: space-between; margin: 3px 0; font-size: 11px; }
-    .cut { border-top: 2px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; font-weight: 700; padding-top: 4px; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <div class="title">${storeName}<br/>إيصال حجز تورتة وعربون عميل (${rec.orderCode})</div>
-    <div class="row"><span>العميل:</span><strong>${rec.customerName} (${rec.customerPhone})</strong></div>
-    <div class="row"><span>موعد الاستلام:</span><strong>${rec.deliveryDateTime}</strong></div>
-    <div class="row"><span>المقاس:</span><strong>${rec.cakeSizeLabel}</strong></div>
-    <div class="row"><span>الحشو:</span><strong>${rec.cakeFlavorLabel}</strong></div>
-    <div class="row"><span>الكتابة:</span><strong>${rec.inscriptionText}</strong></div>
-    <hr/>
-    <div class="row"><span>إجمالي التورتة والملحقات:</span><strong>${rec.totalCakePrice} ج.م</strong></div>
-    <div class="row"><span>العربون المدفوع:</span><strong>${rec.depositPaid} ج.م</strong></div>
-    <div class="row" style="font-size:13px;"><span>المتبقي عند الاستلام:</span><strong>${rec.remainingBalance} ج.م</strong></div>
-    ${
+    const esc = (raw: string) =>
+      String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const cfg = getSavedPrinterConfig();
+    const paperWidth: '80mm' | '58mm' = cfg.paperWidth === '58mm' ? '58mm' : '80mm';
+    const isElectronEnv =
+      typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
+
+    const customerBody = [
+      `<div class="receipt-page customer-page">`,
+      `  <div class="center">`,
+      `    <div class="title">${esc(storeName)}</div>`,
+      `    <div class="badge-outline">إيصال حجز تورتة وعربون عميل (${esc(rec.orderCode)})</div>`,
+      `  </div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>العميل:</span><span>${esc(rec.customerName)} (${esc(rec.customerPhone)})</span></div>`,
+      `  <div class="row"><span>موعد الاستلام:</span><span dir="ltr">${esc(rec.deliveryDateTime)}</span></div>`,
+      `  <div class="row"><span>المقاس:</span><span>${esc(rec.cakeSizeLabel)}</span></div>`,
+      `  <div class="row"><span>الحشو:</span><span>${esc(rec.cakeFlavorLabel)}</span></div>`,
+      `  <div class="row"><span>الكتابة:</span><span>${esc(rec.inscriptionText)}</span></div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>إجمالي التورتة والملحقات:</span><span dir="ltr">${rec.totalCakePrice} ج.م</span></div>`,
+      `  <div class="row"><span>العربون المدفوع:</span><span dir="ltr">${rec.depositPaid} ج.م</span></div>`,
+      `  <div class="total-box"><span>المتبقي عند الاستلام:</span><span dir="ltr">${rec.remainingBalance} ج.م</span></div>`,
       rec.standDepositAmount > 0
-        ? `<div class="row" style="border-top:1px solid #000;padding-top:4px;margin-top:4px;"><span>تأمين عهدة مسترد (${rec.standName}):</span><strong>+${rec.standDepositAmount} ج.م (يُرد عند إرجاع الاستاند)</strong></div>`
-        : ''
+        ? `  <div class="row"><span>تأمين عهدة مسترد (${esc(rec.standName || '')}):</span><span dir="ltr">+${rec.standDepositAmount} ج.م</span></div>`
+        : '',
+      `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+      `</div>`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const buildBakeryBody = (withPageBreak: boolean) =>
+      [
+        `<div class="receipt-page ${withPageBreak ? 'kitchen-page page-break' : 'kitchen-page'}">`,
+        `  <div class="solid-banner">أمر تشغيل معمل التورت (${esc(rec.orderCode)})</div>`,
+        `  <div class="hr"></div>`,
+        `  <div class="row"><span>تاريخ التسليم:</span><span dir="ltr">${esc(rec.deliveryDateTime)}</span></div>`,
+        `  <div class="row"><span>المقاس:</span><span>${esc(rec.cakeSizeLabel)}</span></div>`,
+        `  <div class="row"><span>الحشو:</span><span>${esc(rec.cakeFlavorLabel)}</span></div>`,
+        `  <div class="box"><div class="center sub-bold">عبارة الكتابة:</div><div class="center title" style="margin-top:2px;">«${esc(rec.inscriptionText)}»</div></div>`,
+        `  <div class="row"><span>صورة شيت سكر:</span><span>${rec.hasPhotoSheet ? 'نعم (مرفق صورة)' : 'لا'}</span></div>`,
+        `  <div class="row"><span>الاستاند:</span><span>${esc(rec.standName || 'قاعدة عادية')}</span></div>`,
+        `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+        `</div>`,
+      ].join('\n');
+
+    const cashierPrinter = cfg.cashierPrinterName || undefined;
+    const kitchenPrinter =
+      cfg.kitchenPrinterEnabled &&
+      cfg.kitchenPrinterMode === 'windows_printer' &&
+      cfg.kitchenPrinterName
+        ? cfg.kitchenPrinterName
+        : cashierPrinter;
+
+    if (isElectronEnv || cfg.separateBrowserSlips !== false) {
+      const customerDoc = wrapThermalDocumentHtml(
+        customerBody,
+        `إيصال حجز تورتة - ${rec.orderCode}`,
+        paperWidth
+      );
+      const bakeryDoc = wrapThermalDocumentHtml(
+        buildBakeryBody(false),
+        `أمر تشغيل معمل - ${rec.orderCode}`,
+        paperWidth
+      );
+      printHtmlDocumentViaIframe(customerDoc, {
+        paperWidth,
+        printerName: cashierPrinter,
+        onAfterPrint: () => {
+          setTimeout(() => {
+            printHtmlDocumentViaIframe(bakeryDoc, {
+              paperWidth,
+              printerName: kitchenPrinter,
+            });
+          }, 160);
+        },
+      });
+      return;
     }
-  </div>
-  <div class="cut">--- يُفصل ويرسل لمعمل الحلواني والتزيين ---</div>
-  <div class="box">
-    <div class="title">أمر تشغيل معمل التورت (${rec.orderCode})</div>
-    <div class="row"><span>تاريخ التسليم:</span><strong>${rec.deliveryDateTime}</strong></div>
-    <div class="row"><span>المقاس:</span><strong>${rec.cakeSizeLabel}</strong></div>
-    <div class="row"><span>الحشو:</span><strong>${rec.cakeFlavorLabel}</strong></div>
-    <div class="row"><span>عبارة الكتابة:</span><strong style="font-size:13px;">«${rec.inscriptionText}»</strong></div>
-    <div class="row"><span>صورة شيت سكر:</span><strong>${rec.hasPhotoSheet ? 'نعم (مرفق صورة)' : 'لا'}</strong></div>
-    <div class="row"><span>الاستاند:</span><strong>${rec.standName || 'قاعدة عادية'}</strong></div>
-  </div>
-  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
-</body>
-</html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+
+    const combinedDoc = wrapThermalDocumentHtml(
+      `${customerBody}\n${buildBakeryBody(true)}`,
+      `إيصال حجز تورتة وأمر تشغيل المعمل - ${rec.orderCode}`,
+      paperWidth
+    );
+    printHtmlDocumentViaIframe(combinedDoc, {
+      paperWidth,
+      printerName: cashierPrinter,
+    });
   };
 
   const handleCreateCakeReservation = (sendToPosCart: boolean) => {

@@ -70,24 +70,22 @@ export const Navigation: React.FC<NavigationProps> = ({
 }) => {
   const [isServicesHubOpen, setIsServicesHubOpen] = useState(false);
 
-  const isNonRestaurant =
+  const hasKitchenKds =
+    businessType === 'restaurant_cafe' ||
+    businessType === 'cafe_only' ||
+    businessType === 'patisserie_sweets' ||
     businessType === 'coffee_mill_only' ||
-    businessType === 'supermarket' ||
-    businessType === 'retail_fashion' ||
-    businessType === 'gym_fitness' ||
-    businessType === 'electrical_hardware' ||
-    businessType === 'bookstore_stationary' ||
-    businessType === 'perfumery' ||
-    businessType === 'produce_market' ||
-    businessType === 'beauty_salon' ||
-    businessType === 'general_commercial';
+    businessType === 'both';
 
   const showKds =
-    !isNonRestaurant &&
+    hasKitchenKds &&
     (kitchenWorkflow === 'printer_plus_kds' ||
       kitchenWorkflow === 'hybrid_printers_kds');
 
-  const showTables = !isNonRestaurant && businessType !== 'patisserie_sweets';
+  const showTables =
+    businessType === 'restaurant_cafe' ||
+    businessType === 'cafe_only' ||
+    businessType === 'both';
   const isEn = normalizeLang(dialect) === 'en';
 
   const kdsLabel = isEn
@@ -96,6 +94,8 @@ export const Navigation: React.FC<NavigationProps> = ({
     ? 'شاشة البار'
     : businessType === 'patisserie_sweets'
     ? 'شاشة المعمل والتورت (KDS)'
+    : businessType === 'coffee_mill_only'
+    ? 'شاشة الفرن والبيكري (KDS)'
     : 'شاشة المطبخ (KDS)';
 
   const showDelivery =

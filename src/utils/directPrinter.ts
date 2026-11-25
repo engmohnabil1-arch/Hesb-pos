@@ -8,6 +8,7 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency, generateSvgQrMatrix } from './formatters';
+import { multiplyMoney, roundQuantity } from './money';
 import { generateZatcaTlvBase64 } from './taxAndEInvoicingEngine';
 
 // ESC/POS Command Constants
@@ -97,10 +98,12 @@ export async function checkLocalBridgeAlive(): Promise<{
   const currentPort = getActiveBridgePort();
   const portsToTry = [currentPort, ...CANDIDATE_BRIDGE_PORTS.filter((p) => p !== currentPort)];
 
-  for (const port of portsToTry) {
+  const probePort = async (
+    port: number
+  ): Promise<{ online: true; usbPrinter: string; port: number } | null> => {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 450);
+      const timer = setTimeout(() => ctrl.abort(), 320);
       const res = await fetch(`http://127.0.0.1:${port}/ping`, {
         method: 'GET',
         signal: ctrl.signal,
@@ -109,13 +112,20 @@ export async function checkLocalBridgeAlive(): Promise<{
       if (res.ok) {
         const json = await res.json();
         if (json && json.ok) {
-          setActiveBridgePort(port);
-          localBridgeVerifiedOnline = true;
-          localBridgeUsbPrinterName = json.usbPrinter || '';
-          return { online: true, usbPrinter: localBridgeUsbPrinterName, port };
+          return { online: true, usbPrinter: json.usbPrinter || '', port };
         }
       }
     } catch {}
+    return null;
+  };
+
+  const results = await Promise.all(portsToTry.map((p) => probePort(p)));
+  const hit = results.find((r) => r !== null);
+  if (hit) {
+    setActiveBridgePort(hit.port);
+    localBridgeVerifiedOnline = true;
+    localBridgeUsbPrinterName = hit.usbPrinter;
+    return hit;
   }
 
   localBridgeVerifiedOnline = false;
@@ -136,14 +146,23 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(chunks.join(''));
 }
 
-export function getSavedPrinterConfig(): {
+export interface SavedPrinterConfig {
   mode: 'bluetooth' | 'network_ip' | 'usb_otg' | 'system_print';
   ip: string;
   port: number;
   paperWidth: '80mm' | '58mm' | 'A4';
   autoCut: boolean;
   drawerKick: boolean;
-} {
+  cashierPrinterName: string;
+  kitchenPrinterEnabled: boolean;
+  kitchenPrinterMode: 'same_printer_cut' | 'network_ip' | 'windows_printer';
+  kitchenPrinterIp: string;
+  kitchenPrinterPort: number;
+  kitchenPrinterName: string;
+  separateBrowserSlips: boolean;
+}
+
+export function getSavedPrinterConfig(): SavedPrinterConfig {
   try {
     const mode = (localStorage.getItem('hisba_printer_mode') as any) || 'system_print';
     const ip = (localStorage.getItem('hisba_printer_ip') || '192.168.1.200').trim();
@@ -151,7 +170,34 @@ export function getSavedPrinterConfig(): {
     const paperWidth = (localStorage.getItem('hisba_printer_paper_width') as any) || '80mm';
     const autoCut = localStorage.getItem('hisba_printer_autocut') !== 'false';
     const drawerKick = localStorage.getItem('hisba_printer_drawer_kick') !== 'false';
-    return { mode, ip, port, paperWidth, autoCut, drawerKick };
+    const cashierPrinterName = (localStorage.getItem('hisba_cashier_printer_name') || '').trim();
+    const kitchenPrinterEnabled =
+      localStorage.getItem('hisba_kitchen_printer_enabled') !== 'false';
+    const kitchenPrinterMode =
+      (localStorage.getItem('hisba_kitchen_printer_mode') as any) || 'same_printer_cut';
+    const kitchenPrinterIp = (
+      localStorage.getItem('hisba_kitchen_printer_ip') || '192.168.1.201'
+    ).trim();
+    const kitchenPrinterPort =
+      parseInt(localStorage.getItem('hisba_kitchen_printer_port') || '9100', 10) || 9100;
+    const kitchenPrinterName = (localStorage.getItem('hisba_kitchen_printer_name') || '').trim();
+    const separateBrowserSlips =
+      localStorage.getItem('hisba_separate_browser_slips') !== 'false';
+    return {
+      mode,
+      ip,
+      port,
+      paperWidth,
+      autoCut,
+      drawerKick,
+      cashierPrinterName,
+      kitchenPrinterEnabled,
+      kitchenPrinterMode,
+      kitchenPrinterIp,
+      kitchenPrinterPort,
+      kitchenPrinterName,
+      separateBrowserSlips,
+    };
   } catch {
     return {
       mode: 'system_print',
@@ -160,8 +206,50 @@ export function getSavedPrinterConfig(): {
       paperWidth: '80mm',
       autoCut: true,
       drawerKick: true,
+      cashierPrinterName: '',
+      kitchenPrinterEnabled: true,
+      kitchenPrinterMode: 'same_printer_cut',
+      kitchenPrinterIp: '192.168.1.201',
+      kitchenPrinterPort: 9100,
+      kitchenPrinterName: '',
+      separateBrowserSlips: true,
     };
   }
+}
+
+export function savePrinterConfig(partial: Partial<SavedPrinterConfig>): void {
+  try {
+    if (partial.mode !== undefined) localStorage.setItem('hisba_printer_mode', partial.mode);
+    if (partial.ip !== undefined) localStorage.setItem('hisba_printer_ip', partial.ip.trim());
+    if (partial.port !== undefined)
+      localStorage.setItem('hisba_printer_port', String(partial.port || 9100));
+    if (partial.paperWidth !== undefined)
+      localStorage.setItem('hisba_printer_paper_width', partial.paperWidth);
+    if (partial.autoCut !== undefined)
+      localStorage.setItem('hisba_printer_autocut', String(partial.autoCut));
+    if (partial.drawerKick !== undefined)
+      localStorage.setItem('hisba_printer_drawer_kick', String(partial.drawerKick));
+    if (partial.cashierPrinterName !== undefined)
+      localStorage.setItem('hisba_cashier_printer_name', partial.cashierPrinterName.trim());
+    if (partial.kitchenPrinterEnabled !== undefined)
+      localStorage.setItem(
+        'hisba_kitchen_printer_enabled',
+        String(partial.kitchenPrinterEnabled)
+      );
+    if (partial.kitchenPrinterMode !== undefined)
+      localStorage.setItem('hisba_kitchen_printer_mode', partial.kitchenPrinterMode);
+    if (partial.kitchenPrinterIp !== undefined)
+      localStorage.setItem('hisba_kitchen_printer_ip', partial.kitchenPrinterIp.trim());
+    if (partial.kitchenPrinterPort !== undefined)
+      localStorage.setItem('hisba_kitchen_printer_port', String(partial.kitchenPrinterPort || 9100));
+    if (partial.kitchenPrinterName !== undefined)
+      localStorage.setItem('hisba_kitchen_printer_name', partial.kitchenPrinterName.trim());
+    if (partial.separateBrowserSlips !== undefined)
+      localStorage.setItem(
+        'hisba_separate_browser_slips',
+        String(partial.separateBrowserSlips)
+      );
+  } catch {}
 }
 
 export function getDirectPrinterStatus(): DirectPrinterStatus {
@@ -339,7 +427,7 @@ export function buildEscPosRasterPayload(
   const is58 = paperWidth === '58mm';
   const widthDots = is58 ? 384 : 576; // 576 dots = 72mm printable on 80mm roll; 384 = 48mm on 58mm
   const widthBytes = widthDots / 8;
-  const padX = is58 ? 14 : 20;
+  const padX = is58 ? 18 : 28;
   const contentWidth = widthDots - padX * 2;
   const fontScale = is58 ? 0.8 : 1;
   const fSize = (px: number) => Math.max(12, Math.round(px * fontScale));
@@ -373,15 +461,18 @@ export function buildEscPosRasterPayload(
       h = Math.round(32 * fontScale);
     } else if (sec.type === 'item_row') {
       if (mCtx) {
-        mCtx.font = `bold ${fSize(19)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
-        const col1W = Math.floor(contentWidth * 0.46);
+        mCtx.font = `bold ${fSize(18)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
+        const col1W = Math.floor(contentWidth * 0.44);
+        const col2W = Math.floor(contentWidth * 0.25);
         const nameLines = wrapCanvasText(mCtx, sec.right || '', col1W);
+        const qtyLines = sec.center ? wrapCanvasText(mCtx, sec.center, col2W) : [];
+        const mainLinesCount = Math.max(1, nameLines.length, qtyLines.length);
         const subLines = sec.subText
           ? wrapCanvasText(mCtx, sec.subText, contentWidth - 16)
           : [];
         h =
-          Math.max(1, nameLines.length) * Math.round(25 * fontScale) +
-          subLines.length * Math.round(21 * fontScale) +
+          mainLinesCount * Math.round(24 * fontScale) +
+          subLines.length * Math.round(20 * fontScale) +
           10;
       } else {
         h = 44;
@@ -499,48 +590,57 @@ export function buildEscPosRasterPayload(
       }
       y += computedHeights[idx];
     } else if (sec.type === 'table_header') {
-      ctx.font = `900 ${fSize(19)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
+      ctx.font = `900 ${fSize(18)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
+      const col1W = Math.floor(contentWidth * 0.44);
+      const col2W = Math.floor(contentWidth * 0.25);
+      const col3W = Math.floor(contentWidth * 0.25);
       const col1X = widthDots - padX;
-      const col2X = padX + Math.floor(contentWidth * 0.37);
+      const col2X = padX + Math.floor(contentWidth * 0.395);
       const col3X = padX;
+      const centerHeader = is58 && !sec.center ? 'الكمية' : sec.center || (is58 ? 'ك × س' : 'العدد × السعر');
       ctx.textAlign = 'right';
-      ctx.fillText(sec.right || 'الصنف', col1X, y);
+      ctx.fillText(sec.right || 'الصنف', col1X, y, col1W);
       ctx.textAlign = 'center';
-      ctx.fillText(sec.center || 'العدد × السعر', col2X, y);
+      ctx.fillText(is58 && centerHeader === 'العدد × السعر' ? 'الكمية' : centerHeader, col2X, y, col2W);
       ctx.textAlign = 'left';
-      ctx.fillText(sec.left || 'الحساب', col3X, y);
+      ctx.fillText(sec.left || 'الحساب', col3X, y, col3W);
       y += computedHeights[idx];
     } else if (sec.type === 'item_row') {
-      ctx.font = `bold ${fSize(19)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
-      const col1W = Math.floor(contentWidth * 0.46);
-      const col2W = Math.floor(contentWidth * 0.27);
-      const col3W = Math.floor(contentWidth * 0.23);
+      ctx.font = `bold ${fSize(18)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
+      const col1W = Math.floor(contentWidth * 0.44);
+      const col2W = Math.floor(contentWidth * 0.25);
+      const col3W = Math.floor(contentWidth * 0.25);
       const col1X = widthDots - padX;
-      const col2X = padX + Math.floor(contentWidth * 0.37);
+      const col2X = padX + Math.floor(contentWidth * 0.395);
       const col3X = padX;
 
       const nameLines = wrapCanvasText(ctx, sec.right || '', col1W);
+      const qtyLines = sec.center ? wrapCanvasText(ctx, sec.center, col2W) : [];
+      const rowStep = Math.round(24 * fontScale);
+
       ctx.textAlign = 'right';
       nameLines.forEach((ln, li) => {
-        ctx.fillText(ln, col1X, y + li * Math.round(25 * fontScale), col1W);
+        ctx.fillText(ln, col1X, y + li * rowStep, col1W);
       });
 
-      if (sec.center) {
+      if (qtyLines.length > 0) {
         ctx.textAlign = 'center';
-        ctx.fillText(sec.center, col2X, y, col2W);
+        qtyLines.forEach((ql, qi) => {
+          ctx.fillText(ql, col2X, y + qi * rowStep, col2W);
+        });
       }
       if (sec.left) {
         ctx.textAlign = 'left';
         ctx.fillText(sec.left, col3X, y, col3W);
       }
 
-      let offsetY = Math.max(1, nameLines.length) * Math.round(25 * fontScale);
+      const offsetY = Math.max(1, nameLines.length, qtyLines.length) * rowStep;
       if (sec.subText) {
-        ctx.font = `bold ${fSize(16)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
+        ctx.font = `bold ${fSize(15)}px Tajawal, Cairo, Tahoma, Arial, sans-serif`;
         ctx.textAlign = 'right';
         const subLines = wrapCanvasText(ctx, sec.subText, contentWidth - 16);
         subLines.forEach((ln, si) => {
-          ctx.fillText(ln, widthDots - padX - 8, y + offsetY + si * Math.round(21 * fontScale));
+          ctx.fillText(ln, widthDots - padX - 8, y + offsetY + si * Math.round(20 * fontScale), contentWidth - 16);
         });
       }
       y += computedHeights[idx];
@@ -668,8 +768,8 @@ export function buildEscPosRasterPayload(
     }
   }
 
-  // Feed 5 lines so the cutter blade never clips bottom lines, then execute physical cut
-  chunks.push(ESC, 0x64, 0x05);
+  // Feed 6 lines so the cutter blade never clips bottom lines, then execute physical cut
+  chunks.push(ESC, 0x64, 0x06);
   if (autoCut) {
     chunks.push(...ESC_POS_FULL_CUT);
   }
@@ -703,12 +803,28 @@ function getPaymentMethodLabelAr(method: Order['paymentMethod']): string {
   return String(method || 'كاش');
 }
 
+export function resolveOrderIsoTimestamp(order: Pick<Order, 'createdAtIso' | 'timestamp'>): string {
+  if (order.createdAtIso) {
+    const parsedIso = new Date(order.createdAtIso);
+    if (!Number.isNaN(parsedIso.getTime())) {
+      return parsedIso.toISOString();
+    }
+  }
+  if (order.timestamp) {
+    const parsedTs = new Date(order.timestamp);
+    if (!Number.isNaN(parsedTs.getTime())) {
+      return parsedTs.toISOString();
+    }
+  }
+  return new Date().toISOString();
+}
+
 function resolveReceiptQrPayload(order: Order, settings: ReceiptSettings): string {
   if (settings.eInvoiceSystem === 'zatca_sa') {
     return generateZatcaTlvBase64({
       sellerName: settings.zatcaSellerName || settings.cafeName || 'HESBA POS',
       vatNumber: settings.zatcaVatNumber || settings.taxNumber || '300000000000003',
-      timestampIso: new Date().toISOString(),
+      timestampIso: resolveOrderIsoTimestamp(order),
       totalWithVat: order.total,
       vatAmount: order.taxAmount,
       invoiceHashHex: order.eInvoiceHash,
@@ -786,7 +902,7 @@ export function buildOrderEscPosRasterBytes(
 
   for (const item of order.items) {
     const unitPrice = getCartItemUnitPrice(item);
-    const itemTotal = unitPrice * item.quantity;
+    const itemTotal = multiplyMoney(unitPrice, item.quantity);
     const itemName = getCartItemDisplayTitle(item);
     const mods =
       item.selectedModifiers && item.selectedModifiers.length > 0
@@ -876,7 +992,7 @@ export function buildKitchenTicketEscPosRasterBytes(
 ): Uint8Array {
   const cfg = getSavedPrinterConfig();
   const effectiveWidth = settings.paperWidth || cfg.paperWidth || '80mm';
-  const totalPieces = order.items.reduce((sum, it) => sum + it.quantity, 0);
+  const totalPieces = roundQuantity(order.items.reduce((sum, it) => sum + it.quantity, 0));
 
   const sections: RasterReceiptSection[] = [
     { type: 'badge', text: 'بون تحضير المطبخ والبار' },
@@ -976,7 +1092,8 @@ export async function checkLocalPrintBridgeAlive(): Promise<boolean> {
 
 export async function sendToUsbPrinterViaBridge(
   bytes: Uint8Array,
-  preferredPrinterName = ''
+  preferredPrinterName = '',
+  fallbackText = ''
 ): Promise<{ ok: boolean; printerName?: string; error?: string }> {
   const b64 = uint8ToBase64(bytes);
   const bridgePort = getActiveBridgePort();
@@ -992,6 +1109,7 @@ export async function sendToUsbPrinterViaBridge(
         port: 9100,
         printer: encodeURIComponent(preferredPrinterName || ''),
         data: b64,
+        text: fallbackText,
       }),
       signal: ctrl.signal,
     });
@@ -1012,7 +1130,8 @@ export async function sendToUsbPrinterViaBridge(
 export async function sendToNetworkIpPrinter(
   ip: string,
   port: number,
-  bytes: Uint8Array
+  bytes: Uint8Array,
+  fallbackText = ''
 ): Promise<{ ok: boolean; discoveredIp?: string; printerName?: string; error?: string }> {
   const cleanIp = ip.trim();
   const cleanPort = Number(port) || 9100;
@@ -1026,7 +1145,13 @@ export async function sendToNetworkIpPrinter(
     const res = await fetch(`http://127.0.0.1:${bridgePort}/print`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ mode: 'network_ip', ip: cleanIp, port: cleanPort, data: b64 }),
+      body: JSON.stringify({
+        mode: 'network_ip',
+        ip: cleanIp,
+        port: cleanPort,
+        data: b64,
+        text: fallbackText,
+      }),
       signal: ctrl.signal,
     });
     clearTimeout(timer);
@@ -1077,49 +1202,77 @@ export async function sendToNetworkIpPrinter(
   };
 }
 
-async function sendRawBytes(bytes: Uint8Array): Promise<boolean> {
-  if (activeSerialPort && activeSerialPort.writable) {
-    const writer = activeSerialPort.writable.getWriter();
-    try {
+export interface RawPrintTargetOverride {
+  mode?: 'network_ip' | 'usb_otg';
+  ip?: string;
+  port?: number;
+  printerName?: string;
+}
+
+async function sendRawBytes(
+  bytes: Uint8Array,
+  targetOverride?: RawPrintTargetOverride,
+  fallbackText = ''
+): Promise<boolean> {
+  if (!targetOverride) {
+    if (activeSerialPort && activeSerialPort.writable) {
+      const writer = activeSerialPort.writable.getWriter();
+      try {
+        const chunkSize = 4096;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          await writer.write(bytes.subarray(i, i + chunkSize));
+        }
+        return true;
+      } finally {
+        writer.releaseLock();
+      }
+    }
+    if (activeUsbDevice) {
       const chunkSize = 4096;
       for (let i = 0; i < bytes.length; i += chunkSize) {
-        await writer.write(bytes.subarray(i, i + chunkSize));
+        await activeUsbDevice.transferOut(
+          activeUsbEndpointOut,
+          bytes.subarray(i, i + chunkSize)
+        );
       }
       return true;
-    } finally {
-      writer.releaseLock();
-    }
-  }
-  if (activeUsbDevice) {
-    const chunkSize = 4096;
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      await activeUsbDevice.transferOut(
-        activeUsbEndpointOut,
-        bytes.subarray(i, i + chunkSize)
-      );
-    }
-    return true;
-  }
-
-  // Fast 450ms check if local Windows bridge is running before sending large payload
-  if (!localBridgeVerifiedOnline) {
-    const ping = await checkLocalBridgeAlive();
-    if (!ping.online) {
-      return false;
     }
   }
 
   const cfg = getSavedPrinterConfig();
-  if (cfg.mode === 'network_ip' && cfg.ip) {
-    const netRes = await sendToNetworkIpPrinter(cfg.ip, cfg.port, bytes);
+  const targetMode = targetOverride?.mode || cfg.mode;
+  const targetIp = (targetOverride?.ip || cfg.ip || '').trim();
+  const targetPort = Number(targetOverride?.port || cfg.port || 9100) || 9100;
+  const targetPrinterName = (targetOverride?.printerName ?? cfg.cashierPrinterName ?? '').trim();
+
+  // If targeting a LAN printer directly and local bridge is not online, still attempt /api/hardware/print-network
+  if (!localBridgeVerifiedOnline) {
+    const ping = await checkLocalBridgeAlive();
+    if (!ping.online) {
+      if (targetMode === 'network_ip' && targetIp) {
+        const netServerRes = await sendToNetworkIpPrinter(
+          targetIp,
+          targetPort,
+          bytes,
+          fallbackText
+        );
+        if (netServerRes.ok) return true;
+      }
+      return false;
+    }
+  }
+
+  if (targetMode === 'network_ip' && targetIp) {
+    const netRes = await sendToNetworkIpPrinter(targetIp, targetPort, bytes, fallbackText);
     if (netRes.ok) return true;
   }
+
   // Try Windows USB Raw Spooler & Direct usbprint.sys Bridge
-  const usbRes = await sendToUsbPrinterViaBridge(bytes);
+  const usbRes = await sendToUsbPrinterViaBridge(bytes, targetPrinterName, fallbackText);
   if (usbRes.ok) return true;
 
-  if (cfg.mode !== 'network_ip' && cfg.ip) {
-    const netFallback = await sendToNetworkIpPrinter(cfg.ip, cfg.port, bytes);
+  if (targetMode !== 'network_ip' && targetIp) {
+    const netFallback = await sendToNetworkIpPrinter(targetIp, targetPort, bytes, fallbackText);
     if (netFallback.ok) return true;
   }
   return false;
@@ -1168,10 +1321,101 @@ export async function kickCashDrawerDirect(): Promise<{ ok: boolean; message: st
   }
 }
 
+export function wrapThermalDocumentHtml(
+  bodyContent: string,
+  title: string,
+  paperWidth: '80mm' | '58mm' | 'A4' | '50mm 30mm' = '80mm'
+): string {
+  const isLabel = paperWidth === '50mm 30mm';
+  const pageWidthCss = isLabel
+    ? '50mm 30mm'
+    : paperWidth === '58mm'
+    ? '58mm auto'
+    : paperWidth === 'A4'
+    ? '210mm auto'
+    : '80mm auto';
+  // Real 80mm thermal rolls (Epson TM / Xprinter / Rongta / Star) only print 72mm max (4mm unprintable border each side).
+  // Keeping .receipt-page at max 62mm with 3mm inner padding keeps text strictly inside 56mm -> zero left/right clipping!
+  const safeSheetWidthCss = isLabel
+    ? '46mm'
+    : paperWidth === '58mm'
+    ? '43mm'
+    : paperWidth === 'A4'
+    ? '190mm'
+    : '62mm';
+  const baseFontSize = isLabel ? '9.5px' : paperWidth === '58mm' ? '9.5px' : '11px';
+
+  const htmlOpen = (t: string) => ['<', t, '>'].join('');
+  const htmlClose = (t: string) => ['<', '/', t, '>'].join('');
+
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="ar" dir="rtl">',
+    htmlOpen('head'),
+    '<meta charset="utf-8" />',
+    `${htmlOpen('title')}${escapeHtml(title)}${htmlClose('title')}`,
+    htmlOpen('style'),
+    `@page { size: ${pageWidthCss}; margin: 0mm; }`,
+    `* { box-sizing: border-box; margin: 0; padding: 0; color: #000 !important; font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; }`,
+    `html, body { width: 100%; margin: 0; padding: 0; background: #fff; direction: rtl; font-size: ${baseFontSize}; line-height: 1.42; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`,
+    `.receipt-page { width: ${safeSheetWidthCss}; max-width: 100%; margin: 0 auto; padding: ${
+      isLabel ? '1.5mm 2mm' : paperWidth === '58mm' ? '2mm 2mm 10mm' : '2.5mm 3mm 11mm'
+    }; overflow: hidden; }`,
+    `.page-break { break-before: page; page-break-before: always; padding-top: 4mm; }`,
+    `.cutter-feed-space { height: ${isLabel ? '0mm' : '7mm'}; width: 100%; }`,
+    `.center { text-align: center; }`,
+    `.title { font-size: 15px; font-weight: 900; margin-bottom: 2px; line-height: 1.25; }`,
+    `.sub { font-size: 9.5px; font-weight: 700; margin-bottom: 2px; }`,
+    `.sub-bold { font-size: 9.5px; font-weight: 900; margin-bottom: 2px; }`,
+    `.hr { border-top: 1.5px dashed #000; margin: 5px 0; }`,
+    `.badge-outline { display: inline-block; border: 1.5px solid #000; border-radius: 4px; padding: 2px 7px; font-weight: 900; font-size: 10px; margin-bottom: 4px; }`,
+    `.badge-solid { display: inline-block; background: #000 !important; color: #fff !important; border-radius: 4px; padding: 2px 8px; font-weight: 900; font-size: 10px; margin-top: 2px; }`,
+    `.solid-banner { background: #000 !important; color: #fff !important; text-align: center; padding: 5px 6px; border-radius: 4px; font-weight: 900; font-size: 12.5px; }`,
+    `.row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-weight: 800; font-size: 10px; margin: 2.5px 0; width: 100%; }`,
+    `.row > span:first-child { min-width: 0; overflow-wrap: anywhere; }`,
+    `.row > span:last-child { flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }`,
+    `table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: ${
+      paperWidth === '58mm' ? '8.5px' : '9.5px'
+    }; margin: 4px 0; }`,
+    `thead tr { border-bottom: 1.5px solid #000; }`,
+    `th { padding: 3px 2px; font-weight: 900; overflow: hidden; }`,
+    `td { padding: 4px 2px; border-bottom: 1px dashed #666; vertical-align: top; overflow: hidden; }`,
+    `.col-item { text-align: right; font-weight: 800; word-break: break-word; overflow-wrap: anywhere; padding-left: 3px; }`,
+    `.col-qty { text-align: center; font-weight: 700; overflow-wrap: break-word; word-break: normal; font-variant-numeric: tabular-nums; line-height: 1.25; }`,
+    `.col-total { text-align: left; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }`,
+    `.unit-sub { font-size: 8px; font-weight: 700; opacity: 0.85; }`,
+    `.item-extra { font-size: 8.5px; font-weight: 700; margin-top: 1px; }`,
+    `.total-box { background: #000 !important; color: #fff !important; padding: 5px 7px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 900; margin: 5px 0; }`,
+    `.total-box span { color: #fff !important; font-variant-numeric: tabular-nums; }`,
+    `.box { border: 1.5px solid #000; border-radius: 5px; padding: 6px; margin: 5px 0; }`,
+    `.k-item { padding: 5px 0; border-bottom: 1px dashed #000; }`,
+    `.k-item-top { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 900; }`,
+    `.k-qty { background: #000 !important; color: #fff !important; padding: 1px 5px; border-radius: 3px; font-size: 10.5px; flex-shrink: 0; font-variant-numeric: tabular-nums; }`,
+    `.k-name { flex: 1; min-width: 0; word-break: break-word; }`,
+    `.k-unit { font-size: 9px; font-weight: 800; border: 1px solid #000; padding: 1px 4px; border-radius: 3px; flex-shrink: 0; }`,
+    `.k-note { font-size: 10px; font-weight: 800; margin-top: 2px; padding-right: 12px; }`,
+    `.check-box { border: 1.5px solid #000; border-radius: 4px; padding: 5px; text-align: center; font-weight: 900; font-size: 9.5px; margin-top: 6px; }`,
+    `.cut-marker { text-align: center; font-size: 9px; font-weight: 700; margin-top: 8mm; margin-bottom: 4mm; padding-top: 2mm; }`,
+    htmlClose('style'),
+    htmlClose('head'),
+    htmlOpen('body'),
+    bodyContent,
+    htmlClose('body'),
+    htmlClose('html'),
+  ].join('\n');
+}
+
+export interface CleanPrintOutcome {
+  customerPrinted: boolean;
+  kitchenPrinted: boolean;
+  pendingKitchenHtml?: string;
+  mode: 'electron' | 'browser_sequential' | 'browser_single';
+}
+
 /**
  * Clean 80mm/58mm Thermal Receipt Iframe Printer
  * Works 100% reliably with ANY USB or Network printer installed in Windows or Android
- * without ever printing a blank page!
+ * with safe physical margins and separate Customer vs Kitchen cut jobs.
  */
 export function printOrderViaCleanIframe(
   order: Order,
@@ -1179,18 +1423,11 @@ export function printOrderViaCleanIframe(
   currency: Currency,
   paperWidthOverride?: '80mm' | '58mm' | 'A4',
   includeKitchenSlip: boolean = false,
-  slipScope: 'both' | 'customer' | 'kitchen' = 'both'
-): void {
+  slipScope: 'both' | 'customer' | 'kitchen' = 'both',
+  onKitchenQueued?: (kitchenHtml: string) => void
+): CleanPrintOutcome {
   const cfg = getSavedPrinterConfig();
   const paperWidth = paperWidthOverride || settings.paperWidth || cfg.paperWidth || '80mm';
-  const pageWidthCss = paperWidth === '58mm' ? '58mm' : paperWidth === 'A4' ? '210mm' : '80mm';
-  // Keep content well inside physical thermal printhead width (72mm on 80mm roll, 48mm on 58mm roll)
-  // so left & right hardware margins NEVER clip Arabic labels or numbers.
-  const safeSheetWidthCss = paperWidth === '58mm' ? '45mm' : paperWidth === 'A4' ? '190mm' : '66mm';
-  const baseFontSize = paperWidth === '58mm' ? '10px' : '11.5px';
-
-  const htmlOpen = (t: string) => ['<', t, '>'].join('');
-  const htmlClose = (t: string) => ['<', '/', t, '>'].join('');
 
   const showCustomer = slipScope === 'both' || slipScope === 'customer';
   const showKitchen = (slipScope === 'both' && includeKitchenSlip) || slipScope === 'kitchen';
@@ -1198,7 +1435,7 @@ export function printOrderViaCleanIframe(
   const itemsRowsHtml = order.items
     .map((it) => {
       const unitPrice = getCartItemUnitPrice(it);
-      const itemTotal = (unitPrice * it.quantity).toFixed(2);
+      const itemTotal = multiplyMoney(unitPrice, it.quantity).toFixed(2);
       const name = escapeHtml(getCartItemDisplayTitle(it));
       const modNames =
         it.selectedModifiers && it.selectedModifiers.length > 0
@@ -1216,16 +1453,20 @@ export function printOrderViaCleanIframe(
         extraParts.length > 0
           ? `<div class="item-extra">* ${escapeHtml(extraParts.join(' | '))}</div>`
           : '';
+      const qtyCellHtml =
+        paperWidth === '58mm'
+          ? `${it.quantity}×<br/><span class="unit-sub">${unitPrice}</span>`
+          : `${it.quantity} × ${unitPrice}`;
       return `<tr>
         <td class="col-item">${name}${modNames}${extraHtml}</td>
-        <td class="col-qty" dir="ltr">${it.quantity} × ${unitPrice}</td>
+        <td class="col-qty" dir="ltr">${qtyCellHtml}</td>
         <td class="col-total" dir="ltr">${itemTotal}</td>
       </tr>`;
     })
     .join('');
 
   const qrContent = resolveReceiptQrPayload(order, settings);
-  const qrSizePx = paperWidth === '58mm' ? 74 : 92;
+  const qrSizePx = paperWidth === '58mm' ? 72 : 90;
   const qrPaths = generateSvgQrMatrix(qrContent, qrSizePx);
 
   const customerSlipHtml = showCustomer
@@ -1234,9 +1475,9 @@ export function printOrderViaCleanIframe(
         `  <div class="center">`,
         settings.showLogo && settings.logoUrl
           ? `<img src="${escapeHtml(settings.logoUrl)}" style="max-width:${Math.min(
-              settings.logoWidth || 80,
-              paperWidth === '58mm' ? 68 : 95
-            )}px;max-height:62px;margin:0 auto 4px;display:block;object-fit:contain;${
+              settings.logoWidth || 78,
+              paperWidth === '58mm' ? 66 : 90
+            )}px;max-height:60px;margin:0 auto 4px;display:block;object-fit:contain;${
               settings.monochromeFilter !== false ? 'filter:grayscale(100%) contrast(200%);' : ''
             }" />`
           : '',
@@ -1273,7 +1514,7 @@ export function printOrderViaCleanIframe(
           : '',
         `  <div class="hr"></div>`,
         `  <table>`,
-        `    <colgroup><col style="width:48%" /><col style="width:28%" /><col style="width:24%" /></colgroup>`,
+        `    <colgroup><col style="width:${paperWidth === '58mm' ? '42%' : '46%'}" /><col style="width:${paperWidth === '58mm' ? '28%' : '28%'}" /><col style="width:${paperWidth === '58mm' ? '30%' : '26%'}" /></colgroup>`,
         `    <thead><tr><th class="col-item">الصنف</th><th class="col-qty">الكمية</th><th class="col-total">الحساب</th></tr></thead>`,
         `    <tbody>${itemsRowsHtml}</tbody>`,
         `  </table>`,
@@ -1331,12 +1572,12 @@ export function printOrderViaCleanIframe(
         `    <svg width="${qrSizePx}" height="${qrSizePx}" viewBox="0 0 ${qrSizePx} ${qrSizePx}" style="display:inline-block;border:1px solid #000;padding:2px;background:#fff;">`,
         `      <path d="${qrPaths}" fill="#000000" />`,
         `    </svg>`,
-        `    <div style="font-size:9px;font-weight:800;margin-top:2px;">فاتورة إلكترونية مبسطة</div>`,
+        `    <div style="font-size:8.5px;font-weight:800;margin-top:2px;">فاتورة إلكترونية مبسطة</div>`,
         `  </div>`,
-        `  <div class="center" style="font-weight:800;font-size:10.5px;margin-top:3px;">${escapeHtml(
+        `  <div class="center" style="font-weight:800;font-size:10px;margin-top:3px;">${escapeHtml(
           settings.footerNote || 'شكراً لزيارتكم ونتشرف بخدمتكم دائماً!'
         )}</div>`,
-        showKitchen ? `<div class="cut-marker">✂ ----------------------------------- ✂</div>` : '',
+        `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
         `</div>`,
       ].join('\n')
     : '';
@@ -1362,108 +1603,160 @@ export function printOrderViaCleanIframe(
         .join('')
     : '';
 
-  const kitchenSlipHtml = showKitchen
-    ? [
-        `<div class="receipt-page ${showCustomer ? 'kitchen-page page-break' : ''}">`,
-        `  <div class="solid-banner">بون تحضير المطبخ والبار</div>`,
-        `  <div class="center" style="margin:5px 0;">`,
-        `    <div style="font-size:10px;font-weight:800;">رقم أوردر التحضير</div>`,
-        `    <div style="font-size:18px;font-weight:900;letter-spacing:0.5px;">${escapeHtml(
-          order.orderNumber.replace('ROYAL-', '#')
-        )}</div>`,
-        `    <span class="badge-solid">${escapeHtml(getOrderTypeLabelAr(order))}</span>`,
-        `  </div>`,
-        `  <div class="hr"></div>`,
-        `  <div class="row"><span>وقت الأوردر:</span><span dir="ltr">${escapeHtml(order.timestamp)}</span></div>`,
-        `  <div class="row"><span>الكاشير:</span><span>${escapeHtml(order.cashierName)}</span></div>`,
-        order.customerName
-          ? `<div class="row"><span>العميل:</span><span>${escapeHtml(order.customerName)}</span></div>`
-          : '',
-        order.orderType === 'delivery' && order.deliveryDetails?.driverName
-          ? `<div class="row"><span>يُسلّم للكابتن:</span><span>${escapeHtml(
-              order.deliveryDetails.driverName
-            )}</span></div>`
-          : '',
-        `  <div class="hr"></div>`,
-        kitchenItemsHtml,
-        `  <div class="hr"></div>`,
-        `  <div class="total-box"><span>إجمالي عدد القطع / الأكواب:</span><span>${order.items.reduce(
-          (s, i) => s + i.quantity,
-          0
-        )} قطع</span></div>`,
-        `  <div class="check-box">[ &nbsp; ] تم التحضير والمراجعة والتسليم بالكامل</div>`,
-        `</div>`,
-      ].join('\n')
-    : '';
+  const totalKitchenPieces = roundQuantity(order.items.reduce((s, i) => s + i.quantity, 0));
 
-  const buildSlipDoc = (bodyContent: string) =>
+  const buildKitchenSlipHtml = (withPageBreak: boolean) =>
     [
-      '<!DOCTYPE html>',
-      '<html lang="ar" dir="rtl">',
-      htmlOpen('head'),
-      '<meta charset="utf-8" />',
-      `${htmlOpen('title')}فاتورة ${escapeHtml(order.orderNumber)}${htmlClose('title')}`,
-      htmlOpen('style'),
-      `@page { size: ${pageWidthCss} auto; margin: 0mm; }`,
-      `* { box-sizing: border-box; margin: 0; padding: 0; color: #000 !important; font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; }`,
-      `html, body { width: 100%; margin: 0; padding: 0; background: #fff; direction: rtl; font-size: ${baseFontSize}; line-height: 1.42; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`,
-      `.receipt-page { width: ${safeSheetWidthCss}; max-width: 100%; margin: 0 auto; padding: 3mm 2.5mm 4mm; overflow: hidden; }`,
-      `.page-break { break-before: page; page-break-before: always; padding-top: 4mm; }`,
-      `.center { text-align: center; }`,
-      `.title { font-size: 16px; font-weight: 900; margin-bottom: 2px; line-height: 1.25; }`,
-      `.sub { font-size: 10px; font-weight: 700; margin-bottom: 2px; }`,
-      `.sub-bold { font-size: 10px; font-weight: 900; margin-bottom: 2px; }`,
-      `.hr { border-top: 1.5px dashed #000; margin: 5px 0; }`,
-      `.badge-outline { display: inline-block; border: 1.5px solid #000; border-radius: 4px; padding: 2px 7px; font-weight: 900; font-size: 10.5px; margin-bottom: 4px; }`,
-      `.badge-solid { display: inline-block; background: #000 !important; color: #fff !important; border-radius: 4px; padding: 2px 8px; font-weight: 900; font-size: 10.5px; margin-top: 2px; }`,
-      `.solid-banner { background: #000 !important; color: #fff !important; text-align: center; padding: 5px 6px; border-radius: 4px; font-weight: 900; font-size: 13px; }`,
-      `.row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-weight: 800; font-size: 10.5px; margin: 2px 0; width: 100%; }`,
-      `.row > span:first-child { min-width: 0; overflow-wrap: anywhere; }`,
-      `.row > span:last-child { flex-shrink: 0; text-align: left; }`,
-      `table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10.5px; margin: 3px 0; }`,
-      `thead tr { border-bottom: 1.5px solid #000; }`,
-      `th { padding: 3px 2px; font-weight: 900; }`,
-      `td { padding: 4px 2px; border-bottom: 1px dashed #666; vertical-align: top; }`,
-      `.col-item { text-align: right; font-weight: 800; word-break: break-word; overflow-wrap: anywhere; }`,
-      `.col-qty { text-align: center; font-weight: 700; white-space: nowrap; }`,
-      `.col-total { text-align: left; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }`,
-      `.item-extra { font-size: 9.5px; font-weight: 700; margin-top: 1px; }`,
-      `.total-box { background: #000 !important; color: #fff !important; padding: 5px 7px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 900; margin: 5px 0; }`,
-      `.total-box span { color: #fff !important; }`,
-      `.k-item { padding: 5px 0; border-bottom: 1px dashed #000; }`,
-      `.k-item-top { display: flex; align-items: flex-start; gap: 5px; font-size: 12.5px; font-weight: 900; }`,
-      `.k-qty { background: #000 !important; color: #fff !important; padding: 1px 5px; border-radius: 3px; font-size: 11px; flex-shrink: 0; }`,
-      `.k-name { flex: 1; min-width: 0; word-break: break-word; }`,
-      `.k-unit { font-size: 9.5px; font-weight: 800; border: 1px solid #000; padding: 1px 4px; border-radius: 3px; flex-shrink: 0; }`,
-      `.k-note { font-size: 10.5px; font-weight: 800; margin-top: 2px; padding-right: 12px; }`,
-      `.check-box { border: 1.5px solid #000; border-radius: 4px; padding: 5px; text-align: center; font-weight: 900; font-size: 10px; margin-top: 6px; }`,
-      `.cut-marker { text-align: center; font-size: 9px; font-weight: 700; margin-top: 7mm; padding-top: 2mm; }`,
-      htmlClose('style'),
-      htmlClose('head'),
-      htmlOpen('body'),
-      bodyContent,
-      htmlClose('body'),
-      htmlClose('html'),
+      `<div class="receipt-page ${withPageBreak ? 'kitchen-page page-break' : 'kitchen-page'}">`,
+      `  <div class="solid-banner">بون تحضير المطبخ والبار</div>`,
+      `  <div class="center" style="margin:5px 0;">`,
+      `    <div style="font-size:9.5px;font-weight:800;">رقم أوردر التحضير</div>`,
+      `    <div style="font-size:17px;font-weight:900;letter-spacing:0.5px;">${escapeHtml(
+        order.orderNumber.replace('ROYAL-', '#')
+      )}</div>`,
+      `    <span class="badge-solid">${escapeHtml(getOrderTypeLabelAr(order))}</span>`,
+      `  </div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>وقت الأوردر:</span><span dir="ltr">${escapeHtml(order.timestamp)}</span></div>`,
+      `  <div class="row"><span>الكاشير:</span><span>${escapeHtml(order.cashierName)}</span></div>`,
+      order.customerName
+        ? `<div class="row"><span>العميل:</span><span>${escapeHtml(order.customerName)}</span></div>`
+        : '',
+      order.orderType === 'delivery' && order.deliveryDetails?.driverName
+        ? `<div class="row"><span>يُسلّم للكابتن:</span><span>${escapeHtml(
+            order.deliveryDetails.driverName
+          )}</span></div>`
+        : '',
+      `  <div class="hr"></div>`,
+      kitchenItemsHtml,
+      `  <div class="hr"></div>`,
+      `  <div class="total-box"><span>إجمالي عدد القطع / الأكواب:</span><span>${totalKitchenPieces} قطع</span></div>`,
+      `  <div class="check-box">[ &nbsp; ] تم التحضير والمراجعة والتسليم بالكامل</div>`,
+      `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+      `</div>`,
     ].join('\n');
 
-  // Inside native Electron (.exe), split Customer & Kitchen slips into two separate silent print jobs
-  // so Windows Thermal Driver cuts paper cleanly between them!
-  if (typeof window !== 'undefined' && window.electronAPI?.isElectron && showCustomer && showKitchen) {
-    const customerDoc = buildSlipDoc(customerSlipHtml);
-    const kitchenDoc = buildSlipDoc(
-      kitchenSlipHtml.replace('class="receipt-page page-break"', 'class="receipt-page"')
+  const isElectronEnv =
+    typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
+
+  // 1. Inside native Electron (.exe), ALWAYS split Customer & Kitchen slips into two separate silent print jobs
+  // so Windows Thermal Driver routes them to their designated printers and cuts paper cleanly between them!
+  if (isElectronEnv && showCustomer && showKitchen) {
+    const customerDoc = wrapThermalDocumentHtml(
+      customerSlipHtml,
+      `فاتورة العميل ${order.orderNumber}`,
+      paperWidth
     );
+    const kitchenDoc = wrapThermalDocumentHtml(
+      buildKitchenSlipHtml(false),
+      `بون المطبخ ${order.orderNumber}`,
+      paperWidth
+    );
+    const targetKitchenPrinter =
+      cfg.kitchenPrinterEnabled &&
+      cfg.kitchenPrinterMode === 'windows_printer' &&
+      cfg.kitchenPrinterName
+        ? cfg.kitchenPrinterName
+        : cfg.cashierPrinterName || '';
+
     window.electronAPI
-      .printSilent({ silent: true, printBackground: true, html: customerDoc })
-      .then(() =>
-        window.electronAPI?.printSilent({ silent: true, printBackground: true, html: kitchenDoc })
-      )
+      ?.printSilent({
+        silent: true,
+        printBackground: true,
+        html: customerDoc,
+        printerName: cfg.cashierPrinterName || '',
+        paperWidth,
+      })
+      .then(async () => {
+        await new Promise((r) => setTimeout(r, 180));
+        return window.electronAPI?.printSilent({
+          silent: true,
+          printBackground: true,
+          html: kitchenDoc,
+          printerName: targetKitchenPrinter,
+          paperWidth,
+        });
+      })
       .catch(() => {});
-    return;
+    return {
+      customerPrinted: true,
+      kitchenPrinted: true,
+      mode: 'electron',
+    };
   }
 
-  const docHtml = buildSlipDoc(`${customerSlipHtml}\n${kitchenSlipHtml}`);
-  printHtmlDocumentViaIframe(docHtml);
+  // 2. Browser Mode with BOTH slips requested:
+  // Separate into TWO independent OS print jobs via `afterprint` so thermal driver executes a physical cut between them!
+  if (showCustomer && showKitchen && cfg.separateBrowserSlips !== false) {
+    const customerDoc = wrapThermalDocumentHtml(
+      customerSlipHtml,
+      `فاتورة العميل ${order.orderNumber}`,
+      paperWidth
+    );
+    const kitchenDoc = wrapThermalDocumentHtml(
+      buildKitchenSlipHtml(false),
+      `بون المطبخ ${order.orderNumber}`,
+      paperWidth
+    );
+    if (onKitchenQueued) {
+      onKitchenQueued(kitchenDoc);
+    }
+    printHtmlDocumentViaIframe(customerDoc, {
+      paperWidth,
+      printerName: cfg.cashierPrinterName || undefined,
+      onAfterPrint: () => {
+        setTimeout(() => {
+          printHtmlDocumentViaIframe(kitchenDoc, {
+            paperWidth,
+            printerName:
+              cfg.kitchenPrinterEnabled &&
+              cfg.kitchenPrinterMode === 'windows_printer' &&
+              cfg.kitchenPrinterName
+                ? cfg.kitchenPrinterName
+                : cfg.cashierPrinterName || undefined,
+          });
+        }, 160);
+      },
+    });
+    return {
+      customerPrinted: true,
+      kitchenPrinted: false,
+      pendingKitchenHtml: kitchenDoc,
+      mode: 'browser_sequential',
+    };
+  }
+
+  // 3. Single slip (customer only or kitchen only) OR legacy single-sheet mode
+  const combinedBody = showCustomer && showKitchen
+    ? `${customerSlipHtml}\n<div class="cut-marker">✂ ----------------------------------- ✂</div>\n${buildKitchenSlipHtml(true)}`
+    : showKitchen
+    ? buildKitchenSlipHtml(false)
+    : customerSlipHtml;
+
+  const docTitle =
+    slipScope === 'kitchen'
+      ? `بون المطبخ ${order.orderNumber}`
+      : `فاتورة ${order.orderNumber}`;
+
+  const docHtml = wrapThermalDocumentHtml(combinedBody, docTitle, paperWidth);
+  const targetSinglePrinter =
+    slipScope === 'kitchen' &&
+    cfg.kitchenPrinterEnabled &&
+    cfg.kitchenPrinterMode === 'windows_printer' &&
+    cfg.kitchenPrinterName
+      ? cfg.kitchenPrinterName
+      : cfg.cashierPrinterName || undefined;
+
+  printHtmlDocumentViaIframe(docHtml, {
+    paperWidth,
+    printerName: targetSinglePrinter,
+  });
+
+  return {
+    customerPrinted: showCustomer,
+    kitchenPrinted: showKitchen,
+    mode: isElectronEnv ? 'electron' : 'browser_single',
+  };
 }
 
 export function printTestReceiptViaCleanIframe(
@@ -1471,34 +1764,12 @@ export function printTestReceiptViaCleanIframe(
   targetName: string,
   paperWidth: '80mm' | '58mm' | 'A4' = '80mm'
 ): void {
-  const pageWidthCss = paperWidth === '58mm' ? '58mm' : paperWidth === 'A4' ? '210mm' : '80mm';
-  const safeSheetWidthCss = paperWidth === '58mm' ? '45mm' : paperWidth === 'A4' ? '190mm' : '66mm';
   const nowStr = new Date().toLocaleString('ar-EG');
-  const htmlOpen = (t: string) => ['<', t, '>'].join('');
-  const htmlClose = (t: string) => ['<', '/', t, '>'].join('');
-
-  const docHtml = [
-    '<!DOCTYPE html>',
-    '<html lang="ar" dir="rtl">',
-    htmlOpen('head'),
-    '<meta charset="utf-8" />',
-    `${htmlOpen('title')}اختبار طابعة حِسبة POS${htmlClose('title')}`,
-    htmlOpen('style'),
-    `@page { size: ${pageWidthCss} auto; margin: 0mm; }`,
-    `* { box-sizing: border-box; margin: 0; padding: 0; color: #000 !important; font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; }`,
-    `html, body { width: 100%; margin: 0; padding: 0; background: #fff; direction: rtl; font-size: 11.5px; line-height: 1.5; }`,
-    `.receipt-page { width: ${safeSheetWidthCss}; max-width: 100%; margin: 0 auto; padding: 3mm 2.5mm; overflow: hidden; }`,
-    `.center { text-align: center; }`,
-    `.title { font-size: 16px; font-weight: 900; margin-bottom: 2px; }`,
-    `.hr { border-top: 1.5px dashed #000; margin: 6px 0; }`,
-    `.row { display: flex; justify-content: space-between; gap: 6px; font-weight: 800; font-size: 11px; margin: 3px 0; }`,
-    htmlClose('style'),
-    htmlClose('head'),
-    htmlOpen('body'),
+  const bodyHtml = [
     `<div class="receipt-page">`,
     `  <div class="center">`,
     `    <div class="title">منظومة حِسبة الذكية POS</div>`,
-    `    <div style="font-weight:800;font-size:11px;">صفحة اختبار الطابعة الحرارية والكابل</div>`,
+    `    <div class="sub-bold">صفحة اختبار الطابعة الحرارية والكابل</div>`,
     `  </div>`,
     `  <div class="hr"></div>`,
     `  <div class="row"><span>وضع التوصيل:</span><span>${escapeHtml(modeLabel)}</span></div>`,
@@ -1506,25 +1777,45 @@ export function printTestReceiptViaCleanIframe(
     `  <div class="row"><span>مقاس الورق:</span><span>${escapeHtml(paperWidth)}</span></div>`,
     `  <div class="row"><span>التوقيت:</span><span dir="ltr">${escapeHtml(nowStr)}</span></div>`,
     `  <div class="hr"></div>`,
-    `  <div class="row"><span>1 × صنف اختباري أ</span><span>50.00 ج.م</span></div>`,
-    `  <div class="row"><span>2 × صنف اختباري ب</span><span>100.00 ج.م</span></div>`,
+    `  <div class="row"><span>1 × صنف اختباري أ</span><span dir="ltr">50.00 ج.م</span></div>`,
+    `  <div class="row"><span>2 × صنف اختباري ب</span><span dir="ltr">100.00 ج.م</span></div>`,
     `  <div class="hr"></div>`,
-    `  <div class="row" style="font-size:14px;font-weight:900;"><span>الإجمالي الاختباري:</span><span>150.00 ج.م</span></div>`,
+    `  <div class="total-box"><span>الإجمالي الاختباري:</span><span dir="ltr">150.00 ج.م</span></div>`,
     `  <div class="hr"></div>`,
-    `  <div class="center" style="font-weight:700;margin-top:4px;">الطابعة تعمل بنجاح وجاهزة للفواتير</div>`,
+    `  <div class="center sub-bold" style="margin-top:4px;">الطابعة تعمل بنجاح وجاهزة للفواتير</div>`,
+    `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
     `</div>`,
-    htmlClose('body'),
-    htmlClose('html'),
   ].join('\n');
 
-  printHtmlDocumentViaIframe(docHtml);
+  const docHtml = wrapThermalDocumentHtml(bodyHtml, 'اختبار طابعة حِسبة POS', paperWidth);
+  printHtmlDocumentViaIframe(docHtml, { paperWidth });
 }
 
-export function printHtmlDocumentViaIframe(docHtml: string): void {
+export interface IframePrintOptions {
+  onAfterPrint?: () => void;
+  printerName?: string;
+  paperWidth?: '80mm' | '58mm' | 'A4';
+}
+
+export function printHtmlDocumentViaIframe(
+  docHtml: string,
+  options?: IframePrintOptions
+): void {
   // If running inside Native Electron Desktop container (.EXE), execute instant silent thermal printing with the actual receipt HTML!
   if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
     try {
-      window.electronAPI.printSilent({ silent: true, printBackground: true, html: docHtml });
+      window.electronAPI
+        .printSilent({
+          silent: true,
+          printBackground: true,
+          html: docHtml,
+          printerName: options?.printerName || '',
+          paperWidth: options?.paperWidth,
+        })
+        .then(() => {
+          if (options?.onAfterPrint) options.onAfterPrint();
+        })
+        .catch(() => {});
       return;
     } catch (_electronErr) {
       console.warn('Native silent print call failed, falling back to iframe', _electronErr);
@@ -1545,6 +1836,19 @@ export function printHtmlDocumentViaIframe(docHtml: string): void {
 
     const frameDoc = iframe.contentWindow?.document || iframe.contentDocument;
     if (frameDoc && iframe.contentWindow) {
+      let afterPrintFired = false;
+      const fireAfterPrintOnce = () => {
+        if (afterPrintFired) return;
+        afterPrintFired = true;
+        if (options?.onAfterPrint) {
+          options.onAfterPrint();
+        }
+      };
+
+      try {
+        iframe.contentWindow.addEventListener('afterprint', fireAfterPrintOnce, { once: true });
+      } catch {}
+
       frameDoc.open();
       frameDoc.write(docHtml);
       frameDoc.close();
@@ -1605,23 +1909,6 @@ export function printHtmlDocumentViaIframe(docHtml: string): void {
 
 function triggerPopupFallback(docHtml: string): void {
   try {
-    const printWindow = window.open('', '_blank', 'width=420,height=750,scrollbars=yes');
-    if (printWindow) {
-      printWindow.document.open();
-      printWindow.document.write(docHtml);
-      printWindow.document.close();
-      setTimeout(() => {
-        try {
-          printWindow.focus();
-          printWindow.print();
-        } catch (_e) {}
-      }, 150);
-      return;
-    }
-  } catch (_e) {}
-
-  // 3. TERTIARY METHOD: Embedded Modal Fallback
-  try {
     let container = document.getElementById('hesba-fallback-print-container');
     if (!container) {
       container = document.createElement('div');
@@ -1644,32 +1931,118 @@ function triggerPopupFallback(docHtml: string): void {
   }
 }
 
+function buildPlainTextOrderReceipt(
+  order: Order,
+  settings: ReceiptSettings,
+  currency: Currency
+): string {
+  const lines: string[] = [
+    `${settings.cafeName || 'حِسبة | HESBA POS'}`,
+    settings.cafeSubName ? `${settings.cafeSubName}` : '',
+    '--------------------------------',
+    `فاتورة: ${order.orderNumber} | ${order.timestamp}`,
+    `الكاشير: ${order.cashierName} | ${getOrderTypeLabelAr(order)}`,
+    '--------------------------------',
+  ];
+  for (const item of order.items) {
+    const unitPrice = getCartItemUnitPrice(item);
+    const itemTotal = multiplyMoney(unitPrice, item.quantity);
+    lines.push(`${item.quantity}x ${getCartItemDisplayTitle(item)} = ${itemTotal.toFixed(2)}`);
+  }
+  lines.push('--------------------------------');
+  if (order.discountAmount > 0) {
+    lines.push(`الخصم: -${order.discountAmount.toFixed(2)} ج.م`);
+  }
+  if (order.taxAmount > 0) {
+    lines.push(`الضريبة: ${order.taxAmount.toFixed(2)} ج.م`);
+  }
+  lines.push(`الإجمالي المطلوب: ${formatCurrency(order.total, currency, 'egyptian')}`);
+  lines.push(`الدفع: ${getPaymentMethodLabelAr(order.paymentMethod)}`);
+  if (settings.footerNote) {
+    lines.push(settings.footerNote);
+  }
+  return lines.filter(Boolean).join('\n');
+}
+
+function buildPlainTextKitchenSlip(order: Order): string {
+  const totalPieces = roundQuantity(order.items.reduce((s, i) => s + i.quantity, 0));
+  const lines: string[] = [
+    'بون تحضير المطبخ والبار',
+    `رقم الأوردر: ${order.orderNumber.replace('ROYAL-', '#')} | ${getOrderTypeLabelAr(order)}`,
+    `الوقت: ${order.timestamp} | الكاشير: ${order.cashierName}`,
+    '--------------------------------',
+  ];
+  for (const item of order.items) {
+    lines.push(`${item.quantity}x ${getCartItemDisplayTitle(item)}`);
+    if (item.notes) lines.push(`  * ${item.notes}`);
+  }
+  lines.push('--------------------------------');
+  lines.push(`إجمالي القطع: ${totalPieces}`);
+  return lines.filter(Boolean).join('\n');
+}
+
 export async function printOrderDirectEscPos(
   order: Order,
   settings: ReceiptSettings,
   currency: Currency,
   useRawBtAndroid = false,
-  includeKitchenSlip = false
+  includeKitchenSlip = false,
+  slipScope: 'both' | 'customer' | 'kitchen' = 'both'
 ): Promise<{ handledDirectly: boolean; message: string }> {
   if (useRawBtAndroid) {
-    const res = printViaAndroidRawBT(order, settings, currency);
-    return res;
+    return printViaAndroidRawBT(order, settings, currency, includeKitchenSlip, slipScope);
   }
 
+  const cfg = getSavedPrinterConfig();
+  const printCustomer = slipScope === 'both' || slipScope === 'customer';
+  const printKitchen =
+    (slipScope === 'both' && includeKitchenSlip) || slipScope === 'kitchen';
+
+  const cashierTarget: RawPrintTargetOverride | undefined = cfg.cashierPrinterName
+    ? { printerName: cfg.cashierPrinterName }
+    : undefined;
+
+  const kitchenTarget: RawPrintTargetOverride | undefined =
+    cfg.kitchenPrinterEnabled && cfg.kitchenPrinterMode === 'network_ip' && cfg.kitchenPrinterIp
+      ? {
+          mode: 'network_ip',
+          ip: cfg.kitchenPrinterIp,
+          port: cfg.kitchenPrinterPort || 9100,
+        }
+      : cfg.kitchenPrinterEnabled &&
+        cfg.kitchenPrinterMode === 'windows_printer' &&
+        cfg.kitchenPrinterName
+      ? {
+          mode: 'usb_otg',
+          printerName: cfg.kitchenPrinterName,
+        }
+      : cashierTarget;
+
   try {
-    const customerRaster = buildOrderEscPosRasterBytes(order, settings, currency);
-    const sentCustomer = await sendRawBytes(customerRaster);
-    if (!sentCustomer) {
-      return { handledDirectly: false, message: 'استخدام نافذة الطباعة القياسية' };
+    if (printCustomer) {
+      const customerRaster = buildOrderEscPosRasterBytes(order, settings, currency);
+      const customerText = buildPlainTextOrderReceipt(order, settings, currency);
+      const sentCustomer = await sendRawBytes(customerRaster, cashierTarget, customerText);
+      if (!sentCustomer) {
+        return { handledDirectly: false, message: 'استخدام نافذة الطباعة القياسية' };
+      }
     }
 
-    if (includeKitchenSlip) {
-      await new Promise((r) => setTimeout(r, 180));
+    if (printKitchen) {
+      if (printCustomer) {
+        await new Promise((r) => setTimeout(r, 180));
+      }
       const kitchenRaster = buildKitchenTicketEscPosRasterBytes(order, settings);
-      await sendRawBytes(kitchenRaster);
+      const kitchenText = buildPlainTextKitchenSlip(order);
+      const sentKitchen = await sendRawBytes(kitchenRaster, kitchenTarget, kitchenText);
+      if (!printCustomer && !sentKitchen) {
+        return { handledDirectly: false, message: 'استخدام نافذة الطباعة القياسية' };
+      }
       return {
         handledDirectly: true,
-        message: 'تمت طباعة فاتورة العميل + بون المطبخ منفصلين بالقص التلقائي وفتح الدرج بنجاح!',
+        message: printCustomer
+          ? 'تمت طباعة فاتورة العميل + بون المطبخ منفصلين بالقص التلقائي وفتح الدرج بنجاح!'
+          : 'تمت طباعة بون المطبخ منفصلاً بالقص التلقائي بنجاح!',
       };
     }
 
@@ -1685,50 +2058,77 @@ export async function printOrderDirectEscPos(
 export function printViaAndroidRawBT(
   order: Order,
   settings: ReceiptSettings,
-  currency: Currency
+  currency: Currency,
+  includeKitchenSlip = false,
+  slipScope: 'both' | 'customer' | 'kitchen' = 'both'
 ): { handledDirectly: boolean; message: string } {
   const divider = '--------------------------------\n';
-  const lines: string[] = [
-    `${settings.cafeName || 'حِسبة POS'}\n`,
-    settings.cafeSubName ? `${settings.cafeSubName}\n` : '',
-    divider,
-    `فاتورة رقم: ${order.orderNumber}\n`,
-    `التوقيت: ${order.timestamp}\n`,
-    `الكاشير: ${order.cashierName}\n`,
-    divider,
-  ];
+  const showCustomer = slipScope === 'both' || slipScope === 'customer';
+  const showKitchen = (slipScope === 'both' && includeKitchenSlip) || slipScope === 'kitchen';
+  const blocks: string[] = [];
 
-  order.items.forEach((item) => {
-    const unitPrice = getCartItemUnitPrice(item);
-    const itemTotal = unitPrice * item.quantity;
-    lines.push(
-      `${item.quantity}x ${getCartItemDisplayTitle(item)} = ${formatCurrency(
-        itemTotal,
-        currency,
-        'egyptian'
-      )}\n`
-    );
-  });
-
-  lines.push(divider);
-  if (order.discountAmount > 0) {
-    lines.push(`الخصم: -${order.discountAmount.toFixed(2)} ج.م\n`);
+  if (showCustomer) {
+    const lines: string[] = [
+      `${settings.cafeName || 'حِسبة POS'}\n`,
+      settings.cafeSubName ? `${settings.cafeSubName}\n` : '',
+      divider,
+      `فاتورة رقم: ${order.orderNumber}\n`,
+      `التوقيت: ${order.timestamp}\n`,
+      `الكاشير: ${order.cashierName}\n`,
+      divider,
+    ];
+    order.items.forEach((item) => {
+      const unitPrice = getCartItemUnitPrice(item);
+      const itemTotal = multiplyMoney(unitPrice, item.quantity);
+      lines.push(
+        `${item.quantity}x ${getCartItemDisplayTitle(item)} = ${formatCurrency(
+          itemTotal,
+          currency,
+          'egyptian'
+        )}\n`
+      );
+    });
+    lines.push(divider);
+    if (order.discountAmount > 0) {
+      lines.push(`الخصم: -${order.discountAmount.toFixed(2)} ج.م\n`);
+    }
+    lines.push(`الضريبة: ${order.taxAmount.toFixed(2)} ج.م\n`);
+    lines.push(`الإجمالي المطلوب: ${formatCurrency(order.total, currency, 'egyptian')}\n`);
+    lines.push(divider);
+    if (settings.footerNote) {
+      lines.push(`${settings.footerNote}\n`);
+    }
+    lines.push('\n\n\n\x1DV\x41\x03');
+    blocks.push(lines.join(''));
   }
-  lines.push(`الضريبة: ${order.taxAmount.toFixed(2)} ج.م\n`);
-  lines.push(`الإجمالي المطلوب: ${formatCurrency(order.total, currency, 'egyptian')}\n`);
-  lines.push(divider);
-  if (settings.footerNote) {
-    lines.push(`${settings.footerNote}\n`);
-  }
-  lines.push('\n\n\n');
 
-  const textContent = lines.join('');
+  if (showKitchen) {
+    const kLines: string[] = [
+      'بون تحضير المطبخ والبار\n',
+      `رقم الأوردر: ${order.orderNumber.replace('ROYAL-', '#')}\n`,
+      `${getOrderTypeLabelAr(order)} | ${order.timestamp}\n`,
+      divider,
+    ];
+    order.items.forEach((item) => {
+      kLines.push(`${item.quantity}x ${getCartItemDisplayTitle(item)}\n`);
+      if (item.notes) {
+        kLines.push(`  ملاحظة: ${item.notes}\n`);
+      }
+    });
+    kLines.push(divider);
+    kLines.push('\n\n\n\x1DV\x41\x03');
+    blocks.push(kLines.join(''));
+  }
+
+  const textContent = blocks.join('');
   try {
     const base64 = btoa(unescape(encodeURIComponent(textContent)));
     window.location.href = `rawbt:base64,${base64}`;
     return {
       handledDirectly: true,
-      message: 'تم الإرسال إلى طابعة البلوتوث/الشبكة عبر RawBT على الأندرويد',
+      message: showCustomer && showKitchen
+        ? 'تم إرسال فاتورة العميل وبون المطبخ مع أمر القص إلى RawBT على الأندرويد'
+        : 'تم الإرسال إلى طابعة البلوتوث/الشبكة عبر RawBT على الأندرويد',
     };
   } catch {
     return {
@@ -1758,9 +2158,12 @@ export function getWindowsPrintBridgePsLines(): string[] {
     'if (-not $listener) { exit }',
     '$rawCs = @"',
     'using System;',
+    'using System.Collections.Generic;',
     'using System.Drawing;',
+    'using System.Drawing.Imaging;',
     'using System.Drawing.Printing;',
     'using System.Runtime.InteropServices;',
+    'using System.Text;',
     'public class HesbaRawPrinter {',
     '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
     '  public class DOCINFO {',
@@ -1780,7 +2183,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '  public static extern bool StartPagePrinter(IntPtr hPrinter);',
     '  [DllImport("winspool.Drv", EntryPoint = "EndPagePrinter", SetLastError = true, ExactSpelling = true)]',
     '  public static extern bool EndPagePrinter(IntPtr hPrinter);',
-    '  [DllImport("winspool.Drv", EntryPoint = "WritePrinter", SetLastError = true, ExactSpelling = true)]',
+    '  [DllImport("winspool.Drv", EntryPoint = "WritePrinter", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]',
     '  public static extern bool WritePrinter(IntPtr hPrinter, IntPtr pBytes, int dwCount, out int dwWritten);',
     '  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]',
     '  public static extern IntPtr CreateFileW(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);',
@@ -1826,32 +2229,142 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '    CloseHandle(hFile);',
     '    return ok && written > 0;',
     '  }',
-    '  public static bool SendGdiFallback(string printerName) {',
+    '  private static Bitmap DecodeEscPosRasterToBitmap(byte[] rawBytes) {',
+    '    if (rawBytes == null || rawBytes.Length < 8) return null;',
+    '    List<int> stripOffsets = new List<int>();',
+    '    List<int> stripWidths = new List<int>();',
+    '    List<int> stripHeights = new List<int>();',
+    '    int maxWidthBytes = 0;',
+    '    int totalHeight = 0;',
+    '    int i = 0;',
+    '    while (i <= rawBytes.Length - 8) {',
+    '      if (rawBytes[i] == 0x1D && rawBytes[i + 1] == 0x76 && rawBytes[i + 2] == 0x30) {',
+    '        int wb = rawBytes[i + 4] | (rawBytes[i + 5] << 8);',
+    '        int sh = rawBytes[i + 6] | (rawBytes[i + 7] << 8);',
+    '        int payloadLen = wb * sh;',
+    '        if (wb > 0 && sh > 0 && i + 8 + payloadLen <= rawBytes.Length) {',
+    '          stripOffsets.Add(i + 8);',
+    '          stripWidths.Add(wb);',
+    '          stripHeights.Add(sh);',
+    '          if (wb > maxWidthBytes) maxWidthBytes = wb;',
+    '          totalHeight += sh;',
+    '          i += 8 + payloadLen;',
+    '          continue;',
+    '        }',
+    '      }',
+    '      i++;',
+    '    }',
+    '    if (totalHeight <= 0 || maxWidthBytes <= 0) return null;',
+    '    int pixelWidth = maxWidthBytes * 8;',
+    '    Bitmap bmp = new Bitmap(pixelWidth, totalHeight, PixelFormat.Format32bppArgb);',
+    '    int[] pixels = new int[pixelWidth * totalHeight];',
+    '    int whiteArgb = unchecked((int)0xFFFFFFFF);',
+    '    int blackArgb = unchecked((int)0xFF000000);',
+    '    for (int p = 0; p < pixels.Length; p++) pixels[p] = whiteArgb;',
+    '    int destY = 0;',
+    '    for (int s = 0; s < stripOffsets.Count; s++) {',
+    '      int off = stripOffsets[s];',
+    '      int wb = stripWidths[s];',
+    '      int sh = stripHeights[s];',
+    '      for (int r = 0; r < sh; r++) {',
+    '        int rowStart = (destY + r) * pixelWidth;',
+    '        for (int bx = 0; bx < wb; bx++) {',
+    '          byte b = rawBytes[off + r * wb + bx];',
+    '          if (b == 0) continue;',
+    '          for (int bit = 0; bit < 8; bit++) {',
+    '            if ((b & (1 << (7 - bit))) != 0) {',
+    '              pixels[rowStart + bx * 8 + bit] = blackArgb;',
+    '            }',
+    '          }',
+    '        }',
+    '      }',
+    '      destY += sh;',
+    '    }',
+    '    BitmapData bData = bmp.LockBits(new Rectangle(0, 0, pixelWidth, totalHeight), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);',
+    '    Marshal.Copy(pixels, 0, bData.Scan0, pixels.Length);',
+    '    bmp.UnlockBits(bData);',
+    '    return bmp;',
+    '  }',
+    '  private static string ExtractPrintableText(byte[] rawBytes) {',
+    '    if (rawBytes == null || rawBytes.Length == 0) return "";',
+    '    StringBuilder sb = new StringBuilder();',
+    '    int i = 0;',
+    '    while (i < rawBytes.Length) {',
+    '      byte b = rawBytes[i];',
+    '      if (b == 0x1D && i + 7 < rawBytes.Length && rawBytes[i + 1] == 0x76 && rawBytes[i + 2] == 0x30) {',
+    '        int wb = rawBytes[i + 4] | (rawBytes[i + 5] << 8);',
+    '        int sh = rawBytes[i + 6] | (rawBytes[i + 7] << 8);',
+    '        i += 8 + Math.Max(0, wb * sh);',
+    '        continue;',
+    '      }',
+    '      if (b == 0x1B || b == 0x1D) {',
+    '        i += 2;',
+    '        continue;',
+    '      }',
+    '      if (b == 0x0A || (b >= 0x20 && b <= 0x7E)) {',
+    '        sb.Append((char)b);',
+    '      }',
+    '      i++;',
+    '    }',
+    '    return sb.ToString().Trim();',
+    '  }',
+    '  public static bool SendGdiFallback(string printerName, byte[] rawBytes, string fallbackText) {',
+    '    Bitmap bmp = null;',
     '    try {',
+    '      bmp = DecodeEscPosRasterToBitmap(rawBytes);',
+    '      string textToRender = !string.IsNullOrWhiteSpace(fallbackText) ? fallbackText : ExtractPrintableText(rawBytes);',
+    '      if (bmp == null && string.IsNullOrWhiteSpace(textToRender)) return false;',
     '      PrintDocument pd = new PrintDocument();',
     '      pd.PrinterSettings.PrinterName = printerName;',
-    '      if (!pd.PrinterSettings.IsValid) return false;',
+    '      if (!pd.PrinterSettings.IsValid) { if (bmp != null) bmp.Dispose(); return false; }',
     '      pd.DocumentName = "Hesba POS Receipt";',
     '      pd.PrintController = new StandardPrintController();',
+    '      int currentY = 0;',
+    '      string[] lines = string.IsNullOrWhiteSpace(textToRender) ? new string[0] : textToRender.Split(new char[] { (char)10 });',
+    '      int lineIdx = 0;',
     '      pd.PrintPage += (sender, e) => {',
-    '        Font fTitle = new Font("Tahoma", 13, FontStyle.Bold);',
-    '        Font fBody = new Font("Tahoma", 9, FontStyle.Bold);',
-    '        StringFormat sfCenter = new StringFormat();',
-    '        sfCenter.Alignment = StringAlignment.Center;',
-    '        float w = 270f;',
-    '        float y = 10f;',
-    '        e.Graphics.DrawString("HESBA POS - Official Receipt", fTitle, Brushes.Black, new RectangleF(0, y, w, 28), sfCenter);',
-    '        y += 30f;',
-    '        e.Graphics.DrawString("----------------------------------------", fBody, Brushes.Black, new RectangleF(0, y, w, 18), sfCenter);',
-    '        y += 20f;',
-    '        e.Graphics.DrawString("Printer Connected: " + printerName, fBody, Brushes.Black, new RectangleF(0, y, w, 22), sfCenter);',
-    '        y += 24f;',
-    '        e.Graphics.DrawString(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), fBody, Brushes.Black, new RectangleF(0, y, w, 18), sfCenter);',
+    '        float areaW = e.MarginBounds.Width > 40 ? (float)e.MarginBounds.Width : (float)e.PageBounds.Width;',
+    '        float areaH = e.MarginBounds.Height > 40 ? (float)e.MarginBounds.Height : (float)e.PageBounds.Height;',
+    '        float leftX = e.MarginBounds.Width > 40 ? (float)e.MarginBounds.Left : 4f;',
+    '        float topY = e.MarginBounds.Height > 40 ? (float)e.MarginBounds.Top : 4f;',
+    '        if (bmp != null) {',
+    '          float scale = Math.Min(1.5f, areaW / (float)bmp.Width);',
+    '          if (scale <= 0.1f) scale = 1.0f;',
+    '          int sliceSrcH = Math.Max(20, (int)Math.Floor(areaH / scale));',
+    '          int actualSrcH = Math.Min(sliceSrcH, bmp.Height - currentY);',
+    '          Rectangle srcRect = new Rectangle(0, currentY, bmp.Width, actualSrcH);',
+    '          RectangleF dstRect = new RectangleF(leftX, topY, (float)bmp.Width * scale, (float)actualSrcH * scale);',
+    '          e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;',
+    '          e.Graphics.DrawImage(bmp, dstRect, srcRect, GraphicsUnit.Pixel);',
+    '          currentY += actualSrcH;',
+    '          e.HasMorePages = currentY < bmp.Height;',
+    '          return;',
+    '        }',
+    '        Font fBody = new Font("Tahoma", 9.5f, FontStyle.Bold);',
+    '        StringFormat sfRtl = new StringFormat(StringFormatFlags.DirectionRightToLeft);',
+    '        float y = topY;',
+    '        float lineStep = 18f;',
+    '        while (lineIdx < lines.Length) {',
+    '          if (y + lineStep > topY + areaH) {',
+    '            e.HasMorePages = true;',
+    '            return;',
+    '          }',
+    '          string ln = lines[lineIdx].TrimEnd();',
+    '          if (ln.Length > 0) {',
+    '            e.Graphics.DrawString(ln, fBody, Brushes.Black, new RectangleF(leftX, y, areaW - 6f, lineStep + 4f), sfRtl);',
+    '          }',
+    '          y += lineStep;',
+    '          lineIdx++;',
+    '        }',
     '        e.HasMorePages = false;',
     '      };',
     '      pd.Print();',
+    '      if (bmp != null) bmp.Dispose();',
     '      return true;',
-    '    } catch { return false; }',
+    '    } catch {',
+    '      if (bmp != null) bmp.Dispose();',
+    '      return false;',
+    '    }',
     '  }',
     '}',
     '"@',
@@ -1902,14 +2415,14 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '  if ($usbDevs -and $usbDevs.Count -gt 0) { return [string]$usbDevs[0].Name }',
     '  return $null',
     '}',
-    'function Send-ToInstalledWindowsPrinter($preferredName, $byteArray) {',
+    'function Send-ToInstalledWindowsPrinter($preferredName, $byteArray, $fallbackText) {',
     '  $targetPrn = Get-BestThermalPrinter $preferredName',
     '  if ($targetPrn) {',
     '    try {',
     '      if ([HesbaRawPrinter]::SendBytes($targetPrn, $byteArray)) { return $targetPrn }',
     '    } catch {}',
     '    try {',
-    '      if ([HesbaRawPrinter]::SendGdiFallback($targetPrn)) { return $targetPrn }',
+    '      if ([HesbaRawPrinter]::SendGdiFallback($targetPrn, $byteArray, $fallbackText)) { return $targetPrn }',
     '    } catch {}',
     '  }',
     '  $directUsbName = Send-UsbHardwareDirect $byteArray',
@@ -2100,12 +2613,13 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '    $pPort = [int]$obj.port',
     '    if (-not $pPort) { $pPort = 9100 }',
     '    $prefPrinter = if ($obj.printer) { [uri]::UnescapeDataString([string]$obj.printer) } else { "" }',
+    '    $fallbackText = if ($obj.text) { [string]$obj.text } else { "" }',
     '    $raw = [Convert]::FromBase64String([string]$obj.data)',
     '    $printedOk = $false',
     '    $usedIp = $pIp',
     '    $usedPrn = ""',
     '    if ($pMode -eq "usb" -or $reqLine -match "^POST /print-usb" -or [string]::IsNullOrWhiteSpace($pIp)) {',
-    '      $winPrn = Send-ToInstalledWindowsPrinter $prefPrinter $raw',
+    '      $winPrn = Send-ToInstalledWindowsPrinter $prefPrinter $raw $fallbackText',
     '      if ($winPrn) {',
     '        $printedOk = $true',
     '        $usedPrn = $winPrn',
@@ -2117,7 +2631,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '        if ($printedOk) { $usedIp = $lastDiscoveredIp }',
     '      }',
     '      if (-not $printedOk) {',
-    '        $winPrn = Send-ToInstalledWindowsPrinter $prefPrinter $raw',
+    '        $winPrn = Send-ToInstalledWindowsPrinter $prefPrinter $raw $fallbackText',
     '        if ($winPrn) {',
     '          $printedOk = $true',
     '          $usedPrn = $winPrn',

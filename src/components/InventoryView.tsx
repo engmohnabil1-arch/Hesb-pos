@@ -33,7 +33,7 @@ import {
   DynamicMenuCategory,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
-import { multiplyMoney, subtractMoney } from '../utils/money';
+import { multiplyMoney, roundQuantity, subtractMoney, sumMoney } from '../utils/money';
 import {
   downloadMenuCsvTemplate,
   exportProductsToCsv,
@@ -48,6 +48,12 @@ import {
 import { RecipesBomView } from './RecipesBomView';
 import { ProductFormModal } from './ProductFormModal';
 import { MenuPhotoImportModal } from './MenuPhotoImportModal';
+import { getSectorCategoryLabels } from '../data/sectorsCatalog';
+import {
+  isDemoTransactionsClearedFor,
+  isResetInProgress,
+  resolveSalonGenderFromStorage,
+} from '../services/resetService';
 
 interface InventoryViewProps {
   products: Product[];
@@ -212,7 +218,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [labelElectricalWarranty, setLabelElectricalWarranty] = useState<string>('ضمان 3 سنوات — أصلي');
   const [labelBookPublisher, setLabelBookPublisher] = useState<string>('طبعة 2026 المعتمدة');
   const [labelGymDuration, setLabelGymDuration] = useState<string>('عضوية صالحة 90 يوم');
-  const [labelRoastLevel, setLabelRoastLevel] = useState<string>('تحميص وسط — محوج');
+  const [labelRoastLevel, setLabelRoastLevel] = useState<string>('إنتاج اليوم — طازج من الفرن');
   const [labelProduceGrade, setLabelProduceGrade] = useState<string>('فرز أول طازج — إنتاج اليوم');
   const [labelSalonSpecialist, setLabelSalonSpecialist] = useState<string>('عناية احترافية — أصلي');
   const [labelPerfumeConc, setLabelPerfumeConc] = useState<string>('Extrait 35% — ثبات عالي');
@@ -346,8 +352,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   >(() => {
     try {
       const raw = localStorage.getItem(`hisba_stock_transfers_v2_${businessType}`);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
         id: 'trf-101',
@@ -367,136 +377,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   });
 
   const legacyCategoryLabelsMap: Record<string, string> = React.useMemo(
-    () => ({
-      specialty_beans: isPatisserie
-        ? 'شرقي بالوزن وسمن بلدي'
-        : isProduce
-        ? 'خضروات يومية طازجة'
-        : isSalon
-        ? 'قص وتصفيف واستشوار'
-        : isGym
-        ? 'باقات واشتراكات العضوية'
-        : isElectrical
-        ? 'أسلاك وكابلات'
-        : isBookstore
-        ? 'كتب ومناهج'
-        : isPerfumery
-        ? 'عطور تركيب'
-        : isCoffeeMill
-        ? 'بن محمص وتوليفات'
-        : isFashion
-        ? 'رجالي وكاجوال'
-        : isSupermarket
-        ? 'بقالة وسلع أساسية'
-        : isCafe
-        ? 'مخبوزات وكرواسون'
-        : 'مشويات وأطباق رئيسية',
-      espresso_drinks: isPatisserie
-        ? 'تورت وجاتوهات وغربي'
-        : isProduce
-        ? 'فواكه الموسم والمانجو'
-        : isSalon
-        ? 'تنظيف بشرة وبروتين وصبغات'
-        : isGym
-        ? 'تدريب PT ومكملات'
-        : isElectrical
-        ? 'إضاءة ليد وكشافات'
-        : isBookstore
-        ? 'تصوير وطباعة'
-        : isPerfumery
-        ? 'دهن عود ومسك أصلي'
-        : isCoffeeMill
-        ? 'مشروبات تذوق'
-        : isFashion
-        ? 'حريمي وفساتين'
-        : isSupermarket
-        ? 'ألبان ومجمدات'
-        : isCafe
-        ? 'قهوة ومشروبات ساخنة'
-        : 'برجر وساندوتشات',
-      cold_signature: isPatisserie
-        ? 'كحك وبسكويت وعلب مواسم'
-        : isProduce
-        ? 'خضار مجهز ومقور'
-        : isSalon
-        ? 'صبغات وبروتين وعناية'
-        : isGym
-        ? 'مشروبات طاقة ومكملات'
-        : isElectrical
-        ? 'شفاطات وتركيبات'
-        : isBookstore
-        ? 'أدوات هندسية وفنية'
-        : isPerfumery
-        ? 'زيوت عطرية خام'
-        : isCoffeeMill
-        ? 'حبهان وتوابل'
-        : isFashion
-        ? 'بناطيل وجينز'
-        : isSupermarket
-        ? 'عصائر ومشروبات'
-        : isCafe
-        ? 'آيس كوفي وبارد'
-        : 'عصائر ومشروبات باردة',
-      pastries: isPatisserie
-        ? 'كرواسون ومخبوزات وساليزون'
-        : isProduce
-        ? 'ورقيات وخضرة محشي وسلطة'
-        : isSalon
-        ? 'باقات العريس والعروسة والميكب'
-        : isGym
-        ? 'حصص يومية وInBody'
-        : isElectrical
-        ? 'مفاتيح وبرايز'
-        : isBookstore
-        ? 'كشاكيل وأقلام'
-        : isPerfumery
-        ? 'بخور ومعطرات'
-        : isCoffeeMill
-        ? 'تمور ومكسرات وضيافة'
-        : isFashion
-        ? 'أحذية وشنط'
-        : isSupermarket
-        ? 'سناكس وحلويات ومخبوزات'
-        : isCafe
-        ? 'وافل وتشيز كيك'
-        : 'حلويات شرقية وغربية',
-      gear: isPatisserie
-        ? 'بولات جيلاتو وإضافات وحفلات'
-        : isProduce
-        ? 'تمور وبوكسات وشنط التوفير'
-        : isSalon
-        ? 'سيروم وواكس وعناية منزلية'
-        : isGym
-        ? 'إكسسوارات ومستلزمات رياضية'
-        : isElectrical
-        ? 'عدد ومعدات كهربائية'
-        : isBookstore
-        ? 'شنط وآلات حاسبة'
-        : isPerfumery
-        ? 'زجاجات وعلب هدايا'
-        : isCoffeeMill
-        ? 'كنك ومطاحن وفلاتر'
-        : isFashion
-        ? 'إكسسوارات وأحزمة'
-        : isSupermarket
-        ? 'منظفات وعناية منزلية'
-        : isCafe
-        ? 'إضافات باريستا ومياه'
-        : 'مقبلات وإضافات',
-    }),
-    [
-      isPatisserie,
-      isProduce,
-      isSalon,
-      isGym,
-      isElectrical,
-      isBookstore,
-      isPerfumery,
-      isCoffeeMill,
-      isFashion,
-      isSupermarket,
-      isCafe,
-    ]
+    () => getSectorCategoryLabels(businessType, resolveSalonGenderFromStorage()),
+    [businessType]
   );
 
   const dynamicFilterCategories = React.useMemo(
@@ -558,9 +440,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     };
     const updated = [newSlip, ...transferHistory];
     setTransferHistory(updated);
-    try {
-      localStorage.setItem(`hisba_stock_transfers_v2_${businessType}`, JSON.stringify(updated));
-    } catch (_e) {}
+    if (!isResetInProgress()) {
+      try {
+        localStorage.setItem(`hisba_stock_transfers_v2_${businessType}`, JSON.stringify(updated));
+      } catch (_e) {}
+    }
     setTransferSuccess(true);
     setPrintableTransferSlip(newSlip);
     setTimeout(() => setTransferSuccess(false), 3000);
@@ -596,7 +480,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 : isPerfumery
                 ? `الزيوت الخام والزجاجات والعطور (${products.length})`
                 : isCoffeeMill
-                ? `البن والتوليفات والتوابل والمخزن (${products.length})`
+                ? `المخبوزات والفطائر والفرن والمخزن (${products.length})`
                 : isFashion
                 ? `الموديلات والمقاسات والمخزن (${products.length})`
                 : isSupermarket
@@ -880,125 +764,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {filteredProducts.slice(0, visibleProductCount).map((p) => {
                   const isLow = p.stock <= p.lowStockThreshold;
                   const showImgFallback = !p.imageUrl || imgErrorIds[p.id];
-                  const categoryBadge = isPatisserie
-                    ? p.category === 'specialty_beans'
-                      ? 'شرقي بالوزن وسمن بلدي'
-                      : p.category === 'espresso_drinks'
-                      ? 'تورت وجاتوهات وغربي'
-                      : p.category === 'cold_signature'
-                      ? 'كحك وبسكويت وعلب مواسم'
-                      : p.category === 'pastries'
-                      ? 'كرواسون ومخبوزات وساليزون'
-                      : 'بولات جيلاتو وإضافات وحفلات'
-                    : isProduce
-                    ? p.category === 'specialty_beans'
-                      ? 'خضروات يومية طازجة'
-                      : p.category === 'espresso_drinks'
-                      ? 'فواكه الموسم والمانجو'
-                      : p.category === 'cold_signature'
-                      ? 'خضار مجهز ومقور للطبخ'
-                      : p.category === 'pastries'
-                      ? 'ورقيات وخضرة طازجة'
-                      : 'تمور وبوكسات التوفير'
-                    : isSalon
-                    ? p.category === 'specialty_beans'
-                      ? 'قص وتصفيف واستشوار'
-                      : p.category === 'espresso_drinks'
-                      ? 'عناية بالبشرة والأظافر'
-                      : p.category === 'cold_signature'
-                      ? 'بروتين وفيلر وصبغات'
-                      : p.category === 'pastries'
-                      ? 'باقات العريس والعروسة'
-                      : 'سيروم ومنتجات عناية'
-                    : isPerfumery
-                    ? p.category === 'specialty_beans'
-                      ? 'عطور تركيب فاخرة'
-                      : p.category === 'espresso_drinks'
-                      ? 'دهن عود ومسك أصلي'
-                      : p.category === 'cold_signature'
-                      ? 'زيوت عطرية خام'
-                      : p.category === 'pastries'
-                      ? 'بخور ومعطرات'
-                      : 'زجاجات وعلب هدايا'
-                    : isGym
-                    ? p.category === 'specialty_beans'
-                      ? 'باقات العضوية'
-                      : p.category === 'espresso_drinks'
-                      ? 'تدريب شخصي PT'
-                      : p.category === 'cold_signature'
-                      ? 'مكملات وبروتين'
-                      : p.category === 'pastries'
-                      ? 'حصص وInBody'
-                      : 'إكسسوارات رياضية'
-                    : isElectrical
-                    ? p.category === 'specialty_beans'
-                      ? 'أسلاك وكابلات'
-                      : p.category === 'espresso_drinks'
-                      ? 'إضاءة ليد وكشافات'
-                      : p.category === 'cold_signature'
-                      ? 'شفاطات وتركيبات'
-                      : p.category === 'pastries'
-                      ? 'مفاتيح وبرايز'
-                      : 'عدد ومعدات'
-                    : isBookstore
-                    ? p.category === 'specialty_beans'
-                      ? 'كتب ومناهج'
-                      : p.category === 'espresso_drinks'
-                      ? 'تصوير وطباعة'
-                      : p.category === 'cold_signature'
-                      ? 'أدوات هندسية وفنية'
-                      : p.category === 'pastries'
-                      ? 'كشاكيل وأقلام'
-                      : 'شنط وآلات حاسبة'
-                    : isCoffeeMill
-                    ? p.category === 'specialty_beans'
-                      ? 'بن محمص وتوليفات'
-                      : p.category === 'espresso_drinks'
-                      ? 'مشروبات تذوق'
-                      : p.category === 'cold_signature'
-                      ? 'حبهان وتوابل'
-                      : p.category === 'pastries'
-                      ? 'تمور ومكسرات'
-                      : 'معدات وكنك'
-                    : isFashion
-                    ? p.category === 'specialty_beans'
-                      ? 'رجالي وكاجوال'
-                      : p.category === 'espresso_drinks'
-                      ? 'حريمي وفساتين'
-                      : p.category === 'cold_signature'
-                      ? 'بناطيل وجينز'
-                      : p.category === 'pastries'
-                      ? 'أحذية وشنط'
-                      : 'إكسسوارات'
-                    : isSupermarket
-                    ? p.category === 'specialty_beans'
-                      ? 'بقالة وتموين'
-                      : p.category === 'espresso_drinks'
-                      ? 'ألبان ومجمدات'
-                      : p.category === 'cold_signature'
-                      ? 'عصائر ومشروبات'
-                      : p.category === 'pastries'
-                      ? 'سناكس ومخبوزات'
-                      : 'منظفات وعناية'
-                    : isCafe
-                    ? p.category === 'specialty_beans'
-                      ? 'مخبوزات وفطار'
-                      : p.category === 'espresso_drinks'
-                      ? 'قهوة ومشروبات ساخنة'
-                      : p.category === 'cold_signature'
-                      ? 'آيس كوفي وسموزي'
-                      : p.category === 'pastries'
-                      ? 'وافل وتشيز كيك'
-                      : 'آيس كريم وإضافات'
-                    : p.category === 'specialty_beans'
-                    ? 'مشويات وأطباق رئيسية'
-                    : p.category === 'espresso_drinks'
-                    ? 'برجر وساندوتشات'
-                    : p.category === 'cold_signature'
-                    ? 'عصائر ومشروبات'
-                    : p.category === 'pastries'
-                    ? 'حلويات'
-                    : 'مقبلات وإضافات';
+                  const categoryBadge =
+                    legacyCategoryLabelsMap[p.category] || p.category;
 
                   const resolvedCategoryLabel =
                     p.categoryNameAr ||
@@ -1194,8 +961,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         const rows = products.map((p) => {
           const actual =
             physicalCounts[p.id] !== undefined ? physicalCounts[p.id] : p.stock;
-          const diffQty = Number((actual - p.stock).toFixed(2));
-          const diffValue = Number((diffQty * p.cost).toFixed(2));
+          const diffQty = roundQuantity(actual - p.stock);
+          const diffValue = multiplyMoney(p.cost, diffQty);
           return {
             product: p,
             bookStock: p.stock,
@@ -1209,12 +976,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         const shortageRows = rows.filter((r) => r.diffQty < 0);
         const surplusRows = rows.filter((r) => r.diffQty > 0);
         const totalShortageValue = Math.abs(
-          shortageRows.reduce((s, r) => s + r.diffValue, 0)
+          sumMoney(shortageRows.map((r) => r.diffValue))
         );
-        const totalSurplusValue = surplusRows.reduce((s, r) => s + r.diffValue, 0);
-        const netVarianceValue = Number(
-          (totalSurplusValue - totalShortageValue).toFixed(2)
-        );
+        const totalSurplusValue = sumMoney(surplusRows.map((r) => r.diffValue));
+        const netVarianceValue = subtractMoney(totalSurplusValue, totalShortageValue);
 
         const handleCommitStocktake = () => {
           rows.forEach((r) => {
@@ -2336,7 +2101,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 ) : isCoffeeMill ? (
                   <>
                     <label className="block text-slate-700 font-semibold mb-1">
-                      درجة التحميص والطحن:
+                      حالة الإنتاج / نوع التغليف:
                     </label>
                     <input
                       type="text"

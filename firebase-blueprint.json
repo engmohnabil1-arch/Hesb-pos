@@ -436,10 +436,10 @@
         },
         "activityCode": {
           "type": "string",
-          "description": "3-letter commercial activity sector code.",
+          "description": "Commercial activity sector code (supports unified SLN and SAL-MEN / SAL-WOMEN).",
           "minLength": 3,
-          "maxLength": 3,
-          "pattern": "^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$"
+          "maxLength": 16,
+          "pattern": "^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN|SAL-MEN|SAL-WOMEN)$"
         },
         "revoked": {
           "type": "boolean",
@@ -501,10 +501,10 @@
         },
         "activityCode": {
           "type": "string",
-          "description": "3-letter sector code.",
+          "description": "Commercial activity sector code (supports unified SLN and SAL-MEN / SAL-WOMEN).",
           "minLength": 3,
-          "maxLength": 3,
-          "pattern": "^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$"
+          "maxLength": 16,
+          "pattern": "^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN|SAL-MEN|SAL-WOMEN)$"
         },
         "customerName": {
           "type": "string",

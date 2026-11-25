@@ -22,10 +22,21 @@ import {
   Printer,
   UserCheck,
 } from 'lucide-react';
-import { CafeTable, Currency, Dialect, CartItem, UserRole } from '../types';
+import { CafeTable, Currency, Dialect, CartItem, UserRole, getCartItemDisplayTitle, getCartItemUnitPrice } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
-import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
+import {
+  getSavedPrinterConfig,
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
+import {
+  calculateCashChange,
+  calculateInvoiceTotals,
+  multiplyMoney,
+  roundQuantity,
+  sumMoney,
+} from '../utils/money';
 
 interface TablesViewProps {
   tables: CafeTable[];
@@ -200,9 +211,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
   const totalTables = tables.length;
   const occupiedTables = tables.filter((t) => t.status === 'occupied');
   const availableTables = tables.filter((t) => t.status === 'available');
-  const totalOpenTabsAmount = occupiedTables.reduce(
-    (acc, t) => acc + (t.activeOrder?.subtotal || 0),
-    0
+  const totalOpenTabsAmount = sumMoney(
+    occupiedTables.map((t) => t.activeOrder?.subtotal || 0)
   );
 
   // Filtered tables (supports both normalized section names)
@@ -275,26 +285,36 @@ export const TablesView: React.FC<TablesViewProps> = ({
       ? activeTableItems.filter((_, idx) => selectedItemIndices.includes(idx))
       : activeTableItems;
 
-  const currentSubtotal = itemsToPay.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
+  const currentSubtotal = sumMoney(
+    itemsToPay.map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
   );
-  const currentTax = Number(((currentSubtotal * taxRatePercent) / 100).toFixed(2));
-  const currentTotal = Number((currentSubtotal + currentTax).toFixed(2));
+  const currentTaxExemptSubtotal = sumMoney(
+    itemsToPay
+      .filter((item) => item.product.isTaxExempt)
+      .map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
+  );
+  const tableCheckoutTotals = calculateInvoiceTotals({
+    subtotal: currentSubtotal,
+    taxExemptSubtotal: currentTaxExemptSubtotal,
+    taxRatePercent,
+  });
+  const currentTax = tableCheckoutTotals.taxAmount;
+  const currentTotal = tableCheckoutTotals.total;
 
   const hasCashInput = cashTendered.trim() !== '';
-  const parsedCash = hasCashInput ? parseFloat(cashTendered) : currentTotal;
-  const isCashUnderpaid =
-    paymentMethod === 'cash' &&
-    hasCashInput &&
-    (isNaN(parsedCash) || parsedCash < currentTotal - 0.01);
-  const cashShortfall = isCashUnderpaid
-    ? Number((currentTotal - (isNaN(parsedCash) ? 0 : parsedCash)).toFixed(2))
-    : 0;
-  const cashChange =
-    paymentMethod === 'cash' && !isCashUnderpaid && hasCashInput
-      ? Math.max(0, Number((parsedCash - currentTotal).toFixed(2)))
-      : 0;
+  const parsedCashInput = hasCashInput ? parseFloat(cashTendered) : null;
+  const cashBreakdown = calculateCashChange(
+    currentTotal,
+    hasCashInput
+      ? Number.isFinite(parsedCashInput as number)
+        ? (parsedCashInput as number)
+        : 0
+      : null
+  );
+  const parsedCash = cashBreakdown.tendered;
+  const isCashUnderpaid = paymentMethod === 'cash' && cashBreakdown.isUnderpaid;
+  const cashShortfall = cashBreakdown.shortfall;
+  const cashChange = paymentMethod === 'cash' ? cashBreakdown.change : 0;
 
   const canConfirmTablePayment =
     currentTotal > 0 && (paymentMethod !== 'cash' || !isCashUnderpaid);
@@ -1685,8 +1705,18 @@ export const TablesView: React.FC<TablesViewProps> = ({
           {(() => {
             const ord = preCheckTable.activeOrder!;
             const sub = ord.subtotal;
-            const tax = Number(((sub * taxRatePercent) / 100).toFixed(2));
-            const grand = Number((sub + tax).toFixed(2));
+            const taxExemptSub = sumMoney(
+              ord.items
+                .filter((it) => it.product.isTaxExempt)
+                .map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
+            );
+            const preCheckTotals = calculateInvoiceTotals({
+              subtotal: sub,
+              taxExemptSubtotal: taxExemptSub,
+              taxRatePercent,
+            });
+            const tax = preCheckTotals.taxAmount;
+            const grand = preCheckTotals.total;
             const assignedWaiter = getTableWaiter(preCheckTable, 0);
 
             return (
@@ -1743,7 +1773,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
                         </span>
                         <span className="font-mono tabular-nums font-bold">
-                          {(item.quantity * item.product.price).toFixed(2)} ج.م
+                          {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
                         </span>
                       </div>
                     ))}
@@ -1775,14 +1805,58 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      const esc = (raw: string) =>
+                        String(raw || '')
+                          .replace(/&/g, '&amp;')
+                          .replace(/</g, '&lt;')
+                          .replace(/>/g, '&gt;')
+                          .replace(/"/g, '&quot;');
                       const itemsRows = (preCheckTable.activeOrder?.items || [])
-                        .map(
-                          (it: CartItem) =>
-                            `<tr><td>${it.product.nameEg || it.product.nameAr}</td><td style="text-align:center">${it.quantity}</td><td style="text-align:left">${(it.product.price * it.quantity).toFixed(2)}</td></tr>`
-                        )
+                        .map((it: CartItem) => {
+                          const unitPrice = getCartItemUnitPrice(it);
+                          const lineTotal = multiplyMoney(unitPrice, it.quantity);
+                          const modsText =
+                            it.selectedModifiers && it.selectedModifiers.length > 0
+                              ? `<div class="item-extra">+ ${it.selectedModifiers.map((m) => esc(m.optionName)).join('، ')}</div>`
+                              : '';
+                          const noteText = it.notes
+                            ? `<div class="item-extra">ملاحظة: ${esc(it.notes)}</div>`
+                            : '';
+                          return `<tr><td class="col-item">${esc(getCartItemDisplayTitle(it))}${modsText}${noteText}</td><td class="col-qty">${roundQuantity(it.quantity)}</td><td class="col-total">${lineTotal.toFixed(2)}</td></tr>`;
+                        })
                         .join('');
-                      const checkHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><style>@page{size:80mm auto;margin:0}body{width:76mm;margin:0 auto;padding:8px;font-family:Tahoma,Arial,sans-serif;font-size:12px;color:#000;background:#fff}h2{text-align:center;margin:0 0 6px;font-size:15px}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border-bottom:1px dashed #aaa;padding:4px 2px;font-weight:bold;text-align:right}.r{display:flex;justify-content:space-between;padding:2px 0;font-weight:bold}</style></head><body><h2>شيك حساب مبدئي — طاولة ${preCheckTable.tableNumber}</h2><div class="r"><span>التاريخ:</span><span>${new Date().toLocaleString('ar-EG')}</span></div><table><thead><tr><th>الصنف</th><th style="text-align:center">ك</th><th style="text-align:left">الإجمالي</th></tr></thead><tbody>${itemsRows}</tbody></table><div class="r"><span>المجموع الفرعي:</span><span>${sub.toFixed(2)} ج.م</span></div><div class="r"><span>الضريبة والخدمة (${taxRatePercent}%):</span><span>${tax.toFixed(2)} ج.م</span></div><div class="r" style="font-size:14px;border-top:2px solid #000;margin-top:4px;padding-top:5px"><span>الإجمالي المطلوب:</span><span>${formatCurrency(grand, currency, dialect)}</span></div></body></html>`;
-                      printHtmlDocumentViaIframe(checkHtml);
+                      const bodyHtml = [
+                        `<div class="receipt-page">`,
+                        `  <div class="center">`,
+                        `    <div class="badge-outline">شيك حساب مبدئي للمراجعة</div>`,
+                        `    <div class="title">طاولة رقم ${esc(String(preCheckTable.tableNumber))}</div>`,
+                        `  </div>`,
+                        `  <div class="hr"></div>`,
+                        `  <div class="row"><span>التاريخ والوقت:</span><span dir="ltr">${esc(new Date().toLocaleString('ar-EG'))}</span></div>`,
+                        `  <div class="hr"></div>`,
+                        `  <table>`,
+                        `    <colgroup><col style="width:52%" /><col style="width:16%" /><col style="width:32%" /></colgroup>`,
+                        `    <thead><tr><th class="col-item">الصنف</th><th class="col-qty">ك</th><th class="col-total">الإجمالي</th></tr></thead>`,
+                        `    <tbody>${itemsRows}</tbody>`,
+                        `  </table>`,
+                        `  <div class="hr"></div>`,
+                        `  <div class="row"><span>المجموع الفرعي:</span><span dir="ltr">${sub.toFixed(2)} ج.م</span></div>`,
+                        `  <div class="row"><span>الضريبة والخدمة (${taxRatePercent}%):</span><span dir="ltr">${tax.toFixed(2)} ج.م</span></div>`,
+                        `  <div class="total-box"><span>الإجمالي المطلوب:</span><span dir="ltr">${esc(formatCurrency(grand, currency, dialect))}</span></div>`,
+                        `  <div class="center sub" style="margin-top:4px;">هذا الشيك للمراجعة قبل السداد النهائي</div>`,
+                        `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+                        `</div>`,
+                      ].join('\n');
+                      const checkHtml = wrapThermalDocumentHtml(
+                        bodyHtml,
+                        `شيك حساب مبدئي - طاولة ${preCheckTable.tableNumber}`,
+                        '80mm'
+                      );
+                      const printerCfg = getSavedPrinterConfig();
+                      printHtmlDocumentViaIframe(checkHtml, {
+                        paperWidth: '80mm',
+                        printerName: printerCfg.cashierPrinterName || undefined,
+                      });
                       setPreCheckTable(null);
                     }}
                     className="flex-1 py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"

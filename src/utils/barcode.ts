@@ -16,6 +16,42 @@ export interface ScaleBarcodeParseResult {
   calculatedPrice: number;
 }
 
+const EXPLICIT_WEIGHT_PHRASE_REGEX =
+  /(يباع\s*بالوزن|يباع\s*بالجرام|بالوزن|بالجرام|كيلو\s*صافي|تولة|وقية|رطل)/i;
+const FIXED_NON_WEIGHT_UNIT_REGEX =
+  /(قطعة|كوب|وجبة|طقم|حذاء|زوج|اشتراك|تذكرة|جلسة|جهاز|رزمة|لمبة|قاطع|كشكول|باكت|شيكر|زجاجة|ساعة|مجلد|بكرة|لفة)/i;
+const GENERAL_WEIGHT_UNIT_REGEX =
+  /(كيلو|كجم|\bkg\b|جرام|\bجم\b|\bgrams?\b|ربع\s*كيلو|نصف\s*كيلو|ثمن\s*كيلو)/i;
+const WEIGHT_CATEGORY_REGEX =
+  /(produce|vegetable|fruit|deli|cheese|meat|poultry|butcher|nuts|spices|roastery|oriental_sweets|perfume_oils|oud|bulk_weight|خضار|فاكهة|خضروات|فواكه|لحوم|دواجن|أجبان|ألبان|مكسرات|بهارات|عطارة|بن|تحميص|حلويات|عطور|عود)/i;
+
+/**
+ * Determines whether a product is sold by weight/scale across all supported sectors
+ * (produce market, patisserie/sweets, coffee/roastery, supermarket deli/meat/cheese/nuts, perfumery oils).
+ */
+export function isWeightBasedProduct(product: Product): boolean {
+  if (!product) return false;
+  const maybeWeightFlag = (product as Product & { soldByWeight?: boolean }).soldByWeight;
+  if (maybeWeightFlag === true) return true;
+
+  const unitText = (product.unit || '').trim();
+  const categoryText = String(product.category || '').trim();
+
+  if (EXPLICIT_WEIGHT_PHRASE_REGEX.test(unitText)) {
+    return true;
+  }
+  if (FIXED_NON_WEIGHT_UNIT_REGEX.test(unitText)) {
+    return false;
+  }
+  if (GENERAL_WEIGHT_UNIT_REGEX.test(unitText)) {
+    return true;
+  }
+  if (WEIGHT_CATEGORY_REGEX.test(categoryText)) {
+    return true;
+  }
+  return false;
+}
+
 export function createBarcodeIndex(products: readonly Product[]): BarcodeIndex {
   const byExactBarcode = new Map<string, Product>();
   const byLowerSku = new Map<string, Product>();
@@ -35,7 +71,7 @@ export function createBarcodeIndex(products: readonly Product[]): BarcodeIndex {
         byPluDigits.set(numericSku, product);
       }
     }
-    if (product.category === 'specialty_beans') {
+    if (isWeightBasedProduct(product)) {
       weightCatalog.push(product);
     }
   }
@@ -94,44 +130,79 @@ export function parseScaleBarcodeEan13Fast(
     return null;
   }
 
-  const weightProducts = index ? index.weightCatalog : products.filter((p) => p.category === 'specialty_beans');
-  const matchedProduct =
-    (index ? index.byExactBarcode.get(pluCode) || index.byPluDigits.get(pluNumber) : null) ||
-    products.find((product) => {
-      const digits = product.sku.replace(/\D/g, '');
-      return product.barcode === pluCode || (digits !== '' && parseInt(digits, 10) === pluNumber);
-    }) ||
-    (pluNumber >= 1 && pluNumber <= products.length ? products[pluNumber - 1] : null) ||
-    (shortPluIndex >= 1 && shortPluIndex <= weightProducts.length
-      ? weightProducts[shortPluIndex - 1]
-      : null) ||
-    weightProducts[0] ||
-    products[0];
+  const weightProducts = index
+    ? index.weightCatalog
+    : products.filter((p) => isWeightBasedProduct(p));
 
+  const pluStr = Number.isFinite(pluNumber) && pluNumber > 0 ? String(pluNumber) : '';
+  const directMatch =
+    (index
+      ? index.byExactBarcode.get(cleanCode) ||
+        index.byExactBarcode.get(pluCode) ||
+        (pluStr ? index.byExactBarcode.get(pluStr) : undefined) ||
+        index.byPluDigits.get(pluNumber)
+      : null) ||
+    products.find((product) => {
+      const digits = (product.sku || '').replace(/\D/g, '');
+      return (
+        product.barcode === cleanCode ||
+        product.barcode === pluCode ||
+        (pluStr !== '' && product.barcode === pluStr) ||
+        (digits !== '' && parseInt(digits, 10) === pluNumber)
+      );
+    }) ||
+    null;
+
+  // Allow positional PLU lookup ONLY against verified weight products (no blind fallback to products[0])
+  const positionalWeightMatch =
+    !directMatch && weightProducts.length > 0
+      ? pluNumber >= 1 && pluNumber <= weightProducts.length
+        ? weightProducts[pluNumber - 1]
+        : pluCode.endsWith('000') &&
+          shortPluIndex >= 1 &&
+          shortPluIndex <= weightProducts.length
+        ? weightProducts[shortPluIndex - 1]
+        : null
+      : null;
+
+  const matchedProduct = directMatch || positionalWeightMatch;
+  if (!matchedProduct) {
+    return null;
+  }
+
+  const unitStr = matchedProduct.unit || '';
   const baseGrams =
-    matchedProduct.unit.includes('250') || matchedProduct.unit.includes('ربع')
+    unitStr.includes('250') || unitStr.includes('ربع')
       ? 250
-      : matchedProduct.unit.includes('500') || matchedProduct.unit.includes('نصف')
+      : unitStr.includes('500') || unitStr.includes('نصف')
       ? 500
-      : matchedProduct.unit.includes('125') || matchedProduct.unit.includes('ثمن')
+      : unitStr.includes('125') || unitStr.includes('ثمن')
       ? 125
+      : unitStr.includes('تولة') || unitStr.includes('12 جرام')
+      ? 12
+      : unitStr.includes('10 جرام')
+      ? 10
       : 1000;
 
   const isPriceEmbedded = prefix === '28' || prefix === '29';
 
+  const safeNameAr = (matchedProduct.nameAr || matchedProduct.nameEg || matchedProduct.nameEn || 'صنف ميزان').split('(')[0].trim();
+  const safeNameEg = matchedProduct.nameEg || safeNameAr;
+  const safeCost = Number(matchedProduct.cost) || 0;
+
   if (isPriceEmbedded) {
     const calculatedPrice = roundMoney(rawMetricValue >= 100 ? rawMetricValue / 100 : rawMetricValue);
     const weightRatio = matchedProduct.price > 0 ? calculatedPrice / matchedProduct.price : 1;
-    const weightGrams = Math.max(10, Math.round(baseGrams * weightRatio));
+    const weightGrams = Math.max(1, Math.round(baseGrams * weightRatio));
     const weightKg = Number((weightGrams / 1000).toFixed(3));
-    const calculatedCost = Math.max(0.5, multiplyMoney(matchedProduct.cost, weightRatio));
+    const calculatedCost = Math.max(0.5, multiplyMoney(safeCost, weightRatio));
 
     return {
       scaledProduct: {
         ...matchedProduct,
         id: `${matchedProduct.id}-scale-p-${calculatedPrice}`,
-        nameAr: `${matchedProduct.nameAr.split('(')[0].trim()} (ميزان ${weightGrams} جم)`,
-        nameEg: `${matchedProduct.nameEg} — ميزان (${weightGrams} جم / ${calculatedPrice} ج.م)`,
+        nameAr: `${safeNameAr} (ميزان ${weightGrams} جم)`,
+        nameEg: `${safeNameEg} — ميزان (${weightGrams} جم / ${calculatedPrice} ج.م)`,
         price: calculatedPrice,
         cost: calculatedCost,
         unit: `${weightGrams} جم`,
@@ -146,15 +217,15 @@ export function parseScaleBarcodeEan13Fast(
   const weightGrams = rawMetricValue;
   const weightRatio = weightGrams / baseGrams;
   const calculatedPrice = Math.max(1, roundMoney(multiplyMoney(matchedProduct.price, weightRatio)));
-  const calculatedCost = Math.max(0.5, roundMoney(multiplyMoney(matchedProduct.cost, weightRatio)));
+  const calculatedCost = Math.max(0.5, roundMoney(multiplyMoney(safeCost, weightRatio)));
   const weightKg = Number((weightGrams / 1000).toFixed(3));
 
   return {
     scaledProduct: {
       ...matchedProduct,
       id: `${matchedProduct.id}-scale-${weightGrams}g`,
-      nameAr: `${matchedProduct.nameAr.split('(')[0].trim()} (ميزان ${weightGrams} جم)`,
-      nameEg: `${matchedProduct.nameEg} — وزن ميزان (${weightGrams} جم / ${weightKg} كجم)`,
+      nameAr: `${safeNameAr} (ميزان ${weightGrams} جم)`,
+      nameEg: `${safeNameEg} — وزن ميزان (${weightGrams} جم / ${weightKg} كجم)`,
       price: calculatedPrice,
       cost: calculatedCost,
       unit: `${weightGrams} جم`,

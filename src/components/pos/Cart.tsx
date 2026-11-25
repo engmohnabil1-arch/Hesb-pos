@@ -369,7 +369,7 @@ export const Cart: React.FC<CartProps> = ({
                   : businessType === 'patisserie_sweets'
                   ? 'بيع مباشر بالحلواني'
                   : businessType === 'coffee_mill_only'
-                  ? 'بيع وطحن بالمحمصة'
+                  ? 'بيع مباشر بالمخبز والفرن'
                   : 'بيع مباشر بالكاشير'}
               </span>
             </button>
@@ -703,7 +703,7 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {/* Cart Items List — Flex-1 so it ALWAYS scrolls independently without pushing Pay buttons off screen */}
-        <div className="flex-1 min-h-[100px] max-h-[42vh] lg:max-h-none overflow-y-auto divide-y divide-slate-200/80 rounded-xl bg-slate-50 border border-slate-200 p-1.5 sm:p-2">
+        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-slate-200/80 rounded-xl bg-slate-50 border border-slate-200 p-1.5 sm:p-2">
           {cart.length === 0 ? (
             <div className="py-6 text-center text-slate-400">
               <ShoppingBag className="h-8 w-8 mx-auto text-slate-300 mb-1.5" />
@@ -1458,14 +1458,14 @@ export const Cart: React.FC<CartProps> = ({
                         <>
                           <div>
                             <span className="text-xs text-slate-900 font-bold block mb-1.5">
-                              1. تحديد سريع لوزن البن:
+                              1. تحديد سريع للوزن (للمعجنات والساليزون):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {[
-                                { label: 'تمن كيلو (125 جم)', qty: 0.125 },
                                 { label: 'ربع كيلو (250 جم)', qty: 0.25 },
                                 { label: 'نصف كيلو (500 جم)', qty: 0.5 },
                                 { label: '1 كيلو صافي', qty: 1 },
+                                { label: '2 كيلو عائلي', qty: 2 },
                               ].map((opt) => {
                                 const active = Math.abs(cartItem.quantity - opt.qty) < 0.01;
                                 return (
@@ -1487,18 +1487,17 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
                           <div>
                             <span className="text-xs text-slate-900 font-bold block mb-1.5">
-                              2. درجة التحميص والتحويج والطحن:
+                              2. تجهيز الفرن والتقطيع والتغليف:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {[
-                                'محوج مخصوص بالحبهان والمستكة',
-                                'سادة بدون تحويج',
-                                'تحميص فاتح (Light)',
-                                'تحميص وسط (Medium)',
-                                'تحميص غامق (Dark)',
-                                'طحنة ناعمة للتركي',
-                                'طحنة إسبريسو',
-                                'حبوب كاملة (Whole Beans)',
+                                'تسخين بالفرن قبل التسليم',
+                                'تقطيع شرائح (توست / فطير)',
+                                'تغليف ساخن بورق زبدة',
+                                'إضافة سمسم / حبة البركة',
+                                'بدون سمسم / سادة',
+                                'علبة هدايا / مشكل عائلي',
+                                'إكسترا شوكولاتة / عسل وقشطة',
                               ].map((modTag) => {
                                 const active = cartItem.notes?.includes(modTag);
                                 return (
@@ -1751,7 +1750,7 @@ export const Cart: React.FC<CartProps> = ({
                               : businessType === 'gym_fitness' || businessType === 'general_commercial'
                               ? 'ملاحظة على العضوية أو المدرب أو المكمل...'
                               : businessType === 'coffee_mill_only'
-                              ? 'ملاحظة على درجة الطحن أو التحويجة...'
+                              ? 'ملاحظة على التسخين بالفرن أو التقطيع أو التغليف...'
                               : 'اكتب ملاحظة خاصة للتحضير...'
                           }
                           value={cartItem.notes || ''}

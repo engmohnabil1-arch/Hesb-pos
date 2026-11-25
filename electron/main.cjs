@@ -286,9 +286,10 @@ ipcMain.handle('print-silent', async (event, options = {}) => {
   if (options && typeof options.html === 'string' && options.html.trim().length > 0) {
     let printWin = null;
     try {
+      const targetWinWidth = options.paperWidth === '58mm' ? 219 : 302;
       printWin = new BrowserWindow({
         show: false,
-        width: 340,
+        width: targetWinWidth,
         height: 900,
         webPreferences: {
           nodeIntegration: false,

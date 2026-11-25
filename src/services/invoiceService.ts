@@ -148,11 +148,18 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
     params.items.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
   );
 
+  const taxExemptAmount = sumMoney(
+    params.items
+      .filter((cartItem) => cartItem.product.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
+  );
+
   const effectiveDeliveryFee =
     params.orderType === 'delivery' ? params.deliveryDetails?.deliveryFee ?? 0 : 0;
 
   const totals = calculateInvoiceTotals({
     subtotal: rawSubtotal,
+    taxExemptSubtotal: taxExemptAmount,
     discountPercent: params.discountPercent ?? 0,
     cashbackDiscount: params.cashbackDiscount ?? 0,
     taxRatePercent: params.taxRatePercent ?? params.receiptSettings?.taxRatePercent ?? 14,
@@ -161,12 +168,6 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
     enableServiceCharge: Boolean(params.receiptSettings?.enableServiceCharge),
     deliveryFee: effectiveDeliveryFee,
   });
-
-  const taxExemptAmount = sumMoney(
-    params.items
-      .filter((cartItem) => cartItem.product.isTaxExempt)
-      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
-  );
 
   const sellerName = params.receiptSettings?.cafeName || params.branchName;
   const sellerTaxNumber = params.receiptSettings?.taxNumber || params.taxNumber || '300000000000003';
@@ -264,6 +265,10 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
 
 export function canUserDeleteInvoice(role: UserRole): boolean {
   return role === 'admin';
+}
+
+export function canUserEditInvoice(role: UserRole): boolean {
+  return role === 'admin' || role === 'manager';
 }
 
 export function canUserRefundInvoice(role: UserRole, permissions?: AppPermissions): boolean {

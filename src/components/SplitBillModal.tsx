@@ -21,6 +21,15 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import {
+  calculateCashChange,
+  calculateInvoiceTotals,
+  multiplyMoney,
+  roundMoney,
+  roundQuantity,
+  subtractMoney,
+  sumMoney,
+} from '../utils/money';
 
 interface SplitBillModalProps {
   isOpen: boolean;
@@ -85,7 +94,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     const key = getCartItemLineKey(item);
     setSelectedQtyMap((prev) => {
       const current = prev[key] || 0;
-      const next = Math.max(0, Math.min(item.quantity, Number((current + delta).toFixed(2))));
+      const next = Math.max(0, Math.min(item.quantity, roundQuantity(current + delta)));
       return {
         ...prev,
         [key]: next,
@@ -106,42 +115,59 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     .filter(Boolean) as CartItem[];
 
   // Full cart total (for equal split reference)
-  const fullSubtotal = cart.reduce((s, i) => s + getCartItemUnitPrice(i) * i.quantity, 0);
-  const fullDiscount = (fullSubtotal * Math.min(100, Math.max(0, discountPercent))) / 100;
-  const fullTaxable = Math.max(0, fullSubtotal - fullDiscount);
-  const fullTax = (fullTaxable * Math.max(0, taxRatePercent)) / 100;
-  const fullTotal = Number((fullTaxable + fullTax).toFixed(2));
+  const fullSubtotal = sumMoney(
+    cart.map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
+  );
+  const fullTaxExemptSubtotal = sumMoney(
+    cart
+      .filter((i) => i.product.isTaxExempt)
+      .map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
+  );
+  const fullTotals = calculateInvoiceTotals({
+    subtotal: fullSubtotal,
+    taxExemptSubtotal: fullTaxExemptSubtotal,
+    discountPercent,
+    taxRatePercent,
+  });
+  const fullTotal = fullTotals.total;
 
   // Partial split calculations
-  const partialRawSubtotal = selectedSplitItems.reduce(
-    (s, i) => s + getCartItemUnitPrice(i) * i.quantity,
-    0
+  const partialSubtotal = sumMoney(
+    selectedSplitItems.map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
   );
-  const partialSubtotal = Number(partialRawSubtotal.toFixed(2));
-  const partialDiscount = Number(
-    ((partialSubtotal * Math.min(100, Math.max(0, discountPercent))) / 100).toFixed(2)
+  const partialTaxExemptSubtotal = sumMoney(
+    selectedSplitItems
+      .filter((i) => i.product.isTaxExempt)
+      .map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
   );
-  const partialTaxable = Math.max(0, partialSubtotal - partialDiscount);
-  const partialTax = Number(((partialTaxable * Math.max(0, taxRatePercent)) / 100).toFixed(2));
-  const partialTotal = Number((partialTaxable + partialTax).toFixed(2));
+  const partialTotals = calculateInvoiceTotals({
+    subtotal: partialSubtotal,
+    taxExemptSubtotal: partialTaxExemptSubtotal,
+    discountPercent,
+    taxRatePercent,
+  });
+  const partialDiscount = partialTotals.discountAmount;
+  const partialTax = partialTotals.taxAmount;
+  const partialTotal = partialTotals.total;
 
   // Remaining in cart after this split
-  const remainingTotal = Math.max(0, Number((fullTotal - partialTotal).toFixed(2)));
+  const remainingTotal = Math.max(0, subtractMoney(fullTotal, partialTotal));
 
   // Cash validation
   const hasCashInput = cashTendered.trim() !== '';
-  const parsedCash = hasCashInput ? parseFloat(cashTendered) : partialTotal;
-  const isCashUnderpaid =
-    paymentMethod === 'cash' &&
-    hasCashInput &&
-    (isNaN(parsedCash) || parsedCash < partialTotal - 0.01);
-  const cashShortfall = isCashUnderpaid
-    ? Number((partialTotal - (isNaN(parsedCash) ? 0 : parsedCash)).toFixed(2))
-    : 0;
-  const cashChange =
-    paymentMethod === 'cash' && !isCashUnderpaid && hasCashInput
-      ? Math.max(0, Number((parsedCash - partialTotal).toFixed(2)))
-      : 0;
+  const parsedCashInput = hasCashInput ? parseFloat(cashTendered) : null;
+  const cashBreakdown = calculateCashChange(
+    partialTotal,
+    hasCashInput
+      ? Number.isFinite(parsedCashInput as number)
+        ? (parsedCashInput as number)
+        : 0
+      : null
+  );
+  const parsedCash = cashBreakdown.tendered;
+  const isCashUnderpaid = paymentMethod === 'cash' && cashBreakdown.isUnderpaid;
+  const cashShortfall = cashBreakdown.shortfall;
+  const cashChange = paymentMethod === 'cash' ? cashBreakdown.change : 0;
 
   const canConfirm =
     selectedSplitItems.length > 0 &&
@@ -258,7 +284,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                   نصيب كل فرد (<span className="font-mono tabular-nums">{equalPersons}</span> أفراد)
                 </div>
                 <div className="text-lg font-bold font-mono tabular-nums text-emerald-800 mt-1">
-                  {formatCurrency(fullTotal / equalPersons, currency, dialect)}
+                  {formatCurrency(roundMoney(fullTotal / equalPersons), currency, dialect)}
                 </div>
               </div>
             </div>
@@ -350,7 +376,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                     </div>
 
                     <div className="font-mono font-bold text-slate-900 min-w-[64px] text-left tabular-nums">
-                      {formatCurrency(unitPrice * selectedQty, currency, dialect)}
+                      {formatCurrency(multiplyMoney(unitPrice, selectedQty), currency, dialect)}
                     </div>
                   </div>
                 );

@@ -7,11 +7,13 @@ import {
   getCartItemUnitPrice,
 } from '../types/Invoice';
 import { formatCurrency } from './formatters';
-import { multiplyMoney, roundMoney } from './money';
+import { multiplyMoney, roundMoney, roundQuantity } from './money';
 import {
   getDirectPrinterStatus,
+  hasActiveDirectHardware,
   printHtmlDocumentViaIframe,
   printOrderDirectEscPos,
+  wrapThermalDocumentHtml,
 } from './directPrinter';
 
 export interface ReturnSlipLine {
@@ -37,60 +39,52 @@ export function buildReturnSlip80mmHtml(params: {
   reason: string;
   returnedLines: ReturnSlipLine[];
   totalReturned: number;
+  paperWidth?: '80mm' | '58mm' | 'A4';
 }): string {
   const rowsHtml = params.returnedLines
     .map(
       (line) =>
-        `<tr><td style="word-break:break-word;">${escapeHtml(line.name)}</td><td style="text-align:center;white-space:nowrap;">${line.quantity}</td><td style="text-align:left;font-family:monospace;white-space:nowrap;">${multiplyMoney(
+        `<tr><td class="col-item">${escapeHtml(line.name)}</td><td class="col-qty" dir="ltr">${roundQuantity(
+          line.quantity
+        )}</td><td class="col-total" dir="ltr">${multiplyMoney(
           line.unitPrice,
           line.quantity
         ).toFixed(2)}</td></tr>`
     )
     .join('');
 
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>إشعار مرتجع فاتورة - ${escapeHtml(params.originalOrderNumber)}</title>
-  <style>
-    @page { size: 80mm auto; margin: 0mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; color: #000 !important; }
-    html, body { margin: 0; padding: 0; width: 100%; background: #fff; font-size: 11px; }
-    .sheet { width: 66mm; max-width: 100%; margin: 0 auto; padding: 3mm 2.5mm; overflow: hidden; }
-    .header { text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-    .store { font-size: 14px; font-weight: 900; }
-    .badge { display: inline-block; border: 1.5px solid #000; padding: 2px 7px; border-radius: 4px; font-weight: 900; font-size: 11px; margin-top: 4px; }
-    .row { display: flex; justify-content: space-between; gap: 6px; margin: 3px 0; font-size: 10.5px; }
-    table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 6px 0; font-size: 10.5px; }
-    th, td { border-bottom: 1px dashed #666; padding: 4px 2px; text-align: right; }
-    .total { display: flex; justify-content: space-between; font-size: 13px; font-weight: 900; border-top: 2px solid #000; padding-top: 5px; margin-top: 6px; }
-    .footer { text-align: center; font-size: 9.5px; border-top: 1px dashed #000; padding-top: 6px; margin-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <div class="store">${escapeHtml(params.branchName)}</div>
-      <div class="badge">إشعار مرتجع / استبدال رسمي (Credit Note)</div>
-    </div>
-    <div class="row"><span>الفاتورة الأصلية:</span><strong style="font-family:monospace">${escapeHtml(params.originalOrderNumber)}</strong></div>
-    <div class="row"><span>تاريخ المرتجع:</span><strong style="font-family:monospace">${new Date().toLocaleString('ar-EG')}</strong></div>
-    <div class="row"><span>الكاشير:</span><strong>${escapeHtml(params.cashierName)}</strong></div>
-    <div class="row"><span>نوع العملية:</span><strong>${escapeHtml(params.modeLabel)}</strong></div>
-    <div class="row"><span>السبب:</span><strong>${escapeHtml(params.reason)}</strong></div>
-    <table>
-      <colgroup><col style="width:52%" /><col style="width:20%" /><col style="width:28%" /></colgroup>
-      <thead><tr><th>الصنف المرتجع</th><th style="text-align:center">الكمية</th><th style="text-align:left">القيمة</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-    <div class="total"><span>إجمالي قيمة المرتجع:</span><span style="font-family:monospace">-${roundMoney(
+  const bodyHtml = [
+    `<div class="receipt-page">`,
+    `  <div class="center">`,
+    `    <div class="title">${escapeHtml(params.branchName)}</div>`,
+    `    <div class="badge-outline">إشعار مرتجع / استبدال رسمي (Credit Note)</div>`,
+    `  </div>`,
+    `  <div class="hr"></div>`,
+    `  <div class="row"><span>الفاتورة الأصلية:</span><span dir="ltr">${escapeHtml(params.originalOrderNumber)}</span></div>`,
+    `  <div class="row"><span>تاريخ المرتجع:</span><span dir="ltr">${escapeHtml(new Date().toLocaleString('ar-EG'))}</span></div>`,
+    `  <div class="row"><span>الكاشير:</span><span>${escapeHtml(params.cashierName)}</span></div>`,
+    `  <div class="row"><span>نوع العملية:</span><span>${escapeHtml(params.modeLabel)}</span></div>`,
+    `  <div class="row"><span>السبب:</span><span>${escapeHtml(params.reason)}</span></div>`,
+    `  <div class="hr"></div>`,
+    `  <table>`,
+    `    <colgroup><col style="width:48%" /><col style="width:22%" /><col style="width:30%" /></colgroup>`,
+    `    <thead><tr><th class="col-item">الصنف المرتجع</th><th class="col-qty">الكمية</th><th class="col-total">القيمة</th></tr></thead>`,
+    `    <tbody>${rowsHtml}</tbody>`,
+    `  </table>`,
+    `  <div class="total-box"><span>إجمالي قيمة المرتجع:</span><span dir="ltr">-${roundMoney(
       params.totalReturned
-    ).toFixed(2)} ج.م</span></div>
-    <div class="footer">تم تحديث الرصيد المخزني والدرج آلياً — منظومة حِسبة POS</div>
-  </div>
-</body>
-</html>`;
+    ).toFixed(2)} ج.م</span></div>`,
+    `  <div class="hr"></div>`,
+    `  <div class="center sub-bold">تم تحديث الرصيد المخزني والدرج آلياً — منظومة حِسبة POS</div>`,
+    `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+    `</div>`,
+  ].join('\n');
+
+  return wrapThermalDocumentHtml(
+    bodyHtml,
+    `إشعار مرتجع فاتورة - ${params.originalOrderNumber}`,
+    params.paperWidth || '80mm'
+  );
 }
 
 export function buildInvoice80mmHtml(
@@ -98,102 +92,83 @@ export function buildInvoice80mmHtml(
   settings: ReceiptSettings,
   currency: Currency = 'EGP'
 ): string {
-  const safeSheetW = settings.paperWidth === '58mm' ? '45mm' : '66mm';
+  const paperWidth = settings.paperWidth || '80mm';
   const rowsHtml = invoice.items
     .map((line) => {
       const unitPrice = getCartItemUnitPrice(line);
       const lineTotal = multiplyMoney(unitPrice, line.quantity);
       const title = escapeHtml(getCartItemDisplayTitle(line));
-      return `<tr><td style="word-break:break-word;">${title}</td><td style="text-align:center;white-space:nowrap;">${line.quantity}</td><td style="text-align:left;font-family:monospace;white-space:nowrap;">${lineTotal.toFixed(
-        2
-      )}</td></tr>`;
+      return `<tr><td class="col-item">${title}</td><td class="col-qty" dir="ltr">${roundQuantity(
+        line.quantity
+      )}</td><td class="col-total" dir="ltr">${lineTotal.toFixed(2)}</td></tr>`;
     })
     .join('');
 
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>فاتورة ${escapeHtml(invoice.orderNumber)}</title>
-  <style>
-    @page { size: ${settings.paperWidth || '80mm'} auto; margin: 0mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; color: #000 !important; }
-    html, body { margin: 0; padding: 0; width: 100%; background: #fff; font-size: 11px; }
-    .sheet { width: ${safeSheetW}; max-width: 100%; margin: 0 auto; padding: 3mm 2.5mm; overflow: hidden; }
-    .header { text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-    .store { font-size: 14px; font-weight: 900; }
-    .row { display: flex; justify-content: space-between; gap: 6px; margin: 3px 0; font-size: 10.5px; }
-    table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 6px 0; font-size: 10.5px; }
-    th, td { border-bottom: 1px dashed #666; padding: 4px 2px; text-align: right; }
-    .total { display: flex; justify-content: space-between; font-size: 13px; font-weight: 900; border-top: 2px solid #000; padding-top: 5px; margin-top: 6px; }
-    .footer { text-align: center; font-size: 9.5px; border-top: 1px dashed #000; padding-top: 6px; margin-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <div class="store">${escapeHtml(settings.cafeName)}</div>
-      ${settings.cafeSubName ? `<div>${escapeHtml(settings.cafeSubName)}</div>` : ''}
-      <div>ض.م: ${escapeHtml(settings.taxNumber)}</div>
-    </div>
-    <div class="row"><span>رقم الفاتورة:</span><strong style="font-family:monospace">${escapeHtml(invoice.orderNumber)}</strong></div>
-    <div class="row"><span>التوقيت:</span><strong>${escapeHtml(invoice.timestamp)}</strong></div>
-    <div class="row"><span>الكاشير:</span><strong>${escapeHtml(invoice.cashierName)}</strong></div>
-    <table>
-      <colgroup><col style="width:52%" /><col style="width:20%" /><col style="width:28%" /></colgroup>
-      <thead><tr><th>الصنف</th><th style="text-align:center">الكمية</th><th style="text-align:left">الإجمالي</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-    <div class="row"><span>المجموع الفرعي:</span><span>${formatCurrency(invoice.subtotal, currency, 'ar')}</span></div>
-    ${
-      invoice.discountAmount > 0
-        ? `<div class="row"><span>الخصم:</span><span>-${formatCurrency(invoice.discountAmount, currency, 'ar')}</span></div>`
-        : ''
-    }
-    <div class="row"><span>الضريبة:</span><span>+${formatCurrency(invoice.taxAmount, currency, 'ar')}</span></div>
-    <div class="total"><span>الإجمالي:</span><span>${formatCurrency(invoice.total, currency, 'ar')}</span></div>
-    <div class="footer">${escapeHtml(settings.footerNote)}</div>
-  </div>
-</body>
-</html>`;
+  const bodyHtml = [
+    `<div class="receipt-page">`,
+    `  <div class="center">`,
+    `    <div class="title">${escapeHtml(settings.cafeName)}</div>`,
+    settings.cafeSubName ? `<div class="sub">${escapeHtml(settings.cafeSubName)}</div>` : '',
+    settings.taxNumber ? `<div class="sub-bold">ض.م: ${escapeHtml(settings.taxNumber)}</div>` : '',
+    `  </div>`,
+    `  <div class="hr"></div>`,
+    `  <div class="row"><span>رقم الفاتورة:</span><span dir="ltr">${escapeHtml(invoice.orderNumber)}</span></div>`,
+    `  <div class="row"><span>التوقيت:</span><span dir="ltr">${escapeHtml(invoice.timestamp)}</span></div>`,
+    `  <div class="row"><span>الكاشير:</span><span>${escapeHtml(invoice.cashierName)}</span></div>`,
+    `  <div class="hr"></div>`,
+    `  <table>`,
+    `    <colgroup><col style="width:48%" /><col style="width:22%" /><col style="width:30%" /></colgroup>`,
+    `    <thead><tr><th class="col-item">الصنف</th><th class="col-qty">الكمية</th><th class="col-total">الإجمالي</th></tr></thead>`,
+    `    <tbody>${rowsHtml}</tbody>`,
+    `  </table>`,
+    `  <div class="hr"></div>`,
+    `  <div class="row"><span>المجموع الفرعي:</span><span dir="ltr">${formatCurrency(invoice.subtotal, currency, 'ar')}</span></div>`,
+    invoice.discountAmount > 0
+      ? `<div class="row"><span>الخصم:</span><span dir="ltr">-${formatCurrency(invoice.discountAmount, currency, 'ar')}</span></div>`
+      : '',
+    `<div class="row"><span>الضريبة:</span><span dir="ltr">+${formatCurrency(invoice.taxAmount, currency, 'ar')}</span></div>`,
+    `<div class="total-box"><span>الإجمالي:</span><span dir="ltr">${formatCurrency(invoice.total, currency, 'ar')}</span></div>`,
+    `<div class="hr"></div>`,
+    `<div class="center sub-bold">${escapeHtml(settings.footerNote)}</div>`,
+    `<div class="cutter-feed-space" aria-hidden="true"></div>`,
+    `</div>`,
+  ].join('\n');
+
+  return wrapThermalDocumentHtml(bodyHtml, `فاتورة ${invoice.orderNumber}`, paperWidth);
 }
 
-export function buildZReport80mmHtml(report: ShiftZReport): string {
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>تقرير إقفال وردية ${escapeHtml(report.shiftNumber)}</title>
-  <style>
-    @page { size: 80mm auto; margin: 0mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; color: #000 !important; }
-    html, body { margin: 0; padding: 0; width: 100%; background: #fff; font-size: 11px; }
-    .sheet { width: 66mm; max-width: 100%; margin: 0 auto; padding: 3mm 2.5mm; overflow: hidden; }
-    .header { text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-    .row { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0; font-size: 10.5px; }
-    .total { border-top: 2px solid #000; padding-top: 5px; margin-top: 6px; font-weight: 900; font-size: 12.5px; display: flex; justify-content: space-between; }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <strong>تقرير إقفال الوردية (Z-Report)</strong>
-      <div style="font-family:monospace">${escapeHtml(report.shiftNumber)}</div>
-      <div>${escapeHtml(report.branch)} — ${escapeHtml(report.date)}</div>
-    </div>
-    <div class="row"><span>الكاشير:</span><strong>${escapeHtml(report.cashierName)}</strong></div>
-    <div class="row"><span>عدد الفواتير:</span><strong>${report.ordersCount}</strong></div>
-    <div class="row"><span>عهدة بداية الوردية:</span><span>${report.openingCash.toFixed(2)} ج.م</span></div>
-    <div class="row"><span>صرف النثرية:</span><span>-${(report.drawerPayouts || 0).toFixed(2)} ج.م</span></div>
-    <div class="row"><span>الكاش المتوقع بالدرج:</span><span>${report.expectedCash.toFixed(2)} ج.م</span></div>
-    <div class="row"><span>الكاش الفعلي المعدود:</span><span>${report.actualCashCounted.toFixed(2)} ج.م</span></div>
-    <div class="row"><span>مبيعات الفيزا / البطاقة:</span><span>${report.visaTotal.toFixed(2)} ج.م</span></div>
-    <div class="row"><span>مبيعات إنستا باي / المحافظ:</span><span>${report.instapayTotal.toFixed(2)} ج.م</span></div>
-    <div class="total"><span>إجمالي مبيعات الوردية:</span><span>${report.totalShiftSales.toFixed(2)} ج.م</span></div>
-    <div class="row"><span>فارق الجرد (العجز/الزيادة):</span><strong>${report.difference.toFixed(2)} ج.م</strong></div>
-  </div>
-</body>
-</html>`;
+export function buildZReport80mmHtml(
+  report: ShiftZReport,
+  paperWidth: '80mm' | '58mm' | 'A4' = '80mm'
+): string {
+  const bodyHtml = [
+    `<div class="receipt-page">`,
+    `  <div class="center">`,
+    `    <div class="title">تقرير إقفال الوردية (Z-Report)</div>`,
+    `    <div class="badge-outline" dir="ltr">${escapeHtml(report.shiftNumber)}</div>`,
+    `    <div class="sub">${escapeHtml(report.branch)} — ${escapeHtml(report.date)}</div>`,
+    `  </div>`,
+    `  <div class="hr"></div>`,
+    `  <div class="row"><span>الكاشير:</span><span>${escapeHtml(report.cashierName)}</span></div>`,
+    `  <div class="row"><span>عدد الفواتير:</span><span dir="ltr">${report.ordersCount}</span></div>`,
+    `  <div class="hr"></div>`,
+    `  <div class="row"><span>عهدة بداية الوردية:</span><span dir="ltr">${roundMoney(report.openingCash).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>صرف النثرية:</span><span dir="ltr">-${roundMoney(report.drawerPayouts || 0).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>الكاش المتوقع بالدرج:</span><span dir="ltr">${roundMoney(report.expectedCash).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>الكاش الفعلي المعدود:</span><span dir="ltr">${roundMoney(report.actualCashCounted).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>مبيعات الفيزا / البطاقة:</span><span dir="ltr">${roundMoney(report.visaTotal).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>مبيعات إنستا باي / المحافظ:</span><span dir="ltr">${roundMoney(report.instapayTotal).toFixed(2)} ج.م</span></div>`,
+    `  <div class="total-box"><span>إجمالي مبيعات الوردية:</span><span dir="ltr">${roundMoney(report.totalShiftSales).toFixed(2)} ج.م</span></div>`,
+    `  <div class="row"><span>فارق الجرد (العجز/الزيادة):</span><span dir="ltr">${roundMoney(report.difference).toFixed(2)} ج.م</span></div>`,
+    `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+    `</div>`,
+  ].join('\n');
+
+  return wrapThermalDocumentHtml(
+    bodyHtml,
+    `تقرير إقفال وردية ${report.shiftNumber}`,
+    paperWidth
+  );
 }
 
 export function printReturnSlip80mm(params: {
@@ -204,14 +179,18 @@ export function printReturnSlip80mm(params: {
   reason: string;
   returnedLines: ReturnSlipLine[];
   totalReturned: number;
+  paperWidth?: '80mm' | '58mm' | 'A4';
 }): void {
   const html = buildReturnSlip80mmHtml(params);
-  printHtmlDocumentViaIframe(html);
+  printHtmlDocumentViaIframe(html, { paperWidth: params.paperWidth || '80mm' });
 }
 
-export function printZReport80mm(report: ShiftZReport): void {
-  const html = buildZReport80mmHtml(report);
-  printHtmlDocumentViaIframe(html);
+export function printZReport80mm(
+  report: ShiftZReport,
+  paperWidth: '80mm' | '58mm' | 'A4' = '80mm'
+): void {
+  const html = buildZReport80mmHtml(report, paperWidth);
+  printHtmlDocumentViaIframe(html, { paperWidth });
 }
 
 export async function printOrderReceipt80mm(
@@ -219,11 +198,11 @@ export async function printOrderReceipt80mm(
   settings: ReceiptSettings,
   currency: Currency = 'EGP'
 ): Promise<boolean> {
-  if (getDirectPrinterStatus().connected) {
+  if (hasActiveDirectHardware() || getDirectPrinterStatus().connected) {
     const directResult = await printOrderDirectEscPos(invoice, settings, currency);
-    return directResult.handledDirectly;
+    if (directResult.handledDirectly) return true;
   }
   const html = buildInvoice80mmHtml(invoice, settings, currency);
-  printHtmlDocumentViaIframe(html);
+  printHtmlDocumentViaIframe(html, { paperWidth: settings.paperWidth || '80mm' });
   return true;
 }

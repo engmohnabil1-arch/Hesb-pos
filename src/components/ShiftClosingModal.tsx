@@ -22,7 +22,7 @@ import { Order, Currency, Dialect, ShiftZReport, Branch, UserRole, Expense } fro
 import { formatCurrency } from '../utils/formatters';
 import { verifyPinInput } from '../utils/securityEngine';
 import { calculateShiftExpectedSummary, closeShiftSessionAndBuildZReport } from '../services/posService';
-import { addMoney, roundMoney, sumMoney } from '../utils/money';
+import { addMoney, roundMoney, subtractMoney, sumMoney } from '../utils/money';
 import { printZReport80mm } from '../utils/printer';
 
 interface ShiftClosingModalProps {
@@ -168,7 +168,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
     totalExpensesAndPayouts,
   });
   const { visaSales, instapaySales, expectedCashInDrawer } = shiftSummary;
-  const totalDiffAll = roundMoney(totalEnteredByCashier - shiftSummary.totalExpectedAllMethods);
+  const totalDiffAll = subtractMoney(totalEnteredByCashier, shiftSummary.totalExpectedAllMethods);
 
   const handleCloseShift = () => {
     setValidationError('');

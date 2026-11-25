@@ -3484,23 +3484,23 @@ export function getInitialExpensesForActivity(mode?: BusinessActivityMode): Expe
     return [
       {
         id: 'exp-1',
-        title: 'توريد أجولة بن أخضر برازيلي وكولومبي وحبهان غواتيمالي',
+        title: 'توريد دقيق مخبوزات فاخر وزبدة نيوزيلندي وخميرة ومحسنات فرن',
         category: 'raw_materials',
         amount: 36000,
         date: '2026-09-22',
         branch: 'الفرع الرئيسي - المعادي',
-        paidTo: 'الشركة الدولية لاستيراد البن والتوابل',
+        paidTo: 'مطاحن وشركة التوريدات الذهبية للمخابز والبيكري',
         receiptNumber: 'MIL-SUP-801',
         approvedBy: 'م/ سارة الجيار',
       },
       {
         id: 'exp-2',
-        title: 'أكياس فويل مبطنة بصمام حفظ نكهة البن المطحون',
+        title: 'علب كرتون بيكري وأكياس ورق زبدة حرارية لحفظ طزاجة المخبوزات',
         category: 'packaging',
         amount: 5400,
         date: '2026-09-18',
         branch: 'الفرع الرئيسي - المعادي',
-        paidTo: 'المتحدة لعبوات المحامص',
+        paidTo: 'المتحدة لعبوات المخابز والبيكري',
         receiptNumber: 'MIL-PKG-204',
         approvedBy: 'محمود عبد الرحمن',
       },
@@ -3786,11 +3786,11 @@ export function getInitialSuppliersForActivity(mode?: BusinessActivityMode): Sup
     return [
       {
         id: 'sup-1',
-        name: 'الشركة الدولية لاستيراد البن الأخضر والحبهان والمكسرات',
+        name: 'الشركة الدولية لمطاحن الدقيق الفاخر والزبدة الطبيعية وخامات المخابز',
         contactPerson: 'الحاج إبراهيم منصور',
         phone: '+20 100 123 9988',
-        email: 'orders@green-coffee.eg',
-        originCountries: ['بن برازيلي وكولومبي', 'حبهان غواتيمالي'],
+        email: 'orders@bakery-mills.eg',
+        originCountries: ['دقيق استخراج 72% فاخر', 'زبدة طبيعي وخميرة فرنسية'],
         rating: 5.0,
         balanceDue: 24000,
         totalPurchases: 610000,
@@ -3874,7 +3874,7 @@ export function getInitialEmployeesForActivity(mode?: BusinessActivityMode): Emp
         ? 'خبيرة التجميل ندى (ماستر هير استايلست وميكب ارتست)'
         : 'كابتن مازن الشناوي (ماستر باربر واستايلست رجالي)'
       : mode === 'coffee_mill_only'
-      ? 'الأسطى أحمد فؤاد الشناوي (ماستر تحميص وخلطات)'
+      ? 'الشيف أحمد فؤاد الشناوي (شيف مخبوزات وفرن ومعجنات)'
       : mode === 'supermarket'
       ? 'أ/ أحمد فؤاد الشناوي (مشرف السوبر ماركت)'
       : mode === 'retail_fashion'
@@ -3899,7 +3899,7 @@ export function getInitialEmployeesForActivity(mode?: BusinessActivityMode): Emp
         ? 'مدام سارة (ريسبشن وكاشير البيوتي سنتر الحريمي)'
         : 'كريم عاشور (ريسبشن وكاشير الصالون الرجالي)'
       : mode === 'coffee_mill_only'
-      ? 'كريم عاشور (كاشير المحمصة)'
+      ? 'كريم عاشور (كاشير المخبز والفرن)'
       : 'كريم عاشور';
 
   return INITIAL_EMPLOYEES.map((emp) => {
@@ -4135,7 +4135,7 @@ export function getInitialWholesaleForActivity(mode?: BusinessActivityMode): Who
     return [
       {
         id: 'ws-1',
-        businessName: 'سلسلة كافيهات أروما (توريد بن إسبريسو وفلتر بالجملة)',
+        businessName: 'سلسلة كافيهات أروما (توريد كرواسون وباتيه وميني ساندوتش يومي)',
         contactPerson: 'أ/ كريم المنصوري',
         phone: '+20 100 882 1199',
         address: 'القاهرة - المعادي',
@@ -4146,7 +4146,7 @@ export function getInitialWholesaleForActivity(mode?: BusinessActivityMode): Who
       },
       {
         id: 'ws-2',
-        businessName: 'فندق جراند بلازا (توريد بن تركي محوج ومكسرات)',
+        businessName: 'فندق جراند بلازا (توريد خبز توست وبريوش وفينو للبوفيه الصباحي)',
         contactPerson: 'أ/ عادل عبد المجيد',
         phone: '+20 112 449 8833',
         address: 'القاهرة - وسط البلد',
@@ -4157,7 +4157,7 @@ export function getInitialWholesaleForActivity(mode?: BusinessActivityMode): Who
       },
       {
         id: 'ws-3',
-        businessName: 'كافيهات لاونج التجمع (توريد خلطات بن خاصة)',
+        businessName: 'سلسلة مطاعم برجر لاونج (توريد خبز بريوش وعيش برجر طازج)',
         contactPerson: 'أ/ حسام السعيد',
         phone: '+20 120 771 2233',
         address: 'القاهرة الجديدة - التجمع الخامس',
@@ -4581,7 +4581,7 @@ export function getInitialZReportsForActivity(
     beauty_salon: 'مصاريف فوط استخدام مرة واحدة ومطهرات تعقيم',
     patisserie_sweets: 'مصاريف علب كرتون للتورت وأكياس تغليف وبكر ريسيت',
     cafe_only: 'مصاريف ثلج وفلاتر ورقية وأكواب تيك أواي',
-    coffee_mill_only: 'مصاريف أكياس ورقية وأكياس تفريغ بن وبكر ريسيت',
+    coffee_mill_only: 'مصاريف ورق زبدة وأكياس تغليف مخبوزات ساخنة وبكر ريسيت',
     restaurant_cafe: 'توريد خبز طازج ومستلزمات تشغيل',
   };
   const activeKey = mode || 'restaurant_cafe';
@@ -4636,7 +4636,7 @@ export function getInitialAuditLogsForActivity(
     beauty_salon: 'شراء شفرات وأدوات تعقيم واستخدام فردي',
     patisserie_sweets: 'شراء شرائط ستان وعلب تورت سريعة',
     cafe_only: 'شراء ثلج مكعبات وفلاتر قهوة إضافية',
-    coffee_mill_only: 'شراء أكياس تغليف محكم وملصقات أوزان',
+    coffee_mill_only: 'شراء أكياس ورق زبدة وعلب تغليف مخبوزات وملصقات أوزان',
     restaurant_cafe: 'توريد خبز طازج ومستلزمات تشغيل',
   };
   const memo =

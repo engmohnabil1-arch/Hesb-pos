@@ -253,7 +253,9 @@ const html = `<!DOCTYPE html>
     { code: 'BKS', name: 'مكتبة وطباعة' },
     { code: 'PRF', name: 'عطور وبرفانات' },
     { code: 'VEG', name: 'خضار وفاكهة' },
-    { code: 'SLN', name: 'صالون وتجميل' }
+    { code: 'SLN', name: 'صالون وتجميل (موحد)' },
+    { code: 'SAL-MEN', name: 'صالون حلاقة رجالي' },
+    { code: 'SAL-WOMEN', name: 'كوافير وبيوتي سنتر حريمي' }
   ];
 
   var selectedSector = 'RST';

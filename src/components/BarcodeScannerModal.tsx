@@ -129,7 +129,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       } else {
         triggerAndroidHaptic(80);
         setErrorMsg(
-          `الباركود (${code}) غير مسجل في قاعدة بيانات الأصناف، تأكد من الرقم أو جرب باركود الميزان`
+          `صنف غير معرف — الباركود (${code}) غير مسجل في قاعدة بيانات الأصناف، تأكد من الرقم أو سجّل الصنف أولاً`
         );
       }
     },

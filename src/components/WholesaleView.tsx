@@ -19,6 +19,19 @@ import {
 import { WholesaleCustomer, Product, Currency, Dialect, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
+import {
+  getSavedPrinterConfig,
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
+import {
+  addMoney,
+  multiplyMoney,
+  percentOfMoney,
+  subtractMoney,
+  sumMoney,
+} from '../utils/money';
 
 export interface WholesaleLedgerEntry {
   id: string;
@@ -147,8 +160,12 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [quotations, setQuotations] = useState<B2BQuotation[]>(() => {
     try {
       const saved = localStorage.getItem('hisba_b2b_quotations_v1');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return INITIAL_QUOTATIONS;
   });
 
@@ -169,8 +186,12 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [customerLedger, setCustomerLedger] = useState<WholesaleLedgerEntry[]>(() => {
     try {
       const saved = localStorage.getItem('hisba_wholesale_ledger_v1');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
         id: 'wled-1',
@@ -206,6 +227,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   });
 
   React.useEffect(() => {
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem('hisba_wholesale_ledger_v1', JSON.stringify(customerLedger));
     } catch (_e) {}
@@ -243,7 +265,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       : isGym
       ? 'تعاقد باقات عضوية جماعية للشركة شاملة الجيم والـ InBody'
       : isCoffeeMill
-      ? 'توريد بن محمص طازج وتوليفات إسبريسو للكافيه'
+      ? 'توريد مخبوزات وكرواسون وفينو يومي للكافيهات والفنادق'
       : 'توريد دفعة أصناف وخامات جملة حسب المواصفات'
   );
   const [quoteQty, setQuoteQty] = useState<number>(15);
@@ -280,9 +302,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     e.preventDefault();
     if (!selectedCustomerForSale || saleWeightKg <= 0) return;
 
-    const rawTotal = saleWeightKg * pricePerKg;
-    const discount = (rawTotal * selectedCustomerForSale.discountRate) / 100;
-    const netTotal = rawTotal - discount;
+    const rawTotal = multiplyMoney(pricePerKg, saleWeightKg);
+    const discount = percentOfMoney(rawTotal, selectedCustomerForSale.discountRate);
+    const netTotal = subtractMoney(rawTotal, discount);
 
     onRecordWholesaleSale(
       selectedCustomerForSale.id,
@@ -313,7 +335,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
     const prevBal = selectedCustomerForPayment.balanceDue;
     const paid = Number(collectAmount);
-    const remBal = Math.max(0, Number((prevBal - paid).toFixed(2)));
+    const remBal = Math.max(0, subtractMoney(prevBal, paid));
     const voucherNo = `RV-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const todayStr = new Date().toISOString().split('T')[0];
     const timeStr = new Date().toLocaleTimeString('ar-EG', {
@@ -359,9 +381,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const handleCreateQuotation = (e: React.FormEvent) => {
     e.preventDefault();
     const targetCust = customers.find((c) => c.id === quoteCustomerId) || customers[0];
-    const subtotal = quoteQty * quoteUnitPrice;
-    const afterDiscount = subtotal * (1 - quoteDiscountPct / 100);
-    const netTotalWithVat = Number((afterDiscount * (1 + quoteVatPct / 100)).toFixed(2));
+    const subtotal = multiplyMoney(quoteUnitPrice, quoteQty);
+    const discountAmt = percentOfMoney(subtotal, quoteDiscountPct);
+    const afterDiscount = Math.max(0, subtractMoney(subtotal, discountAmt));
+    const vatAmt = percentOfMoney(afterDiscount, quoteVatPct);
+    const netTotalWithVat = addMoney(afterDiscount, vatAmt);
 
     const newQ: B2BQuotation = {
       id: `qt-${Date.now()}`,
@@ -399,7 +423,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     saveQuotations(updated);
   };
 
-  const totalWholesaleBalance = customers.reduce((sum, c) => sum + c.balanceDue, 0);
+  const totalWholesaleBalance = sumMoney(customers.map((c) => c.balanceDue));
 
   const accountsTabTitle = isElectrical
     ? 'حسابات المقاولين والمهندسين والآجل'
@@ -412,59 +436,51 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     : isFashion
     ? 'حسابات تجار الجملة والعملاء الآجل'
     : isCoffeeMill
-    ? 'حسابات الكافيهات وتوريدات البن الآجل'
+    ? 'حسابات الكافيهات والفنادق (توريد مخبوزات آجل)'
     : 'حسابات عملاء الآجل والشركات';
 
   const printThermalVoucher80mm = (v: ThermalCollectionVoucherData) => {
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (!win) {
-      window.print();
-      return;
-    }
-    const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>إيصال تحصيل نقدية - ${v.voucherNumber}</title>
-  <style>
-    @page { size: 80mm auto; margin: 2mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; }
-    body { margin: 0; padding: 6px; width: 76mm; color: #000; background: #fff; font-size: 12px; }
-    .header { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-    .store { font-size: 15px; font-weight: 900; }
-    .sub { font-size: 11px; font-weight: 700; margin-top: 2px; }
-    .badge { display: inline-block; border: 1.5px solid #000; padding: 2px 8px; border-radius: 4px; font-weight: 900; font-size: 12px; margin-top: 4px; }
-    .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 11.5px; }
-    .box { border: 1.5px solid #000; border-radius: 6px; padding: 6px; margin: 6px 0; }
-    .big-row { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 900; border-top: 1px dashed #000; padding-top: 4px; margin-top: 4px; }
-    .footer { text-align: center; font-size: 10px; border-top: 1.5px dashed #000; padding-top: 6px; margin-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div class="store">${storeName}</div>
-    <div class="sub">${actTheme.titleAr}</div>
-    <div class="badge">سند قبض / إيصال تحصيل دفعة</div>
-  </div>
-  <div class="row"><span>رقم السند:</span><strong style="font-family:monospace">${v.voucherNumber}</strong></div>
-  <div class="row"><span>التاريخ والوقت:</span><strong style="font-family:monospace">${v.date} - ${v.time}</strong></div>
-  <div class="row"><span>العميل / الجهة:</span><strong>${v.customerName}</strong></div>
-  <div class="row"><span>المسؤول:</span><strong>${v.contactPerson || '—'} (${v.phone || ''})</strong></div>
-  <div class="row"><span>طريقة الدفع:</span><strong>${v.paymentMethod}</strong></div>
-  <div class="box">
-    <div class="row"><span>الرصيد السابق قبل الدفعة:</span><strong style="font-family:monospace">${v.previousBalance.toFixed(2)} ج.م</strong></div>
-    <div class="big-row"><span>المبلغ المحصل الآن:</span><strong style="font-family:monospace">${v.paidAmount.toFixed(2)} ج.م</strong></div>
-    <div class="big-row"><span>الرصيد المتبقي بذمة العميل:</span><strong style="font-family:monospace">${v.remainingBalance.toFixed(2)} ج.م</strong></div>
-  </div>
-  <div class="row"><span>البيان:</span><span>${v.notes}</span></div>
-  <div class="row" style="margin-top:12px"><span>توقيع المستلم (الخزينة):</span><span>....................</span></div>
-  <div class="footer">إيصال رسمي معتمد من منظومة حِسبة POS & ERP</div>
-  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
-</body>
-</html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    const esc = (raw: string) =>
+      String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const bodyHtml = [
+      `<div class="receipt-page">`,
+      `  <div class="center">`,
+      `    <div class="title">${esc(storeName)}</div>`,
+      `    <div class="sub-bold">${esc(actTheme.titleAr)}</div>`,
+      `    <div class="badge-outline" style="margin-top:4px;">سند قبض / إيصال تحصيل دفعة</div>`,
+      `  </div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>رقم السند:</span><span dir="ltr">${esc(v.voucherNumber)}</span></div>`,
+      `  <div class="row"><span>التاريخ والوقت:</span><span dir="ltr">${esc(v.date)} - ${esc(v.time)}</span></div>`,
+      `  <div class="row"><span>العميل / الجهة:</span><span>${esc(v.customerName)}</span></div>`,
+      `  <div class="row"><span>المسؤول:</span><span>${esc(v.contactPerson || '—')}${v.phone ? ` (${esc(v.phone)})` : ''}</span></div>`,
+      `  <div class="row"><span>طريقة الدفع:</span><span>${esc(v.paymentMethod)}</span></div>`,
+      `  <div class="box">`,
+      `    <div class="row"><span>الرصيد السابق قبل الدفعة:</span><span dir="ltr">${v.previousBalance.toFixed(2)} ج.م</span></div>`,
+      `    <div class="total-box"><span>المبلغ المحصل الآن:</span><span dir="ltr">${v.paidAmount.toFixed(2)} ج.م</span></div>`,
+      `    <div class="row"><span>الرصيد المتبقي بذمة العميل:</span><span dir="ltr">${v.remainingBalance.toFixed(2)} ج.م</span></div>`,
+      `  </div>`,
+      `  <div class="row"><span>البيان:</span><span>${esc(v.notes)}</span></div>`,
+      `  <div class="row" style="margin-top:10px;"><span>توقيع المستلم (الخزينة):</span><span>..................</span></div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="center sub">إيصال رسمي معتمد من منظومة حِسبة POS &amp; ERP</div>`,
+      `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+      `</div>`,
+    ].join('\n');
+    const html = wrapThermalDocumentHtml(
+      bodyHtml,
+      `إيصال تحصيل نقدية - ${v.voucherNumber}`,
+      '80mm'
+    );
+    const printerCfg = getSavedPrinterConfig();
+    printHtmlDocumentViaIframe(html, {
+      paperWidth: '80mm',
+      printerName: printerCfg.cashierPrinterName || undefined,
+    });
   };
 
   return (
@@ -1324,7 +1340,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     المتبقي بعد الدفعة:
                   </label>
                   <div className="w-full rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900 font-mono tabular-nums font-bold text-center">
-                    {Math.max(0, selectedCustomerForPayment.balanceDue - collectAmount).toFixed(2)} ج.م
+                    {Math.max(0, subtractMoney(selectedCustomerForPayment.balanceDue, collectAmount || 0)).toFixed(2)} ج.م
                   </div>
                 </div>
               </div>
@@ -1590,7 +1606,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                                   phone: statementCustomer.phone,
                                   previousBalance:
                                     entry.previousBalance ??
-                                    statementCustomer.balanceDue + entry.credit,
+                                    addMoney(statementCustomer.balanceDue, entry.credit),
                                   paidAmount: entry.credit,
                                   remainingBalance:
                                     entry.remainingBalance ?? statementCustomer.balanceDue,

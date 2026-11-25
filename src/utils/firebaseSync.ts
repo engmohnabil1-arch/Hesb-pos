@@ -896,8 +896,9 @@ export async function publishCloudLicenseForOwner(params: {
     throw new Error('سيريال الجهاز غير صالح (المتوقع: HSB-XXXX-XXXX).');
   }
 
-  const cleanAct = params.activityCode.trim().toUpperCase();
-  if (!/^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$/.test(cleanAct)) {
+  const rawAct = params.activityCode.trim().toUpperCase();
+  const cleanAct = rawAct === 'SAL' ? 'SLN' : rawAct;
+  if (!/^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN|SAL-MEN|SAL-WOMEN)$/.test(cleanAct)) {
     throw new Error(`كود القطاع غير مدعوم (${cleanAct}).`);
   }
 

@@ -28,10 +28,12 @@ import {
   BusinessActivityMode,
   Branch,
   CartItem,
+  getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency, generateInvoiceQrData } from '../utils/formatters';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
 import { getActivityThemeConfig, AppLogo } from './AppLogo';
+import { calculateInvoiceTotals, multiplyMoney, sumMoney } from '../utils/money';
 
 interface SmartQrMenuModalProps {
   isOpen: boolean;
@@ -361,23 +363,30 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     );
   };
 
-  const customerSubtotal = customerCart.reduce(
-    (s, i) => s + i.product.price * i.quantity,
-    0
+  const customerSubtotal = sumMoney(
+    customerCart.map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
   );
 
   const handleSendOrderToPos = () => {
     if (customerCart.length === 0) return;
-    const orderNum = `QR-${Math.floor(1000 + Math.random() * 9000)}`;
-    const taxAmt = Number((customerSubtotal * 0.14).toFixed(2));
-    const totalAmt = Number((customerSubtotal + taxAmt).toFixed(2));
+    const customerTaxExempt = sumMoney(
+      customerCart
+        .filter((i) => i.product.isTaxExempt)
+        .map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
+    );
+    const totals = calculateInvoiceTotals({
+      subtotal: customerSubtotal,
+      taxExemptSubtotal: customerTaxExempt,
+      taxRatePercent: 14,
+    });
     const newQrOrder: Order = {
       id: `ord-qr-${Date.now()}`,
-      orderNumber: orderNum,
+      orderNumber: `QR-${Date.now().toString().slice(-4)}`,
       timestamp: new Date().toLocaleTimeString('ar-EG', {
         hour: '2-digit',
         minute: '2-digit',
       }),
+      createdAtIso: new Date().toISOString(),
       branch: branch.name,
       cashierName: 'طلب ذاتي عبر QR Menu',
       orderType:
@@ -387,11 +396,11 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
       tableNumber: customerTableNum || 'T1',
       customerName: customerName.trim() || `عميل منيو QR (${customerTableNum})`,
       items: [...customerCart],
-      subtotal: customerSubtotal,
-      taxAmount: taxAmt,
-      discountAmount: 0,
-      total: totalAmt,
-      paidAmount: totalAmt,
+      subtotal: totals.subtotal,
+      taxAmount: totals.taxAmount,
+      discountAmount: totals.discountAmount,
+      total: totals.total,
+      paidAmount: totals.total,
       changeAmount: 0,
       paymentMethod: 'cash',
       status: 'completed',
@@ -399,8 +408,8 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
         storeName,
         branch.taxNumber,
         new Date().toISOString(),
-        totalAmt,
-        taxAmt
+        totals.total,
+        totals.taxAmount
       ),
     };
 
@@ -409,7 +418,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     }
     setCustomerCart([]);
     setCustomerOrderSuccess(
-      `تم إرسال طلبك رقم #${orderNum} مباشرة للكاشير والمطبخ بنجاح!`
+      'تم إرسال طلبك بنجاح إلى الكاشير والمطبخ وتسجيله في النظام!'
     );
     setTimeout(() => setCustomerOrderSuccess(''), 4500);
   };
@@ -997,7 +1006,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                           </button>
                         </div>
                         <span className="font-mono tabular-nums font-bold text-slate-900 w-16 text-left">
-                          {formatCurrency(it.product.price * it.quantity, currency, dialect)}
+                          {formatCurrency(multiplyMoney(getCartItemUnitPrice(it), it.quantity), currency, dialect)}
                         </span>
                       </div>
                     ))}

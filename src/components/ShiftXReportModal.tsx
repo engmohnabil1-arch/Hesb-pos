@@ -10,7 +10,12 @@ import {
 import { Currency, Dialect, Order, ReceiptSettings, ShiftZReport } from '../types';
 import { buildShiftReportSnapshot, formatHijriDate } from '../utils/taxAndEInvoicingEngine';
 import { formatCurrency } from '../utils/formatters';
-import { printHtmlDocumentViaIframe } from '../utils/directPrinter';
+import {
+  getSavedPrinterConfig,
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
+import { addMoney, subtractMoney } from '../utils/money';
 
 interface ShiftXReportModalProps {
   isOpen: boolean;
@@ -53,138 +58,100 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
   const hijriStr = xReport.hijriDate || formatHijriDate(new Date(), 'ar');
 
   const handlePrintXReport = () => {
-    const html = `
-      <div style="font-family: monospace; font-size: 11px; width: 280px; margin: 0 auto; direction: rtl; text-align: right; color: #000; padding: 10px;">
-        <div style="text-align: center; font-weight: bold; font-size: 14px; border-bottom: 2px dashed #000; padding-bottom: 6px;">
-          ${receiptSettings?.cafeName || 'حِسبة POS'}
-        </div>
-        <div style="text-align: center; font-weight: bold; font-size: 13px; margin: 6px 0; background: #eee; padding: 3px;">
-          ★ تقرير X — استعلام مبيعات الوردية (بدون إغلاق) ★
-        </div>
-        <div style="text-align: center; font-size: 9px; margin-bottom: 6px;">
-          ${hijriStr} · ${xReport.date}
-        </div>
-        <div style="border-bottom: 1px dashed #000; padding-bottom: 6px; font-size: 10px;">
-          <div>الفرع: <b>${branchName}</b></div>
-          <div>الكاشير: <b>${cashierName}</b></div>
-          <div>رقم الاستعلام: <b>${xReport.shiftNumber}</b></div>
-        </div>
+    const esc = (raw: string) =>
+      String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const paperWidth: '80mm' | '58mm' =
+      receiptSettings?.paperWidth === '58mm' ? '58mm' : '80mm';
+    const cashSales = addMoney(
+      subtractMoney(xReport.expectedCash, openingFloat),
+      drawerPayoutsTotal
+    );
 
-        <div style="padding: 6px 0; border-bottom: 1px dashed #000; font-size: 10px;">
-          <div style="display: flex; justify-content: space-between;">
-            <span>نقدية العهدة الافتتاحية:</span>
-            <b>${openingFloat.toFixed(2)}</b>
-          </div>
-          <div style="display: flex; justify-content: space-between;">
-            <span>المصروفات النثرية المسحوبة:</span>
-            <b>-${drawerPayoutsTotal.toFixed(2)}</b>
-          </div>
-          <div style="display: flex; justify-content: space-between; font-weight: bold; background: #f5f5f5; padding: 2px 0;">
-            <span>النقدية المتوقعة بالدرج حالياً:</span>
-            <b>${xReport.expectedCash.toFixed(2)}</b>
-          </div>
-        </div>
+    const bodyHtml = [
+      `<div class="receipt-page">`,
+      `  <div class="center">`,
+      `    <div class="title">${esc(receiptSettings?.cafeName || 'حِسبة POS')}</div>`,
+      `    <div class="badge-solid">تقرير X — استعلام مبيعات الوردية (بدون إغلاق)</div>`,
+      `    <div class="sub" style="margin-top:3px;">${esc(hijriStr)} · ${esc(xReport.date)}</div>`,
+      `  </div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>الفرع:</span><span>${esc(branchName)}</span></div>`,
+      `  <div class="row"><span>الكاشير:</span><span>${esc(cashierName)}</span></div>`,
+      `  <div class="row"><span>رقم الاستعلام:</span><span dir="ltr">${esc(xReport.shiftNumber)}</span></div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>نقدية العهدة الافتتاحية:</span><span dir="ltr">${openingFloat.toFixed(2)}</span></div>`,
+      `  <div class="row"><span>المصروفات النثرية المسحوبة:</span><span dir="ltr">-${drawerPayoutsTotal.toFixed(2)}</span></div>`,
+      `  <div class="total-box"><span>النقدية المتوقعة بالدرج حالياً:</span><span dir="ltr">${xReport.expectedCash.toFixed(2)}</span></div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="center sub-bold">تفصيل طرق الدفع</div>`,
+      `  <div class="row"><span>كاش نقدي:</span><span dir="ltr">${cashSales.toFixed(2)}</span></div>`,
+      `  <div class="row"><span>بطاقات بنكية / فيزا:</span><span dir="ltr">${(xReport.visaTotal || 0).toFixed(2)}</span></div>`,
+      (xReport.madaTotal || 0) > 0
+        ? `  <div class="row"><span>مدى (MADA):</span><span dir="ltr">${(xReport.madaTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.applePayTotal || 0) > 0
+        ? `  <div class="row"><span>Apple Pay:</span><span dir="ltr">${(xReport.applePayTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.stcPayTotal || 0) > 0
+        ? `  <div class="row"><span>STC Pay:</span><span dir="ltr">${(xReport.stcPayTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.instapayTotal || 0) > 0
+        ? `  <div class="row"><span>انستا باي InstaPay:</span><span dir="ltr">${(xReport.instapayTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.vodafoneCashTotal || 0) > 0
+        ? `  <div class="row"><span>فودافون كاش ومحافظ:</span><span dir="ltr">${(xReport.vodafoneCashTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.fawryTotal || 0) > 0
+        ? `  <div class="row"><span>فوري Fawry:</span><span dir="ltr">${(xReport.fawryTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.creditSalesTotal || 0) > 0
+        ? `  <div class="row"><span>آجل / ذمم:</span><span dir="ltr">${(xReport.creditSalesTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.aggregatorOrdersCount || 0) > 0
+        ? [
+            `  <div class="hr"></div>`,
+            `  <div class="sub-bold">منصات التوصيل (حساب مستقل):</div>`,
+            `  <div class="row"><span>مبيعات المنصات (${xReport.aggregatorOrdersCount} طلب):</span><span dir="ltr">${(xReport.aggregatorSalesTotal || 0).toFixed(2)}</span></div>`,
+            `  <div class="row"><span>عمولات المنصات:</span><span dir="ltr">-${(xReport.aggregatorCommissionTotal || 0).toFixed(2)}</span></div>`,
+            `  <div class="row"><span>صافي المستحق للمحل:</span><span dir="ltr">${(xReport.aggregatorNetTotal || 0).toFixed(2)}</span></div>`,
+          ].join('\n')
+        : '',
+      `  <div class="hr"></div>`,
+      `  <div class="center sub-bold">الموقف الضريبي والمبيعات</div>`,
+      `  <div class="row"><span>إجمالي المبيعات النشطة:</span><span dir="ltr">${xReport.totalShiftSales.toFixed(2)}</span></div>`,
+      `  <div class="row"><span>ضريبة القيمة المضافة المحصلة:</span><span dir="ltr">${(xReport.taxTotalCollected || 0).toFixed(2)}</span></div>`,
+      (xReport.serviceChargeCollected || 0) > 0
+        ? `  <div class="row"><span>ضريبة الخدمة (Service):</span><span dir="ltr">${(xReport.serviceChargeCollected || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.taxExemptSalesTotal || 0) > 0
+        ? `  <div class="row"><span>المبيعات المعفاة من الضريبة:</span><span dir="ltr">${(xReport.taxExemptSalesTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      `  <div class="row"><span>عدد الفواتير المنفذة:</span><span dir="ltr">${xReport.ordersCount}</span></div>`,
+      (xReport.refundsTotal || 0) > 0
+        ? `  <div class="row"><span>مرتجعات وإشعارات دائنة (${xReport.refundsCount || 0}):</span><span dir="ltr">-${(xReport.refundsTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      `  <div class="hr"></div>`,
+      `  <div class="center sub">* هذا التقرير استعلامي فقط (تقرير X) ولا يغلق الوردية.</div>`,
+      `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+      `</div>`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
-        <div style="padding: 6px 0; border-bottom: 1px dashed #000; font-size: 10px;">
-          <div style="font-weight: bold; text-align: center; margin-bottom: 4px;">تفصيل طرق الدفع</div>
-          <div style="display: flex; justify-content: space-between;">
-            <span>كاش نقدي:</span>
-            <b>${(xReport.expectedCash - openingFloat + drawerPayoutsTotal).toFixed(2)}</b>
-          </div>
-          <div style="display: flex; justify-content: space-between;">
-            <span>بطاقات بنكية / فيزا:</span>
-            <b>${(xReport.visaTotal || 0).toFixed(2)}</b>
-          </div>
-          ${(xReport.madaTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>مدى (MADA):</span>
-            <b>${(xReport.madaTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.applePayTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>Apple Pay:</span>
-            <b>${(xReport.applePayTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.stcPayTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>STC Pay:</span>
-            <b>${(xReport.stcPayTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.instapayTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>انستا باي InstaPay:</span>
-            <b>${(xReport.instapayTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.vodafoneCashTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>فودافون كاش ومحافظ:</span>
-            <b>${(xReport.vodafoneCashTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.fawryTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>فوري Fawry:</span>
-            <b>${(xReport.fawryTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.creditSalesTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>آجل / ذمم:</span>
-            <b>${(xReport.creditSalesTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.aggregatorOrdersCount || 0) > 0 ? `
-          <div style="padding: 4px 0; border-top: 1px dashed #000; margin-top: 4px;">
-            <div style="font-weight: bold; font-size: 9px; color: #333;">منصات التوصيل (جاهز/طلبات) - حساب مستقل:</div>
-            <div style="display: flex; justify-content: space-between;">
-              <span>مبيعات المنصات (${xReport.aggregatorOrdersCount} طلب):</span>
-              <b>${(xReport.aggregatorSalesTotal || 0).toFixed(2)}</b>
-            </div>
-            <div style="display: flex; justify-content: space-between; color: #777;">
-              <span>عمولات المنصات:</span>
-              <b>-${(xReport.aggregatorCommissionTotal || 0).toFixed(2)}</b>
-            </div>
-            <div style="display: flex; justify-content: space-between; font-weight: bold;">
-              <span>صافي المستحق للمحل:</span>
-              <b>${(xReport.aggregatorNetTotal || 0).toFixed(2)}</b>
-            </div>
-          </div>` : ''}
-        </div>
-
-        <div style="padding: 6px 0; border-bottom: 2px dashed #000; font-size: 10px;">
-          <div style="font-weight: bold; text-align: center; margin-bottom: 4px;">الموقف الضريبي والمبيعات</div>
-          <div style="display: flex; justify-content: space-between;">
-            <span>إجمالي المبيعات النشطة:</span>
-            <b>${xReport.totalShiftSales.toFixed(2)}</b>
-          </div>
-          <div style="display: flex; justify-content: space-between;">
-            <span>ضريبة القيمة المضافة المحصلة:</span>
-            <b>${(xReport.taxTotalCollected || 0).toFixed(2)}</b>
-          </div>
-          ${(xReport.serviceChargeCollected || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>ضريبة الخدمة (Service):</span>
-            <b>${(xReport.serviceChargeCollected || 0).toFixed(2)}</b>
-          </div>` : ''}
-          ${(xReport.taxExemptSalesTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between;">
-            <span>المبيعات المعفاة من الضريبة:</span>
-            <b>${(xReport.taxExemptSalesTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-          <div style="display: flex; justify-content: space-between;">
-            <span>عدد الفواتير المنفذة:</span>
-            <b>${xReport.ordersCount}</b>
-          </div>
-          ${(xReport.refundsTotal || 0) > 0 ? `
-          <div style="display: flex; justify-content: space-between; color: red;">
-            <span>مرتجعات وإشعارات دائنة (${xReport.refundsCount || 0}):</span>
-            <b>-${(xReport.refundsTotal || 0).toFixed(2)}</b>
-          </div>` : ''}
-        </div>
-
-        <div style="text-align: center; font-size: 8px; margin-top: 8px; color: #555;">
-          * هذا التقرير استعلامي فقط (تقرير X) ولا يؤثر على استمرار الوردية أو تصفيرها.
-        </div>
-      </div>
-    `;
-    printHtmlDocumentViaIframe(html);
+    const html = wrapThermalDocumentHtml(
+      bodyHtml,
+      `تقرير X للوردية ${xReport.shiftNumber}`,
+      paperWidth
+    );
+    const printerCfg = getSavedPrinterConfig();
+    printHtmlDocumentViaIframe(html, {
+      paperWidth,
+      printerName: printerCfg.cashierPrinterName || undefined,
+    });
   };
 
   return (
@@ -267,7 +234,7 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
             <div>
               <span className="text-slate-500 block text-[10px]">مبيعات كاش:</span>
               <strong className="font-mono tabular-nums font-semibold text-emerald-700">
-                {formatCurrency(xReport.expectedCash - openingFloat + drawerPayoutsTotal, currency, dialect)}
+                {formatCurrency(addMoney(subtractMoney(xReport.expectedCash, openingFloat), drawerPayoutsTotal), currency, dialect)}
               </strong>
             </div>
             <div>
@@ -337,14 +304,14 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
               <span className="text-slate-500 block text-[10px] mb-0.5">فوري وأمان</span>
               <strong className="font-mono tabular-nums font-bold text-amber-700">
-                {formatCurrency((xReport.fawryTotal || 0) + (xReport.amanTotal || 0), currency, dialect)}
+                {formatCurrency(addMoney(xReport.fawryTotal || 0, xReport.amanTotal || 0), currency, dialect)}
               </strong>
             </div>
 
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
               <span className="text-slate-500 block text-[10px] mb-0.5">تابي وتمارا (تقسيط)</span>
               <strong className="font-mono tabular-nums font-bold text-teal-700">
-                {formatCurrency((xReport.tabbyTotal || 0) + (xReport.tamaraTotal || 0), currency, dialect)}
+                {formatCurrency(addMoney(xReport.tabbyTotal || 0, xReport.tamaraTotal || 0), currency, dialect)}
               </strong>
             </div>
 

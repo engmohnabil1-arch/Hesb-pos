@@ -1,4 +1,5 @@
 import { BusinessActivityMode, Currency, Dialect, Product } from '../types';
+import { parseScaleBarcodeEan13Fast } from './barcode';
 
 export function getCategoriesForBusinessMode(
   businessType?: BusinessActivityMode
@@ -189,98 +190,5 @@ export function parseScaleBarcodeEan13(
   rawCode: string,
   products: Product[]
 ): ParsedScaleBarcodeResult | null {
-  const code = rawCode.trim();
-  if (!/^2[0-9]\d{10,11}$/.test(code)) {
-    return null;
-  }
-
-  const prefix = code.substring(0, 2);
-  const plu5 = code.substring(2, 7);
-  const pluNum = parseInt(plu5, 10);
-  const shortIdx = parseInt(code.substring(2, 4), 10);
-  const rawVal = parseInt(code.substring(7, 12), 10);
-
-  if (!rawVal || rawVal <= 0 || products.length === 0) {
-    return null;
-  }
-
-  // Match product by SKU digits, PLU index, or specialty_beans category
-  const bySkuOrBarcode = products.find((p) => {
-    const skuDigits = p.sku.replace(/\D/g, '');
-    return (
-      p.barcode === plu5 ||
-      (skuDigits && parseInt(skuDigits, 10) === pluNum)
-    );
-  });
-
-  const beanOrWeightProducts = products.filter((p) => p.category === 'specialty_beans');
-  const targetProd =
-    bySkuOrBarcode ||
-    (pluNum >= 1 && pluNum <= products.length ? products[pluNum - 1] : null) ||
-    (shortIdx >= 1 && shortIdx <= beanOrWeightProducts.length
-      ? beanOrWeightProducts[shortIdx - 1]
-      : null) ||
-    beanOrWeightProducts[0] ||
-    products[0];
-
-  const baseGrams =
-    targetProd.unit.includes('250') || targetProd.unit.includes('ربع')
-      ? 250
-      : targetProd.unit.includes('500') || targetProd.unit.includes('نصف')
-      ? 500
-      : targetProd.unit.includes('125') || targetProd.unit.includes('ثمن')
-      ? 125
-      : 1000;
-
-  const isPriceEmbedded = prefix === '28' || prefix === '29';
-
-  if (isPriceEmbedded) {
-    const calculatedPrice = rawVal >= 100 ? Number((rawVal / 100).toFixed(2)) : rawVal;
-    const ratio = targetProd.price > 0 ? calculatedPrice / targetProd.price : 1;
-    const weightGrams = Math.max(10, Math.round(baseGrams * ratio));
-    const weightKg = Number((weightGrams / 1000).toFixed(3));
-    const calculatedCost = Math.max(0.5, Math.round(targetProd.cost * ratio));
-
-    const scaledProduct: Product = {
-      ...targetProd,
-      id: `${targetProd.id}-scale-p-${calculatedPrice}`,
-      nameAr: `${targetProd.nameAr.split('(')[0].trim()} (ميزان ${weightGrams} جم)`,
-      nameEg: `${targetProd.nameEg} — ميزان (${weightGrams} جم / ${calculatedPrice} ج.م)`,
-      price: calculatedPrice,
-      cost: calculatedCost,
-      unit: `${weightGrams} جم`,
-    };
-
-    return {
-      scaledProduct,
-      baseProduct: targetProd,
-      weightGrams,
-      weightKg,
-      calculatedPrice,
-    };
-  }
-
-  const weightGrams = rawVal;
-  const ratio = weightGrams / baseGrams;
-  const calculatedPrice = Math.max(1, Math.round(targetProd.price * ratio));
-  const calculatedCost = Math.max(0.5, Math.round(targetProd.cost * ratio));
-  const weightKg = Number((weightGrams / 1000).toFixed(3));
-
-  const scaledProduct: Product = {
-    ...targetProd,
-    id: `${targetProd.id}-scale-${weightGrams}g`,
-    nameAr: `${targetProd.nameAr.split('(')[0].trim()} (ميزان ${weightGrams} جم)`,
-    nameEg: `${targetProd.nameEg} — وزن ميزان (${weightGrams} جم / ${weightKg} كجم)`,
-    price: calculatedPrice,
-    cost: calculatedCost,
-    unit: `${weightGrams} جم`,
-  };
-
-  return {
-    scaledProduct,
-    baseProduct: targetProd,
-    weightGrams,
-    weightKg,
-    calculatedPrice,
-  };
+  return parseScaleBarcodeEan13Fast(rawCode, products);
 }

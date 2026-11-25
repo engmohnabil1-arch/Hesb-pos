@@ -12,6 +12,26 @@ import {
   getCartItemDisplayTitle,
   getCartItemUnitPrice,
 } from '../types';
+import {
+  addMoney,
+  multiplyMoney,
+  percentOfMoney,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from './money';
+
+function resolveSafeOrderDate(order: Order): Date {
+  if (order.createdAtIso) {
+    const parsedIso = new Date(order.createdAtIso);
+    if (!Number.isNaN(parsedIso.getTime())) return parsedIso;
+  }
+  if (order.timestamp) {
+    const parsedTs = new Date(order.timestamp);
+    if (!Number.isNaN(parsedTs.getTime())) return parsedTs;
+  }
+  return new Date();
+}
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -188,24 +208,25 @@ export function generateZatcaTlvBase64(params: {
  */
 export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): string {
   const uuid = order.eInvoiceUuid || generateUuidV4();
-  const issueDate = new Date(order.timestamp).toISOString().split('T')[0] || new Date().toISOString().split('T')[0];
-  const issueTime = new Date(order.timestamp).toTimeString().split(' ')[0] || '12:00:00';
+  const safeDate = resolveSafeOrderDate(order);
+  const issueDate = safeDate.toISOString().split('T')[0];
+  const issueTime = safeDate.toTimeString().split(' ')[0] || '12:00:00';
   const sellerVat = (settings.taxNumber || '300000000000003').replace(/\D/g, '');
   const sellerName = settings.cafeName || 'متجر معتمد';
 
   const linesXml = order.items
     .map((item, idx) => {
       const unitPrice = getCartItemUnitPrice(item);
-      const lineTotal = Number((unitPrice * item.quantity).toFixed(2));
+      const lineTotal = multiplyMoney(unitPrice, item.quantity);
       const vatRate = item.product.isTaxExempt ? 0 : (settings.taxRatePercent || 15);
-      const lineTax = Number((lineTotal * (vatRate / 100)).toFixed(2));
+      const lineTax = percentOfMoney(lineTotal, vatRate);
       return `    <cac:InvoiceLine>
       <cbc:ID>${idx + 1}</cbc:ID>
       <cbc:InvoicedQuantity unitCode="PCE">${item.quantity}</cbc:InvoicedQuantity>
       <cbc:LineExtensionAmount currencyID="SAR">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
       <cac:TaxTotal>
         <cbc:TaxAmount currencyID="SAR">${lineTax.toFixed(2)}</cbc:TaxAmount>
-        <cbc:RoundingAmount currencyID="SAR">${(lineTotal + lineTax).toFixed(2)}</cbc:RoundingAmount>
+        <cbc:RoundingAmount currencyID="SAR">${addMoney(lineTotal, lineTax).toFixed(2)}</cbc:RoundingAmount>
       </cac:TaxTotal>
       <cac:Item>
         <cbc:Name>${escapeXml(getCartItemDisplayTitle(item))}</cbc:Name>
@@ -303,19 +324,20 @@ function escapeXml(unsafe: string): string {
 export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings): Record<string, unknown> {
   const uuid = order.eInvoiceUuid || generateUuidV4();
   const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
+  const safeDate = resolveSafeOrderDate(order);
 
-  const totalDiscount = order.discountAmount || 0;
-  const netAmount = order.subtotal - totalDiscount;
-  const taxAmount = order.taxAmount || 0;
-  const totalAmount = order.total || 0;
+  const totalDiscount = roundMoney(order.discountAmount || 0);
+  const netAmount = Math.max(0, subtractMoney(order.subtotal, totalDiscount));
+  const taxAmount = roundMoney(order.taxAmount || 0);
+  const totalAmount = roundMoney(order.total || 0);
 
   const invoiceLines = order.items.map((item, index) => {
     const unitPrice = getCartItemUnitPrice(item);
     const quantity = item.quantity;
-    const lineSubtotal = unitPrice * quantity;
+    const lineSubtotal = multiplyMoney(unitPrice, quantity);
     const isExempt = !!item.product.isTaxExempt;
     const taxRate = isExempt ? 0 : (settings.taxRatePercent || 14);
-    const lineTax = Number((lineSubtotal * (taxRate / 100)).toFixed(2));
+    const lineTax = percentOfMoney(lineSubtotal, taxRate);
 
     return {
       lineReference: `${index + 1}`,
@@ -337,13 +359,13 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
           amount: lineTax,
         },
       ],
-      total: lineSubtotal + lineTax,
+      total: addMoney(lineSubtotal, lineTax),
     };
   });
 
   return {
     header: {
-      dateTimeIssued: new Date(order.timestamp).toISOString(),
+      dateTimeIssued: safeDate.toISOString(),
       receiptNumber: order.orderNumber,
       uuid,
       previousUUID: '',
@@ -415,58 +437,55 @@ export function calculateOrderTaxes(params: {
     isTaxInclusive = false,
   } = params;
 
-  let rawSubtotal = 0;
-  let taxableRaw = 0;
-  let exemptRaw = 0;
+  const rawSubtotal = sumMoney(
+    items.map((item) => multiplyMoney(getCartItemUnitPrice(item) || 0, item.quantity || 1))
+  );
+  const exemptRaw = sumMoney(
+    items
+      .filter((item) => Boolean(item.product?.isTaxExempt))
+      .map((item) => multiplyMoney(getCartItemUnitPrice(item) || 0, item.quantity || 1))
+  );
+  const taxableRaw = Math.max(0, subtractMoney(rawSubtotal, exemptRaw));
 
-  for (const item of items) {
-    const itemTotal = (getCartItemUnitPrice(item) || 0) * (item.quantity || 1);
-    rawSubtotal += itemTotal;
-    if (item.product?.isTaxExempt) {
-      exemptRaw += itemTotal;
-    } else {
-      taxableRaw += itemTotal;
-    }
-  }
+  const effectiveDiscount = Math.min(roundMoney(Math.max(0, discountAmount)), rawSubtotal);
+  const discountedSubtotal = Math.max(0, subtractMoney(rawSubtotal, effectiveDiscount));
+  const discountRatio = rawSubtotal > 0 ? discountedSubtotal / rawSubtotal : 1;
 
-  const effectiveDiscount = Math.min(discountAmount, rawSubtotal);
-  const discountRatio = rawSubtotal > 0 ? (rawSubtotal - effectiveDiscount) / rawSubtotal : 1;
-
-  const discountedTaxable = taxableRaw * discountRatio;
-  const discountedExempt = exemptRaw * discountRatio;
-  const discountedSubtotal = rawSubtotal - effectiveDiscount;
+  const discountedExempt = exemptRaw > 0 ? roundMoney(exemptRaw * discountRatio) : 0;
+  const discountedTaxable = Math.max(0, subtractMoney(discountedSubtotal, discountedExempt));
 
   let serviceChargeAmount = 0;
   if (enableServiceCharge && serviceChargePercent > 0) {
-    serviceChargeAmount = Number((discountedSubtotal * (serviceChargePercent / 100)).toFixed(2));
+    serviceChargeAmount = percentOfMoney(discountedSubtotal, serviceChargePercent);
   }
 
   let taxAmount = 0;
   let grandTotal = 0;
 
   if (isTaxInclusive) {
-    // السعر شامل الضريبة: يتم استخراج الضريبة من أصل السعر
-    // Tax = Amount - (Amount / (1 + Rate))
     const rateFactor = 1 + taxRatePercent / 100;
-    const baseBeforeTax = discountedTaxable / rateFactor;
-    taxAmount = Number((discountedTaxable - baseBeforeTax).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount).toFixed(2));
+    const baseBeforeTax = roundMoney(discountedTaxable / rateFactor);
+    taxAmount = Math.max(0, subtractMoney(discountedTaxable, baseBeforeTax));
+    grandTotal = addMoney(discountedSubtotal, serviceChargeAmount);
   } else {
-    // السعر غير شامل الضريبة: يتم إضافة الضريبة فوق السعر والخدمة
-    const taxableBase = discountedTaxable + (enableServiceCharge ? serviceChargeAmount * (discountedTaxable / (discountedSubtotal || 1)) : 0);
-    taxAmount = Number((taxableBase * (taxRatePercent / 100)).toFixed(2));
-    grandTotal = Number((discountedSubtotal + serviceChargeAmount + taxAmount).toFixed(2));
+    const serviceShareForTaxable =
+      enableServiceCharge && discountedSubtotal > 0
+        ? roundMoney(serviceChargeAmount * (discountedTaxable / discountedSubtotal))
+        : 0;
+    const taxableBase = addMoney(discountedTaxable, serviceShareForTaxable);
+    taxAmount = percentOfMoney(taxableBase, taxRatePercent);
+    grandTotal = addMoney(addMoney(discountedSubtotal, serviceChargeAmount), taxAmount);
   }
 
   return {
-    subtotal: Number(rawSubtotal.toFixed(2)),
-    taxableSubtotal: Number(discountedTaxable.toFixed(2)),
-    taxExemptSubtotal: Number(discountedExempt.toFixed(2)),
+    subtotal: rawSubtotal,
+    taxableSubtotal: discountedTaxable,
+    taxExemptSubtotal: discountedExempt,
     taxRatePercent,
     taxAmount,
     serviceChargePercent: enableServiceCharge ? serviceChargePercent : 0,
     serviceChargeAmount,
-    discountAmount: Number(effectiveDiscount.toFixed(2)),
+    discountAmount: effectiveDiscount,
     grandTotal,
     isTaxInclusive,
   };
@@ -525,7 +544,7 @@ export function buildShiftReportSnapshot(params: {
 
   for (const order of orders) {
     if (order.status === 'refunded') {
-      refundsTotal += order.total;
+      refundsTotal = addMoney(refundsTotal, order.total);
       refundsCount++;
       if (order.creditNoteNumber) {
         creditNotesCount++;
@@ -534,69 +553,88 @@ export function buildShiftReportSnapshot(params: {
     }
 
     validOrdersCount++;
-    totalSales += order.total;
-    taxTotalCollected += order.taxAmount || 0;
-    serviceChargeCollected += order.serviceChargeAmount || 0;
-    taxExemptSalesTotal += order.taxExemptAmount || 0;
+    totalSales = addMoney(totalSales, order.total);
+    taxTotalCollected = addMoney(taxTotalCollected, order.taxAmount || 0);
+    serviceChargeCollected = addMoney(serviceChargeCollected, order.serviceChargeAmount || 0);
+    taxExemptSalesTotal = addMoney(taxExemptSalesTotal, order.taxExemptAmount || 0);
 
     // External Delivery Platform Isolation: Does NOT affect in-house cashier cash drawer
     const isAggregator = Boolean(order.aggregatorPlatform && order.aggregatorPlatform !== 'direct');
     if (isAggregator) {
       aggregatorOrdersCount++;
-      aggregatorSalesTotal += order.total;
-      const comm = order.aggregatorCommissionAmount ?? Number((order.total * 0.15).toFixed(2));
-      aggregatorCommissionTotal += comm;
-      aggregatorNetTotal += order.netAfterAggregatorCommission ?? Number((order.total - comm).toFixed(2));
+      aggregatorSalesTotal = addMoney(aggregatorSalesTotal, order.total);
+      const comm =
+        order.aggregatorCommissionAmount ?? percentOfMoney(order.total, 15);
+      aggregatorCommissionTotal = addMoney(aggregatorCommissionTotal, comm);
+      aggregatorNetTotal = addMoney(
+        aggregatorNetTotal,
+        order.netAfterAggregatorCommission ?? subtractMoney(order.total, comm)
+      );
       continue;
     }
 
     const pm = order.paymentMethod;
     if (pm === 'cash') {
-      cashTotal += order.total;
+      cashTotal = addMoney(cashTotal, order.total);
     } else if (pm === 'card') {
-      cardTotal += order.total;
+      cardTotal = addMoney(cardTotal, order.total);
     } else if (pm === 'mada') {
-      madaTotal += order.total;
+      madaTotal = addMoney(madaTotal, order.total);
     } else if (pm === 'stc_pay') {
-      stcPayTotal += order.total;
+      stcPayTotal = addMoney(stcPayTotal, order.total);
     } else if (pm === 'apple_pay') {
-      applePayTotal += order.total;
+      applePayTotal = addMoney(applePayTotal, order.total);
     } else if (pm === 'instapay') {
-      instapayTotal += order.total;
+      instapayTotal = addMoney(instapayTotal, order.total);
     } else if (pm === 'vodafone_cash' || pm === 'mobile_wallet') {
-      vodafoneCashTotal += order.total;
+      vodafoneCashTotal = addMoney(vodafoneCashTotal, order.total);
     } else if (pm === 'fawry') {
-      fawryTotal += order.total;
+      fawryTotal = addMoney(fawryTotal, order.total);
     } else if (pm === 'aman') {
-      amanTotal += order.total;
+      amanTotal = addMoney(amanTotal, order.total);
     } else if (pm === 'tabby') {
-      tabbyTotal += order.total;
+      tabbyTotal = addMoney(tabbyTotal, order.total);
     } else if (pm === 'tamara') {
-      tamaraTotal += order.total;
+      tamaraTotal = addMoney(tamaraTotal, order.total);
     } else if (pm === 'credit') {
-      creditSalesTotal += order.total;
+      const paidNow = Math.min(order.total, Math.max(0, order.paidAmount || 0));
+      const dueAmt =
+        order.creditDueAmount !== undefined
+          ? order.creditDueAmount
+          : Math.max(0, subtractMoney(order.total, paidNow));
+      if (paidNow > 0) cashTotal = addMoney(cashTotal, paidNow);
+      if (dueAmt > 0) creditSalesTotal = addMoney(creditSalesTotal, dueAmt);
     } else if (pm === 'split') {
-      cashTotal += order.splitCashAmount || 0;
-      cardTotal += order.splitCardAmount || 0;
+      const splitCash = Math.min(
+        order.total,
+        Math.max(0, order.splitCashAmount ?? roundMoney(order.total / 2))
+      );
+      const splitCard =
+        order.splitCardAmount !== undefined
+          ? order.splitCardAmount
+          : Math.max(0, subtractMoney(order.total, splitCash));
+      cashTotal = addMoney(cashTotal, splitCash);
+      cardTotal = addMoney(cardTotal, splitCard);
     }
   }
 
-  const expectedCashInDrawer = openingCash + cashTotal - drawerPayouts;
-  const nonCashTotal =
-    cardTotal +
-    madaTotal +
-    stcPayTotal +
-    applePayTotal +
-    instapayTotal +
-    vodafoneCashTotal +
-    fawryTotal +
-    amanTotal +
-    tabbyTotal +
-    tamaraTotal +
-    creditSalesTotal +
-    aggregatorSalesTotal;
+  const expectedCashInDrawer = subtractMoney(addMoney(openingCash, cashTotal), drawerPayouts);
+  const nonCashTotal = sumMoney([
+    cardTotal,
+    madaTotal,
+    stcPayTotal,
+    applePayTotal,
+    instapayTotal,
+    vodafoneCashTotal,
+    fawryTotal,
+    amanTotal,
+    tabbyTotal,
+    tamaraTotal,
+    creditSalesTotal,
+    aggregatorSalesTotal,
+  ]);
 
-  const totalExpectedAllMethods = expectedCashInDrawer + nonCashTotal;
+  const totalExpectedAllMethods = addMoney(expectedCashInDrawer, nonCashTotal);
 
   const hijriStr = formatHijriDate(new Date(), 'ar');
 
@@ -606,8 +644,8 @@ export function buildShiftReportSnapshot(params: {
     date: `${new Date().toLocaleDateString('ar-EG')} · ${new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`,
     branch: branchName,
     cashierName,
-    openingCash,
-    drawerPayouts,
+    openingCash: roundMoney(openingCash),
+    drawerPayouts: roundMoney(drawerPayouts),
     expectedCash: expectedCashInDrawer,
     actualCashCounted: expectedCashInDrawer, // In X-report it shows matching by default
     difference: 0,
@@ -625,6 +663,9 @@ export function buildShiftReportSnapshot(params: {
     applePayTotal,
     vodafoneCashTotal,
     fawryTotal,
+    amanTotal,
+    tabbyTotal,
+    tamaraTotal,
     creditSalesTotal,
     taxTotalCollected,
     serviceChargeCollected,

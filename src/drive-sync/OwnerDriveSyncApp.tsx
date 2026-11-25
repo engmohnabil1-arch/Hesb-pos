@@ -1355,6 +1355,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
         '7_days': 7,
       };
       const daysVal = durationDaysMap[vaultGenDuration] ?? 0;
+      const shouldAutoInit = !vaultStatus?.signingKeyConfigured;
       const resp = await fetch('/api/vault/issue-license', {
         method: 'POST',
         headers: {
@@ -1368,6 +1369,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           durationDays: daysVal,
           customerName: vaultGenCustomer.trim() || 'عميل حِسبة',
           customerPhone: vaultGenPhone.trim() || undefined,
+          autoInitKey: shouldAutoInit,
         }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
@@ -1375,20 +1377,35 @@ export const OwnerDriveSyncApp: React.FC = () => {
         token?: string;
         hesbalicJson?: string;
         publicKeyHex?: string;
+        autoInitializedKey?: boolean;
         error?: string;
       };
       if (!resp.ok || !data.ok || !data.token) {
+        if (resp.status === 401 || resp.status === 403) {
+          throw new Error(
+            data.error ||
+              'انتهت صلاحية جلسة المالك — أعد تسجيل الدخول بحساب المالك ثم حاول مجدداً.'
+          );
+        }
         throw new Error(data.error || `تعذر إصدار الترخيص (HTTP ${resp.status})`);
       }
       if (data.publicKeyHex) {
         setActiveLicensePublicKeyHex(data.publicKeyHex);
+      }
+      if (data.autoInitializedKey) {
+        void refreshVaultBackendStatus();
       }
       setVaultGenToken(data.token);
       setVaultGenHesbalicJson(data.hesbalicJson || '');
       setTokenInput(data.token);
       if (vaultGenCustomer.trim()) setCustomerName(vaultGenCustomer.trim());
       if (vaultGenPhone.trim()) setCustomerPhone(vaultGenPhone.trim());
-      showToast('ok', `تم توقيع وإصدار ترخيص (${cleanSerial}) بنجاح من خزنة السيرفر!`);
+      showToast(
+        'ok',
+        data.autoInitializedKey
+          ? `تم توليد مفتاح التوقيع Ed25519 على الخادم وإصدار ترخيص (${cleanSerial}) بنجاح!`
+          : `تم توقيع وإصدار ترخيص (${cleanSerial}) بنجاح من خزنة السيرفر!`
+      );
     } catch (err) {
       showToast(
         'err',
@@ -3125,7 +3142,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     onChange={(e) => setVaultGenSector(e.target.value)}
                     className="w-full h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
                   >
-                    {ALL_12_SECTORS_CATALOG.map((sec) => {
+                    {ALL_12_SECTORS_CATALOG.filter((s) => s.id !== 'beauty_salon').map((sec) => {
                       const optCode =
                         ACTIVITY_LICENSE_CODES[
                           sec.id as keyof typeof ACTIVITY_LICENSE_CODES
@@ -3136,6 +3153,9 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         </option>
                       );
                     })}
+                    <option value="SLN">صالون حلاقة وبيوتي سنتر — موحد (SLN)</option>
+                    <option value="SAL-MEN">صالون حلاقة رجالي فقط (SAL-MEN)</option>
+                    <option value="SAL-WOMEN">كوافير وبيوتي سنتر حريمي فقط (SAL-WOMEN)</option>
                   </select>
                 </div>
                 <div>

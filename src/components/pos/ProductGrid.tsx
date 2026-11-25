@@ -99,7 +99,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return qtyMap;
   }, [cart]);
 
-  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'wrapped' | 'scroll'>('wrapped');
+  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('scroll');
   const catScrollRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
     active: false,
@@ -119,7 +119,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       {businessType === 'restaurant_cafe' &&
         userRole === 'admin' &&
         DEFAULT_VIRTUAL_BRANDS.length > 1 && (
-          <div className="shrink-0 min-w-0 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
+          <div className="shrink-0 min-w-0 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold touch-pan-x no-scrollbar">
             <span className="text-xs text-slate-500 font-bold shrink-0">
               {isEnglish ? 'Brand:' : 'البراند:'}
             </span>
@@ -143,7 +143,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </div>
         )}
 
-      {/* Categories Strip (Contained Multi-Row OR Smooth Horizontal Drag/Arrow Scroll) + View Toggle */}
+      {/* Categories Strip (Smooth Horizontal Touch/Drag/Arrow Scroll OR Full Multi-Row) + View Toggle */}
       <div className="shrink-0 min-w-0 flex flex-col gap-2 bg-white rounded-2xl border border-slate-200 p-2 sm:p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -199,8 +199,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               }}
               className={
                 categoryWrapMode === 'wrapped'
-                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 max-h-[104px] overflow-y-auto pr-0.5'
-                  : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-1 cursor-grab active:cursor-grabbing select-none'
+                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 pr-0.5'
+                  : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-0.5 cursor-grab active:cursor-grabbing select-none touch-pan-x overscroll-x-contain no-scrollbar'
               }
             >
               {categories.map((category) => {
@@ -273,7 +273,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-            {categories.length > 4 && (
+            {categories.length > 2 && (
               <button
                 type="button"
                 onClick={() =>
@@ -390,7 +390,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             isTouchModeLarge
               ? 'grid-cols-2 sm:grid-cols-3 gap-3.5'
               : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3'
-          } flex-1 min-h-0 max-h-[68vh] lg:max-h-none overflow-y-auto content-start pb-4 pr-0.5`}
+          } flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5`}
         >
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
@@ -572,7 +572,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           })}
         </div>
       ) : layoutMode === 'compact' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 flex-1 min-h-0 max-h-[68vh] lg:max-h-none overflow-y-auto content-start pb-4 pr-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
@@ -648,7 +648,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           })}
         </div>
       ) : (
-        <div className="space-y-2 flex-1 min-h-0 max-h-[68vh] lg:max-h-none overflow-y-auto pb-4 pr-0.5">
+        <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isOutOfStock = product.stock <= 0;

@@ -32,7 +32,10 @@ interface LicenseActivationModalProps {
   ) => void;
   onUpdateLicenseState?: (newState: DeviceLicenseState) => void;
   currentBusinessType?: BusinessActivityMode;
-  onSelectBusinessType?: (mode: BusinessActivityMode) => void;
+  onSelectBusinessType?: (
+    mode: BusinessActivityMode,
+    salonGenderOverride?: 'men_barber' | 'women_salon' | 'both'
+  ) => void;
   onOpenSetupWizard?: () => void;
 }
 
@@ -83,11 +86,12 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
         result.activityMode,
         resolvedCustomerName,
         result.expiresAt,
-        result.durationLabelAr
+        result.durationLabelAr,
+        result.salonGenderMode
       );
 
       if (onSelectBusinessType) {
-        onSelectBusinessType(result.activityMode);
+        onSelectBusinessType(result.activityMode, result.salonGenderMode);
       }
 
       const nextState: DeviceLicenseState = {
@@ -161,7 +165,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
       );
       if (res.status === 'activated' && res.state && res.activityMode) {
         if (onSelectBusinessType) {
-          onSelectBusinessType(res.activityMode);
+          onSelectBusinessType(res.activityMode, res.salonGenderMode);
         }
         setInputKey(res.state.licenseKey || '');
         if (res.state.customerName && !customerNameInput.trim()) {

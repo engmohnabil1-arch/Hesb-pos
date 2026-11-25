@@ -394,18 +394,21 @@ function readRawFileAsDataUrl(file: File): Promise<OptimizedMenuPageFile> {
 export async function optimizeMenuFileForVision(
   file: File
 ): Promise<OptimizedMenuPageFile> {
+  if (file.type === 'application/pdf' && file.size > 8 * 1024 * 1024) {
+    throw new Error(`حجم ملف PDF (${file.name}) يتجاوز ٨ ميجابايت — يرجى تقسيمه أو ضغطه قبل الرفع.`);
+  }
   const raw = await readRawFileAsDataUrl(file);
   if (!raw.mimeType.startsWith('image/') || raw.mimeType === 'image/svg+xml') {
     return raw;
   }
-  // Compress oversized smartphone camera photos while keeping menu text ultra-crisp
+  // Compress smartphone camera photos progressively to keep menu text legible under tight payload limits
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxDim = 1800;
+        const maxDim = 1400;
         let { width, height } = img;
-        if (width <= maxDim && height <= maxDim && raw.sizeKb <= 900) {
+        if (width <= maxDim && height <= maxDim && raw.sizeKb <= 700) {
           resolve(raw);
           return;
         }
@@ -427,19 +430,30 @@ export async function optimizeMenuFileForVision(
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.86);
-        const commaIdx = compressedDataUrl.indexOf(',');
-        const base64Data = commaIdx >= 0 ? compressedDataUrl.slice(commaIdx + 1) : '';
-        if (!base64Data) {
+
+        const qualities = [0.82, 0.70, 0.58];
+        let bestDataUrl = '';
+        let bestBase64 = '';
+        for (const q of qualities) {
+          const candidate = canvas.toDataURL('image/jpeg', q);
+          const cIdx = candidate.indexOf(',');
+          const b64 = cIdx >= 0 ? candidate.slice(cIdx + 1) : '';
+          if (!b64) continue;
+          bestDataUrl = candidate;
+          bestBase64 = b64;
+          const kb = Math.round(((b64.length * 3) / 4) / 1024);
+          if (kb <= 700) break;
+        }
+        if (!bestBase64) {
           resolve(raw);
           return;
         }
-        const approxBytes = Math.round((base64Data.length * 3) / 4);
+        const approxBytes = Math.round((bestBase64.length * 3) / 4);
         resolve({
           fileName: file.name,
           mimeType: 'image/jpeg',
-          dataUrl: compressedDataUrl,
-          base64Data,
+          dataUrl: bestDataUrl,
+          base64Data: bestBase64,
           sizeKb: Math.max(1, Math.round(approxBytes / 1024)),
         });
       } catch {
@@ -505,6 +519,28 @@ function getMenuVisionEndpointCandidates(): string[] {
   return endpoints;
 }
 
+function mapVisionHttpErrorAr(status: number, serverError?: string, code?: string): string {
+  if (serverError && serverError.trim()) {
+    return serverError.trim();
+  }
+  if (status === 401 || status === 403) {
+    return 'انتهت صلاحية الجلسة أو الحساب غير مصرح له — أعد تسجيل الدخول وحاول مجدداً.';
+  }
+  if (status === 413) {
+    return 'حجم الصور المرفوعة كبير جداً — قلل عدد الصفحات إلى 2–4 صور وحاول مرة أخرى.';
+  }
+  if (status === 429) {
+    return 'تم تجاوز حد الطلبات المؤقت لخدمة الذكاء الاصطناعي — انتظر دقيقة ثم أعد المحاولة.';
+  }
+  if (status === 503 || code === 'GEMINI_KEY_MISSING') {
+    return 'مفتاح GEMINI_API_KEY غير مفعّل على الخادم — أضفه في Settings > Secrets ثم أعد المحاولة.';
+  }
+  if (status === 504 || code === 'VISION_TIMEOUT') {
+    return 'انتهت مهلة تحليل المنيو على الخادم — قلل عدد الصور وحاول مرة أخرى.';
+  }
+  return `فشل تحليل صور المنيو (HTTP ${status}).`;
+}
+
 export async function parseMenuImagesDirect(payload: {
   pages: Array<{ label: string; mimeType: string; base64Data: string }>;
   businessType: string;
@@ -513,9 +549,11 @@ export async function parseMenuImagesDirect(payload: {
 }): Promise<ParsedMenuParseResponse> {
   const isLocalShell = isStandaloneOfflineFileShell();
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false && isLocalShell) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error(
-      'الجهاز غير متصل بالإنترنت حالياً وأنت تفتح نسخة الملف الأوفلاين. قم بتوصيل الإنترنت أو ارفع ملف منيو جاهز (.hesbamenu) من الزر بالأعلى.'
+      isLocalShell
+        ? 'الجهاز غير متصل بالإنترنت حالياً وأنت تفتح نسخة الملف الأوفلاين. قم بتوصيل الإنترنت أو ارفع ملف منيو جاهز (.hesbamenu) من الزر بالأعلى.'
+        : 'لا يوجد اتصال بالإنترنت حالياً — تأكد من الشبكة وأعد المحاولة.'
     );
   }
 
@@ -527,11 +565,21 @@ export async function parseMenuImagesDirect(payload: {
   }
 
   const bodyStr = JSON.stringify(payload);
+  if (bodyStr.length > 25_000_000) {
+    throw new Error(
+      'إجمالي حجم الصور المرفوعة كبير جداً (يتجاوز الحد المسموح) — يرجى تقليل عدد الصفحات والمحاولة على دفعتين.'
+    );
+  }
+
   let lastNetworkOrCorsErr = false;
 
   for (const url of endpoints) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 55_000);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 60_000);
     try {
       const resp = await fetch(url, {
         method: 'POST',
@@ -547,22 +595,25 @@ export async function parseMenuImagesDirect(payload: {
         continue;
       }
 
-      let data: ParsedMenuParseResponse;
+      let data: ParsedMenuParseResponse & { code?: string };
       try {
-        data = (await resp.json()) as ParsedMenuParseResponse;
+        data = (await resp.json()) as ParsedMenuParseResponse & { code?: string };
       } catch {
         throw new Error(`تعذر قراءة استجابة الخادم (HTTP ${resp.status})`);
       }
 
       if (!resp.ok || !data.ok) {
-        throw new Error(data.error || `فشل تحليل صور المنيو (HTTP ${resp.status})`);
+        throw new Error(mapVisionHttpErrorAr(resp.status, data.error, data.code));
       }
       return data;
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new Error(
-          'استغرق تحليل المنيو أكثر من المتوقع (٥٥ ثانية) — حاول تقليل عدد الصفحات أو اختيار صور أوضح.'
-        );
+        if (timedOut) {
+          throw new Error(
+            'انتهت مهلة تحليل المنيو (٦٠ ثانية) — حاول تقليل عدد الصفحات إلى ٢–٣ صور أو اختيار صور أوضح.'
+          );
+        }
+        throw new Error('تم إلغاء تحليل صور المنيو.');
       }
       if (err instanceof TypeError) {
         lastNetworkOrCorsErr = true;

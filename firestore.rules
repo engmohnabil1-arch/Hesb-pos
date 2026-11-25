@@ -493,8 +493,8 @@ service cloud.firestore {
       data.deviceSerial is string && data.deviceSerial.size() >= 8 && data.deviceSerial.size() <= 32 &&
       data.deviceSerial.matches('^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$') &&
       data.signedToken is string && data.signedToken.size() >= 40 && data.signedToken.size() <= 1500 &&
-      data.activityCode is string && data.activityCode.size() == 3 &&
-      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$') &&
+      data.activityCode is string && data.activityCode.size() >= 3 && data.activityCode.size() <= 16 &&
+      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN|SAL-MEN|SAL-WOMEN)$') &&
       data.revoked is bool &&
       data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
       data.updatedBy == request.auth.uid && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -535,8 +535,8 @@ service cloud.firestore {
       data.ownerId == request.auth.uid && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
       data.deviceSerial is string && data.deviceSerial.size() >= 8 && data.deviceSerial.size() <= 32 &&
       data.deviceSerial.matches('^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$') &&
-      data.activityCode is string && data.activityCode.size() == 3 &&
-      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN)$') &&
+      data.activityCode is string && data.activityCode.size() >= 3 && data.activityCode.size() <= 16 &&
+      data.activityCode.matches('^(RST|CAF|SWT|MIL|MKT|FAS|GYM|ELC|BKS|PRF|VEG|SLN|SAL-MEN|SAL-WOMEN)$') &&
       data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
       data.customerPhone is string && data.customerPhone.size() >= 1 && data.customerPhone.size() <= 40 &&
       data.expiresAt is string && data.expiresAt.size() >= 4 && data.expiresAt.size() <= 32 &&

@@ -41,11 +41,17 @@ import {
   printTestReceiptViaCleanIframe,
   checkLocalBridgeAlive,
   hasActiveDirectHardware,
+  getSavedPrinterConfig,
+  savePrinterConfig,
 } from '../utils/directPrinter';
 import {
   getOwnerDisplayPin,
   encryptPinForStorage,
 } from '../utils/securityEngine';
+import {
+  executeDemoDataReset,
+  executeFullFactoryReset,
+} from '../services/resetService';
 
 interface PermissionsViewProps {
   permissions: AppPermissions;
@@ -158,6 +164,28 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   const [btCashDrawerKick, setBtCashDrawerKick] = useState<boolean>(() => {
     return localStorage.getItem('hisba_printer_drawer_kick') !== 'false';
   });
+  const initialSavedPrinter = getSavedPrinterConfig();
+  const [cashierPrinterName, setCashierPrinterName] = useState<string>(
+    () => initialSavedPrinter.cashierPrinterName
+  );
+  const [kitchenPrinterEnabled, setKitchenPrinterEnabled] = useState<boolean>(
+    () => initialSavedPrinter.kitchenPrinterEnabled
+  );
+  const [kitchenPrinterMode, setKitchenPrinterMode] = useState<
+    'same_printer_cut' | 'network_ip' | 'windows_printer'
+  >(() => initialSavedPrinter.kitchenPrinterMode);
+  const [kitchenPrinterIp, setKitchenPrinterIp] = useState<string>(
+    () => initialSavedPrinter.kitchenPrinterIp || '192.168.1.201'
+  );
+  const [kitchenPrinterPort, setKitchenPrinterPort] = useState<string>(
+    () => String(initialSavedPrinter.kitchenPrinterPort || 9100)
+  );
+  const [kitchenPrinterName, setKitchenPrinterName] = useState<string>(
+    () => initialSavedPrinter.kitchenPrinterName
+  );
+  const [separateBrowserSlips, setSeparateBrowserSlips] = useState<boolean>(
+    () => initialSavedPrinter.separateBrowserSlips
+  );
   const [btStatusMessage, setBtStatusMessage] = useState<string>('');
   const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState<boolean>(false);
@@ -172,14 +200,21 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     cut = btAutoCut,
     kick = btCashDrawerKick
   ) => {
-    try {
-      localStorage.setItem('hisba_printer_mode', mode);
-      localStorage.setItem('hisba_printer_ip', ip.trim());
-      localStorage.setItem('hisba_printer_port', port.trim() || '9100');
-      localStorage.setItem('hisba_printer_paper_width', width);
-      localStorage.setItem('hisba_printer_autocut', String(cut));
-      localStorage.setItem('hisba_printer_drawer_kick', String(kick));
-    } catch {}
+    savePrinterConfig({
+      mode,
+      ip: ip.trim(),
+      port: parseInt(port.trim() || '9100', 10) || 9100,
+      paperWidth: width,
+      autoCut: cut,
+      drawerKick: kick,
+      cashierPrinterName: cashierPrinterName.trim(),
+      kitchenPrinterEnabled,
+      kitchenPrinterMode,
+      kitchenPrinterIp: kitchenPrinterIp.trim(),
+      kitchenPrinterPort: parseInt(kitchenPrinterPort.trim() || '9100', 10) || 9100,
+      kitchenPrinterName: kitchenPrinterName.trim(),
+      separateBrowserSlips,
+    });
   };
 
   const handlePairBluetoothPrinter = async () => {
@@ -1896,7 +1931,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         <input
                           type="checkbox"
                           checked={btAutoCut}
-                          onChange={(e) => setBtAutoCut(e.target.checked)}
+                          onChange={(e) => {
+                            setBtAutoCut(e.target.checked);
+                            savePrinterConfig({ autoCut: e.target.checked });
+                          }}
                           className="rounded border-slate-300"
                         />
                         <span>قص الورق تلقائياً بعد الطباعة</span>
@@ -1905,11 +1943,189 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         <input
                           type="checkbox"
                           checked={btCashDrawerKick}
-                          onChange={(e) => setBtCashDrawerKick(e.target.checked)}
+                          onChange={(e) => {
+                            setBtCashDrawerKick(e.target.checked);
+                            savePrinterConfig({ drawerKick: e.target.checked });
+                          }}
                           className="rounded border-slate-300"
                         />
                         <span>فتح درج النقدية تلقائياً مع الفاتورة</span>
                       </label>
+                    </div>
+                  </div>
+
+                  {/* Kitchen & Dual-Slip Auto-Cut Routing */}
+                  <div className="pt-3 mt-1 border-t border-[#E4E4DF] space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-[#0B0F14]">
+                          توجيه بون المطبخ والبار (فصل البونات والقص التلقائي)
+                        </div>
+                        <div className="text-[11px] text-[#525A65]">
+                          يطبع فاتورة العميل مستقلة ثم بون المطبخ مستقلاً بقص تلقائي بينهما
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 font-semibold text-[#0B0F14] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={kitchenPrinterEnabled}
+                          onChange={(e) => {
+                            setKitchenPrinterEnabled(e.target.checked);
+                            savePrinterConfig({ kitchenPrinterEnabled: e.target.checked });
+                            triggerSavedBanner();
+                          }}
+                          className="rounded border-slate-300"
+                        />
+                        <span>تفعيل طابعة المطبخ</span>
+                      </label>
+                    </div>
+
+                    <div>
+                      <label className="block text-[#0B0F14] font-semibold mb-1">
+                        اسم طابعة الكاشير في الويندوز (اختياري — اتركه فارغاً للافتراضي)
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={cashierPrinterName}
+                        onChange={(e) => {
+                          setCashierPrinterName(e.target.value);
+                          savePrinterConfig({ cashierPrinterName: e.target.value });
+                        }}
+                        placeholder="XP-80C / EPSON TM-T20"
+                        className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-1.5 font-mono text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
+                      />
+                    </div>
+
+                    {kitchenPrinterEnabled && (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {[
+                            {
+                              id: 'same_printer_cut' as const,
+                              label: 'نفس الطابعة مع قص تلقائي',
+                              sub: 'مهمتان منفصلتان بفاصل قص',
+                            },
+                            {
+                              id: 'network_ip' as const,
+                              label: 'طابعة شبكة للمطبخ (IP)',
+                              sub: 'توجيه مباشر لمطبخ / بار مستقل',
+                            },
+                            {
+                              id: 'windows_printer' as const,
+                              label: 'طابعة ويندوز / USB للمطبخ',
+                              sub: 'اختيار اسم طابعة ثانية على الجهاز',
+                            },
+                          ].map((km) => (
+                            <button
+                              key={km.id}
+                              type="button"
+                              onClick={() => {
+                                setKitchenPrinterMode(km.id);
+                                savePrinterConfig({ kitchenPrinterMode: km.id });
+                                triggerSavedBanner();
+                              }}
+                              className={`p-2 rounded-lg border text-right transition-colors cursor-pointer ${
+                                kitchenPrinterMode === km.id
+                                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
+                                  : 'bg-white text-[#0B0F14] border-[#E4E4DF] hover:bg-[#F4F4F2]'
+                              }`}
+                            >
+                              <div className="font-bold text-[11px]">{km.label}</div>
+                              <div
+                                className={`text-[10px] mt-0.5 ${
+                                  kitchenPrinterMode === km.id ? 'text-slate-300' : 'text-[#525A65]'
+                                }`}
+                              >
+                                {km.sub}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+
+                        {kitchenPrinterMode === 'network_ip' && (
+                          <div className="grid grid-cols-3 gap-2">
+                            <div className="col-span-2">
+                              <label className="block text-[#0B0F14] font-semibold mb-1">
+                                IP طابعة المطبخ والبار
+                              </label>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                value={kitchenPrinterIp}
+                                onChange={(e) => {
+                                  setKitchenPrinterIp(e.target.value);
+                                  savePrinterConfig({ kitchenPrinterIp: e.target.value });
+                                }}
+                                placeholder="192.168.1.201"
+                                className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-1.5 font-mono tabular-nums font-bold text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[#0B0F14] font-semibold mb-1">
+                                المنفذ
+                              </label>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                value={kitchenPrinterPort}
+                                onChange={(e) => {
+                                  setKitchenPrinterPort(e.target.value);
+                                  savePrinterConfig({
+                                    kitchenPrinterPort: parseInt(e.target.value || '9100', 10) || 9100,
+                                  });
+                                }}
+                                placeholder="9100"
+                                className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-1.5 font-mono tabular-nums font-bold text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {kitchenPrinterMode === 'windows_printer' && (
+                          <div>
+                            <label className="block text-[#0B0F14] font-semibold mb-1">
+                              اسم طابعة المطبخ في الويندوز
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={kitchenPrinterName}
+                              onChange={(e) => {
+                                setKitchenPrinterName(e.target.value);
+                                savePrinterConfig({ kitchenPrinterName: e.target.value });
+                              }}
+                              placeholder="Kitchen-XP80"
+                              className="w-full rounded-lg bg-white border border-[#E4E4DF] px-3 py-1.5 font-mono text-[#0B0F14] focus:outline-none focus:border-[#0B0F14]"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <label className="flex items-start gap-2 cursor-pointer font-medium text-[#0B0F14]">
+                      <input
+                        type="checkbox"
+                        checked={separateBrowserSlips}
+                        onChange={(e) => {
+                          setSeparateBrowserSlips(e.target.checked);
+                          savePrinterConfig({ separateBrowserSlips: e.target.checked });
+                          triggerSavedBanner();
+                        }}
+                        className="mt-0.5 rounded border-slate-300"
+                      />
+                      <span>
+                        فصل بون العميل والمطبخ في مهمتي طباعة منفصلتين بالمتصفح ليتم القص التلقائي بينهما
+                      </span>
+                    </label>
+
+                    <div className="p-2.5 rounded-lg bg-white border border-[#E4E4DF] text-[11px] text-[#525A65] leading-relaxed">
+                      <strong className="text-[#0B0F14]">لطباعة فورية صامتة بدون شاشة المتصفح:</strong>{' '}
+                      استخدم نسخة سطح المكتب أو شغّل «موصل الويندوز» أعلاه، أو أضف{' '}
+                      <code dir="ltr" className="font-mono bg-[#F4F4F2] px-1 rounded text-[#0B0F14]">
+                        --kiosk-printing
+                      </code>{' '}
+                      لاختصار Chrome / Edge ليطبع مباشرة دون أي نافذة معاينة.
                     </div>
                   </div>
                 </div>
@@ -2002,28 +2218,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      try {
-                        localStorage.setItem('hisba_clean_empty_mode_v1', 'true');
-                        localStorage.setItem('roastery_products_v10', '[]');
-                        localStorage.setItem('roastery_orders_v10', '[]');
-                        localStorage.setItem('roastery_expenses_v10', '[]');
-                        localStorage.setItem('roastery_suppliers_v10', '[]');
-                        localStorage.setItem('roastery_wholesale_v10', '[]');
-                        localStorage.setItem('roastery_loyalty_v10', '[]');
-                        localStorage.setItem('roastery_shifts_v10', '[]');
-                        localStorage.removeItem('hisba_commercial_hub_v2');
-                        localStorage.removeItem('hisba_gym_members_v2');
-                        localStorage.removeItem('hisba_gym_Trainers_v2');
-                        localStorage.removeItem('hisba_gym_pt_v2');
-                        localStorage.removeItem('hisba_gym_classes_v2');
-                        localStorage.removeItem('hisba_gym_checkins_v2');
-                        localStorage.removeItem('hisba_gym_diet_v1');
-                        localStorage.removeItem('hisba_gym_inbody_v2');
-                        localStorage.removeItem('hisba_gym_lockers_v2');
-                        window.location.reload();
-                      } catch {
-                        // ignore
-                      }
+                      void executeDemoDataReset({
+                        businessType: systemSetup?.businessType,
+                        salonGender: systemSetup?.salonGenderMode,
+                        resetScope: 'factory_blank_store',
+                        reloadPage: true,
+                      });
                     }}
                     className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer"
                   >
@@ -2180,10 +2380,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       type="button"
                       disabled={deleteConfirmInput.trim() !== 'حذف'}
                       onClick={() => {
-                        localStorage.clear();
                         setDeletionSubmittedMsg(
-                          'تم مسح كافة البيانات المسجلة محلياً وتنفيذ طلب حذف بيانات الحساب بنجاح.'
+                          'جاري إعادة ضبط المصنع بالكامل مع الحفاظ على سيريال الجهاز لإعادة التفعيل...'
                         );
+                        void executeFullFactoryReset({ reloadPage: true });
                       }}
                       className={`px-4 py-2 rounded-lg font-semibold whitespace-nowrap shrink-0 ${
                         deleteConfirmInput.trim() === 'حذف'

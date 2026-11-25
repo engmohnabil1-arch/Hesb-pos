@@ -23,6 +23,12 @@ import {
 import { Supplier, Product, Currency, Dialect, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
+import {
+  getSavedPrinterConfig,
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
 
 export interface ThermalSupplierVoucherData {
   voucherNumber: string;
@@ -141,7 +147,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       : businessType === 'retail_fashion'
       ? 'ملابس كاجوال، جينز، أحذية وشنط، إكسسوارات'
       : businessType === 'coffee_mill_only'
-      ? 'بن أخضر كولومبي وبرازيلي، حبهان جامبو، أكياس فالف'
+      ? 'دقيق مخبوزات فاخر، زبدة نيوزيلندي، خميرة، عبوات وتغليف'
       : businessType === 'produce_market'
       ? 'خضروات طازجة يومية، فواكه موسمية ومستوردة، ورقيات، تمور فاخرة'
       : businessType === 'beauty_salon'
@@ -162,8 +168,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   const [grnList, setGrnList] = useState<PurchaseInvoiceGRN[]>(() => {
     try {
       const saved = localStorage.getItem(`hisba_supplier_grn_v2_${businessType}`);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     const firstProd = products[0];
     const defaultQty = 20;
     const defaultCost = firstProd?.cost || 50;
@@ -197,8 +207,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   const [ledgerEntries, setLedgerEntries] = useState<SupplierLedgerEntry[]>(() => {
     try {
       const saved = localStorage.getItem(`hisba_supplier_ledger_v2_${businessType}`);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
         id: 'sled-1',
@@ -224,6 +238,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   });
 
   React.useEffect(() => {
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem(`hisba_supplier_grn_v2_${businessType}`, JSON.stringify(grnList));
       localStorage.setItem(`hisba_supplier_ledger_v2_${businessType}`, JSON.stringify(ledgerEntries));
@@ -320,55 +335,47 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   };
 
   const printSupplierVoucher80mm = (v: ThermalSupplierVoucherData) => {
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (!win) {
-      window.print();
-      return;
-    }
-    const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>سند صرف نقدية لمورد - ${v.voucherNumber}</title>
-  <style>
-    @page { size: 80mm auto; margin: 2mm; }
-    * { box-sizing: border-box; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; }
-    body { margin: 0; padding: 6px; width: 76mm; color: #000; background: #fff; font-size: 12px; }
-    .header { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-    .store { font-size: 15px; font-weight: 900; }
-    .sub { font-size: 11px; font-weight: 700; margin-top: 2px; }
-    .badge { display: inline-block; border: 1.5px solid #000; padding: 2px 8px; border-radius: 4px; font-weight: 900; font-size: 12px; margin-top: 4px; }
-    .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 11.5px; }
-    .box { border: 1.5px solid #000; border-radius: 6px; padding: 6px; margin: 6px 0; }
-    .big-row { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 900; border-top: 1px dashed #000; padding-top: 4px; margin-top: 4px; }
-    .footer { text-align: center; font-size: 10px; border-top: 1.5px dashed #000; padding-top: 6px; margin-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div class="store">${storeName}</div>
-    <div class="sub">${actTheme.titleAr}</div>
-    <div class="badge">سند صرف نقدية لمورد (Payment Voucher)</div>
-  </div>
-  <div class="row"><span>رقم السند:</span><strong style="font-family:monospace">${v.voucherNumber}</strong></div>
-  <div class="row"><span>التاريخ والوقت:</span><strong style="font-family:monospace">${v.date} - ${v.time}</strong></div>
-  <div class="row"><span>شركة المورد:</span><strong>${v.supplierName}</strong></div>
-  <div class="row"><span>مندوب المورد:</span><strong>${v.contactPerson || '—'} (${v.phone || ''})</strong></div>
-  <div class="row"><span>طريقة الصرف:</span><strong>${v.paymentMethod}</strong></div>
-  <div class="box">
-    <div class="row"><span>الرصيد السابق للمورد:</span><strong style="font-family:monospace">${v.previousBalance.toFixed(2)} ج.م</strong></div>
-    <div class="big-row"><span>المبلغ المنصرف الآن:</span><strong style="font-family:monospace">${v.paidAmount.toFixed(2)} ج.م</strong></div>
-    <div class="big-row"><span>الرصيد المتبقي للمورد:</span><strong style="font-family:monospace">${v.remainingBalance.toFixed(2)} ج.م</strong></div>
-  </div>
-  <div class="row"><span>البيان:</span><span>${v.notes}</span></div>
-  <div class="row" style="margin-top:12px"><span>توقيع المستلم (المورد):</span><span>....................</span></div>
-  <div class="footer">سند صرف رسمي معتمد من منظومة حِسبة POS & ERP</div>
-  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
-</body>
-</html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    const esc = (raw: string) =>
+      String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const bodyHtml = [
+      `<div class="receipt-page">`,
+      `  <div class="center">`,
+      `    <div class="title">${esc(storeName)}</div>`,
+      `    <div class="sub-bold">${esc(actTheme.titleAr)}</div>`,
+      `    <div class="badge-outline" style="margin-top:4px;">سند صرف نقدية لمورد</div>`,
+      `  </div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="row"><span>رقم السند:</span><span dir="ltr">${esc(v.voucherNumber)}</span></div>`,
+      `  <div class="row"><span>التاريخ والوقت:</span><span dir="ltr">${esc(v.date)} - ${esc(v.time)}</span></div>`,
+      `  <div class="row"><span>شركة المورد:</span><span>${esc(v.supplierName)}</span></div>`,
+      `  <div class="row"><span>مندوب المورد:</span><span>${esc(v.contactPerson || '—')}${v.phone ? ` (${esc(v.phone)})` : ''}</span></div>`,
+      `  <div class="row"><span>طريقة الصرف:</span><span>${esc(v.paymentMethod)}</span></div>`,
+      `  <div class="box">`,
+      `    <div class="row"><span>الرصيد السابق للمورد:</span><span dir="ltr">${v.previousBalance.toFixed(2)} ج.م</span></div>`,
+      `    <div class="total-box"><span>المبلغ المنصرف الآن:</span><span dir="ltr">${v.paidAmount.toFixed(2)} ج.م</span></div>`,
+      `    <div class="row"><span>الرصيد المتبقي للمورد:</span><span dir="ltr">${v.remainingBalance.toFixed(2)} ج.م</span></div>`,
+      `  </div>`,
+      `  <div class="row"><span>البيان:</span><span>${esc(v.notes)}</span></div>`,
+      `  <div class="row" style="margin-top:10px;"><span>توقيع المستلم (المورد):</span><span>..................</span></div>`,
+      `  <div class="hr"></div>`,
+      `  <div class="center sub">سند صرف رسمي معتمد من منظومة حِسبة POS &amp; ERP</div>`,
+      `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
+      `</div>`,
+    ].join('\n');
+    const html = wrapThermalDocumentHtml(
+      bodyHtml,
+      `سند صرف نقدية لمورد - ${v.voucherNumber}`,
+      '80mm'
+    );
+    const printerCfg = getSavedPrinterConfig();
+    printHtmlDocumentViaIframe(html, {
+      paperWidth: '80mm',
+      printerName: printerCfg.cashierPrinterName || undefined,
+    });
   };
 
   const handleReturnSubmit = (e: React.FormEvent) => {

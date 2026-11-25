@@ -371,28 +371,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   });
 
-  const topSellingItems =
-    productSalesMap.size > 0
-      ? Array.from(productSalesMap.values())
-          .sort((a, b) => b.revenue - a.revenue)
-          .slice(0, 8)
-      : products.slice(0, 8).map((p, i) => ({
-          product: p,
-          qtySold: Math.max(2, 16 - i * 2),
-          revenue: p.price * Math.max(2, 16 - i * 2),
-          profit: (p.price - p.cost) * Math.max(2, 16 - i * 2),
-        }));
+  const topSellingItems = Array.from(productSalesMap.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 8);
 
   // =========================================================================
   // MENU ENGINEERING MATRIX (BCG MATRIX: Stars, Plowhorses, Puzzles, Dogs)
   // =========================================================================
-  const rawMenuEngineering = products.map((p, idx) => {
+  const rawMenuEngineering = products.map((p) => {
     const recorded = productSalesMap.get(p.id);
-    const qtySold =
-      recorded?.qtySold ??
-      (idx % 4 === 0 ? 22 : idx % 4 === 1 ? 19 : idx % 4 === 2 ? 6 : 4);
-    const unitProfit = Math.max(1, p.price - p.cost);
-    const marginPct = p.price > 0 ? Math.round((unitProfit / p.price) * 100) : 50;
+    const qtySold = recorded?.qtySold ?? 0;
+    const unitProfit = Math.max(0, p.price - p.cost);
+    const marginPct = p.price > 0 ? Math.round((unitProfit / p.price) * 100) : 0;
     const totalItemProfit = Number((unitProfit * qtySold).toFixed(2));
     return {
       product: p,
@@ -404,13 +394,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   const avgMenuQty =
-    rawMenuEngineering.length > 0
+    rawMenuEngineering.length > 0 && completedOrders.length > 0
       ? rawMenuEngineering.reduce((s, i) => s + i.qtySold, 0) / rawMenuEngineering.length
-      : 10;
+      : 0;
   const avgMenuMargin =
     rawMenuEngineering.length > 0
       ? rawMenuEngineering.reduce((s, i) => s + i.marginPct, 0) / rawMenuEngineering.length
-      : 45;
+      : 0;
 
   const menuMatrixItems = rawMenuEngineering.map((item) => {
     const highPop = item.qtySold >= avgMenuQty;
@@ -469,18 +459,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   });
 
-  // Peak Hours Data
-  const hourlySales = [
-    { hour: '9 ص', amount: 1450, ordersCount: 14 },
-    { hour: '11 ص', amount: 2380, ordersCount: 22 },
-    { hour: '1 م', amount: 4290, ordersCount: 36 },
-    { hour: '3 م', amount: 5150, ordersCount: 44 },
-    { hour: '5 م', amount: 4820, ordersCount: 39 },
-    { hour: '7 م', amount: 6890, ordersCount: 58 },
-    { hour: '9 م', amount: 6410, ordersCount: 52 },
-    { hour: '11 م', amount: 3980, ordersCount: 31 },
+  // Peak Hours Data (Real Aggregation from Today's Completed Orders)
+  const hourlySlots = [
+    { hour: '9 ص', startH: 9, endH: 11 },
+    { hour: '11 ص', startH: 11, endH: 13 },
+    { hour: '1 م', startH: 13, endH: 15 },
+    { hour: '3 م', startH: 15, endH: 17 },
+    { hour: '5 م', startH: 17, endH: 19 },
+    { hour: '7 م', startH: 19, endH: 21 },
+    { hour: '9 م', startH: 21, endH: 23 },
+    { hour: '11 م', startH: 23, endH: 25 },
   ];
-  const maxSalesHour = Math.max(...hourlySales.map((h) => h.amount));
+  const hourlySales = hourlySlots.map((slot, slotIdx) => {
+    let amount = 0;
+    let ordersCount = 0;
+    todayOrders.forEach((o) => {
+      const ts = o.timestamp || '';
+      const matchH = ts.match(/(\d+):/);
+      let ordHour: number | null = null;
+      if (matchH) {
+        ordHour = parseInt(matchH[1], 10);
+        const isPM = ts.includes('م') || ts.includes('PM');
+        const isAM = ts.includes('ص') || ts.includes('AM');
+        if (isPM && ordHour < 12) ordHour += 12;
+        if (isAM && ordHour === 12) ordHour = 0;
+      } else {
+        const resolved = resolveOrderDate(o);
+        if (resolved) ordHour = resolved.getHours();
+      }
+      if (
+        ordHour !== null &&
+        ((ordHour >= slot.startH && ordHour < slot.endH) || (ordHour < 9 && slotIdx === 0))
+      ) {
+        amount += o.total;
+        ordersCount += 1;
+      }
+    });
+    return { hour: slot.hour, amount: Math.round(amount), ordersCount };
+  });
+  const maxSalesHour = Math.max(1, ...hourlySales.map((h) => h.amount));
 
   const erpModulesList = [
     {
@@ -605,15 +622,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   })}
                 </span>
               </div>
-              <h2 className="text-lg sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2 flex-wrap">
-                <span>{dayGreeting}</span>
-                {cashierName && (
-                  <span style={{ color: 'var(--hesba-accent-on-dark, #34D399)' }}>
-                    يا {cashierName.split(' ')[0]}
-                  </span>
-                )}
-                <span className="text-slate-500 font-medium text-base sm:text-lg">— لوحة المتابعة الفورية</span>
-              </h2>
+              {(() => {
+                const cleanCashier = (cashierName || '').trim();
+                const firstToken = cleanCashier.split(/\s+/)[0] || '';
+                const isGenericRoleTitle =
+                  !cleanCashier ||
+                  cleanCashier.startsWith('الإدارة') ||
+                  cleanCashier.startsWith('مالك') ||
+                  cleanCashier.startsWith('مدير النظام') ||
+                  firstToken === 'مالك' ||
+                  firstToken === 'الإدارة';
+                return (
+                  <h2 className="text-lg sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2 flex-wrap">
+                    <span>{dayGreeting}</span>
+                    {!isGenericRoleTitle && firstToken && (
+                      <span style={{ color: 'var(--hesba-accent-on-dark, #34D399)' }}>
+                        يا {firstToken}
+                      </span>
+                    )}
+                    <span className="text-slate-500 font-medium text-base sm:text-lg">— لوحة المتابعة الفورية</span>
+                  </h2>
+                );
+              })()}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1308,61 +1338,69 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-slate-700">
-                  {topSellingItems.map((entry, idx) => (
-                    <tr key={entry.product.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-4 font-mono font-semibold text-slate-400 tabular-nums">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          {entry.product.imageUrl && !failedImages[entry.product.id] ? (
-                            <img
-                              src={entry.product.imageUrl}
-                              alt={entry.product.nameEg}
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedImages((prev) => ({
-                                  ...prev,
-                                  [entry.product.id]: true,
-                                }))
-                              }
-                              className="h-9 w-9 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
-                              <Package className="h-4 w-4" />
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-slate-900">{entry.product.nameEg}</div>
-                            <div className="text-[11px] text-slate-500 font-mono">
-                              {entry.product.sku}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums">
-                        {entry.qtySold} {entry.product.unit}
-                      </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
-                        <span
-                          className={`font-semibold ${
-                            entry.product.stock <= entry.product.lowStockThreshold
-                              ? 'text-amber-700'
-                              : 'text-slate-600'
-                          }`}
-                        >
-                          {entry.product.stock} {entry.product.unit}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums">
-                        {formatCurrency(entry.revenue, currency, dialect)}
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-emerald-700 tabular-nums">
-                        +{formatCurrency(entry.profit, currency, dialect)}
+                  {topSellingItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 px-4 text-center text-xs text-slate-500">
+                        لا توجد مبيعات مسجلة حتى الآن — ستظهر الأصناف الأكثر مبيعاً هنا فور إصدار أول فاتورة.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    topSellingItems.map((entry, idx) => (
+                      <tr key={entry.product.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-3 px-4 font-mono font-semibold text-slate-400 tabular-nums">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3">
+                            {entry.product.imageUrl && !failedImages[entry.product.id] ? (
+                              <img
+                                src={entry.product.imageUrl}
+                                alt={entry.product.nameEg}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setFailedImages((prev) => ({
+                                    ...prev,
+                                    [entry.product.id]: true,
+                                  }))
+                                }
+                                className="h-9 w-9 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                                <Package className="h-4 w-4" />
+                              </div>
+                            )}
+                            <div>
+                              <div className="font-bold text-slate-900">{entry.product.nameEg}</div>
+                              <div className="text-[11px] text-slate-500 font-mono">
+                                {entry.product.sku}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums">
+                          {entry.qtySold} {entry.product.unit}
+                        </td>
+                        <td className="py-3 px-4 font-mono tabular-nums">
+                          <span
+                            className={`font-semibold ${
+                              entry.product.stock <= entry.product.lowStockThreshold
+                                ? 'text-amber-700'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {entry.product.stock} {entry.product.unit}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums">
+                          {formatCurrency(entry.revenue, currency, dialect)}
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-emerald-700 tabular-nums">
+                          +{formatCurrency(entry.profit, currency, dialect)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1552,8 +1590,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 : 'تركيب وبيع بمعمل العطور'
                               : isCoffeeMill
                               ? o.orderType === 'delivery'
-                                ? 'شحن وتوصيل بن'
-                                : 'بيع وطحن بالمحمصة'
+                                ? 'توصيل مخبوزات وفرن'
+                                : 'بيع مباشر بالمخبز والفرن'
                               : isSupermarket
                               ? o.orderType === 'delivery'
                                 ? 'دليفري سوبر ماركت'
@@ -1612,8 +1650,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="p-6 overflow-x-auto">
               <div className="grid grid-cols-8 gap-3 items-end h-48 border-b border-slate-200 pb-3 min-w-[460px]">
                 {hourlySales.map((h, idx) => {
-                  const heightPercent = Math.round((h.amount / maxSalesHour) * 100);
-                  const isPeak = h.amount === maxSalesHour;
+                  const heightPercent =
+                    h.amount > 0 ? Math.max(6, Math.round((h.amount / maxSalesHour) * 100)) : 0;
+                  const isPeak = h.amount > 0 && h.amount === maxSalesHour;
                   return (
                     <div
                       key={idx}
@@ -1987,7 +2026,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         : isPerfumery
                         ? 'مبيعات معمل تركيب العطور والعود المباشرة'
                         : isCoffeeMill
-                        ? 'مبيعات وطحن البن المباشر بالمحمصة'
+                        ? 'مبيعات المخبز والفرن المباشرة'
                         : isFashion
                         ? 'مبيعات الفرع والقياس المباشر'
                         : isSupermarket
@@ -2011,7 +2050,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         : isPerfumery
                         ? 'شحن وتوصيل العطور وبوكسات الهدايا'
                         : isCoffeeMill
-                        ? 'شحن وتوصيل طلبات البن والتوابل'
+                        ? 'توصيل طلبات المخبوزات والفطائر'
                         : isFashion
                         ? 'شحن الأوردرات والمناديب أونلاين'
                         : 'طلبات التوصيل والدليفري',

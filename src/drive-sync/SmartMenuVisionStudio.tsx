@@ -86,23 +86,35 @@ function compressImageFileToJpegPayload(
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, 0, 0, targetW, targetH);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+        const qualities = [0.82, 0.70, 0.58];
+        let bestDataUrl = '';
+        let bestBase64 = '';
+        for (const q of qualities) {
+          const candidate = canvas.toDataURL('image/jpeg', q);
+          const cIdx = candidate.indexOf(',');
+          const b64 = cIdx >= 0 ? candidate.slice(cIdx + 1) : '';
+          if (!b64) continue;
+          bestDataUrl = candidate;
+          bestBase64 = b64;
+          const kb = Math.round(((b64.length * 3) / 4) / 1024);
+          if (kb <= 700) break;
+        }
+
         URL.revokeObjectURL(objectUrl);
-        const commaIdx = dataUrl.indexOf(',');
-        if (!dataUrl || commaIdx === -1) {
+        if (!bestBase64) {
           reject(new Error(`تعذر ضغط الصورة: ${file.name}`));
           return;
         }
-        const base64Data = dataUrl.slice(commaIdx + 1);
-        const approxBytes = Math.round((base64Data.length * 3) / 4);
+        const approxBytes = Math.round((bestBase64.length * 3) / 4);
         resolve({
           id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           slot,
           label,
           fileName: file.name,
           mimeType: 'image/jpeg',
-          dataUrl,
-          base64Data,
+          dataUrl: bestDataUrl,
+          base64Data: bestBase64,
           sizeKb: Math.max(1, Math.round(approxBytes / 1024)),
         });
       } catch {
@@ -129,6 +141,11 @@ function readFileAsPagePayload(
   if (file.type !== 'application/pdf') {
     return Promise.reject(
       new Error(`صيغة الملف غير مدعومة (${file.name}). اختر صورة أو ملف PDF فقط.`)
+    );
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    return Promise.reject(
+      new Error(`حجم ملف PDF (${file.name}) يتجاوز ٨ ميجابايت — يرجى ضغطه أو تقسيمه قبل الرفع.`)
     );
   }
   return new Promise((resolve, reject) => {
@@ -181,7 +198,37 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [analyzeError, setAnalyzeError] = useState<string>('');
+  const [geminiHealthStatus, setGeminiHealthStatus] = useState<
+    'checking' | 'ready' | 'missing' | 'unreachable'
+  >('checking');
   const analyzeAbortRef = useRef<AbortController | null>(null);
+
+  const checkVisionHealth = () => {
+    setGeminiHealthStatus('checking');
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => ctrl.abort(), 5000);
+    fetch('/api/menu/health', { cache: 'no-store', signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; geminiConfigured?: boolean }) => {
+        if (d?.ok && d.geminiConfigured) {
+          setGeminiHealthStatus('ready');
+        } else if (d?.ok) {
+          setGeminiHealthStatus('missing');
+        } else {
+          setGeminiHealthStatus('unreachable');
+        }
+      })
+      .catch(() => {
+        setGeminiHealthStatus('unreachable');
+      })
+      .finally(() => {
+        window.clearTimeout(t);
+      });
+  };
+
+  useEffect(() => {
+    checkVisionHealth();
+  }, []);
 
   useEffect(() => {
     if (!isAnalyzing) {
@@ -326,6 +373,15 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
       return;
     }
 
+    const totalSizeKb = allUploadedPages.reduce((sum, p) => sum + (p.sizeKb || 0), 0);
+    if (totalSizeKb > 18 * 1024) {
+      const msg =
+        'إجمالي حجم الصفحات المرفوعة يتجاوز ١٨ ميجابايت — يرجى تقليل عدد الصور والمحاولة مجدداً.';
+      setAnalyzeError(msg);
+      onShowToast?.('err', msg);
+      return;
+    }
+
     try {
       analyzeAbortRef.current?.abort();
     } catch {}
@@ -336,9 +392,22 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     setElapsedSeconds(0);
     setIsAnalyzing(true);
     try {
-      const resolvedToken = getOwnerIdToken
-        ? (await getOwnerIdToken()) || idToken || undefined
-        : idToken || undefined;
+      let resolvedToken: string | undefined;
+      try {
+        resolvedToken = getOwnerIdToken
+          ? (await getOwnerIdToken()) || idToken || undefined
+          : idToken || undefined;
+      } catch {
+        throw new Error(
+          'انتهت صلاحية جلسة المالك — أعد تسجيل الدخول بحساب المالك ثم حاول مجدداً.'
+        );
+      }
+
+      if (!resolvedToken) {
+        throw new Error(
+          'جلسة المالك غير نشطة أو انتهت صلاحيتها — يرجى إعادة تسجيل الدخول بحساب المالك.'
+        );
+      }
 
       const pagesPayload: MenuVisionPagePayload[] = allUploadedPages.map((p) => ({
         label: p.label,
@@ -658,6 +727,42 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
             />
           </div>
         </div>
+
+        {geminiHealthStatus === 'missing' && (
+          <div className="rounded-lg bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs font-bold text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+              <span>
+                مفتاح <code className="font-mono">GEMINI_API_KEY</code> غير مضبوط على الخادم حالياً — أضفه في <code className="font-mono">Settings &gt; Secrets</code> حتى يعمل التحليل البصري (gemini-2.5-flash).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={checkVisionHealth}
+              className="px-2.5 py-1 rounded border border-amber-400 bg-white hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
+            >
+              إعادة الفحص
+            </button>
+          </div>
+        )}
+
+        {geminiHealthStatus === 'unreachable' && (
+          <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-900 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>
+                تعذر الوصول إلى خادم التحليل البصري على المنفذ المحلي — تأكد من استقرار الاتصال أو أعد المحاولة.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={checkVisionHealth}
+              className="px-2.5 py-1 rounded border border-rose-300 bg-white hover:bg-rose-100 text-[11px] font-bold cursor-pointer"
+            >
+              إعادة الفحص
+            </button>
+          </div>
+        )}
 
         {/* Store Meta Grid */}
         <div className="grid sm:grid-cols-3 gap-4">

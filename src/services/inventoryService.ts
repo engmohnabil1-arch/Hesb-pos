@@ -1,5 +1,6 @@
-import { CartItem, Invoice } from '../types/Invoice';
+import { CartItem } from '../types/Invoice';
 import { Product } from '../types/Product';
+import { roundQuantity } from '../utils/money';
 
 export interface StockCommitResult {
   ok: boolean;
@@ -15,11 +16,6 @@ export interface StockDeltaLine {
 }
 
 const committedSaleTransactions = new Set<string>();
-
-function roundQuantity(quantity: number): number {
-  if (!Number.isFinite(quantity)) return 0;
-  return Math.round(quantity * 1000) / 1000;
-}
 
 export function cloneInventorySnapshot(products: readonly Product[]): Product[] {
   return products.map((product) => ({ ...product }));
@@ -47,6 +43,32 @@ export function aggregateOrderQuantities(items: readonly CartItem[]): Map<string
   return quantitiesByProductId;
 }
 
+export function validateOrderStockAvailability(params: {
+  products: readonly Product[];
+  items: readonly CartItem[];
+  existingOrder?: { items: readonly CartItem[] } | null;
+}): { ok: boolean; errorMessage?: string } {
+  const nextQtyMap = aggregateOrderQuantities(params.items);
+  const oldQtyMap = params.existingOrder
+    ? aggregateOrderQuantities(params.existingOrder.items)
+    : new Map<string, number>();
+
+  for (const product of params.products) {
+    const requestedQty = nextQtyMap.get(product.id) ?? 0;
+    const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
+    const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
+
+    if (netDeduction > 0 && product.stock + 0.0001 < netDeduction) {
+      return {
+        ok: false,
+        errorMessage: `الرصيد المتاح للصنف "${product.nameEg}" هو ${product.stock} فقط ولا يكفي لخصم ${netDeduction}.`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
 export function commitOrderStockDeduction(params: {
   products: readonly Product[];
   order: { orderNumber: string; items: readonly CartItem[] };
@@ -66,6 +88,21 @@ export function commitOrderStockDeduction(params: {
       alreadyCommitted: true,
       nextProducts: previousSnapshot,
       previousSnapshot,
+    };
+  }
+
+  const availability = validateOrderStockAvailability({
+    products: params.products,
+    items: params.order.items,
+    existingOrder: params.existingOrder,
+  });
+  if (!availability.ok) {
+    return {
+      ok: false,
+      alreadyCommitted: false,
+      nextProducts: rollbackStockSnapshot(previousSnapshot),
+      previousSnapshot,
+      errorMessage: availability.errorMessage,
     };
   }
 
@@ -212,6 +249,19 @@ export function applyExchangeInventoryDelta(params: {
         params.replacementProduct.id,
         roundQuantity(currentDelta - (params.replacementQty ?? 0))
       );
+    }
+
+    for (const product of params.products) {
+      const delta = deltaByProductId.get(product.id) ?? 0;
+      if (delta < 0 && product.stock + 0.0001 < Math.abs(delta)) {
+        return {
+          ok: false,
+          alreadyCommitted: false,
+          nextProducts: rollbackStockSnapshot(previousSnapshot),
+          previousSnapshot,
+          errorMessage: `الرصيد المتاح للصنف البديل "${product.nameEg}" هو ${product.stock} فقط ولا يكفي للاستبدال.`,
+        };
+      }
     }
 
     const nextProducts = params.products.map((product) => {

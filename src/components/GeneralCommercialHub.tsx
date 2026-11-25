@@ -31,6 +31,10 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  printHtmlDocumentViaIframe,
+  wrapThermalDocumentHtml,
+} from '../utils/directPrinter';
+import {
   BusinessActivityMode,
   CustomPerfumeFormula,
   GeneralSubActivityType,
@@ -50,10 +54,13 @@ import {
   triggerTurnstileRelayPulse,
 } from '../utils/biometricAndGateController';
 import { DeterministicQrSvg } from './SmartQrMenuModal';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
 const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
+const PRODUCE_SPOILAGE_STORAGE_KEY = 'hisba_produce_spoilage_v1';
+const SALON_HUB_APPOINTMENTS_KEY = 'hisba_salon_appointments_hub_v1';
 
 export interface PerfumeRawOilDrum {
   id: string;
@@ -361,14 +368,16 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       const raw = localStorage.getItem(GYM_MEMBERS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return INITIAL_GYM_MEMBERS;
   });
 
   const saveMembers = (next: GymMemberSubscription[]) => {
     setMembers(next);
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem(GYM_MEMBERS_STORAGE_KEY, JSON.stringify(next));
     } catch (_e) {}
@@ -443,10 +452,26 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [produceCuttingOption, setProduceCuttingOption] = useState<string>('بدون تجهيز (وزن صافي)');
   const [produceSpoilageList, setProduceSpoilageList] = useState<
     Array<{ id: string; item: string; weightKg: number; reason: string; time: string }>
-  >([
-    { id: 'sp-1', item: 'طماطم بلدي فرز تاني', weightKg: 3.5, reason: 'فرز وتالف نهاية اليوم', time: '09:30 ص' },
-    { id: 'sp-2', item: 'موز بلدي مستوي', weightKg: 2.0, reason: 'تحويل لعصير / خصم هالك', time: '11:15 ص' },
-  ]);
+  >(() => {
+    try {
+      const raw = localStorage.getItem(PRODUCE_SPOILAGE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
+    return [
+      { id: 'sp-1', item: 'طماطم بلدي فرز تاني', weightKg: 3.5, reason: 'فرز وتالف نهاية اليوم', time: '09:30 ص' },
+      { id: 'sp-2', item: 'موز بلدي مستوي', weightKg: 2.0, reason: 'تحويل لعصير / خصم هالك', time: '11:15 ص' },
+    ];
+  });
+  React.useEffect(() => {
+    if (isResetInProgress()) return;
+    try {
+      localStorage.setItem(PRODUCE_SPOILAGE_STORAGE_KEY, JSON.stringify(produceSpoilageList));
+    } catch (_e) {}
+  }, [produceSpoilageList]);
   const [newSpoilageItem, setNewSpoilageItem] = useState('طماطم بلدي');
   const [newSpoilageKg, setNewSpoilageKg] = useState('2');
   const [newSpoilageReason, setNewSpoilageReason] = useState('فرز وتالف يومي');
@@ -471,41 +496,57 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       depositPaid: number;
       status: 'waiting' | 'in_chair' | 'completed';
     }>
-  >([
-    {
-      id: 'apt-1',
-      customerName: 'عريس: أ. مهند طارق الشاذلي',
-      customerPhone: '01012345678',
-      serviceName: 'باقة عريس ملكي شاملة (قص + تنظيف بشرة + ماسك + حمام مغربي)',
-      stylistName: 'كابتن إسلام (حلاقة وتدريج VIP)',
-      timeSlot: '06:00 م',
-      totalPrice: 1200,
-      depositPaid: 500,
-      status: 'in_chair',
-    },
-    {
-      id: 'apt-2',
-      customerName: 'مدام ياسمين عبد الرحمن',
-      customerPhone: '01123456789',
-      serviceName: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)',
-      stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
-      timeSlot: '07:30 م',
-      totalPrice: 1800,
-      depositPaid: 400,
-      status: 'waiting',
-    },
-    {
-      id: 'apt-3',
-      customerName: 'عروسة: آنسة مريم خالد',
-      customerPhone: '01234567890',
-      serviceName: 'باقة عروسة ملكية كاملة (ميك آب سينمائي + لفة طرحة + باديكير)',
-      stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
-      timeSlot: '08:30 م',
-      totalPrice: 3500,
-      depositPaid: 1000,
-      status: 'waiting',
-    },
-  ]);
+  >(() => {
+    try {
+      const raw = localStorage.getItem(SALON_HUB_APPOINTMENTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
+    return [
+      {
+        id: 'apt-1',
+        customerName: 'عريس: أ. مهند طارق الشاذلي',
+        customerPhone: '01012345678',
+        serviceName: 'باقة عريس ملكي شاملة (قص + تنظيف بشرة + ماسك + حمام مغربي)',
+        stylistName: 'كابتن إسلام (حلاقة وتدريج VIP)',
+        timeSlot: '06:00 م',
+        totalPrice: 1200,
+        depositPaid: 500,
+        status: 'in_chair',
+      },
+      {
+        id: 'apt-2',
+        customerName: 'مدام ياسمين عبد الرحمن',
+        customerPhone: '01123456789',
+        serviceName: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)',
+        stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+        timeSlot: '07:30 م',
+        totalPrice: 1800,
+        depositPaid: 400,
+        status: 'waiting',
+      },
+      {
+        id: 'apt-3',
+        customerName: 'عروسة: آنسة مريم خالد',
+        customerPhone: '01234567890',
+        serviceName: 'باقة عروسة ملكية كاملة (ميك آب سينمائي + لفة طرحة + باديكير)',
+        stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+        timeSlot: '08:30 م',
+        totalPrice: 3500,
+        depositPaid: 1000,
+        status: 'waiting',
+      },
+    ];
+  });
+  React.useEffect(() => {
+    if (isResetInProgress()) return;
+    try {
+      localStorage.setItem(SALON_HUB_APPOINTMENTS_KEY, JSON.stringify(salonAppointments));
+    } catch (_e) {}
+  }, [salonAppointments]);
   const [newAptCustomer, setNewAptCustomer] = useState('');
   const [newAptPhone, setNewAptPhone] = useState('');
   const [newAptService, setNewAptService] = useState('باقة عريس ملكي شاملة');
@@ -520,14 +561,16 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       const raw = localStorage.getItem(PERFUME_OIL_DRUMS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return INITIAL_PERFUME_OIL_DRUMS;
   });
 
   const saveOilDrums = (next: PerfumeRawOilDrum[]) => {
     setOilDrums(next);
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem(PERFUME_OIL_DRUMS_STORAGE_KEY, JSON.stringify(next));
     } catch (_e) {}
@@ -560,9 +603,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       const raw = localStorage.getItem(PERFUME_FORMULAS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (_e) {}
+    if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
         id: 'prf-1',
@@ -597,6 +641,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
   const savePerfumeFormulas = (next: CustomPerfumeFormula[]) => {
     setSavedFormulas(next);
+    if (isResetInProgress()) return;
     try {
       localStorage.setItem(PERFUME_FORMULAS_STORAGE_KEY, JSON.stringify(next));
     } catch (_e) {}
@@ -612,44 +657,36 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     oilGrams: number;
     customerName?: string;
   }) => {
-    const win = window.open('', '_blank', 'width=380,height=320');
-    if (!win) {
-      setDeductionToast(
-        `تم تجهيز استيكر الزجاجة (${formula.formulaCode} · ${formula.bottleSizeMl}ml · ${formula.concentrationPct}%) للطباعة`
-      );
-      setTimeout(() => setDeductionToast(null), 4000);
-      window.print();
-      return;
-    }
+    const esc = (raw: string) =>
+      String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     const blendLabel =
       formula.secondaryOilName && !formula.secondaryOilName.includes('بدون')
         ? `${formula.primaryOilName} × ${formula.secondaryOilName}`
         : formula.primaryOilName;
-    const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <title>استيكر زجاجة عطر - ${formula.formulaCode}</title>
-  <style>
-    @page { size: 50mm 30mm; margin: 1mm; }
-    * { box-sizing: border-box; font-family: 'Tajawal', Tahoma, sans-serif; }
-    body { margin: 0; padding: 4px; text-align: center; border: 2px double #0F172A; border-radius: 6px; }
-    .brand { font-size: 10px; font-weight: 800; color: #0F172A; }
-    .scent { font-size: 11px; font-weight: 900; margin: 2px 0; color: #000; }
-    .meta { font-size: 9px; font-weight: 800; color: #333; font-family: monospace; }
-  </style>
-</head>
-<body>
-  <div class="brand">${storeName || 'دار العود والعطور الملكية'}</div>
-  <div class="scent">${blendLabel}</div>
-  <div class="meta">${formula.bottleSizeMl}ml · Extrait ${formula.concentrationPct}% (${formula.oilGrams}g Oil)</div>
-  <div class="meta">كود التركيبة: ${formula.formulaCode}${formula.customerName ? ` · ${formula.customerName}` : ''}</div>
-  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };</script>
-</body>
-</html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+
+    const stickerBody = [
+      `<div class="receipt-page" style="border: 1.5px solid #000; border-radius: 4px; text-align: center;">`,
+      `  <div class="sub-bold">${esc(storeName || 'دار العود والعطور الملكية')}</div>`,
+      `  <div class="title" style="font-size: 11px; margin: 2px 0;">${esc(blendLabel)}</div>`,
+      `  <div class="sub" dir="ltr">${formula.bottleSizeMl}ml · Extrait ${formula.concentrationPct}% (${formula.oilGrams}g Oil)</div>`,
+      `  <div class="sub-bold">كود: ${esc(formula.formulaCode)}${formula.customerName ? ` · ${esc(formula.customerName)}` : ''}</div>`,
+      `</div>`,
+    ].join('\n');
+
+    const html = wrapThermalDocumentHtml(
+      stickerBody,
+      `استيكر زجاجة عطر - ${formula.formulaCode}`,
+      '50mm 30mm'
+    );
+    printHtmlDocumentViaIframe(html);
+    setDeductionToast(
+      `تم إرسال استيكر الزجاجة (${formula.formulaCode} · ${formula.bottleSizeMl}ml · ${formula.concentrationPct}%) للطباعة`
+    );
+    setTimeout(() => setDeductionToast(null), 4000);
   };
 
   // Compute Radar Lists (Expiring within alertDaysThreshold or member's custom reminderDaysBeforeExpiry & Expired)

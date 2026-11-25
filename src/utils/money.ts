@@ -1,5 +1,6 @@
 export interface InvoiceTotalsInput {
   subtotal: number;
+  taxExemptSubtotal?: number;
   discountPercent?: number;
   cashbackDiscount?: number;
   taxRatePercent?: number;
@@ -55,6 +56,11 @@ export function roundMoney(amount: number): number {
   return fromCents(toCents(amount));
 }
 
+export function roundQuantity(quantity: number): number {
+  if (!Number.isFinite(quantity)) return 0;
+  return Math.round((quantity + Number.EPSILON) * 1000) / 1000;
+}
+
 export function addMoney(left: number, right: number): number {
   return fromCents(toCents(left) + toCents(right));
 }
@@ -84,6 +90,7 @@ export function percentOfMoney(baseAmount: number, percent: number): number {
 
 export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotalsResult {
   const subtotal = roundMoney(Math.max(0, input.subtotal));
+  const rawTaxExempt = roundMoney(Math.min(subtotal, Math.max(0, input.taxExemptSubtotal ?? 0)));
   const safeDiscountPercent = Math.min(100, Math.max(0, input.discountPercent ?? 0));
   const percentageDiscountAmount = percentOfMoney(subtotal, safeDiscountPercent);
   const maxRemainingAfterPct = Math.max(0, subtractMoney(subtotal, percentageDiscountAmount));
@@ -105,14 +112,19 @@ export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotals
   const taxMode = input.taxPricingMode ?? 'tax_exclusive';
   const deliveryAmount = roundMoney(Math.max(0, input.deliveryFee ?? 0));
 
-  let taxableAmount = netAfterDiscount;
+  const taxExemptRatio = subtotal > 0 ? rawTaxExempt / subtotal : 0;
+  const exemptAfterDiscount =
+    rawTaxExempt > 0 ? roundMoney(netAfterDiscount * taxExemptRatio) : 0;
+  const netTaxablePortion = Math.max(0, subtractMoney(netAfterDiscount, exemptAfterDiscount));
+
+  let taxableAmount = netTaxablePortion;
   let taxAmount = 0;
 
-  if (effectiveTaxRate > 0) {
+  if (effectiveTaxRate > 0 && netTaxablePortion > 0) {
     if (taxMode === 'tax_inclusive') {
       const taxDivisor = 1 + effectiveTaxRate / 100;
-      const baseWithoutVat = roundMoney(netAfterDiscount / taxDivisor);
-      taxAmount = Math.max(0, subtractMoney(netAfterDiscount, baseWithoutVat));
+      const baseWithoutVat = roundMoney(netTaxablePortion / taxDivisor);
+      taxAmount = Math.max(0, subtractMoney(netTaxablePortion, baseWithoutVat));
       taxableAmount = baseWithoutVat;
       const total = addMoney(addMoney(netAfterDiscount, serviceChargeAmount), deliveryAmount);
       return {
@@ -131,7 +143,7 @@ export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotals
     taxAmount = percentOfMoney(taxableAmount, effectiveTaxRate);
   }
 
-  const total = addMoney(addMoney(addMoney(taxableAmount, taxAmount), serviceChargeAmount), deliveryAmount);
+  const total = addMoney(addMoney(addMoney(netAfterDiscount, taxAmount), serviceChargeAmount), deliveryAmount);
 
   return {
     subtotal,

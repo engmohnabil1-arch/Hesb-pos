@@ -273,8 +273,24 @@ export const CODE_TO_ACTIVITY_MAP: Record<string, BusinessActivityMode> = {
   VEG: 'produce_market',
   SLN: 'beauty_salon',
   SAL: 'beauty_salon',
+  'SAL-MEN': 'beauty_salon',
+  'SAL-WOMEN': 'beauty_salon',
+  'SLN-MEN': 'beauty_salon',
+  'SLN-WOMEN': 'beauty_salon',
+  'SLN-WOM': 'beauty_salon',
   GEN: 'gym_fitness',
 };
+
+export function resolveSalonGenderFromActivityCode(
+  actCode?: string
+): 'men_barber' | 'women_salon' | undefined {
+  const clean = (actCode || '').trim().toUpperCase();
+  if (clean === 'SAL-MEN' || clean === 'SLN-MEN') return 'men_barber';
+  if (clean === 'SAL-WOMEN' || clean === 'SLN-WOMEN' || clean === 'SLN-WOM') {
+    return 'women_salon';
+  }
+  return undefined;
+}
 
 export const ACTIVITY_ARABIC_NAMES: Record<BusinessActivityMode, string> = {
   restaurant_cafe: 'مطعم ومشويات وتيك أواي',
@@ -554,6 +570,8 @@ export function verifyCustomerLicenseKey(
   valid: boolean;
   isExpired?: boolean;
   activityMode: BusinessActivityMode | null;
+  activityCode?: string;
+  salonGenderMode?: 'men_barber' | 'women_salon';
   expiresAt: string | null;
   daysLeft: number | null;
   durationLabelAr: string;
@@ -640,7 +658,9 @@ export function verifyCustomerLicenseKey(
       };
     }
 
-    const activityMode = CODE_TO_ACTIVITY_MAP[payload.act.trim().toUpperCase()];
+    const cleanActCode = payload.act.trim().toUpperCase();
+    const activityMode = CODE_TO_ACTIVITY_MAP[cleanActCode];
+    const salonGenderMode = resolveSalonGenderFromActivityCode(cleanActCode);
     if (!activityMode) {
       return {
         valid: false,
@@ -669,6 +689,8 @@ export function verifyCustomerLicenseKey(
         valid: false,
         isExpired: true,
         activityMode,
+        activityCode: cleanActCode,
+        salonGenderMode,
         expiresAt: expiryEval.expiresAtIso,
         daysLeft: 0,
         durationLabelAr: expiryEval.durationLabelAr,
@@ -682,6 +704,8 @@ export function verifyCustomerLicenseKey(
       valid: true,
       isExpired: false,
       activityMode,
+      activityCode: cleanActCode,
+      salonGenderMode,
       expiresAt: expiryEval.expiresAtIso,
       daysLeft: expiryEval.daysLeft,
       durationLabelAr: expiryEval.durationLabelAr,
@@ -711,6 +735,7 @@ export interface InspectedSignedLicense {
   deviceSerial?: string;
   activityCode?: string;
   activityMode?: BusinessActivityMode;
+  salonGenderMode?: 'men_barber' | 'women_salon';
   expiresAtCode?: string;
   expiresAtIso?: string | null;
   isExpired?: boolean;
@@ -759,6 +784,7 @@ export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLice
     const cleanSerial = payload.ser.trim().toUpperCase();
     const actCode = payload.act.trim().toUpperCase();
     const activityMode = CODE_TO_ACTIVITY_MAP[actCode];
+    const salonGenderMode = resolveSalonGenderFromActivityCode(actCode);
     if (!activityMode) {
       return { valid: false, errorMessage: `كود النشاط (${actCode}) غير معروف.` };
     }
@@ -777,6 +803,7 @@ export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLice
       deviceSerial: cleanSerial,
       activityCode: actCode,
       activityMode,
+      salonGenderMode,
       expiresAtCode: expEval.expiresAtIso || 'LIFETIME',
       expiresAtIso: expEval.expiresAtIso,
       isExpired: expEval.isExpired,
@@ -992,6 +1019,7 @@ export async function syncCloudActivationForDevice(
   status: 'activated' | 'revoked' | 'not_found' | 'offline' | 'invalid';
   state?: DeviceLicenseState;
   activityMode?: BusinessActivityMode;
+  salonGenderMode?: 'men_barber' | 'women_salon';
   message?: string;
 }> {
   const cloudRes = await fetchCloudDeviceActivation(deviceSerial);
@@ -1026,12 +1054,14 @@ export async function syncCloudActivationForDevice(
     verified.activityMode,
     verified.customerName,
     verified.expiresAt,
-    verified.durationLabelAr
+    verified.durationLabelAr,
+    verified.salonGenderMode
   );
 
   return {
     status: 'activated',
     activityMode: verified.activityMode,
+    salonGenderMode: verified.salonGenderMode,
     state: getSavedLicenseState(verified.activityMode),
     message: `تم تفعيل المنظومة سحابياً لقطاع «${getActivityArabicTitle(verified.activityMode)}» (${verified.durationLabelAr})`,
   };
@@ -1452,9 +1482,24 @@ export function saveActivatedCustomerLicense(
   provisionedActivity: BusinessActivityMode,
   customerName?: string,
   expiresAt?: string | null,
-  durationLabelAr?: string
+  durationLabelAr?: string,
+  salonGenderMode?: 'men_barber' | 'women_salon'
 ): void {
   const cleanToken = extractLicenseTokenString(licenseKey);
+  let resolvedSalonGender = salonGenderMode;
+  if (!resolvedSalonGender && cleanToken.startsWith('HSB2.')) {
+    try {
+      const parts = cleanToken.split('.');
+      if (parts.length === 3) {
+        const decoded = JSON.parse(
+          new TextDecoder().decode(fromBase64Url(parts[1]))
+        ) as { act?: string };
+        resolvedSalonGender = resolveSalonGenderFromActivityCode(decoded?.act);
+      }
+    } catch {
+      // ignore token inspection fallback errors
+    }
+  }
   const record: CustomerLicenseRecord = {
     licenseKey: cleanToken,
     provisionedActivity,
@@ -1474,6 +1519,10 @@ export function saveActivatedCustomerLicense(
     localStorage.setItem(DEVICE_LOCKED_ACTIVITY_KEY, provisionedActivity);
     localStorage.setItem(DEVICE_PROVISIONED_FLAG_KEY, '1');
     localStorage.setItem('hisba_business_activity_mode', provisionedActivity);
+    if (resolvedSalonGender) {
+      localStorage.setItem('hisba_salon_gender_mode', resolvedSalonGender);
+      localStorage.setItem('hesba_salon_gender_mode', resolvedSalonGender);
+    }
     if (
       customerName &&
       customerName.trim() &&
@@ -1487,6 +1536,9 @@ export function saveActivatedCustomerLicense(
       const prevSetupRaw = localStorage.getItem('royal_system_setup');
       const prevSetup = prevSetupRaw ? JSON.parse(prevSetupRaw) : {};
       prevSetup.businessType = provisionedActivity;
+      if (resolvedSalonGender) {
+        prevSetup.salonGenderMode = resolvedSalonGender;
+      }
       localStorage.setItem('royal_system_setup', JSON.stringify(prevSetup));
     } catch (_e2) {}
 
@@ -1575,6 +1627,50 @@ export function clearActivatedCustomerLicense(
       body: JSON.stringify({
         clearLicense: true,
         licenseRecord: '',
+        updatedAt: Date.now(),
+      }),
+    }).catch(() => {});
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('hesba-license-updated'));
+      } catch (_e2) {}
+    }
+  } catch (_e) {
+    // ignore
+  }
+}
+
+/**
+ * Clears local activation state & setup lock during an explicit Factory Reset
+ * WITHOUT marking the device as cloud-revoked and WITHOUT destroying `hisba_device_serial_v1`.
+ */
+export function clearLocalActivationForFactoryReset(): void {
+  try {
+    const allActivities = Object.keys(ACTIVITY_LICENSE_CODES) as BusinessActivityMode[];
+    localStorage.removeItem(LICENSE_RECORD_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_LICENSE_KEY_STORAGE);
+    localStorage.removeItem('hisba_license_revoked_v1');
+    localStorage.removeItem(DEVICE_PROVISIONED_FLAG_KEY);
+    localStorage.removeItem(DEVICE_LOCKED_ACTIVITY_KEY);
+
+    for (const act of allActivities) {
+      localStorage.removeItem(`${LICENSE_RECORD_STORAGE_KEY}_${act}`);
+      localStorage.removeItem(`hisba_license_revoked_v1_${act}`);
+    }
+
+    resetMonotonicClockWithAuthority();
+
+    const bridgePort = getActiveBridgePort();
+    fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clearLicense: true,
+        unlockDevice: true,
+        licenseRecord: '',
+        deviceLockedActivity: '',
+        deviceProvisioned: false,
         updatedAt: Date.now(),
       }),
     }).catch(() => {});

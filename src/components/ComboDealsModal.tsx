@@ -165,7 +165,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           : isGym
           ? 'خصم الاشتراك الصباحي وتجديد العضويات'
           : isRoastery
-          ? 'عرض التحميص الطازج الصباحي'
+          ? 'عرض خبيز الصباح الطازج (Morning Bakery)'
           : 'عرض الساعات السعيدة (Happy Hour)',
         discountPercent: 15,
         timeWindow: 'يومياً من 10:00 ص إلى 04:00 م',
@@ -191,6 +191,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           ? 'خصم تصوير المذكرات والكميات للطلاب'
           : isGym
           ? 'عرض الصحاب (خصم باقات الـ VIP والـ PT)'
+          : isRoastery
+          ? 'مهرجان المخبوزات والبيكري الأسبوعي'
           : 'عرض نهاية الأسبوع (Weekend Promo)',
         discountPercent: 20,
         timeWindow: 'الخميس والجمعة طوال اليوم',
@@ -331,7 +333,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           : isGym
           ? 'باقة البطل (اشتراك + مكمل / جلسة InBody)'
           : isRoastery
-          ? 'توليفة المزاج الملكي (بن فاخر + تحويجة)'
+          ? 'بوكس فطار الفرن الساخن (كرواسون + باتيه)'
           : 'كومبو الصباح الملكي (مشروب + مخبوزات/صنف)',
         description: `اشترِ (${p0.nameEg}) مع (${(isFashion ? p1 : p2).nameEg}) بخصم باقة 20% فوري`,
         items: [
@@ -374,7 +376,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           : isGym
           ? 'باقة اللياقة الشاملة VIP (3 خدمات/منتجات)'
           : isRoastery
-          ? 'بوكس الضيافة والتحميص الملكي (3 أصناف)'
+          ? 'بوكس المخبوزات والضيافة العائلي (3 أصناف)'
           : 'بوكس الضيافة والسهرة (3 أصناف مميزة)',
         description: `تشكيلة (${p0.nameEg} + ${p1.nameEg} + ${p3.nameEg}) بخصم باقة 25%`,
         items: [

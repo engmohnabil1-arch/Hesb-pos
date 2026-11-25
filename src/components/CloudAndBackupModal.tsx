@@ -52,6 +52,7 @@ import {
   formatFirebaseAuthErrorAr,
 } from '../utils/firebaseSync';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
+import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
 import {
   WebStoreSyncSession,
   WebSyncDevicePresence,
@@ -69,6 +70,7 @@ import {
 import {
   getDirectPrinterStatus,
   getSavedPrinterConfig,
+  savePrinterConfig,
   pairWebUsbPrinter,
   kickCashDrawerDirect,
   buildTestPageEscPosRasterBytes,
@@ -151,6 +153,21 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   );
   const [modalPrinterPort, setModalPrinterPort] = useState<string>(
     String(initialPrinterCfg.port || 9100)
+  );
+  const [modalKitchenMode, setModalKitchenMode] = useState<
+    'same_printer_cut' | 'network_ip' | 'windows_printer'
+  >(initialPrinterCfg.kitchenPrinterMode);
+  const [modalKitchenIp, setModalKitchenIp] = useState<string>(
+    initialPrinterCfg.kitchenPrinterIp || '192.168.1.201'
+  );
+  const [modalKitchenPort, setModalKitchenPort] = useState<string>(
+    String(initialPrinterCfg.kitchenPrinterPort || 9100)
+  );
+  const [modalKitchenPrinterName, setModalKitchenPrinterName] = useState<string>(
+    initialPrinterCfg.kitchenPrinterName
+  );
+  const [modalSeparateBrowserSlips, setModalSeparateBrowserSlips] = useState<boolean>(
+    initialPrinterCfg.separateBrowserSlips
   );
   const [modalBioIp, setModalBioIp] = useState<string>('192.168.1.201');
   const [modalBioPort, setModalBioPort] = useState<string>('4370');
@@ -1577,6 +1594,123 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   </div>
                 </div>
 
+                {/* 2B. Kitchen Ticket Separation & Dual-Printer Routing */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        توجيه بون المطبخ والبار وفصل القص التلقائي
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        يمنع خروج فاتورة العميل وبون المطبخ في ورقة واحدة متصلة ويُفعّل القص التلقائي بينهما
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {[
+                      { id: 'same_printer_cut' as const, label: 'نفس الطابعة مع قص بين البونين' },
+                      { id: 'network_ip' as const, label: 'طابعة شبكة مستقلة للمطبخ (IP)' },
+                      { id: 'windows_printer' as const, label: 'طابعة ويندوز / USB للمطبخ' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setModalKitchenMode(opt.id);
+                          savePrinterConfig({ kitchenPrinterMode: opt.id });
+                        }}
+                        className={`p-2.5 rounded-lg border text-right font-semibold text-[11px] transition-colors cursor-pointer ${
+                          modalKitchenMode === opt.id
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {modalKitchenMode === 'network_ip' && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          عنوان IP طابعة المطبخ:
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={modalKitchenIp}
+                          onChange={(e) => {
+                            setModalKitchenIp(e.target.value);
+                            savePrinterConfig({ kitchenPrinterIp: e.target.value });
+                          }}
+                          placeholder="192.168.1.201"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 font-mono tabular-nums font-bold text-slate-900 text-xs focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          المنفذ:
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={modalKitchenPort}
+                          onChange={(e) => {
+                            setModalKitchenPort(e.target.value);
+                            savePrinterConfig({
+                              kitchenPrinterPort: parseInt(e.target.value || '9100', 10) || 9100,
+                            });
+                          }}
+                          placeholder="9100"
+                          className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 font-mono tabular-nums font-bold text-slate-900 text-xs focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {modalKitchenMode === 'windows_printer' && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        اسم طابعة المطبخ في الويندوز:
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={modalKitchenPrinterName}
+                        onChange={(e) => {
+                          setModalKitchenPrinterName(e.target.value);
+                          savePrinterConfig({ kitchenPrinterName: e.target.value });
+                        }}
+                        placeholder="Kitchen-XP80"
+                        className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-slate-900"
+                      />
+                    </div>
+                  )}
+
+                  <label className="flex items-center gap-2 cursor-pointer text-[11px] font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={modalSeparateBrowserSlips}
+                      onChange={(e) => {
+                        setModalSeparateBrowserSlips(e.target.checked);
+                        savePrinterConfig({ separateBrowserSlips: e.target.checked });
+                      }}
+                      className="rounded border-slate-300"
+                    />
+                    <span>فصل فاتورة العميل عن بون المطبخ في مهمتي طباعة منفصلتين بالمتصفح</span>
+                  </label>
+
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                    للطباعة الفورية الصامتة بدون نافذة المتصفح، شغّل موصل الويندوز أعلاه أو أضف{' '}
+                    <code dir="ltr" className="font-mono bg-white px-1 rounded border border-slate-200 text-slate-900">
+                      --kiosk-printing
+                    </code>{' '}
+                    في اختصار Chrome / Edge.
+                  </div>
+                </div>
+
                 {/* 3. Biometric Attendance Device (ZKTeco / Hikvision TCP 4370) */}
                 <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1965,10 +2099,11 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       }
                       className="w-full rounded-lg bg-white border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-emerald-600"
                     >
-                      <option value="restaurant_cafe">مطعم ومشويات وكافيه (طاولات + دليفري + تيك أواي)</option>
-                      <option value="cafe_only">كافيه وحلويات ومخبوزات (بار إسبريسو + طاولات)</option>
-                      <option value="supermarket">سوبر ماركت وبقالة وعطارة (باركود وميزان إلكتروني)</option>
-                      <option value="retail_fashion">ملابس وأزياء وأحذية (مقاسات وألوان واستبدال)</option>
+                      {ALL_12_SECTORS_CATALOG.map((sector) => (
+                        <option key={sector.id} value={sector.id}>
+                          {sector.emoji} {sector.labelAr} ({sector.code})
+                        </option>
+                      ))}
                     </select>
                   </div>
 

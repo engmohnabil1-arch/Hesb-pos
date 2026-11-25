@@ -301,6 +301,24 @@ export async function restoreFromVaultSnapshot(snapshotId: string): Promise<{
 }
 
 /**
+ * Deletes all stored snapshots inside the IndexedDB Vault (used on Demo Reset / Factory Reset).
+ */
+export async function clearAllVaultSnapshots(): Promise<void> {
+  try {
+    const db = await openVaultDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(VAULT_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(VAULT_STORE_NAME);
+      store.clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (_e) {
+    // ignore IndexedDB unavailability
+  }
+}
+
+/**
  * Triggers an immediate offline snapshot export file download to the user's hard drive
  */
 export function triggerLocalFileBackupDownload(meta?: {

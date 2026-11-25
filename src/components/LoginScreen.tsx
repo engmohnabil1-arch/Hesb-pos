@@ -99,7 +99,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'لوحة تحكم الإدارة والأرباح',
     adminSubtitle: 'المخزون، الحسابات والتقارير المالية',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
+    defaultCashierDisplay: 'كاشير الوردية',
   },
   cafe_only: {
     cashierTitle: 'نقطة البيع (الكاشير والبار)',
@@ -107,7 +107,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'الإدارة العامة والمشتريات',
     adminSubtitle: 'تقارير البن، التكاليف والأرباح الصافية',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير البار)',
+    defaultCashierDisplay: 'كاشير البار',
   },
   patisserie_sweets: {
     cashierTitle: 'نقطة البيع والميزان (الكاشير)',
@@ -115,7 +115,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'الإدارة ومعمل الحلواني',
     adminSubtitle: 'الأرباح، الصاجات، المخزون والحسابات',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير الحلواني)',
+    defaultCashierDisplay: 'كاشير الحلواني',
   },
   coffee_mill_only: {
     cashierTitle: 'نقطة البيع والفرن (الكاشير)',
@@ -123,7 +123,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'الإدارة العامة والإنتاج',
     adminSubtitle: 'التقارير، الهالك، المخزون والحسابات',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير المخبوزات)',
+    defaultCashierDisplay: 'كاشير المخبز والفرن',
   },
   supermarket: {
     cashierTitle: 'نقطة البيع والباركود السريع',
@@ -131,7 +131,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'الإدارة وجرد المخازن',
     adminSubtitle: 'الموردين، الفواتير، التوالف وهوامش الربح',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
+    defaultCashierDisplay: 'كاشير الوردية',
   },
   retail_fashion: {
     cashierTitle: 'نقطة البيع ومصفوفة المقاسات',
@@ -139,7 +139,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'الإدارة والمخازن وموسم الأزياء',
     adminSubtitle: 'المخزون بالألوان والمقاسات والأرباح',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير المعرض)',
+    defaultCashierDisplay: 'كاشير المعرض',
   },
   gym_fitness: {
     cashierTitle: 'استقبال الجيم وبار المكملات',
@@ -147,7 +147,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة الصالة والاشتراكات',
     adminSubtitle: 'التقارير المالية والمدربين وتجديد الباقات',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كابتن كريم (استقبال)',
+    defaultCashierDisplay: 'موظف الاستقبال',
   },
   beauty_salon: {
     cashierTitle: 'استقبال الصالون وجلسات العناية',
@@ -155,7 +155,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة الصالون وعمولات الكوافير',
     adminSubtitle: 'حسابات المتخصصين، المواد المستهلكة والأرباح',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'أحمد سعيد (كاشير)',
+    defaultCashierDisplay: 'استقبال الصالون',
   },
   produce_market: {
     cashierTitle: 'كاشير بورصة الخضار والفاكهة',
@@ -163,7 +163,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة البورصة والتوالف اليومية',
     adminSubtitle: 'مشتريات سوق الجملة، الهالك وصافي المكسب',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير)',
+    defaultCashierDisplay: 'كاشير الوردية',
   },
   perfumery: {
     cashierTitle: 'نقطة بيع وتركيب العطور بالجرام',
@@ -171,7 +171,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة المعمل ومخزون الزيوت',
     adminSubtitle: 'الأسطوانات السويسرية والفرنسية والأرباح',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير المعمل)',
+    defaultCashierDisplay: 'كاشير المعمل',
   },
   bookstore_stationary: {
     cashierTitle: 'كاشير المكتبة وخدمات التصوير',
@@ -179,7 +179,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة المكتبة ومطبعة المذكرات',
     adminSubtitle: 'المطابع، فواتير الورق والأحبار والأرباح',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير المكتبة)',
+    defaultCashierDisplay: 'كاشير المكتبة',
   },
   electrical_hardware: {
     cashierTitle: 'كاشير معرض الكهرباء والعدد',
@@ -187,7 +187,7 @@ const ACTIVITY_LOGIN_META: Record<
     adminTitle: 'إدارة المعرض وتوريدات المقاولات',
     adminSubtitle: 'المخزون، مسلسلات الضمان ومشتريات الشركات',
     floatLabel: 'العهدة الافتتاحية:',
-    defaultCashierDisplay: 'كريم عاشور (كاشير المعرض)',
+    defaultCashierDisplay: 'كاشير المعرض',
   },
 };
 
@@ -426,7 +426,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (onLoginSuccess) {
         onLoginSuccess({
           role: 'admin',
-          cashierName: 'مالك المنظومة (الإدارة العليا)',
+          cashierName: 'الإدارة العليا',
           openingFloat: 0,
           targetTab: 'dashboard',
         });
@@ -689,7 +689,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (onLoginSuccess) {
         onLoginSuccess({
           role: 'admin',
-          cashierName: 'مالك المنظومة (الإدارة العليا)',
+          cashierName: 'الإدارة العليا',
           openingFloat: 0,
           targetTab: 'dashboard',
         });
@@ -913,50 +913,56 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       <div className="text-xs font-bold text-[#0B0F14]">
                         كاشير النقطة / الوردية الحالية
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {employees.slice(0, 4).map((emp) => {
-                          const isSelected = selectedCashier.name === emp.name;
-                          return (
-                            <button
-                              key={emp.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedCashier({
-                                  id: emp.id,
-                                  name: emp.name,
-                                  username: emp.username,
-                                });
-                                setErrorMsg('');
-                              }}
-                              className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer flex items-center gap-2.5 ${
-                                isSelected
-                                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
-                                  : 'bg-white hover:bg-[#F4F4F2] text-[#0B0F14] border-[#E4E4DF]'
-                              }`}
-                            >
-                              <div
-                                className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                      {employees.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-[#D6D6CF] bg-white px-3.5 py-3 text-[11px] text-[#525A65] leading-relaxed">
+                          لا يوجد موظفون مسجلون حالياً — يمكنك تسجيل الدخول برمز الـ PIN مباشرة وإضافة طاقم العمل لاحقاً من شاشة الموظفين.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                          {employees.slice(0, 4).map((emp) => {
+                            const isSelected = selectedCashier.name === emp.name;
+                            return (
+                              <button
+                                key={emp.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCashier({
+                                    id: emp.id,
+                                    name: emp.name,
+                                    username: emp.username,
+                                  });
+                                  setErrorMsg('');
+                                }}
+                                className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer flex items-center gap-2.5 ${
                                   isSelected
-                                    ? 'bg-white/15 text-emerald-400'
-                                    : 'bg-[#F4F4F2] text-[#0B0F14]'
+                                    ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
+                                    : 'bg-white hover:bg-[#F4F4F2] text-[#0B0F14] border-[#E4E4DF]'
                                 }`}
                               >
-                                {emp.name.charAt(0)}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-bold truncate">{emp.name}</div>
                                 <div
-                                  className={`text-[10px] truncate ${
-                                    isSelected ? 'text-slate-300' : 'text-[#525A65]'
+                                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                                    isSelected
+                                      ? 'bg-white/15 text-emerald-400'
+                                      : 'bg-[#F4F4F2] text-[#0B0F14]'
                                   }`}
                                 >
-                                  {emp.role === 'branch_manager' ? 'مدير فرع' : 'كاشير'}
+                                  {emp.name.charAt(0)}
                                 </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold truncate">{emp.name}</div>
+                                  <div
+                                    className={`text-[10px] truncate ${
+                                      isSelected ? 'text-slate-300' : 'text-[#525A65]'
+                                    }`}
+                                  >
+                                    {emp.role === 'branch_manager' ? 'مدير فرع' : 'كاشير'}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
 
