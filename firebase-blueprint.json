@@ -45,7 +45,7 @@
         },
         "syncPayload": {
           "type": "object",
-          "description": "Bounded operational map containing latest orders, kdsTickets, tables, and inventory summary."
+          "description": "Operational native map containing complete workspace arrays (or inline slices with overflowChunkCount/chunkedFields sharded into /chunks subcollection), Sector Hubs dictionary (hubs), and sync metadata."
         },
         "createdAt": {
           "type": "string",
@@ -67,6 +67,71 @@
         "totalRevenue",
         "activeTicketsCount",
         "syncPayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSyncChunk": {
+      "title": "WorkspaceSyncChunk",
+      "description": "Sharded native Firestore overflow chunk storing datasets (orders, products, hubs, etc.) exceeding single-document byte limits.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkId": {
+          "type": "string",
+          "description": "Chunk document ID (e.g. chunk_000).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number",
+          "description": "Zero-based sequence index of this shard."
+        },
+        "version": {
+          "type": "number",
+          "description": "Overflow generation epoch timestamp/counter linking shards cleanly."
+        },
+        "collectionName": {
+          "type": "string",
+          "description": "Logical collection key represented in items (e.g. orders, products, hubs).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "items": {
+          "type": "array",
+          "description": "Native Firestore list of objects/records belonging to this shard."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "workspaceId",
+        "chunkId",
+        "chunkIndex",
+        "version",
+        "collectionName",
+        "items",
         "createdAt",
         "updatedAt"
       ]
@@ -563,7 +628,11 @@
   "firestore": {
     "/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/WorkspaceSync" },
-      "description": "Stores real-time synchronized POS, KDS, Tables, and Inventory state per owner workspace."
+      "description": "Stores real-time synchronized POS, KDS, Tables, Hubs, and Inventory state per owner workspace."
+    },
+    "/workspaces/{workspaceId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSyncChunk" },
+      "description": "Stores overflow native shards for large workspaces without truncating orders, products, or sector hubs."
     },
     "/stores/{storeId}": {
       "schema": { "$ref": "#/entities/StoreProfile" },

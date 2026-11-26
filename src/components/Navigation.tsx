@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShoppingCart,
   Package,
@@ -12,8 +12,9 @@ import {
   Wallet,
   Users,
   LayoutGrid,
-  X,
   Info,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import {
   ActiveTab,
@@ -26,6 +27,7 @@ import {
 } from '../types';
 import { normalizeLang } from '../utils/i18n';
 import { RealTableIcon } from './DiningTableGraphic';
+import { ModalShell } from './ui/SaasPrimitives';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -69,6 +71,21 @@ export const Navigation: React.FC<NavigationProps> = ({
   variant = 'topbar',
 }) => {
   const [isServicesHubOpen, setIsServicesHubOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hesba_sidebar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('hesba_sidebar_collapsed_v1', isSidebarCollapsed ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [isSidebarCollapsed]);
 
   const hasKitchenKds =
     businessType === 'restaurant_cafe' ||
@@ -377,36 +394,115 @@ export const Navigation: React.FC<NavigationProps> = ({
     { key: 'system', label: isEn ? 'Administration' : 'الإدارة والنظام' },
   ];
 
+  const renderModulesModal = () => (
+    <ModalShell
+      isOpen={isServicesHubOpen}
+      onClose={() => setIsServicesHubOpen(false)}
+      title={isEn ? 'All System Modules Index' : 'فهرس شاشات وإدارات منظومة حِسبة'}
+      subtitle={isEn ? 'Quick navigation across authorized workspaces' : 'انتقال سريع ومباشر بين جميع وحدات النظام المتاحة لصلاحيتك'}
+      icon={<LayoutGrid className="h-4 w-4" />}
+      maxWidthClass="max-w-2xl"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+        {visibleTabs.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onSelectTab(item.id);
+                setIsServicesHubOpen(false);
+              }}
+              className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border text-right transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] font-bold shadow-sm'
+                  : 'bg-[#F8FAFC] hover:bg-white text-[#0F172A] border-[#E5E7EB] hover:border-[#CBD5E1] font-semibold'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    isActive
+                      ? 'bg-white/10'
+                      : 'bg-white text-[#475569] border border-[#E5E7EB]'
+                  }`}
+                  style={
+                    isActive ? { color: 'var(--hesba-accent-on-dark, #34D399)' } : undefined
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                </span>
+                <span className="text-xs leading-snug truncate">{item.label}</span>
+              </span>
+              {item.badge !== undefined && item.badge > 0 && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                    isActive
+                      ? 'bg-white text-[#0F172A]'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </ModalShell>
+  );
+
   // ============================================================================
-  // OBSIDIAN CARBON COMMAND SIDEBAR (Back-Office Desktop Management Workspace)
+  // ENTERPRISE SLATE OBSIDIAN SIDEBAR (Collapsible Desktop Rail)
   // ============================================================================
   if (variant === 'sidebar') {
     return (
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-white/[0.08] bg-[#0B0F14] text-slate-200 overflow-y-auto py-5 px-3.5 select-none">
-        {/* Sector & Command Identity Strip */}
-        <div className="px-2.5 pb-4 mb-4 border-b border-white/[0.07] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[10px] font-mono font-semibold text-slate-500 tracking-wider">
-              {isEn ? 'COMMAND CONSOLE' : 'وحدة التحكم الإدارية'}
+      <aside
+        className={`hidden lg:flex shrink-0 flex-col border-l border-white/[0.08] bg-[#0F172A] text-slate-200 overflow-y-auto py-4 select-none transition-[width] duration-150 ${
+          isSidebarCollapsed ? 'w-[76px] px-2.5' : 'w-64 px-3.5'
+        }`}
+      >
+        {/* Sector & Command Identity Strip + Collapse Toggle */}
+        <div
+          className={`pb-3.5 mb-3.5 border-b border-white/[0.08] flex items-center gap-2 ${
+            isSidebarCollapsed ? 'justify-center px-1' : 'justify-between px-2'
+          }`}
+        >
+          {!isSidebarCollapsed && (
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono font-semibold text-slate-400 tracking-wider">
+                {isEn ? 'COMMAND CONSOLE' : 'وحدة التحكم الإدارية'}
+              </div>
+              <div className="text-xs font-extrabold text-white truncate mt-0.5">
+                {userRole === 'accountant'
+                  ? isEn
+                    ? 'Financial Ledger'
+                    : 'المراجعة والقيود المالية'
+                  : userRole === 'manager'
+                  ? isEn
+                    ? 'Branch Operations'
+                    : 'إدارة عمليات الفرع'
+                  : isEn
+                  ? 'Executive Management'
+                  : 'الإدارة التنفيذية للمنشأة'}
+              </div>
             </div>
-            <div className="text-xs font-bold text-white truncate mt-0.5">
-              {userRole === 'accountant'
-                ? isEn
-                  ? 'Financial Ledger'
-                  : 'المراجعة والقيود المالية'
-                : userRole === 'manager'
-                ? isEn
-                  ? 'Branch Operations'
-                  : 'إدارة عمليات الفرع'
-                : isEn
-                ? 'Executive Management'
-                : 'الإدارة التنفيذية للمنشأة'}
-            </div>
-          </div>
-          <span
-            className="h-2 w-2 rounded-full shrink-0"
-            style={{ backgroundColor: 'var(--hesba-accent-on-dark, #34D399)' }}
-          />
+          )}
+          <button
+            type="button"
+            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+            aria-label={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+            title={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+            className="h-8 w-8 rounded-lg bg-[#162032] border border-white/10 hover:bg-[#1E293B] text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            {isSidebarCollapsed ? (
+              <PanelRightOpen className="h-4 w-4" />
+            ) : (
+              <PanelRightClose className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
         <div className="space-y-5 flex-1">
@@ -415,9 +511,11 @@ export const Navigation: React.FC<NavigationProps> = ({
             if (items.length === 0) return null;
             return (
               <div key={g.key} className="space-y-1">
-                <div className="px-2.5 pb-1 text-[11px] font-semibold text-slate-500">
-                  {g.label}
-                </div>
+                {!isSidebarCollapsed && (
+                  <div className="px-2.5 pb-1 text-[11px] font-bold text-slate-500">
+                    {g.label}
+                  </div>
+                )}
                 {items.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
@@ -425,20 +523,25 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <button
                       key={tab.id}
                       type="button"
+                      title={tab.label}
                       onClick={() => onSelectTab(tab.id)}
-                      className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs text-right leading-snug transition-all cursor-pointer border ${
+                      className={`relative w-full flex items-center rounded-xl transition-all cursor-pointer border ${
+                        isSidebarCollapsed
+                          ? 'justify-center px-2 py-2.5'
+                          : 'justify-between gap-2 px-3 py-2.5 text-right'
+                      } text-xs leading-snug ${
                         isActive
-                          ? 'bg-[#131A22] text-white font-bold border-white/12 shadow-xs'
+                          ? 'bg-[#162032] text-white font-bold border-white/15 shadow-xs'
                           : 'text-slate-400 border-transparent hover:bg-white/[0.04] hover:text-slate-100 font-medium'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      {isActive && !isSidebarCollapsed && (
                         <span
-                          className={`h-1.5 w-1.5 rounded-full shrink-0 transition-opacity ${
-                            isActive ? 'opacity-100' : 'opacity-0'
-                          }`}
+                          className="absolute right-0 top-2 bottom-2 w-[3px] rounded-l-full"
                           style={{ backgroundColor: 'var(--hesba-accent-on-dark, #34D399)' }}
                         />
+                      )}
+                      <span className={`flex items-center min-w-0 ${isSidebarCollapsed ? '' : 'gap-2.5'}`}>
                         <span
                           className="inline-flex shrink-0"
                           style={
@@ -449,18 +552,23 @@ export const Navigation: React.FC<NavigationProps> = ({
                         >
                           <Icon className="h-4 w-4 shrink-0" />
                         </span>
-                        <span className="leading-snug">{tab.label}</span>
+                        {!isSidebarCollapsed && (
+                          <span className="leading-snug truncate">{tab.label}</span>
+                        )}
                       </span>
-                      {tab.badge !== undefined && tab.badge > 0 && (
+                      {!isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
                         <span
                           className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                             isActive
-                              ? 'bg-white text-[#0B0F14]'
+                              ? 'bg-white text-[#0F172A]'
                               : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                           }`}
                         >
                           {tab.badge}
                         </span>
+                      )}
+                      {isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
+                        <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-amber-400" />
                       )}
                     </button>
                   );
@@ -475,98 +583,34 @@ export const Navigation: React.FC<NavigationProps> = ({
           <div className="pt-4 mt-5 border-t border-white/[0.08]">
             <button
               type="button"
+              title={isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}
               onClick={() => setIsServicesHubOpen(true)}
-              className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#131A22] hover:bg-[#1C2632] px-3 py-2.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer"
+              className={`w-full flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#162032] hover:bg-[#1E293B] py-2.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer ${
+                isSidebarCollapsed ? 'px-2' : 'px-3'
+              }`}
             >
-              <LayoutGrid className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>{isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}</span>
+              <LayoutGrid className="h-4 w-4 text-slate-300 shrink-0" />
+              {!isSidebarCollapsed && (
+                <span>{isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}</span>
+              )}
             </button>
           </div>
         )}
 
-        {/* Clean All-Modules Modal */}
-        {isServicesHubOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0F14]/65 backdrop-blur-[2px] p-4"
-            onClick={() => setIsServicesHubOpen(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="فهرس شاشات وإدارات منظومة حِسبة"
-              className="w-full max-w-2xl rounded-xl border border-[#E4E4DF] bg-white p-5 shadow-2xl space-y-4 text-[#0B0F14]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4E4DF]">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-[#0B0F14] text-white flex items-center justify-center shrink-0">
-                    <LayoutGrid className="h-4 w-4" />
-                  </div>
-                  <h3 className="text-sm font-bold text-[#0B0F14]">
-                    فهرس شاشات وإدارات منظومة حِسبة
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isEn ? 'Close modules index' : 'إغلاق فهرس الشاشات'}
-                  onClick={() => setIsServicesHubOpen(false)}
-                  className="p-1.5 rounded-lg bg-[#F4F4F2] hover:bg-[#E4E4DF] text-slate-600 cursor-pointer shrink-0"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {visibleTabs.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectTab(item.id);
-                        setIsServicesHubOpen(false);
-                      }}
-                      className={`flex items-center gap-2.5 p-3 rounded-lg border text-right transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-[#0B0F14] text-white border-[#0B0F14] font-bold'
-                          : 'bg-[#F9F9F7] hover:bg-white text-slate-800 border-[#E4E4DF] font-semibold'
-                      }`}
-                    >
-                      <span
-                        className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          isActive
-                            ? 'bg-white/10'
-                            : 'bg-white text-slate-600 border border-[#E4E4DF]'
-                        }`}
-                        style={
-                          isActive ? { color: 'var(--hesba-accent-on-dark, #34D399)' } : undefined
-                        }
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                      </span>
-                      <span className="text-xs leading-snug">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+        {renderModulesModal()}
       </aside>
     );
   }
 
   // ============================================================================
-  // OBSIDIAN OPERATIONAL TOP RAIL (Cashier / POS Focused View / Mobile & Tablet)
+  // ENTERPRISE OPERATIONAL TOP RAIL (Cashier / POS Focused View / Mobile & Tablet)
   // ============================================================================
   return (
     <>
-      <nav className="relative z-10 border-b border-white/[0.08] bg-[#0B0F14] text-slate-200">
+      <nav className="relative z-10 border-b border-white/[0.08] bg-[#0F172A] text-slate-200">
         <div className="mx-auto max-w-[1680px] px-3 sm:px-5">
           <div className="flex items-center justify-between gap-2 py-1.5">
-            <div className="flex items-center gap-1 flex-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-0.5">
+            <div className="flex items-center gap-1.5 flex-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-0.5">
               {visibleTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -575,10 +619,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => onSelectTab(tab.id)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                       isActive
-                        ? 'bg-white text-[#0B0F14] border-white font-bold'
-                        : 'bg-[#131A22] text-slate-300 border-white/[0.07] hover:bg-[#1C2632] hover:text-white font-medium'
+                        ? 'bg-white text-[#0F172A] border-white font-bold shadow-xs'
+                        : 'bg-[#162032] text-slate-300 border-white/[0.07] hover:bg-[#1E293B] hover:text-white font-medium'
                     }`}
                   >
                     <span
@@ -594,9 +638,9 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <span>{tab.label}</span>
                     {tab.badge !== undefined && tab.badge > 0 && (
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
                           isActive
-                            ? 'bg-[#0B0F14] text-white'
+                            ? 'bg-[#0F172A] text-white'
                             : 'bg-amber-500/20 text-amber-300'
                         }`}
                       >
@@ -611,7 +655,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsServicesHubOpen(true)}
-                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#131A22] hover:bg-[#1C2632] px-3 py-1.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
+                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#162032] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
                   title={isEn ? 'All System Modules Index' : 'فهرس جميع شاشات النظام'}
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -623,75 +667,8 @@ export const Navigation: React.FC<NavigationProps> = ({
         </div>
       </nav>
 
-      {isServicesHubOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0F14]/65 backdrop-blur-[2px] p-4"
-          onClick={() => setIsServicesHubOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="فهرس شاشات وإدارات منظومة حِسبة"
-            className="w-full max-w-2xl rounded-xl border border-[#E4E4DF] bg-white p-5 shadow-2xl space-y-4 text-[#0B0F14]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4DF]">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-[#0B0F14] text-white flex items-center justify-center shrink-0">
-                  <LayoutGrid className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-bold text-[#0B0F14]">
-                  فهرس شاشات وإدارات منظومة حِسبة
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label={isEn ? 'Close modules index' : 'إغلاق فهرس الشاشات'}
-                onClick={() => setIsServicesHubOpen(false)}
-                className="p-1.5 rounded-lg bg-[#F4F4F2] hover:bg-[#E4E4DF] text-slate-600 cursor-pointer shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {visibleTabs.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectTab(item.id);
-                      setIsServicesHubOpen(false);
-                    }}
-                    className={`flex items-center gap-2.5 p-3 rounded-lg border text-right transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-[#0B0F14] text-white border-[#0B0F14] font-bold'
-                        : 'bg-[#F9F9F7] hover:bg-white text-slate-800 border-[#E4E4DF] font-semibold'
-                    }`}
-                  >
-                    <span
-                      className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        isActive
-                          ? 'bg-white/10'
-                          : 'bg-white text-slate-600 border border-[#E4E4DF]'
-                      }`}
-                      style={
-                        isActive ? { color: 'var(--hesba-accent-on-dark, #34D399)' } : undefined
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                    </span>
-                    <span className="text-xs leading-snug">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {renderModulesModal()}
     </>
   );
 };
+

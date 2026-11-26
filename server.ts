@@ -13,7 +13,7 @@ import {
   ensurePrivateCoreTemplateBuilt,
   inspectCoreVaultTemplate,
   resolveActiveLicensePublicKeyHex,
-} from './scripts/privateCoreBuilder';
+} from './scripts/privateCoreBuilder.ts';
 
 ed.hashes.sha512 = sha512;
 
@@ -202,28 +202,53 @@ async function startServer() {
     next();
   });
 
+  const validateHardwareLanTarget = (
+    rawIp: unknown,
+    rawPort: unknown,
+    defaultPort: number
+  ): { ok: true; ip: string; port: number } | { ok: false; error: string } => {
+    const ip = String(rawIp || '').trim();
+    if (!net.isIPv4(ip)) {
+      return { ok: false, error: 'Invalid IPv4 address' };
+    }
+    const octets = ip.split('.').map((o) => Number(o));
+    if (
+      octets.length !== 4 ||
+      octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)
+    ) {
+      return { ok: false, error: 'Malformed IPv4 octets' };
+    }
+    if (
+      octets[0] === 0 ||
+      octets[0] === 127 ||
+      (octets[0] === 169 && octets[1] === 254) ||
+      octets[0] >= 224
+    ) {
+      return { ok: false, error: 'Unsupported loopback, link-local, or multicast IP' };
+    }
+    const parsedPort = rawPort === undefined || rawPort === null || rawPort === ''
+      ? defaultPort
+      : Number(rawPort);
+    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+      return { ok: false, error: 'Invalid TCP port' };
+    }
+    return { ok: true, ip, port: parsedPort };
+  };
+
   // 2. HARDWARE PROXY API ROUTES (LAN Printer, Biometric, Access Gate)
   app.post('/api/hardware/print-network', (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '').trim();
-      const rawPort = Number(req.body?.port ?? 9100);
-      const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 9100;
+      const target = validateHardwareLanTarget(req.body?.ip, req.body?.port, 9100);
       const rawData = typeof req.body?.data === 'string' ? req.body.data.trim() : '';
 
-      if (!net.isIPv4(ip) || !rawData || rawData.length > 750_000) {
-        res.status(400).json({ ok: false, error: 'Invalid IPv4 address or payload' });
+      if (!target.ok || !rawData || rawData.length > 750_000) {
+        res.status(400).json({
+          ok: false,
+          error: !target.ok ? target.error : 'Invalid IPv4 address or payload',
+        });
         return;
       }
-
-      const octets = ip.split('.').map((o) => Number(o));
-      if (
-        octets[0] === 0 ||
-        octets[0] === 127 ||
-        (octets[0] === 169 && octets[1] === 254)
-      ) {
-        res.status(400).json({ ok: false, error: 'Unsupported loopback or link-local printer IP' });
-        return;
-      }
+      const { ip, port } = target;
 
       const buffer = Buffer.from(rawData, 'base64');
       if (!buffer.length || buffer.length > 524_288) {
@@ -260,8 +285,16 @@ async function startServer() {
 
   app.post('/api/hardware/biometric-test', (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '192.168.1.201').trim();
-      const port = Number(req.body?.port) || 4370;
+      const target = validateHardwareLanTarget(
+        req.body?.ip || '192.168.1.201',
+        req.body?.port ?? 4370,
+        4370
+      );
+      if (!target.ok) {
+        res.status(400).json({ ok: false, error: target.error, message: target.error });
+        return;
+      }
+      const { ip, port } = target;
       const socket = new net.Socket();
       let settled = false;
       const finish = (ok: boolean, msg: string) => {
@@ -285,8 +318,16 @@ async function startServer() {
 
   app.post('/api/hardware/gate-test', (req: Request, res: Response) => {
     try {
-      const ip = String(req.body?.ip || '192.168.1.205').trim();
-      const port = Number(req.body?.port) || 80;
+      const target = validateHardwareLanTarget(
+        req.body?.ip || '192.168.1.205',
+        req.body?.port ?? 80,
+        80
+      );
+      if (!target.ok) {
+        res.status(400).json({ ok: false, error: target.error, message: target.error });
+        return;
+      }
+      const { ip, port } = target;
       const socket = new net.Socket();
       let settled = false;
       const finish = (ok: boolean, msg: string) => {
@@ -1072,7 +1113,7 @@ async function startServer() {
         }
       };
 
-      const MODEL_CANDIDATES = ['gemini-2.5-flash', 'gemini-4-hydrogen'] as const;
+      const MODEL_CANDIDATES = ['gemini-2.5-flash'] as const;
       let usedModel: string = MODEL_CANDIDATES[0];
       let response: Awaited<ReturnType<typeof generateOnce>> | null = null;
       let lastModelErr: unknown = null;
@@ -1348,11 +1389,44 @@ async function startServer() {
     }
   };
 
+  const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request): boolean => {
+    if (!origin) return true;
+    if (origin === 'null') return false;
+    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim().toLowerCase();
+    const normalizedOrigin = origin.trim();
+    if (reqHost) {
+      if (normalizedOrigin.toLowerCase() === `https://${reqHost}` || normalizedOrigin.toLowerCase() === `http://${reqHost}`) {
+        return true;
+      }
+    }
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(normalizedOrigin)) {
+      return true;
+    }
+    if (normalizedOrigin === 'capacitor://localhost') {
+      return true;
+    }
+    if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.europe-west3\.run\.app$/i.test(normalizedOrigin)) {
+      return true;
+    }
+    const extraOrigins = String(process.env.HESBA_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return extraOrigins.includes(normalizedOrigin);
+  };
+
   app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Max-Age', '86400');
+    const origin = req.get('origin');
+    res.setHeader('Vary', 'Origin');
+    if (origin && isAllowedAppCorsOrigin(origin, req)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    } else if (origin) {
+      res.status(403).json({ ok: false, error: 'Cross-origin access denied' });
+      return;
+    }
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -1504,13 +1578,20 @@ async function startServer() {
   };
 
   app.use('/api/store-sync', (req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-hesba-sync-token'
-    );
+    const origin = req.get('origin');
+    res.setHeader('Vary', 'Origin');
     res.setHeader('Cache-Control', 'no-store');
+    if (origin && isAllowedAppCorsOrigin(origin, req)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, x-hesba-sync-token'
+      );
+    } else if (origin) {
+      res.status(403).json({ ok: false, error: 'Cross-origin store sync denied' });
+      return;
+    }
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -1694,33 +1775,32 @@ async function startServer() {
           ? (req.body.data as Record<string, unknown>)
           : {};
 
-      room.connectedDevices[deviceId] = {
-        deviceId,
-        deviceName,
-        deviceRole,
-        branchName,
-        cashierName: cashierName || undefined,
-        lastSeenIso: nowIso,
-      };
-      if (storeName) room.storeName = storeName;
+      const expectedVersionRaw = req.body?.expectedVersion;
+      const expectedVersion =
+        typeof expectedVersionRaw === 'number' &&
+        Number.isFinite(expectedVersionRaw) &&
+        expectedVersionRaw > 0
+          ? Math.floor(expectedVersionRaw)
+          : undefined;
+      const forceOverwrite = Boolean(req.body?.forceOverwrite);
 
       const nextData: Record<string, unknown> = { ...(room.data || {}) };
       const arrayCollectionLimits: Record<string, number> = {
-        orders: 400,
-        products: 1000,
-        customCategories: 100,
-        recipes: 300,
-        kdsTickets: 150,
-        tables: 100,
-        expenses: 300,
-        zReports: 150,
-        auditLogs: 250,
-        suppliers: 200,
-        employees: 100,
-        wholesaleCustomers: 300,
-        drivers: 100,
-        deliveryCustomers: 500,
-        pairedDevices: 60,
+        orders: 5000,
+        products: 5000,
+        customCategories: 500,
+        recipes: 2000,
+        kdsTickets: 1000,
+        tables: 500,
+        expenses: 3000,
+        zReports: 1500,
+        auditLogs: 3000,
+        suppliers: 1000,
+        employees: 500,
+        wholesaleCustomers: 2000,
+        drivers: 500,
+        deliveryCustomers: 5000,
+        pairedDevices: 200,
       };
 
       let hasDataMutation = false;
@@ -1740,6 +1820,84 @@ async function startServer() {
         hasDataMutation = true;
         nextData.receiptSettings = incomingData.receiptSettings;
       }
+
+      if (
+        incomingData.hubs &&
+        typeof incomingData.hubs === 'object' &&
+        !Array.isArray(incomingData.hubs)
+      ) {
+        const incomingHubs = incomingData.hubs as Record<string, unknown>;
+        const existingHubs =
+          nextData.hubs && typeof nextData.hubs === 'object' && !Array.isArray(nextData.hubs)
+            ? { ...(nextData.hubs as Record<string, unknown>) }
+            : {};
+        let hubsChanged = false;
+        for (const [hubKey, hubVal] of Object.entries(incomingHubs)) {
+          if (hubVal === undefined || hubVal === null) continue;
+          hubsChanged = true;
+          const prevHubVal = existingHubs[hubKey];
+          if (replaceKeys.has('hubs') || prevHubVal === undefined || prevHubVal === null) {
+            existingHubs[hubKey] = hubVal;
+          } else if (Array.isArray(prevHubVal) && Array.isArray(hubVal)) {
+            existingHubs[hubKey] = mergeByIdArray(prevHubVal, hubVal, 5000);
+          } else if (
+            typeof prevHubVal === 'object' &&
+            !Array.isArray(prevHubVal) &&
+            typeof hubVal === 'object' &&
+            !Array.isArray(hubVal)
+          ) {
+            existingHubs[hubKey] = {
+              ...(prevHubVal as Record<string, unknown>),
+              ...(hubVal as Record<string, unknown>),
+            };
+          } else {
+            existingHubs[hubKey] = hubVal;
+          }
+        }
+        if (hubsChanged) {
+          hasDataMutation = true;
+          nextData.hubs = existingHubs;
+        }
+      }
+
+      if (
+        hasDataMutation &&
+        !forceOverwrite &&
+        expectedVersion !== undefined &&
+        (room.syncVersion || 1) !== expectedVersion
+      ) {
+        room.connectedDevices[deviceId] = {
+          deviceId,
+          deviceName,
+          deviceRole,
+          branchName,
+          cashierName: cashierName || undefined,
+          lastSeenIso: nowIso,
+        };
+        writeSyncRoomAtomic(room);
+        res.status(409).json({
+          ok: false,
+          code: 'SYNC_VERSION_CONFLICT',
+          error: 'يوجد إصدار أحدث من البيانات على الخادم — يرجى دمج التغييرات قبل الدفع.',
+          serverVersion: room.syncVersion || 1,
+          syncVersion: room.syncVersion || 1,
+          updatedAtIso: room.updatedAtIso,
+          updatedByDeviceId: room.updatedByDeviceId,
+          connectedDevices: formatConnectedDevicesList(room),
+          data: room.data || {},
+        });
+        return;
+      }
+
+      room.connectedDevices[deviceId] = {
+        deviceId,
+        deviceName,
+        deviceRole,
+        branchName,
+        cashierName: cashierName || undefined,
+        lastSeenIso: nowIso,
+      };
+      if (storeName) room.storeName = storeName;
 
       room.data = nextData;
       if (hasDataMutation) {

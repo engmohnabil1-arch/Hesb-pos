@@ -30,6 +30,10 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
+import {
   Product,
   CartItem,
   Order,
@@ -537,6 +541,7 @@ export const PosView: React.FC<PosViewProps> = ({
     setSalonAppointments(next);
     try {
       localStorage.setItem('hisba_salon_appointments_v2', JSON.stringify(next));
+      notifySectorHubChanged('hisba_salon_appointments_v2');
     } catch {}
   };
 
@@ -668,6 +673,7 @@ export const PosView: React.FC<PosViewProps> = ({
       const updated = { ...prev, [prod.id]: nextVal };
       try {
         localStorage.setItem('hisba_pos_86_items_v1', JSON.stringify(updated));
+        notifySectorHubChanged('hisba_pos_86_items_v1');
       } catch (_e) {}
       return updated;
     });
@@ -675,6 +681,25 @@ export const PosView: React.FC<PosViewProps> = ({
       onEditProduct({ ...prod, isOutOfStock86: nextVal });
     }
   };
+
+  useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextApts = readEncryptedOrPlainHubState<SalonAppointmentRecord[] | null>(
+        'hisba_salon_appointments_v2',
+        null
+      );
+      if (Array.isArray(nextApts)) setSalonAppointments(nextApts);
+      const next86 = readEncryptedOrPlainHubState<Record<string, boolean> | null>(
+        'hisba_pos_86_items_v1',
+        null
+      );
+      if (next86 && typeof next86 === 'object' && !Array.isArray(next86)) {
+        setOutOfStock86Map(next86);
+      }
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   // Quick Add / Edit Product Modal State (Owner Only)
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -1835,14 +1860,14 @@ export const PosView: React.FC<PosViewProps> = ({
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
-      <div className="lg:hidden shrink-0 flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
+      <div className="lg:hidden shrink-0 md3-segmented w-full">
         <button
           type="button"
           onClick={() => setMobilePosTab('catalog')}
-          className={`flex-1 h-11 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`flex-1 h-10 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
             mobilePosTab === 'catalog'
-              ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
+              : 'text-[#64748B] hover:text-[#0F172A]'
           }`}
         >
           <LayoutGrid className="h-4 w-4" />
@@ -1851,10 +1876,10 @@ export const PosView: React.FC<PosViewProps> = ({
         <button
           type="button"
           onClick={() => setMobilePosTab('cart')}
-          className={`flex-1 h-11 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`flex-1 h-10 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
             mobilePosTab === 'cart'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#0F172A] text-white'
+              : 'text-[#64748B] hover:text-[#0F172A]'
           }`}
         >
           <ShoppingCart className="h-4 w-4" />
@@ -1869,13 +1894,13 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* TOP FULL-WIDTH SEARCH & QUICK COMMAND BAR */}
       <div
-        className={`shrink-0 rounded-2xl border border-slate-200 bg-white p-2 sm:p-2.5 space-y-2 ${
+        className={`shrink-0 rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2 sm:p-2.5 space-y-2 ${
           mobilePosTab === 'cart' ? 'hidden lg:block' : ''
         }`}
       >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B] pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -1883,14 +1908,14 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-10 sm:h-11 rounded-xl bg-slate-50 border border-slate-200 pr-10 pl-32 text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full h-10 sm:h-11 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-10 pl-32 text-xs sm:text-sm font-bold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-emerald-600 focus:bg-white"
             />
             <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="h-8 w-8 rounded-lg flex items-center justify-center text-[#64748B] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="h-4 w-4" />
@@ -1901,7 +1926,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? 'Scan barcode or scale item' : 'مسح باركود الصنف أو الميزان'}
-                  className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-8 sm:h-9 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Scan className="h-4 w-4" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
@@ -1917,7 +1942,7 @@ export const PosView: React.FC<PosViewProps> = ({
               className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 heldOrders.length > 0
                   ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
-                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
               }`}
             >
               <PauseCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -1930,7 +1955,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRefundModal}
-                className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'Refund / Return' : 'استرجاع جزئي أو استبدال'}
               >
                 <RotateCcw className="h-4 w-4 shrink-0 text-rose-600" />
@@ -1942,10 +1967,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'X-Report' : 'تقرير X للوردية'}
               >
-                <Receipt className="h-4 w-4 shrink-0 text-slate-600" />
+                <Receipt className="h-4 w-4 shrink-0 text-[#475569]" />
                 <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
               </button>
             )}
@@ -1957,7 +1982,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast('تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3500);
               }}
-              className="h-10 sm:h-11 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
               title={isEn ? 'Open Cash Drawer (F12)' : 'فتح درج النقدية (F12)'}
             >
               <Coins className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -1970,8 +1995,8 @@ export const PosView: React.FC<PosViewProps> = ({
                 onClick={() => setIsMoreToolsOpen((prev) => !prev)}
                 className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                   isMoreToolsOpen
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
                 }`}
                 title="أدوات وعمليات إضافية"
               >
@@ -2002,7 +2027,7 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setScanFeedback(null)}
-              className="text-slate-500 hover:text-slate-900 cursor-pointer p-1"
+              className="text-[#64748B] hover:text-[#0F172A] cursor-pointer p-1"
               aria-label="إغلاق التنبيه"
             >
               <X className="h-4 w-4" />
@@ -2043,7 +2068,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* Operations & Quick Tools Modal */}
       {isMoreToolsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4"
           onClick={() => setIsMoreToolsOpen(false)}
           dir="rtl"
         >
@@ -2051,7 +2076,7 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="أدوات وعمليات الكاشير السريعة"
-            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-xl space-y-2.5 text-right"
+            className="w-full max-w-sm rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-2xl space-y-2.5 text-right"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -2296,10 +2321,10 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across all screen sizes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
-      {/* RIGHT SIDE (RTL Col 1): Calm Eye-Friendly Cart & Payment Ticket (4-5 cols) */}
+      {/* RIGHT SIDE (RTL Col 1): Enterprise Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-slate-900 border border-slate-200 p-2.5 sm:p-3 shadow-xs flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-[#0F172A] border border-[#E5E7EB] p-2.5 sm:p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -2697,7 +2722,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* Modal: Held / Parked Orders */}
       {showHeldOrdersModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4"
           onClick={() => setShowHeldOrdersModal(false)}
           dir="rtl"
         >
@@ -2705,13 +2730,13 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="الفواتير المعلقة مؤقتاً"
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl text-xs space-y-4"
+            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-2xl text-xs space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-2">
                 <PauseCircle className="h-4 w-4 text-amber-600" />
-                <h3 className="font-bold text-slate-900 text-sm tabular-nums">
+                <h3 className="font-extrabold text-[#0F172A] text-sm tabular-nums">
                   الفواتير المعلقة مؤقتاً ({heldOrders.length})
                 </h3>
               </div>
@@ -2719,7 +2744,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={() => setShowHeldOrdersModal(false)}
                 aria-label="إغلاق"
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="h-8 w-8 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2773,20 +2798,20 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="مصروفات الدرج اليومية وتصحيح المبالغ المسجلة"
-            className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl text-xs overflow-hidden my-auto"
+            className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl text-xs overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-slate-200 shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                   <Wallet className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">
+                  <h3 className="font-extrabold text-[#0F172A] text-sm">
                     مصروفات الدرج اليومية وتصحيح المبالغ المسجلة
                   </h3>
-                  <p className="text-[11px] font-medium text-slate-500">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     سجّل مصروفات اليوم من الدرج، أو صحّح أي مبلغ أُدخل بالخطأ حتى بعد تسميعه في الإدارة
                   </p>
                 </div>
@@ -2799,7 +2824,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   setEditingExpenseId(null);
                   setPayoutSuccessMsg('');
                 }}
-                className="p-2 rounded-lg bg-white hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 transition cursor-pointer"
+                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] border border-[#E5E7EB] flex items-center justify-center transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -3436,20 +3461,20 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="نظام المرتجع الجزئي والاستبدال الفوري"
-            className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl text-xs overflow-hidden"
+            className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl text-xs overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Pinned Top Header */}
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 shrink-0">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                   <RotateCcw className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] truncate">
                     نظام المرتجع الجزئي والاستبدال الفوري (F9)
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                  <p className="text-[11px] text-[#64748B] font-medium truncate">
                     اختر الصنف والكمية المراد إرجاعها لاسترداد قيمتها نقداً أو استبدالها بصنف آخر
                   </p>
                 </div>
@@ -3458,7 +3483,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsPartialRefundOpen(false)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-bold text-xs transition cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-[#E5E7EB] font-bold text-xs transition cursor-pointer shrink-0"
               >
                 <X className="h-4 w-4 stroke-[2.5]" />
                 <span>إغلاق</span>
@@ -3723,15 +3748,15 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
 
                     {/* Items Table */}
-                    <div className="rounded-xl border border-slate-200 overflow-hidden">
-                      <table className="w-full text-right text-xs">
-                        <thead className="bg-slate-100 text-slate-700 font-bold">
+                    <div className="md3-table-wrap">
+                      <table className="md3-table">
+                        <thead>
                           <tr>
-                            <th className="p-2.5">الصنف في الفاتورة</th>
-                            <th className="p-2.5 text-center">المباع</th>
-                            <th className="p-2.5 text-center">السعر</th>
-                            <th className="p-2.5 text-center">الكمية المرتجعة</th>
-                            <th className="p-2.5 text-center">قيمة المرتجع</th>
+                            <th>الصنف في الفاتورة</th>
+                            <th className="text-center">المباع</th>
+                            <th className="text-center">السعر</th>
+                            <th className="text-center">الكمية المرتجعة</th>
+                            <th className="text-center">قيمة المرتجع</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 bg-white">
@@ -4089,28 +4114,28 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="دفتر حجوزات الصالون والعربون"
-            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <span className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                <span className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                   salonGenderMode === 'women_salon'
                     ? 'bg-rose-50 border-rose-200 text-rose-700'
-                    : 'bg-slate-100 border-slate-200 text-slate-800'
+                    : 'bg-[#0F172A] border-[#0F172A] text-emerald-400'
                 }`}>
                   <Calendar className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                     {salonGenderMode === 'men_barber'
                       ? 'دفتر حجوزات العرسان VIP واستلام العربون'
                       : salonGenderMode === 'women_salon'
                       ? 'دفتر حجوزات العرايس وجلسات البروتين والصبغة (العربون والمتبقي)'
                       : 'دفتر حجوزات الصالون والبيوتي سنتر (العربون وتحصيل المتبقي)'}
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] text-[#64748B] font-medium">
                     استلم العربون في الكاشير، أو حصّل باقي الحساب يوم المناسبة، أو أرسل تأكيد واتساب
                   </p>
                 </div>
@@ -4119,10 +4144,9 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsSalonBookingsModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1"
+                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] flex items-center justify-center cursor-pointer shrink-0"
               >
-                <X className="h-3.5 w-3.5" />
-                <span>إغلاق</span>
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -4384,19 +4408,19 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="تصفية يومية وعمولات الكراسي والمختصين"
-            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-3xl overflow-hidden my-auto"
+            className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl w-full max-w-3xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+            <div className="bg-[#F8FAFC] border-b border-[#E5E7EB] px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+                <span className="w-9 h-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center">
                   <Coins className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                     تصفية يومية وعمولات الكراسي والمختصين
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] text-[#64748B] font-medium">
                     يحسب إيراد كل حلاق / مختصة اليوم ونسبة العمولة المستحقة له قبل تقفيل الشيفت
                   </p>
                 </div>
@@ -4405,10 +4429,9 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsSalonCommissionModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1"
+                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] flex items-center justify-center cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
-                <span>إغلاق</span>
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -4551,16 +4574,16 @@ export const PosView: React.FC<PosViewProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label={`اختيار حجم وإضافات ${variantPickerProduct.nameEg}`}
-              className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+              className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-white">
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#E5E7EB] bg-[#F8FAFC]">
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] truncate">
                     {variantPickerProduct.nameEg}
                   </h3>
                   {variantPickerProduct.description && (
-                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                    <p className="text-[11px] text-[#64748B] mt-0.5 line-clamp-2">
                       {variantPickerProduct.description}
                     </p>
                   )}
@@ -4569,7 +4592,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   aria-label="إغلاق"
                   onClick={() => setVariantPickerProduct(null)}
-                  className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                  className="h-8 w-8 rounded-lg bg-white hover:bg-rose-50 border border-[#E5E7EB] text-[#475569] hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -4709,10 +4732,10 @@ export const PosView: React.FC<PosViewProps> = ({
           <button
             type="button"
             onClick={() => setMobilePosTab('cart')}
-            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-slate-900 text-white shadow-lg border border-slate-800 cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-[#0F172A] text-white shadow-lg border border-white/10 cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-xl bg-[#162032] border border-white/10 flex items-center justify-center shrink-0">
                 <ShoppingBag className="h-4 w-4 text-white" />
               </div>
               <div className="text-right min-w-0">

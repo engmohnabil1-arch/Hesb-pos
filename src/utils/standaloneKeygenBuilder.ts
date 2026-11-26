@@ -16,7 +16,7 @@
  */
 
 import { HESBA_ICO_BASE64 } from './hesbaIconBase64';
-import { getWindowsPrintBridgePsLines } from './directPrinter';
+import { getWindowsPrintBridgePsLines, getOrCreateLocalBridgeToken } from './directPrinter';
 import { signBootRoleAndMode } from './securityEngine';
 import { auth } from './firebaseSync';
 import {
@@ -429,6 +429,7 @@ export interface StandaloneBundleBuildOptions {
   embeddedLicenseToken?: string;
   preloadedCoreHtml?: string;
   preloadedMenu?: HesbaMenuCatalogPackage | null;
+  bridgeToken?: string;
 }
 
 export interface MenuVisionPagePayload {
@@ -922,18 +923,21 @@ export async function buildStandaloneBundleHtmlString(
     ? JSON.stringify(options.preloadedMenu).replace(/</g, '\\u003c')
     : 'null';
   const activeLicensePubKeyHex = getActiveLicensePublicKeyHex();
+  const bundleBridgeToken = (options?.bridgeToken || getOrCreateLocalBridgeToken() || '').trim();
   const bootScript = [
     S_OPEN,
     '(function(){',
     '  var memStore = {};',
     '  var embeddedSerial = ' + JSON.stringify(embeddedSerial) + ';',
     '  var embeddedLic = ' + JSON.stringify(embeddedLicRaw) + ';',
+    '  var embeddedBridgeTok = ' + JSON.stringify(bundleBridgeToken) + ';',
     '  var preloadedMenuObj = ' + preloadedMenuSafeJson + ';',
     '  if (preloadedMenuObj) window.__HESBA_PRELOADED_MENU__ = preloadedMenuObj;',
     '  window.__HESBA_LICENSE_PUBLIC_KEY__ = ' + JSON.stringify(activeLicensePubKeyHex) + ';',
     '  window.__HESBA_API_ORIGIN__ = ' + JSON.stringify(runtimeOrigin) + ';',
     '  window.__HESBA_SHARED_ORIGIN__ = ' + JSON.stringify(sharedOrigin) + ';',
     '  if (embeddedSerial) memStore["hisba_device_serial_v1"] = embeddedSerial;',
+    '  if (embeddedBridgeTok) memStore["hisba_bridge_auth_token_v1"] = embeddedBridgeTok;',
     '  if (embeddedLic) {',
     '    memStore["hisba_license_record_v2"] = embeddedLic;',
     '    memStore["hisba_license_record_v2_' + resolvedActivity + '"] = embeddedLic;',
@@ -949,6 +953,9 @@ export async function buildStandaloneBundleHtmlString(
     '    try { Object.defineProperty(window, "sessionStorage", { value: safeStorage }); } catch(_e3){}',
     '  }',
     '  try {',
+    '    if (embeddedBridgeTok && !localStorage.getItem("hisba_bridge_auth_token_v1")) {',
+    '      localStorage.setItem("hisba_bridge_auth_token_v1", embeddedBridgeTok);',
+    '    }',
     '    if (embeddedSerial) {',
     '      localStorage.setItem("hisba_device_serial_v1", embeddedSerial);',
     '    }',
@@ -1160,8 +1167,15 @@ export async function buildWindowsDesktopAppInstallerPayload(
     return out;
   };
 
+  const installerBridgeToken = (options?.bridgeToken || getOrCreateLocalBridgeToken() || '').trim();
+  const runtimeOrigins =
+    typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)
+      ? [window.location.origin]
+      : [];
   const bridgeRawBytes = prependUtf8Bom(
-    new TextEncoder().encode(getWindowsPrintBridgePsLines().join('\r\n'))
+    new TextEncoder().encode(
+      getWindowsPrintBridgePsLines(installerBridgeToken, runtimeOrigins).join('\r\n')
+    )
   );
 
   const uint8ToB64 = (u8: Uint8Array): string => {
@@ -1295,15 +1309,33 @@ export async function buildWindowsDesktopAppInstallerPayload(
       '      if (!File.Exists(bridgePs)) bridgePs = @"C:\\Users\\Public\\HesbaPOS\\Hesba-Print-Bridge.ps1";',
       '      if (File.Exists(bridgePs)) {',
       '        bool bridgeAlive = false;',
+      '        string bridgeToken = "";',
+      '        try {',
+      '          string[] tokPaths = new string[] {',
+      '            Path.Combine(appDir, "hesba-bridge.token"),',
+      '            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HesbaPOS\\\\hesba-bridge.token"),',
+      '            @"C:\\Users\\Public\\HesbaPOS\\hesba-bridge.token"',
+      '          };',
+      '          foreach (string tp in tokPaths) {',
+      '            if (!string.IsNullOrEmpty(tp) && File.Exists(tp)) {',
+      '              string tVal = File.ReadAllText(tp).Trim();',
+      '              if (tVal.Length >= 16) { bridgeToken = tVal; break; }',
+      '            }',
+      '          }',
+      '        } catch {}',
       '        try {',
       '          int[] bridgePorts = new int[] { 19100, 18888, 19101 };',
       '          foreach (int bp in bridgePorts) {',
       '            try {',
       '              HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + bp + "/ping");',
       '              req.Timeout = 400;',
+      '              if (!string.IsNullOrEmpty(bridgeToken)) req.Headers.Add("X-Hesba-Bridge-Token", bridgeToken);',
       '              using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) {',
       '                if (resp.StatusCode == HttpStatusCode.OK) { bridgeAlive = true; break; }',
       '              }',
+      '            } catch (WebException wex) {',
+      '              HttpWebResponse errResp = wex.Response as HttpWebResponse;',
+      '              if (errResp != null && errResp.StatusCode == HttpStatusCode.Unauthorized) { bridgeAlive = true; break; }',
       '            } catch {}',
       '          }',
       '        } catch {}',
@@ -1706,11 +1738,24 @@ export async function buildWindowsDesktopAppInstallerPayload(
     '',
     'Write-Host "  [2/5] Installing & starting Hardware Print Bridge (127.0.0.1:19100)..." -ForegroundColor Cyan',
     '$bridgePath = Join-Path $appDir "Hesba-Print-Bridge.ps1"',
+    '$bridgeTokenFile = Join-Path $appDir "hesba-bridge.token"',
+    `$bridgeSecToken = "${installerBridgeToken.replace(/[^a-zA-Z0-9_-]/g, '')}"`,
+    'if (Test-Path -LiteralPath $bridgeTokenFile) {',
+    '  try { $existingTok = ([System.IO.File]::ReadAllText($bridgeTokenFile, [System.Text.Encoding]::UTF8)).Trim(); if ($existingTok -match "^[a-zA-Z0-9_-]{32,128}$") { $bridgeSecToken = $existingTok } } catch {}',
+    '}',
     '$bridgeB64 = Extract-B64Section $rawBat ("::BRIDGE_B64_" + "START::") ("::BRIDGE_B64_" + "END::")',
     'if ($bridgeB64) {',
-    '  try { Invoke-RestMethod -Uri "http://127.0.0.1:19100/shutdown" -Method Get -TimeoutSec 1 } catch {}',
+    '  try { if ($bridgeSecToken) { Invoke-RestMethod -Uri "http://127.0.0.1:19100/shutdown" -Method Get -Headers @{ "X-Hesba-Bridge-Token" = $bridgeSecToken } -TimeoutSec 1 } } catch {}',
     '  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "powershell" -and $_.CommandLine -match "Hesba-Print-Bridge" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
     '  Start-Sleep -Milliseconds 250',
+    '  if (-not ($bridgeSecToken -match "^[a-zA-Z0-9_-]{32,128}$")) {',
+    '    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()',
+    '    $rndB = New-Object byte[] 32',
+    '    $rng.GetBytes($rndB)',
+    '    $bridgeSecToken = ([BitConverter]::ToString($rndB) -replace "-", "").ToLowerInvariant()',
+    '  }',
+    '  try { [System.IO.File]::WriteAllText($bridgeTokenFile, $bridgeSecToken, [System.Text.Encoding]::UTF8) } catch {}',
+    '  try { if ($env:LOCALAPPDATA) { $laDir = Join-Path $env:LOCALAPPDATA "HesbaPOS"; New-Item -ItemType Directory -Force -Path $laDir -ErrorAction SilentlyContinue | Out-Null; [System.IO.File]::WriteAllText((Join-Path $laDir "hesba-bridge.token"), $bridgeSecToken, [System.Text.Encoding]::UTF8) } } catch {}',
     '  [System.IO.File]::WriteAllBytes($bridgePath, [Convert]::FromBase64String($bridgeB64))',
     '  Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$bridgePath`"" -WindowStyle Hidden',
     '}',
@@ -1728,6 +1773,7 @@ export async function buildWindowsDesktopAppInstallerPayload(
     '$escapedCloudForJs = $chosenCloudCode.Replace("\\", "\\\\").Replace(\'"\', "")',
     '$escapedPrnForJs = $chosenPrinterIp.Replace("\\", "\\\\").Replace(\'"\', "")',
     '$extraInjectJs = \'localStorage.setItem("hisba_salon_gender_mode", "\' + $chosenSalonGender + \'"); localStorage.setItem("hisba_salon_gender_mode_v1", "\' + $chosenSalonGender + \'");\'',
+    'if ($bridgeSecToken) { $extraInjectJs += \' localStorage.setItem("hisba_bridge_auth_token_v1", "\' + $bridgeSecToken + \'");\' }',
     'if ($escapedCloudForJs) { $extraInjectJs += \' localStorage.setItem("hisba_store_cloud_code_v1", "\' + $escapedCloudForJs + \'");\' }',
     'if ($escapedPrnForJs) { $extraInjectJs += \' localStorage.setItem("hisba_printer_ip", "\' + $escapedPrnForJs + \'"); localStorage.setItem("hisba_printer_mode", "network_ip");\' }',
     'if ($escapedStoreForJs) { $extraInjectJs += \' localStorage.setItem("hisba_custom_store_name_v1", "\' + $escapedStoreForJs + \'"); localStorage.setItem("hisba_custom_store_name_v1_\' + $chosenActId + \'", "\' + $escapedStoreForJs + \'");\' }',

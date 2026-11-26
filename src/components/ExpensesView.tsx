@@ -10,7 +10,6 @@ import {
   Coffee,
   Package,
   Zap,
-  X,
   Wallet,
   Landmark,
   Smartphone,
@@ -27,6 +26,16 @@ import {
 import { Expense, Currency, Dialect, Branch, Order, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
+import {
+  PageHeader,
+  StatusIndicator,
+  EmptyStateView,
+  ModalShell,
+} from './ui/SaasPrimitives';
 
 export interface TreasuryVoucher {
   id: string;
@@ -152,8 +161,21 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     setVouchers(updated);
     try {
       localStorage.setItem('hisba_treasury_vouchers_v1', JSON.stringify(updated));
+      notifySectorHubChanged('hisba_treasury_vouchers_v1');
     } catch (_e) {}
   };
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextVouchers = readEncryptedOrPlainHubState<TreasuryVoucher[] | null>(
+        'hisba_treasury_vouchers_v1',
+        null
+      );
+      if (Array.isArray(nextVouchers)) setVouchers(nextVouchers);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   // Voucher Modal State
   const [voucherModalType, setVoucherModalType] = useState<'receipt' | 'payment' | 'transfer' | null>(null);
@@ -378,92 +400,89 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Executive Switcher Bar */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF] overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full sm:w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveFinanceTab('treasury')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeFinanceTab === 'treasury'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-[#525A65] hover:text-[#0B0F14]'
-            }`}
-          >
-            <Landmark className="h-4 w-4" />
-            <span>الخزينة المركزية والبنوك وسندات القبض والصرف</span>
-          </button>
+      {/* Top Executive PageHeader & Switcher */}
+      <PageHeader
+        title="الخزينة المركزية والبنوك والمصروفات"
+        subtitle={`مراقبة السيولة الحية عبر الدرج، الخزينة الرئيسية، البنوك والمحافظ · ${currentBranch.name}`}
+        icon={<Landmark className="h-5 w-5" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setVoucherModalType('receipt');
+                setVoucherVault('main_safe');
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <ArrowDownLeft className="h-4 w-4" />
+              <span>سند قبض / إيداع</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveFinanceTab('expenses')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeFinanceTab === 'expenses'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-[#525A65] hover:text-[#0B0F14]'
-            }`}
-          >
-            <Receipt className="h-4 w-4" />
-            <span className="tabular-nums">سجل المصروفات التشغيلية ({expenses.length})</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                setVoucherModalType('payment');
+                setVoucherVault('main_safe');
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <ArrowUpRight className="h-4 w-4" />
+              <span>سند صرف نقدية</span>
+            </button>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap pb-1 sm:pb-0">
-          <button
-            type="button"
-            onClick={() => {
-              setVoucherModalType('receipt');
-              setVoucherVault('main_safe');
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <ArrowDownLeft className="h-4 w-4" />
-            <span>سند قبض / إيداع</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVoucherModalType('transfer');
+                setVoucherVault('cashier_drawer');
+                setVoucherTargetVault('main_safe');
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              <span>تحويل بين الخزنة والبنك</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setVoucherModalType('payment');
-              setVoucherVault('main_safe');
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <ArrowUpRight className="h-4 w-4" />
-            <span>سند صرف نقدية</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>تسجيل مصروف تشغيلي</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setVoucherModalType('transfer');
-              setVoucherVault('cashier_drawer');
-              setVoucherTargetVault('main_safe');
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <ArrowLeftRight className="h-4 w-4" />
-            <span>تحويل بين الخزنة والبنك</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleExportFinanceCsv}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+              <span>تصدير Excel</span>
+            </button>
+          </div>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>تسجيل مصروف تشغيلي</span>
-          </button>
+      <div className="md3-segmented overflow-x-auto no-scrollbar max-w-full">
+        <button
+          type="button"
+          onClick={() => setActiveFinanceTab('treasury')}
+          className={activeFinanceTab === 'treasury' ? 'is-active' : ''}
+        >
+          <Landmark className="h-4 w-4" />
+          <span>الخزينة المركزية والبنوك وسندات القبض والصرف</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={handleExportFinanceCsv}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-            <span>تصدير Excel</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setActiveFinanceTab('expenses')}
+          className={activeFinanceTab === 'expenses' ? 'is-active' : ''}
+        >
+          <Receipt className="h-4 w-4" />
+          <span className="tabular-nums">سجل المصروفات التشغيلية ({expenses.length})</span>
+        </button>
       </div>
 
       {/* =====================================================================
@@ -472,7 +491,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
           {/* Obsidian Carbon Liquidity Cockpit */}
-          <div className="rounded-2xl border border-white/10 bg-[#0B0F14] text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border border-[#1E293B] bg-[#0F172A] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
                 إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة · {currentBranch.name}
@@ -485,7 +504,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-5 text-xs bg-[#131A22] border border-white/10 rounded-xl px-4 py-3 shrink-0">
+            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-xl px-4 py-3 shrink-0">
               <div>
                 <span className="block text-[11px] font-medium text-slate-400">مبيعات الكاشير (نقدي)</span>
                 <span className="font-mono tabular-nums font-bold text-emerald-400 text-sm">
@@ -531,23 +550,23 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               return (
                 <div
                   key={vault.id}
-                  className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col justify-between gap-4"
+                  className="md3-card p-4 sm:p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#0B0F14]">{cfg.name}</h3>
-                      <p className="text-[11px] text-[#525A65] mt-0.5">{cfg.sub}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-[#0F172A]">{cfg.name}</h3>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">{cfg.sub}</p>
                     </div>
                     <div className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${cfg.color}`}>
                       <Icon className="h-4 w-4" />
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-[#E4E4DF]">
-                    <div className="text-xl font-bold font-mono tabular-nums text-[#0B0F14]">
+                  <div className="pt-3 border-t border-[#E5E7EB]">
+                    <div className="text-xl font-bold font-mono tabular-nums text-[#0F172A]">
                       {formatCurrency(vault.balance, currency, dialect)}
                     </div>
-                    <div className="text-[11px] text-[#525A65] font-medium font-mono tabular-nums mt-1">
+                    <div className="text-[11px] text-[#64748B] font-medium font-mono tabular-nums mt-1">
                       {vault.meta}
                     </div>
                   </div>
@@ -557,70 +576,72 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Unified Treasury Vouchers Ledger */}
-          <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-[#E4E4DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="md3-table-wrap">
+            <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
               <div>
-                <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#525A65]" />
+                <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-[#64748B]" />
                   <span className="tabular-nums">دفتر سندات القبض والصرف والتحويلات المالية ({vouchers.length})</span>
                 </h3>
-                <p className="text-xs text-[#525A65] mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   سجل محاسبي موثق لكل حركة إيداع أو سحب أو تغذية بين الخزائن والبنوك مع إمكانية طباعة السند الرسمي
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
-                <thead>
-                  <tr className="border-b border-[#E4E4DF] text-[#525A65] bg-[#F9F9F7] font-bold">
-                    <th className="p-3.5">رقم السند</th>
-                    <th className="p-3.5">نوع الحركة</th>
-                    <th className="p-3.5">الخزينة / الحساب</th>
-                    <th className="p-3.5">الجهة / البيان</th>
-                    <th className="p-3.5">المبلغ</th>
-                    <th className="p-3.5">التاريخ والوقت</th>
-                    <th className="p-3.5">إجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
-                  {vouchers.length === 0 ? (
+            {vouchers.length === 0 ? (
+              <div className="p-4">
+                <EmptyStateView
+                  icon={<FileText className="h-5 w-5" />}
+                  title="لا توجد سندات خزينة مسجلة"
+                  description="ابدأ بإصدار سند قبض أو صرف نقدية أو تحويل سيولة بين الخزينة والبنك."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="md3-table">
+                  <thead>
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-xs text-slate-500">
-                        لا توجد سندات قبض أو صرف أو تحويلات مسجلة حتى الآن.
-                      </td>
+                      <th>رقم السند</th>
+                      <th>نوع الحركة</th>
+                      <th>الخزينة / الحساب</th>
+                      <th>الجهة / البيان</th>
+                      <th>المبلغ</th>
+                      <th>التاريخ والوقت</th>
+                      <th>إجراءات</th>
                     </tr>
-                  ) : (
-                    vouchers.map((v) => {
+                  </thead>
+                  <tbody>
+                    {vouchers.map((v) => {
                       const sourceName = vaultLabels[v.vaultId]?.name || v.vaultId;
                       const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
                       return (
-                        <tr key={v.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
+                        <tr key={v.id}>
+                          <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                             {v.voucherNumber}
                           </td>
-                          <td className="p-3.5 font-semibold">
+                          <td>
                             {v.type === 'receipt' && (
-                              <span className="text-emerald-700">سند قبض / إيداع</span>
+                              <StatusIndicator label="سند قبض / إيداع" tone="success" />
                             )}
                             {v.type === 'payment' && (
-                              <span className="text-rose-700">سند صرف / سحب</span>
+                              <StatusIndicator label="سند صرف / سحب" tone="danger" />
                             )}
                             {v.type === 'transfer' && (
-                              <span className="text-sky-700">تحويل سيولة داخلي</span>
+                              <StatusIndicator label="تحويل سيولة داخلي" tone="info" />
                             )}
                           </td>
-                          <td className="p-3.5 text-slate-700 font-medium">
+                          <td className="text-[#334155] font-medium">
                             {v.type === 'transfer'
                               ? `من: ${sourceName} ← إلى: ${targetName}`
                               : sourceName}
                           </td>
-                          <td className="p-3.5">
-                            <div className="font-semibold text-slate-900">{v.partyName}</div>
-                            <div className="text-[11px] text-slate-500">{v.description}</div>
+                          <td>
+                            <div className="font-semibold text-[#0F172A]">{v.partyName}</div>
+                            <div className="text-[11px] text-[#64748B]">{v.description}</div>
                           </td>
                           <td
-                            className={`p-3.5 font-mono tabular-nums font-bold text-sm ${
+                            className={`font-mono tabular-nums font-bold text-sm ${
                               v.type === 'receipt'
                                 ? 'text-emerald-700'
                                 : v.type === 'payment'
@@ -631,14 +652,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
                             {formatCurrency(v.amount, currency, dialect)}
                           </td>
-                          <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-500">
+                          <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
                             {v.date}
                           </td>
-                          <td className="p-3.5">
+                          <td>
                             <button
                               type="button"
                               onClick={() => setPrintableVoucher(v)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               <Printer className="h-3.5 w-3.5" />
                               <span>طباعة السند</span>
@@ -646,11 +667,11 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                           </td>
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -661,8 +682,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'expenses' && (
         <div className="space-y-5">
           {/* Category breakdown visual */}
-          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4">
-            <h3 className="text-xs font-bold text-[#0B0F14] mb-2.5">
+          <div className="md3-card p-4 sm:p-5">
+            <h3 className="text-xs font-bold text-[#0F172A] mb-3">
               تصفية المصروفات حسب البند:
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -679,17 +700,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onClick={() =>
                       setSelectedCategoryFilter(active ? 'all' : key)
                     }
-                    className={`text-right p-3 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
+                    className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
                       active
-                        ? 'border-[#0B0F14] bg-[#0B0F14] text-white'
-                        : 'border-[#E4E4DF] bg-[#F9F9F7] hover:bg-[#F4F4F2] text-[#0B0F14]'
+                        ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                        : 'border-[#E5E7EB] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A]'
                     }`}
                   >
-                    <div className={`flex items-start gap-1.5 text-[11px] mb-1.5 ${active ? 'text-slate-300' : 'text-[#525A65]'}`}>
+                    <div className={`flex items-start gap-1.5 text-[11px] mb-1.5 ${active ? 'text-slate-300' : 'text-[#64748B]'}`}>
                       <Icon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       <span className="font-semibold leading-snug">{cfg.label}</span>
                     </div>
-                    <div className={`font-bold text-xs font-mono tabular-nums ${active ? 'text-emerald-400' : 'text-[#0B0F14]'}`}>
+                    <div className={`font-bold text-xs font-mono tabular-nums ${active ? 'text-emerald-400' : 'text-[#0F172A]'}`}>
                       {formatCurrency(catSum, currency, dialect)}
                     </div>
                   </button>
@@ -699,155 +720,146 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Expenses Table */}
-          <div className="overflow-x-auto rounded-2xl border border-[#E4E4DF] bg-white">
-            <table className="w-full text-right text-xs">
-              <thead>
-                <tr className="border-b border-[#E4E4DF] text-[#525A65] bg-[#F9F9F7] font-bold">
-                  <th className="p-3.5">بيان المصروف</th>
-                  <th className="p-3.5">نوع البند</th>
-                  <th className="p-3.5">المبلغ المدفوع</th>
-                  <th className="p-3.5">المستلم</th>
-                  <th className="p-3.5">رقم السند</th>
-                  <th className="p-3.5">اعتماد الإدارة</th>
-                  <th className="p-3.5">التاريخ</th>
-                  <th className="p-3.5 text-center">تصحيح / إلغاء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
-                {filteredExpenses.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-xs text-slate-500">
-                      لا توجد مصروفات مسجلة في هذا التصنيف حتى الآن.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredExpenses.map((exp) => {
-                    const cfg = categoryLabels[normalizeExpenseCategory(exp.category)] || {
-                      label: exp.category,
-                    };
-                    const isFromDrawer =
-                      exp.paymentMethod === 'كاش من الدرج' ||
-                      exp.id.startsWith('exp-drawer-') ||
-                      exp.id.startsWith('exp-close-');
-                    return (
-                      <tr key={exp.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-3.5 font-semibold text-slate-900 max-w-xs">
-                          <div>{exp.title}</div>
-                          {isFromDrawer && (
-                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold">
-                              <Wallet className="h-3 w-3" />
-                              <span>مخصوم من درج الكاشير</span>
+          <div className="md3-table-wrap">
+            {filteredExpenses.length === 0 ? (
+              <div className="p-4">
+                <EmptyStateView
+                  icon={<Receipt className="h-5 w-5" />}
+                  title="لا توجد مصروفات مسجلة في هذا التصنيف"
+                  description="يمكنك تسجيل مصروف تشغيلي جديد من زر تسجيل مصروف تشغيلي بالأعلى."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="md3-table">
+                  <thead>
+                    <tr>
+                      <th>بيان المصروف</th>
+                      <th>نوع البند</th>
+                      <th>المبلغ المدفوع</th>
+                      <th>المستلم</th>
+                      <th>رقم السند</th>
+                      <th>اعتماد الإدارة</th>
+                      <th>التاريخ</th>
+                      <th className="text-center">تصحيح / إلغاء</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredExpenses.map((exp) => {
+                      const cfg = categoryLabels[normalizeExpenseCategory(exp.category)] || {
+                        label: exp.category,
+                      };
+                      const isFromDrawer =
+                        exp.paymentMethod === 'كاش من الدرج' ||
+                        exp.id.startsWith('exp-drawer-') ||
+                        exp.id.startsWith('exp-close-');
+                      return (
+                        <tr key={exp.id}>
+                          <td className="font-semibold text-[#0F172A] max-w-xs">
+                            <div>{exp.title}</div>
+                            {isFromDrawer && (
+                              <div className="mt-1">
+                                <StatusIndicator
+                                  label="مخصوم من درج الكاشير"
+                                  tone="success"
+                                  icon={<Wallet className="h-3 w-3" />}
+                                />
+                              </div>
+                            )}
+                            {exp.isEdited && exp.originalAmount !== undefined && (
+                              <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
+                                تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
+                                {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="text-[11px] font-semibold text-[#334155]">
+                              {cfg.label}
                             </span>
-                          )}
-                          {exp.isEdited && exp.originalAmount !== undefined && (
-                            <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
-                              تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
-                              {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
+                          </td>
+                          <td className="font-bold font-mono tabular-nums text-rose-700">
+                            -{formatCurrency(exp.amount, currency, dialect)}
+                          </td>
+                          <td className="text-[#0F172A]">{exp.paidTo || '—'}</td>
+                          <td className="font-mono tabular-nums text-[#64748B] text-[11px]">
+                            {exp.receiptNumber || '—'}
+                          </td>
+                          <td>
+                            <StatusIndicator
+                              label={exp.approvedBy}
+                              tone="success"
+                              icon={<CheckCircle className="h-3 w-3" />}
+                            />
+                          </td>
+                          <td className="text-[#64748B] font-mono tabular-nums text-[11px]">
+                            {exp.date}
+                          </td>
+                          <td className="text-center">
+                            <div className="inline-flex items-center gap-1.5">
+                              {onEditExpense && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingExp(exp);
+                                    setEditExpTitle(exp.title);
+                                    setEditExpAmount(String(exp.amount));
+                                    setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                  <span>تصحيح</span>
+                                </button>
+                              )}
+                              {onDeleteExpense && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteExpense(
+                                      exp.id,
+                                      'حذف وإلغاء المصروف من شاشة الإدارة',
+                                      'إدارة الفرع / الأونر'
+                                    );
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>إلغاء</span>
+                                </button>
+                              )}
                             </div>
-                          )}
-                        </td>
-                        <td className="p-3.5">
-                          <span className="text-[11px] font-semibold text-slate-700">
-                            {cfg.label}
-                          </span>
-                        </td>
-                        <td className="p-3.5 font-bold font-mono tabular-nums text-rose-700">
-                          -{formatCurrency(exp.amount, currency, dialect)}
-                        </td>
-                        <td className="p-3.5 text-slate-800">{exp.paidTo || '—'}</td>
-                        <td className="p-3.5 font-mono tabular-nums text-slate-600 text-[11px]">
-                          {exp.receiptNumber || '—'}
-                        </td>
-                        <td className="p-3.5 text-slate-600">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-800 font-semibold">
-                            <CheckCircle className="h-3 w-3" />
-                            {exp.approvedBy}
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-slate-600 font-mono tabular-nums text-[11px]">
-                          {exp.date}
-                        </td>
-                        <td className="p-3.5 text-center">
-                          <div className="inline-flex items-center gap-1.5">
-                            {onEditExpense && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingExp(exp);
-                                  setEditExpTitle(exp.title);
-                                  setEditExpAmount(String(exp.amount));
-                                  setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                                title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                                <span>تصحيح</span>
-                              </button>
-                            )}
-                            {onDeleteExpense && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onDeleteExpense(
-                                    exp.id,
-                                    'حذف وإلغاء المصروف من شاشة الإدارة',
-                                    'إدارة الفرع / الأونر'
-                                  );
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                                title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                <span>إلغاء</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Modal: Edit / Correct Expense Amount */}
-          {editingExp && onEditExpense && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-              onClick={() => setEditingExp(null)}
-            >
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="تصحيح مبلغ أو بيان مصروف مسجل"
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
-              >
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Edit3 className="h-4 w-4 text-slate-700" />
-                    <span>تصحيح مبلغ أو بيان مصروف مسجل</span>
-                  </h3>
-                  <button
-                    type="button"
-                    aria-label="إغلاق"
-                    onClick={() => setEditingExp(null)}
-                    className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 font-medium text-[11px]">
+          <ModalShell
+            isOpen={Boolean(editingExp && onEditExpense)}
+            onClose={() => setEditingExp(null)}
+            title="تصحيح مبلغ أو بيان مصروف مسجل"
+            subtitle="تحديث القيمة المحاسبية ينعكس تلقائياً على رصيد الخزينة والأرباح"
+            icon={<Edit3 className="h-4 w-4" />}
+            maxWidthClass="max-w-md"
+          >
+            {editingExp && onEditExpense && (
+              <div className="space-y-4 text-xs">
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-medium text-[11px]">
                   المبلغ المسجل حالياً:{' '}
                   <strong className="font-mono tabular-nums font-bold">{editingExp.amount} ج.م</strong> — أي تعديل سيُحدث الخزينة ورصيد درج الكاشير وتقارير الأرباح آلياً.
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">
+                    <label className="block text-[#334155] font-semibold mb-1">
                       المبلغ الصحيح بعد التعديل (ج.م):
                     </label>
                     <input
@@ -856,36 +868,36 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       step="any"
                       value={editExpAmount}
                       onChange={(e) => setEditExpAmount(e.target.value)}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-300 p-2.5 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] p-2.5 text-[#0F172A] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">
+                    <label className="block text-[#334155] font-semibold mb-1">
                       بيان المصروف:
                     </label>
                     <input
                       type="text"
                       value={editExpTitle}
                       onChange={(e) => setEditExpTitle(e.target.value)}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">
+                    <label className="block text-[#334155] font-semibold mb-1">
                       سبب التصحيح:
                     </label>
                     <input
                       type="text"
                       value={editExpReason}
                       onChange={(e) => setEditExpReason(e.target.value)}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                  <div className="flex justify-end gap-2 pt-3 border-t border-[#E5E7EB]">
                     <button
                       type="button"
                       onClick={() => setEditingExp(null)}
-                      className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
                     >
                       إلغاء
                     </button>
@@ -903,358 +915,322 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         );
                         setEditingExp(null);
                       }}
-                      className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                      className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
                     >
                       حفظ التصحيح وتحديث الرصيد
                     </button>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </ModalShell>
         </div>
       )}
 
       {/* Modal: Create Treasury Voucher (Receipt / Payment / Internal Transfer) */}
-      {voucherModalType && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setVoucherModalType(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="إصدار سند خزينة"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900">
-                {voucherModalType === 'receipt'
-                  ? 'إصدار سند قبض نقدية / إيداع خزينة (RV)'
-                  : voucherModalType === 'payment'
-                  ? 'إصدار سند صرف نقدية / مسحوبات (PV)'
-                  : 'تحويل سيولة بين الخزائن والبنوك (TRF)'}
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setVoucherModalType(null)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+      <ModalShell
+        isOpen={Boolean(voucherModalType)}
+        onClose={() => setVoucherModalType(null)}
+        title={
+          voucherModalType === 'receipt'
+            ? 'إصدار سند قبض نقدية / إيداع خزينة (RV)'
+            : voucherModalType === 'payment'
+            ? 'إصدار سند صرف نقدية / مسحوبات (PV)'
+            : 'تحويل سيولة بين الخزائن والبنوك (TRF)'
+        }
+        subtitle="تقييد حركة السيولة مباشرة في دفتر الخزينة المركزية والبنوك"
+        icon={<Landmark className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        {voucherModalType && (
+          <form onSubmit={handleCreateVoucher} className="space-y-3 text-xs">
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                {voucherModalType === 'transfer'
+                  ? 'التحويل من خزينة / حساب:'
+                  : 'الخزينة أو الحساب المالي:'}
+              </label>
+              <select
+                value={voucherVault}
+                onChange={(e) => setVoucherVault(e.target.value as any)}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
+                <option value="cashier_drawer">درج نقدية الكاشير (الوردية)</option>
+                <option value="bank_account">الحساب البنكي التجاري / الفيزا</option>
+                <option value="digital_wallet">المحفظة الإلكترونية / InstaPay</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreateVoucher} className="space-y-3">
+            {voucherModalType === 'transfer' && (
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  {voucherModalType === 'transfer'
-                    ? 'التحويل من خزينة / حساب:'
-                    : 'الخزينة أو الحساب المالي:'}
+                <label className="block text-[#334155] font-semibold mb-1">
+                  إلى خزينة / حساب (المستلم):
                 </label>
                 <select
-                  value={voucherVault}
-                  onChange={(e) => setVoucherVault(e.target.value as any)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
+                  value={voucherTargetVault}
+                  onChange={(e) => setVoucherTargetVault(e.target.value as any)}
+                  className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
-                  <option value="cashier_drawer">درج نقدية الكاشير (الوردية)</option>
                   <option value="bank_account">الحساب البنكي التجاري / الفيزا</option>
                   <option value="digital_wallet">المحفظة الإلكترونية / InstaPay</option>
+                  <option value="cashier_drawer">درج نقدية الكاشير (تغذية فكة)</option>
                 </select>
               </div>
+            )}
 
-              {voucherModalType === 'transfer' && (
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    إلى خزينة / حساب (المستلم):
-                  </label>
-                  <select
-                    value={voucherTargetVault}
-                    onChange={(e) => setVoucherTargetVault(e.target.value as any)}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
-                  >
-                    <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
-                    <option value="bank_account">الحساب البنكي التجاري / الفيزا</option>
-                    <option value="digital_wallet">المحفظة الإلكترونية / InstaPay</option>
-                    <option value="cashier_drawer">درج نقدية الكاشير (تغذية فكة)</option>
-                  </select>
-                </div>
-              )}
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                المبلغ (ج.م):
+              </label>
+              <input
+                type="number"
+                required
+                min="1"
+                step="any"
+                value={voucherAmount}
+                onChange={(e) => setVoucherAmount(Number(e.target.value))}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
 
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  المبلغ (ج.م):
-                </label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  step="any"
-                  value={voucherAmount}
-                  onChange={(e) => setVoucherAmount(Number(e.target.value))}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-slate-900"
-                />
-              </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                {voucherModalType === 'receipt'
+                  ? 'مستلم من السيد / الجهة:'
+                  : voucherModalType === 'payment'
+                  ? 'يصرف للسيد / الجهة:'
+                  : 'عنوان التحويل الداخلي:'}
+              </label>
+              <input
+                type="text"
+                required={voucherModalType !== 'transfer'}
+                placeholder="مثال: توريد إيراد الوردية الصباحية / دفعة إيجار"
+                value={voucherParty}
+                onChange={(e) => setVoucherParty(e.target.value)}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
 
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  {voucherModalType === 'receipt'
-                    ? 'مستلم من السيد / الجهة:'
-                    : voucherModalType === 'payment'
-                    ? 'يصرف للسيد / الجهة:'
-                    : 'عنوان التحويل الداخلي:'}
-                </label>
-                <input
-                  type="text"
-                  required={voucherModalType !== 'transfer'}
-                  placeholder="مثال: توريد إيراد الوردية الصباحية / دفعة إيجار"
-                  value={voucherParty}
-                  onChange={(e) => setVoucherParty(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                البيان والتفاصيل المحاسبية:
+              </label>
+              <input
+                type="text"
+                placeholder="وذلك قيمة..."
+                value={voucherDesc}
+                onChange={(e) => setVoucherDesc(e.target.value)}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
 
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  البيان والتفاصيل المحاسبية:
-                </label>
-                <input
-                  type="text"
-                  placeholder="وذلك قيمة..."
-                  value={voucherDesc}
-                  onChange={(e) => setVoucherDesc(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setVoucherModalType(null)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
-                >
-                  اعتماد وحفظ السند
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setVoucherModalType(null)}
+                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+              >
+                اعتماد وحفظ السند
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalShell>
 
       {/* Modal: Printable Official Treasury Voucher */}
-      {printableVoucher && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setPrintableVoucher(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="معاينة وطباعة السند المالي"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
-          >
-            <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
-              <div className="text-xs font-semibold text-slate-600">
+      <ModalShell
+        isOpen={Boolean(printableVoucher)}
+        onClose={() => setPrintableVoucher(null)}
+        title={
+          printableVoucher?.type === 'receipt'
+            ? 'سند قبض نقدية / شيكات (Receipt Voucher)'
+            : printableVoucher?.type === 'payment'
+            ? 'سند صرف نقدية معتمد (Payment Voucher)'
+            : 'إذن تحويل سيولة بين الخزائن (Transfer Slip)'
+        }
+        subtitle={
+          printableVoucher
+            ? `${currentBranch.name} · رقم السند: ${printableVoucher.voucherNumber}`
+            : ''
+        }
+        icon={<Printer className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        {printableVoucher && (
+          <div className="space-y-4 text-xs">
+            <div className="text-center border-b border-dashed border-[#CBD5E1] pb-3 space-y-1">
+              <div className="text-xs font-semibold text-[#64748B]">
                 نظام حِسبة المالي — {currentBranch.name}
               </div>
-              <h3 className="text-base font-bold text-slate-900">
-                {printableVoucher.type === 'receipt'
-                  ? 'سند قبض نقدية / شيكات (Receipt Voucher)'
-                  : printableVoucher.type === 'payment'
-                  ? 'سند صرف نقدية معتمد (Payment Voucher)'
-                  : 'إذن تحويل سيولة بين الخزائن (Transfer Slip)'}
-              </h3>
-              <div className="font-mono tabular-nums text-slate-500">
+              <div className="font-mono tabular-nums text-[#64748B]">
                 رقم السند: {printableVoucher.voucherNumber} · التاريخ: {printableVoucher.date}
               </div>
             </div>
 
-            <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 space-y-2.5">
-              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
-                <span className="text-slate-600 font-semibold">المبلغ المعتمد:</span>
-                <span className="font-mono tabular-nums font-bold text-lg text-slate-900">
+            <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-4 space-y-2.5">
+              <div className="flex justify-between items-center border-b border-[#E5E7EB] pb-2">
+                <span className="text-[#64748B] font-semibold">المبلغ المعتمد:</span>
+                <span className="font-mono tabular-nums font-bold text-lg text-[#0F172A]">
                   {formatCurrency(printableVoucher.amount, currency, dialect)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600 font-semibold">الخزينة / الحساب:</span>
-                <span className="font-semibold text-slate-900">
+                <span className="text-[#64748B] font-semibold">الخزينة / الحساب:</span>
+                <span className="font-semibold text-[#0F172A]">
                   {vaultLabels[printableVoucher.vaultId]?.name}
                 </span>
               </div>
               {printableVoucher.targetVaultId && (
                 <div className="flex justify-between">
-                  <span className="text-slate-600 font-semibold">إلى حساب:</span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="text-[#64748B] font-semibold">إلى حساب:</span>
+                  <span className="font-semibold text-[#0F172A]">
                     {vaultLabels[printableVoucher.targetVaultId]?.name}
                   </span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-600 font-semibold">الطرف / الجهة:</span>
-                <span className="font-semibold text-slate-900">{printableVoucher.partyName}</span>
+                <span className="text-[#64748B] font-semibold">الطرف / الجهة:</span>
+                <span className="font-semibold text-[#0F172A]">{printableVoucher.partyName}</span>
               </div>
-              <div className="pt-1 border-t border-slate-200">
-                <span className="text-slate-600 font-semibold block mb-0.5">البيان:</span>
-                <p className="text-slate-800">{printableVoucher.description}</p>
+              <div className="pt-1 border-t border-[#E5E7EB]">
+                <span className="text-[#64748B] font-semibold block mb-0.5">البيان:</span>
+                <p className="text-[#0F172A]">{printableVoucher.description}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-slate-600">
-              <div className="border-t border-slate-300 pt-1 font-semibold">أمين الخزينة</div>
-              <div className="border-t border-slate-300 pt-1 font-semibold">المستلم</div>
-              <div className="border-t border-slate-300 pt-1 font-semibold">اعتماد المدير</div>
+            <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-[#64748B]">
+              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">أمين الخزينة</div>
+              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">المستلم</div>
+              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">اعتماد المدير</div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
               <button
                 type="button"
                 onClick={() => setPrintableVoucher(null)}
-                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة السند الرسمي</span>
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Modal: New Expense */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل إيصال صرف مصروفات جديدة"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-slate-800" />
-                <span>تسجيل إيصال صرف مصروفات جديدة</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitExpense} className="space-y-3">
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  بيان المصروف:
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="مثال: شراء خامات أو صيانة دورية"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">بند الصرف:</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                  >
-                    <option value="raw_materials">خامات أساسية وبضاعة</option>
-                    <option value="packaging">أكياس وتغليف وعبوات</option>
-                    <option value="maintenance">صيانة وإصلاحات</option>
-                    <option value="rent">إيجار الفرع والمخزن</option>
-                    <option value="salaries">مرتبات ويوميات وسلف</option>
-                    <option value="utilities">كهرباء ومياه وإنترنت</option>
-                    <option value="marketing">تسويق وإعلانات</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    المبلغ (ج.م):
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    step="any"
-                    value={amount}
-                    onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">المستلم:</label>
-                  <input
-                    type="text"
-                    value={paidTo}
-                    onChange={(e) => setPaidTo(e.target.value)}
-                    placeholder="اسم الشركة أو الفني"
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    رقم الإيصال:
-                  </label>
-                  <input
-                    type="text"
-                    value={receiptNumber}
-                    onChange={(e) => setReceiptNumber(e.target.value)}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
-                >
-                  حفظ المصروف وخصمه من الخزينة
-                </button>
-              </div>
-            </form>
+      <ModalShell
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="تسجيل إيصال صرف مصروفات جديدة"
+        subtitle="إثبات المصروف التشغيلي وخصمه فوراً من رصيد الخزينة"
+        icon={<Receipt className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSubmitExpense} className="space-y-3 text-xs">
+          <div>
+            <label className="block text-[#334155] font-semibold mb-1">
+              بيان المصروف:
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="مثال: شراء خامات أو صيانة دورية"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+            />
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">بند الصرف:</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              >
+                <option value="raw_materials">خامات أساسية وبضاعة</option>
+                <option value="packaging">أكياس وتغليف وعبوات</option>
+                <option value="maintenance">صيانة وإصلاحات</option>
+                <option value="rent">إيجار الفرع والمخزن</option>
+                <option value="salaries">مرتبات ويوميات وسلف</option>
+                <option value="utilities">كهرباء ومياه وإنترنت</option>
+                <option value="marketing">تسويق وإعلانات</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                المبلغ (ج.م):
+              </label>
+              <input
+                type="number"
+                required
+                min="1"
+                step="any"
+                value={amount}
+                onChange={(e) => setAmount(Number(e.target.value))}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">المستلم:</label>
+              <input
+                type="text"
+                value={paidTo}
+                onChange={(e) => setPaidTo(e.target.value)}
+                placeholder="اسم الشركة أو الفني"
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">
+                رقم الإيصال:
+              </label>
+              <input
+                type="text"
+                value={receiptNumber}
+                onChange={(e) => setReceiptNumber(e.target.value)}
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold cursor-pointer"
+            >
+              حفظ المصروف وخصمه من الخزينة
+            </button>
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };

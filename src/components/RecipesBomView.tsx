@@ -5,12 +5,18 @@ import {
   Layers,
   TrendingUp,
   Check,
-  X,
   Trash2,
   RefreshCw,
 } from 'lucide-react';
 import { BOMRecipe, Product, Currency, Dialect } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import {
+  EmptyStateView,
+  MetricCell,
+  ModalShell,
+  PageHeader,
+  StatusIndicator,
+} from './ui/SaasPrimitives';
 
 interface RecipesBomViewProps {
   recipes: BOMRecipe[];
@@ -118,78 +124,125 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
     setIsModalOpen(false);
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
-            <ChefHat className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
-              تكاليف الريسبي والتصنيع المعياري (BOM Costing)
-            </h3>
-            <p className="text-xs text-slate-500">
-              حساب تكلفة مكونات كل وجبة أو مشروب بدقة ومزامنة التكلفة المعيارية مع أصناف المنيو
-            </p>
-          </div>
-        </div>
+  const avgMargin =
+    recipes.length > 0
+      ? Number(
+          (
+            recipes.reduce((s, r) => s + (r.profitMargin || 0), 0) /
+            recipes.length
+          ).toFixed(1)
+        )
+      : 0;
+  const totalIngredientsCount = recipes.reduce(
+    (s, r) => s + r.ingredients.length,
+    0
+  );
 
-        <button
-          type="button"
-          onClick={handleOpenNewRecipe}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>إضافة ريسبي جديد</span>
-        </button>
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="تكاليف الريسبي والتصنيع المعياري (BOM Costing)"
+        subtitle="حساب تكلفة مكونات كل وجبة أو مشروب بدقة ومزامنة التكلفة المعيارية مع أصناف المنيو"
+        icon={<ChefHat className="h-5 w-5" />}
+        actions={
+          <button
+            type="button"
+            onClick={handleOpenNewRecipe}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2.5 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>إضافة ريسبي جديد</span>
+          </button>
+        }
+      />
+
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+        <MetricCell
+          label="إجمالي الريسبيات المعتمدة"
+          value={`${recipes.length} ريسبي`}
+          icon={<ChefHat className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="متوسط هامش الربح"
+          value={`${avgMargin}%`}
+          tone={avgMargin >= 40 ? 'success' : 'warning'}
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="إجمالي بنود الخامات"
+          value={`${totalIngredientsCount} مكون`}
+          icon={<Layers className="h-4 w-4" />}
+        />
       </div>
 
       {syncedBanner && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2">
           <Check className="h-4 w-4 text-emerald-700 shrink-0" />
           <span>{syncedBanner}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {recipes.map((rec) => {
-          const matchedProduct = products.find(
-            (p) =>
-              p.nameEg === rec.productName ||
-              p.nameAr === rec.productName ||
-              p.nameEg.includes(rec.productName)
-          );
-
-          return (
-            <div
-              key={rec.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between space-y-4"
+      {recipes.length === 0 ? (
+        <EmptyStateView
+          icon={<ChefHat className="h-5 w-5" />}
+          title="لا توجد وصفات معيارية مسجلة"
+          description="أضف مكونات الوجبة أو المشروب ليحسب النظام التكلفة المباشرة وهامش الربح تلقائياً."
+          action={
+            <button
+              type="button"
+              onClick={handleOpenNewRecipe}
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer"
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">
+              + إضافة أول ريسبي
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {recipes.map((rec) => {
+            const matchedProduct = products.find(
+              (p) =>
+                p.nameEg === rec.productName ||
+                p.nameAr === rec.productName ||
+                p.nameEg.includes(rec.productName)
+            );
+            const marginTone =
+              rec.profitMargin >= 50
+                ? 'success'
+                : rec.profitMargin >= 25
+                ? 'warning'
+                : 'danger';
+
+            return (
+              <div
+                key={rec.id}
+                className="md3-card-interactive overflow-hidden flex flex-col justify-between"
+              >
+                {/* Tier 1: Recipe Header */}
+                <div className="p-4 sm:p-5 border-b border-[#F1F5F9] flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-[#0F172A] text-sm truncate">
                       {rec.productName}
                     </h4>
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <div className="text-[11px] font-medium text-[#64748B] mt-0.5">
                       سعر البيع:{' '}
-                      <strong className="font-mono tabular-nums text-slate-900">
+                      <strong className="font-mono tabular-nums text-[#0F172A]">
                         {formatCurrency(rec.sellingPrice, currency, dialect)}
                       </strong>
-                    </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-mono tabular-nums font-semibold text-emerald-800">
-                      <TrendingUp className="h-3 w-3" />
-                      ربح {rec.profitMargin}%
-                    </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <StatusIndicator
+                      label={`ربح ${rec.profitMargin}%`}
+                      tone={marginTone}
+                    />
                     {onDeleteRecipe && (
                       <button
                         type="button"
                         onClick={() => onDeleteRecipe(rec.id)}
-                        className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-700 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-rose-50 hover:border-rose-200 text-[#64748B] hover:text-rose-700 transition-colors cursor-pointer"
                         title="حذف الريسبي"
+                        aria-label="حذف الريسبي"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -197,259 +250,243 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 pb-1">
-                    <Layers className="h-3.5 w-3.5 text-slate-700" />
+                {/* Tier 2: Ingredients Breakdown */}
+                <div className="p-4 sm:p-5 flex-1 space-y-2">
+                  <div className="text-[11px] font-bold text-[#64748B] flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-[#475569]" />
                     <span>المكونات المعيارية للوحدة ({rec.ingredients.length})</span>
                   </div>
-                  <div className="divide-y divide-slate-100 border-t border-slate-100">
+                  <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
                     {rec.ingredients.map((ing, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between py-1.5 text-xs"
+                        className="flex items-center justify-between py-2 text-xs gap-2"
                       >
-                        <span className="font-medium text-slate-800">
+                        <span className="font-semibold text-[#334155] truncate">
                           {ing.name}{' '}
-                          <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                          <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
                             ({ing.amount} {ing.unit})
                           </span>
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A] shrink-0">
                           {formatCurrency(ing.cost, currency, dialect)}
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
-              </div>
 
-              <div className="pt-3 border-t border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-600">إجمالي التكلفة المباشرة</span>
-                  <span className="font-mono tabular-nums font-bold text-sm text-rose-700">
-                    {formatCurrency(rec.totalCost, currency, dialect)}
-                  </span>
+                {/* Tier 3: Total Cost & Sync CTA */}
+                <div className="px-4 py-3.5 sm:px-5 border-t border-[#E5E7EB] bg-[#F8FAFC] space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#475569]">إجمالي التكلفة المباشرة</span>
+                    <span className="font-mono tabular-nums font-extrabold text-sm text-rose-700">
+                      {formatCurrency(rec.totalCost, currency, dialect)}
+                    </span>
+                  </div>
+
+                  {matchedProduct && effectiveSyncCost && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        effectiveSyncCost(matchedProduct.id, rec.totalCost);
+                        setSyncedBanner(
+                          `تم تحديث تكلفة صنف «${matchedProduct.nameEg}» في المخزن إلى ${rec.totalCost} ج.م بنجاح`
+                        );
+                        setTimeout(() => setSyncedBanner(null), 4000);
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#0F172A] hover:text-white hover:border-[#0F172A] text-[#0F172A] font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>اعتماد التكلفة في كارت الصنف بالمنيو</span>
+                    </button>
+                  )}
                 </div>
-
-                {matchedProduct && effectiveSyncCost && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      effectiveSyncCost(matchedProduct.id, rec.totalCost);
-                      setSyncedBanner(
-                        `تم تحديث تكلفة صنف «${matchedProduct.nameEg}» في المخزن إلى ${rec.totalCost} ج.م بنجاح`
-                      );
-                      setTimeout(() => setSyncedBanner(null), 4000);
-                    }}
-                    className="w-full py-2 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-800 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>اعتماد التكلفة في كارت الصنف بالمنيو</span>
-                  </button>
-                )}
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
-          onClick={() => setIsModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل ريسبي ومكونات صنف معياري"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4 my-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900">
-                تسجيل ريسبي ومكونات صنف معياري (BOM)
-              </h3>
+      <ModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="تسجيل ريسبي ومكونات صنف معياري (BOM)"
+        subtitle="اربط المكونات المعيارية بالصنف لحساب التكلفة وهامش الربح تلقائياً"
+        icon={<ChefHat className="h-4 w-4" />}
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          {products.length > 0 && (
+            <div>
+              <label className="block font-bold text-[#334155] mb-1">
+                اختر الصنف من المنيو (لتحديث تكلفته تلقائياً):
+              </label>
+              <select
+                value={selectedProductId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedProductId(val);
+                  if (val !== 'custom') {
+                    const found = products.find((p) => p.id === val);
+                    if (found) {
+                      setDrinkName(found.nameEg);
+                      setSellingPrice(String(found.price));
+                    }
+                  }
+                }}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nameEg} — بيع: {p.price} ج.م | تكلفة حالية: {p.cost} ج.م
+                  </option>
+                ))}
+                <option value="custom">+ إدخال اسم وجبة / مشروب مخصص</option>
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block font-bold text-[#334155] mb-1">
+                اسم الوجبة / المشروب:
+              </label>
+              <input
+                type="text"
+                required
+                value={drinkName}
+                onChange={(e) => setDrinkName(e.target.value)}
+                placeholder="مثال: ساندوتش زنجر سوبر"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-[#334155] mb-1">
+                سعر البيع للعميل (ج.م):
+              </label>
+              <input
+                type="number"
+                required
+                step="any"
+                value={sellingPrice}
+                onChange={(e) => setSellingPrice(e.target.value)}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-extrabold text-[#0F172A]">مكونات وخامات الوجبة:</span>
               <button
                 type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                onClick={handleAddIngredientRow}
+                className="px-2.5 py-1.5 rounded-lg bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] hover:bg-[#0F172A] hover:text-white font-bold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <Plus className="h-3 w-3" />
+                <span>إضافة خامة</span>
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
-              {products.length > 0 && (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    اختر الصنف من المنيو (لتحديث تكلفته تلقائياً):
-                  </label>
-                  <select
-                    value={selectedProductId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedProductId(val);
-                      if (val !== 'custom') {
-                        const found = products.find((p) => p.id === val);
-                        if (found) {
-                          setDrinkName(found.nameEg);
-                          setSellingPrice(String(found.price));
-                        }
-                      }
-                    }}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nameEg} — بيع: {p.price} ج.م | تكلفة حالية: {p.cost} ج.م
-                      </option>
-                    ))}
-                    <option value="custom">+ إدخال اسم وجبة / مشروب مخصص</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    اسم الوجبة / المشروب:
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={drinkName}
-                    onChange={(e) => setDrinkName(e.target.value)}
-                    placeholder="مثال: ساندوتش زنجر سوبر"
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    سعر البيع للعميل (ج.م):
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    step="any"
-                    value={sellingPrice}
-                    onChange={(e) => setSellingPrice(e.target.value)}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800">مكونات وخامات الوجبة:</span>
-                  <button
-                    type="button"
-                    onClick={handleAddIngredientRow}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-900 hover:text-white font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span>إضافة خامة</span>
-                  </button>
-                </div>
-
-                {ingredientsList.map((ing, index) => (
-                  <div
-                    key={index}
-                    className="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-lg border border-slate-200"
-                  >
-                    <input
-                      type="text"
-                      required={index === 0}
-                      placeholder="اسم الخامة (مثال: صدور دجاج)"
-                      value={ing.name}
-                      onChange={(e) =>
-                        setIngredientsList((prev) =>
-                          prev.map((row, i) =>
-                            i === index ? { ...row, name: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="col-span-5 rounded-md bg-white border border-slate-200 p-1.5 text-slate-900 font-medium focus:outline-none focus:border-slate-900"
-                    />
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="الكمية"
-                      value={ing.amount}
-                      onChange={(e) =>
-                        setIngredientsList((prev) =>
-                          prev.map((row, i) =>
-                            i === index ? { ...row, amount: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-mono tabular-nums text-center focus:outline-none focus:border-slate-900"
-                    />
-                    <select
-                      value={ing.unit}
-                      onChange={(e) =>
-                        setIngredientsList((prev) =>
-                          prev.map((row, i) =>
-                            i === index ? { ...row, unit: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-medium focus:outline-none focus:border-slate-900"
+            {ingredientsList.map((ing, index) => (
+              <div
+                key={index}
+                className="grid grid-cols-12 gap-1.5 items-center bg-[#F8FAFC] p-2 rounded-xl border border-[#E5E7EB]"
+              >
+                <input
+                  type="text"
+                  required={index === 0}
+                  placeholder="اسم الخامة (مثال: صدور دجاج)"
+                  value={ing.name}
+                  onChange={(e) =>
+                    setIngredientsList((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, name: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-5 h-8 rounded-lg bg-white border border-[#E5E7EB] px-2 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  placeholder="الكمية"
+                  value={ing.amount}
+                  onChange={(e) =>
+                    setIngredientsList((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, amount: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
+                />
+                <select
+                  value={ing.unit}
+                  onChange={(e) =>
+                    setIngredientsList((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, unit: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1 font-medium focus:outline-none focus:border-[#0F172A]"
+                >
+                  <option value="جرام">جرام</option>
+                  <option value="مل">مل</option>
+                  <option value="قطعة">قطعة</option>
+                  <option value="حصة">حصة</option>
+                </select>
+                <input
+                  type="number"
+                  step="any"
+                  placeholder="التكلفة (ج)"
+                  value={ing.cost}
+                  onChange={(e) =>
+                    setIngredientsList((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, cost: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums font-bold text-rose-700 text-center focus:outline-none focus:border-[#0F172A]"
+                />
+                <div className="col-span-1 text-center">
+                  {ingredientsList.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveIngredientRow(index)}
+                      aria-label="حذف الخامة"
+                      className="text-[#94A3B8] hover:text-rose-600 p-1 cursor-pointer"
                     >
-                      <option value="جرام">جرام</option>
-                      <option value="مل">مل</option>
-                      <option value="قطعة">قطعة</option>
-                      <option value="حصة">حصة</option>
-                    </select>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="التكلفة (ج)"
-                      value={ing.cost}
-                      onChange={(e) =>
-                        setIngredientsList((prev) =>
-                          prev.map((row, i) =>
-                            i === index ? { ...row, cost: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="col-span-2 rounded-md bg-white border border-slate-200 p-1.5 font-mono tabular-nums font-bold text-rose-700 text-center focus:outline-none focus:border-slate-900"
-                    />
-                    <div className="col-span-1 text-center">
-                      {ingredientsList.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveIngredientRow(index)}
-                          className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Check className="h-4 w-4" />
-                  <span>حفظ الريسبي وتحديث التكلفة</span>
-                </button>
-              </div>
-            </form>
+            ))}
           </div>
-        </div>
-      )}
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#E5E7EB]">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#475569] hover:bg-[#F8FAFC] font-bold cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Check className="h-4 w-4" />
+              <span>حفظ الريسبي وتحديث التكلفة</span>
+            </button>
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };
+

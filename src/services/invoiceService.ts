@@ -22,6 +22,7 @@ import {
   sumMoney,
 } from '../utils/money';
 import { generateUuidV4, generateZatcaTlvBase64 } from '../utils/taxAndEInvoicingEngine';
+import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
 
 const INVOICE_SEQ_STORAGE_PREFIX = 'hisba_invoice_seq_v1_';
 const SHIFT_SEQ_STORAGE_PREFIX = 'hisba_shift_seq_v1_';
@@ -192,7 +193,21 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
     params.orderType === 'delivery' && params.aggregatorPlatform
       ? DEFAULT_DELIVERY_AGGREGATORS.find((agg) => agg.id === params.aggregatorPlatform)
       : undefined;
-  const aggregatorCommissionPercent = aggregatorConfig?.defaultCommissionPercent ?? 0;
+  let customAggregatorPct: number | undefined;
+  if (params.orderType === 'delivery' && params.aggregatorPlatform) {
+    try {
+      const savedCommissions = readEncryptedOrPlainHubState<Record<string, number>>(
+        'hisba_aggregator_commissions',
+        {}
+      );
+      const override = savedCommissions?.[params.aggregatorPlatform];
+      if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {
+        customAggregatorPct = override;
+      }
+    } catch {}
+  }
+  const aggregatorCommissionPercent =
+    customAggregatorPct ?? aggregatorConfig?.defaultCommissionPercent ?? 0;
   const aggregatorCommissionAmount =
     params.orderType === 'delivery' && aggregatorCommissionPercent > 0
       ? percentOfMoney(totals.total, aggregatorCommissionPercent)

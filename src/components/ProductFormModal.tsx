@@ -5,7 +5,6 @@ import {
   Image as ImageIcon,
   Plus,
   Minus,
-  X,
   Check,
   RefreshCw,
   TrendingUp,
@@ -13,6 +12,7 @@ import {
   Store,
   Trash2,
 } from 'lucide-react';
+import { ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import {
   Product,
   Currency,
@@ -555,131 +555,128 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const profitMarginPct = price > 0 ? Math.round(((price - cost) / price) * 100) : 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-      onClick={onClose}
-      dir="rtl"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        editingProduct
+          ? `تعديل بيانات وصورة الصنف: ${editingProduct.nameEg}`
+          : 'إضافة صنف جديد للمنيو والمخزن'
+      }
+      subtitle="ارفع صورة المنتج من جهازك أو اختر صورة جاهزة، وحدد السعر والكمية والوحدات"
+      icon={<Boxes className="h-5 w-5" />}
+      maxWidthClass="max-w-3xl"
+      footer={
+        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span className="text-[11px] font-medium text-[#64748B]">
+            يظهر الصنف بصورته فوراً في شاشة الكاشير وجدول المخزون بمجرد الحفظ.
+          </span>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 sm:flex-initial h-10 px-5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              form="product-form-element"
+              className="flex-1 sm:flex-initial h-10 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Check className="h-4 w-4 shrink-0" />
+              <span>
+                {editingProduct ? 'حفظ التعديلات والصورة' : 'إضافة الصنف للمنيو والمخزن'}
+              </span>
+            </button>
+          </div>
+        </div>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={editingProduct ? `تعديل الصنف ${editingProduct.nameEg}` : 'إضافة صنف جديد'}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-xl text-xs overflow-hidden my-auto"
+      <form
+        id="product-form-element"
+        onSubmit={handleSubmit}
+        className="space-y-5 text-xs"
       >
-        {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200 gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
-              <Boxes className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                {editingProduct
-                  ? `تعديل بيانات وصورة الصنف: ${editingProduct.nameEg}`
-                  : 'إضافة صنف جديد للمنيو والمخزن'}
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                ارفع صورة المنتج من جهازك أو اختر صورة جاهزة، وحدد السعر والكمية بحرية كاملة بالـ 1 أو كتابة مباشرة
-              </p>
-            </div>
+        {/* SECTION 1: PRODUCT IMAGE UPLOAD & LIVE POS CARD PREVIEW */}
+        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[#0F172A] font-extrabold text-xs sm:text-sm flex items-center gap-2">
+              <ImageIcon className="h-4 w-4 shrink-0" />
+              <span>1. صورة المنتج (رفع من الموبايل / الكمبيوتر أو اختيار سريع)</span>
+            </label>
+            {imageUrl.startsWith('data:image') && (
+              <StatusIndicator tone="success" label="تم رفع صورة خاصة من جهازك" />
+            )}
           </div>
 
-          <button
-            type="button"
-            aria-label="إغلاق نافذة الصنف"
-            onClick={onClose}
-            className="text-slate-500 hover:text-slate-900 p-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 transition-colors shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            {/* Upload & URL Controls (8 cols) */}
+            <div className="md:col-span-8 space-y-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                aria-label="رفع صورة الصنف"
+                onChange={handleFileChange}
+                className="hidden"
+              />
 
-        <form
-          onSubmit={handleSubmit}
-          className="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto no-scrollbar"
-        >
-          {/* SECTION 1: PRODUCT IMAGE UPLOAD & LIVE POS CARD PREVIEW */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
-                <ImageIcon className="h-4 w-4 shrink-0" />
-                <span>1. صورة المنتج (رفع من الموبايل / الكمبيوتر أو اختيار سريع)</span>
-              </label>
-              {imageUrl.startsWith('data:image') && (
-                <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
-                  تم رفع صورة خاصة من جهازك
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-              {/* Upload & URL Controls (8 cols) */}
-              <div className="md:col-span-8 space-y-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  aria-label="رفع صورة الصنف"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-
-                {/* Drag & Drop or Click Upload Area */}
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`cursor-pointer rounded-xl border-2 border-dashed p-3.5 transition-colors flex flex-col sm:flex-row items-center justify-between gap-3 ${
-                    isDragging
-                      ? 'border-emerald-500 bg-emerald-50'
-                      : 'border-slate-300 bg-white hover:border-slate-400'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-                      <Upload className="h-5 w-5" />
+              {/* Drag & Drop or Click Upload Area */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`cursor-pointer rounded-2xl border-2 border-dashed p-3.5 transition-colors flex flex-col sm:flex-row items-center justify-between gap-3 ${
+                  isDragging
+                    ? 'border-emerald-500 bg-emerald-50'
+                    : 'border-[#CBD5E1] bg-white hover:border-[#94A3B8]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center shrink-0">
+                    <Upload className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-[#0F172A] text-xs sm:text-sm">
+                      اضغط هنا لرفع صورة المنتج من جهازك أو الموبايل
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
-                        اضغط هنا لرفع صورة المنتج من جهازك أو الموبايل
-                      </div>
-                      <div className="text-xs text-slate-600 mt-0.5">
-                        أو اسحب الصورة وأفلتها هنا مباشرة (يدعم JPG, PNG, WEBP)
-                      </div>
+                    <div className="text-xs text-[#64748B] mt-0.5">
+                      أو اسحب الصورة وأفلتها هنا مباشرة (يدعم JPG, PNG, WEBP)
                     </div>
                   </div>
-
-                  <span className="px-3.5 py-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-900 font-semibold text-xs whitespace-nowrap shrink-0">
-                    اختيار صورة...
-                  </span>
                 </div>
 
-                {/* Direct Image URL Input */}
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    aria-label="رابط صورة مباشر"
-                    placeholder="أو الصق رابط صورة مباشر (Image URL) هنا..."
-                    value={imageUrl.startsWith('data:image') ? '' : imageUrl}
-                    onChange={(e) => {
-                      setImageUrl(e.target.value);
-                      setPreviewImgError(false);
-                    }}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
+                <span className="h-9 inline-flex items-center px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs whitespace-nowrap shrink-0">
+                  اختيار صورة...
+                </span>
+              </div>
 
-                {/* Ready-Made Gallery */}
-                <div>
-                  <span className="block text-xs text-slate-600 font-semibold mb-1.5">
-                    أو اختر صورة جاهزة عالية الجودة بضغطة واحدة:
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
+              {/* Direct Image URL Input */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  aria-label="رابط صورة مباشر"
+                  placeholder="أو الصق رابط صورة مباشر (Image URL) هنا..."
+                  value={imageUrl.startsWith('data:image') ? '' : imageUrl}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setPreviewImgError(false);
+                  }}
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+                />
+              </div>
+
+              {/* Ready-Made Gallery */}
+              <div>
+                <span className="block text-xs text-[#64748B] font-semibold mb-1.5">
+                  أو اختر صورة جاهزة عالية الجودة بضغطة واحدة:
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
                     {activityPresets.map((preset, idx) => {
                       const isSelected = imageUrl === preset.url;
                       return (
@@ -1299,17 +1296,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="مثال: يشمل أرز بسمتي + سلطات + عيش..."
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                 />
               </div>
             </div>
           </div>
 
           {/* SECTION 4: BARCODE & SKU */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="product-form-barcode" className="block text-slate-700 text-xs font-semibold mb-1">
+                <label htmlFor="product-form-barcode" className="block text-[#475569] text-xs font-bold mb-1">
                   رقم الباركود (Barcode):
                 </label>
                 <input
@@ -1317,11 +1314,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   type="text"
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums text-xs focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
                 />
               </div>
               <div>
-                <label htmlFor="product-form-sku" className="block text-slate-700 text-xs font-semibold mb-1">
+                <label htmlFor="product-form-sku" className="block text-[#475569] text-xs font-bold mb-1">
                   كود الصنف بالمخزن (SKU):
                 </label>
                 <input
@@ -1329,7 +1326,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   type="text"
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 font-mono tabular-nums text-xs focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
                 />
               </div>
             </div>
@@ -1337,40 +1334,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             <button
               type="button"
               onClick={handleRegenerateCodes}
-              className="self-end sm:self-center flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+              className="self-end sm:self-center h-10 flex items-center gap-1.5 px-4 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+              <RefreshCw className="h-3.5 w-3.5 text-[#0F172A] shrink-0" />
               <span>توليد باركود تلقائي</span>
             </button>
           </div>
-
-          {/* Submit & Cancel Actions */}
-          <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <span className="text-xs text-slate-600">
-              يظهر الصنف بصورته فوراً في شاشة الكاشير وجدول المخزون بمجرد الحفظ.
-            </span>
-
-            <div className="flex items-center gap-2.5 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold whitespace-nowrap shrink-0"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                className="flex-1 sm:flex-initial px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Check className="h-4 w-4 shrink-0" />
-                <span>
-                  {editingProduct ? 'حفظ التعديلات والصورة' : 'إضافة الصنف للمنيو والمخزن'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalShell>
   );
 };

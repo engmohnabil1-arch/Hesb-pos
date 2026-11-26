@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { StatusIndicator, EmptyStateView } from './ui/SaasPrimitives';
 import { Product } from '../types';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
@@ -21,6 +22,10 @@ import {
   printHtmlDocumentViaIframe,
   wrapThermalDocumentHtml,
 } from '../utils/directPrinter';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
 
 export interface PatisserieCustomOrderItem {
   nameAr: string;
@@ -351,8 +356,21 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     if (isResetInProgress()) return;
     try {
       localStorage.setItem('hisba_patisserie_cake_orders_v1', JSON.stringify(next));
+      notifySectorHubChanged('hisba_patisserie_cake_orders_v1');
     } catch (_e) {}
   };
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const next = readEncryptedOrPlainHubState<CakeReservationRecord[] | null>(
+        'hisba_patisserie_cake_orders_v1',
+        null
+      );
+      if (Array.isArray(next)) setCakeReservations(next);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   const currentCakeSizeObj =
     CAKE_SIZES.find((s) => s.id === selectedCakeSizeId) || CAKE_SIZES[1];
@@ -682,67 +700,71 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const finalGelatoPrice = gelatoServing.basePrice + gelatoConeType.extra + gelatoFlavorPremium;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
+    <div className="md3-card p-3.5 sm:p-4 space-y-3">
       {/* Compact 1-Row POS Studio Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <span className="text-xs font-bold text-slate-900 shrink-0 ml-1.5 flex items-center gap-1.5">
-            <Cake className="h-4 w-4 text-slate-700" />
+          <span className="text-xs font-extrabold text-[#0F172A] shrink-0 ml-1.5 flex items-center gap-2">
+            <span className="h-7 w-7 rounded-lg bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+              <Cake className="h-4 w-4" />
+            </span>
             <span>أدوات الحلواني</span>
           </span>
-          {[
-            {
-              id: 'scale_mixed' as const,
-              label: 'علبة مشكل وخصم الفارغ',
-            },
-            {
-              id: 'custom_cakes' as const,
-              label: `حجز تورتة وتأمين استاند (${cakeReservations.length})`,
-            },
-            {
-              id: 'sebou_seasons' as const,
-              label: 'السبوع وكحك المواسم',
-            },
-            {
-              id: 'gelato_bakery' as const,
-              label: 'الجلاتو وخصم السهرة',
-            },
-            {
-              id: 'tray_upcycle' as const,
-              label: 'استلام الصاجات وتدوير الكسر',
-            },
-          ].map((t) => {
-            const isOpenAndActive = !isCollapsed && activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  if (!isCollapsed && activeTab === t.id) {
-                    setIsCollapsed(true);
-                  } else {
-                    setActiveTab(t.id);
-                    setIsCollapsed(false);
-                  }
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer border ${
-                  isOpenAndActive
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                }`}
-              >
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
+          <div className="md3-segmented flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {[
+              {
+                id: 'scale_mixed' as const,
+                label: 'علبة مشكل وخصم الفارغ',
+              },
+              {
+                id: 'custom_cakes' as const,
+                label: `حجز تورتة وتأمين استاند (${cakeReservations.length})`,
+              },
+              {
+                id: 'sebou_seasons' as const,
+                label: 'السبوع وكحك المواسم',
+              },
+              {
+                id: 'gelato_bakery' as const,
+                label: 'الجلاتو وخصم السهرة',
+              },
+              {
+                id: 'tray_upcycle' as const,
+                label: 'استلام الصاجات وتدوير الكسر',
+              },
+            ].map((t) => {
+              const isOpenAndActive = !isCollapsed && activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    if (!isCollapsed && activeTab === t.id) {
+                      setIsCollapsed(true);
+                    } else {
+                      setActiveTab(t.id);
+                      setIsCollapsed(false);
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                    isOpenAndActive
+                      ? 'is-active'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Right Actions: Counter Salesperson Selector + Close Tool Button */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <select
             value={selectedSalesperson}
             onChange={(e) => setSelectedSalesperson(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+            className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:bg-white focus:border-[#0F172A] focus:outline-none"
             title="البائع المسؤول عن التجهيز والوزن على الرخامة"
           >
             {COUNTER_STAFF_LIST.map((st) => (
@@ -756,7 +778,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
             <button
               type="button"
               onClick={() => setIsCollapsed(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <X className="h-3.5 w-3.5" />
               <span>إغلاق</span>
@@ -766,32 +788,32 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       </div>
 
       {toastMsg && (
-        <div className="rounded-lg bg-emerald-600 text-white px-3.5 py-2 text-xs font-semibold flex items-center justify-between">
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
           <span>{toastMsg}</span>
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <StatusIndicator tone="success" label="تم التنفيذ" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />} />
         </div>
       )}
 
       {!isCollapsed && (
         <>
-          <div className="border-t border-slate-200 pt-2" />
+          <div className="border-t border-[#E5E7EB] pt-3" />
 
           {/* ================================================================
               1. SCALE, AUTO-TARE & MULTI-TIER MIXED BOX BUILDER
              ================================================================ */}
           {activeTab === 'scale_mixed' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 pt-1">
               {/* Right Column: Auto-Tare & Weight / EGP Calculator (7 cols) */}
-              <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
+              <div className="lg:col-span-7 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Scale className="h-4 w-4 text-slate-700" />
+                  <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                    <Scale className="h-4 w-4 text-[#475569]" />
                     <span>1. اختيار العلبة وخصم وزن الفارغ تلقائياً (Auto-Tare)</span>
                   </div>
                   <select
                     value={selectedSalesperson}
                     onChange={(e) => setSelectedSalesperson(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="h-9 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     {COUNTER_STAFF_LIST.map((st) => (
                       <option key={st} value={st}>
@@ -810,16 +832,16 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         key={pk.id}
                         type="button"
                         onClick={() => setSelectedTareId(pk.id)}
-                        className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer flex flex-col justify-between ${
+                        className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer flex flex-col justify-between ${
                           isSel
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                            : 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
                         }`}
                       >
                         <div className="text-[11px] font-bold leading-snug">{pk.label}</div>
                         <div
-                          className={`text-[10px] font-mono tabular-nums font-semibold mt-1 ${
-                            isSel ? 'text-emerald-300' : 'text-emerald-700'
+                          className={`text-[10px] font-mono tabular-nums font-semibold mt-1.5 ${
+                            isSel ? 'text-emerald-400' : 'text-emerald-700'
                           }`}
                         >
                           خصم فارغ: -{pk.tareGrams} جم
@@ -830,14 +852,14 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                 </div>
 
                 {/* Oriental Tier Selector */}
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 block">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-[#334155] block">
                     2. الفئة السعرية للصنف الموزون (سادة / مكسرات / فستق حلبي / شوكولاتة):
                   </label>
                   <select
                     value={selectedTierId}
                     onChange={(e) => setSelectedTierId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     {ORIENTAL_PRICE_TIERS.map((tier) => (
                       <option key={tier.id} value={tier.id}>
@@ -848,16 +870,16 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                 </div>
 
                 {/* Weight on Scale vs Fixed EGP Amount */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end bg-white border border-slate-200 rounded-xl p-3">
-                  <div>
-                    <div className="flex items-center gap-1 mb-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch bg-white border border-[#E5E7EB] rounded-2xl p-3.5">
+                  <div className="flex flex-col justify-between gap-2.5">
+                    <div className="md3-segmented flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setInputMode('weight_grams')}
-                        className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           inputMode === 'weight_grams'
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            ? 'is-active'
+                            : 'text-[#475569] hover:text-[#0F172A]'
                         }`}
                       >
                         بالوزن القائم (جرام)
@@ -865,10 +887,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       <button
                         type="button"
                         onClick={() => setInputMode('fixed_egp')}
-                        className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           inputMode === 'fixed_egp'
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            ? 'is-active'
+                            : 'text-[#475569] hover:text-[#0F172A]'
                         }`}
                       >
                         بمبلغ مقطوع (ج.م)
@@ -876,15 +898,15 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     </div>
 
                     {inputMode === 'weight_grams' ? (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <input
                           type="number"
                           value={grossWeightGramsInput}
                           onChange={(e) => setGrossWeightGramsInput(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm font-mono tabular-nums font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                           placeholder="الوزن بالعلبة عالميزان بالجرام..."
                         />
-                        <div className="flex flex-wrap gap-1 pt-0.5">
+                        <div className="flex flex-wrap gap-1.5">
                           {[
                             { lbl: 'ربع صافي', g: 250 + currentTareObj.tareGrams },
                             { lbl: 'نص صافي', g: 500 + currentTareObj.tareGrams },
@@ -895,7 +917,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                               key={q.lbl}
                               type="button"
                               onClick={() => setGrossWeightGramsInput(String(q.g))}
-                              className="px-2 py-0.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[10px] font-mono tabular-nums font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               {q.lbl} ({q.g} جم)
                             </button>
@@ -903,21 +925,21 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <input
                           type="number"
                           value={fixedEgpInput}
                           onChange={(e) => setFixedEgpInput(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm font-mono tabular-nums font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                           placeholder="المبلغ المطلوب بالجنيه..."
                         />
-                        <div className="flex flex-wrap gap-1 pt-0.5">
+                        <div className="flex flex-wrap gap-1.5">
                           {[100, 150, 200, 300, 500].map((amt) => (
                             <button
                               key={amt}
                               type="button"
                               onClick={() => setFixedEgpInput(String(amt))}
-                              className="px-2 py-0.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[10px] font-mono tabular-nums font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               بـ {amt} ج
                             </button>
@@ -928,31 +950,33 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </div>
 
                   {/* Live Net Weight & Price Readout */}
-                  <div className="rounded-xl bg-slate-900 text-white p-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-300">الوزن الصافي (خصم <span className="font-mono tabular-nums">{currentTareObj.tareGrams}</span> جم):</span>
-                      <span className="font-mono tabular-nums font-bold text-white text-xs">
-                        {netWeightGramsAfterTare} جم صافي
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs border-t border-slate-700 pt-1.5">
-                      <span className="font-semibold text-slate-300">السعر الصافي:</span>
-                      <span className="font-mono tabular-nums font-bold text-emerald-400 text-sm">
-                        {singleLineCalculatedPrice} ج.م
-                      </span>
+                  <div className="rounded-xl bg-[#0F172A] text-white p-3.5 flex flex-col justify-between gap-2.5">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-300">الوزن الصافي (خصم <span className="font-mono tabular-nums">{currentTareObj.tareGrams}</span> جم):</span>
+                        <span className="font-mono tabular-nums font-bold text-white text-xs">
+                          {netWeightGramsAfterTare} جم صافي
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs border-t border-white/10 pt-2">
+                        <span className="font-semibold text-slate-300">السعر الصافي:</span>
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-400 text-base">
+                          {singleLineCalculatedPrice} ج.م
+                        </span>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={handlePushSingleWeighedItemToCart}
-                        className="py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         + بيع مباشر للفاتورة
                       </button>
                       <button
                         type="button"
                         onClick={handleAddLineToMixedBox}
-                        className="py-1.5 px-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-2.5 rounded-lg bg-white hover:bg-slate-100 text-[#0F172A] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         + أضف لعلبة المشكل
                       </button>
@@ -962,10 +986,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               </div>
 
               {/* Left Column: Cumulative Mixed Box Builder (5 cols) */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 flex flex-col justify-between space-y-2.5">
-                <div className="space-y-2">
+              <div className="lg:col-span-5 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 flex flex-col justify-between space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-xs font-extrabold text-[#0F172A]">
                       تجميع علبة شرقي مشكل متعددة الفئات
                     </span>
                     {mixedBoxLines.length > 0 && (
@@ -979,22 +1003,24 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
                     {mixedBoxLines.length === 0 ? (
-                      <div className="text-center py-6 text-xs text-slate-500 font-medium">
-                        العلبة المشكلة فارغة — أضف أصنافاً من الميزان على اليمين
-                      </div>
+                      <EmptyStateView
+                        icon={<Scale className="h-5 w-5" />}
+                        title="العلبة المشكلة فارغة"
+                        description="اختر الصنف والوزن من الميزان على اليمين ثم أضف لعلبة المشكل"
+                      />
                     ) : (
                       mixedBoxLines.map((line) => (
                         <div
                           key={line.id}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="font-bold text-slate-900 truncate text-[11px]">
+                            <div className="font-bold text-[#0F172A] truncate text-[11px]">
                               {line.tierName}
                             </div>
-                            <div className="text-[10px] font-mono tabular-nums text-slate-500">
+                            <div className="text-[10px] font-mono tabular-nums text-[#64748B]">
                               {line.grams} جم صافي × {line.pricePerKg} ج/كجم
                             </div>
                           </div>
@@ -1008,7 +1034,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                               onClick={() =>
                                 setMixedBoxLines((prev) => prev.filter((x) => x.id !== line.id))
                               }
-                              className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                              className="text-[#94A3B8] hover:text-rose-600 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1019,8 +1045,8 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </div>
                 </div>
 
-                <div className="border-t border-slate-200 pt-2.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                <div className="border-t border-[#E5E7EB] pt-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#0F172A]">
                     <span>
                       صافي العلبة: <span className="font-mono tabular-nums">{(totalMixedGrams / 1000).toFixed(3)}</span> كجم (فارغ{' '}
                       <span className="font-mono tabular-nums">{currentTareObj.tareGrams}</span> جم)
@@ -1031,7 +1057,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     type="button"
                     onClick={handlePushMixedBoxToCart}
                     disabled={mixedBoxLines.length === 0}
-                    className="w-full py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="w-full h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>إدراج علبة المشكل في الفاتورة (<span className="font-mono tabular-nums">{totalMixedPrice}</span> ج.م)</span>
@@ -1045,47 +1071,47 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               2. CUSTOM CAKES & REFUNDABLE STAND DEPOSIT TRACKER
              ================================================================ */}
           {activeTab === 'custom_cakes' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 pt-1">
               {/* Right Form: Custom Cake & Stand Deposit Builder (7 cols) */}
-              <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Cake className="h-4 w-4 text-slate-700" />
+              <div className="lg:col-span-7 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <Cake className="h-4 w-4 text-[#475569]" />
                   <span>حجز تورتة مناسبات + فصل تأمين الاستاند المسترد عن المبيعات</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <input
                     type="text"
                     value={cakeCustomerName}
                     onChange={(e) => setCakeCustomerName(e.target.value)}
                     placeholder="اسم العميل صاحب الحجز..."
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                   <input
                     type="tel"
                     value={cakeCustomerPhone}
                     onChange={(e) => setCakeCustomerPhone(e.target.value)}
                     placeholder="رقم موبايل العميل..."
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-mono tabular-nums font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                   <input
                     type="text"
                     value={cakeDeliveryDate}
                     onChange={(e) => setCakeDeliveryDate(e.target.value)}
                     placeholder="موعد وساعة الاستلام..."
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    <label className="text-[11px] font-bold text-[#334155] block mb-1">
                       مقاس التورتة / عدد الأدوار:
                     </label>
                     <select
                       value={selectedCakeSizeId}
                       onChange={(e) => setSelectedCakeSizeId(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                     >
                       {CAKE_SIZES.map((sz) => (
                         <option key={sz.id} value={sz.id}>
@@ -1096,13 +1122,13 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    <label className="text-[11px] font-bold text-[#334155] block mb-1">
                       الحشو الداخلي والنكهات:
                     </label>
                     <select
                       value={selectedCakeFlavor}
                       onChange={(e) => setSelectedCakeFlavor(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                     >
                       {CAKE_FLAVORS.map((flv) => (
                         <option key={flv} value={flv}>
@@ -1113,9 +1139,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                   <div className="sm:col-span-7">
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    <label className="text-[11px] font-bold text-[#334155] block mb-1">
                       عبارة الكتابة على التورتة بالشوكولاتة:
                     </label>
                     <input
@@ -1123,16 +1149,16 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       value={cakeInscription}
                       onChange={(e) => setCakeInscription(e.target.value)}
                       placeholder="مثال: Happy Birthday Karma..."
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
-                  <div className="sm:col-span-5 pt-4">
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer">
+                  <div className="sm:col-span-5">
+                    <label className="h-10 flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={hasEdiblePhoto}
                         onChange={(e) => setHasEdiblePhoto(e.target.checked)}
-                        className="rounded accent-slate-900"
+                        className="rounded accent-[#0F172A]"
                       />
                       <span>طباعة صورة شيت سكر (+85 ج)</span>
                     </label>
@@ -1140,21 +1166,21 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                 </div>
 
                 {/* Refundable Stand / Tray Deposit Selector */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4 text-slate-700" />
+                    <span className="text-[11px] font-bold text-[#0F172A] flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-[#475569]" />
                       <span>
                         تأمين عُهدة الاستاندات والصواني المسترد (أمانات عملاء):
                       </span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
                     <div className="sm:col-span-8">
                       <select
                         value={selectedStandId}
                         onChange={(e) => setSelectedStandId(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                        className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:bg-white focus:outline-none focus:border-[#0F172A]"
                       >
                         {STAND_DEPOSIT_OPTIONS.map((st) => (
                           <option key={st.id} value={st.id}>
@@ -1163,8 +1189,8 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         ))}
                       </select>
                     </div>
-                    <div className="sm:col-span-4 flex items-center justify-between bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">
-                      <span className="font-semibold text-slate-700">عربون التورتة:</span>
+                    <div className="sm:col-span-4 h-10 flex items-center justify-between bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] px-3 text-xs">
+                      <span className="font-semibold text-[#475569]">عربون التورتة:</span>
                       <input
                         type="number"
                         value={customCakeDepositInput}
@@ -1176,33 +1202,38 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                 </div>
 
                 {/* Summary & Action Buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                  <div className="text-xs flex flex-wrap items-center gap-3">
-                    <span className="font-medium text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E7EB]">
+                  <div className="text-xs flex flex-wrap items-center gap-2 text-[#475569]">
+                    <span>
                       إجمالي التورتة:{' '}
-                      <strong className="font-mono tabular-nums text-slate-900">
+                      <strong className="font-mono tabular-nums text-[#0F172A]">
                         {calculatedTotalCakePrice} ج
                       </strong>
                     </span>
-                    <span className="font-medium text-emerald-700">
+                    <span aria-hidden="true">·</span>
+                    <span className="text-emerald-700 font-semibold">
                       عربون مدفوع:{' '}
                       <strong className="font-mono tabular-nums">{parsedCakeDeposit} ج</strong>
                     </span>
-                    <span className="font-medium text-rose-700">
+                    <span aria-hidden="true">·</span>
+                    <span className="text-rose-700 font-semibold">
                       متبقي للاستلام:{' '}
                       <strong className="font-mono tabular-nums">{calculatedCakeRemaining} ج</strong>
                     </span>
                     {currentStandObj.deposit > 0 && (
-                      <span className="font-semibold text-slate-700">
-                        · تأمين استاند مسترد: <span className="font-mono tabular-nums">{currentStandObj.deposit}</span> ج
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#0F172A]">
+                          تأمين استاند: <span className="font-mono tabular-nums">{currentStandObj.deposit}</span> ج
+                        </span>
+                      </>
                     )}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleCreateCakeReservation(true)}
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>
@@ -1213,109 +1244,114 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               </div>
 
               {/* Left Column: Active Cake Reservations & Out-on-Loan Stands Tracker (5 cols) */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
+              <div className="lg:col-span-5 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
+                  <span className="text-xs font-extrabold text-[#0F172A]">
                     سجل حجوزات التورت وعُهد الاستاندات (<span className="font-mono tabular-nums">{cakeReservations.length}</span>)
                   </span>
                 </div>
 
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
-                  {cakeReservations.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900">
-                          <span className="font-mono tabular-nums">{rec.orderCode}</span> — {rec.customerName}
-                        </span>
-                        <span className="text-[11px] font-mono tabular-nums font-medium text-slate-600 shrink-0">
-                          {rec.deliveryDateTime}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-600 truncate">
-                        {rec.cakeSizeLabel} · «{rec.inscriptionText}»
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] pt-1 border-t border-slate-100 font-mono tabular-nums">
-                        <span>
-                          الإجمالي: <b>{rec.totalCakePrice} ج</b> · عربون: <b>{rec.depositPaid} ج</b>{' '}
-                          · متبقي:{' '}
-                          <b className="text-rose-700">{rec.remainingBalance} ج</b>
-                        </span>
-                        {rec.standDepositAmount > 0 && (
-                          <span
-                            className={`text-[11px] font-semibold ${
-                              rec.standReturned
-                                ? 'text-emerald-700'
-                                : 'text-slate-700'
-                            }`}
-                          >
-                            {rec.standReturned
-                              ? 'تم رد الاستاند والتأمين'
-                              : `عهدة استاند: ${rec.standDepositAmount} ج`}
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                  {cakeReservations.length === 0 ? (
+                    <EmptyStateView
+                      icon={<Cake className="h-5 w-5" />}
+                      title="لا توجد حجوزات تورت حالياً"
+                      description="سجّل حجز تورتة جديدة من النموذج المجاور لمتابعة العربون وعُهدة الاستاندات"
+                    />
+                  ) : (
+                    cakeReservations.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="rounded-xl border border-[#E5E7EB] bg-white p-3 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#0F172A]">
+                            <span className="font-mono tabular-nums">{rec.orderCode}</span> — {rec.customerName}
                           </span>
-                        )}
-                      </div>
+                          <span className="text-[11px] font-mono tabular-nums font-medium text-[#64748B] shrink-0">
+                            {rec.deliveryDateTime}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#64748B] truncate">
+                          {rec.cakeSizeLabel} · «{rec.inscriptionText}»
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] pt-2 border-t border-[#F1F5F9] font-mono tabular-nums">
+                          <span className="text-[#475569]">
+                            الإجمالي: <b className="text-[#0F172A]">{rec.totalCakePrice} ج</b> · عربون: <b className="text-[#0F172A]">{rec.depositPaid} ج</b>{' '}
+                            · متبقي:{' '}
+                            <b className="text-rose-700">{rec.remainingBalance} ج</b>
+                          </span>
+                          {rec.standDepositAmount > 0 && (
+                            <StatusIndicator
+                              tone={rec.standReturned ? 'success' : 'warning'}
+                              label={
+                                rec.standReturned
+                                  ? 'تم رد الاستاند والتأمين'
+                                  : `عهدة استاند: ${rec.standDepositAmount} ج`
+                              }
+                            />
+                          )}
+                        </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => printCustomCakeTicket80mm(rec)}
-                          className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                        >
-                          <Printer className="h-3 w-3" />
-                          <span>طباعة إيصال وأمر الشيف</span>
-                        </button>
-
-                        {rec.remainingBalance > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           <button
                             type="button"
-                            onClick={() => {
-                              onAddQuickItemToCart({
-                                nameAr: `تحصيل متبقي تسليم تورتة (${rec.orderCode} - ${rec.customerName})`,
-                                price: rec.remainingBalance,
-                                unit: 'تسليم نهائي للعميل',
-                                notes: `تسليم حجز ${rec.orderCode} — كان مدفوع عربون ${rec.depositPaid}ج من إجمالي ${rec.totalCakePrice}ج`,
-                                customerName: rec.customerName,
-                                customerPhone: rec.customerPhone,
-                              });
-                              saveCakeReservations(
-                                cakeReservations.map((x) =>
-                                  x.id === rec.id
-                                    ? { ...x, remainingBalance: 0, status: 'delivered' }
-                                    : x
-                                )
-                              );
-                              showToast(`تم إدراج المتبقي (${rec.remainingBalance} ج.م) في الفاتورة`);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            onClick={() => printCustomCakeTicket80mm(rec)}
+                            className="h-8 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
-                            تحصيل المتبقي (<span className="font-mono tabular-nums">{rec.remainingBalance}</span> ج)
+                            <Printer className="h-3 w-3" />
+                            <span>طباعة إيصال وأمر الشيف</span>
                           </button>
-                        )}
 
-                        {rec.standDepositAmount > 0 && !rec.standReturned && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              saveCakeReservations(
-                                cakeReservations.map((x) =>
-                                  x.id === rec.id ? { ...x, standReturned: true } : x
-                                )
-                              );
-                              showToast(
-                                `تم استلام (${rec.standName}) سليم ورد مبلغ التأمين (${rec.standDepositAmount} ج.م) من حساب الأمانات`
-                              );
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                          >
-                            استلام الاستاند ورد التأمين (<span className="font-mono tabular-nums">{rec.standDepositAmount}</span> ج)
-                          </button>
-                        )}
+                          {rec.remainingBalance > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onAddQuickItemToCart({
+                                  nameAr: `تحصيل متبقي تسليم تورتة (${rec.orderCode} - ${rec.customerName})`,
+                                  price: rec.remainingBalance,
+                                  unit: 'تسليم نهائي للعميل',
+                                  notes: `تسليم حجز ${rec.orderCode} — كان مدفوع عربون ${rec.depositPaid}ج من إجمالي ${rec.totalCakePrice}ج`,
+                                  customerName: rec.customerName,
+                                  customerPhone: rec.customerPhone,
+                                });
+                                saveCakeReservations(
+                                  cakeReservations.map((x) =>
+                                    x.id === rec.id
+                                      ? { ...x, remainingBalance: 0, status: 'delivered' }
+                                      : x
+                                  )
+                                );
+                                showToast(`تم إدراج المتبقي (${rec.remainingBalance} ج.م) في الفاتورة`);
+                              }}
+                              className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            >
+                              تحصيل المتبقي (<span className="font-mono tabular-nums">{rec.remainingBalance}</span> ج)
+                            </button>
+                          )}
+
+                          {rec.standDepositAmount > 0 && !rec.standReturned && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                saveCakeReservations(
+                                  cakeReservations.map((x) =>
+                                    x.id === rec.id ? { ...x, standReturned: true } : x
+                                  )
+                                );
+                                showToast(
+                                  `تم استلام (${rec.standName}) سليم ورد مبلغ التأمين (${rec.standDepositAmount} ج.م) من حساب الأمانات`
+                                );
+                              }}
+                              className="h-8 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            >
+                              استلام الاستاند ورد التأمين (<span className="font-mono tabular-nums">{rec.standDepositAmount}</span> ج)
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>
@@ -1325,21 +1361,21 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               3. FACTORY TRAY CONVERSION & UPCYCLING / RE-WORK ENGINE
              ================================================================ */}
           {activeTab === 'tray_upcycle' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 pt-1">
               {/* Right Column: Factory Tray Receiver with Syrup Moisture Allowance (6 cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <PackageCheck className="h-4 w-4 text-slate-700" />
+              <div className="lg:col-span-6 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <PackageCheck className="h-4 w-4 text-[#475569]" />
                   <span>
                     1. استلام صاجات الشرقي من المعمل (تحويل الصاج لكيلو + سماحية تبخير <span className="font-mono tabular-nums">2.5%</span>)
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <select
                     value={selectedTrayName}
                     onChange={(e) => setSelectedTrayName(e.target.value)}
-                    className="sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="sm:col-span-3 h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     <option value="صاج بسبوسة سمن بلدي بالبندق">
                       صاج بسبوسة سمن بلدي بالبندق (متوسط 4.25 كجم)
@@ -1356,18 +1392,18 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </select>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    <label className="text-[11px] font-bold text-[#334155] block mb-1">
                       عدد الصاجات المستلمة:
                     </label>
                     <input
                       type="number"
                       value={traysCountInput}
                       onChange={(e) => setTraysCountInput(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    <label className="text-[11px] font-bold text-[#334155] block mb-1">
                       وزن الصاج الصافي (كجم):
                     </label>
                     <input
@@ -1375,14 +1411,14 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       step="0.05"
                       value={netKgPerTrayInput}
                       onChange={(e) => setNetKgPerTrayInput(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                   <div className="flex items-end">
                     <button
                       type="button"
                       onClick={handleRecordTrayReceipt}
-                      className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full h-10 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       + استلام في ثلاجة الفرع
                     </button>
@@ -1393,16 +1429,16 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   {trayLogs.map((t) => (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-[11px]"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[11px]"
                     >
                       <div className="min-w-0">
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-[#0F172A]">
                           <span className="font-mono tabular-nums">{t.traysCount}×</span> {t.trayTypeName}
                         </span>
-                        <span className="text-slate-500 mr-2 font-mono tabular-nums">({t.timestamp})</span>
+                        <span className="text-[#64748B] mr-2 font-mono tabular-nums">({t.timestamp})</span>
                       </div>
                       <div className="font-mono tabular-nums font-bold text-emerald-700 shrink-0">
-                        صافي {t.totalNetKg} كجم (سماحية: {t.moistureAllowanceGrams} جم)
+                        صافي {t.totalNetKg} كجم · سماحية: {t.moistureAllowanceGrams} جم
                       </div>
                     </div>
                   ))}
@@ -1410,19 +1446,19 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               </div>
 
               {/* Left Column: Upcycling / Re-work Engine (6 cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <div className="lg:col-span-6 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
                   <RefreshCw className="h-4 w-4 text-emerald-700" />
                   <span>
                     2. محرك إعادة التدوير والتصنيع الداخلي (تحويل الكسر لكاسات وطواجن رابحة)
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <select
                     value={selectedUpcycleId}
                     onChange={(e) => setSelectedUpcycleId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     {UPCYCLING_RECIPES.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -1431,19 +1467,19 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     ))}
                   </select>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
                     <div className="sm:col-span-5">
-                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                      <label className="text-[11px] font-bold text-[#334155] block mb-1">
                         وزن الكسر المتاح (جرام):
                       </label>
                       <input
                         type="number"
                         value={upcycleSourceGramsInput}
                         onChange={(e) => setUpcycleSourceGramsInput(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                        className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
-                    <div className="sm:col-span-7 rounded-xl bg-slate-900 text-white p-2.5 text-[11px] space-y-1">
+                    <div className="sm:col-span-7 rounded-xl bg-[#0F172A] text-white p-3 text-[11px] space-y-1.5">
                       <div className="flex justify-between">
                         <span className="text-slate-300">ينتج عدد عبوات جاهزة:</span>
                         <span className="font-mono tabular-nums font-bold text-white">
@@ -1451,7 +1487,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         </span>
                       </div>
                       {canViewProfits && (
-                        <div className="flex justify-between border-t border-slate-700 pt-1">
+                        <div className="flex justify-between border-t border-white/10 pt-1.5">
                           <span className="text-slate-300">
                             صافي الربح المسترد (تكلفة إضافية <span className="font-mono tabular-nums">{totalExtraCost}</span> ج):
                           </span>
@@ -1467,14 +1503,14 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     <button
                       type="button"
                       onClick={() => handleExecuteUpcycling(false)}
-                      className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex-1 h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       اعتماد أمر التدوير وإضافته (<span className="font-mono tabular-nums">{producedUpcycleUnits}</span> قطعة)
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExecuteUpcycling(true)}
-                      className="py-2 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       + بيع كاس الآن للفاتورة
                     </button>
@@ -1488,26 +1524,26 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               4. SEBOU' BONBONNIERE & SEASONAL KAHK / MAWLID ASSORTMENT
              ================================================================ */}
           {activeTab === 'sebou_seasons' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 pt-1">
               {/* Right Column: Sebou' & Wedding Bonbonniere Assembler (6 cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Gift className="h-4 w-4 text-slate-700" />
+              <div className="lg:col-span-6 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <Gift className="h-4 w-4 text-[#475569]" />
                   <span>1. تجميع بوكسات وبونبونيرات السبوع والأفراح والشوكولاتة</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <input
                     type="text"
                     value={sebouBabyName}
                     onChange={(e) => setSebouBabyName(e.target.value)}
                     placeholder="اسم المولود / العروسين على الكارت..."
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                   <select
                     value={sebouGenderTheme}
                     onChange={(e) => setSebouGenderTheme(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     <option value="مولود ولد (شريط لبني وذهبي)">
                       مولود ولد (شريط لبني وذهبي)
@@ -1521,7 +1557,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <select
                     value={sebouBoxStyle.label}
                     onChange={(e) => {
@@ -1529,7 +1565,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       const cost = val.includes('كريستال') ? 35 : val.includes('قطيفة') ? 45 : 20;
                       setSebouBoxStyle({ label: val, unitBoxCost: cost });
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     <option value="بونبونيرة أكريليك كريستال بالشمعة">
                       بونبونيرة أكريليك كريستال بالشمعة (35 ج)
@@ -1549,7 +1585,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       const cost = val.includes('5 قطع') ? 75 : 50;
                       setSebouFilling({ label: val, unitFillCost: cost });
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 cursor-pointer focus:outline-none focus:border-slate-900"
+                    className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                   >
                     <option value="3 قطع شوكولاتة بلجيكي + لوز وملبن ملبس وحمص">
                       3 قطع شوكولاتة بلجيكي + لوز وملبن ملبس (50 ج)
@@ -1560,18 +1596,18 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </select>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E5E7EB] rounded-xl p-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-700">العدد المطلوب:</span>
+                    <span className="text-xs font-semibold text-[#475569]">العدد المطلوب:</span>
                     <input
                       type="number"
                       value={sebouQtyInput}
                       onChange={(e) => setSebouQtyInput(e.target.value)}
-                      className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono tabular-nums font-bold text-center text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-20 h-9 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2 text-xs font-mono tabular-nums font-bold text-center text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                     />
-                    <span className="text-xs font-mono tabular-nums text-slate-600">
+                    <span className="text-xs font-mono tabular-nums text-[#64748B]">
                       × {singleSebouPrice} ج ={' '}
-                      <strong className="text-slate-900">
+                      <strong className="text-[#0F172A]">
                         {totalSebouOrderPrice} ج.م
                       </strong>
                     </span>
@@ -1587,7 +1623,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       });
                       showToast(`تم إضافة طلبية السبوع (${parsedSebouQty} علبة) للفاتورة`);
                     }}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     + إضافة للفاتورة
                   </button>
@@ -1595,9 +1631,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               </div>
 
               {/* Left Column: Seasonal Kahk El-Eid & Mawlid Box Assembler (6 cols) */}
-              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Gift className="h-4 w-4 text-slate-700" />
+              <div className="lg:col-span-6 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <Gift className="h-4 w-4 text-[#475569]" />
                   <span>
                     2. تجميع علب المواسم (كحك العيد بالسمن البلدي / حلاوة المولد)
                   </span>
@@ -1607,7 +1643,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   type="text"
                   value={seasonBoxTitle}
                   onChange={(e) => setSeasonBoxTitle(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                 />
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-center">
@@ -1620,24 +1656,24 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   ].map((pk) => (
                     <div
                       key={pk.lbl}
-                      className="rounded-lg border border-slate-200 bg-white p-2.5 flex flex-col justify-between space-y-1.5"
+                      className="rounded-xl border border-[#E5E7EB] bg-white p-2.5 flex flex-col justify-between space-y-2"
                     >
-                      <div className="text-[10px] font-semibold text-slate-700 leading-snug">
+                      <div className="text-[10px] font-semibold text-[#475569] leading-snug">
                         {pk.lbl}
                       </div>
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => pk.set(Math.max(0, pk.val - 1))}
-                          className="h-5 w-5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+                          className="h-6 w-6 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] cursor-pointer"
                         >
                           -
                         </button>
-                        <span className="font-mono tabular-nums text-xs font-bold text-slate-900">{pk.val}</span>
+                        <span className="font-mono tabular-nums text-xs font-bold text-[#0F172A] min-w-[16px]">{pk.val}</span>
                         <button
                           type="button"
                           onClick={() => pk.set(pk.val + 1)}
-                          className="h-5 w-5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                          className="h-6 w-6 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer"
                         >
                           +
                         </button>
@@ -1646,9 +1682,9 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg p-2.5">
-                  <div className="text-xs font-medium text-slate-700">
-                    إجمالي العلبة: <b className="font-mono tabular-nums text-slate-900">{totalSeasonPacks}</b> باكت (<span className="font-mono tabular-nums">{totalSeasonWeightKg}</span> كجم
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E5E7EB] rounded-xl p-3">
+                  <div className="text-xs font-medium text-[#475569]">
+                    إجمالي العلبة: <b className="font-mono tabular-nums text-[#0F172A]">{totalSeasonPacks}</b> باكت (<span className="font-mono tabular-nums">{totalSeasonWeightKg}</span> كجم
                     صافي) ={' '}
                     <strong className="font-mono tabular-nums text-emerald-700">
                       {calculatedSeasonBoxPrice} ج.م
@@ -1666,7 +1702,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       });
                       showToast('تم إضافة العلبة الموسمية المجمعة للفاتورة وخصم الباكتات');
                     }}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     + إدراج العلبة بالفاتورة
                   </button>
@@ -1679,17 +1715,17 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               5. GELATO SCOOP BUILDER & AFTER-10PM BAKERY HAPPY HOUR
              ================================================================ */}
           {activeTab === 'gelato_bakery' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 pt-1">
               {/* Right Column: Gelato Scoop & Thermal Box Builder (7 cols) */}
-              <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <IceCream className="h-4 w-4 text-slate-700" />
+              <div className="lg:col-span-7 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <IceCream className="h-4 w-4 text-[#475569]" />
                   <span>
                     1. ركن الآيس كريم والجلاتو الإيطالي (خصم البولة <span className="font-mono tabular-nums">85</span> جم من حوض الثلاجة)
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { label: 'بولة واحدة (85 جم)', scoops: 1, basePrice: 65 },
                     { label: 'بولتين جلاتو (170 جم)', scoops: 2, basePrice: 115 },
@@ -1700,15 +1736,15 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       key={srv.label}
                       type="button"
                       onClick={() => setGelatoServing(srv)}
-                      className={`p-2 rounded-lg border text-right transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer ${
                         gelatoServing.label === srv.label
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                          ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                          : 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
                       }`}
                     >
                       <div className="text-[11px] font-bold">{srv.label}</div>
-                      <div className={`text-[10px] font-mono tabular-nums font-semibold ${
-                        gelatoServing.label === srv.label ? 'text-emerald-300' : 'text-slate-500'
+                      <div className={`text-[10px] font-mono tabular-nums font-semibold mt-1 ${
+                        gelatoServing.label === srv.label ? 'text-emerald-400' : 'text-[#64748B]'
                       }`}>
                         {srv.basePrice} ج.م
                       </div>
@@ -1735,10 +1771,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                             prev.includes(flv) ? prev.filter((x) => x !== flv) : [...prev, flv]
                           )
                         }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`h-8 px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
                             ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                            : 'bg-white hover:bg-[#F1F5F9] text-[#334155] border-[#E5E7EB]'
                         }`}
                       >
                         {active ? 'محدد: ' : '+ '}
@@ -1755,10 +1791,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       onClick={() =>
                         setGelatoConeType({ label: 'بسكويت وافل مخبوز طازج بالفرع', extra: 15 })
                       }
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         gelatoConeType.extra > 0
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                          ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                          : 'bg-white hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#334155]'
                       }`}
                     >
                       بسكويت وافل طازج (+15 ج)
@@ -1766,10 +1802,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     <button
                       type="button"
                       onClick={() => setGelatoConeType({ label: 'كوباية ومعلقة', extra: 0 })}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         gelatoConeType.extra === 0
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                          ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                          : 'bg-white hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#334155]'
                       }`}
                     >
                       كوباية عادية (0 ج)
@@ -1787,7 +1823,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       });
                       showToast('تم إضافة طلب الجلاتو للفاتورة وخصم الجرامات من الحوض');
                     }}
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     + إضافة للفاتورة (<span className="font-mono tabular-nums">{finalGelatoPrice}</span> ج.م)
                   </button>
@@ -1795,21 +1831,21 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
               </div>
 
               {/* Left Column: After-10PM Bakery Happy Hour Discount (5 cols) */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 flex flex-col justify-between space-y-3">
+              <div className="lg:col-span-5 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 flex flex-col justify-between space-y-3">
                 <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-slate-700" />
+                  <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#475569]" />
                     <span>
                       2. التسعير المسائي للمخبوزات الطازجة (Happy Hour)
                     </span>
                   </div>
-                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
+                  <p className="text-[11px] font-medium text-[#64748B] leading-relaxed">
                     المخبوزات الطازجة (كرواسون، باتيه، دانيش، ساليزون) صلاحيتها يوم واحد؛ فعّل خصم
-                    آخر السهرة لتصريف إنتاج اليوم بالكامل بـ <strong>صفر هالك</strong>.
+                    آخر السهرة لتصريف إنتاج اليوم بالكامل بـ <strong className="text-[#0F172A]">صفر هالك</strong>.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   {[
                     { pct: 0, lbl: 'السعر العادي (0%)' },
                     { pct: 30, lbl: 'خصم السهرة 30%' },
@@ -1829,10 +1865,10 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                             : 'تمت العودة للسعر الصباحي العادي للمخبوزات'
                         );
                       }}
-                      className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`h-10 px-2 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         bakeryHappyHourPct === opt.pct
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                          ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                          : 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
                       }`}
                     >
                       {opt.lbl}

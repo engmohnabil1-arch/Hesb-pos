@@ -11,7 +11,6 @@ import {
   RefreshCw,
   LogOut,
   LogIn,
-  X,
   ShieldCheck,
   AlertCircle,
   LockOpen,
@@ -27,6 +26,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import { BusinessActivityMode, Product } from '../types';
 import {
   requestPersistentStorage,
@@ -80,6 +80,9 @@ import {
   printTestReceiptViaCleanIframe,
   hasActiveDirectHardware,
   DirectPrinterStatus,
+  getOrCreateLocalBridgeToken,
+  setLocalBridgeToken,
+  isBridgeAuthErrorDetected,
 } from '../utils/directPrinter';
 import {
   connectUsbRelayGate,
@@ -516,59 +519,45 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-      dir="rtl"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cloud-backup-modal-title"
-        className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="bg-white text-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
-              <Cloud className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 id="cloud-backup-modal-title" className="text-base font-bold text-slate-900">
-                مركز المزامنة السحابية، استيراد Excel، والعتاد المباشر
-              </h2>
-              <p className="text-xs text-slate-600 font-medium">
-                ربط الأجهزة لحظياً عبر السحابة + استيراد المنيو + النسخ الاحتياطي + الطباعة المباشرة
-              </p>
-            </div>
-          </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="مركز المزامنة السحابية، استيراد Excel، والعتاد المباشر"
+      subtitle="ربط الأجهزة لحظياً عبر السحابة · استيراد المنيو · النسخ الاحتياطي · الطباعة المباشرة"
+      icon={<Cloud className="h-5 w-5" />}
+      maxWidthClass="max-w-3xl"
+      footer={
+        <div className="w-full flex items-center justify-between gap-3">
+          <span className="text-[11px] font-semibold text-[#64748B]">
+            جميع البيانات تُحفظ محلياً تلقائياً وتُزامن سحابياً فور الاتصال
+          </span>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق مركز المزامنة والعتاد"
-            className="h-9 w-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+            className="h-10 px-5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <X className="h-5 w-5" />
+            إغلاق
           </button>
         </div>
-
+      }
+    >
+      <div className="space-y-5">
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap border-b border-slate-200 bg-slate-50 px-6 pt-2 gap-1.5 shrink-0">
+        <div className="md3-segmented flex-wrap w-full">
           <button
             type="button"
             onClick={() => {
               setActiveTab('cloud');
               setStatusMessage(null);
             }}
-            className={`px-3.5 py-2.5 rounded-t-lg text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'cloud'
-                ? 'bg-white text-slate-900 border-slate-900'
-                : 'text-slate-600 border-transparent hover:text-slate-900'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Cloud className="h-4 w-4 shrink-0" />
-            <span>المزامنة السحابية والنسخ الاحتياطي</span>
+            <span>المزامنة والنسخ الاحتياطي</span>
           </button>
           <button
             type="button"
@@ -576,14 +565,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
               setActiveTab('excel');
               setStatusMessage(null);
             }}
-            className={`px-3.5 py-2.5 rounded-t-lg text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'excel'
-                ? 'bg-white text-slate-900 border-slate-900'
-                : 'text-slate-600 border-transparent hover:text-slate-900'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <FileSpreadsheet className="h-4 w-4 shrink-0" />
-            <span>استيراد وتصدير المنيو (Excel / CSV)</span>
+            <span>Excel / CSV</span>
           </button>
           <button
             type="button"
@@ -591,14 +580,14 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
               setActiveTab('printer');
               setStatusMessage(null);
             }}
-            className={`px-3.5 py-2.5 rounded-t-lg text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'printer'
-                ? 'bg-white text-slate-900 border-slate-900'
-                : 'text-slate-600 border-transparent hover:text-slate-900'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Printer className="h-4 w-4 shrink-0" />
-            <span>ربط الطابعة الحرارية ودرج النقدية</span>
+            <span>الطابعة والأجهزة</span>
           </button>
           <button
             type="button"
@@ -607,19 +596,19 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
               setStatusMessage(null);
               setConfirmResetStep(false);
             }}
-            className={`px-3.5 py-2.5 rounded-t-lg text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'onboarding'
-                ? 'bg-white text-amber-800 border-amber-600'
-                : 'text-amber-700 border-transparent hover:bg-amber-50'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-amber-800 hover:bg-amber-50'
             }`}
           >
             <Store className="h-4 w-4 shrink-0" />
-            <span>تهيئة المتجر وبدء التشغيل الفعلي</span>
+            <span>تهيئة المتجر</span>
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1 bg-slate-50/40">
+        <div className="space-y-5">
           {statusMessage && (
             <div
               className={`rounded-xl p-3.5 border flex items-center gap-2.5 text-xs font-bold ${
@@ -642,42 +631,35 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
           {activeTab === 'cloud' && (
             <div className="space-y-5">
               {/* HERO SECTION: Direct Web Store Sync (Zero Google Auth Required) */}
-              <div className="rounded-xl border-2 border-emerald-600/30 bg-white p-5 space-y-4 shadow-sm">
+              <div className="md3-card p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="h-8 w-8 rounded-lg bg-[#0B0F14] text-emerald-400 flex items-center justify-center shrink-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="h-8 w-8 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                         <Wifi className="h-4 w-4" />
                       </div>
-                      <span className="text-sm sm:text-base font-bold text-slate-900">
+                      <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                         المزامنة اللحظية عبر الويب بين الأجهزة (بدون الحاجة لحساب Google)
                       </span>
                       {webSyncSession ? (
-                        webSyncConnected ? (
-                          <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
-                            متصل أونلاين الآن
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
-                            جاري إعادة الاتصال
-                          </span>
-                        )
+                        <StatusIndicator
+                          tone={webSyncConnected ? 'success' : 'warning'}
+                          label={webSyncConnected ? 'متصل أونلاين الآن' : 'جاري إعادة الاتصال'}
+                        />
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold">
-                          غير مربوط بعد
-                        </span>
+                        <StatusIndicator tone="neutral" label="غير مربوط بعد" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                    <p className="text-xs text-[#64748B] font-medium leading-relaxed">
                       اربط جهاز الكاشير بجهاز الإدارة وموبايل المالك وشاشة المطبخ أونلاين فوراً باستخدام كود المتجر ورمز المزامنة السري (PIN) فقط — يعمل على أي متصفح وجهاز بدون إيميل مطور أو حساب Google.
                     </p>
                   </div>
                 </div>
 
                 {!webSyncSession ? (
-                  <form onSubmit={handlePairWebStoreSync} className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
+                  <form onSubmit={handlePairWebStoreSync} className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-[#F1F5F9]">
                     <div className="sm:col-span-4 space-y-1">
-                      <label htmlFor="web-sync-store-code" className="block text-[11px] font-bold text-slate-700">
+                      <label htmlFor="web-sync-store-code" className="block text-[11px] font-bold text-[#334155]">
                         كود المتجر الموحد (Store Code)
                       </label>
                       <input
@@ -687,11 +669,11 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         value={webStoreCodeInput}
                         onChange={(e) => setWebStoreCodeInput(normalizeStoreCodeInput(e.target.value))}
                         placeholder="ROYAL-01"
-                        className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                        className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:bg-white focus:border-emerald-600"
                       />
                     </div>
                     <div className="sm:col-span-4 space-y-1">
-                      <label htmlFor="web-sync-pin-input" className="block text-[11px] font-bold text-slate-700">
+                      <label htmlFor="web-sync-pin-input" className="block text-[11px] font-bold text-[#334155]">
                         رمز المزامنة السري (Sync PIN · 4+ أرقام)
                       </label>
                       <div className="relative">
@@ -702,13 +684,13 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           value={webSyncPinInput}
                           onChange={(e) => setWebSyncPinInput(e.target.value)}
                           placeholder="••••"
-                          className="w-full rounded-lg bg-slate-50 border border-slate-300 pr-3 pl-9 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                          className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-3 pl-9 text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:bg-white focus:border-emerald-600"
                         />
                         <button
                           type="button"
                           onClick={() => setShowWebSyncPin(!showWebSyncPin)}
                           aria-label={showWebSyncPin ? 'إخفاء الرمز السري' : 'إظهار الرمز السري'}
-                          className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-800 p-1 cursor-pointer"
+                          className="absolute left-2 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] p-1 cursor-pointer"
                         >
                           {showWebSyncPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </button>
@@ -718,7 +700,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       <button
                         type="submit"
                         disabled={webPairingBusy}
-                        className="w-full py-2.5 px-4 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <KeyRound className="h-4 w-4 text-emerald-400 shrink-0" />
                         <span>{webPairingBusy ? 'جاري التفعيل...' : 'تفعيل وربط المتجر أونلاين الآن'}</span>
@@ -1709,6 +1691,59 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     </code>{' '}
                     في اختصار Chrome / Edge.
                   </div>
+
+                  {/* Bridge Auth Token Sync Box */}
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
+                        <KeyRound className="h-4 w-4 text-emerald-700" />
+                        <span>رمز أمان موصل الطباعة المحلي (Bridge Auth Token)</span>
+                      </div>
+                      {isBridgeAuthErrorDetected() && (
+                        <span className="text-[11px] font-bold text-red-700">
+                          تم رفض الاتصال بالموصل (401/403) — الصق الرمز من ملف hesba-bridge.token
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      يعمل موصل الطباعة والأجهزة (127.0.0.1:19100) بتوكن مصادقة خاص لمنع أي موقع آخر من الوصول للطابعات أو البوابات. يتم تضمينه تلقائياً عند تحميل الموصل، ويمكنك نسخه أو مطابقته يدوياً هنا:
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        defaultValue={getOrCreateLocalBridgeToken()}
+                        onBlur={(e) => {
+                          const savedTok = setLocalBridgeToken(e.target.value);
+                          if (savedTok) {
+                            setStatusMessage({
+                              type: 'success',
+                              text: 'تم حفظ ومزامنة رمز أمان موصل الطباعة المحلي بنجاح.',
+                            });
+                          }
+                        }}
+                        placeholder="أدخل رمز hesba-bridge.token عند تغييره يدوياً"
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-3 py-1.5 font-mono text-[11px] text-slate-900 focus:outline-none focus:border-emerald-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tok = getOrCreateLocalBridgeToken();
+                          if (tok && typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(tok).catch(() => {});
+                            setStatusMessage({
+                              type: 'success',
+                              text: 'تم نسخ رمز أمان موصل الطباعة إلى الحافظة.',
+                            });
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>نسخ الرمز</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* 3. Biometric Attendance Device (ZKTeco / Hikvision TCP 4370) */}
@@ -2252,21 +2287,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
-          <span className="text-[11px] font-semibold text-slate-500">
-            جميع البيانات تُحفظ محلياً تلقائياً وتُزامن سحابياً فور الاتصال
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
-          >
-            إغلاق
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

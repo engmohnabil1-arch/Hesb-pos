@@ -1,7 +1,7 @@
 import * as ed from '@noble/ed25519';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { BusinessActivityMode } from '../types';
-import { getActiveBridgePort } from './directPrinter';
+import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
 import { fetchCloudDeviceActivation } from './firebaseSync';
 
 ed.hashes.sha512 = sha512;
@@ -1270,7 +1270,7 @@ export function unlockDeviceSetupForReconfiguration(): void {
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
       body: JSON.stringify({
         unlockDevice: true,
         deviceLockedActivity: '',
@@ -1309,7 +1309,7 @@ export function pushDeviceStateToLocalBridge(overwriteStoreName: boolean = false
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
       body: JSON.stringify(payload),
     }).catch(() => {});
   } catch (_e) {
@@ -1344,6 +1344,7 @@ export async function pullDeviceStateFromLocalBridge(): Promise<{
     const timer = setTimeout(() => ctrl.abort(), 900);
     const res = await fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'GET',
+      headers: { ...getLocalBridgeAuthHeaders() },
       signal: ctrl.signal,
     });
     clearTimeout(timer);
@@ -1623,7 +1624,7 @@ export function clearActivatedCustomerLicense(
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
       body: JSON.stringify({
         clearLicense: true,
         licenseRecord: '',
@@ -1664,7 +1665,7 @@ export function clearLocalActivationForFactoryReset(): void {
     const bridgePort = getActiveBridgePort();
     fetch(`http://127.0.0.1:${bridgePort}/device-state`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
       body: JSON.stringify({
         clearLicense: true,
         unlockDevice: true,

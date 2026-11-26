@@ -1,5 +1,6 @@
 import { Employee } from '../types';
-import { getActiveBridgePort } from './directPrinter';
+import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
+import { notifySectorHubChanged } from './sectorHubSync';
 
 // ============================================================================
 // 1. REAL WEBSERIAL USB RELAY & NETWORK TURNSTILE CONTROLLER
@@ -62,6 +63,7 @@ export function getGateHardwareConfig(): GateHardwareConfig {
 export function saveGateHardwareConfig(cfg: GateHardwareConfig): void {
   try {
     localStorage.setItem(GATE_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+    notifySectorHubChanged(GATE_CONFIG_STORAGE_KEY);
   } catch (_e) {}
 }
 
@@ -276,7 +278,10 @@ export async function triggerTurnstileRelayPulse(
     const timer = setTimeout(() => ctrl.abort(), 1500);
     const bridgeRes = await fetch(`http://127.0.0.1:${bridgePort}/gate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        ...getLocalBridgeAuthHeaders(),
+      },
       body: JSON.stringify({
         ip: cfg.networkGateIp || '192.168.1.205',
         durationSec,
@@ -369,7 +374,10 @@ export async function testNetworkGateConnection(
     const timer = setTimeout(() => ctrl.abort(), 1500);
     const bridgeRes = await fetch(`http://127.0.0.1:${bridgePort}/gate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        ...getLocalBridgeAuthHeaders(),
+      },
       body: JSON.stringify({ ip: cleanIp, durationSec: 1 }),
       signal: ctrl.signal,
     });
@@ -493,6 +501,7 @@ export function appendGateAccessLog(
   const next = [created, ...current].slice(0, 200);
   try {
     localStorage.setItem(GATE_LOGS_STORAGE_KEY, JSON.stringify(next));
+    notifySectorHubChanged(GATE_LOGS_STORAGE_KEY);
   } catch (_e) {}
   return next;
 }
@@ -737,7 +746,10 @@ export async function testBiometricDeviceConnection(
     const timer = setTimeout(() => ctrl.abort(), 1800);
     const res = await fetch(`http://127.0.0.1:${bridgePort}/biometric`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        ...getLocalBridgeAuthHeaders(),
+      },
       body: JSON.stringify({ ip: cleanIp, port: cleanPort }),
       signal: ctrl.signal,
     });

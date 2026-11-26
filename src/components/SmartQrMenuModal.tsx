@@ -11,13 +11,13 @@ import {
   Minus,
   Search,
   Wifi,
-  X,
   Send,
   Utensils,
   Store,
   ExternalLink,
   CheckCircle2,
 } from 'lucide-react';
+import { ModalShell, EmptyStateView } from './ui/SaasPrimitives';
 import {
   Product,
   Order,
@@ -424,66 +424,24 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-      onClick={onClose}
-      dir="rtl"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="منيو الـ QR الرقمي للعملاء وتقارير واتساب المالك الفورية"
+      subtitle={`${storeName} · ${activityTheme.shortTitleAr}`}
+      icon={activeTab === 'whatsapp_owner' ? <MessageCircle className="h-5 w-5" /> : <QrCode className="h-5 w-5" />}
+      maxWidthClass="max-w-4xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="منيو الـ QR الرقمي وتقارير واتساب المالك"
-        className="w-full max-w-4xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto max-h-[94vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* TOP MODAL HEADER */}
-        <div
-          style={{
-            background: `linear-gradient(135deg, ${activityTheme.tintHex} 0%, #FFFFFF 100%)`,
-            borderBottomColor: activityTheme.borderHex,
-          }}
-          className="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3 shrink-0"
-        >
-          <div className="flex items-center gap-3">
-            <div
-              style={{ backgroundColor: activityTheme.primaryHex }}
-              className="h-11 w-11 rounded-lg text-white flex items-center justify-center shrink-0"
-            >
-              {activeTab === 'whatsapp_owner' ? (
-                <MessageCircle className="h-5 w-5" />
-              ) : (
-                <QrCode className="h-5 w-5" />
-              )}
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                منيو الـ QR الرقمي للعملاء وتقارير واتساب المالك الفورية
-              </h3>
-              <p className="text-xs text-slate-600 font-medium">
-                {storeName} · {activityTheme.shortTitleAr}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            aria-label="إغلاق نافذة المنيو والتقرير"
-            onClick={onClose}
-            className="h-9 w-9 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
+      <div className="space-y-5">
         {/* NAVIGATION TABS */}
-        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2 shrink-0">
+        <div className="md3-segmented w-full sm:w-auto flex-wrap">
           <button
             type="button"
             onClick={() => setActiveTab('whatsapp_owner')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'whatsapp_owner'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <MessageCircle className="h-4 w-4 shrink-0" />
@@ -493,10 +451,10 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('qr_menu')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'qr_menu'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <QrCode className="h-4 w-4 shrink-0" />
@@ -506,10 +464,10 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('customer_preview')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'customer_preview'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Smartphone className="h-4 w-4 shrink-0" />
@@ -518,24 +476,24 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
         </div>
 
         {/* MODAL BODY */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1">
+        <div className="space-y-5">
           {/* TAB 1: WHATSAPP OWNER DAILY SUMMARY & Z-REPORT */}
           {activeTab === 'whatsapp_owner' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Right 5 Cols: Settings & 1-Click Send */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+              <div className="lg:col-span-5 md3-card bg-[#F8FAFC] p-4 space-y-4">
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <h4 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-1.5">
                     <MessageCircle className="h-4 w-4 text-emerald-600 shrink-0" />
                     <span>إعداد رقم واتساب المالك / المدير العام</span>
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[#64748B] leading-relaxed">
                     بمجرد تقفيل الوردية أو في أي وقت خلال اليوم، يمكنك إرسال ملخص شامل للمبيعات والنقدية والمصروفات لواتساب المالك بضغطة واحدة.
                   </p>
                 </div>
 
                 <div>
-                  <label htmlFor="qr-owner-whatsapp-phone" className="block text-xs font-semibold text-slate-800 mb-1.5">
+                  <label htmlFor="qr-owner-whatsapp-phone" className="block text-xs font-bold text-[#334155] mb-1.5">
                     رقم موبايل المالك (مع كود الدولة مثل 2010...):
                   </label>
                   <input
@@ -545,7 +503,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                     value={ownerPhone}
                     onChange={(e) => handleSaveOwnerPhone(e.target.value)}
                     placeholder="201000000000"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3.5 py-2.5 font-mono tabular-nums font-bold text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3.5 font-mono tabular-nums font-bold text-sm text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
 
@@ -610,19 +568,19 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
           {activeTab === 'qr_menu' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Right 5 Cols: Table Stand Settings */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+              <div className="lg:col-span-5 md3-card bg-[#F8FAFC] p-4 space-y-4">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">
+                  <h4 className="text-sm font-extrabold text-[#0F172A]">
                     تجهيز وطباعة ستاند باركود المنيو / الكتالوج (QR Table Tent)
                   </h4>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
                     اطبع هذا الكارت وضعه على الطاولات أو الكاونتر؛ عندما يمسحه العميل بكاميرا الموبايل يفتح له المنيو بالأسعار والصور المحدثة لحظياً من الكاشير.
                   </p>
                 </div>
 
                 <div className="space-y-3 text-xs">
                   <div>
-                    <label htmlFor="qr-table-label" className="block font-semibold text-slate-800 mb-1">
+                    <label htmlFor="qr-table-label" className="block font-bold text-[#334155] mb-1">
                       عنوان الطاولة أو الكاونتر على الكارت:
                     </label>
                     <input
@@ -631,14 +589,14 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                       value={tableLabel}
                       onChange={(e) => setTableLabel(e.target.value)}
                       placeholder="مثال: طاولة 5 — أو منيو الطلب السريع"
-                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
+                      className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label htmlFor="qr-wifi-name" className="block font-semibold text-slate-800 mb-1">
-                        اسم شبكة الـ Wi-Fi (اختياري):
+                      <label htmlFor="qr-wifi-name" className="block font-bold text-[#334155] mb-1">
+                        اسم شبكة الـ Wi-Fi:
                       </label>
                       <input
                         id="qr-wifi-name"
@@ -646,11 +604,11 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                         dir="ltr"
                         value={wifiName}
                         onChange={(e) => handleSaveWifi(e.target.value, wifiPass)}
-                        className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono text-xs focus:outline-none focus:border-slate-900"
+                        className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono text-xs focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="qr-wifi-pass" className="block font-semibold text-slate-800 mb-1">
+                      <label htmlFor="qr-wifi-pass" className="block font-bold text-[#334155] mb-1">
                         باسورد الـ Wi-Fi:
                       </label>
                       <input
@@ -659,7 +617,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                         dir="ltr"
                         value={wifiPass}
                         onChange={(e) => handleSaveWifi(wifiName, e.target.value)}
-                        className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono text-xs focus:outline-none focus:border-slate-900"
+                        className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono text-xs focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
                   </div>
@@ -971,17 +929,19 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                 </div>
 
                 {customerCart.length === 0 ? (
-                  <div className="py-8 text-center text-xs font-semibold text-slate-500 bg-white rounded-lg border border-slate-200 px-3">
-                    اضغط على أي صنف من المنيو لتجربة إرسال طلب العميل للكاشير مباشرة
-                  </div>
+                  <EmptyStateView
+                    icon={<ShoppingBag className="h-5 w-5" />}
+                    title="السلة فارغة"
+                    description="اضغط على أي صنف من المنيو لتجربة إرسال طلب العميل للكاشير مباشرة"
+                  />
                 ) : (
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto bg-white rounded-lg border border-slate-200 p-2 divide-y divide-slate-100">
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto bg-white rounded-xl border border-[#E5E7EB] p-2.5 divide-y divide-[#F1F5F9]">
                     {customerCart.map((it) => (
                       <div
                         key={it.product.id}
                         className="py-1.5 flex items-center justify-between gap-2 text-xs"
                       >
-                        <span className="font-bold text-slate-900 truncate flex-1">
+                        <span className="font-bold text-[#0F172A] truncate flex-1">
                           {it.product.nameEg}
                         </span>
                         <div className="flex items-center gap-1">
@@ -989,7 +949,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                             type="button"
                             aria-label={`إنقاص كمية ${it.product.nameEg}`}
                             onClick={() => updateCustomerCartQty(it.product.id, -1)}
-                            className="h-6 w-6 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                            className="h-7 w-7 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center cursor-pointer"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -1000,12 +960,12 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                             type="button"
                             aria-label={`زيادة كمية ${it.product.nameEg}`}
                             onClick={() => updateCustomerCartQty(it.product.id, 1)}
-                            className="h-6 w-6 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                            className="h-7 w-7 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center cursor-pointer"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 w-16 text-left">
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A] w-16 text-left">
                           {formatCurrency(multiplyMoney(getCartItemUnitPrice(it), it.quantity), currency, dialect)}
                         </span>
                       </div>
@@ -1013,7 +973,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold">
+                <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-sm font-extrabold">
                   <span>إجمالي الطلب:</span>
                   <span className="font-mono tabular-nums text-emerald-700">
                     {formatCurrency(customerSubtotal, currency, dialect)}
@@ -1024,7 +984,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                   type="button"
                   disabled={customerCart.length === 0}
                   onClick={handleSendOrderToPos}
-                  className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                  className="w-full h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Utensils className="h-4 w-4 shrink-0" />
                   <span>إرسال الطلب للكاشير وشاشة المطبخ فوراً</span>
@@ -1034,6 +994,6 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

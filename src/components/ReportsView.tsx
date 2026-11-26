@@ -63,6 +63,13 @@ import {
   isDemoTransactionsClearedFor,
   resolveSalonGenderFromStorage,
 } from '../services/resetService';
+import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
+import {
+  MetricCell,
+  StatusIndicator,
+  EmptyStateView,
+  ModalShell,
+} from './ui/SaasPrimitives';
 
 interface ReportsViewProps {
   orders: Order[];
@@ -257,10 +264,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const totalTaxCollected = sumMoney(completedOrders.map((invoice) => invoice.taxAmount));
   const totalDiscountsFromOrders = sumMoney(completedOrders.map((invoice) => invoice.discountAmount));
   const totalDeliveryFees = sumMoney(
-    completedOrders.map((invoice) => invoice.deliveryDetails?.deliveryFee || 0)
+    completedOrders.map((invoice) => invoice.deliveryDetails?.deliveryFee ?? 0)
   );
-  const netSales = Math.max(0, subtractMoney(grossSales, totalDiscountsFromOrders));
-  const totalGrossWithTaxAndDelivery = addMoney(addMoney(netSales, totalTaxCollected), totalDeliveryFees);
+  const netSales = sumMoney(
+    completedOrders.map((invoice) => {
+      const afterDiscount = Math.max(
+        0,
+        subtractMoney(invoice.subtotal, invoice.discountAmount || 0)
+      );
+      if (invoice.isTaxInclusive) {
+        return Math.max(0, subtractMoney(afterDiscount, invoice.taxAmount || 0));
+      }
+      return afterDiscount;
+    })
+  );
+  const totalGrossWithTaxAndDelivery = sumMoney(
+    completedOrders.map((invoice) => invoice.total)
+  );
   const scaledOrdersCount = completedOrders.length;
   const avgTicketValue =
     scaledOrdersCount > 0 ? roundMoney(netSales / scaledOrdersCount) : 0;
@@ -378,7 +398,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const cardSalesTotal = sumMoney(
     completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'card') return invoice.total;
+      if (
+        invoice.paymentMethod === 'card' ||
+        invoice.paymentMethod === 'mada' ||
+        invoice.paymentMethod === 'apple_pay' ||
+        invoice.paymentMethod === 'fawry'
+      ) {
+        return invoice.total;
+      }
       if (invoice.paymentMethod === 'split') return invoice.splitCardAmount || 0;
       return 0;
     })
@@ -388,7 +415,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     completedOrders
       .filter(
         (invoice) =>
-          invoice.paymentMethod === 'instapay' || invoice.paymentMethod === 'mobile_wallet'
+          invoice.paymentMethod === 'instapay' ||
+          invoice.paymentMethod === 'mobile_wallet' ||
+          invoice.paymentMethod === 'vodafone_cash' ||
+          invoice.paymentMethod === 'stc_pay' ||
+          invoice.paymentMethod === 'aman'
       )
       .map((invoice) => invoice.total)
   );
@@ -440,267 +471,92 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     (categoryAnalytics.find((c) => c.id === 'espresso_drinks')?.revenue || 0) +
     (categoryAnalytics.find((c) => c.id === 'cold_signature')?.revenue || 0);
 
-  // 7. Enterprise Inventory Variance Report (Adapted per Business Activity — Empty when cleared/no orders)
-  const inventoryVarianceItems =
-    completedOrders.length === 0 || isDemoTransactionsClearedFor(businessType)
-      ? []
-      : isGym
-      ? [
-          {
-            id: 'var-gym-1',
-            item: 'بودرة واي بروتين أيزوليت (سيرفنج بالبار)',
-            unit: 'سكوب',
-            unitCost: 42,
-            theoreticalQty: 45,
-            actualQty: 47,
-            reason: 'زيادة معيار السكوب في تحضير مشروبات البروتين بار للأعضاء',
-          },
-          {
-            id: 'var-gym-2',
-            item: 'مكمل طاقة Pre-Workout (سيرفنج قبل التمرين)',
-            unit: 'سكوب',
-            unitCost: 28,
-            theoreticalQty: 32,
-            actualQty: 32,
-            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-          },
-          {
-            id: 'var-gym-3',
-            item: 'عبوات مياه معدنية ومشروبات طاقة بالثلاجة',
-            unit: 'عبوة',
-            unitCost: 8,
-            theoreticalQty: 85,
-            actualQty: 87,
-            reason: 'ضيافة كباتن التدريب الشخصي عند التعاقد مع مشتركين VIP',
-          },
-          {
-            id: 'var-gym-4',
-            item: 'ورق تقارير جهاز تحليل الجسم (InBody Rolls)',
-            unit: 'تقرير',
-            unitCost: 15,
-            theoreticalQty: 24,
-            actualQty: 25,
-            reason: 'إعادة طباعة تقرير InBody واحد بسبب ضبط الورق',
-          },
-        ]
-      : isElectrical
-      ? [
-          {
-            id: 'var-elc-1',
-            item: 'كابل نحاس السويدي 6 مم (قص بالمتر)',
-            unit: 'متر',
-            unitCost: 46,
-            theoreticalQty: 120,
-            actualQty: 121.5,
-            reason: 'هامش قص البكرات بالمتر للعملاء والفنيين',
-          },
-          {
-            id: 'var-elc-2',
-            item: 'خرطوم كهرباء مرن وخراطيم سقف (متر)',
-            unit: 'متر',
-            unitCost: 7,
-            theoreticalQty: 210,
-            actualQty: 210,
-            reason: 'مطابق تماماً لرصيد المخزن الفعلي (0% انحراف)',
-          },
-          {
-            id: 'var-elc-3',
-            item: 'شريط لحام كهرباء عازل أصلي (لفة)',
-            unit: 'لفة',
-            unitCost: 14,
-            theoreticalQty: 40,
-            actualQty: 41,
-            reason: 'عينة تجربة داخل المعرض',
-          },
-        ]
-      : isBookstore
-      ? [
-          {
-            id: 'var-bks-1',
-            item: 'ورق تصوير أبيض A4 80 جرام (بالورقة)',
-            unit: 'ورقة',
-            unitCost: 0.45,
-            theoreticalQty: 2500,
-            actualQty: 2540,
-            reason: 'فاقد طبيعي في ماكينة التصوير وتجربة الطباعة (أقل من 1.6%)',
-          },
-          {
-            id: 'var-bks-2',
-            item: 'سلك حلزوني وكعب تغليف ملازم ومذكرات',
-            unit: 'قطعة',
-            unitCost: 8,
-            theoreticalQty: 65,
-            actualQty: 66,
-            reason: 'استبدال سلك حلزوني واحد أثناء التغليف الحراري',
-          },
-          {
-            id: 'var-bks-3',
-            item: 'أفلام تغليف حراري (Lamination Pouches)',
-            unit: 'غلاف',
-            unitCost: 4,
-            theoreticalQty: 90,
-            actualQty: 90,
-            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-          },
-        ]
-      : isPerfumery
-      ? [
-          {
-            id: 'var-prf-1',
-            item: 'زيت خام سوفاج إكسترا سويسري (Givaudan)',
-            unit: 'جرام',
-            unitCost: 5.5,
-            theoreticalQty: 180,
-            actualQty: 183,
-            reason: 'قطرات إضافية لتعزيز التركيز أو عينات تجربة للعملاء',
-          },
-          {
-            id: 'var-prf-2',
-            item: 'زيت خام بكرات روج 540 سويسري (Luzi)',
-            unit: 'جرام',
-            unitCost: 7.0,
-            theoreticalQty: 140,
-            actualQty: 140,
-            reason: 'مطابق تماماً لرصيد أسطوانة الألومنيوم (0% انحراف)',
-          },
-          {
-            id: 'var-prf-3',
-            item: 'كحول إيثيلي طبي عالي النقاوة 96% ومثبت',
-            unit: 'مل',
-            unitCost: 0.25,
-            theoreticalQty: 1200,
-            actualQty: 1225,
-            reason: 'تطاير طبيعي طفيف أثناء الكبس والتحضير بالمعمل',
-          },
-          {
-            id: 'var-prf-4',
-            item: 'زجاجات كريستال وبمب كبس ذهبي 50 مل',
-            unit: 'زجاجة',
-            unitCost: 18,
-            theoreticalQty: 35,
-            actualQty: 36,
-            reason: 'استبدال بخاخ واحد للعميل ضمن ضمان التغليف',
-          },
-        ]
-      : isCoffeeMill
-      ? [
-          {
-            id: 'var-mil-1',
-            item: 'دقيق مخبوزات فاخر استخراج 72% (كجم)',
-            unit: 'كجم',
-            unitCost: 28,
-            theoreticalQty: 42.0,
-            actualQty: 42.6,
-            reason: 'نثر دقيق طبيعي على طاولة الفرد والتجهيز بالفرن',
-          },
-          {
-            id: 'var-mil-2',
-            item: 'زبدة طبيعي للكرواسون والباتيه (كجم)',
-            unit: 'كجم',
-            unitCost: 240,
-            theoreticalQty: 8.5,
-            actualQty: 8.5,
-            reason: 'مطابق تماماً لميزان العجين المعياري (0% انحراف)',
-          },
-        ]
-      : isFashion
-      ? [
-          {
-            id: 'var-fsh-1',
-            item: 'موديلات ملابس كاجوال وجينز (جرد الباركود)',
-            unit: 'قطعة',
-            unitCost: 420,
-            theoreticalQty: 28,
-            actualQty: 28,
-            reason: 'مطابق تماماً لجرد الرفوف والباركود (0% انحراف)',
-          },
-          {
-            id: 'var-fsh-2',
-            item: 'شنط تغليف مطبوعة واستيكرات باركود مقاسات',
-            unit: 'قطعة',
-            unitCost: 6,
-            theoreticalQty: 45,
-            actualQty: 47,
-            reason: 'تغليف هدايا واستبدال مقاسات للعملاء',
-          },
-        ]
-      : isSupermarket
-      ? [
-          {
-            id: 'var-mkt-1',
-            item: 'أجبان رومي وشيدر ولانشون بالوزن (ثلاجة الألبان)',
-            unit: 'كجم',
-            unitCost: 210,
-            theoreticalQty: 11.0,
-            actualQty: 11.2,
-            reason: 'هامش تقطيع وتغليف أطباق الميزان الإلكتروني',
-          },
-          {
-            id: 'var-mkt-2',
-            item: 'سلع البقالة الجافة والمعلبات (باركود)',
-            unit: 'عبوة',
-            unitCost: 45,
-            theoreticalQty: 120,
-            actualQty: 120,
-            reason: 'مطابق تماماً لجرد الباركود (0% انحراف)',
-          },
-        ]
-      : [
-          {
-            id: 'var-1',
-            item: 'لحم بقري بلدي مفروم وشرايح (كجم)',
-            unit: 'كجم',
-            unitCost: 380,
-            theoreticalQty: 8.5,
-            actualQty: 9.1,
-            reason: 'زيادة وزن الفرد في الكفتة والبرجر عن الريسبي المعياري',
-          },
-          {
-            id: 'var-2',
-            item: 'صدور دجاج فيليه وكرسبي (كجم)',
-            unit: 'كجم',
-            unitCost: 195,
-            theoreticalQty: 12.0,
-            actualQty: 12.2,
-            reason: 'انحراف طبيعي مقبول ضمن حدود التحضير (أقل من 2%)',
-          },
-          {
-            id: 'var-3',
-            item: 'جبنة موتزاريلا وشيدر طبيعي (كجم)',
-            unit: 'كجم',
-            unitCost: 240,
-            theoreticalQty: 6.4,
-            actualQty: 7.2,
-            reason: 'إكسترا جبنة على البيتزا والساندوتشات بدون تسجيلها كإضافة مدفوعة',
-          },
-          {
-            id: 'var-4',
-            item: 'بطاطس فارم فريتس نصف مقلية (كجم)',
-            unit: 'كجم',
-            unitCost: 65,
-            theoreticalQty: 18.0,
-            actualQty: 19.5,
-            reason: 'فاقد قلي وتقديم حصص أكبر في أطباق الصالة',
-          },
-          {
-            id: 'var-5',
-            item: 'زيت قلي عباد الشمس نقي (لتر)',
-            unit: 'لتر',
-            unitCost: 85,
-            theoreticalQty: 9.0,
-            actualQty: 9.0,
-            reason: 'مطابق تماماً للمعيار القياسي (0% انحراف)',
-          },
-          {
-            id: 'var-6',
-            item: 'حليب كامل الدسم وكريمة خفق (لتر)',
-            unit: 'لتر',
-            unitCost: 45,
-            theoreticalQty: 14.5,
-            actualQty: 15.0,
-            reason: 'هدير تبخير الحليب في بار الكافيه',
-          },
-        ];
+  // 7. Enterprise Inventory Variance Report (Computed dynamically from real sales + recorded wastage vouchers & waste audit logs)
+  const inventoryVarianceItems = React.useMemo(() => {
+    if (isDemoTransactionsClearedFor(businessType)) {
+      return [];
+    }
+    const itemsMap = new Map<
+      string,
+      {
+        id: string;
+        item: string;
+        unit: string;
+        unitCost: number;
+        theoreticalQty: number;
+        actualQty: number;
+        reason: string;
+      }
+    >();
+
+    const soldQtyByName = new Map<string, number>();
+    completedOrders.forEach((ord) => {
+      ord.items.forEach((it) => {
+        const key = (it.product.nameEg || it.product.nameAr || '').trim();
+        if (!key) return;
+        soldQtyByName.set(key, roundQuantity((soldQtyByName.get(key) || 0) + (it.quantity || 0)));
+      });
+    });
+
+    interface SavedWastageVoucher {
+      id?: string;
+      productName?: string;
+      quantity?: number;
+      unit?: string;
+      unitCost?: number;
+      reason?: string;
+    }
+    const wastageList = readEncryptedOrPlainHubState<SavedWastageVoucher[]>(
+      `hisba_inventory_wastage_v2_${businessType}`,
+      []
+    );
+    if (Array.isArray(wastageList)) {
+      wastageList.forEach((w, idx) => {
+        if (!w || (w.id === 'wst-101' && completedOrders.length === 0)) return;
+        const name = String(w.productName || '').trim();
+        const wastedQty = Number(w.quantity || 0);
+        if (!name || wastedQty <= 0) return;
+        const matchedProd = products.find(
+          (p) => p.nameEg === name || p.nameAr === name
+        );
+        const theoQty = soldQtyByName.get(name) || 0;
+        const existing = itemsMap.get(name);
+        if (existing) {
+          existing.actualQty = roundQuantity(existing.actualQty + wastedQty);
+          existing.reason = w.reason || existing.reason;
+        } else {
+          itemsMap.set(name, {
+            id: w.id || `wst-var-${idx}`,
+            item: name,
+            unit: w.unit || matchedProd?.unit || 'وحدة',
+            unitCost: Number(w.unitCost ?? matchedProd?.cost ?? 0),
+            theoreticalQty: theoQty,
+            actualQty: roundQuantity(theoQty + wastedQty),
+            reason: w.reason || 'إذن هالك وتالف مسجل من المخزن',
+          });
+        }
+      });
+    }
+
+    wasteOnlyEntries.forEach((entry, idx) => {
+      const title = (entry.title || entry.description || `هالك تشغيل #${idx + 1}`).trim();
+      const impact = Number(entry.amountImpact || 0);
+      if (impact <= 0) return;
+      if (!itemsMap.has(title)) {
+        itemsMap.set(title, {
+          id: entry.id || `audit-waste-${idx}`,
+          item: title,
+          unit: 'حركة',
+          unitCost: impact,
+          theoreticalQty: 0,
+          actualQty: 1,
+          reason: entry.reason || entry.details || 'تسوية هالك مسجلة بسجل الرقابة',
+        });
+      }
+    });
+
+    return Array.from(itemsMap.values());
+  }, [businessType, completedOrders, products, wasteOnlyEntries]);
 
   // 8. Delivery Drivers Financial Settlement (Enterprise Drivers Report)
   const driverSettlements = React.useMemo(() => {
@@ -716,7 +572,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     >();
 
     deliveryOrders.forEach((ord) => {
-      const dName = ord.deliveryDetails?.driverName || 'كابتن حسن عبدالله (طيار الفرع)';
+      const dName = ord.deliveryDetails?.driverName || 'طيار الفرع غير محدد';
       const existing = map.get(dName) || {
         driverName: dName,
         ordersCount: 0,
@@ -724,12 +580,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         deliveryFeesTotal: 0,
         cashToCollect: 0,
       };
-      const fee = ord.deliveryDetails?.deliveryFee || 25;
+      const fee = ord.deliveryDetails?.deliveryFee ?? 0;
       existing.ordersCount += 1;
-      existing.ordersRevenue += ord.total;
-      existing.deliveryFeesTotal += fee;
-      if (ord.paymentMethod === 'cash') {
-        existing.cashToCollect += ord.total;
+      existing.ordersRevenue = addMoney(existing.ordersRevenue, ord.total);
+      existing.deliveryFeesTotal = addMoney(existing.deliveryFeesTotal, fee);
+      const cashPortion =
+        ord.paymentMethod === 'cash'
+          ? ord.total
+          : ord.paymentMethod === 'split'
+          ? ord.splitCashAmount || 0
+          : ord.paymentMethod === 'credit'
+          ? ord.paidAmount || 0
+          : 0;
+      if (cashPortion > 0) {
+        existing.cashToCollect = addMoney(existing.cashToCollect, cashPortion);
       }
       map.set(dName, existing);
     });
@@ -970,7 +834,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
-      <div className="rounded-2xl border border-white/10 bg-[#0B0F14] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`h-2 w-2 rounded-full shrink-0 ${
@@ -982,18 +846,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               ? 'تقارير سحابية لحظية مُفعّلة — أي فاتورة أو تقرير Z من الكاشير يسمع هنا فوراً'
               : 'وضع محلي أوفلاين — اربط حساب Google لعرض تقارير الكاشير لحظياً على موبايلك'}
           </span>
-          <span className="px-2 py-0.5 rounded-lg bg-[#131A22] border border-white/10 font-mono text-[11px] text-emerald-300" dir="ltr">
+          <span className="px-2 py-0.5 rounded-lg bg-[#162032] border border-white/10 font-mono tabular-nums text-[11px] text-emerald-300" dir="ltr">
             {storeCloudCode}
           </span>
           {pendingOutboxCount > 0 && (
-            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-200 font-bold text-[11px]">
-              {pendingOutboxCount} حركة بانتظار المزامنة
+            <span className="text-amber-300 font-bold text-[11px] font-mono tabular-nums">
+              · {pendingOutboxCount} حركة بانتظار المزامنة
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {lastCloudSyncIso && (
-            <span className="text-[11px] text-slate-300 hidden sm:inline tabular-nums">
+            <span className="text-[11px] text-slate-300 hidden sm:inline font-mono tabular-nums">
               آخر تحديث:{' '}
               {new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG', {
                 hour: '2-digit',
@@ -1005,7 +869,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={onSyncNow}
-              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" />
               <span>تحديث التقارير</span>
@@ -1015,7 +879,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCloudModal}
-                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 ربط البث اللحظي
               </button>
@@ -1025,15 +889,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* ROW 1: EXECUTIVE INTERACTIVE FILTER BAR */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="md3-card p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-[#0B0F14]">
+          <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#0F172A]">
             <Filter className="h-3.5 w-3.5 text-emerald-600" />
             <span>نطاق التقرير</span>
           </span>
 
           {/* Period Selector */}
-          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF]">
+          <div className="md3-segmented">
             {[
               { id: 'today', label: 'اليوم' },
               { id: 'yesterday', label: 'الأمس' },
@@ -1044,10 +908,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 key={p.id}
                 type="button"
                 onClick={() => setPeriodFilter(p.id as any)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  periodFilter === p.id
-                    ? 'bg-[#0B0F14] text-white'
-                    : 'text-[#525A65] hover:text-[#0B0F14]'
+                className={`whitespace-nowrap shrink-0 cursor-pointer ${
+                  periodFilter === p.id ? 'is-active' : ''
                 }`}
               >
                 {p.label}
@@ -1060,7 +922,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <select
               value={channelFilter}
               onChange={(e) => setChannelFilter(e.target.value as any)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
             >
               <option value="all">كل قنوات البيع (شامل)</option>
               {showDineIn && (
@@ -1091,7 +953,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <select
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value as any)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600"
+            className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
           >
             <option value="all">كل طرق الدفع</option>
             <option value="cash">كاش فقط</option>
@@ -1104,25 +966,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Actions: Export Excel, Print */}
         <div className="flex items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={exportToExcel}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             <span>تصدير Excel</span>
           </button>
 
           <button
+            type="button"
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-white border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#334155] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5 text-slate-600" />
+            <Printer className="h-3.5 w-3.5 text-[#64748B]" />
             <span>طباعة</span>
           </button>
         </div>
       </div>
 
       {/* ROW 2: 8 EXECUTIVE ANALYTICS & FORENSIC SUB-TABS */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         {[
           {
             id: 'Enterprise_channels',
@@ -1177,86 +1041,81 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               (tab.id !== 'pnl' && tab.id !== 'menu_engineering')
           )
           .map((tab) => {
-          const Icon = tab.icon;
-          const active = activeReportSubTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveReportSubTab(tab.id as any)}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-[#525A65] hover:bg-[#F4F4F2] hover:text-[#0B0F14]'
-              }`}
-            >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-[#737B86]'}`} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+            const Icon = tab.icon;
+            const active = activeReportSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveReportSubTab(tab.id as any)}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                }`}
+              >
+                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-[#64748B]'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
       </div>
 
       {/* ROW 2.5: EXECUTIVE KPI LEDGER STRIP FOR REPORTS */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E4E4DF]">
-        <div className="p-4">
-          <div className="text-[11px] font-semibold text-[#525A65]">صافي المبيعات</div>
-          <div className="text-lg font-bold font-mono text-[#0B0F14] mt-1 tabular-nums">
-            {formatCurrency(netSales, currency, dialect)}
-          </div>
-          <div className="text-[11px] text-[#737B86] font-mono mt-1 tabular-nums">
-            {filteredOrders.length} فاتورة مسجلة
-          </div>
-        </div>
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <MetricCell
+          label="صافي المبيعات"
+          value={formatCurrency(netSales, currency, dialect)}
+          footnote={
+            <span className="font-mono tabular-nums">{filteredOrders.length} فاتورة مسجلة</span>
+          }
+        />
 
         {userRole !== 'cashier' && (
-          <div className="p-4">
-            <div className="text-[11px] font-semibold text-[#525A65]">تكلفة البضاعة (COGS)</div>
-            <div className="text-lg font-bold font-mono text-rose-700 mt-1 tabular-nums">
-              {formatCurrency(estimatedCogs, currency, dialect)}
-            </div>
-            <div className="text-[11px] text-rose-600 font-mono mt-1 tabular-nums">
-              {netSales > 0 ? ((estimatedCogs / netSales) * 100).toFixed(1) : '0.0'}% من الإيراد
-            </div>
-          </div>
+          <MetricCell
+            label="تكلفة البضاعة (COGS)"
+            value={formatCurrency(estimatedCogs, currency, dialect)}
+            tone="danger"
+            footnote={
+              <span className="font-mono tabular-nums text-rose-600">
+                {netSales > 0 ? ((estimatedCogs / netSales) * 100).toFixed(1) : '0.0'}% من الإيراد
+              </span>
+            }
+          />
         )}
 
-        <div className="p-4">
-          <div className="text-[11px] font-semibold text-[#525A65]">المصروفات التشغيلية</div>
-          <div className="text-lg font-bold font-mono text-amber-700 mt-1 tabular-nums">
-            {formatCurrency(totalExpenses, currency, dialect)}
-          </div>
-          <div className="text-[11px] text-[#737B86] mt-1">
-            سندات صرف وخزينة
-          </div>
-        </div>
+        <MetricCell
+          label="المصروفات التشغيلية"
+          value={formatCurrency(totalExpenses, currency, dialect)}
+          tone="warning"
+          footnote="سندات صرف وخزينة"
+        />
 
         {userRole !== 'cashier' && (
-          <div className="p-4 bg-[#0B0F14] text-white">
-            <div className="text-[11px] font-semibold text-slate-300">صافي أرباح التشغيل</div>
-            <div className="text-lg font-bold font-mono text-emerald-400 mt-1 tabular-nums">
-              {formatCurrency(netOperatingProfit, currency, dialect)}
-            </div>
-            <div className="text-[11px] text-emerald-300/90 font-mono mt-1 font-semibold tabular-nums">
-              هامش: {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : '0.0'}%
-            </div>
-          </div>
+          <MetricCell
+            label="صافي أرباح التشغيل"
+            value={formatCurrency(netOperatingProfit, currency, dialect)}
+            tone="obsidian"
+            footnote={
+              <span className="font-mono tabular-nums text-emerald-300">
+                هامش: {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : '0.0'}%
+              </span>
+            }
+          />
         )}
 
-        <div className="p-4 col-span-2 md:col-span-1">
-          <div className="text-[11px] font-semibold text-[#525A65]">ضريبة القيمة المضافة المحصلة</div>
-          <div className="text-lg font-bold font-mono text-[#0B0F14] mt-1 tabular-nums">
-            {formatCurrency(totalTaxCollected, currency, dialect)}
-          </div>
-          <div className="text-[11px] text-[#737B86] mt-1">
-            ضريبة محصلة فعلياً من الفواتير
-          </div>
+        <div className="col-span-2 md:col-span-1">
+          <MetricCell
+            label="ضريبة القيمة المضافة المحصلة"
+            value={formatCurrency(totalTaxCollected, currency, dialect)}
+            footnote="ضريبة محصلة فعلياً من الفواتير"
+          />
         </div>
       </div>
 
       {/* Email Dispatched Toast */}
       {emailSentToast && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
             <span>{emailSentToast}</span>
@@ -1270,10 +1129,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {activeReportSubTab === 'Enterprise_channels' && (
         <div className="space-y-5">
           {/* 1. Order Channels / Activity Revenue Matrix */}
-          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E4E4DF]">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
                   <Layers className="h-4 w-4 text-emerald-600" />
                   <span>
                     {isGym
@@ -1285,17 +1144,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : 'تحليل المبيعات حسب قنوات التشغيل (الصالة / التيك أواي / الدليفري)'}
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   {isGym
                     ? 'مقارنة إيرادات اشتراكات العضوية مقابل جلسات التدريب الشخصي PT ومبيعات البروتين بار'
                     : 'مقارنة أداء قنوات البيع من حيث عدد الفواتير، متوسط الفاتورة، ونسبة المساهمة'}
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-xs tabular-nums">
-                {realGrowthPct !== null
-                  ? `معدل النمو مقارنة بأمس: ${realGrowthPct >= 0 ? '+' : ''}${realGrowthPct.toFixed(1)}%`
-                  : `${completedOrders.length} فاتورة فعلية في النطاق المحدد`}
-              </span>
+              <StatusIndicator
+                tone="success"
+                label={
+                  realGrowthPct !== null
+                    ? `معدل النمو مقارنة بأمس: ${realGrowthPct >= 0 ? '+' : ''}${realGrowthPct.toFixed(1)}%`
+                    : `${completedOrders.length} فاتورة فعلية في النطاق المحدد`
+                }
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1417,15 +1279,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={ch.id}
-                    className="rounded-2xl border border-[#E4E4DF] bg-[#F9F9F7] p-5 space-y-4"
+                    className="md3-card-interactive bg-[#F8FAFC] p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="space-y-1.5">
-                        <div className="inline-flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm">
+                        <div className="inline-flex items-center gap-1.5 font-bold text-[#0F172A] text-xs sm:text-sm">
                           <Icon className="h-4 w-4 text-emerald-600 shrink-0" />
                           <span>{ch.title}</span>
                         </div>
-                        <div className="text-2xl font-bold font-mono text-slate-900 tracking-tight tabular-nums">
+                        <div className="text-2xl font-extrabold font-mono text-[#0F172A] tracking-tight tabular-nums">
                           {formatCurrency(ch.revenue, currency, dialect)}
                         </div>
                       </div>
@@ -1454,31 +1316,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className="text-xs font-bold font-mono text-slate-900 tabular-nums">
+                          <span className="text-xs font-extrabold font-mono text-[#0F172A] tabular-nums">
                             {safePct.toFixed(0)}%
                           </span>
-                          <span className="text-[10px] font-medium text-slate-500">
+                          <span className="text-[10px] font-medium text-[#64748B]">
                             الحصة
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200 text-[11px]">
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E5E7EB] text-[11px]">
                       <div>
-                        <span className="text-slate-500 block">عدد الطلبات</span>
-                        <strong className="font-mono text-slate-900 tabular-nums">
+                        <span className="text-[#64748B] block">عدد الطلبات</span>
+                        <strong className="font-mono text-[#0F172A] tabular-nums">
                           {ch.ordersCount} طلب
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">متوسط الفاتورة</span>
-                        <strong className="font-mono text-slate-900 tabular-nums">
+                        <span className="text-[#64748B] block">متوسط الفاتورة</span>
+                        <strong className="font-mono text-[#0F172A] tabular-nums">
                           {avgOrder.toFixed(0)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">نسبة المساهمة</span>
+                        <span className="text-[#64748B] block">نسبة المساهمة</span>
                         <strong className="font-mono text-emerald-700 tabular-nums">
                           {ch.sharePct.toFixed(1)}%
                         </strong>
@@ -1491,10 +1353,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* 2. Sales & Cost % by Category Table */}
-          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E4E4DF]">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#0B0F14] flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-emerald-600" />
                   <span>
                     {!isGym && !isElectrical && !isBookstore && !isFashion && !isPerfumery
@@ -1502,38 +1364,38 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : 'أداء الأقسام ونسبة التكلفة المباشرة (COGS)'}
                   </span>
                 </h3>
-                <p className="text-xs text-[#525A65] mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   تحليل إيرادات كل قسم رئيسي ومقارنتها بتكلفة الخامات المباشرة وصافي الربح المحقق
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#E4E4DF]">
-              <table className="w-full text-right text-xs">
+            <div className="md3-table-wrap">
+              <table className="md3-table">
                 <thead>
-                  <tr className="border-b border-[#E4E4DF] bg-[#F9F9F7] text-[#525A65] font-bold">
-                    <th className="p-3">القسم الرئيسي</th>
-                    <th className="p-3">الكمية المباعة</th>
-                    <th className="p-3">إجمالي المبيعات</th>
-                    <th className="p-3">تكلفة الخامات (COGS)</th>
-                    <th className="p-3">نسبة التكلفة</th>
-                    <th className="p-3">مجمل الربح الصافي</th>
+                  <tr>
+                    <th>القسم الرئيسي</th>
+                    <th>الكمية المباعة</th>
+                    <th>إجمالي المبيعات</th>
+                    <th>تكلفة الخامات (COGS)</th>
+                    <th>نسبة التكلفة</th>
+                    <th>مجمل الربح الصافي</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
+                <tbody>
                   {categoryAnalytics.map((cat) => (
-                    <tr key={cat.id} className="hover:bg-[#F9F9F7] transition-colors">
-                      <td className="p-3 font-bold text-slate-900">{cat.name}</td>
-                      <td className="p-3 font-mono font-semibold text-slate-700 tabular-nums">
+                    <tr key={cat.id}>
+                      <td className="font-bold text-[#0F172A]">{cat.name}</td>
+                      <td className="font-mono font-semibold text-[#475569] tabular-nums">
                         {cat.soldQty} وحدة
                       </td>
-                      <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
+                      <td className="font-mono font-bold text-[#0F172A] tabular-nums">
                         {formatCurrency(cat.revenue, currency, dialect)}
                       </td>
-                      <td className="p-3 font-mono font-semibold text-rose-700 tabular-nums">
+                      <td className="font-mono font-semibold text-rose-700 tabular-nums">
                         {formatCurrency(cat.cogs, currency, dialect)}
                       </td>
-                      <td className="p-3 font-mono font-bold tabular-nums">
+                      <td className="font-mono font-bold tabular-nums">
                         <span
                           className={
                             cat.foodCostPct > 45 ? 'text-rose-700' : 'text-emerald-700'
@@ -1542,7 +1404,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {cat.foodCostPct.toFixed(1)}%
                         </span>
                       </td>
-                      <td className="p-3 font-mono font-bold text-emerald-700 tabular-nums">
+                      <td className="font-mono font-bold text-emerald-700 tabular-nums">
                         +{formatCurrency(cat.profit, currency, dialect)}
                       </td>
                     </tr>
@@ -1555,53 +1417,51 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {/* 3. Official VAT Tax & Payment Methods Reconciliation Table */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Tax / VAT Table */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <div className="md3-card p-5 space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+                <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
                   <Receipt className="h-4 w-4 text-emerald-600" />
                   <span>التقرير الضريبي الرسمي (VAT 14%)</span>
                 </h3>
-                <span className="text-[11px] font-semibold bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-md border border-amber-200">
-                  جاهز للإقرار الضريبي
-                </span>
+                <StatusIndicator tone="warning" label="جاهز للإقرار الضريبي" />
               </div>
 
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">إجمالي المبيعات قبل الخصم والضريبة</span>
-                  <strong className="font-mono text-slate-900 tabular-nums">
+                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                  <span className="text-[#475569] font-semibold">إجمالي المبيعات قبل الخصم والضريبة</span>
+                  <strong className="font-mono text-[#0F172A] tabular-nums">
                     {formatCurrency(grossSales, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">إجمالي الخصومات الممنوحة (−)</span>
+                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                  <span className="text-[#475569] font-semibold">إجمالي الخصومات الممنوحة (−)</span>
                   <strong className="font-mono text-rose-700 tabular-nums">
                     -{formatCurrency(totalDiscountValue, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">صافي المبيعات الخاضعة للضريبة</span>
-                  <strong className="font-mono text-slate-900 tabular-nums">
+                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                  <span className="text-[#475569] font-semibold">صافي المبيعات الخاضعة للضريبة</span>
+                  <strong className="font-mono text-[#0F172A] tabular-nums">
                     {formatCurrency(netSales, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-lg bg-amber-50/70 border border-amber-200">
-                  <span className="text-amber-900 font-semibold">
+                <div className="flex justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                  <span className="text-amber-900 font-bold">
                     ضريبة القيمة المضافة المحصلة (VAT 14%)
                   </span>
                   <strong className="font-mono font-bold text-amber-800 tabular-nums">
                     {formatCurrency(totalTaxCollected, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">إجمالي رسوم توصيل الدليفري</span>
+                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                  <span className="text-[#475569] font-semibold">إجمالي رسوم توصيل الدليفري</span>
                   <strong className="font-mono text-sky-700 tabular-nums">
                     {formatCurrency(totalDeliveryFees, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm">
-                  <span className="text-emerald-900 font-bold">الإجمالي الشامل المحصل</span>
-                  <strong className="font-mono font-bold text-emerald-700 tabular-nums">
+                <div className="flex justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm">
+                  <span className="text-emerald-900 font-extrabold">الإجمالي الشامل المحصل</span>
+                  <strong className="font-mono font-extrabold text-emerald-700 tabular-nums">
                     {formatCurrency(totalGrossWithTaxAndDelivery, currency, dialect)}
                   </strong>
                 </div>
@@ -1609,9 +1469,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Payment Methods Breakdown Table */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <div className="md3-card p-5 space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+                <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
                   <Calculator className="h-4 w-4 text-emerald-600" />
                   <span>تقرير طرق التحصيل والمدفوعات</span>
                 </h3>
@@ -1623,29 +1483,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     label: 'النقدية بالدرج (كاش)',
                     amount: cashSalesTotal,
                     icon: Banknote,
-                    tint: 'bg-emerald-50/70 border-emerald-200 text-emerald-900',
                     iconColor: 'text-emerald-600',
+                    amountColor: 'text-emerald-700',
                   },
                   {
                     label: 'بطاقات بنكية وفيزا',
                     amount: cardSalesTotal,
                     icon: CreditCard,
-                    tint: 'bg-sky-50/70 border-sky-200 text-sky-900',
                     iconColor: 'text-sky-600',
+                    amountColor: 'text-sky-700',
                   },
                   {
                     label: 'إنستا باي ومحافظ إلكترونية',
                     amount: instapaySalesTotal,
                     icon: Smartphone,
-                    tint: 'bg-slate-50 border-slate-200 text-slate-900',
-                    iconColor: 'text-slate-600',
+                    iconColor: 'text-[#475569]',
+                    amountColor: 'text-[#0F172A]',
                   },
                   {
                     label: 'مبيعات آجلة على الحساب (ذمم)',
                     amount: creditDueTotal,
                     icon: BookOpen,
-                    tint: 'bg-rose-50/70 border-rose-200 text-rose-900',
                     iconColor: 'text-rose-600',
+                    amountColor: 'text-rose-700',
                   },
                 ].map((pm, idx) => {
                   const totalPayments = Math.max(
@@ -1657,18 +1517,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   return (
                     <div
                       key={idx}
-                      className={`p-3 rounded-lg border flex items-center justify-between ${pm.tint}`}
+                      className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between"
                     >
                       <div className="flex items-center gap-2.5">
-                        <PmIcon className={`h-4 w-4 shrink-0 ${pm.iconColor}`} />
+                        <div className="h-8 w-8 rounded-lg bg-white border border-[#E5E7EB] flex items-center justify-center shrink-0">
+                          <PmIcon className={`h-4 w-4 shrink-0 ${pm.iconColor}`} />
+                        </div>
                         <div>
-                          <div className="font-bold">{pm.label}</div>
-                          <div className="text-[11px] opacity-75 font-mono mt-0.5 tabular-nums">
+                          <div className="font-bold text-[#0F172A]">{pm.label}</div>
+                          <div className="text-[11px] text-[#64748B] font-mono mt-0.5 tabular-nums">
                             نسبة التحصيل: {pct.toFixed(1)}%
                           </div>
                         </div>
                       </div>
-                      <div className="font-mono font-bold text-sm tabular-nums">
+                      <div className={`font-mono font-extrabold text-sm tabular-nums ${pm.amountColor}`}>
                         {formatCurrency(pm.amount, currency, dialect)}
                       </div>
                     </div>
@@ -1678,62 +1540,64 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900">
+          <div className="md3-card p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
+              <h3 className="text-sm font-extrabold text-[#0F172A]">
                 سجل الفواتير الصادرة ({filteredOrders.length})
               </h3>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-[#64748B]">
                 {canUserDeleteInvoice(userRole)
                   ? 'صلاحية المالك: عرض وحذف الفواتير متاح'
                   : 'صلاحية الكاشير: عرض مبيعاتك فقط (الحذف مغلق)'}
               </span>
             </div>
             {filteredOrders.length === 0 ? (
-              <div className="py-6 text-center text-xs font-bold text-slate-400">
-                لا توجد فواتير مطابقة للفلتر الحالي.
-              </div>
+              <EmptyStateView
+                icon={<Receipt className="h-5 w-5" />}
+                title="لا توجد فواتير مطابقة"
+                description="لا توجد فواتير مطابقة للفلتر الحالي."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+              <div className="md3-table-wrap">
+                <table className="md3-table">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                      <th className="p-2.5">رقم الفاتورة</th>
-                      <th className="p-2.5">الوقت</th>
-                      <th className="p-2.5">الكاشير</th>
-                      <th className="p-2.5">القناة</th>
-                      <th className="p-2.5">طريقة الدفع</th>
-                      <th className="p-2.5">الإجمالي</th>
+                    <tr>
+                      <th>رقم الفاتورة</th>
+                      <th>الوقت</th>
+                      <th>الكاشير</th>
+                      <th>القناة</th>
+                      <th>طريقة الدفع</th>
+                      <th>الإجمالي</th>
                       {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
-                        <th className="p-2.5 text-center">إجراء</th>
+                        <th className="text-center">إجراء</th>
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                  <tbody>
                     {filteredOrders.slice(0, 50).map((invoice) => (
-                      <tr key={invoice.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono font-bold text-slate-900">
+                      <tr key={invoice.id}>
+                        <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                           {invoice.orderNumber}
                         </td>
-                        <td className="p-2.5 text-slate-600">{invoice.timestamp}</td>
-                        <td className="p-2.5 font-semibold">{invoice.cashierName}</td>
-                        <td className="p-2.5">
+                        <td className="text-[#64748B] font-mono tabular-nums">{invoice.timestamp}</td>
+                        <td className="font-semibold text-[#0F172A]">{invoice.cashierName}</td>
+                        <td>
                           {invoice.orderType === 'dine_in'
                             ? 'صالة'
                             : invoice.orderType === 'delivery'
                             ? 'دليفري'
                             : 'تيك أواي'}
                         </td>
-                        <td className="p-2.5 font-mono">{invoice.paymentMethod}</td>
-                        <td className="p-2.5 font-mono font-bold tabular-nums text-emerald-700">
+                        <td className="font-mono text-[#334155]">{invoice.paymentMethod}</td>
+                        <td className="font-mono font-bold tabular-nums text-emerald-700">
                           {formatCurrency(invoice.total, currency, dialect)}
                         </td>
                         {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
-                          <td className="p-2.5 text-center">
+                          <td className="text-center">
                             <button
                               type="button"
                               onClick={() => onDeleteInvoice(invoice.id)}
-                              className="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               حذف
                             </button>
@@ -1755,140 +1619,128 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {activeReportSubTab === 'Enterprise_variance' && (
         <div className="space-y-5">
           {/* 1. Inventory Variance Report */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
                   <Scale className="h-4 w-4 text-emerald-600" />
                   <span>تقرير الانحراف المعياري للمخزون والريسبي</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   يقارن بين الاستهلاك النظري المفترض حسب الريسبي للمبيعات وبين الجرد الفعلي لكشف الهدر أو العجز
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-semibold text-xs font-mono tabular-nums">
-                إجمالي قيمة انحراف الخامات: -
-                {inventoryVarianceItems
+              <StatusIndicator
+                tone="danger"
+                label={`قيمة انحراف الخامات: -${inventoryVarianceItems
                   .reduce(
                     (s, v) => s + Math.max(0, v.actualQty - v.theoreticalQty) * v.unitCost,
                     0
                   )
-                  .toFixed(0)}{' '}
-                ج.م
-              </span>
+                  .toFixed(0)} ج.م`}
+              />
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                    <th className="p-3">الخامة / المكون الأساسي</th>
-                    <th className="p-3">الاستهلاك النظري</th>
-                    <th className="p-3">الاستهلاك الفعلي (الجرد)</th>
-                    <th className="p-3">كمية الانحراف</th>
-                    <th className="p-3">قيمة العجز</th>
-                    <th className="p-3">التشخيص التلقائي للسبب</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-800">
-                  {inventoryVarianceItems.length === 0 ? (
+            {inventoryVarianceItems.length === 0 ? (
+              <EmptyStateView
+                icon={<Scale className="h-5 w-5" />}
+                title="لا توجد بيانات انحراف معياري مسجلة حتى الآن"
+                description="يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون."
+              />
+            ) : (
+              <div className="md3-table-wrap">
+                <table className="md3-table">
+                  <thead>
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-xs text-slate-500">
-                        لا توجد بيانات انحراف معياري مسجلة حتى الآن — يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون.
-                      </td>
+                      <th>الخامة / المكون الأساسي</th>
+                      <th>الاستهلاك النظري</th>
+                      <th>الاستهلاك الفعلي (الجرد)</th>
+                      <th>كمية الانحراف</th>
+                      <th>قيمة العجز</th>
+                      <th>التشخيص التلقائي للسبب</th>
                     </tr>
-                  ) : (
-                    inventoryVarianceItems.map((v) => {
+                  </thead>
+                  <tbody>
+                    {inventoryVarianceItems.map((v) => {
                       const diffQty = v.actualQty - v.theoreticalQty;
                       const diffCost = diffQty * v.unitCost;
                       const diffPct =
                         v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
                       return (
-                        <tr key={v.id} className="hover:bg-slate-50">
-                          <td className="p-3 font-bold text-slate-900">{v.item}</td>
-                          <td className="p-3 font-mono font-medium text-slate-700 tabular-nums">
+                        <tr key={v.id}>
+                          <td className="font-bold text-[#0F172A]">{v.item}</td>
+                          <td className="font-mono font-semibold text-[#475569] tabular-nums">
                             {v.theoreticalQty} {v.unit}
                           </td>
-                          <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
+                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
                             {v.actualQty} {v.unit}
                           </td>
-                          <td className="p-3 font-mono font-bold tabular-nums">
+                          <td className="font-mono font-bold tabular-nums">
                             {diffQty <= 0.01 ? (
-                              <span className="text-emerald-700">0.00 (مطابق)</span>
+                              <StatusIndicator tone="success" label="0.00 (مطابق)" />
                             ) : (
                               <span className="text-rose-700">
                                 +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
                               </span>
                             )}
                           </td>
-                          <td className="p-3 font-mono font-bold tabular-nums">
+                          <td className="font-mono font-bold tabular-nums">
                             {diffCost <= 1 ? (
                               <span className="text-emerald-700">0 ج.م</span>
                             ) : (
                               <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
                             )}
                           </td>
-                          <td className="p-3 text-slate-600">{v.reason}</td>
+                          <td className="text-[#475569]">{v.reason}</td>
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* 2. Waste vs Return to Stock + Delivery Drivers Settlement */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Waste vs Return to Stock */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-              <div className="pb-2.5 border-b border-slate-200">
-                <h3 className="text-sm font-bold text-slate-900">
+            <div className="md3-card p-5 space-y-4">
+              <div className="pb-2.5 border-b border-[#E5E7EB]">
+                <h3 className="text-sm font-extrabold text-[#0F172A]">
                   تحليل المرتجعات: هالك فعلي مقابل مرتجع سليم للمخزن
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   يفصل بين الأصناف التي تلفت بعد دخولها التحضير وبين الأصناف التي أُلغيت وعادت للمخزن
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1">
-                  <span className="text-xs font-semibold text-rose-800 flex items-center gap-1.5">
-                    <Flame className="h-3.5 w-3.5 text-rose-600" />
-                    <span>هالك بعد التحضير</span>
-                  </span>
-                  <div className="text-xl font-bold font-mono text-rose-700 tabular-nums">
-                    {formatCurrency(totalWasteCostValue, currency, dialect)}
-                  </div>
-                  <p className="text-[11px] text-rose-700/90">
-                    تم خصمه نهائياً من المخزون ولا يعود للرف
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
-                  <span className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
-                    <RefreshCw className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>مرتجع سليم للمخزن</span>
-                  </span>
-                  <div className="text-xl font-bold font-mono text-emerald-700 tabular-nums">
-                    {formatCurrency(totalReturnToStockValue, currency, dialect)}
-                  </div>
-                  <p className="text-[11px] text-emerald-700/90">
-                    إلغاء قبل التحضير — تمت إعادته لرصيد المخزن
-                  </p>
-                </div>
+              <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+                <MetricCell
+                  label="هالك بعد التحضير"
+                  value={formatCurrency(totalWasteCostValue, currency, dialect)}
+                  footnote="تم خصمه نهائياً من المخزون ولا يعود للرف"
+                  tone="danger"
+                  icon={<Flame className="h-4 w-4 text-rose-600" />}
+                />
+                <MetricCell
+                  label="مرتجع سليم للمخزن"
+                  value={formatCurrency(totalReturnToStockValue, currency, dialect)}
+                  footnote="إلغاء قبل التحضير — تمت إعادته لرصيد المخزن"
+                  tone="success"
+                  icon={<RefreshCw className="h-4 w-4 text-emerald-600" />}
+                />
               </div>
             </div>
 
             {/* Delivery Drivers Financial Settlement OR PT Trainers Commission Settlement */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-              <div className="pb-2.5 border-b border-slate-200 flex items-center justify-between">
+            <div className="md3-card p-5 space-y-3">
+              <div className="pb-2.5 border-b border-[#E5E7EB] flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
                     {isGym ? (
                       <UserCheck className="h-4 w-4 text-emerald-600" />
                     ) : (
-                      <Bike className="h-4 w-4 text-slate-700" />
+                      <Bike className="h-4 w-4 text-[#475569]" />
                     )}
                     <span>
                       {isGym
@@ -1896,7 +1748,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : 'تقرير تصفية عهدة الطيارين والمناديب'}
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-[#64748B] mt-0.5">
                     {isGym
                       ? 'حصر جلسات التدريب الشخصي PT المنفذة ونسبة عمولة كل كابتن مدرب'
                       : 'المبالغ النقدية المطلوب تحصيلها من كل طيار/مندوب في نهاية الوردية'}
@@ -1904,25 +1756,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                      <th className="p-2.5">{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
-                      <th className="p-2.5">{isGym ? 'باقات وحصص PT' : 'عدد الطلبات'}</th>
-                      <th className="p-2.5">{isGym ? 'عمولة الكابتن (30%)' : 'رسوم التوصيل'}</th>
-                      <th className="p-2.5">{isGym ? 'صافي إيراد الجيم' : 'المطلوب توريده للخزينة'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-800">
-                    {(!isGym && driverSettlements.length === 0) ? (
+              {!isGym && driverSettlements.length === 0 ? (
+                <EmptyStateView
+                  icon={<Bike className="h-5 w-5" />}
+                  title="لا توجد طلبات توصيل مسجلة"
+                  description="لا توجد طلبات توصيل (دليفري) مسجلة في هذه الفترة حتى الآن."
+                />
+              ) : (
+                <div className="md3-table-wrap">
+                  <table className="md3-table">
+                    <thead>
                       <tr>
-                        <td colSpan={4} className="p-4 text-center text-slate-500 font-medium">
-                          لا توجد طلبات توصيل (دليفري) مسجلة في هذه الفترة حتى الآن.
-                        </td>
+                        <th>{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
+                        <th>{isGym ? 'باقات وحصص PT' : 'عدد الطلبات'}</th>
+                        <th>{isGym ? 'عمولة الكابتن (30%)' : 'رسوم التوصيل'}</th>
+                        <th>{isGym ? 'صافي إيراد الجيم' : 'المطلوب توريده للخزينة'}</th>
                       </tr>
-                    ) : (
-                      (isGym
+                    </thead>
+                    <tbody>
+                      {(isGym
                         ? [
                             {
                               driverName: 'كابتن سيف الدين طارق (Head Coach)',
@@ -1945,25 +1797,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           ]
                         : driverSettlements
                       ).map((drv, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-2.5 font-bold text-slate-900">
-                            {drv.driverName}
-                          </td>
-                          <td className="p-2.5 font-mono font-medium tabular-nums">
+                        <tr key={idx}>
+                          <td className="font-bold text-[#0F172A]">{drv.driverName}</td>
+                          <td className="font-mono font-semibold tabular-nums">
                             {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
                           </td>
-                          <td className="p-2.5 font-mono text-sky-700 font-semibold tabular-nums">
+                          <td className="font-mono text-sky-700 font-bold tabular-nums">
                             {drv.deliveryFeesTotal} ج.م
                           </td>
-                          <td className="p-2.5 font-mono font-bold text-emerald-700 tabular-nums">
+                          <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
                             {drv.cashToCollect} ج.م
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1971,17 +1821,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* SUB-TAB 0: THE 5 RECEIPTS & OWNER EMAIL */}
       {activeReportSubTab === 'five_receipts' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div className="md3-card p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E7EB]">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
                 <Mail className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                   الإشعارات الرقابية المرسلة لبريد الإدارة العامة
                 </h3>
-                <span className="text-xs font-mono text-slate-600">{ownerEmail}</span>
+                <span className="text-xs font-mono text-[#64748B]">{ownerEmail}</span>
               </div>
             </div>
 
@@ -1990,7 +1840,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 type="button"
                 disabled={isSendingEmail}
                 onClick={() => handleDispatchAlertEmail(false)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-xs transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>
@@ -2005,7 +1855,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   setCopiedReport(true);
                   setTimeout(() => setCopiedReport(false), 2000);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedReport ? 'تم النسخ' : 'نسخ التقرير'}
               </button>
@@ -2013,19 +1863,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* Compact Settings Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#F8FAFC] p-4 rounded-2xl border border-[#E5E7EB]">
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">البريد الإلكتروني للإدارة</label>
+              <label className="block text-[#0F172A] font-bold mb-1">البريد الإلكتروني للإدارة</label>
               <input
                 type="email"
                 dir="ltr"
                 value={ownerEmail}
                 onChange={(e) => handleSaveEmail(e.target.value)}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 font-mono text-slate-900"
+                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">
+              <label className="block text-[#0F172A] font-bold mb-1">
                 حد الإرسال التلقائي (عدد البونات)
               </label>
               <input
@@ -2036,11 +1886,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onChange={(e) =>
                   setVoidOrdersThreshold(Math.max(1, parseInt(e.target.value) || 5))
                 }
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 font-mono font-bold text-rose-700 tabular-nums"
+                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono font-bold text-rose-700 tabular-nums focus:outline-none focus:border-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">
+              <label className="block text-[#0F172A] font-bold mb-1">
                 حد نسبة الخصم (%)
               </label>
               <input
@@ -2051,16 +1901,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onChange={(e) =>
                   setDiscountPctThreshold(Math.max(1, parseInt(e.target.value) || 10))
                 }
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 font-mono font-bold text-slate-900 tabular-nums"
+                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono font-bold text-[#0F172A] tabular-nums focus:outline-none focus:border-[#0F172A]"
               />
             </div>
           </div>
 
           {/* Visual Receipts Grid */}
           {flaggedReceipts.length === 0 ? (
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-8 text-center text-xs font-medium text-slate-500">
-              لا توجد فواتير ملغاة أو بخصومات استثنائية في هذه الوردية حتى الآن.
-            </div>
+            <EmptyStateView
+              icon={<Receipt className="h-5 w-5" />}
+              title="سجل الرقابة نظيف تماماً"
+              description="لا توجد فواتير ملغاة أو بخصومات استثنائية في هذه الوردية حتى الآن."
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {flaggedReceipts.map((bon, idx) => {
@@ -2068,26 +1920,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={bon.id}
-                    className="rounded-xl bg-slate-50 text-slate-900 p-3.5 border border-slate-200 flex flex-col justify-between text-[11px]"
+                    className="rounded-2xl bg-[#F8FAFC] text-[#0F172A] p-3.5 border border-[#E5E7EB] flex flex-col justify-between text-[11px]"
                   >
                     <div>
-                      <div className="flex items-center justify-between border-b border-dashed border-slate-300 pb-2 mb-2">
-                        <span className="font-bold text-xs text-slate-900">
+                      <div className="flex items-center justify-between border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
+                        <span className="font-extrabold text-xs text-[#0F172A]">
                           بون {idx + 1}
                         </span>
-                        <span className="font-mono font-bold text-slate-700 tabular-nums">
+                        <span className="font-mono font-bold text-[#475569] tabular-nums">
                           #{bon.orderNumber}
                         </span>
                       </div>
 
-                      <div className="space-y-0.5 text-[11px] text-slate-500 border-b border-dashed border-slate-300 pb-2 mb-2">
+                      <div className="space-y-0.5 text-[11px] text-[#64748B] border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
                         <div className="flex justify-between">
                           <span>الوقت:</span>
-                          <strong className="text-slate-900 font-mono tabular-nums">{bon.timestamp}</strong>
+                          <strong className="text-[#0F172A] font-mono tabular-nums">{bon.timestamp}</strong>
                         </div>
                         <div className="flex justify-between">
                           <span>الكاشير:</span>
-                          <strong className="text-slate-900">{bon.cashierName}</strong>
+                          <strong className="text-[#0F172A]">{bon.cashierName}</strong>
                         </div>
                       </div>
 
@@ -2095,9 +1947,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {bon.items.map((it, iIdx) => (
                           <div
                             key={iIdx}
-                            className="bg-white rounded-md p-1.5 border border-slate-200"
+                            className="bg-white rounded-xl p-2 border border-[#E5E7EB]"
                           >
-                            <div className="flex justify-between font-semibold text-slate-900">
+                            <div className="flex justify-between font-bold text-[#0F172A]">
                               <span>
                                 {it.quantity}× {it.product.nameEg || it.product.nameAr}
                               </span>
@@ -2106,7 +1958,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               </span>
                             </div>
                             {it.notes && (
-                              <div className="text-[10px] text-slate-500 mt-0.5">
+                              <div className="text-[10px] text-[#64748B] mt-0.5">
                                 {it.notes}
                               </div>
                             )}
@@ -2115,28 +1967,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="border-t border-dashed border-slate-300 pt-2 space-y-1.5">
+                    <div className="border-t border-dashed border-[#CBD5E1] pt-2 space-y-1.5">
                       {bon.discountAmount > 0 && (
-                        <div className="flex justify-between text-[11px] text-amber-700 font-semibold font-mono tabular-nums">
+                        <div className="flex justify-between text-[11px] text-amber-700 font-bold font-mono tabular-nums">
                           <span>الخصم:</span>
                           <span>-{bon.discountAmount} ج.م</span>
                         </div>
                       )}
-                      <div className="flex justify-between items-center font-bold text-xs text-slate-900">
+                      <div className="flex justify-between items-center font-extrabold text-xs text-[#0F172A]">
                         <span>الإجمالي:</span>
                         <span className="font-mono text-sm text-rose-700 tabular-nums">
                           {bon.total.toFixed(0)} ج.م
                         </span>
                       </div>
 
-                      <div
-                        className={`text-center py-1 px-2 rounded-md font-semibold text-[10px] ${
-                          isRefund
-                            ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                            : 'bg-amber-50 text-amber-900 border border-amber-200'
-                        }`}
-                      >
-                        {bon.refundReason || 'خصم على الفاتورة'}
+                      <div className="pt-0.5">
+                        <StatusIndicator
+                          tone={isRefund ? 'danger' : 'warning'}
+                          label={bon.refundReason || 'خصم على الفاتورة'}
+                        />
                       </div>
                     </div>
                   </div>
@@ -2150,113 +1999,50 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 1: FORENSIC SALES, VOIDS & DISCOUNTS BREAKDOWN */}
       {activeReportSubTab === 'forensic_rates' && (
         <div className="space-y-5">
-          {/* 4 Key Rate Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Sales Velocity */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
-                <span>معدل وصافي المبيعات</span>
-                <TrendingUp className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="text-xl font-bold font-mono text-emerald-700 tabular-nums">
-                {formatCurrency(netSales, currency, dialect)}
-              </div>
-              <div className="text-xs text-slate-500 flex items-center justify-between pt-2 border-t border-slate-100">
-                <span>
-                  عدد الأوردرات:{' '}
-                  <strong className="text-slate-900 font-mono tabular-nums">{scaledOrdersCount}</strong>
-                </span>
-                <span>
-                  متوسط البون:{' '}
-                  <strong className="text-slate-900 font-mono tabular-nums">{avgTicketValue.toFixed(0)} ج</strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Cancellation & Void Rate */}
-            <div
-              className={`rounded-xl border p-4 space-y-2 ${
-                isHighVoidsAlert
-                  ? 'border-rose-300 bg-rose-50/70'
-                  : 'border-slate-200 bg-white'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs text-rose-700 font-semibold">
-                <span>معدل الإلغاء والحذف والمرتجع</span>
-                <Ban className="h-4 w-4 text-rose-600" />
-              </div>
-              <div className="flex items-baseline justify-between">
-                <div className="text-xl font-bold font-mono text-rose-700 tabular-nums">
-                  {totalCancellationEventsCount} عمليات إلغاء
-                </div>
-                <span className="text-xs font-mono font-semibold text-rose-700 tabular-nums">
-                  ({cancellationRatePct.toFixed(1)}%)
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 flex items-center justify-between pt-2 border-t border-slate-200/70">
-                <span>
-                  قيمة الملغي:{' '}
-                  <strong className="text-rose-700 font-mono tabular-nums">
-                    {totalCancelledMoneyValue.toFixed(2)} ج.م
-                  </strong>
-                </span>
-                <span className="font-mono tabular-nums">حد الإنذار: {voidOrdersThreshold}</span>
-              </div>
-            </div>
-
-            {/* Discount Rate */}
-            <div
-              className={`rounded-xl border p-4 space-y-2 ${
-                isHighDiscountAlert
-                  ? 'border-amber-300 bg-amber-50/70'
-                  : 'border-slate-200 bg-white'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs text-slate-700 font-semibold">
-                <span>معدل ونسبة الخصومات</span>
-                <Percent className="h-4 w-4 text-amber-600" />
-              </div>
-              <div className="flex items-baseline justify-between">
-                <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
-                  {formatCurrency(totalDiscountValue, currency, dialect)}
-                </div>
-                <span className="text-xs font-mono font-semibold text-slate-700 tabular-nums">
-                  ({discountRatePct.toFixed(1)}%)
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 flex items-center justify-between pt-2 border-t border-slate-200/70">
-                <span>
-                  فواتير بخصم:{' '}
-                  <strong className="text-slate-900 font-mono tabular-nums">
-                    {discountedOrders.length} فاتورة
-                  </strong>
-                </span>
-                <span className="font-mono tabular-nums">حد الإنذار: {discountPctThreshold}%</span>
-              </div>
-            </div>
-
-            {/* Category & Payment Split */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
+          {/* 4 Key Rate Unified Ledger Strip */}
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+            <MetricCell
+              label="معدل وصافي المبيعات"
+              value={formatCurrency(netSales, currency, dialect)}
+              footnote={`أوردرات: ${scaledOrdersCount} · متوسط البون: ${avgTicketValue.toFixed(0)} ج`}
+              tone="success"
+              icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+            />
+            <MetricCell
+              label="معدل الإلغاء والحذف والمرتجع"
+              value={`${totalCancellationEventsCount} عمليات (${cancellationRatePct.toFixed(1)}%)`}
+              footnote={`قيمة الملغي: ${totalCancelledMoneyValue.toFixed(2)} ج.م · حد الإنذار: ${voidOrdersThreshold}`}
+              tone={isHighVoidsAlert ? 'danger' : 'default'}
+              icon={<Ban className="h-4 w-4 text-rose-600" />}
+            />
+            <MetricCell
+              label="معدل ونسبة الخصومات"
+              value={`${formatCurrency(totalDiscountValue, currency, dialect)} (${discountRatePct.toFixed(1)}%)`}
+              footnote={`فواتير بخصم: ${discountedOrders.length} · حد الإنذار: ${discountPctThreshold}%`}
+              tone={isHighDiscountAlert ? 'warning' : 'default'}
+              icon={<Percent className="h-4 w-4 text-amber-600" />}
+            />
+            <div className="p-4 space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-[#64748B] font-bold">
                 <span>توزيع المبيعات حسب النوع</span>
                 <BarChart3 className="h-4 w-4 text-sky-600" />
               </div>
               <div className="space-y-1 text-xs pt-0.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">الأصناف الرئيسية:</span>
-                  <strong className="font-mono text-slate-900 tabular-nums">
+                  <span className="text-[#64748B]">الأصناف الرئيسية:</span>
+                  <strong className="font-mono text-[#0F172A] tabular-nums">
                     {mainMealsSalesTotal.toFixed(0)} ج.م
                   </strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">الطلبات والمشروبات:</span>
+                  <span className="text-[#64748B]">الطلبات والمشروبات:</span>
                   <strong className="font-mono text-emerald-700 tabular-nums">
                     {sandwichesAndDrinksSalesTotal.toFixed(0)} ج.م
                   </strong>
                 </div>
-                <div className="flex justify-between pt-1.5 border-t border-slate-100 text-[11px] font-mono tabular-nums">
-                  <span className="text-slate-500">كاش: {cashSalesTotal.toFixed(0)} ج</span>
-                  <span className="text-slate-500">
+                <div className="flex justify-between pt-1.5 border-t border-[#E5E7EB] text-[11px] font-mono tabular-nums text-[#64748B]">
+                  <span>كاش: {cashSalesTotal.toFixed(0)} ج</span>
+                  <span>
                     فيزا/انستا: {(cardSalesTotal + instapaySalesTotal).toFixed(0)} ج
                   </span>
                 </div>
@@ -2265,73 +2051,75 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* SECTION A: DETAILED CANCELLED / VOIDED / REFUNDED ORDERS TABLE */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
                   <Ban className="h-4 w-4 text-rose-600" />
                   <span>
                     كشف الأوردرات والأصناف الملغاة والمرتجعة بالتفصيل
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   يعرض أي فاتورة تم استرجاعها بعد الطباعة أو أي صنف تم حذفه من الشاشة بعد نزوله
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-xs font-mono tabular-nums">
-                إجمالي الملغي: {totalCancellationEventsCount} حركات (
-                {totalCancelledMoneyValue.toFixed(2)} ج.م)
-              </span>
+              <StatusIndicator
+                tone="danger"
+                label={`إجمالي الملغي: ${totalCancellationEventsCount} حركات (${totalCancelledMoneyValue.toFixed(2)} ج.م)`}
+              />
             </div>
 
             {refundedOrders.length === 0 && voidAuditEntries.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 text-xs">
-                لا توجد أي أوردرات ملغاة أو أصناف محذوفة اليوم حتى الآن.
-              </div>
+              <EmptyStateView
+                icon={<Ban className="h-5 w-5" />}
+                title="لا توجد أي أوردرات ملغاة أو أصناف محذوفة اليوم"
+                description="السجل التشغيلي لم يسجل أي عمليات حذف أو استرجاع حتى الآن."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+              <div className="md3-table-wrap">
+                <table className="md3-table">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
-                      <th className="p-3">رقم الأوردر / الحركة</th>
-                      <th className="p-3">التاريخ والوقت</th>
-                      <th className="p-3">نوع الإلغاء والأصناف</th>
-                      <th className="p-3">السبب المسجل</th>
-                      <th className="p-3">الكاشير</th>
-                      <th className="p-3">حالة المخزن</th>
-                      <th className="p-3">المبلغ الملغي</th>
+                    <tr>
+                      <th>رقم الأوردر / الحركة</th>
+                      <th>التاريخ والوقت</th>
+                      <th>نوع الإلغاء والأصناف</th>
+                      <th>السبب المسجل</th>
+                      <th>الكاشير</th>
+                      <th>حالة المخزن</th>
+                      <th>المبلغ الملغي</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                  <tbody>
                     {refundedOrders.map((ord) => (
                       <tr key={ord.id} className="bg-rose-50/40">
-                        <td className="p-3 font-mono font-bold text-rose-700 tabular-nums">
+                        <td className="font-mono font-bold text-rose-700 tabular-nums">
                           {ord.orderNumber}
                         </td>
-                        <td className="p-3 font-mono text-slate-700 tabular-nums">
+                        <td className="font-mono text-[#475569] tabular-nums">
                           <div className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-slate-400" />
+                            <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
                             <span>{ord.timestamp}</span>
                           </div>
                         </td>
-                        <td className="p-3">
+                        <td>
                           <span className="font-bold text-rose-700 block">
                             إلغاء واسترجاع فاتورة مطبوعة بالكامل
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-[#64748B]">
                             {ord.items
                               .map((i) => `${i.product.nameEg} (×${i.quantity})`)
                               .join(' + ')}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-900 font-medium">
+                        <td className="text-[#0F172A] font-semibold">
                           {ord.refundReason || 'مرتجع فاتورة مطبوعة باعتماد المدير (PIN)'}
                         </td>
-                        <td className="p-3 text-slate-700">{ord.cashierName}</td>
-                        <td className="p-3 text-slate-600 text-xs">
+                        <td className="text-[#334155]">{ord.cashierName}</td>
+                        <td className="text-[#475569] text-xs">
                           تمت معالجة المخزن
                         </td>
-                        <td className="p-3 font-mono font-bold text-rose-700 tabular-nums">
+                        <td className="font-mono font-extrabold text-rose-700 tabular-nums">
                           {ord.total.toFixed(2)} ج.م
                         </td>
                       </tr>
@@ -2341,42 +2129,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       const isWaste =
                         log.actionType === 'waste_item' || Boolean(log.isWaste);
                       return (
-                        <tr key={log.id} className="hover:bg-slate-50">
-                          <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
+                        <tr key={log.id}>
+                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
                             {log.orderNumber || 'أثناء الطلب'}
                           </td>
-                          <td className="p-3 font-mono text-slate-700 tabular-nums">
+                          <td className="font-mono text-[#475569] tabular-nums">
                             <div className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-slate-400" />
+                              <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
                               <span>{log.timestamp}</span>
                             </div>
                           </td>
-                          <td className="p-3">
-                            <div className="font-semibold text-slate-900">
+                          <td>
+                            <div className="font-bold text-[#0F172A]">
                               {log.title || log.description}
                             </div>
                             {log.details && (
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[11px] text-[#64748B]">
                                 {log.details}
                               </div>
                             )}
                           </td>
-                          <td className="p-3 text-emerald-700 font-medium">
+                          <td className="text-emerald-700 font-semibold">
                             {log.reason || 'بدون سبب'}
                           </td>
-                          <td className="p-3 text-slate-700">{log.cashierName}</td>
-                          <td className="p-3">
-                            {isWaste ? (
-                              <span className="text-rose-700 font-semibold text-xs">
-                                هالك (خصم من المخزن)
-                              </span>
-                            ) : (
-                              <span className="text-emerald-700 font-semibold text-xs">
-                                رجع للمخزن سليم
-                              </span>
-                            )}
+                          <td className="text-[#334155]">{log.cashierName}</td>
+                          <td>
+                            <StatusIndicator
+                              tone={isWaste ? 'danger' : 'success'}
+                              label={isWaste ? 'هالك (خصم من المخزن)' : 'رجع للمخزن سليم'}
+                            />
                           </td>
-                          <td className="p-3 font-mono font-bold text-rose-700 tabular-nums">
+                          <td className="font-mono font-extrabold text-rose-700 tabular-nums">
                             {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
                           </td>
                         </tr>
@@ -2389,67 +2172,69 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* SECTION B: DETAILED DISCOUNTS TABLE */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
                   <Percent className="h-4 w-4 text-amber-600" />
                   <span>
                     كشف الخصومات التفصيلي (الأوردرات المخصومة، نسبة الخصم، الكاشير، والتوقيت)
                   </span>
                 </h3>
               </div>
-              <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-xs font-mono tabular-nums">
-                إجمالي الخصومات: {totalDiscountValue.toFixed(2)} ج.م (
-                {discountRatePct.toFixed(1)}% من المبيعات)
-              </span>
+              <StatusIndicator
+                tone="warning"
+                label={`إجمالي الخصومات: ${totalDiscountValue.toFixed(2)} ج.م (${discountRatePct.toFixed(1)}% من المبيعات)`}
+              />
             </div>
 
             {discountedOrders.length === 0 && discountAuditEntries.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 text-xs">
-                لم يتم منح أي خصومات على الفواتير اليوم.
-              </div>
+              <EmptyStateView
+                icon={<Percent className="h-5 w-5" />}
+                title="لا توجد خصومات مسجلة اليوم"
+                description="لم يتم منح أي خصومات على الفواتير اليوم حتى الآن."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full text-right text-xs">
+              <div className="md3-table-wrap">
+                <table className="md3-table">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
-                      <th className="p-3">رقم الفاتورة</th>
-                      <th className="p-3">التوقيت</th>
-                      <th className="p-3">الأصل قبل الخصم</th>
-                      <th className="p-3">قيمة الخصم</th>
-                      <th className="p-3">نسبة الخصم %</th>
-                      <th className="p-3">الصافي المدفوع</th>
-                      <th className="p-3">الكاشير</th>
-                      <th className="p-3">العميل / السبب</th>
+                    <tr>
+                      <th>رقم الفاتورة</th>
+                      <th>التوقيت</th>
+                      <th>الأصل قبل الخصم</th>
+                      <th>قيمة الخصم</th>
+                      <th>نسبة الخصم %</th>
+                      <th>الصافي المدفوع</th>
+                      <th>الكاشير</th>
+                      <th>العميل / السبب</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                  <tbody>
                     {discountedOrders.map((ord) => {
                       const pct =
                         ord.subtotal > 0
                           ? ((ord.discountAmount / ord.subtotal) * 100).toFixed(1)
                           : '0';
                       return (
-                        <tr key={ord.id} className="hover:bg-slate-50">
-                          <td className="p-3 font-mono font-bold text-slate-900 tabular-nums">
+                        <tr key={ord.id}>
+                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
                             {ord.orderNumber}
                           </td>
-                          <td className="p-3 font-mono text-slate-700 tabular-nums">{ord.timestamp}</td>
-                          <td className="p-3 font-mono text-slate-700 tabular-nums">
+                          <td className="font-mono text-[#475569] tabular-nums">{ord.timestamp}</td>
+                          <td className="font-mono text-[#475569] tabular-nums">
                             {ord.subtotal.toFixed(2)} ج.م
                           </td>
-                          <td className="p-3 font-mono font-bold text-rose-700 tabular-nums">
+                          <td className="font-mono font-bold text-rose-700 tabular-nums">
                             -{ord.discountAmount.toFixed(2)} ج.م
                           </td>
-                          <td className="p-3 font-mono font-bold text-amber-700 tabular-nums">
+                          <td className="font-mono font-bold text-amber-700 tabular-nums">
                             {pct}%
                           </td>
-                          <td className="p-3 font-mono font-bold text-emerald-700 tabular-nums">
+                          <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
                             {ord.total.toFixed(2)} ج.م
                           </td>
-                          <td className="p-3 text-slate-700">{ord.cashierName}</td>
-                          <td className="p-3 text-slate-600">
+                          <td className="text-[#334155]">{ord.cashierName}</td>
+                          <td className="text-[#475569]">
                             {ord.customerName || 'موافقة المدير (PIN)'}
                           </td>
                         </tr>
@@ -2462,10 +2247,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* SECTION C: CASHIER PERFORMANCE & RISK MATRIX */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
                   <UserCheck className="h-4 w-4 text-emerald-600" />
                   <span>
                     تقييم أداء ورقابة موظفي الكاشير (المبيعات مقابل الإلغاءات والخصومات)
@@ -2474,45 +2259,45 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+            <div className="md3-table-wrap">
+              <table className="md3-table">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
-                    <th className="p-3">اسم الكاشير</th>
-                    <th className="p-3">عدد الفواتير المكتملة</th>
-                    <th className="p-3">إجمالي المبيعات</th>
-                    <th className="p-3">عدد مرات الإلغاء/الحذف</th>
-                    <th className="p-3">قيمة الملغي عنده</th>
-                    <th className="p-3">الخصومات الممنوحة</th>
-                    <th className="p-3">إعادة طباعة البون (COPY)</th>
+                  <tr>
+                    <th>اسم الكاشير</th>
+                    <th>عدد الفواتير المكتملة</th>
+                    <th>إجمالي المبيعات</th>
+                    <th>عدد مرات الإلغاء/الحذف</th>
+                    <th>قيمة الملغي عنده</th>
+                    <th>الخصومات الممنوحة</th>
+                    <th>إعادة طباعة البون (COPY)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-800">
+                <tbody>
                   {cashierStats.map((cs, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold text-slate-900">{cs.name}</td>
-                      <td className="p-3 font-mono text-slate-700 tabular-nums">
+                    <tr key={idx}>
+                      <td className="font-bold text-[#0F172A]">{cs.name}</td>
+                      <td className="font-mono text-[#475569] tabular-nums">
                         {cs.ordersCount} فاتورة
                       </td>
-                      <td className="p-3 font-mono font-bold text-emerald-700 tabular-nums">
+                      <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
                         {cs.totalSales.toFixed(2)} ج.م
                       </td>
-                      <td className="p-3 font-mono font-semibold tabular-nums">
+                      <td className="font-mono font-bold tabular-nums">
                         <span
                           className={
-                            cs.voidsCount >= 3 ? 'text-rose-700' : 'text-slate-700'
+                            cs.voidsCount >= 3 ? 'text-rose-700' : 'text-[#334155]'
                           }
                         >
                           {cs.voidsCount} مرات
                         </span>
                       </td>
-                      <td className="p-3 font-mono font-semibold text-rose-700 tabular-nums">
+                      <td className="font-mono font-bold text-rose-700 tabular-nums">
                         {cs.voidsValue.toFixed(2)} ج.م
                       </td>
-                      <td className="p-3 font-mono font-semibold text-slate-900 tabular-nums">
+                      <td className="font-mono font-bold text-[#0F172A] tabular-nums">
                         {cs.totalDiscounts.toFixed(2)} ج.م
                       </td>
-                      <td className="p-3 font-mono text-slate-700 tabular-nums">
+                      <td className="font-mono text-[#475569] tabular-nums">
                         {cs.reprintsCount} نسخ مكررة
                       </td>
                     </tr>
@@ -2526,22 +2311,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* SUB-TAB 2: SHIFT Z-REPORTS HISTORY */}
       {activeReportSubTab === 'z_reports' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="md3-card p-5 space-y-4">
+          <div className="flex items-center justify-between pb-3.5 border-b border-[#E5E7EB]">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
+              <h3 className="font-extrabold text-[#0F172A] text-sm">
                 تقارير تقفيل الورديات اليومية المفصلة (المطلوب vs ما كتبه الكاشير)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 مقارنة تفصيلية باليوم والساعة لكل وردية توضح المبلغ المطلوب والمبلغ المسلم في الكاش والفيزا والمحافظ والمصاريف
               </p>
             </div>
           </div>
 
           {zReports.length === 0 ? (
-            <div className="py-12 text-center text-slate-500 text-xs">
-              لم يتم إقفال أي وردية اليوم بعد. عند قيام الكاشير بتقفيل الوردية سيظهر التقرير المفصل هنا.
-            </div>
+            <EmptyStateView
+              icon={<Clock className="h-5 w-5" />}
+              title="لم يتم إقفال أي وردية اليوم بعد"
+              description="عند قيام الكاشير بتقفيل الوردية سيظهر التقرير التفصيلي للمطابقة هنا."
+            />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {zReports.map((rep) => {
@@ -2561,85 +2348,85 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={rep.id}
-                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3.5 text-xs"
+                    className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-3.5 text-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
                       <div>
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono font-bold text-slate-900 text-sm tabular-nums">
+                          <span className="font-mono font-extrabold text-[#0F172A] text-sm tabular-nums">
                             {rep.shiftNumber}
                           </span>
-                          <span aria-hidden="true" className="text-slate-400">·</span>
-                          <span className="text-slate-900 font-semibold">
+                          <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                          <span className="text-[#0F172A] font-bold">
                             {rep.cashierName}
                           </span>
-                          <span aria-hidden="true" className="text-slate-400">·</span>
-                          <span className="text-slate-600">{rep.branch}</span>
+                          <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                          <span className="text-[#64748B]">{rep.branch}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        <div className="text-[11px] text-[#64748B] mt-0.5 font-mono tabular-nums">
                           {rep.date} · {rep.ordersCount} فاتورة
                         </div>
                       </div>
 
                       {Math.abs(totalDiff) < 0.01 ? (
-                        <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                          مطابق تماماً (0.00 ج)
-                        </span>
+                        <StatusIndicator tone="success" label="مطابق تماماً (0.00 ج)" />
                       ) : totalDiff < 0 ? (
-                        <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-semibold font-mono tabular-nums">
-                          عجز: {Math.abs(totalDiff).toFixed(2)} ج.م
-                        </span>
+                        <StatusIndicator
+                          tone="danger"
+                          label={`عجز: ${Math.abs(totalDiff).toFixed(2)} ج.م`}
+                        />
                       ) : (
-                        <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold font-mono tabular-nums">
-                          زيادة: +{totalDiff.toFixed(2)} ج.م
-                        </span>
+                        <StatusIndicator
+                          tone="warning"
+                          label={`زيادة: +${totalDiff.toFixed(2)} ج.م`}
+                        />
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-[11px] bg-white p-2.5 rounded-lg border border-slate-200">
+                    <div className="grid grid-cols-3 gap-2 text-[11px] bg-white p-3 rounded-xl border border-[#E5E7EB]">
                       <div>
-                        <span className="text-slate-500 block">عهدة بداية الوردية</span>
-                        <strong className="font-mono text-slate-900 tabular-nums">
+                        <span className="text-[#64748B] block font-medium">عهدة بداية الوردية</span>
+                        <strong className="font-mono text-[#0F172A] tabular-nums">
                           {rep.openingCash.toFixed(2)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">إجمالي مبيعات الوردية</span>
-                        <strong className="font-mono text-slate-900 tabular-nums">
+                        <span className="text-[#64748B] block font-medium">إجمالي مبيعات الوردية</span>
+                        <strong className="font-mono text-[#0F172A] tabular-nums">
                           {rep.totalShiftSales.toFixed(2)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">المصاريف والنثرية</span>
+                        <span className="text-[#64748B] block font-medium">المصاريف والنثرية</span>
                         <strong className="font-mono text-rose-700 tabular-nums">
                           -{(rep.drawerPayouts || 0).toFixed(2)} ج
                         </strong>
                       </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <table className="w-full text-right text-[11px]">
+                    <div className="md3-table-wrap">
+                      <table className="md3-table text-[11px]">
                         <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                            <th className="p-2">طريقة الدفع</th>
-                            <th className="p-2">المبلغ المطلوب</th>
-                            <th className="p-2">المسجل فعلياً</th>
-                            <th className="p-2">الفرق</th>
+                          <tr>
+                            <th>طريقة الدفع</th>
+                            <th>المبلغ المطلوب</th>
+                            <th>المسجل فعلياً</th>
+                            <th>الفرق</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody>
                           <tr>
-                            <td className="p-2 font-semibold text-slate-900">
+                            <td className="font-bold text-[#0F172A]">
                               الكاش الصافي بالدرج
                             </td>
-                            <td className="p-2 font-mono font-medium text-slate-700 tabular-nums">
+                            <td className="font-mono font-medium text-[#475569] tabular-nums">
                               {rep.expectedCash.toFixed(2)} ج
                             </td>
-                            <td className="p-2 font-mono font-bold text-slate-900 tabular-nums">
+                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
                               {rep.actualCashCounted.toFixed(2)} ج
                             </td>
                             <td
-                              className={`p-2 font-mono font-bold tabular-nums ${
+                              className={`font-mono font-bold tabular-nums ${
                                 Math.abs(rep.difference) < 0.01
                                   ? 'text-emerald-700'
                                   : rep.difference < 0
@@ -2656,17 +2443,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           </tr>
 
                           <tr>
-                            <td className="p-2 font-semibold text-slate-900">
+                            <td className="font-bold text-[#0F172A]">
                               الفيزا (ماكينة الكارت)
                             </td>
-                            <td className="p-2 font-mono font-medium text-slate-700 tabular-nums">
+                            <td className="font-mono font-medium text-[#475569] tabular-nums">
                               {rep.visaTotal.toFixed(2)} ج
                             </td>
-                            <td className="p-2 font-mono font-bold text-slate-900 tabular-nums">
+                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
                               {actualVisa.toFixed(2)} ج
                             </td>
                             <td
-                              className={`p-2 font-mono font-bold tabular-nums ${
+                              className={`font-mono font-bold tabular-nums ${
                                 Math.abs(visaDiff) < 0.01
                                   ? 'text-emerald-700'
                                   : visaDiff < 0
@@ -2683,17 +2470,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           </tr>
 
                           <tr>
-                            <td className="p-2 font-semibold text-slate-900">
+                            <td className="font-bold text-[#0F172A]">
                               إنستا باي والمحافظ
                             </td>
-                            <td className="p-2 font-mono font-medium text-slate-700 tabular-nums">
+                            <td className="font-mono font-medium text-[#475569] tabular-nums">
                               {rep.instapayTotal.toFixed(2)} ج
                             </td>
-                            <td className="p-2 font-mono font-bold text-slate-900 tabular-nums">
+                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
                               {actualInsta.toFixed(2)} ج
                             </td>
                             <td
-                              className={`p-2 font-mono font-bold tabular-nums ${
+                              className={`font-mono font-bold tabular-nums ${
                                 Math.abs(instaDiff) < 0.01
                                   ? 'text-emerald-700'
                                   : instaDiff < 0
@@ -2709,16 +2496,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             </td>
                           </tr>
 
-                          <tr className="bg-slate-50 font-bold">
-                            <td className="p-2 text-slate-900">الإجمالي الكلي</td>
-                            <td className="p-2 font-mono text-slate-900 tabular-nums">
+                          <tr className="bg-[#F8FAFC] font-extrabold">
+                            <td className="text-[#0F172A]">الإجمالي الكلي</td>
+                            <td className="font-mono text-[#0F172A] tabular-nums">
                               {totalExpected.toFixed(2)} ج
                             </td>
-                            <td className="p-2 font-mono text-slate-900 tabular-nums">
+                            <td className="font-mono text-[#0F172A] tabular-nums">
                               {totalActual.toFixed(2)} ج
                             </td>
                             <td
-                              className={`p-2 font-mono tabular-nums ${
+                              className={`font-mono tabular-nums ${
                                 Math.abs(totalDiff) < 0.01
                                   ? 'text-emerald-700'
                                   : totalDiff < 0
@@ -2738,7 +2525,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </div>
 
                     {(rep.extraExpensesTitle || rep.notes) && (
-                      <div className="text-[11px] text-slate-700 bg-white px-3 py-2 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] text-[#334155] bg-white px-3 py-2 rounded-xl border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
                         {rep.extraExpensesTitle && (
                           <span>
                             <strong className="text-rose-700">بيان المصاريف:</strong>{' '}
@@ -2747,7 +2534,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         )}
                         {rep.notes && (
                           <span>
-                            <strong className="text-slate-900">ملاحظات:</strong> {rep.notes}
+                            <strong className="text-[#0F172A]">ملاحظات:</strong> {rep.notes}
                           </span>
                         )}
                       </div>
@@ -2762,50 +2549,52 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* SUB-TAB 3: SECURITY AUDIT LOG */}
       {activeReportSubTab === 'audit_log' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="md3-card p-5 space-y-4">
+          <div className="flex items-center justify-between pb-3.5 border-b border-[#E5E7EB]">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
+              <h3 className="font-extrabold text-[#0F172A] text-sm">
                 سجل الرقابة الأمني الكامل (Audit Log)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 يوثق كل عملية حذف صنف، تسجيل هالك، خصم، إعادة طباعة بون، أو سحب نقدية من الدرج بالتوقيت والسبب
               </p>
             </div>
           </div>
 
           {auditLogs.length === 0 ? (
-            <div className="py-12 text-center text-slate-500 text-xs">
-              لا توجد أي عمليات استثنائية مسجلة حتى الآن.
-            </div>
+            <EmptyStateView
+              icon={<History className="h-5 w-5" />}
+              title="سجل الرقابة نظيف تماماً"
+              description="لا توجد أي عمليات استثنائية أو حذف أو خصومات مسجلة حتى الآن."
+            />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-right text-xs">
+            <div className="md3-table-wrap">
+              <table className="md3-table">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                    <th className="p-3">التوقيت</th>
-                    <th className="p-3">نوع الحركة</th>
-                    <th className="p-3">التفاصيل</th>
-                    <th className="p-3">السبب المسجل</th>
-                    <th className="p-3">الكاشير</th>
-                    <th className="p-3">الأثر المالي</th>
+                  <tr>
+                    <th>التوقيت</th>
+                    <th>نوع الحركة</th>
+                    <th>التفاصيل</th>
+                    <th>السبب المسجل</th>
+                    <th>الكاشير</th>
+                    <th>الأثر المالي</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-800">
+                <tbody className="text-[#334155]">
                   {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-mono text-slate-600 tabular-nums">{log.timestamp}</td>
-                      <td className="p-3 font-semibold text-slate-900">
+                    <tr key={log.id}>
+                      <td className="font-mono text-[#64748B] tabular-nums">{log.timestamp}</td>
+                      <td className="font-bold text-[#0F172A]">
                         {log.title || log.description}
                       </td>
-                      <td className="p-3 text-slate-700">
+                      <td className="text-[#334155]">
                         {log.details || log.description}
                       </td>
-                      <td className="p-3 text-emerald-700 font-medium">
+                      <td className="text-emerald-700 font-semibold">
                         {log.reason || '—'}
                       </td>
-                      <td className="p-3 text-slate-600">{log.cashierName}</td>
-                      <td className="p-3 font-mono font-bold text-rose-700 tabular-nums">
+                      <td className="text-[#64748B]">{log.cashierName}</td>
+                      <td className="font-mono font-bold text-rose-700 tabular-nums">
                         {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
                       </td>
                     </tr>
@@ -2828,44 +2617,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             dialect={dialect}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="text-xs text-slate-500 font-semibold mb-1">
-                صافي إيرادات المبيعات (بعد الخصم)
-              </div>
-              <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums tracking-tight">
-                {formatCurrency(netSales, currency, dialect)}
-              </div>
-              <div className="mt-2 text-xs text-slate-600 flex items-center gap-1 font-medium tabular-nums">
-                <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-                <span>إجمالي عدد الفواتير المكتملة: {scaledOrdersCount}</span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="text-xs text-slate-500 font-semibold mb-1">
-                إجمالي تكلفة الخامات والمصروفات
-              </div>
-              <div className="text-2xl font-bold font-mono text-rose-700 tabular-nums tracking-tight">
-                {formatCurrency(addMoney(totalExpenses, estimatedCogs), currency, dialect)}
-              </div>
-              <div className="mt-2 text-xs text-slate-500">
-                شامل تكلفة البضاعة والخامات والمصروفات التشغيلية
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
-              <div className="text-xs text-emerald-800 font-semibold mb-1">
-                صافي الربح التشغيلي الحقيقي
-              </div>
-              <div className="text-2xl font-bold font-mono text-emerald-700 tabular-nums tracking-tight">
-                {formatCurrency(netOperatingProfit, currency, dialect)}
-              </div>
-              <div className="mt-2 text-xs text-emerald-800 font-semibold tabular-nums">
-                هامش الربح الصافي:{' '}
-                {netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : 0}%
-              </div>
-            </div>
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB]">
+            <MetricCell
+              label="صافي إيرادات المبيعات (بعد الخصم)"
+              value={formatCurrency(netSales, currency, dialect)}
+              footnote={`إجمالي عدد الفواتير المكتملة: ${scaledOrdersCount}`}
+              icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+            />
+            <MetricCell
+              label="إجمالي تكلفة الخامات والمصروفات"
+              value={formatCurrency(addMoney(totalExpenses, estimatedCogs), currency, dialect)}
+              footnote="شامل تكلفة البضاعة والخامات والمصروفات التشغيلية"
+              tone="danger"
+              icon={<Calculator className="h-4 w-4 text-rose-600" />}
+            />
+            <MetricCell
+              label="صافي الربح التشغيلي الحقيقي"
+              value={formatCurrency(netOperatingProfit, currency, dialect)}
+              footnote={`هامش الربح الصافي: ${netSales > 0 ? ((netOperatingProfit / netSales) * 100).toFixed(1) : 0}%`}
+              tone="obsidian"
+              icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+            />
           </div>
         </div>
       )}
@@ -2873,14 +2645,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 5: MENU ENGINEERING */}
       {userRole !== 'cashier' && activeReportSubTab === 'menu_engineering' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
-              <Flame className="h-5 w-5 text-emerald-600" />
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[#E5E7EB]">
+              <div className="h-8 w-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                <Flame className="h-4 w-4" />
+              </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">
+                <h3 className="font-extrabold text-[#0F172A] text-sm">
                   الأصناف النجوم (الأعلى مبيعاً وربحية)
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#64748B]">
                   أصناف تحقق أعلى هامش ربح وتُطلب بكثرة
                 </p>
               </div>
@@ -2889,29 +2663,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {starProducts.map((item, idx) => (
                 <div
                   key={item.product.id}
-                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-700 font-mono font-bold text-xs flex items-center justify-center border border-emerald-200 tabular-nums">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="h-8 w-8 rounded-xl bg-white text-[#0F172A] font-mono font-extrabold text-xs flex items-center justify-center border border-[#E5E7EB] tabular-nums shrink-0">
                       #{idx + 1}
                     </span>
-                    <div>
-                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#0F172A] text-xs sm:text-sm truncate">
                         {item.product.nameEg}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                        سعر البيع: {item.product.price} ج · التكلفة: {item.product.cost} ج ·
-                        هامش الربح:{' '}
+                      <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
+                        بيع: {item.product.price} ج · تكلفة: {item.product.cost} ج · هامش:{' '}
                         <strong className="text-emerald-700">{item.profitMarginPct}%</strong>
                       </div>
                     </div>
                   </div>
                   <div className="text-left shrink-0">
-                    <div className="font-mono font-bold text-sm text-emerald-700 tabular-nums">
+                    <div className="font-mono font-extrabold text-sm text-emerald-700 tabular-nums">
                       +{formatCurrency(item.totalProfitGenerated, currency, dialect)}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                      مبيعات: {item.soldQty} {item.product.unit}
+                    <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                      {item.soldQty} {item.product.unit}
                     </div>
                   </div>
                 </div>
@@ -2919,14 +2692,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[#E5E7EB]">
+              <div className="h-8 w-8 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-4 w-4" />
+              </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">
+                <h3 className="font-extrabold text-[#0F172A] text-sm">
                   أصناف راكدة أو بطيئة الحركة
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#64748B]">
                   أصناف قليلة الحركة في الوردية — يُنصح بعمل عروض كومبو عليها
                 </p>
               </div>
@@ -2935,21 +2710,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {slowProducts.map((item) => (
                 <div
                   key={item.product.id}
-                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-3"
                 >
-                  <div>
-                    <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#0F172A] text-xs sm:text-sm truncate">
                       {item.product.nameEg}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                    <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
                       الرصيد بالمخزن:{' '}
-                      <strong className="text-slate-900">{item.product.stock}</strong> · هامش
+                      <strong className="text-[#0F172A]">{item.product.stock}</strong> · هامش
                       الربح: {item.profitMarginPct}%
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 font-mono tabular-nums">
-                    مبيعات: {item.soldQty} فقط
-                  </span>
+                  <StatusIndicator
+                    tone="warning"
+                    label={`مبيعات: ${item.soldQty} فقط`}
+                  />
                 </div>
               ))}
             </div>
@@ -2958,138 +2734,113 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       )}
 
       {/* 5 RECEIPTS EMAIL VIEWER & BACKGROUND DISPATCH MODAL */}
-      {showEmailPreviewModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
-          onClick={() => setShowEmailPreviewModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="معاينة البونات المرسلة لإيميل الإدارة"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-5 text-slate-900 my-auto"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
-                  <Mail className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                    الـ 5 بونات المرسلة تلقائياً لإيميل الإدارة ({ownerEmail})
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    يتم إرسال الـ 5 بونات بشكل منظم في الخلفية مباشرة من داخل النظام
-                  </p>
-                </div>
-              </div>
+      <ModalShell
+        isOpen={showEmailPreviewModal}
+        onClose={() => setShowEmailPreviewModal(false)}
+        title={`الـ 5 بونات المرسلة تلقائياً لإيميل الإدارة (${ownerEmail})`}
+        subtitle="يتم إرسال الـ 5 بونات بشكل منظم في الخلفية مباشرة من داخل النظام"
+        icon={<Mail className="h-5 w-5" />}
+        maxWidthClass="max-w-5xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowEmailPreviewModal(false)}
+              className="h-10 px-4 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إغلاق
+            </button>
+            <button
+              type="button"
+              disabled={isSendingEmail}
+              onClick={() => handleDispatchAlertEmail(false)}
+              className="h-10 flex items-center gap-1.5 px-5 rounded-xl bg-[#0F172A] hover:bg-[#162032] disabled:opacity-60 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Send className="h-4 w-4" />
+              <span>
+                {isSendingEmail
+                  ? 'جاري إرسال الـ 5 بونات...'
+                  : 'إرسال الـ 5 بونات الآن'}
+              </span>
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-extrabold text-[#0F172A] flex items-center gap-1.5">
+              <Receipt className="h-4 w-4 text-[#475569]" />
+              <span>البونات الخمسة المرفقة في الرسالة</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(buildFiveReceiptsEmailText());
+                setCopiedReport(true);
+                setTimeout(() => setCopiedReport(false), 2000);
+              }}
+              className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-emerald-700 font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copiedReport ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>تم نسخ الـ 5 بونات</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>نسخ الـ 5 بونات</span>
+                </>
+              )}
+            </button>
+          </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isSendingEmail}
-                  onClick={() => handleDispatchAlertEmail(false)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-xs transition-colors cursor-pointer"
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {flaggedReceipts.map((bon, idx) => {
+              const isRefund = bon.status === 'refunded';
+              return (
+                <div
+                  key={bon.id}
+                  className="rounded-2xl bg-[#F8FAFC] text-[#0F172A] p-3.5 border border-[#E5E7EB] flex flex-col justify-between text-[11px]"
                 >
-                  <Send className="h-4 w-4" />
-                  <span>
-                    {isSendingEmail
-                      ? 'جاري إرسال الـ 5 بونات...'
-                      : 'إرسال الـ 5 بونات الآن'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowEmailPreviewModal(false)}
-                  className="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  إغلاق
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <Receipt className="h-4 w-4 text-slate-600" />
-                  <span>البونات الخمسة المرفقة في الرسالة</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(buildFiveReceiptsEmailText());
-                    setCopiedReport(true);
-                    setTimeout(() => setCopiedReport(false), 2000);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-emerald-800 font-semibold transition-colors cursor-pointer"
-                >
-                  {copiedReport ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      <span>تم نسخ الـ 5 بونات</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>نسخ الـ 5 بونات</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                {flaggedReceipts.map((bon, idx) => {
-                  const isRefund = bon.status === 'refunded';
-                  return (
-                    <div
-                      key={bon.id}
-                      className="rounded-xl bg-slate-50 text-slate-900 p-3.5 border border-slate-200 flex flex-col justify-between text-[11px]"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between border-b border-dashed border-slate-300 pb-2 mb-2">
-                          <span className="font-bold text-xs text-slate-900">
-                            بون {idx + 1}
-                          </span>
-                          <span className="font-mono font-bold text-slate-700 tabular-nums">
-                            #{bon.orderNumber}
-                          </span>
-                        </div>
-                        <div className="space-y-1 mb-2 text-[11px]">
-                          {bon.items.map((it, iIdx) => (
-                            <div key={iIdx} className="flex justify-between font-medium">
-                              <span>
-                                {it.quantity}× {it.product.nameEg || it.product.nameAr}
-                              </span>
-                              <span className="font-mono tabular-nums">{(getCartItemUnitPrice(it) * it.quantity).toFixed(0)} ج</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="border-t border-dashed border-slate-300 pt-2">
-                        <div className="flex justify-between font-bold text-rose-700 font-mono tabular-nums">
-                          <span>الإجمالي:</span>
-                          <span>{bon.total.toFixed(0)} ج.م</span>
-                        </div>
-                        <div
-                          className={`mt-1 text-center py-0.5 px-1.5 rounded text-[10px] font-semibold ${
-                            isRefund
-                              ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                              : 'bg-amber-50 text-amber-900 border border-amber-200'
-                          }`}
-                        >
-                          {bon.refundReason || 'خصم'}
-                        </div>
-                      </div>
+                  <div>
+                    <div className="flex items-center justify-between border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
+                      <span className="font-extrabold text-xs text-[#0F172A]">
+                        بون {idx + 1}
+                      </span>
+                      <span className="font-mono font-bold text-[#475569] tabular-nums">
+                        #{bon.orderNumber}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                    <div className="space-y-1 mb-2 text-[11px]">
+                      {bon.items.map((it, iIdx) => (
+                        <div key={iIdx} className="flex justify-between font-medium">
+                          <span>
+                            {it.quantity}× {it.product.nameEg || it.product.nameAr}
+                          </span>
+                          <span className="font-mono tabular-nums">{(getCartItemUnitPrice(it) * it.quantity).toFixed(0)} ج</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="border-t border-dashed border-[#CBD5E1] pt-2">
+                    <div className="flex justify-between font-extrabold text-rose-700 font-mono tabular-nums">
+                      <span>الإجمالي:</span>
+                      <span>{bon.total.toFixed(0)} ج.م</span>
+                    </div>
+                    <div className="mt-1.5 flex justify-center">
+                      <StatusIndicator
+                        tone={isRefund ? 'danger' : 'warning'}
+                        label={bon.refundReason || 'خصم'}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
-      )}
+      </ModalShell>
     </div>
   );
 };

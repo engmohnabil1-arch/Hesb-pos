@@ -426,29 +426,27 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       : points[points.length - 1] || null;
 
   return (
-    <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 sm:p-6">
+    <div className="md3-card p-5 sm:p-6">
       {/* TOP HEADER: TITLE + HORIZON SELECTOR + VIEW TYPE TABS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E4E4DF]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E5E7EB]">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-[#0B0F14] flex items-center gap-2">
+          <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] flex items-center gap-2 tracking-tight">
             <TrendingUp className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>منحنى المبيعات وصافي الأرباح وتحليل الدخل (P&L)</span>
+            <span>منحنى المبيعات وصافي الأرباح وتحليل الدخل (P&amp;L)</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#64748B] mt-1">
             متابعة الإيرادات والمصروفات وهامش الربح الصافي عبر الفترات الزمنية
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Chart Display Mode Switcher */}
-          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-lg border border-[#E4E4DF]">
+          <div className="md3-segmented">
             <button
               type="button"
               onClick={() => setChartType('area_trend')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                chartType === 'area_trend'
-                  ? 'bg-white text-[#0B0F14] shadow-xs'
-                  : 'text-slate-600 hover:text-[#0B0F14]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                chartType === 'area_trend' ? 'is-active' : ''
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
@@ -458,10 +456,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
             <button
               type="button"
               onClick={() => setChartType('bar_compare')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                chartType === 'bar_compare'
-                  ? 'bg-white text-[#0B0F14] shadow-xs'
-                  : 'text-slate-600 hover:text-[#0B0F14]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                chartType === 'bar_compare' ? 'is-active' : ''
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
@@ -471,10 +467,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
             <button
               type="button"
               onClick={() => setChartType('margin_pnl')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                chartType === 'margin_pnl'
-                  ? 'bg-white text-[#0B0F14] shadow-xs'
-                  : 'text-slate-600 hover:text-[#0B0F14]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                chartType === 'margin_pnl' ? 'is-active' : ''
               }`}
             >
               <PieChart className="h-3.5 w-3.5 text-emerald-600" />
@@ -483,7 +477,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
 
           {/* Time Horizon Filter */}
-          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-lg border border-[#E4E4DF]">
+          <div className="md3-segmented">
             {[
               { id: 'today', label: 'ساعات اليوم' },
               { id: '7days', label: 'آخر 7 أيام' },
@@ -496,10 +490,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   setHorizon(t.id as TimeHorizon);
                   setHoveredPointIndex(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  horizon === t.id
-                    ? 'bg-[#0B0F14] text-white'
-                    : 'text-slate-600 hover:text-[#0B0F14]'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  horizon === t.id ? '!bg-[#0F172A] !text-white' : ''
                 }`}
               >
                 {t.label}
@@ -510,55 +502,55 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       </div>
 
       {/* SUMMARY EXECUTIVE LEDGER STRIP (Unified Hairline Cells — No Nested Cards) */}
-      <div className="my-5 rounded-xl border border-[#E4E4DF] bg-[#F9F9F7] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
+      <div className="my-5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
         <div className="p-4 flex flex-col justify-between bg-white">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>مبيعات الفترة</span>
-            <span className="text-slate-500 font-mono text-[11px] tabular-nums">
+            <span className="text-[#64748B] font-mono text-[11px] tabular-nums">
               {periodTotals.ordersCount} طلب
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-[#0B0F14] tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-extrabold font-mono text-[#0F172A] tabular-nums mt-1.5">
             {formatCurrency(periodTotals.revenue, currency, dialect)}
           </div>
         </div>
 
         <div className="p-4 flex flex-col justify-between bg-white">
-          <div className="flex items-center justify-between text-xs font-medium text-emerald-800">
+          <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
             <span>صافي الربح الفعلي</span>
-            <span className="text-emerald-700 font-mono font-semibold text-[11px] tabular-nums">
+            <span className="text-emerald-700 font-mono font-bold text-[11px] tabular-nums">
               +{periodTotals.marginPct.toFixed(1)}% هامش
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-emerald-700 tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-extrabold font-mono text-emerald-700 tabular-nums mt-1.5">
             {formatCurrency(periodTotals.netProfit, currency, dialect)}
           </div>
         </div>
 
         <div className="p-4 flex flex-col justify-between bg-white">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>إجمالي التكاليف (خامات + مصاريف)</span>
-            <span className="text-rose-600 font-mono font-semibold text-[11px] tabular-nums">
+            <span className="text-rose-600 font-mono font-bold text-[11px] tabular-nums">
               {periodTotals.revenue > 0
                 ? (((periodTotals.cogs + periodTotals.expenses) / periodTotals.revenue) * 100).toFixed(0)
                 : '0'}
               %
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-rose-700 tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-extrabold font-mono text-rose-700 tabular-nums mt-1.5">
             {formatCurrency(periodTotals.cogs + periodTotals.expenses, currency, dialect)}
           </div>
         </div>
 
-        <div className="p-4 flex flex-col justify-between bg-[#F9F9F7]">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+        <div className="p-4 flex flex-col justify-between bg-[#F8FAFC]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>أعلى نقطة أداءً</span>
-            <span className="text-slate-400 font-mono text-[11px]">ذروة</span>
+            <span className="text-[#64748B] font-mono text-[11px]">ذروة</span>
           </div>
-          <div className="text-sm font-bold text-[#0B0F14] truncate mt-1.5">
+          <div className="text-sm font-extrabold text-[#0F172A] truncate mt-1.5">
             {periodTotals.topPerformingPoint?.label || 'اليوم'}
           </div>
-          <div className="text-xs font-mono text-slate-600 tabular-nums mt-0.5">
+          <div className="text-xs font-mono text-[#475569] tabular-nums mt-0.5">
             {formatCurrency(periodTotals.topPerformingPoint?.revenue || 0, currency, dialect)}
           </div>
         </div>
@@ -570,9 +562,9 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       {chartType === 'area_trend' && (
         <div className="relative pt-2">
           {/* Chart Legends */}
-          <div className="flex flex-wrap items-center justify-end gap-5 text-xs font-medium text-slate-600 mb-3">
+          <div className="flex flex-wrap items-center justify-end gap-5 text-xs font-semibold text-[#475569] mb-3">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#0B0F14]" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#0F172A]" />
               <span>إجمالي المبيعات</span>
             </div>
             <div className="flex items-center gap-2">
@@ -586,7 +578,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           </div>
 
           {/* SVG Vector Canvas */}
-          <div className="w-full overflow-x-auto scrollbar-none">
+          <div className="w-full overflow-x-auto no-scrollbar">
             <div className="min-w-[640px] relative">
               <svg
                 viewBox={`0 0 ${chartWidth} ${chartHeight}`}
@@ -594,8 +586,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               >
                 <defs>
                   <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0B0F14" stopOpacity="0.12" />
-                    <stop offset="100%" stopColor="#0B0F14" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#0F172A" stopOpacity="0.12" />
+                    <stop offset="100%" stopColor="#0F172A" stopOpacity="0.0" />
                   </linearGradient>
 
                   <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
@@ -615,7 +607,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         y1={y}
                         x2={chartWidth - paddingX}
                         y2={y}
-                        stroke="#E4E4DF"
+                        stroke="#E5E7EB"
                         strokeWidth="1"
                         strokeDasharray="4 4"
                       />
@@ -639,7 +631,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 <path
                   d={revLinePath}
                   fill="none"
-                  stroke="#0B0F14"
+                  stroke="#0F172A"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
@@ -662,7 +654,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                       onClick={() => setHoveredPointIndex(idx)}
                       className="cursor-pointer"
                     >
-                      {/* Vertical Guideline when hovered */}
                       {isHovered && (
                         <line
                           x1={pt.x}
@@ -675,7 +666,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         />
                       )}
 
-                      {/* Revenue Dot */}
                       <circle
                         cx={pt.x}
                         cy={pt.yRev}
@@ -685,7 +675,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         strokeWidth={isHovered ? 2.5 : 2}
                       />
 
-                      {/* Profit Dot */}
                       <circle
                         cx={pt.x}
                         cy={pt.yProfit}
@@ -695,7 +684,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         strokeWidth={isHovered ? 2.5 : 1.5}
                       />
 
-                      {/* Bottom X-Axis Label */}
                       <text
                         x={pt.x}
                         y={chartHeight - paddingY + 18}
@@ -720,9 +708,9 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
          ========================================================================= */}
       {chartType === 'bar_compare' && (
         <div className="space-y-4 pt-2">
-          <div className="flex items-center justify-end gap-5 text-xs font-medium text-slate-600 mb-2">
+          <div className="flex items-center justify-end gap-5 text-xs font-semibold text-[#475569] mb-2">
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-slate-900" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#0F172A]" />
               <span>المبيعات</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -746,45 +734,40 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   key={pt.label}
                   type="button"
                   onClick={() => setHoveredPointIndex(idx)}
-                  className={`w-full text-right p-4 rounded-lg border transition-colors cursor-pointer ${
+                  className={`md3-card-interactive w-full text-right p-4 transition-colors cursor-pointer ${
                     hoveredPointIndex === idx
-                      ? 'bg-emerald-50/40 border-emerald-500 ring-1 ring-emerald-500/30'
-                      : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                      ? '!border-emerald-500 bg-emerald-50/30'
+                      : 'bg-[#F8FAFC]'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-slate-900">{pt.label}</span>
-                    <span className="text-xs font-mono font-semibold text-emerald-700 tabular-nums">
+                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#E5E7EB]">
+                    <span className="text-xs font-extrabold text-[#0F172A]">{pt.label}</span>
+                    <span className="text-xs font-mono font-bold text-emerald-700 tabular-nums">
                       +{pt.marginPct}% هامش
                     </span>
                   </div>
 
                   <div className="space-y-2.5">
-                    {/* Revenue Bar */}
                     <div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#475569] mb-1">
                         <span>المبيعات</span>
-                        <span className="font-mono text-slate-900 font-semibold tabular-nums">
+                        <span className="font-mono text-[#0F172A] font-bold tabular-nums">
                           {formatCurrency(pt.revenue, currency, dialect)}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-slate-900"
-                          style={{ width: '100%' }}
-                        />
+                      <div className="h-1.5 w-full rounded-full bg-[#E5E7EB] overflow-hidden">
+                        <div className="h-full rounded-full bg-[#0F172A]" style={{ width: '100%' }} />
                       </div>
                     </div>
 
-                    {/* Total Cost Bar */}
                     <div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#475569] mb-1">
                         <span>تكلفة وخامات ومصاريف</span>
-                        <span className="font-mono text-rose-700 font-semibold tabular-nums">
+                        <span className="font-mono text-rose-700 font-bold tabular-nums">
                           {formatCurrency(pt.totalCost, currency, dialect)}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-[#E5E7EB] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-rose-600"
                           style={{ width: `${Math.min(100, costPct)}%` }}
@@ -792,15 +775,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                       </div>
                     </div>
 
-                    {/* Net Profit Bar */}
                     <div>
                       <div className="flex items-center justify-between text-[11px] text-emerald-800 mb-1">
                         <span>صافي الربح</span>
-                        <span className="font-mono text-emerald-700 font-bold tabular-nums">
+                        <span className="font-mono text-emerald-700 font-extrabold tabular-nums">
                           {formatCurrency(pt.netProfit, currency, dialect)}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-[#E5E7EB] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-emerald-600"
                           style={{ width: `${Math.min(100, profitPct)}%` }}
@@ -820,16 +802,16 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
          ========================================================================= */}
       {chartType === 'margin_pnl' && (
         <div className="space-y-4 pt-2">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-            <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-4">
+            <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
               <Layers className="h-4 w-4 text-emerald-600" />
               <span>توزيع المبيعات وقائمة الدخل التراكمية للفترة المحددة</span>
             </h4>
 
             {/* Stacked Waterfall Strip */}
-            <div className="h-7 w-full rounded-lg overflow-hidden flex bg-slate-200 border border-slate-300/70">
+            <div className="h-7 w-full rounded-lg overflow-hidden flex bg-[#E5E7EB] border border-[#CBD5E1]">
               {periodTotals.revenue <= 0 ? (
-                <div className="h-full w-full flex items-center justify-center text-[11px] font-semibold text-slate-600">
+                <div className="h-full w-full flex items-center justify-center text-[11px] font-semibold text-[#64748B]">
                   لا توجد مبيعات مسجلة لهذه الفترة حتى الآن (0%)
                 </div>
               ) : (
@@ -851,7 +833,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     خامات {((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)}%
                   </div>
                   <div
-                    className="h-full bg-amber-500 flex items-center justify-center text-[11px] font-bold text-slate-950 truncate px-1.5"
+                    className="h-full bg-amber-500 flex items-center justify-center text-[11px] font-bold text-[#0F172A] truncate px-1.5"
                     style={{
                       width: `${(periodTotals.expenses / periodTotals.revenue) * 100}%`,
                     }}
@@ -863,32 +845,32 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
-              <div className="flex items-center gap-2.5 p-3 rounded-lg bg-white border border-emerald-200">
+            <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[#E5E7EB] bg-white divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB] text-xs overflow-hidden">
+              <div className="flex items-center gap-2.5 p-3.5">
                 <span className="h-3 w-3 rounded-sm bg-emerald-600 shrink-0" />
                 <div className="min-w-0">
-                  <div className="font-medium text-slate-600 text-[11px]">صافي الربح</div>
-                  <div className="font-mono font-bold text-sm text-emerald-700 tabular-nums mt-0.5">
+                  <div className="font-semibold text-[#64748B] text-[11px]">صافي الربح</div>
+                  <div className="font-mono font-extrabold text-sm text-emerald-700 tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.netProfit, currency, dialect)}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 p-3 rounded-lg bg-white border border-slate-200">
+              <div className="flex items-center gap-2.5 p-3.5">
                 <span className="h-3 w-3 rounded-sm bg-rose-600 shrink-0" />
                 <div className="min-w-0">
-                  <div className="font-medium text-slate-600 text-[11px]">تكلفة البضاعة والخامات</div>
-                  <div className="font-mono font-bold text-sm text-rose-700 tabular-nums mt-0.5">
+                  <div className="font-semibold text-[#64748B] text-[11px]">تكلفة البضاعة والخامات</div>
+                  <div className="font-mono font-extrabold text-sm text-rose-700 tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.cogs, currency, dialect)}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 p-3 rounded-lg bg-white border border-slate-200">
+              <div className="flex items-center gap-2.5 p-3.5">
                 <span className="h-3 w-3 rounded-sm bg-amber-500 shrink-0" />
                 <div className="min-w-0">
-                  <div className="font-medium text-slate-600 text-[11px]">مصروفات التشغيل والرواتب</div>
-                  <div className="font-mono font-bold text-sm text-amber-700 tabular-nums mt-0.5">
+                  <div className="font-semibold text-[#64748B] text-[11px]">مصروفات التشغيل والرواتب</div>
+                  <div className="font-mono font-extrabold text-sm text-amber-700 tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.expenses, currency, dialect)}
                   </div>
                 </div>
@@ -900,14 +882,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
       {/* DETAILED ACTIVE TOOLTIP CARD (When hovering over a point in the chart) */}
       {activePoint && (
-        <div className="mt-5 pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="mt-5 pt-4 border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] flex items-center justify-center shrink-0">
               <BarChart3 className="h-4 w-4 text-emerald-600" />
             </div>
             <div>
-              <div className="font-bold text-slate-900 text-sm">{activePoint.label}</div>
-              <div className="text-[11px] text-slate-500 tabular-nums">
+              <div className="font-extrabold text-[#0F172A] text-sm">{activePoint.label}</div>
+              <div className="text-[11px] text-[#64748B] tabular-nums">
                 تفاصيل النقطة المحددة ({activePoint.ordersCount} طلب مكتمل)
               </div>
             </div>
@@ -915,29 +897,29 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-mono">
             <div className="text-right">
-              <span className="text-[11px] text-slate-500 block font-sans">المبيعات</span>
-              <span className="font-bold text-slate-900 text-sm tabular-nums">
+              <span className="text-[11px] text-[#64748B] block font-sans">المبيعات</span>
+              <span className="font-extrabold text-[#0F172A] text-sm tabular-nums">
                 {formatCurrency(activePoint.revenue, currency, dialect)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[11px] text-slate-500 block font-sans">التكاليف</span>
-              <span className="font-semibold text-rose-700 text-sm tabular-nums">
+              <span className="text-[11px] text-[#64748B] block font-sans">التكاليف</span>
+              <span className="font-bold text-rose-700 text-sm tabular-nums">
                 -{formatCurrency(activePoint.totalCost, currency, dialect)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[11px] text-emerald-700 block font-sans font-medium">صافي الربح</span>
-              <span className="font-bold text-emerald-700 text-base tabular-nums">
+              <span className="text-[11px] text-emerald-700 block font-sans font-semibold">صافي الربح</span>
+              <span className="font-extrabold text-emerald-700 text-base tabular-nums">
                 {formatCurrency(activePoint.netProfit, currency, dialect)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[11px] text-slate-500 block font-sans">هامش الربح</span>
-              <span className="text-sm font-bold text-emerald-700 font-mono tabular-nums">
+              <span className="text-[11px] text-[#64748B] block font-sans">هامش الربح</span>
+              <span className="text-sm font-extrabold text-emerald-700 font-mono tabular-nums">
                 {activePoint.marginPct}%
               </span>
             </div>

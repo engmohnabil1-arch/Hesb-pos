@@ -153,6 +153,7 @@ import {
   WebStoreSyncSession,
   WebSyncDevicePresence,
   WebStoreSyncStateResponse,
+  SyncVersionConflictError,
   getSavedWebStoreSyncSession,
   saveWebStoreSyncSession,
   fetchWebStoreSyncState,
@@ -160,6 +161,11 @@ import {
   subscribeWebStoreSyncStream,
   getOrCreateWebSyncDeviceId,
 } from './utils/webStoreSync';
+import {
+  applySectorHubsSnapshot,
+  collectSectorHubsSnapshot,
+  isSectorHubStorageKey,
+} from './utils/sectorHubSync';
 import {
   applyExchangeInventoryDelta,
   applyPurchaseReceiptStock,
@@ -1301,6 +1307,18 @@ export default function App() {
   const [webSyncConnected, setWebSyncConnected] = useState<boolean>(false);
   const [webConnectedDevices, setWebConnectedDevices] = useState<WebSyncDevicePresence[]>([]);
   const isApplyingRemoteUpdateRef = React.useRef<boolean>(false);
+  const [hubsRevision, setHubsRevision] = useState<number>(0);
+
+  React.useEffect(() => {
+    const onLocalHubMutated = () => {
+      if (isApplyingRemoteUpdateRef.current) return;
+      setHubsRevision((r) => r + 1);
+    };
+    window.addEventListener('hesba-hub-local-mutated', onLocalHubMutated);
+    return () => {
+      window.removeEventListener('hesba-hub-local-mutated', onLocalHubMutated);
+    };
+  }, []);
 
   const handleSaveSystemSetup = (newConfig: SystemSetupConfig) => {
     const prevType = systemSetup.businessType;
@@ -1926,6 +1944,9 @@ export default function App() {
             localStorage.setItem('hisba_paired_devices_v1', JSON.stringify(payload.pairedDevices));
           } catch (_e) {}
         }
+        if (payload.hubs && typeof payload.hubs === 'object') {
+          applySectorHubsSnapshot(payload.hubs, { merge: true, notify: true });
+        }
         setLastCloudSyncIso(meta.updatedAtIso);
         setTimeout(() => {
           isApplyingRemoteUpdateRef.current = false;
@@ -1958,7 +1979,7 @@ export default function App() {
               byId.set(lo.id, { ...lo, ...remote, items: lo.items?.length ? lo.items : remote.items });
             }
           });
-          return Array.from(byId.values()).slice(0, 200);
+          return Array.from(byId.values());
         });
       }
       if (partial.recentZReports && partial.recentZReports.length > 0) {
@@ -1968,7 +1989,7 @@ export default function App() {
           prev.forEach((lz) => {
             if (!byId.has(lz.id)) byId.set(lz.id, lz);
           });
-          return Array.from(byId.values()).slice(0, 80);
+          return Array.from(byId.values());
         });
       }
       if (partial.recentExpenses && partial.recentExpenses.length > 0) {
@@ -1978,7 +1999,7 @@ export default function App() {
           prev.forEach((le) => {
             if (!byId.has(le.id)) byId.set(le.id, le);
           });
-          return Array.from(byId.values()).slice(0, 150);
+          return Array.from(byId.values());
         });
       }
       if (partial.recentAuditLogs && partial.recentAuditLogs.length > 0) {
@@ -1988,7 +2009,7 @@ export default function App() {
           prev.forEach((la) => {
             if (!byId.has(la.id)) byId.set(la.id, la);
           });
-          return Array.from(byId.values()).slice(0, 150);
+          return Array.from(byId.values());
         });
       }
       if (partial.lastEventAtIso) {
@@ -2132,6 +2153,11 @@ export default function App() {
         } else if (ev.key === `hesba_kds_v5_${suffix}`) {
           const parsed = JSON.parse(ev.newValue);
           if (Array.isArray(parsed)) setKdsTickets(parsed);
+        } else if (isSectorHubStorageKey(ev.key)) {
+          window.dispatchEvent(
+            new CustomEvent('hesba-hubs-updated', { detail: { updatedKeys: [ev.key] } })
+          );
+          setHubsRevision((r) => r + 1);
         }
       } catch (_e) {}
     };
@@ -2185,6 +2211,9 @@ export default function App() {
         try {
           localStorage.setItem('hisba_paired_devices_v1', JSON.stringify(d.pairedDevices));
         } catch (_e) {}
+      }
+      if (d.hubs && typeof d.hubs === 'object') {
+        applySectorHubsSnapshot(d.hubs, { merge: true, notify: true });
       }
       if (Array.isArray(res.connectedDevices)) {
         setWebConnectedDevices(res.connectedDevices);
@@ -2260,8 +2289,28 @@ export default function App() {
         ? 'pos'
         : 'admin';
 
-    const timer = window.setTimeout(() => {
-      pushWebStoreSyncDelta({
+    const timer = window.setTimeout(async () => {
+      const activeMode = systemSetup.businessType || 'restaurant_cafe';
+      const buildPayload = () => ({
+        orders,
+        products,
+        customCategories,
+        recipes,
+        kdsTickets,
+        tables,
+        expenses,
+        zReports,
+        auditLogs,
+        suppliers,
+        employees,
+        wholesaleCustomers,
+        drivers,
+        deliveryCustomers,
+        receiptSettings,
+        pairedDevices,
+        hubs: collectSectorHubsSnapshot(activeMode),
+      });
+      const pushParams = {
         session: webSyncSession,
         deviceRole: roleForSync,
         deviceName:
@@ -2273,33 +2322,46 @@ export default function App() {
         branchName: activeBranch.name,
         cashierName,
         storeName: receiptSettings.cafeName || 'حِسبة POS',
-        data: {
-          orders,
-          products,
-          customCategories,
-          recipes,
-          kdsTickets,
-          tables,
-          expenses,
-          zReports,
-          auditLogs,
-          suppliers,
-          employees,
-          wholesaleCustomers,
-          drivers,
-          deliveryCustomers,
-          receiptSettings,
-          pairedDevices,
-        },
-      })
-        .then((res) => {
-          setWebSyncConnected(true);
-          if (Array.isArray(res.connectedDevices)) {
-            setWebConnectedDevices(res.connectedDevices);
+      };
+      try {
+        const res = await pushWebStoreSyncDelta({
+          ...pushParams,
+          data: buildPayload(),
+        });
+        setWebSyncConnected(true);
+        if (Array.isArray(res.connectedDevices)) {
+          setWebConnectedDevices(res.connectedDevices);
+        }
+        setLastCloudSyncIso(res.updatedAtIso);
+      } catch (err) {
+        if (err instanceof SyncVersionConflictError) {
+          applyRemoteWebSyncState({
+            ok: true,
+            storeCode: webSyncSession.storeCode,
+            sectorKey: webSyncSession.sectorKey,
+            storeName: webSyncSession.storeName,
+            businessType: webSyncSession.businessType,
+            syncVersion: err.serverVersion,
+            updatedAtIso: err.updatedAtIso,
+            connectedDevices: err.connectedDevices,
+            data: err.serverData,
+          });
+          try {
+            const retried = await pushWebStoreSyncDelta({
+              ...pushParams,
+              expectedVersion: err.serverVersion,
+              data: buildPayload(),
+            });
+            setWebSyncConnected(true);
+            if (Array.isArray(retried.connectedDevices)) {
+              setWebConnectedDevices(retried.connectedDevices);
+            }
+            setLastCloudSyncIso(retried.updatedAtIso);
+          } catch {
+            // Will sync on next cycle if another concurrent conflict occurred
           }
-          setLastCloudSyncIso(res.updatedAtIso);
-        })
-        .catch(() => {});
+        }
+      }
     }, 800);
 
     return () => window.clearTimeout(timer);
@@ -2325,6 +2387,9 @@ export default function App() {
     drivers,
     deliveryCustomers,
     pairedDevices,
+    hubsRevision,
+    systemSetup.businessType,
+    applyRemoteWebSyncState,
   ]);
 
   // Broadcast upward changes when Cashier operates, or downward changes when Admin updates catalog/devices/branding
@@ -2392,7 +2457,26 @@ export default function App() {
             : userRole === 'cashier'
             ? 'pos'
             : 'admin';
-        const pushed = await pushWebStoreSyncDelta({
+        const buildManualPayload = () => ({
+          orders,
+          products,
+          customCategories,
+          recipes,
+          kdsTickets,
+          tables,
+          expenses,
+          zReports,
+          auditLogs,
+          suppliers,
+          employees,
+          wholesaleCustomers,
+          drivers,
+          deliveryCustomers,
+          receiptSettings,
+          pairedDevices,
+          hubs: collectSectorHubsSnapshot(activeMode),
+        });
+        const manualPushMeta = {
           session: webSyncSession,
           deviceRole: roleForSync,
           deviceName:
@@ -2404,25 +2488,37 @@ export default function App() {
           branchName: activeBranch.name,
           cashierName,
           storeName: receiptSettings.cafeName || 'حِسبة POS',
-          data: {
-            orders,
-            products,
-            customCategories,
-            recipes,
-            kdsTickets,
-            tables,
-            expenses,
-            zReports,
-            auditLogs,
-            suppliers,
-            employees,
-            wholesaleCustomers,
-            drivers,
-            deliveryCustomers,
-            receiptSettings,
-            pairedDevices,
-          },
-        }).catch(() => null);
+        };
+        let pushed: {
+          syncVersion: number;
+          updatedAtIso: string;
+          connectedDevices: WebSyncDevicePresence[];
+        } | null = null;
+        try {
+          pushed = await pushWebStoreSyncDelta({
+            ...manualPushMeta,
+            data: buildManualPayload(),
+          });
+        } catch (err) {
+          if (err instanceof SyncVersionConflictError) {
+            applyRemoteWebSyncState({
+              ok: true,
+              storeCode: webSyncSession.storeCode,
+              sectorKey: webSyncSession.sectorKey,
+              storeName: webSyncSession.storeName,
+              businessType: webSyncSession.businessType,
+              syncVersion: err.serverVersion,
+              updatedAtIso: err.updatedAtIso,
+              connectedDevices: err.connectedDevices,
+              data: err.serverData,
+            });
+            pushed = await pushWebStoreSyncDelta({
+              ...manualPushMeta,
+              expectedVersion: err.serverVersion,
+              data: buildManualPayload(),
+            }).catch(() => null);
+          }
+        }
         if (pushed) {
           setWebSyncConnected(true);
           setWebConnectedDevices(pushed.connectedDevices || []);
@@ -2448,6 +2544,7 @@ export default function App() {
           deliveryCustomers,
           drivers,
           pairedDevices,
+          hubs: collectSectorHubsSnapshot(activeMode),
           syncSourceRole: userRole === 'cashier' ? 'cashier' : 'admin',
         });
       }
@@ -2460,6 +2557,7 @@ export default function App() {
   // Auto-sync operational changes to Cloud Firestore when signed in
   React.useEffect(() => {
     if (!cloudUser || isApplyingRemoteUpdateRef.current) return;
+    const activeMode = systemSetup.businessType || 'restaurant_cafe';
     const timer = setTimeout(() => {
       pushWorkspaceToCloud({
         user: cloudUser,
@@ -2477,6 +2575,7 @@ export default function App() {
         deliveryCustomers,
         drivers,
         pairedDevices,
+        hubs: collectSectorHubsSnapshot(activeMode),
         syncSourceRole: userRole === 'cashier' ? 'cashier' : 'admin',
       })
         .then(() => setLastCloudSyncIso(new Date().toISOString()))
@@ -2498,6 +2597,8 @@ export default function App() {
     drivers,
     pairedDevices,
     userRole,
+    hubsRevision,
+    systemSetup.businessType,
   ]);
 
   // Audit Log Handler
@@ -2998,7 +3099,7 @@ export default function App() {
       const custAddress = (
         newOrder.deliveryDetails?.customerAddress || ''
       ).trim();
-      const delivFee = newOrder.deliveryDetails?.deliveryFee ?? 25;
+      const delivFee = newOrder.deliveryDetails?.deliveryFee ?? 0;
 
       if (custPhone) {
         setDeliveryCustomers((prev) => {
@@ -3051,10 +3152,21 @@ export default function App() {
     ) {
       const driverId = newOrder.deliveryDetails.driverId;
       const commission = newOrder.deliveryDetails.driverCommission || 0;
+      const driverCashCollectedThisOrder =
+        newOrder.paymentMethod === 'cash'
+          ? newOrder.total
+          : newOrder.paymentMethod === 'split'
+          ? newOrder.splitCashAmount || 0
+          : newOrder.paymentMethod === 'credit'
+          ? newOrder.paidAmount || 0
+          : 0;
       setDrivers((prev) =>
         prev.map((d) => {
           if (d.id === driverId) {
-            const newCollected = addMoney(d.totalCollectedCashToday, newOrder.total);
+            const newCollected = addMoney(
+              d.totalCollectedCashToday,
+              driverCashCollectedThisOrder
+            );
             const newCommission = addMoney(d.earnedCommissionToday, commission);
             return {
               ...d,
@@ -4511,7 +4623,7 @@ export default function App() {
 
   const renderInnerApp = () => (
     <div
-      className={`flex flex-col bg-[#F4F4F2] text-[#0B0F14] activity-${
+      className={`flex flex-col bg-[#F6F7F9] text-[#0F172A] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
         activeTab === 'pos' ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
@@ -4530,7 +4642,7 @@ export default function App() {
       {/* Unified Top Sticky Bar */}
       <div className="shrink-0 bg-white z-40">
         {!licenseState.isActivated && (
-          <div className="bg-amber-50 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200">
+          <div className="bg-amber-50/90 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200">
             <div className="flex items-center gap-2">
               <span className="hisba-status-pip pending shrink-0" />
               <span>
@@ -4540,7 +4652,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsLicenseModalOpen(true)}
-              className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition cursor-pointer shrink-0"
+              className="px-3 py-1 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               إدخال كود التفعيل
             </button>
@@ -4664,21 +4776,21 @@ export default function App() {
           className={`flex-1 min-w-0 min-h-0 ${
             activeTab === 'pos'
               ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full w-full'
-              : 'p-4 sm:p-6 pb-24 max-w-[1480px] mx-auto w-full'
+              : 'p-4 sm:p-6 lg:p-7 pb-24 max-w-[1600px] mx-auto w-full'
           }`}
         >
         {/* Live KDS Order Ready Notification Banner with Sound */}
         {kdsReadyBannerTicket && (
-          <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(5,150,105,0.16)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <BellRing className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-xs sm:text-sm font-bold text-slate-900">
+                <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
                   طلب جاهز للاستلام: {kdsReadyBannerTicket.customerName || `طلب رقم ${kdsReadyBannerTicket.orderNumber.replace(/^#/, '')}`}
                 </div>
-                <div className="text-[11px] font-medium text-emerald-800 mt-0.5">
+                <div className="text-[11px] font-medium text-emerald-700 mt-0.5">
                   الأصناف: {kdsReadyBannerTicket.items.map((it) => `${it.quantity}× ${it.name}`).join(' ، ')}
                 </div>
               </div>
@@ -4691,7 +4803,7 @@ export default function App() {
                   handleUpdateKdsStatus(kdsReadyBannerTicket.id, 'delivered');
                   setKdsReadyBannerTicket(null);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>تم التسليم للعميل</span>
@@ -4699,7 +4811,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setKdsReadyBannerTicket(null)}
-                className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] cursor-pointer shrink-0"
                 title="إخفاء التنبيه"
               >
                 <X className="h-4 w-4" />
@@ -4716,7 +4828,7 @@ export default function App() {
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="mb-1.5 shrink-0 rounded-lg bg-slate-900 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
+              <div className="mb-1.5 shrink-0 rounded-xl bg-[#0F172A] text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
                   <span className="hisba-status-pip online" />
                   <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
@@ -4724,7 +4836,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('dashboard')}
-                  className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span>العودة للوحة الإدارة</span>

@@ -320,6 +320,7 @@ export interface ShiftZReport {
   id: string;
   shiftNumber: string;
   date: string;
+  createdAtIso?: string;
   branch: string;
   cashierName: string;
   openingCash: number;

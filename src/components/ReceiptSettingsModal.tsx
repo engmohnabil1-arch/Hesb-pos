@@ -4,7 +4,6 @@ import {
   Upload, 
   Trash2, 
   Save, 
-  X, 
   Check, 
   Printer, 
   FileImage,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ReceiptSettings } from '../types';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
+import { ModalShell } from './ui/SaasPrimitives';
 
 interface ReceiptSettingsModalProps {
   isOpen: boolean;
@@ -152,57 +152,50 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     : (sampleSubtotal + sampleServiceAmount + sampleTaxAmount);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
-      onClick={onClose}
-      dir="rtl"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="إعدادات الفاتورة والضرائب والفوترة الإلكترونية"
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-900 space-y-4 my-auto max-h-[92vh] overflow-y-auto"
-      >
-        {/* Modal Top Bar */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-900 shrink-0">
-              <Receipt className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                إعدادات الفاتورة والضرائب والفوترة الإلكترونية
-              </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {localSettings.eInvoiceSystem === 'zatca_sa'
-                  ? 'ZATCA السعودية'
-                  : localSettings.eInvoiceSystem === 'eta_egypt'
-                  ? 'ETA مصر'
-                  : 'معياري'}{' '}
-                · تخصيص اللوجو، نسب الضرائب، قفل الفاتورة، والتاريخ الهجري
-              </p>
-            </div>
-          </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="إعدادات الفاتورة والضرائب والفوترة الإلكترونية"
+      subtitle={`${
+        localSettings.eInvoiceSystem === 'zatca_sa'
+          ? 'ZATCA السعودية'
+          : localSettings.eInvoiceSystem === 'eta_egypt'
+          ? 'ETA مصر'
+          : 'معياري'
+      } · تخصيص اللوجو، نسب الضرائب، قفل الفاتورة، والتاريخ الهجري`}
+      icon={<Receipt className="h-5 w-5" />}
+      maxWidthClass="max-w-4xl"
+      footer={
+        <>
           <button
             type="button"
-            aria-label="إغلاق إعدادات الفاتورة"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+            className="h-10 px-4 rounded-xl text-xs font-bold text-[#475569] hover:text-[#0F172A] bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            إلغاء
           </button>
-        </div>
 
-        {/* Tab Navigation */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2.5">
+          <button
+            type="button"
+            onClick={handleSave}
+            className="h-10 flex items-center gap-1.5 px-5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {saveSuccess ? <Check className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0" />}
+            <span>{saveSuccess ? 'تم حفظ واعتماد الإعدادات بنجاح' : 'حفظ واعتماد إعدادات الفاتورة والضرائب'}</span>
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-[#0F172A]">
+        {/* MD3 Segmented Tab Navigation */}
+        <div className="md3-segmented flex-wrap">
           <button
             type="button"
             onClick={() => setActiveTab('branding')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'branding'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <FileImage className="h-4 w-4 shrink-0" />
@@ -212,10 +205,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('tax_einvoice')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'tax_einvoice'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Percent className="h-4 w-4 shrink-0" />
@@ -225,10 +218,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'rules'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Lock className="h-4 w-4 shrink-0" />
@@ -478,46 +471,46 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <label className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition-all ${
+                    <label className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
                       localSettings.taxPricingMode === 'tax_inclusive'
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-950 font-bold'
-                        : 'bg-white border-slate-200 text-slate-600'
+                        ? 'bg-[#0F172A] border-[#0F172A] text-white font-bold'
+                        : 'bg-white border-[#E5E7EB] text-[#475569] hover:border-[#CBD5E1]'
                     }`}>
                       <input
                         type="radio"
                         name="taxPricingMode"
                         checked={localSettings.taxPricingMode === 'tax_inclusive'}
                         onChange={() => setLocalSettings((p) => ({ ...p, taxPricingMode: 'tax_inclusive' }))}
-                        className="accent-amber-500"
+                        className="accent-emerald-500"
                       />
                       <div>
                         <div className="text-[11px]">السعر شامل الضريبة (Tax Inclusive)</div>
-                        <div className="text-[9px] text-slate-500">الضريبة مستخرجة من أصل السعر</div>
+                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_inclusive' ? 'text-slate-300' : 'text-[#64748B]'}`}>الضريبة مستخرجة من أصل السعر</div>
                       </div>
                     </label>
 
-                    <label className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition-all ${
+                    <label className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
                       localSettings.taxPricingMode === 'tax_exclusive'
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-950 font-bold'
-                        : 'bg-white border-slate-200 text-slate-600'
+                        ? 'bg-[#0F172A] border-[#0F172A] text-white font-bold'
+                        : 'bg-white border-[#E5E7EB] text-[#475569] hover:border-[#CBD5E1]'
                     }`}>
                       <input
                         type="radio"
                         name="taxPricingMode"
                         checked={localSettings.taxPricingMode === 'tax_exclusive'}
                         onChange={() => setLocalSettings((p) => ({ ...p, taxPricingMode: 'tax_exclusive' }))}
-                        className="accent-amber-500"
+                        className="accent-emerald-500"
                       />
                       <div>
                         <div className="text-[11px]">السعر غير شامل (Tax Exclusive)</div>
-                        <div className="text-[9px] text-slate-500">تضاف الضريبة فوق سعر الأصناف</div>
+                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_exclusive' ? 'text-slate-300' : 'text-[#64748B]'}`}>تضاف الضريبة فوق سعر الأصناف</div>
                       </div>
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E5E7EB]">
                     <div>
-                      <label className="block text-slate-700 text-[11px] font-semibold mb-1">نسبة ضريبة القيمة المضافة (VAT %):</label>
+                      <label className="block text-[#475569] text-[11px] font-bold mb-1">نسبة ضريبة القيمة المضافة (VAT %):</label>
                       <div className="relative">
                         <input
                           type="number"
@@ -526,20 +519,20 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           max="100"
                           value={localSettings.taxRatePercent ?? 14}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, taxRatePercent: Number(e.target.value) }))}
-                          className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono focus:outline-none focus:border-amber-400"
+                          className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] text-xs font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
                         />
-                        <span className="absolute left-3 top-2 text-slate-400">%</span>
+                        <span className="absolute left-3 top-2.5 text-[#94A3B8]">%</span>
                       </div>
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-slate-700 text-[11px] font-semibold">ضريبة الخدمة الإضافية:</label>
+                        <label className="text-[#475569] text-[11px] font-bold">ضريبة الخدمة الإضافية:</label>
                         <input
                           type="checkbox"
                           checked={localSettings.enableServiceCharge}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, enableServiceCharge: e.target.checked }))}
-                          className="accent-amber-500 rounded"
+                          className="accent-emerald-600 rounded"
                         />
                       </div>
                       <div className="relative">
@@ -551,9 +544,9 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           max="50"
                           value={localSettings.serviceChargePercent ?? 12}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, serviceChargePercent: Number(e.target.value) }))}
-                          className="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:border-amber-400"
+                          className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] text-xs font-mono tabular-nums disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
                         />
-                        <span className="absolute left-3 top-2 text-slate-400">%</span>
+                        <span className="absolute left-3 top-2.5 text-[#94A3B8]">%</span>
                       </div>
                     </div>
                   </div>
@@ -857,27 +850,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
-          >
-            إلغاء
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            {saveSuccess ? <Check className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0" />}
-            <span>{saveSuccess ? 'تم حفظ واعتماد الإعدادات بنجاح' : 'حفظ واعتماد إعدادات الفاتورة والضرائب'}</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

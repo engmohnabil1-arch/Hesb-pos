@@ -7,7 +7,6 @@ import {
   DollarSign,
   Package,
   Clock,
-  X,
   FileText,
   FileCheck2,
   Printer,
@@ -21,6 +20,10 @@ import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
+import {
   getSavedPrinterConfig,
   printHtmlDocumentViaIframe,
   wrapThermalDocumentHtml,
@@ -32,6 +35,13 @@ import {
   subtractMoney,
   sumMoney,
 } from '../utils/money';
+import {
+  PageHeader,
+  MetricCell,
+  StatusIndicator,
+  EmptyStateView,
+  ModalShell,
+} from './ui/SaasPrimitives';
 
 export interface WholesaleLedgerEntry {
   id: string;
@@ -173,6 +183,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     setQuotations(updated);
     try {
       localStorage.setItem('hisba_b2b_quotations_v1', JSON.stringify(updated));
+      notifySectorHubChanged('hisba_b2b_quotations_v1');
     } catch (_e) {}
   };
 
@@ -229,9 +240,30 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   React.useEffect(() => {
     if (isResetInProgress()) return;
     try {
-      localStorage.setItem('hisba_wholesale_ledger_v1', JSON.stringify(customerLedger));
+      const serialized = JSON.stringify(customerLedger);
+      if (localStorage.getItem('hisba_wholesale_ledger_v1') !== serialized) {
+        localStorage.setItem('hisba_wholesale_ledger_v1', serialized);
+        notifySectorHubChanged('hisba_wholesale_ledger_v1');
+      }
     } catch (_e) {}
   }, [customerLedger]);
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextQuotes = readEncryptedOrPlainHubState<B2BQuotation[] | null>(
+        'hisba_b2b_quotations_v1',
+        null
+      );
+      if (Array.isArray(nextQuotes)) setQuotations(nextQuotes);
+      const nextLedger = readEncryptedOrPlainHubState<WholesaleLedgerEntry[] | null>(
+        'hisba_wholesale_ledger_v1',
+        null
+      );
+      if (Array.isArray(nextLedger)) setCustomerLedger(nextLedger);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   const [bizName, setBizName] = useState('');
   const [contactName, setContactName] = useState('');
@@ -486,825 +518,798 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Sub-Tabs */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF] overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap w-full lg:w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('accounts')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeSubTab === 'accounts'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-[#525A65] hover:text-[#0B0F14]'
-            }`}
-          >
-            <Building2 className="h-4 w-4" />
-            <span className="tabular-nums">{accountsTabTitle} ({customers.length})</span>
-          </button>
+      <PageHeader
+        title="إدارة مبيعات الجملة والتعاقدات الآجلة (B2B)"
+        subtitle="إصدار عروض الأسعار الضريبية، الفواتير الآجلة، متابعة الحدود الائتمانية وسندات التحصيل"
+        icon={<Building2 className="h-5 w-5" />}
+        meta={`${customers.length} حساب جملة · ${quotations.length} عرض سعر`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNewQuoteModal(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <FileText className="h-4 w-4 text-[#64748B]" />
+              <span>إصدار عرض سعر رسمي</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('quotations')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeSubTab === 'quotations'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-[#525A65] hover:text-[#0B0F14]'
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            <span className="tabular-nums">عروض الأسعار والفواتير الضريبية B2B ({quotations.length})</span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-right pl-3 border-l border-[#E4E4DF]">
-            <span className="text-[11px] text-[#525A65] block font-semibold">
-              إجمالي المديونيات الآجلة
-            </span>
-            <span className="text-sm sm:text-base font-bold text-[#0B0F14] font-mono tabular-nums">
-              {formatCurrency(totalWholesaleBalance, currency, dialect)}
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4 text-emerald-400" />
+              <span>إضافة عميل جملة / آجل</span>
+            </button>
           </div>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => setShowNewQuoteModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F9F9F7] border border-[#E4E4DF] px-3.5 py-2 text-xs font-semibold text-[#0B0F14] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <FileText className="h-4 w-4" />
-            <span>إصدار عرض سعر رسمي</span>
-          </button>
+      {/* KPI Strip & Segmented Tabs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-2xl border border-[#E5E7EB] bg-[#E5E7EB] gap-px overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <MetricCell
+          label="إجمالي المديونيات الآجلة المستحقة"
+          value={formatCurrency(totalWholesaleBalance, currency, dialect)}
+          footnote="أرصدة قيد التحصيل من تعاقدات الجملة"
+          tone="obsidian"
+          icon={<DollarSign className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="عملاء التعاقدات والآجل"
+          value={`${customers.length} عميل`}
+          footnote="مع حدود ائتمان ونسب خصم مخصصة"
+          icon={<Building2 className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="عروض الأسعار والفواتير B2B"
+          value={`${quotations.length} مستند`}
+          footnote={`محول لفاتورة: ${quotations.filter((q) => q.status === 'converted_to_invoice').length}`}
+          tone="success"
+          icon={<FileCheck2 className="h-4 w-4" />}
+        />
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[#0B0F14] hover:bg-[#161F29] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>إضافة عميل جملة / آجل</span>
-          </button>
-        </div>
+      <div className="md3-segmented overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('accounts')}
+          className={`flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            activeSubTab === 'accounts' ? 'is-active' : ''
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          <span className="tabular-nums">{accountsTabTitle} ({customers.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('quotations')}
+          className={`flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            activeSubTab === 'quotations' ? 'is-active' : ''
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          <span className="tabular-nums">عروض الأسعار والفواتير الضريبية B2B ({quotations.length})</span>
+        </button>
       </div>
 
       {/* =====================================================================
           TAB 1: WHOLESALE CUSTOMERS & CREDIT ACCOUNTS
       ===================================================================== */}
       {activeSubTab === 'accounts' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {customers.map((cust) => {
-            const isNearLimit = cust.balanceDue >= cust.creditLimit * 0.8;
-
-            return (
-              <div
-                key={cust.id}
-                className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 hover:border-[#0B0F14]/35 transition-colors flex flex-col justify-between"
+        customers.length === 0 ? (
+          <EmptyStateView
+            icon={<Building2 className="h-5 w-5" />}
+            title="لا يوجد عملاء جملة مسجلين بعد"
+            description="أضف أول شركة أو عميل جملة لإصدار الفواتير الآجلة ومتابعة التحصيلات."
+            action={
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200 mb-3">
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-sm sm:text-base line-clamp-1">
+                <Plus className="h-3.5 w-3.5" />
+                <span>إضافة عميل جملة</span>
+              </button>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {customers.map((cust) => {
+              const isNearLimit = cust.balanceDue >= cust.creditLimit * 0.8;
+
+              return (
+                <div
+                  key={cust.id}
+                  className="md3-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-3"
+                >
+                  {/* Tier 1: Header & Status */}
+                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+                    <div className="min-w-0">
+                      <h3 className="font-extrabold text-[#0F172A] text-sm sm:text-base truncate">
                         {cust.businessName}
                       </h3>
-                      <div className="text-xs text-slate-500 font-medium">
-                        {cust.contactPerson}
+                      <div className="text-xs text-[#64748B] font-medium mt-0.5 truncate">
+                        {cust.contactPerson || 'مسؤول التعاقد'} · خصم{' '}
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                          {cust.discountRate}%
+                        </span>
                       </div>
                     </div>
 
-                    <span className="text-[11px] font-semibold font-mono tabular-nums text-amber-700 shrink-0">
-                      خصم {cust.discountRate}%
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs text-slate-700 py-2.5 border-b border-slate-100 mb-3">
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span dir="ltr" className="font-mono tabular-nums text-[11px]">
-                        {cust.phone}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span className="text-[11px] truncate">{cust.address}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-500 text-[11px]">
-                      <Clock className="h-3 w-3 text-slate-400 shrink-0" />
-                      <span className="font-mono tabular-nums">آخر معاملة: {cust.lastOrderDate}</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 mb-3 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-700 font-semibold">المديونية المستحقة عليه</span>
-                      <span
-                        className={`font-mono tabular-nums font-bold text-sm ${
-                          cust.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
-                        }`}
-                      >
-                        {formatCurrency(cust.balanceDue, currency, dialect)}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between text-slate-500 text-[11px]">
-                      <span>الحد الائتماني المسموح</span>
-                      <span className="font-mono tabular-nums">
-                        {formatCurrency(cust.creditLimit, currency, dialect)}
-                      </span>
-                    </div>
-
-                    {isNearLimit && (
-                      <div className="text-[11px] text-rose-700 font-semibold bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 text-center">
-                        تنبيه: العميل اقترب من الحد الائتماني الأقصى
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-[#E4E4DF]">
-                  <button
-                    onClick={() => {
-                      if (products[0]) {
-                        setSelectedSaleProductId(products[0].id);
-                        setSaleBeanName(products[0].nameEg);
-                        setPricePerKg(products[0].price);
+                    <StatusIndicator
+                      label={
+                        isNearLimit
+                          ? 'قرب الحد الائتماني'
+                          : cust.balanceDue > 0
+                          ? 'مديونية قائمة'
+                          : 'حساب منتظم'
                       }
-                      setSelectedCustomerForSale(cust);
-                    }}
-                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-[#0B0F14] hover:bg-[#161F29] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Package className="h-3.5 w-3.5" />
-                    <span>فاتورة آجل</span>
-                  </button>
+                      tone={isNearLimit ? 'danger' : cust.balanceDue > 0 ? 'warning' : 'success'}
+                    />
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setStatementCustomer(cust)}
-                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition-colors border border-slate-200 cursor-pointer whitespace-nowrap"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5" />
-                    <span>كشف حساب</span>
-                  </button>
+                  {/* Tier 2: Body & Financial Strip */}
+                  <div className="space-y-3">
+                    <div className="space-y-1.5 text-xs text-[#334155]">
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+                        <span dir="ltr" className="font-mono tabular-nums text-[11px]">
+                          {cust.phone || '—'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+                        <span className="text-[11px] truncate">{cust.address || '—'}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[#64748B] text-[11px]">
+                        <Clock className="h-3.5 w-3.5 text-[#94A3B8] shrink-0" />
+                        <span className="font-mono tabular-nums">آخر معاملة: {cust.lastOrderDate}</span>
+                      </div>
+                    </div>
 
-                  <button
-                    onClick={() => {
-                      setCollectAmount(Math.min(5000, cust.balanceDue));
-                      setSelectedCustomerForPayment(cust);
-                    }}
-                    disabled={cust.balanceDue <= 0}
-                    className={`flex items-center justify-center gap-1 py-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                      cust.balanceDue > 0
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
-                        : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                    }`}
-                  >
-                    <DollarSign className="h-3.5 w-3.5" />
-                    <span>تحصيل</span>
-                  </button>
+                    <div className="grid grid-cols-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 gap-2 text-xs">
+                      <div>
+                        <span className="text-[11px] text-[#64748B] block">المديونية المستحقة</span>
+                        <span
+                          className={`font-mono tabular-nums font-extrabold text-sm ${
+                            cust.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatCurrency(cust.balanceDue, currency, dialect)}
+                        </span>
+                      </div>
+                      <div className="border-r border-[#E5E7EB] pr-3">
+                        <span className="text-[11px] text-[#64748B] block">الحد الائتماني</span>
+                        <span className="font-mono tabular-nums font-bold text-sm text-[#0F172A]">
+                          {formatCurrency(cust.creditLimit, currency, dialect)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tier 3: Actions */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-[#E5E7EB]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (products[0]) {
+                          setSelectedSaleProductId(products[0].id);
+                          setSaleBeanName(products[0].nameEg);
+                          setPricePerKg(products[0].price);
+                        }
+                        setSelectedCustomerForSale(cust);
+                      }}
+                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Package className="h-3.5 w-3.5" />
+                      <span>فاتورة آجل</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setStatementCustomer(cust)}
+                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] text-[11px] font-semibold transition-colors border border-[#E5E7EB] cursor-pointer whitespace-nowrap"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5" />
+                      <span>كشف حساب</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCollectAmount(Math.min(5000, cust.balanceDue));
+                        setSelectedCustomerForPayment(cust);
+                      }}
+                      disabled={cust.balanceDue <= 0}
+                      className={`flex items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold transition-colors whitespace-nowrap ${
+                        cust.balanceDue > 0
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          : 'bg-[#F1F5F9] text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      <DollarSign className="h-3.5 w-3.5" />
+                      <span>تحصيل</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )
       )}
 
       {/* =====================================================================
           TAB 2: B2B QUOTATIONS & TAX INVOICES
       ===================================================================== */}
       {activeSubTab === 'quotations' && (
-        <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-[#E4E4DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="md3-card overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-[#0B0F14] flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-[#525A65]" />
+              <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
+                <FileCheck2 className="h-4 w-4 text-[#64748B]" />
                 <span>سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)</span>
               </h3>
-              <p className="text-xs text-[#525A65] mt-0.5">
-                أصدر عرض سعر رسمي شامل ضريبة القيمة المضافة وحوّله بضغطة زر واحدة إلى فاتورة بيع آجل معتمدة في حساب العميل
+              <p className="text-xs text-[#64748B] mt-0.5">
+                أصدر عرض سعر رسمي شامل ضريبة القيمة المضافة وحوّله بضغطة زر واحدة إلى فاتورة بيع آجل معتمدة
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
-              <thead>
-                <tr className="border-b border-[#E4E4DF] bg-[#F9F9F7] text-[#525A65] font-bold">
-                  <th className="p-3.5">رقم العرض</th>
-                  <th className="p-3.5">الشركة / العميل</th>
-                  <th className="p-3.5">بيان الأصناف والكمية</th>
-                  <th className="p-3.5">الخصم والضريبة</th>
-                  <th className="p-3.5">الصافي شامل الضريبة</th>
-                  <th className="p-3.5">صالح حتى</th>
-                  <th className="p-3.5">الحالة</th>
-                  <th className="p-3.5">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E4DF] text-[#0B0F14]">
-                {quotations.map((q) => (
-                  <tr key={q.id} className="hover:bg-[#F9F9F7] transition-colors">
-                    <td className="p-3.5 font-mono tabular-nums font-bold text-slate-900">
-                      {q.quoteNumber}
-                    </td>
-                    <td className="p-3.5 font-semibold text-slate-900">{q.customerName}</td>
-                    <td className="p-3.5">
-                      <div className="font-semibold text-slate-800">{q.itemsSummary}</div>
-                      <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                        الكمية: {q.quantity} · سعر الوحدة: {q.unitPrice} ج.م
-                      </div>
-                    </td>
-                    <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-600">
-                      خصم {q.discountPercent}% · ضريبة {q.vatPercent}%
-                    </td>
-                    <td className="p-3.5 font-mono tabular-nums font-bold text-sm text-slate-900">
-                      {formatCurrency(q.netTotalWithVat, currency, dialect)}
-                    </td>
-                    <td className="p-3.5 font-mono tabular-nums text-[11px] text-slate-600">
-                      {q.validUntil}
-                    </td>
-                    <td className="p-3.5">
-                      {q.status === 'converted_to_invoice' ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>تم التحويل لفاتورة</span>
-                        </span>
-                      ) : (
-                        <span className="text-amber-700 font-semibold">عرض سعر ساري</span>
-                      )}
-                    </td>
-                    <td className="p-3.5">
-                      <div className="flex items-center gap-1.5">
-                        {q.status === 'pending' && (
+          {quotations.length === 0 ? (
+            <div className="p-5">
+              <EmptyStateView
+                icon={<FileText className="h-5 w-5" />}
+                title="لا توجد عروض أسعار مسجلة بعد"
+                description="أصدر أول عرض سعر رسمي للشركات لتحويله بسهولة إلى فاتورة آجل."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setShowNewQuoteModal(true)}
+                    className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs cursor-pointer"
+                  >
+                    إصدار عرض سعر رسمي
+                  </button>
+                }
+              />
+            </div>
+          ) : (
+            <div className="md3-table-wrap rounded-none border-0 border-t border-[#E5E7EB]">
+              <table className="md3-table">
+                <thead>
+                  <tr>
+                    <th>رقم العرض</th>
+                    <th>الشركة / العميل</th>
+                    <th>بيان الأصناف والكمية</th>
+                    <th>الخصم والضريبة</th>
+                    <th>الصافي شامل الضريبة</th>
+                    <th>صالح حتى</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {quotations.map((q) => (
+                    <tr key={q.id}>
+                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        {q.quoteNumber}
+                      </td>
+                      <td className="font-bold text-[#0F172A]">{q.customerName}</td>
+                      <td>
+                        <div className="font-semibold text-[#0F172A]">{q.itemsSummary}</div>
+                        <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                          الكمية: {q.quantity} · سعر الوحدة: {q.unitPrice} ج.م
+                        </div>
+                      </td>
+                      <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                        خصم {q.discountPercent}% · ضريبة {q.vatPercent}%
+                      </td>
+                      <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
+                        {formatCurrency(q.netTotalWithVat, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                        {q.validUntil}
+                      </td>
+                      <td>
+                        <StatusIndicator
+                          label={q.status === 'converted_to_invoice' ? 'تم التحويل لفاتورة' : 'عرض سعر ساري'}
+                          tone={q.status === 'converted_to_invoice' ? 'success' : 'warning'}
+                        />
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5">
+                          {q.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleConvertQuoteToInvoice(q)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <ArrowRightLeft className="h-3 w-3" />
+                              <span>تحويل لفاتورة</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleConvertQuoteToInvoice(q)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                            onClick={() => setPrintableQuote(q)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <ArrowRightLeft className="h-3 w-3" />
-                            <span>تحويل لفاتورة</span>
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>طباعة</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setPrintableQuote(q)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>طباعة</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {/* Modal: Create New Official Quotation */}
-      {showNewQuoteModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setShowNewQuoteModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="إصدار عرض سعر رسمي للشركات والعملاء"
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <FileText className="h-4 w-4 text-slate-700" />
-                <span>إصدار عرض سعر رسمي للشركات والعملاء (Quotation)</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowNewQuoteModal(false)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateQuotation} className="space-y-3">
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  اختر العميل / الشركة:
-                </label>
-                <select
-                  value={quoteCustomerId}
-                  onChange={(e) => setQuoteCustomerId(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
-                >
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.businessName} ({c.contactPerson})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  بيان الأصناف والمواصفات في عرض السعر:
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={quoteItemsSummary}
-                  onChange={(e) => setQuoteItemsSummary(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">الكمية:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={quoteQty}
-                    onChange={(e) => setQuoteQty(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">سعر الوحدة:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={quoteUnitPrice}
-                    onChange={(e) => setQuoteUnitPrice(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">الخصم %:</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={quoteDiscountPct}
-                    onChange={(e) => setQuoteDiscountPct(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">الضريبة %:</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={quoteVatPct}
-                    onChange={(e) => setQuoteVatPct(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  تاريخ انتهاء صلاحية العرض:
-                </label>
-                <input
-                  type="date"
-                  value={quoteValidUntil}
-                  onChange={(e) => setQuoteValidUntil(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 flex items-center justify-between">
-                <span className="font-semibold text-slate-700">الصافي النهائي شامل الضريبة:</span>
-                <span className="font-mono tabular-nums font-bold text-base text-slate-900">
-                  {formatCurrency(
-                    quoteQty *
-                      quoteUnitPrice *
-                      (1 - quoteDiscountPct / 100) *
-                      (1 + quoteVatPct / 100),
-                    currency,
-                    dialect
-                  )}
-                </span>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewQuoteModal(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
-                >
-                  حفظ ومعاينة عرض السعر
-                </button>
-              </div>
-            </form>
+      <ModalShell
+        isOpen={showNewQuoteModal}
+        onClose={() => setShowNewQuoteModal(false)}
+        title="إصدار عرض سعر رسمي للشركات والعملاء"
+        subtitle="تسعير آلي مع احتساب الخصم التجاري وضريبة القيمة المضافة"
+        icon={<FileText className="h-4 w-4" />}
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleCreateQuotation} className="space-y-3 text-xs">
+          <div>
+            <label className="block text-[#334155] font-semibold mb-1">
+              اختر العميل / الشركة:
+            </label>
+            <select
+              value={quoteCustomerId}
+              onChange={(e) => setQuoteCustomerId(e.target.value)}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            >
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.businessName} ({c.contactPerson})
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-[#334155] font-semibold mb-1">
+              بيان الأصناف والمواصفات في عرض السعر:
+            </label>
+            <input
+              type="text"
+              required
+              value={quoteItemsSummary}
+              onChange={(e) => setQuoteItemsSummary(e.target.value)}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">الكمية:</label>
+              <input
+                type="number"
+                min="1"
+                value={quoteQty}
+                onChange={(e) => setQuoteQty(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">سعر الوحدة:</label>
+              <input
+                type="number"
+                min="1"
+                value={quoteUnitPrice}
+                onChange={(e) => setQuoteUnitPrice(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">الخصم %:</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={quoteDiscountPct}
+                onChange={(e) => setQuoteDiscountPct(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] font-semibold mb-1">الضريبة %:</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={quoteVatPct}
+                onChange={(e) => setQuoteVatPct(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[#334155] font-semibold mb-1">
+              تاريخ انتهاء صلاحية العرض:
+            </label>
+            <input
+              type="date"
+              value={quoteValidUntil}
+              onChange={(e) => setQuoteValidUntil(e.target.value)}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="bg-[#0F172A] text-white p-3.5 rounded-xl flex items-center justify-between">
+            <span className="font-semibold text-slate-300">الصافي النهائي شامل الضريبة:</span>
+            <span className="font-mono tabular-nums font-extrabold text-base text-emerald-400">
+              {formatCurrency(
+                quoteQty *
+                  quoteUnitPrice *
+                  (1 - quoteDiscountPct / 100) *
+                  (1 + quoteVatPct / 100),
+                currency,
+                dialect
+              )}
+            </span>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNewQuoteModal(false)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              حفظ ومعاينة عرض السعر
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* Modal: Printable Quotation / B2B Tax Invoice */}
-      {printableQuote && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setPrintableQuote(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              printableQuote.status === 'converted_to_invoice'
-                ? 'فاتورة ضريبية مبسطة للشركات'
-                : 'عرض سعر رسمي معتمد'
-            }
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
-              <div>
-                <div className="text-xs font-semibold text-slate-600">
-                  حِسبة للإدارة والمبيعات المؤسسية (B2B ERP)
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                  {printableQuote.status === 'converted_to_invoice'
-                    ? 'فاتورة ضريبية مبسطة للشركات (Tax Invoice)'
-                    : 'عرض سعر رسمي معتمد (Official Quotation)'}
-                </h3>
-                <div className="font-mono tabular-nums text-slate-500 mt-0.5">
-                  رقم المستند: {printableQuote.quoteNumber} · التاريخ: {printableQuote.createdAt}
-                </div>
+      <ModalShell
+        isOpen={Boolean(printableQuote)}
+        onClose={() => setPrintableQuote(null)}
+        title={
+          printableQuote?.status === 'converted_to_invoice'
+            ? 'فاتورة ضريبية مبسطة للشركات (Tax Invoice)'
+            : 'عرض سعر رسمي معتمد (Official Quotation)'
+        }
+        subtitle={
+          printableQuote
+            ? `حِسبة للإدارة والمبيعات المؤسسية · رقم: ${printableQuote.quoteNumber} · ${printableQuote.createdAt}`
+            : undefined
+        }
+        icon={<FileCheck2 className="h-4 w-4" />}
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPrintableQuote(null)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 text-xs"
+            >
+              إغلاق
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 text-xs"
+            >
+              <Printer className="h-4 w-4" />
+              <span>طباعة المستند الرسمي</span>
+            </button>
+          </>
+        }
+      >
+        {printableQuote && (
+          <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-4 space-y-2.5 text-xs">
+            <div className="flex justify-between">
+              <span className="text-[#64748B] font-semibold">مقدم إلى السادة:</span>
+              <span className="font-bold text-[#0F172A]">{printableQuote.customerName}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#64748B] font-semibold">صالح حتى تاريخ:</span>
+              <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+                {printableQuote.validUntil}
+              </span>
+            </div>
+            <div className="pt-2.5 border-t border-[#E5E7EB]">
+              <span className="text-[#64748B] font-semibold block mb-1">بيان التوريد:</span>
+              <div className="font-bold text-[#0F172A]">{printableQuote.itemsSummary}</div>
+              <div className="font-mono tabular-nums text-[#64748B] mt-1">
+                الكمية: {printableQuote.quantity} × {printableQuote.unitPrice} ج.م ={' '}
+                {formatCurrency(printableQuote.subtotal, currency, dialect)}
               </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setPrintableQuote(null)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            </div>
+            <div className="pt-2.5 border-t border-[#E5E7EB] flex justify-between font-semibold text-[#334155]">
+              <span>
+                الخصم التجاري ({printableQuote.discountPercent}%) + الضريبة ({printableQuote.vatPercent}%):
+              </span>
+              <span className="font-mono tabular-nums font-extrabold text-base text-[#0F172A]">
+                {formatCurrency(printableQuote.netTotalWithVat, currency, dialect)}
+              </span>
+            </div>
+          </div>
+        )}
+      </ModalShell>
+
+      {/* Modal: New Wholesale Customer */}
+      <ModalShell
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="تسجيل عميل جملة أو حساب آجل جديد"
+        subtitle="إضافة جهة تعاقد تجارية بحد ائتماني ونسبة خصم مخصصة"
+        icon={<Building2 className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleAddSubmit} className="space-y-3 text-xs">
+          <div>
+            <label className="block text-[#334155] mb-1 font-semibold">
+              اسم العميل أو الكافيه:
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="مثال: كافيه سبوت هليوبوليس"
+              value={bizName}
+              onChange={(e) => setBizName(e.target.value)}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[#334155] mb-1 font-semibold">
+                اسم المسؤول:
+              </label>
+              <input
+                type="text"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="أ/ أحمد النجار"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] mb-1 font-semibold">
+                رقم الهاتف:
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="010..."
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[#334155] mb-1 font-semibold">
+              العنوان:
+            </label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="القاهرة - المعادي"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[#334155] mb-1 font-semibold">
+                الحد الائتماني الآجل (ج.م):
+              </label>
+              <input
+                type="number"
+                value={creditLimit}
+                onChange={(e) => setCreditLimit(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#334155] mb-1 font-semibold">
+                نسبة الخصم %:
+              </label>
+              <input
+                type="number"
+                value={discountRate}
+                onChange={(e) => setDiscountRate(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              حفظ العميل
+            </button>
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* Modal: Record Wholesale Sale */}
+      <ModalShell
+        isOpen={Boolean(selectedCustomerForSale)}
+        onClose={() => setSelectedCustomerForSale(null)}
+        title={
+          selectedCustomerForSale
+            ? `إصدار فاتورة جملة — ${selectedCustomerForSale.businessName}`
+            : 'إصدار فاتورة جملة'
+        }
+        subtitle={
+          selectedCustomerForSale
+            ? `خصم تعاقد العميل: ${selectedCustomerForSale.discountRate}%`
+            : undefined
+        }
+        icon={<Package className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        {selectedCustomerForSale && (
+          <form onSubmit={handleSaleSubmit} className="space-y-3 text-xs">
+            {products.length > 0 && (
+              <div>
+                <label className="block text-[#334155] mb-1 font-semibold">
+                  اختر من أصناف المخزن (يُخصم من الرصيد تلقائياً):
+                </label>
+                <select
+                  value={selectedSaleProductId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedSaleProductId(val);
+                    if (val !== 'custom') {
+                      const found = products.find((p) => p.id === val);
+                      if (found) {
+                        setSaleBeanName(found.nameEg);
+                        setPricePerKg(found.price);
+                      }
+                    }
+                  }}
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nameEg} — السعر: {p.price} ج.م (الرصيد: {p.stock})
+                    </option>
+                  ))}
+                  <option value="custom">+ بند توريد خاص للشركات (بدون خصم مخزني)</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[#334155] mb-1 font-semibold">
+                بيان الصنف / التوريد بالفاتورة:
+              </label>
+              <input
+                type="text"
+                value={saleBeanName}
+                onChange={(e) => setSaleBeanName(e.target.value)}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                required
+              />
             </div>
 
-            <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 space-y-2">
-              <div className="flex justify-between">
-                <span className="text-slate-600 font-semibold">مقدم إلى السادة:</span>
-                <span className="font-bold text-slate-900">{printableQuote.customerName}</span>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[#334155] mb-1 font-semibold">
+                  الكمية / العدد:
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={saleWeightKg}
+                  onChange={(e) => setSaleWeightKg(Number(e.target.value))}
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  required
+                />
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 font-semibold">صالح حتى تاريخ:</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-800">{printableQuote.validUntil}</span>
+              <div>
+                <label className="block text-[#334155] mb-1 font-semibold">
+                  سعر الوحدة (ج.م):
+                </label>
+                <input
+                  type="number"
+                  value={pricePerKg}
+                  onChange={(e) => setPricePerKg(Number(e.target.value))}
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  required
+                />
               </div>
-              <div className="pt-2 border-t border-slate-200">
-                <span className="text-slate-600 font-semibold block mb-1">بيان التوريد:</span>
-                <div className="font-semibold text-slate-900">{printableQuote.itemsSummary}</div>
-                <div className="font-mono tabular-nums text-slate-600 mt-1">
-                  الكمية: {printableQuote.quantity} × {printableQuote.unitPrice} ج.م ={' '}
-                  {formatCurrency(printableQuote.subtotal, currency, dialect)}
-                </div>
+            </div>
+
+            <div className="bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB] space-y-1.5 text-xs">
+              <div className="flex justify-between text-[#64748B]">
+                <span>الإجمالي قبل الخصم:</span>
+                <span className="font-mono tabular-nums">{saleWeightKg * pricePerKg} ج.م</span>
               </div>
-              <div className="pt-2 border-t border-slate-200 flex justify-between font-semibold text-slate-700">
-                <span>الخصم التجاري ({printableQuote.discountPercent}%) + الضريبة ({printableQuote.vatPercent}%):</span>
-                <span className="font-mono tabular-nums font-bold text-base text-slate-900">
-                  {formatCurrency(printableQuote.netTotalWithVat, currency, dialect)}
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
+                <span className="font-mono tabular-nums">
+                  -{(saleWeightKg * pricePerKg * selectedCustomerForSale.discountRate) / 100} ج.م
+                </span>
+              </div>
+              <div className="flex justify-between text-[#0F172A] font-extrabold text-sm pt-2 border-t border-[#E5E7EB]">
+                <span>الصافي المضاف لحساب العميل:</span>
+                <span className="font-mono tabular-nums text-[#0F172A]">
+                  {(
+                    saleWeightKg *
+                    pricePerKg *
+                    (1 - selectedCustomerForSale.discountRate / 100)
+                  ).toFixed(2)}{' '}
+                  ج.م
                 </span>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPrintableQuote(null)}
-                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-              >
-                إغلاق
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="h-4 w-4" />
-                <span>طباعة المستند الرسمي</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: New Wholesale Customer */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل عميل جملة أو حساب آجل جديد"
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-slate-700" />
-                <span>تسجيل عميل جملة أو حساب آجل جديد</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSubmit} className="space-y-3">
-              <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
-                  اسم العميل أو الكافيه:
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="مثال: كافيه سبوت هليوبوليس"
-                  value={bizName}
-                  onChange={(e) => setBizName(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    اسم المسؤول:
-                  </label>
-                  <input
-                    type="text"
-                    value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
-                    placeholder="أ/ أحمد النجار"
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    رقم الهاتف:
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="010..."
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
-                  العنوان:
-                </label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="القاهرة - المعادي"
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    الحد الائتماني الآجل (ج.م):
-                  </label>
-                  <input
-                    type="number"
-                    value={creditLimit}
-                    onChange={(e) => setCreditLimit(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    نسبة الخصم %:
-                  </label>
-                  <input
-                    type="number"
-                    value={discountRate}
-                    onChange={(e) => setDiscountRate(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
-                >
-                  حفظ العميل
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Record Wholesale Sale */}
-      {selectedCustomerForSale && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setSelectedCustomerForSale(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`إصدار فاتورة جملة لـ ${selectedCustomerForSale.businessName}`}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Package className="h-4 w-4 text-slate-700" />
-                <span>إصدار فاتورة جملة لـ {selectedCustomerForSale.businessName}</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
                 onClick={() => setSelectedCustomerForSale(null)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
-                <X className="h-4 w-4" />
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                تأكيد الفاتورة
               </button>
             </div>
-
-            <form onSubmit={handleSaleSubmit} className="space-y-3">
-              {products.length > 0 && (
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    اختر من أصناف المخزن (يُخصم من الرصيد تلقائياً):
-                  </label>
-                  <select
-                    value={selectedSaleProductId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedSaleProductId(val);
-                      if (val !== 'custom') {
-                        const found = products.find((p) => p.id === val);
-                        if (found) {
-                          setSaleBeanName(found.nameEg);
-                          setPricePerKg(found.price);
-                        }
-                      }
-                    }}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nameEg} — السعر: {p.price} ج.م (الرصيد: {p.stock})
-                      </option>
-                    ))}
-                    <option value="custom">+ بند توريد خاص للشركات (بدون خصم مخزني)</option>
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
-                  بيان الصنف / التوريد بالفاتورة:
-                </label>
-                <input
-                  type="text"
-                  value={saleBeanName}
-                  onChange={(e) => setSaleBeanName(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 focus:outline-none focus:border-slate-900"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    الكمية / العدد:
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={saleWeightKg}
-                    onChange={(e) => setSaleWeightKg(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
-                    سعر الوحدة (ج.م):
-                  </label>
-                  <input
-                    type="number"
-                    value={pricePerKg}
-                    onChange={(e) => setPricePerKg(Number(e.target.value))}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-1 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>الإجمالي قبل الخصم:</span>
-                  <span className="font-mono tabular-nums">{saleWeightKg * pricePerKg} ج.م</span>
-                </div>
-                <div className="flex justify-between text-emerald-800 font-semibold">
-                  <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
-                  <span className="font-mono tabular-nums">
-                    -{(saleWeightKg * pricePerKg * selectedCustomerForSale.discountRate) / 100} ج.م
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-200">
-                  <span>الصافي المضاف لحساب العميل:</span>
-                  <span className="font-mono tabular-nums text-slate-900">
-                    {(
-                      saleWeightKg *
-                      pricePerKg *
-                      (1 - selectedCustomerForSale.discountRate / 100)
-                    ).toFixed(2)}{' '}
-                    ج.م
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCustomerForSale(null)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
-                >
-                  تأكيد الفاتورة
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </ModalShell>
 
       {/* Modal: Collect Payment */}
-      {selectedCustomerForPayment && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setSelectedCustomerForPayment(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`تحصيل دفعة من ${selectedCustomerForPayment.businessName}`}
-            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-slate-700" />
-                <span>تحصيل دفعة من {selectedCustomerForPayment.businessName}</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setSelectedCustomerForPayment(null)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div className="text-slate-600 font-medium">المديونية الحالية:</div>
-              <div className="text-base font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+      <ModalShell
+        isOpen={Boolean(selectedCustomerForPayment)}
+        onClose={() => setSelectedCustomerForPayment(null)}
+        title={
+          selectedCustomerForPayment
+            ? `تحصيل دفعة — ${selectedCustomerForPayment.businessName}`
+            : 'تحصيل دفعة'
+        }
+        subtitle="تسجيل تحصيل نقدي أو بنكي وخصم المبلغ من ذمة العميل"
+        icon={<DollarSign className="h-4 w-4" />}
+        maxWidthClass="max-w-sm"
+      >
+        {selectedCustomerForPayment && (
+          <div className="space-y-4 text-xs">
+            <div className="bg-[#0F172A] text-white p-3.5 rounded-xl flex items-center justify-between">
+              <span className="text-slate-300 font-medium">المديونية الحالية:</span>
+              <span className="text-base font-extrabold text-amber-400 font-mono tabular-nums">
                 {formatCurrency(selectedCustomerForPayment.balanceDue, currency, dialect)}
-              </div>
+              </span>
             </div>
 
             <form onSubmit={handlePaymentSubmit} className="space-y-3">
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label className="block text-[#334155] mb-1 font-semibold">
                   المبلغ المحصل الآن (ج.م):
                 </label>
                 <input
@@ -1313,20 +1318,20 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   max={selectedCustomerForPayment.balanceDue}
                   value={collectAmount}
                   onChange={(e) => setCollectAmount(Number(e.target.value))}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums text-sm font-bold focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-sm font-bold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
+                  <label className="block text-[#334155] mb-1 font-semibold">
                     طريقة التحصيل:
                   </label>
                   <select
                     value={collectPaymentMethod}
                     onChange={(e) => setCollectPaymentMethod(e.target.value)}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 font-semibold focus:outline-none focus:border-slate-900"
+                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                   >
                     <option value="نقدي بالخزينة">نقدي بالخزينة</option>
                     <option value="تحويل إنستا باي (InstaPay)">إنستا باي (InstaPay)</option>
@@ -1336,38 +1341,38 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-700 mb-1 font-semibold">
+                  <label className="block text-[#334155] mb-1 font-semibold">
                     المتبقي بعد الدفعة:
                   </label>
-                  <div className="w-full rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900 font-mono tabular-nums font-bold text-center">
+                  <div className="w-full h-10 rounded-xl bg-emerald-50 border border-emerald-200 px-2 flex items-center justify-center text-emerald-800 font-mono tabular-nums font-bold">
                     {Math.max(0, subtractMoney(selectedCustomerForPayment.balanceDue, collectAmount || 0)).toFixed(2)} ج.م
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label className="block text-[#334155] mb-1 font-semibold">
                   ملاحظات الإيصال (تظهر في سند القبض):
                 </label>
                 <input
                   type="text"
                   value={collectNotes}
                   onChange={(e) => setCollectNotes(e.target.value)}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-900 focus:outline-none focus:border-slate-900"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerForPayment(null)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>تأكيد وإصدار إيصال 80mm</span>
@@ -1375,106 +1380,24 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Modal: Official 80mm Thermal Collection Voucher (سند قبض / إيصال تحصيل دفعة) */}
-      {printableVoucher && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setPrintableVoucher(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="سند قبض وإيصال تحصيل دفعة"
-            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    سند قبض / إيصال تحصيل دفعة (80mm)
-                  </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    تم خصم الدفعة من مديونية العميل وتحديث كشف الحساب
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setPrintableVoucher(null)}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* 80mm Thermal Receipt Preview Card */}
-            <div className="rounded-lg border-2 border-dashed border-slate-700 bg-[#FFFDF9] p-4 font-sans text-slate-900 space-y-2.5">
-              <div className="text-center border-b border-dashed border-slate-400 pb-2.5">
-                <div className="text-sm font-bold">{storeName}</div>
-                <div className="text-[11px] font-medium text-slate-500">{actTheme.titleAr}</div>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded border border-slate-900 text-[11px] font-bold">
-                  إيصال استلام نقدية / دفعة آجل
-                </span>
-              </div>
-
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">رقم السند:</span>
-                  <strong className="font-mono tabular-nums">{printableVoucher.voucherNumber}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">التاريخ والوقت:</span>
-                  <strong className="font-mono tabular-nums">
-                    {printableVoucher.date} · {printableVoucher.time}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">العميل / الجهة:</span>
-                  <strong>{printableVoucher.customerName}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">طريقة السداد:</span>
-                  <strong>{printableVoucher.paymentMethod}</strong>
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-slate-100 p-2.5 border border-slate-300 space-y-1.5">
-                <div className="flex justify-between text-[11px]">
-                  <span className="font-semibold text-slate-600">الرصيد السابق قبل الدفعة:</span>
-                  <span className="font-mono tabular-nums font-semibold">
-                    {formatCurrency(printableVoucher.previousBalance, currency, dialect)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-xs font-bold text-emerald-800 pt-1 border-t border-slate-200">
-                  <span>المبلغ المحصل الآن:</span>
-                  <span className="font-mono tabular-nums">
-                    {formatCurrency(printableVoucher.paidAmount, currency, dialect)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-xs font-bold text-rose-700 pt-1 border-t border-slate-200">
-                  <span>الرصيد المتبقي بذمة العميل:</span>
-                  <span className="font-mono tabular-nums">
-                    {formatCurrency(printableVoucher.remainingBalance, currency, dialect)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-[11px] text-slate-600 pt-1">
-                <strong>البيان:</strong> {printableVoucher.notes}
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2">
+      <ModalShell
+        isOpen={Boolean(printableVoucher)}
+        onClose={() => setPrintableVoucher(null)}
+        title="سند قبض / إيصال تحصيل دفعة (80mm)"
+        subtitle="تم خصم الدفعة من مديونية العميل وتحديث كشف الحساب"
+        icon={<CheckCircle2 className="h-4 w-4" />}
+        maxWidthClass="max-w-sm"
+        footer={
+          printableVoucher && (
+            <div className="w-full flex flex-col sm:flex-row gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => printThermalVoucher80mm(printableVoucher)}
-                className="flex-1 py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة بون تحصيل 80mm</span>
@@ -1498,101 +1421,157 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   link.rel = 'noopener noreferrer';
                   link.click();
                 }}
-                className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>واتساب</span>
               </button>
             </div>
+          )
+        }
+      >
+        {printableVoucher && (
+          <div className="rounded-xl border-2 border-dashed border-[#475569] bg-[#FFFDF9] p-4 font-sans text-[#0F172A] space-y-2.5 text-xs">
+            <div className="text-center border-b border-dashed border-[#94A3B8] pb-2.5">
+              <div className="text-sm font-extrabold">{storeName}</div>
+              <div className="text-[11px] font-medium text-[#64748B]">{actTheme.titleAr}</div>
+              <span className="inline-block mt-1 px-2.5 py-0.5 rounded-lg border border-[#0F172A] text-[11px] font-bold">
+                إيصال استلام نقدية / دفعة آجل
+              </span>
+            </div>
+
+            <div className="space-y-1 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-[#64748B]">رقم السند:</span>
+                <strong className="font-mono tabular-nums">{printableVoucher.voucherNumber}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#64748B]">التاريخ والوقت:</span>
+                <strong className="font-mono tabular-nums">
+                  {printableVoucher.date} · {printableVoucher.time}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#64748B]">العميل / الجهة:</span>
+                <strong>{printableVoucher.customerName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#64748B]">طريقة السداد:</span>
+                <strong>{printableVoucher.paymentMethod}</strong>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#F1F5F9] p-2.5 border border-[#CBD5E1] space-y-1.5">
+              <div className="flex justify-between text-[11px]">
+                <span className="font-semibold text-[#475569]">الرصيد السابق قبل الدفعة:</span>
+                <span className="font-mono tabular-nums font-semibold">
+                  {formatCurrency(printableVoucher.previousBalance, currency, dialect)}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs font-bold text-emerald-800 pt-1 border-t border-[#E5E7EB]">
+                <span>المبلغ المحصل الآن:</span>
+                <span className="font-mono tabular-nums">
+                  {formatCurrency(printableVoucher.paidAmount, currency, dialect)}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs font-bold text-rose-700 pt-1 border-t border-[#E5E7EB]">
+                <span>الرصيد المتبقي بذمة العميل:</span>
+                <span className="font-mono tabular-nums">
+                  {formatCurrency(printableVoucher.remainingBalance, currency, dialect)}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[#475569] pt-1">
+              <strong>البيان:</strong> {printableVoucher.notes}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Modal: Wholesale Customer Statement of Account (كشف حساب عميل آجل تفصيلي) */}
-      {statementCustomer && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
-          onClick={() => setStatementCustomer(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`كشف حساب عميل آجل: ${statementCustomer.businessName}`}
-            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-xs space-y-4 my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
-              <div>
-                <span className="text-[11px] font-semibold text-slate-500">
-                  كشف حساب عميل آجل وشركات · {actTheme.shortTitleAr}
-                </span>
-                <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                  {statementCustomer.businessName}
-                </h3>
-                <div className="text-[11px] text-slate-500 font-medium">
-                  المسؤول: {statementCustomer.contactPerson} · هاتف: <span className="font-mono tabular-nums">{statementCustomer.phone}</span> · خصم التعاقد: <span className="font-mono tabular-nums">{statementCustomer.discountRate}%</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setStatementCustomer(null)}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <ModalShell
+        isOpen={Boolean(statementCustomer)}
+        onClose={() => setStatementCustomer(null)}
+        title={
+          statementCustomer
+            ? `كشف حساب: ${statementCustomer.businessName}`
+            : 'كشف حساب عميل آجل'
+        }
+        subtitle={
+          statementCustomer
+            ? `المسؤول: ${statementCustomer.contactPerson} · هاتف: ${statementCustomer.phone} · خصم التعاقد: ${statementCustomer.discountRate}%`
+            : undefined
+        }
+        icon={<FileSpreadsheet className="h-4 w-4" />}
+        maxWidthClass="max-w-2xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setStatementCustomer(null)}
+              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 text-xs"
+            >
+              إغلاق
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 text-xs"
+            >
+              <Printer className="h-4 w-4" />
+              <span>طباعة كشف الحساب</span>
+            </button>
+          </>
+        }
+      >
+        {statementCustomer && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+              <MetricCell
+                label="الحد الائتماني المسموح"
+                value={formatCurrency(statementCustomer.creditLimit, currency, dialect)}
+              />
+              <MetricCell
+                label="آخر معاملة مسجلة"
+                value={statementCustomer.lastOrderDate}
+              />
+              <MetricCell
+                label="المديونية المستحقة عليه"
+                value={formatCurrency(statementCustomer.balanceDue, currency, dialect)}
+                tone="obsidian"
+              />
             </div>
 
-            <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
-              <div>
-                <span className="text-slate-500 font-medium block">الحد الائتماني المسموح</span>
-                <span className="font-mono tabular-nums font-bold text-sm text-slate-900">
-                  {formatCurrency(statementCustomer.creditLimit, currency, dialect)}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium block">آخر معاملة مسجلة</span>
-                <span className="font-mono tabular-nums font-bold text-sm text-slate-800">
-                  {statementCustomer.lastOrderDate}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium block">المديونية المستحقة عليه</span>
-                <span className="font-mono tabular-nums font-bold text-base text-rose-700">
-                  {formatCurrency(statementCustomer.balanceDue, currency, dialect)}
-                </span>
-              </div>
-            </div>
-
-            <div className="border border-slate-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+            <div className="md3-table-wrap max-h-72 overflow-y-auto">
+              <table className="md3-table">
+                <thead>
                   <tr>
-                    <th className="p-2.5">التاريخ</th>
-                    <th className="p-2.5">رقم المستند</th>
-                    <th className="p-2.5">البيان والحركة</th>
-                    <th className="p-2.5">مدين (فواتير مسحوبات)</th>
-                    <th className="p-2.5">دائن (دفعات محصلة)</th>
-                    <th className="p-2.5 text-center">إيصال</th>
+                    <th>التاريخ</th>
+                    <th>رقم المستند</th>
+                    <th>البيان والحركة</th>
+                    <th>مدين (مسحوبات)</th>
+                    <th>دائن (محصل)</th>
+                    <th className="text-center">إيصال</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   {customerLedger
                     .filter((e) => e.customerId === statementCustomer.id)
                     .map((entry) => (
-                      <tr key={entry.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono tabular-nums text-slate-600">{entry.date}</td>
-                        <td className="p-2.5 font-mono tabular-nums font-bold text-slate-900">
+                      <tr key={entry.id}>
+                        <td className="font-mono tabular-nums text-[#64748B]">{entry.date}</td>
+                        <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                           {entry.refNumber}
                         </td>
-                        <td className="p-2.5 font-medium text-slate-900">{entry.description}</td>
-                        <td className="p-2.5 font-mono tabular-nums font-bold text-rose-700">
+                        <td className="font-medium text-[#0F172A]">{entry.description}</td>
+                        <td className="font-mono tabular-nums font-bold text-rose-700">
                           {entry.debit > 0 ? `+${entry.debit.toFixed(0)} ج.م` : '—'}
                         </td>
-                        <td className="p-2.5 font-mono tabular-nums font-bold text-emerald-700">
+                        <td className="font-mono tabular-nums font-bold text-emerald-700">
                           {entry.credit > 0 ? `-${entry.credit.toFixed(0)} ج.م` : '—'}
                         </td>
-                        <td className="p-2.5 text-center">
+                        <td className="text-center">
                           {entry.type === 'collection' && entry.credit > 0 ? (
                             <button
                               type="button"
@@ -1614,13 +1593,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                                   notes: entry.description,
                                 })
                               }
-                              className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Printer className="h-3 w-3" />
                               <span>إيصال 80mm</span>
                             </button>
                           ) : (
-                            <span className="text-slate-300">—</span>
+                            <span className="text-[#CBD5E1]">—</span>
                           )}
                         </td>
                       </tr>
@@ -1628,7 +1607,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   {customerLedger.filter((e) => e.customerId === statementCustomer.id).length ===
                     0 && (
                     <tr>
-                      <td colSpan={6} className="p-4 text-center text-slate-500 font-medium">
+                      <td colSpan={6} className="p-6 text-center text-[#64748B] font-medium">
                         لا توجد حركات مسجلة بعد — أي فاتورة آجل أو تحصيل نقدي يظهر هنا بالتفصيل
                       </td>
                     </tr>
@@ -1636,27 +1615,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </tbody>
               </table>
             </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
-              <button
-                type="button"
-                onClick={() => setStatementCustomer(null)}
-                className="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer"
-              >
-                إغلاق
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="h-4 w-4" />
-                <span>طباعة كشف الحساب</span>
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </div>
   );
 };

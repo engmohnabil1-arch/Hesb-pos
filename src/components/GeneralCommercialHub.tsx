@@ -35,6 +35,12 @@ import {
   wrapThermalDocumentHtml,
 } from '../utils/directPrinter';
 import {
+  ModalShell,
+  MetricCell,
+  StatusIndicator,
+  EmptyStateView,
+} from './ui/SaasPrimitives';
+import {
   BusinessActivityMode,
   CustomPerfumeFormula,
   GeneralSubActivityType,
@@ -55,6 +61,10 @@ import {
 } from '../utils/biometricAndGateController';
 import { DeterministicQrSvg } from './SmartQrMenuModal';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
 
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
@@ -380,6 +390,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     if (isResetInProgress()) return;
     try {
       localStorage.setItem(GYM_MEMBERS_STORAGE_KEY, JSON.stringify(next));
+      notifySectorHubChanged(GYM_MEMBERS_STORAGE_KEY);
     } catch (_e) {}
   };
 
@@ -469,7 +480,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   React.useEffect(() => {
     if (isResetInProgress()) return;
     try {
-      localStorage.setItem(PRODUCE_SPOILAGE_STORAGE_KEY, JSON.stringify(produceSpoilageList));
+      const serialized = JSON.stringify(produceSpoilageList);
+      if (localStorage.getItem(PRODUCE_SPOILAGE_STORAGE_KEY) !== serialized) {
+        localStorage.setItem(PRODUCE_SPOILAGE_STORAGE_KEY, serialized);
+        notifySectorHubChanged(PRODUCE_SPOILAGE_STORAGE_KEY);
+      }
     } catch (_e) {}
   }, [produceSpoilageList]);
   const [newSpoilageItem, setNewSpoilageItem] = useState('طماطم بلدي');
@@ -544,7 +559,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   React.useEffect(() => {
     if (isResetInProgress()) return;
     try {
-      localStorage.setItem(SALON_HUB_APPOINTMENTS_KEY, JSON.stringify(salonAppointments));
+      const serialized = JSON.stringify(salonAppointments);
+      if (localStorage.getItem(SALON_HUB_APPOINTMENTS_KEY) !== serialized) {
+        localStorage.setItem(SALON_HUB_APPOINTMENTS_KEY, serialized);
+        notifySectorHubChanged(SALON_HUB_APPOINTMENTS_KEY);
+      }
     } catch (_e) {}
   }, [salonAppointments]);
   const [newAptCustomer, setNewAptCustomer] = useState('');
@@ -573,6 +592,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     if (isResetInProgress()) return;
     try {
       localStorage.setItem(PERFUME_OIL_DRUMS_STORAGE_KEY, JSON.stringify(next));
+      notifySectorHubChanged(PERFUME_OIL_DRUMS_STORAGE_KEY);
     } catch (_e) {}
   };
 
@@ -644,8 +664,56 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     if (isResetInProgress()) return;
     try {
       localStorage.setItem(PERFUME_FORMULAS_STORAGE_KEY, JSON.stringify(next));
+      notifySectorHubChanged(PERFUME_FORMULAS_STORAGE_KEY);
     } catch (_e) {}
   };
+
+  // Reload all General Hub states when remote Cloud/Web Sync applies updated Hub records
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextMembers = readEncryptedOrPlainHubState<GymMemberSubscription[] | null>(
+        GYM_MEMBERS_STORAGE_KEY,
+        null
+      );
+      if (Array.isArray(nextMembers)) setMembers(nextMembers);
+
+      const nextSpoilage = readEncryptedOrPlainHubState<
+        Array<{ id: string; item: string; weightKg: number; reason: string; time: string }> | null
+      >(PRODUCE_SPOILAGE_STORAGE_KEY, null);
+      if (Array.isArray(nextSpoilage)) setProduceSpoilageList(nextSpoilage);
+
+      const nextSalonApts = readEncryptedOrPlainHubState<typeof salonAppointments | null>(
+        SALON_HUB_APPOINTMENTS_KEY,
+        null
+      );
+      if (Array.isArray(nextSalonApts)) setSalonAppointments(nextSalonApts);
+
+      const nextDrums = readEncryptedOrPlainHubState<PerfumeRawOilDrum[] | null>(
+        PERFUME_OIL_DRUMS_STORAGE_KEY,
+        null
+      );
+      if (Array.isArray(nextDrums)) setOilDrums(nextDrums);
+
+      const nextFormulas = readEncryptedOrPlainHubState<CustomPerfumeFormula[] | null>(
+        PERFUME_FORMULAS_STORAGE_KEY,
+        null
+      );
+      if (Array.isArray(nextFormulas)) setSavedFormulas(nextFormulas);
+
+      try {
+        const savedAlertDays = localStorage.getItem('hisba_gym_alert_days_v1');
+        if (savedAlertDays) {
+          const parsedDays = parseInt(savedAlertDays, 10);
+          if (Number.isFinite(parsedDays) && parsedDays > 0) setAlertDaysThreshold(parsedDays);
+        }
+      } catch (_e) {}
+
+      setGateConfig(getGateHardwareConfig());
+      setGateLogs(getGateAccessLogs());
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   // Print 50mm x 30mm Custom Perfume Bottle Sticker
   const handlePrintPerfumeSticker = (formula: {
@@ -1164,48 +1232,45 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 1: GYM & FITNESS SMART GATE + WHATSAPP EXPIRY RADAR
          ===================================================================== */}
       {subMode === 'gym_fitness' && (
-        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+        <div className="md3-card p-4 sm:p-5 space-y-4">
           {/* Compact Top Gym Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
                 <Dumbbell className="h-4 w-4" />
               </div>
-              <span className="text-xs sm:text-sm font-bold text-slate-900">
-                {isCashier
-                  ? 'استقبال الجيم وتسجيل الحضور'
-                  : `إدارة المشتركين وبوابة الدخول (${members.length} مشترك)`}
-              </span>
-
-              {/* Live Turnstile Relay Indicator (Static Institutional Surface - No Animate Pulse) */}
-              <span
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-colors font-mono tabular-nums whitespace-nowrap shrink-0 ${
-                  gateRelayActivePulse
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-slate-50 text-slate-700 border-slate-200'
-                }`}
-                title="حالة ذراع بوابة الجيم الإلكترونية أو القفل المغناطيسي للباب"
-              >
-                {gateRelayActivePulse ? (
-                  <>
-                    <Unlock className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>البوابة مفتوحة ({gateConfig.pulseDurationSeconds} ث)</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="h-3.5 w-3.5 text-slate-500" />
-                    <span>البوابة مغلقة</span>
-                  </>
-                )}
-              </span>
+              <div className="flex flex-col">
+                <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                  {isCashier
+                    ? 'استقبال الجيم وتسجيل الحضور'
+                    : `إدارة المشتركين وبوابة الدخول (${members.length} مشترك)`}
+                </span>
+                <div className="mt-0.5" title="حالة ذراع بوابة الجيم الإلكترونية أو القفل المغناطيسي للباب">
+                  <StatusIndicator
+                    tone={gateRelayActivePulse ? 'success' : 'neutral'}
+                    icon={
+                      gateRelayActivePulse ? (
+                        <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5 text-[#64748B]" />
+                      )
+                    }
+                    label={
+                      gateRelayActivePulse
+                        ? `البوابة مفتوحة (${gateConfig.pulseDurationSeconds} ث)`
+                        : 'البوابة مغلقة'
+                    }
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               {/* Manual Gate Release Button (Logged in Audit) */}
               <button
                 type="button"
                 onClick={() => handleManualGateOpen('فتح يدوي من شاشة الاستقبال')}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 title="إرسال نبضة فتح فورية للبوابة (تُسجل في تقرير الرقابة)"
               >
                 <Unlock className="h-3.5 w-3.5 text-emerald-600" />
@@ -1221,7 +1286,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setKioskInputCode('');
                       setIsSelfKioskOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                    className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     title="فتح شاشة الكشك الذاتي للاعبين على مدخل الصالة (تمرير الكارت أو كود البصمة)"
                   >
                     <Monitor className="h-3.5 w-3.5 text-emerald-400" />
@@ -1231,17 +1296,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsGateAuditModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                     title="إعدادات ربط بوابة الجيم وقارئ الكروت وسجل الرقابة الأمنية"
                   >
-                    <Usb className="h-3.5 w-3.5 text-slate-600" />
+                    <Usb className="h-3.5 w-3.5 text-[#475569]" />
                     <span>ربط البوابة وسجل الرقابة ({gateLogs.length})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsRadarModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                    className="h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                   >
                     <BellRing className="h-3.5 w-3.5 text-amber-600" />
                     <span>
@@ -1254,7 +1319,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewMemberModalOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>مشترك جديد</span>
@@ -1264,8 +1329,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Morning Renewal Radar Strip (Admin configures threshold) */}
           {!isCashier && (
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 flex-wrap">
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] flex-wrap">
                 <BellRing className="h-4 w-4 text-amber-600 shrink-0" />
                 <span>إعدادات الإدارة — تنبيه قبل الانتهاء بـ</span>
                 <select
@@ -1275,9 +1340,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setAlertDaysThreshold(val);
                     try {
                       localStorage.setItem('hisba_gym_alert_days_v1', String(val));
+                      notifySectorHubChanged('hisba_gym_alert_days_v1');
                     } catch (_err) {}
                   }}
-                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-900 cursor-pointer"
+                  className="h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value={1}>يوم واحد (24 ساعة)</option>
                   <option value={2}>يومين (48 ساعة)</option>
@@ -1285,14 +1351,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <option value={5}>5 أيام</option>
                   <option value={7}>7 أيام (أسبوع)</option>
                 </select>
-                <span className="text-slate-600 font-mono tabular-nums">
+                <span className="text-[#475569] font-mono tabular-nums font-semibold">
                   · {expiringSoonMembers.length} قارب على الانتهاء · {expiredMembers.length} منتهي
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRadarModalOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>إرسال تذكير واتساب</span>
@@ -1301,9 +1367,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           )}
 
           {/* Smart Check-In Gate Search Bar (Supports USB RFID/Barcode Wedge & Instant Enter Trigger) */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
               <input
                 type="text"
                 value={checkInSearch}
@@ -1326,13 +1392,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                 }}
                 placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-9 pl-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-9 pl-3 text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[11px] font-semibold text-slate-500 ml-1 shrink-0">
+              <span className="text-[11px] font-bold text-[#64748B] ml-1 shrink-0">
                 تذاكر فورية:
               </span>
               {[
@@ -1352,7 +1418,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: 'تذكرة سريعة من شاشة استقبال الجيم',
                     })
                   }
-                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-900 hover:text-white text-slate-700 border border-slate-200 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono tabular-nums"
+                  className="h-9 px-3 rounded-xl bg-white hover:bg-[#0F172A] hover:text-white text-[#334155] border border-[#E5E7EB] text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono tabular-nums"
                 >
                   {quickTicket.unit} ({quickTicket.price} ج)
                 </button>
@@ -1362,13 +1428,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Instant PT / InBody / Guest Pass Deduction Toast */}
           {deductionToast && (
-            <div className="rounded-xl bg-slate-900 text-white px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#0F172A] text-white px-4 py-3 text-xs font-bold flex items-center justify-between gap-2 shadow-sm">
               <span>{deductionToast}</span>
               <button
                 type="button"
                 onClick={() => setDeductionToast(null)}
                 aria-label="إغلاق"
-                className="p-1 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#1E293B] cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1378,7 +1444,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Active Gate Audio/Color Feedback Banner */}
           {gateAlertBanner && (
             <div
-              className={`rounded-xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              className={`rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                 gateAlertBanner.status === 'green'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                   : gateAlertBanner.status === 'yellow'
@@ -1386,7 +1452,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   : 'bg-rose-50 border-rose-200 text-rose-950'
               }`}
             >
-              <div className="flex items-center gap-2.5 text-xs font-semibold">
+              <div className="flex items-center gap-2.5 text-xs font-bold">
                 {gateAlertBanner.status === 'green' ? (
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 ) : gateAlertBanner.status === 'yellow' ? (
@@ -1397,7 +1463,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <span>{gateAlertBanner.message}</span>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 {gateAlertBanner.status !== 'green' && (
                   <>
                     <button
@@ -1408,7 +1474,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           gateAlertBanner.daysLeft
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       <span>واتساب</span>
@@ -1418,7 +1484,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       onClick={() =>
                         handleRenewMemberNow(gateAlertBanner.member, 30, 600)
                       }
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       تجديد فوري
                     </button>
@@ -1428,218 +1494,227 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   type="button"
                   onClick={() => setGateAlertBanner(null)}
                   aria-label="إغلاق"
-                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer transition-colors"
+                  className="h-9 w-9 rounded-xl bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer transition-colors"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
           )}
 
           {/* Quick Member Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {filteredCheckInMembers.map((m) => {
-              const days = calculateMemberDaysRemaining(m.endDate);
-              const memberThreshold = m.reminderDaysBeforeExpiry || alertDaysThreshold;
-              const isSoon = !m.isFrozen && days >= 0 && days <= memberThreshold;
-              const isExp = !m.isFrozen && days < 0;
-              const joinDate = m.firstJoinDate || m.startDate;
-              const renewalsThisYear = m.renewalsCountThisYear ?? 1;
-              const monthAttendance = m.monthlyAttendanceCount ?? 12;
-              const invitationsLeft = m.invitationsRemaining ?? 2;
+          {filteredCheckInMembers.length === 0 ? (
+            <EmptyStateView
+              icon={<Dumbbell className="h-5 w-5" />}
+              title="لا يوجد مشترك مطابق للبحث"
+              description="تحقق من الاسم أو كود العضوية أو مرر كارت الـ RFID، كما يمكنك تسجيل مشترك جديد من الزر بالأعلى."
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filteredCheckInMembers.map((m) => {
+                const days = calculateMemberDaysRemaining(m.endDate);
+                const memberThreshold = m.reminderDaysBeforeExpiry || alertDaysThreshold;
+                const isSoon = !m.isFrozen && days >= 0 && days <= memberThreshold;
+                const isExp = !m.isFrozen && days < 0;
+                const joinDate = m.firstJoinDate || m.startDate;
+                const renewalsThisYear = m.renewalsCountThisYear ?? 1;
+                const monthAttendance = m.monthlyAttendanceCount ?? 12;
+                const invitationsLeft = m.invitationsRemaining ?? 2;
 
-              return (
-                <div
-                  key={m.id}
-                  className={`rounded-xl border p-3 flex flex-col justify-between gap-2.5 bg-white ${
-                    m.isFrozen
-                      ? 'border-sky-200'
-                      : isExp
-                      ? 'border-rose-200'
-                      : isSoon
-                      ? 'border-amber-200'
-                      : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-slate-900 truncate">
-                          {m.name}
-                        </span>
-                        <span
-                          className="font-mono tabular-nums text-[11px] font-semibold text-slate-500"
-                          dir="ltr"
-                        >
-                          {m.memberCode}
-                        </span>
+                return (
+                  <div
+                    key={m.id}
+                    className={`md3-card-interactive p-3.5 flex flex-col justify-between gap-3 ${
+                      m.isFrozen
+                        ? 'border-sky-200'
+                        : isExp
+                        ? 'border-rose-200'
+                        : isSoon
+                        ? 'border-amber-200'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">
+                            {m.name}
+                          </span>
+                          <span
+                            className="font-mono tabular-nums text-[11px] font-bold text-[#64748B]"
+                            dir="ltr"
+                          >
+                            {m.memberCode}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap font-mono tabular-nums">
+                          {m.isFrozen ? (
+                            <StatusIndicator
+                              tone="info"
+                              label={`مجمّد · متبقي ${m.frozenDaysRemaining} يوم`}
+                            />
+                          ) : isExp ? (
+                            <StatusIndicator
+                              tone="danger"
+                              label={`منتهي منذ ${Math.abs(days)} يوم`}
+                            />
+                          ) : isSoon ? (
+                            <StatusIndicator
+                              tone="warning"
+                              label={`ينتهي خلال ${days} أيام · تنبيه قبل ${memberThreshold} يوم`}
+                            />
+                          ) : (
+                            <StatusIndicator
+                              tone="success"
+                              label={`ساري · متبقي ${days} يوم`}
+                            />
+                          )}
+                          {m.lastWhatsappReminderSentIso && (
+                            <StatusIndicator tone="success" label="تم التذكير واتساب" />
+                          )}
+                        </div>
                       </div>
-                      <div className="text-[11px] font-semibold mt-0.5 flex items-center gap-2 flex-wrap font-mono tabular-nums">
-                        {m.isFrozen ? (
-                          <span className="text-sky-700">
-                            مجمّد · متبقي {m.frozenDaysRemaining} يوم
-                          </span>
-                        ) : isExp ? (
-                          <span className="text-rose-700">
-                            منتهي منذ {Math.abs(days)} يوم
-                          </span>
-                        ) : isSoon ? (
-                          <span className="text-amber-700">
-                            ينتهي خلال {days} أيام · تنبيه قبل {memberThreshold} يوم
-                          </span>
-                        ) : (
-                          <span className="text-emerald-700">
-                            ساري · متبقي {days} يوم
-                          </span>
-                        )}
-                        {m.lastWhatsappReminderSentIso && (
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCheckInMember(m)}
+                          className="h-8 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          title="تسجيل حضور المشترك على البوابة وزيادة عداد الحضور الشهري"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          <span>حضور (+1)</span>
+                        </button>
+
+                        {!isCashier && (
                           <>
-                            <span aria-hidden="true" className="text-slate-300">·</span>
-                            <span className="text-emerald-700">تم التذكير واتساب</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSendWhatsappReminder(m, days)}
+                              className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center cursor-pointer transition-colors"
+                              title="إرسال تنبيه واتساب للمشترك"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFreezeMember(m)}
+                              className="h-8 w-8 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-sky-700 flex items-center justify-center cursor-pointer transition-colors"
+                              title={
+                                m.isFrozen
+                                  ? 'فك تجميد الاشتراك (Unfreeze)'
+                                  : 'تجميد الاشتراك مؤقتاً (Freeze)'
+                              }
+                            >
+                              {m.isFrozen ? (
+                                <Play className="h-3.5 w-3.5" />
+                              ) : (
+                                <Snowflake className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCardBindInput(
+                              m.rfidCardCode || m.biometricDeviceId || ''
+                            );
+                            setCardBindSavedMsg('');
+                            setSelectedPassMember(m);
+                          }}
+                          className="h-8 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          title="عرض كارت الـ QR الرقمي للمشترك"
+                        >
+                          <QrCode className="h-3.5 w-3.5 text-[#475569]" />
+                          <span>QR العضوية</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 1-Tap PT Session / InBody / Guest Pass Deduction & PT Captain Selector */}
+                    <div className="pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDeductMemberQuota(m, 'pt')}
+                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                            m.remainingPtSessions > 0
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border border-[#E5E7EB]'
+                          }`}
+                          title="اضغط لخصم حصة تدريب شخصي PT واحدة من رصيد المشترك"
+                        >
+                          <span>حصة PT: {m.remainingPtSessions}</span>
+                          <span className="opacity-80">-1</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeductMemberQuota(m, 'inbody')}
+                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums border ${
+                            m.remainingInbodyCount > 0
+                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                              : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border-[#E5E7EB]'
+                          }`}
+                          title="اضغط لخصم قياس InBody واحد من رصيد المشترك"
+                        >
+                          <span>InBody: {m.remainingInbodyCount}</span>
+                          <span className="opacity-75">-1</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeductMemberQuota(m, 'invitation')}
+                          className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                          title="خصم دعوة مرافق (Guest Pass) من رصيد العضوية"
+                        >
+                          دعوات: {invitationsLeft} (-1)
+                        </button>
+                      </div>
+
+                      <select
+                        value={m.assignedPtCaptain || 'كابتن سيف (PT)'}
+                        onChange={(e) => handleAssignPtCaptain(m.id, e.target.value)}
+                        className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] text-[11px] font-bold text-[#334155] cursor-pointer focus:outline-none focus:border-[#0F172A]"
+                        title="مدرب الـ PT المسؤول عن اللاعب"
+                      >
+                        <option value="كابتن سيف (PT)">كابتن سيف (PT)</option>
+                        <option value="كابتن مروان (تأهيل)">كابتن مروان (تأهيل)</option>
+                        <option value="كابتن نورهان (فيتنس)">كابتن نورهان (فيتنس)</option>
+                        <option value="بدون مدرب خاص">بدون مدرب خاص</option>
+                      </select>
+                    </div>
+
+                    {/* Member History & Attendance Counters Strip (Unboxed typographic row) */}
+                    {!isCashier && (
+                      <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#64748B] font-mono tabular-nums">
+                        <span>
+                          أول اشتراك: <strong className="font-bold text-[#0F172A]">{joinDate}</strong>
+                        </span>
+                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                        <span>
+                          تجديدات السنة: <strong className="font-bold text-[#0F172A]">{renewalsThisYear} مرات</strong>
+                        </span>
+                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                        <span className="text-emerald-700 font-bold">
+                          حضور الشهر: {monthAttendance} / 30 يوم
+                        </span>
+                        {m.lastCheckInIso && (
+                          <>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span>آخر حضور: {m.lastCheckInIso}</span>
                           </>
                         )}
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleCheckInMember(m)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                        title="تسجيل حضور المشترك على البوابة وزيادة عداد الحضور الشهري"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" />
-                        <span>حضور (+1)</span>
-                      </button>
-
-                      {!isCashier && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleSendWhatsappReminder(m, days)}
-                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors"
-                            title="إرسال تنبيه واتساب للمشترك"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleFreezeMember(m)}
-                            className="p-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-sky-700 cursor-pointer transition-colors"
-                            title={
-                              m.isFrozen
-                                ? 'فك تجميد الاشتراك (Unfreeze)'
-                                : 'تجميد الاشتراك مؤقتاً (Freeze)'
-                            }
-                          >
-                            {m.isFrozen ? (
-                              <Play className="h-3.5 w-3.5" />
-                            ) : (
-                              <Snowflake className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCardBindInput(
-                            m.rfidCardCode || m.biometricDeviceId || ''
-                          );
-                          setCardBindSavedMsg('');
-                          setSelectedPassMember(m);
-                        }}
-                        className="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                        title="عرض كارت الـ QR الرقمي للمشترك"
-                      >
-                        <QrCode className="h-3.5 w-3.5 text-slate-600" />
-                        <span>QR العضوية</span>
-                      </button>
-                    </div>
+                    )}
                   </div>
-
-                  {/* 1-Tap PT Session / InBody / Guest Pass Deduction & PT Captain Selector */}
-                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleDeductMemberQuota(m, 'pt')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums ${
-                          m.remainingPtSessions > 0
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
-                        }`}
-                        title="اضغط لخصم حصة تدريب شخصي PT واحدة من رصيد المشترك"
-                      >
-                        <span>حصة PT: {m.remainingPtSessions}</span>
-                        <span className="opacity-80">-1</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeductMemberQuota(m, 'inbody')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums border ${
-                          m.remainingInbodyCount > 0
-                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border-slate-200'
-                        }`}
-                        title="اضغط لخصم قياس InBody واحد من رصيد المشترك"
-                      >
-                        <span>InBody: {m.remainingInbodyCount}</span>
-                        <span className="opacity-75">-1</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeductMemberQuota(m, 'invitation')}
-                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
-                        title="خصم دعوة مرافق (Guest Pass) من رصيد العضوية"
-                      >
-                        دعوات: {invitationsLeft} (-1)
-                      </button>
-                    </div>
-
-                    <select
-                      value={m.assignedPtCaptain || 'كابتن سيف (PT)'}
-                      onChange={(e) => handleAssignPtCaptain(m.id, e.target.value)}
-                      className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                      title="مدرب الـ PT المسؤول عن اللاعب"
-                    >
-                      <option value="كابتن سيف (PT)">كابتن سيف (PT)</option>
-                      <option value="كابتن مروان (تأهيل)">كابتن مروان (تأهيل)</option>
-                      <option value="كابتن نورهان (فيتنس)">كابتن نورهان (فيتنس)</option>
-                      <option value="بدون مدرب خاص">بدون مدرب خاص</option>
-                    </select>
-                  </div>
-
-                  {/* Member History & Attendance Counters Strip (Unboxed typographic row) */}
-                  {!isCashier && (
-                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500 font-mono tabular-nums">
-                      <span>
-                        أول اشتراك: <strong className="font-semibold text-slate-800">{joinDate}</strong>
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span>
-                        تجديدات السنة: <strong className="font-semibold text-slate-800">{renewalsThisYear} مرات</strong>
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="text-emerald-700 font-semibold">
-                        حضور الشهر: {monthAttendance} / 30 يوم
-                      </span>
-                      {m.lastCheckInIso && (
-                        <>
-                          <span aria-hidden="true" className="text-slate-300">·</span>
-                          <span>آخر حضور: {m.lastCheckInIso}</span>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -1647,34 +1722,34 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 2: ELECTRICAL, HARDWARE & AUTO PARTS (Meter Sales + Warranty + Trade Discount)
          ===================================================================== */}
       {subMode === 'hardware_electrical' && (
-        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+        <div className="md3-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                 <Ruler className="h-4 w-4" />
               </div>
               <span>حاسبة البيع بالمتر / اللفة وشهادة الضمان</span>
             </div>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-semibold text-[#64748B]">
               يُطبع الضمان تلقائياً على البون الحراري
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 اسم السلك / الخرطوم / قطعة الغيار:
               </label>
               <input
                 type="text"
                 value={wireName}
                 onChange={(e) => setWireName(e.target.value)}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الكمية بالمتر / القطعة:
               </label>
               <input
@@ -1683,12 +1758,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 step="0.5"
                 value={metersCount}
                 onChange={(e) => setMetersCount(e.target.value)}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 <span>سعر المتر / الوحدة:</span>
               </label>
               <input
@@ -1700,22 +1775,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setMeterPrice(e.target.value);
                 }}
-                className={`w-full rounded-lg border px-3 py-2 text-center font-mono tabular-nums text-xs font-bold ${
+                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
                   isAdmin
-                    ? 'bg-slate-50 border-slate-200 text-slate-900'
-                    : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
+                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
                 }`}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 مدة الضمان على البون:
               </label>
               <select
                 value={warrantyMonths}
                 onChange={(e) => setWarrantyMonths(e.target.value)}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value="0">بدون ضمان</option>
                 <option value="6">ضمان 6 شهور</option>
@@ -1726,29 +1801,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
             {isAdmin ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-600">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-[#475569]">
                   خصم المقاول / الفني:
                 </span>
-                {[0, 5, 10, 15].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => setTradeDiscountPct(pct)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums ${
-                      tradeDiscountPct === pct
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {pct === 0 ? 'سعر جمهور' : `خصم فني ${pct}%`}
-                  </button>
-                ))}
+                <div className="md3-segmented">
+                  {[0, 5, 10, 15].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setTradeDiscountPct(pct)}
+                      data-active={tradeDiscountPct === pct ? 'true' : 'false'}
+                      className="font-mono tabular-nums text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {pct === 0 ? 'سعر جمهور' : `خصم فني ${pct}%`}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-semibold text-[#64748B]">
                 السعر المعتمد للجمهور
               </div>
             )}
@@ -1773,9 +1847,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }`,
                 });
               }}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>إضافة للفاتورة مع شهادة الضمان</span>
             </button>
           </div>
@@ -1786,25 +1860,25 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           MODE 3: BOOKSTORE, STATIONERY & COPY CENTER (Instant Print/Copy Calculator)
          ===================================================================== */}
       {subMode === 'bookstore_stationary' && (
-        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+        <div className="md3-card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                 <Printer className="h-4 w-4" />
               </div>
               <span>حاسبة خدمات التصوير والطباعة والتغليف للمكتبات</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 نوع الخدمة الفورية:
               </label>
               <select
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value="تصوير ورق ليزر A4">تصوير ورق ليزر A4</option>
                 <option value="طباعة ألوان ليزر فاخرة">طباعة ألوان ليزر فاخرة</option>
@@ -1814,7 +1888,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 عدد الورق / النسخ:
               </label>
               <input
@@ -1822,12 +1896,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 min="1"
                 value={pagesCount}
                 onChange={(e) => setPagesCount(e.target.value)}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 <span>سعر الورقة (ج.م):</span>
               </label>
               <input
@@ -1840,22 +1914,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setPageRate(e.target.value);
                 }}
-                className={`w-full rounded-lg border px-3 py-2 text-center font-mono tabular-nums text-xs font-bold ${
+                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
                   isAdmin
-                    ? 'bg-slate-50 border-slate-200 text-slate-900'
-                    : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
+                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
                 }`}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 إضافة تغليف / كعب سلك:
               </label>
               <select
                 value={bindingExtra}
                 onChange={(e) => setBindingExtra(parseInt(e.target.value, 10))}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value={0}>بدون تغليف (0 ج)</option>
                 <option value={15}>كعب سلك حلزوني (+15 ج)</option>
@@ -1864,10 +1938,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div className="text-xs font-semibold text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
+            <div className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-bold text-[#475569]">
               الإجمالي المحسوب:{' '}
-              <span className="text-slate-900 font-mono tabular-nums text-sm font-bold">
+              <span className="text-[#0F172A] font-mono tabular-nums text-sm font-extrabold">
                 {(
                   (parseFloat(pagesCount) || 1) * (parseFloat(pageRate) || 1) +
                   bindingExtra
@@ -1892,9 +1966,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       : undefined,
                 });
               }}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>إضافة الخدمة للفاتورة</span>
             </button>
           </div>
@@ -1905,22 +1979,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           5. PRODUCE MARKET (محلات الخضار والفاكهة والطازج): QUICK WEIGHT SCALE & DAILY BOARD
          ===================================================================== */}
       {subMode === 'produce_market' && (
-        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+        <div className="md3-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                 <Scale className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
                   حاسبة الميزان الرقمي السريع وبورصة أسعار الخضار والفاكهة
                 </h4>
-                <p className="text-[11px] font-medium text-slate-500">
+                <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
                   بيع بالوزن الحر أو بالمبلغ مباشرة مع خيارات التجهيز والتقطيع
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-[11px] font-semibold text-[#64748B]">
               ميزان الكاشير السريع · يقبل الكسور والأوزان الدقيقة
             </span>
           </div>
@@ -1949,10 +2023,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceKiloPrice(String(item.price));
                     setProduceTargetAmount('');
                   }}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-3 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
                   }`}
                 >
                   {item.name} ({item.price} ج/ك)
@@ -1961,21 +2035,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             })}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الصنف الطازج (خضار / فاكهة)
               </label>
               <input
                 type="text"
                 value={produceSelectedItem}
                 onChange={(e) => setProduceSelectedItem(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 سعر الكيلو اليوم (ج.م)
               </label>
               <input
@@ -1985,12 +2059,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceKiloPrice(e.target.value);
                   setProduceTargetAmount('');
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الوزن بالجرام (1000 جرام = 1 كيلو)
               </label>
               <input
@@ -2001,12 +2075,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceWeightGrams(Math.max(50, parseInt(e.target.value, 10) || 0));
                   setProduceTargetAmount('');
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 أو بيع بالمبلغ مباشرة («عايز بـ كام جنيه؟»)
               </label>
               <input
@@ -2023,15 +2097,15 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(calcGrams);
                   }
                 }}
-                className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-amber-50/50 text-xs font-mono tabular-nums font-bold text-slate-900 placeholder:text-slate-400"
+                className="w-full h-10 px-3 rounded-xl border border-amber-300 bg-amber-50/60 text-xs font-mono tabular-nums font-extrabold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
 
           {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 ml-1">أوزان سريعة:</span>
+              <span className="text-[11px] font-bold text-[#475569] ml-1">أوزان سريعة:</span>
               {[
                 { label: 'ربع كيلو (250 جم)', grams: 250 },
                 { label: 'نصف كيلو (500 جم)', grams: 500 },
@@ -2049,10 +2123,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(w.grams);
                     setProduceTargetAmount('');
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-2.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     produceWeightGrams === w.grams && !produceTargetAmount
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
                   }`}
                 >
                   {w.label}
@@ -2060,12 +2134,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600">تجهيز:</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-[#475569]">تجهيز:</span>
               <select
                 value={produceCuttingOption}
                 onChange={(e) => setProduceCuttingOption(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                className="h-9 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value="بدون تجهيز (وزن صافي)">بدون تجهيز (وزن صافي)</option>
                 <option value="تقوير وتنظيف للمحشي (+10 ج)">تقوير وتنظيف للمحشي (+10 ج)</option>
@@ -2094,26 +2168,26 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 : `${produceWeightGrams} جرام`;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700 font-mono tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB]">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#475569] font-mono tabular-nums">
                   <span>
                     الوزن الصافي:{' '}
-                    <strong className="text-slate-900">{weightLabel}</strong>
+                    <strong className="text-[#0F172A]">{weightLabel}</strong>
                   </span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
                   <span>
-                    سعر الكيلو: <strong className="text-slate-900">{kPrice} ج.م</strong>
+                    سعر الكيلو: <strong className="text-[#0F172A]">{kPrice} ج.م</strong>
                   </span>
                   {extraPrep > 0 && (
                     <>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
                       <span className="text-amber-700">
                         تجهيز (+{extraPrep} ج.م)
                       </span>
                     </>
                   )}
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <span className="text-emerald-700 text-sm font-bold">
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  <span className="text-emerald-700 text-sm font-extrabold">
                     الإجمالي: {finalPrice} ج.م
                   </span>
                 </div>
@@ -2130,7 +2204,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: `وزن الميزان: ${weightLabel} × ${kPrice} ج/كجم | ${produceCuttingOption}`,
                     });
                   }}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة الصنف بالوزن ({finalPrice} ج.م)</span>
@@ -2141,38 +2215,38 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Admin Spoilage & Tare Quick Tracker */}
           {isAdmin && (
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-slate-600 font-mono tabular-nums">
-                <span className="font-semibold text-slate-900">
+            <div className="pt-3.5 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-[#475569] font-mono tabular-nums">
+                <span className="font-extrabold text-[#0F172A]">
                   سجل فرز الهالك والتوالف اليومي:
                 </span>
                 {produceSpoilageList.map((sp) => (
-                  <span key={sp.id} className="text-[11px] font-medium text-amber-800">
+                  <span key={sp.id} className="text-[11px] font-bold text-amber-800">
                     {sp.item} ({sp.weightKg} كجم · {sp.reason})
                   </span>
                 ))}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   type="text"
                   value={newSpoilageItem}
                   onChange={(e) => setNewSpoilageItem(e.target.value)}
                   placeholder="الصنف..."
-                  className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                  className="w-28 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="number"
                   value={newSpoilageKg}
                   onChange={(e) => setNewSpoilageKg(e.target.value)}
                   placeholder="كجم"
-                  className="w-16 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
+                  className="w-16 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="text"
                   value={newSpoilageReason}
                   onChange={(e) => setNewSpoilageReason(e.target.value)}
                   placeholder="السبب (فرز تاني / تالف)"
-                  className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                  className="w-36 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <button
                   type="button"
@@ -2193,7 +2267,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       },
                     ]);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="h-9 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   + تسجيل فرز/هالك
                 </button>
@@ -2207,22 +2281,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           6. BEAUTY SALON & BARBERSHOP (الكوافير الحريمي والرجالي والبيوتي سنتر)
          ===================================================================== */}
       {subMode === 'beauty_salon' && (
-        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+        <div className="md3-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                 <Scissors className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
                   لوحة إدارة كراسي الكوافير والبيوتي سنتر وحجوزات المواعيد
                 </h4>
-                <p className="text-[11px] font-medium text-slate-500">
+                <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
                   تخصيص المختص لكل جلسة وحساب العمولة الفورية وجدول مواعيد العرسان والعرائس
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-[11px] font-semibold text-[#64748B]">
               حساب عمولة المختص تلقائياً · حجوزات مواعيد وعربون
             </span>
           </div>
@@ -2248,10 +2322,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setSalonServicePrice(String(srv.price));
                     setSalonCommissionPct(srv.comm);
                   }}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-3 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
                   }`}
                 >
                   {srv.name} ({srv.price} ج)
@@ -2261,27 +2335,27 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           </div>
 
           {/* Stylist, Chair, Price, Commission, and Customer Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الخدمة أو الباقة المنفذة
               </label>
               <input
                 type="text"
                 value={salonServiceName}
                 onChange={(e) => setSalonServiceName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الكابتن / الكوافيرة (المختص)
               </label>
               <select
                 value={salonStylistName}
                 onChange={(e) => setSalonStylistName(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value="كابتن إسلام (حلاقة وتدريج VIP)">كابتن إسلام (حلاقة وتدريج VIP)</option>
                 <option value="مدام سارة (صبغة وبروتين وعرائس)">مدام سارة (صبغة وبروتين وعرائس)</option>
@@ -2291,13 +2365,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 الكرسي / الغرفة
               </label>
               <select
                 value={salonChairNumber}
                 onChange={(e) => setSalonChairNumber(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
                 <option value="كرسي 1 - رجالي">كرسي 1 - رجالي</option>
                 <option value="كرسي 2 - رجالي">كرسي 2 - رجالي</option>
@@ -2308,32 +2382,29 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                 سعر الخدمة (ج.م)
               </label>
               <input
                 type="number"
                 value={salonServicePrice}
                 onChange={(e) => setSalonServicePrice(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-slate-900"
+                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1 font-mono tabular-nums">
+              <label className="block text-[11px] font-bold text-[#334155] mb-1.5 font-mono tabular-nums">
                 عمولة المختص ({salonCommissionPct}%)
               </label>
-              <div className="flex items-center gap-1">
+              <div className="md3-segmented w-full h-10">
                 {[20, 25, 30, 35, 50].map((pct) => (
                   <button
                     key={pct}
                     type="button"
                     onClick={() => setSalonCommissionPct(pct)}
-                    className={`flex-1 py-2 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors font-mono tabular-nums ${
-                      salonCommissionPct === pct
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    }`}
+                    data-active={salonCommissionPct === pct ? 'true' : 'false'}
+                    className="flex-1 text-[11px] font-mono tabular-nums cursor-pointer"
                   >
                     {pct}%
                   </button>
@@ -2349,28 +2420,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             const salonNetShare = sPrice - stylistCommissionVal;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB]">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     placeholder="اسم العميل / العريس / العروسة (اختياري)..."
                     value={salonCustomerName}
                     onChange={(e) => setSalonCustomerName(e.target.value)}
-                    className="w-48 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                    className="w-48 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                   <input
                     type="text"
                     placeholder="رقم الموبايل / واتساب..."
                     value={salonCustomerPhone}
                     onChange={(e) => setSalonCustomerPhone(e.target.value)}
-                    className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono tabular-nums font-medium"
+                    className="w-36 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-xs font-mono tabular-nums font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 font-mono tabular-nums">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#475569] font-mono tabular-nums">
                     <span>
-                      عمولة المختص ({salonCommissionPct}%): <strong className="text-slate-900">{stylistCommissionVal} ج.م</strong>
+                      عمولة المختص ({salonCommissionPct}%): <strong className="text-[#0F172A]">{stylistCommissionVal} ج.م</strong>
                     </span>
-                    <span aria-hidden="true" className="text-slate-300">·</span>
-                    <span className="text-emerald-700 font-bold">
+                    <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                    <span className="text-emerald-700 font-extrabold">
                       صافي السنتر: {salonNetShare} ج.م
                     </span>
                   </div>
@@ -2388,7 +2459,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: salonCustomerPhone.trim() || undefined,
                     });
                   }}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة الجلسة للفاتورة ({sPrice} ج.م)</span>
@@ -2398,10 +2469,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           })()}
 
           {/* Today's Salon & Bridal Appointments Radar */}
-          <div className="pt-3 border-t border-slate-100 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 font-mono tabular-nums">
-                <Calendar className="w-4 h-4 text-slate-600" />
+          <div className="pt-3.5 border-t border-[#E5E7EB] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2 font-mono tabular-nums">
+                <Calendar className="w-4 h-4 text-[#475569]" />
                 <span>جدول مواعيد اليوم وحجوزات العرسان والعرائس والبروتين ({salonAppointments.length} حجز)</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2410,42 +2481,42 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   placeholder="اسم العميل/العروسة..."
                   value={newAptCustomer}
                   onChange={(e) => setNewAptCustomer(e.target.value)}
-                  className="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                  className="w-32 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="text"
                   placeholder="الموبايل..."
                   value={newAptPhone}
                   onChange={(e) => setNewAptPhone(e.target.value)}
-                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-medium"
+                  className="w-24 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="text"
                   placeholder="الباقة/الخدمة..."
                   value={newAptService}
                   onChange={(e) => setNewAptService(e.target.value)}
-                  className="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                  className="w-32 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="text"
                   placeholder="الموعد (08:00 م)"
                   value={newAptTime}
                   onChange={(e) => setNewAptTime(e.target.value)}
-                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-medium"
+                  className="w-24 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="number"
                   placeholder="الإجمالي"
                   value={newAptTotal}
                   onChange={(e) => setNewAptTotal(e.target.value)}
-                  className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
+                  className="w-20 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="number"
                   placeholder="العربون"
                   value={newAptDeposit}
                   onChange={(e) => setNewAptDeposit(e.target.value)}
-                  className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono tabular-nums font-bold text-center"
+                  className="w-20 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <button
                   type="button"
@@ -2468,41 +2539,59 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setNewAptCustomer('');
                     setNewAptPhone('');
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   + حجز موعد جديد
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {salonAppointments.map((apt) => {
                 const remaining = Math.max(0, apt.totalPrice - apt.depositPaid);
                 return (
                   <div
                     key={apt.id}
-                    className={`p-3 rounded-xl border text-xs flex flex-col justify-between gap-2 ${
+                    className={`md3-card-interactive p-3.5 text-xs flex flex-col justify-between gap-2.5 ${
                       apt.status === 'in_chair'
-                        ? 'bg-slate-50 border-slate-300'
+                        ? 'border-[#0F172A]'
                         : apt.status === 'completed'
-                        ? 'bg-emerald-50/50 border-emerald-200'
-                        : 'bg-white border-slate-200'
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : ''
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 truncate">{apt.customerName}</span>
-                        <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-600 shrink-0">
+                        <span className="font-extrabold text-[#0F172A] truncate">{apt.customerName}</span>
+                        <span className="text-[11px] font-mono tabular-nums font-bold text-[#475569] shrink-0">
                           {apt.timeSlot}
                         </span>
                       </div>
-                      <p className="text-[11px] font-medium text-slate-600 mt-1">{apt.serviceName}</p>
-                      <p className="text-[11px] font-semibold text-slate-800 mt-1">
-                        المختص: {apt.stylistName}
-                      </p>
+                      <p className="text-[11px] font-medium text-[#64748B] mt-1">{apt.serviceName}</p>
+                      <div className="flex items-center justify-between gap-2 mt-1.5">
+                        <span className="text-[11px] font-bold text-[#334155]">
+                          المختص: {apt.stylistName}
+                        </span>
+                        <StatusIndicator
+                          tone={
+                            apt.status === 'completed'
+                              ? 'success'
+                              : apt.status === 'in_chair'
+                              ? 'info'
+                              : 'warning'
+                          }
+                          label={
+                            apt.status === 'completed'
+                              ? 'مكتمل'
+                              : apt.status === 'in_chair'
+                              ? 'على الكرسي'
+                              : 'في الانتظار'
+                          }
+                        />
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                      <span className="text-[11px] font-mono tabular-nums text-slate-600">
+                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#F1F5F9]">
+                      <span className="text-[11px] font-mono tabular-nums text-[#475569]">
                         {apt.totalPrice} ج · عربون {apt.depositPaid} ج ·{' '}
                         <strong className="text-rose-700">متبقي {remaining} ج</strong>
                       </span>
@@ -2523,7 +2612,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             )
                           );
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                       >
                         تحصيل المتبقي ({remaining} ج)
                       </button>
@@ -2621,17 +2710,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         };
 
         return (
-          <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3.5">
+          <div className="md3-card p-4 sm:p-5 space-y-4">
             {/* Top Bar: Clean Mode Switcher (Single Perfume vs 2-Perfume Mix) + Quick Modals */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <FlaskConical className="h-4 w-4 text-slate-700" />
-                  <span>تركيب زجاجة عطر فورية</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                  <FlaskConical className="h-4 w-4" />
+                </div>
+                <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                  تركيب زجاجة عطر فورية
                 </span>
 
                 {/* Single vs 2-Perfume Mix Toggle */}
-                <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+                <div className="md3-segmented">
                   <button
                     type="button"
                     onClick={() => {
@@ -2639,11 +2730,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setManualPrimaryGrams(null);
                       setManualSecondaryGrams(null);
                     }}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
-                      !isMixTwoOils
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    data-active={!isMixTwoOils ? 'true' : 'false'}
+                    className="whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     عطر منفرد (صنف واحد)
                   </button>
@@ -2658,11 +2746,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         setSecondaryOilGramPrice(String(foundSec.gramSellPrice));
                       }
                     }}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
-                      isMixTwoOils
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    data-active={isMixTwoOils ? 'true' : 'false'}
+                    className="whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     ميكس عطرين (حساب كل صنف بسعره)
                   </button>
@@ -2673,9 +2758,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCustomerArchiveModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Users className="h-3.5 w-3.5 text-slate-500" />
+                  <Users className="h-3.5 w-3.5 text-[#475569]" />
                   <span className="font-mono tabular-nums">
                     {canViewCustomerDatabase
                       ? `تركيبات العملاء (${savedFormulas.length})`
@@ -2688,9 +2773,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsOilDrumModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    <FlaskConical className="h-3.5 w-3.5 text-slate-500" />
+                    <FlaskConical className="h-3.5 w-3.5 text-[#475569]" />
                     <span className="font-mono tabular-nums">
                       جرد وتسعير الزيوت الخام ({oilDrums.length})
                     </span>
@@ -2700,23 +2785,23 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             {deductionToast && (
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
                 <span>{deductionToast}</span>
                 <button
                   type="button"
                   aria-label="إغلاق"
                   onClick={() => setDeductionToast(null)}
-                  className="p-1 rounded-md text-emerald-700 hover:text-emerald-950 hover:bg-emerald-100 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-lg text-emerald-700 hover:text-emerald-950 hover:bg-emerald-100 cursor-pointer shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
-            {/* Row 1: Bottle Size + Concentration + Bottle Type (Clean, Zero Verbose Text) */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            {/* Row 1: Bottle Size + Concentration + Bottle Type */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                   حجم الزجاجة / التولة:
                 </label>
                 <select
@@ -2728,7 +2813,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                     applyPackagingPreset(bottlePackagingTier, sz);
                   }}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value={30}>زجاجة 30 مل</option>
                   <option value={50}>زجاجة 50 مل</option>
@@ -2740,7 +2825,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                   درجة التركيز:
                 </label>
                 <select
@@ -2751,7 +2836,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                   }}
                   disabled={bottleSizeMl <= 12}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900 disabled:opacity-60 focus:outline-none focus:border-slate-400"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] disabled:opacity-60 focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 >
                   <option value={20}>تركيز 20% خفيف</option>
                   <option value={30}>تركيز 30% قياسي</option>
@@ -2761,10 +2846,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-4">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                   نوع الزجاجة:
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="md3-segmented w-full h-10">
                   {[
                     { id: 'refill_customer' as const, label: 'إعادة ملء' },
                     { id: 'standard_spray' as const, label: 'عادية' },
@@ -2775,11 +2860,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       key={pkg.id}
                       type="button"
                       onClick={() => applyPackagingPreset(pkg.id, bottleSizeMl)}
-                      className={`py-2 px-2 rounded-lg border text-[11px] font-semibold text-center leading-snug transition cursor-pointer ${
-                        bottlePackagingTier === pkg.id
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
+                      data-active={bottlePackagingTier === pkg.id ? 'true' : 'false'}
+                      className="flex-1 text-[11px] text-center whitespace-nowrap cursor-pointer"
                     >
                       {pkg.label}
                     </button>
@@ -2788,7 +2870,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                   سعر الزجاجة (ج.م):
                 </label>
                 <input
@@ -2798,7 +2880,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={effectiveBottleCost}
                   onChange={(e) => setEmptyBottlePrice(parseFloat(e.target.value) || 0)}
                   title={isCashier ? 'السعر محدد من الإدارة' : 'تعديل سعر الزجاجة'}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:opacity-75"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:opacity-75 focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
               </div>
             </div>
@@ -2806,10 +2888,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Row 2: Perfume Oil Selection & Independent Gram Pricing */}
             {!isMixTwoOils ? (
               /* SINGLE PERFUME MODE */
-              <div className="rounded-lg bg-slate-50 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-6">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <label className="text-[11px] font-semibold text-slate-700">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="text-[11px] font-bold text-[#334155]">
                       اختر الزيت العطري:
                     </label>
                     <div className="flex items-center gap-1">
@@ -2818,10 +2900,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           key={fam}
                           type="button"
                           onClick={() => setScentFamilyFilter(fam)}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`h-6 px-2.5 rounded-lg text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                             scentFamilyFilter === fam
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                              ? 'bg-[#0F172A] text-white'
+                              : 'bg-white text-[#475569] border border-[#E5E7EB] hover:bg-[#F1F5F9]'
                           }`}
                         >
                           {fam === 'all' ? 'الكل' : fam}
@@ -2837,7 +2919,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       const found = oilDrums.find((d) => d.oilName === val);
                       if (found) setOilGramPrice(String(found.gramSellPrice));
                     }}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
+                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   >
                     {filteredOilsForSelect.map((o) => (
                       <option key={o.id} value={o.oilName}>
@@ -2849,7 +2931,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                     وزن الزيت (جرام):
                   </label>
                   <input
@@ -2859,12 +2941,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     onChange={(e) =>
                       setManualPrimaryGrams(Math.max(1, parseInt(e.target.value, 10) || 1))
                     }
-                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
+                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
                     سعر الجرام (ج.م):
                   </label>
                   <input
@@ -2874,14 +2956,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     value={oilGramPrice}
                     onChange={(e) => setOilGramPrice(e.target.value)}
                     title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <div className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-center">
-                    <div className="text-[10px] font-medium text-slate-500">حساب الزيت</div>
-                    <div className="font-mono tabular-nums text-xs font-bold text-emerald-700">
+                  <div className="h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 flex flex-col items-center justify-center">
+                    <div className="text-[10px] font-bold text-[#64748B]">حساب الزيت</div>
+                    <div className="font-mono tabular-nums text-xs font-extrabold text-emerald-700">
                       {primaryOilCost} ج.م
                     </div>
                   </div>
@@ -2889,10 +2971,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
             ) : (
               /* TWO-PERFUME MIX MODE (Independent Grams & Price per Gram for Oil 1 and Oil 2!) */
-              <div className="rounded-lg bg-slate-50 p-3 space-y-2.5">
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-3">
                 {/* Quick Ratio Split Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                  <span className="text-xs font-bold text-slate-900 font-mono tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
+                  <span className="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums">
                     تقسيم جرامات الميكس (إجمالي {computedOilGrams} جرام زيت)
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -2910,12 +2992,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           setManualPrimaryGrams(null);
                           setManualSecondaryGrams(null);
                         }}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`h-8 px-2.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           primaryOilRatioPct === r.pct &&
                           manualPrimaryGrams === null &&
                           manualSecondaryGrams === null
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                            ? 'bg-[#0F172A] text-white'
+                            : 'bg-white text-[#334155] border border-[#E5E7EB] hover:bg-[#F1F5F9]'
                         }`}
                       >
                         {r.label}
@@ -2927,12 +3009,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 {/* Two Side-by-Side Perfume Panels */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {/* Panel 1: First Perfume */}
-                  <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-2">
+                  <div className="md3-card p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-extrabold text-[#0F172A]">
                         01. العطر الأول (الأساسي)
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700">
                         {primaryGrams}g × {primaryRate} ج = {primaryOilCost} ج.م
                       </span>
                     </div>
@@ -2945,7 +3027,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
+                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -2954,9 +3036,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       ))}
                     </select>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
                           جرامات العطر الأول:
                         </label>
                         <input
@@ -2968,11 +3050,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
+                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
                           سعر جرام العطر الأول (ج.م):
                         </label>
                         <input
@@ -2982,19 +3064,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={oilGramPrice}
                           onChange={(e) => setOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Panel 2: Second Perfume */}
-                  <div className="rounded-lg bg-white border border-slate-200 p-3 space-y-2">
+                  <div className="md3-card p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-extrabold text-[#0F172A]">
                         02. العطر الثاني (المضاف للميكس)
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700">
                         {secondaryGrams}g × {secondaryRate} ج = {secondaryOilCost} ج.م
                       </span>
                     </div>
@@ -3007,7 +3089,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setSecondaryOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-900"
+                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -3016,9 +3098,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       ))}
                     </select>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
                           جرامات العطر الثاني:
                         </label>
                         <input
@@ -3030,11 +3112,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
+                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
                           سعر جرام العطر الثاني (ج.م):
                         </label>
                         <input
@@ -3044,7 +3126,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={secondaryOilGramPrice}
                           onChange={(e) => setSecondaryOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                         />
                       </div>
                     </div>
@@ -3054,17 +3136,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             )}
 
             {/* Row 3: Optional Customer Name/Phone + Summary + Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
               {/* Recipe & Price Summary */}
-              <div className="flex items-center gap-2.5 flex-wrap text-xs">
-                <div className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold flex items-center gap-2">
+              <div className="flex items-center gap-3 flex-wrap text-xs">
+                <div className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold flex items-center gap-2.5">
                   <span>إجمالي الزجاجة</span>
-                  <span className="font-mono tabular-nums text-sm font-bold text-emerald-400">
+                  <span className="font-mono tabular-nums text-sm font-extrabold text-emerald-400">
                     {totalBottlePrice} ج.م
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 font-mono tabular-nums">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#475569] font-mono tabular-nums">
                   {isMixTwoOils ? (
                     <span>
                       عطر 1 ({primaryOilCost}ج) + عطر 2 ({secondaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
@@ -3086,13 +3168,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               {/* Optional Customer Save Inputs + Add to Cart */}
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <input
                   type="text"
                   value={perfumeCustName}
                   onChange={(e) => setPerfumeCustName(e.target.value)}
                   placeholder="اسم العميل (اختياري)"
-                  className="w-32 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-medium"
+                  className="w-36 h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 <input
                   type="tel"
@@ -3100,7 +3182,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={perfumeCustPhone}
                   onChange={(e) => setPerfumeCustPhone(e.target.value)}
                   placeholder="موبايل العميل"
-                  className="w-28 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-semibold"
+                  className="w-32 h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
 
                 <button
@@ -3116,10 +3198,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerName: perfumeCustName || undefined,
                     })
                   }
-                  className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border border-slate-200"
+                  className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border border-[#E5E7EB] transition-colors"
                   title="طباعة استيكر الزجاجة"
                 >
-                  <Printer className="h-3.5 w-3.5 text-slate-600" />
+                  <Printer className="h-3.5 w-3.5 text-[#475569]" />
                   <span>استيكر</span>
                 </button>
 
@@ -3195,271 +3277,237 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: perfumeCustPhone.trim() || undefined,
                     });
                   }}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4" />
                   <span>إضافة للفاتورة</span>
                 </button>
               </div>
             </div>
 
             {/* MODAL: Customer Scent Archive (Opened on demand so POS stays clean!) */}
-            {isCustomerArchiveModalOpen && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-                dir="rtl"
-                onClick={() => setIsCustomerArchiveModalOpen(false)}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="سجل تركيبات العملاء المحفوظة"
-                  className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 font-mono tabular-nums">
-                      {canViewCustomerDatabase
-                        ? `سجل تركيبات العملاء المحفوظة (${savedFormulas.length})`
-                        : 'البحث واسترجاع تركيبة عميل'}
-                    </h3>
-                    <button
-                      type="button"
-                      aria-label="إغلاق"
-                      onClick={() => setIsCustomerArchiveModalOpen(false)}
-                      className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <div className="p-4 space-y-3 max-h-[75vh] overflow-y-auto">
-                    <input
-                      type="text"
-                      value={formulaSearch}
-                      onChange={(e) => setFormulaSearch(e.target.value)}
-                      placeholder="ابحث برقم موبايل العميل أو كود التركيبة..."
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-medium focus:outline-none focus:border-slate-400"
-                    />
-
-                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
-                      {!canViewCustomerDatabase && formulaSearch.trim().length < 4 && (
-                        <div className="bg-slate-50 p-4 text-center text-xs font-medium text-slate-600">
-                          أدخل رقم موبايل العميل أو كود التركيبة لاسترجاع بيانات العطر المحفوظة
-                        </div>
-                      )}
-                      {filteredFormulas.map((f) => (
-                        <div
-                          key={f.id}
-                          className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900 truncate">
-                                {f.customerName}
-                              </span>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="font-mono tabular-nums text-[11px] font-medium text-slate-500" dir="ltr">
-                                {f.customerPhone}
-                              </span>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="font-mono tabular-nums text-[11px] font-semibold text-slate-700">
-                                {f.formulaCode}
-                              </span>
-                            </div>
-                            <div className="text-xs font-semibold text-slate-800 truncate mt-0.5">
-                              {f.primaryOilName}
-                              {f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}
-                            </div>
-                            <div className="text-[11px] font-medium text-slate-500 mt-0.5 font-mono tabular-nums">
-                              زجاجة {f.bottleSizeMl} مل · تركيز {f.concentrationPct}% ({f.oilGrams}g زيت) ·{' '}
-                              <span className="text-slate-900 font-bold">{f.pricePaid} ج.م</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              aria-label="إرسال رسالة واتساب للعميل"
-                              onClick={() => {
-                                const clean = f.customerPhone.replace(/\D/g, '');
-                                const intl = clean.startsWith('2') ? clean : `2${clean}`;
-                                const msg = [
-                                  `أهلاً بك يا *${f.customerName}* في *${storeName || 'دار العطور الملكية'}* 🌸✨`,
-                                  `تركيبتك الخاصة المفضلة لدينا جاهزة للتحضير:`,
-                                  `🔹 *العطر:* ${f.primaryOilName}${f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}`,
-                                  `🔹 *كود التركيبة:* ${f.formulaCode} (${f.bottleSizeMl} مل - تركيز ${f.concentrationPct}%)`,
-                                  `🎁 أحضر زجاجتك الفارغة معك واحصل على *إعادة الملء (Refill)* بدون دفع ثمن الزجاجة!`,
-                                ].join('\n');
-                                window.open(
-                                  `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`,
-                                  '_blank'
-                                );
-                              }}
-                              className="p-2 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-emerald-700 cursor-pointer"
-                              title="إرسال رسالة واتساب للعميل"
-                            >
-                              <MessageCircle className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              aria-label="طباعة استيكر الزجاجة"
-                              onClick={() => handlePrintPerfumeSticker(f)}
-                              className="p-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 cursor-pointer"
-                              title="طباعة استيكر الزجاجة"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onAddQuickItemToCart({
-                                  nameAr: `إعادة تركيب (${f.formulaCode}) — ${f.primaryOilName} (${f.bottleSizeMl} مل)`,
-                                  price: f.pricePaid,
-                                  unit: `${f.oilGrams} جرام زيت · تركيز ${f.concentrationPct}%`,
-                                  notes: `تركيبة العميل المحفوظة ${f.formulaCode} (${f.oilGrams}g زيت خام)`,
-                                  customerName: f.customerName,
-                                  customerPhone: f.customerPhone,
-                                });
-                                setIsCustomerArchiveModalOpen(false);
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                              إضافة للفاتورة
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+            <ModalShell
+              isOpen={isCustomerArchiveModalOpen}
+              onClose={() => setIsCustomerArchiveModalOpen(false)}
+              title={
+                canViewCustomerDatabase
+                  ? `سجل تركيبات العملاء المحفوظة (${savedFormulas.length})`
+                  : 'البحث واسترجاع تركيبة عميل'
+              }
+              subtitle="استرجاع تركيبات العطور المحفوظة وإرسال تذكيرات إعادة الملء واتساب أو طباعة الاستيكر"
+              icon={<Users className="h-4 w-4" />}
+              maxWidthClass="max-w-2xl"
+            >
+              <div className="space-y-3.5">
+                <div className="relative">
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
+                  <input
+                    type="text"
+                    value={formulaSearch}
+                    onChange={(e) => setFormulaSearch(e.target.value)}
+                    placeholder="ابحث برقم موبايل العميل أو كود التركيبة..."
+                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-9 pl-3 text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  />
                 </div>
+
+                {!canViewCustomerDatabase && formulaSearch.trim().length < 4 ? (
+                  <EmptyStateView
+                    icon={<Search className="h-5 w-5" />}
+                    title="أدخل رقم الموبايل أو كود التركيبة"
+                    description="أدخل 4 أرقام على الأقل من موبايل العميل أو كود التركيبة لاسترجاع بيانات العطر المحفوظة."
+                  />
+                ) : filteredFormulas.length === 0 ? (
+                  <EmptyStateView
+                    icon={<FlaskConical className="h-5 w-5" />}
+                    title="لا توجد تركيبات مطابقة للبحث"
+                    description="تأكد من كود التركيبة أو رقم الموبايل، أو احفظ تركيبة جديدة مع بيانات العميل عند الإضافة للفاتورة."
+                  />
+                ) : (
+                  <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+                    {filteredFormulas.map((f) => (
+                      <div
+                        key={f.id}
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">
+                              {f.customerName}
+                            </span>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#64748B]" dir="ltr">
+                              {f.customerPhone}
+                            </span>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span className="font-mono tabular-nums text-[11px] font-bold text-[#0F172A]">
+                              {f.formulaCode}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-[#334155] truncate mt-0.5">
+                            {f.primaryOilName}
+                            {f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#64748B] mt-0.5 font-mono tabular-nums">
+                            زجاجة {f.bottleSizeMl} مل · تركيز {f.concentrationPct}% ({f.oilGrams}g زيت) ·{' '}
+                            <span className="text-[#0F172A] font-extrabold">{f.pricePaid} ج.م</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            aria-label="إرسال رسالة واتساب للعميل"
+                            onClick={() => {
+                              const clean = f.customerPhone.replace(/\D/g, '');
+                              const intl = clean.startsWith('2') ? clean : `2${clean}`;
+                              const msg = [
+                                `أهلاً بك يا *${f.customerName}* في *${storeName || 'دار العطور الملكية'}* 🌸✨`,
+                                `تركيبتك الخاصة المفضلة لدينا جاهزة للتحضير:`,
+                                `🔹 *العطر:* ${f.primaryOilName}${f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}`,
+                                `🔹 *كود التركيبة:* ${f.formulaCode} (${f.bottleSizeMl} مل - تركيز ${f.concentrationPct}%)`,
+                                `🎁 أحضر زجاجتك الفارغة معك واحصل على *إعادة الملء (Refill)* بدون دفع ثمن الزجاجة!`,
+                              ].join('\n');
+                              window.open(
+                                `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`,
+                                '_blank'
+                              );
+                            }}
+                            className="h-9 w-9 rounded-xl bg-white hover:bg-emerald-50 border border-[#E5E7EB] text-emerald-700 flex items-center justify-center cursor-pointer transition-colors"
+                            title="إرسال رسالة واتساب للعميل"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label="طباعة استيكر الزجاجة"
+                            onClick={() => handlePrintPerfumeSticker(f)}
+                            className="h-9 w-9 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] flex items-center justify-center cursor-pointer transition-colors"
+                            title="طباعة استيكر الزجاجة"
+                          >
+                            <Printer className="h-4 w-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAddQuickItemToCart({
+                                nameAr: `إعادة تركيب (${f.formulaCode}) — ${f.primaryOilName} (${f.bottleSizeMl} مل)`,
+                                price: f.pricePaid,
+                                unit: `${f.oilGrams} جرام زيت · تركيز ${f.concentrationPct}%`,
+                                notes: `تركيبة العميل المحفوظة ${f.formulaCode} (${f.oilGrams}g زيت خام)`,
+                                customerName: f.customerName,
+                                customerPhone: f.customerPhone,
+                              });
+                              setIsCustomerArchiveModalOpen(false);
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                          >
+                            إضافة للفاتورة
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </ModalShell>
 
             {/* MODAL: Raw Oil Aluminum Drums Gram Inventory Tracker */}
-            {isOilDrumModalOpen && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-                dir="rtl"
-                onClick={() => setIsOilDrumModalOpen(false)}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام"
-                  className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                        <FlaskConical className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                          جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام
-                        </h3>
-                        <p className="text-[11px] text-slate-500 font-medium">
-                          متابعة الوزن المتبقي بالجرام في كل عبوة وسعر التكلفة والبيع للجرام
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="إغلاق"
-                      onClick={() => setIsOilDrumModalOpen(false)}
-                      className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+            <ModalShell
+              isOpen={isOilDrumModalOpen}
+              onClose={() => setIsOilDrumModalOpen(false)}
+              title="جرد عبوات الزيوت العطرية الخام الألومنيوم بالجرام"
+              subtitle="متابعة الوزن المتبقي بالجرام في كل عبوة وسعر التكلفة والبيع للجرام"
+              icon={<FlaskConical className="h-4 w-4" />}
+              maxWidthClass="max-w-3xl"
+            >
+              <div className="space-y-2.5">
+                {oilDrums.map((drum) => {
+                  const pctLeft = Math.round(
+                    (drum.remainingGrams / drum.drumCapacityGrams) * 100
+                  );
+                  const isLow = drum.remainingGrams <= 100;
+                  return (
+                    <div
+                      key={drum.id}
+                      className={`md3-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        isLow ? 'border-rose-200 bg-rose-50/40' : ''
+                      }`}
                     >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                            {drum.oilName}
+                          </span>
+                          <StatusIndicator
+                            tone={isLow ? 'danger' : 'success'}
+                            label={isLow ? 'رصيد منخفض' : 'متاح'}
+                          />
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span className="text-[11px] font-semibold text-[#475569]">
+                            {drum.house}
+                          </span>
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span className="text-[11px] font-semibold text-[#64748B]">
+                            {drum.family} · {drum.season}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-medium text-[#475569]">
+                          النوتة العطرية: {drum.topNotes} · تكلفة الجرام:{' '}
+                          <strong className="font-mono tabular-nums text-[#0F172A]">
+                            {drum.gramCostPrice} ج
+                          </strong>{' '}
+                          · بيع الجرام:{' '}
+                          <strong className="font-mono tabular-nums text-emerald-700">
+                            {drum.gramSellPrice} ج
+                          </strong>
+                        </div>
+                      </div>
 
-                  <div className="p-4 max-h-[75vh] overflow-y-auto divide-y divide-slate-100">
-                    {oilDrums.map((drum) => {
-                      const pctLeft = Math.round(
-                        (drum.remainingGrams / drum.drumCapacityGrams) * 100
-                      );
-                      const isLow = drum.remainingGrams <= 100;
-                      return (
-                        <div
-                          key={drum.id}
-                          className={`py-3 px-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                            isLow ? 'bg-rose-50/40' : ''
-                          }`}
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs sm:text-sm font-bold text-slate-900">
-                                {drum.oilName}
-                              </span>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="text-[11px] font-medium text-slate-600">
-                                {drum.house}
-                              </span>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="text-[11px] font-medium text-slate-500">
-                                {drum.family} · {drum.season}
-                              </span>
-                            </div>
-                            <div className="text-[11px] font-medium text-slate-600">
-                              النوتة العطرية: {drum.topNotes} · تكلفة الجرام:{' '}
-                              <strong className="font-mono tabular-nums text-slate-900">
-                                {drum.gramCostPrice} ج
-                              </strong>{' '}
-                              · بيع الجرام:{' '}
-                              <strong className="font-mono tabular-nums text-emerald-700">
-                                {drum.gramSellPrice} ج
-                              </strong>
-                            </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-left">
+                          <div className="font-mono tabular-nums text-xs font-extrabold text-[#0F172A]">
+                            متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
                           </div>
-
-                          <div className="flex items-center gap-3 shrink-0">
-                            <div className="text-left">
-                              <div className="font-mono tabular-nums text-xs font-bold text-slate-900">
-                                متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
-                              </div>
-                              <div className="w-32 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
-                                <div
-                                  className={`h-full ${
-                                    isLow ? 'bg-rose-600' : 'bg-slate-900'
-                                  }`}
-                                  style={{ width: `${Math.min(100, pctLeft)}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = oilDrums.map((d) =>
-                                  d.id === drum.id
-                                    ? {
-                                        ...d,
-                                        remainingGrams: d.remainingGrams + 250,
-                                        drumCapacityGrams: Math.max(
-                                          d.drumCapacityGrams,
-                                          d.remainingGrams + 250
-                                        ),
-                                      }
-                                    : d
-                                );
-                                saveOilDrums(next);
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                              title="تزويد رصيد العبوة بـ 250 جرام خام جديد"
-                            >
-                              تزويد 250g
-                            </button>
+                          <div className="w-36 h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden mt-1.5">
+                            <div
+                              className={`h-full ${
+                                isLow ? 'bg-rose-600' : 'bg-[#0F172A]'
+                              }`}
+                              style={{ width: `${Math.min(100, pctLeft)}%` }}
+                            />
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = oilDrums.map((d) =>
+                              d.id === drum.id
+                                ? {
+                                    ...d,
+                                    remainingGrams: d.remainingGrams + 250,
+                                    drumCapacityGrams: Math.max(
+                                      d.drumCapacityGrams,
+                                      d.remainingGrams + 250
+                                    ),
+                                  }
+                                : d
+                            );
+                            saveOilDrums(next);
+                          }}
+                          className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                          title="تزويد رصيد العبوة بـ 250 جرام خام جديد"
+                        >
+                          تزويد 250g
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </ModalShell>
           </div>
         );
       })()}
@@ -3467,520 +3515,465 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       {/* =====================================================================
           MODAL 1: WHATSAPP EXPIRY RADAR MODAL (1-Click WhatsApp Queue)
          ===================================================================== */}
-      {isRadarModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-          dir="rtl"
-          onClick={() => setIsRadarModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب"
-            className="w-full max-w-2xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                  <BellRing className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                    رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب
-                  </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    اضغط «إرسال تذكير واتساب» أمام كل مشترك لتنبيهه قبل انتهاء باقته
-                  </p>
-                </div>
+      <ModalShell
+        isOpen={isRadarModalOpen}
+        onClose={() => setIsRadarModalOpen(false)}
+        title="رادار انتهاء اشتراكات الجيم وإرسال تذكيرات الواتساب"
+        subtitle="اضغط «إرسال تذكير واتساب» أمام كل مشترك لتنبيهه قبل انتهاء باقته أو تجديدها فوراً"
+        icon={<BellRing className="h-4 w-4" />}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-5">
+          {/* Expiring soon */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5 font-mono tabular-nums">
+                <Clock className="h-4 w-4 text-amber-600" />
+                <span>
+                  مشتركون تنتهي باقتهم خلال {alertDaysThreshold} أيام ({expiringSoonMembers.length})
+                </span>
               </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsRadarModalOpen(false)}
-                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <StatusIndicator tone="warning" label="متابعة قريبة" />
             </div>
 
-            <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
-              {/* Expiring within 3 days */}
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-amber-800 flex items-center gap-1.5 font-mono tabular-nums">
-                  <Clock className="h-4 w-4 text-amber-600" />
-                  <span>
-                    مشتركون تنتهي باقتهم خلال 3 أيام ({expiringSoonMembers.length})
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
-                  {expiringSoonMembers.map(({ member, days }) => (
-                    <div
-                      key={member.id}
-                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/30"
-                    >
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900">
-                          {member.name}{' '}
-                          <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
-                            ({member.phone})
-                          </span>
-                        </div>
-                        <div className="text-xs font-medium text-amber-800 mt-0.5 font-mono tabular-nums">
-                          باقي {days} أيام · ينتهي في {member.endDate} · {member.planName}
-                        </div>
+            {expiringSoonMembers.length === 0 ? (
+              <EmptyStateView
+                icon={<CheckCircle2 className="h-5 w-5" />}
+                title="لا توجد اشتراكات قاربت على الانتهاء"
+                description="جميع اشتراكات المشتركين النشطين ما زالت سارية بعد فترة التنبيه المحددة."
+              />
+            ) : (
+              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+                {expiringSoonMembers.map(({ member, days }) => (
+                  <div
+                    key={member.id}
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/30"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                        {member.name}{' '}
+                        <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                          ({member.phone})
+                        </span>
                       </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleSendWhatsappReminder(member, days)}
-                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>
-                            {member.lastWhatsappReminderSentIso
-                              ? 'أُرسل (إعادة إرسال)'
-                              : 'إرسال تذكير واتساب'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleRenewMemberNow(member, 30, 600)}
-                          className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          تجديد الآن
-                        </button>
+                      <div className="text-xs font-semibold text-amber-800 mt-0.5 font-mono tabular-nums">
+                        باقي {days} أيام · ينتهي في {member.endDate} · {member.planName}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Already Expired */}
-              <div className="space-y-2 pt-2 border-t border-slate-200">
-                <div className="text-xs font-bold text-rose-800 flex items-center gap-1.5 font-mono tabular-nums">
-                  <XCircle className="h-4 w-4 text-rose-600" />
-                  <span>مشتركون انتهت باقتهم ({expiredMembers.length})</span>
-                </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSendWhatsappReminder(member, days)}
+                        className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>
+                          {member.lastWhatsappReminderSentIso
+                            ? 'أُرسل (إعادة إرسال)'
+                            : 'إرسال تذكير واتساب'}
+                        </span>
+                      </button>
 
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white overflow-hidden">
-                  {expiredMembers.map(({ member, days }) => (
-                    <div
-                      key={member.id}
-                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50/30"
-                    >
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900">
-                          {member.name}{' '}
-                          <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
-                            ({member.phone})
-                          </span>
-                        </div>
-                        <div className="text-xs font-medium text-rose-700 mt-0.5 font-mono tabular-nums">
-                          انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleSendWhatsappReminder(member, days)}
-                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>رسالة عرض تجديد واتساب</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleRenewMemberNow(member, 30, 600)}
-                          className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          تجديد الآن
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRenewMemberNow(member, 30, 600)}
+                        className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        تجديد الآن
+                      </button>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
+            )}
+          </div>
+
+          {/* Already Expired */}
+          <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-rose-800 flex items-center gap-1.5 font-mono tabular-nums">
+                <XCircle className="h-4 w-4 text-rose-600" />
+                <span>مشتركون انتهت باقتهم ({expiredMembers.length})</span>
+              </div>
+              <StatusIndicator tone="danger" label="منتهي الصلاحية" />
             </div>
+
+            {expiredMembers.length === 0 ? (
+              <EmptyStateView
+                icon={<CheckCircle2 className="h-5 w-5" />}
+                title="لا توجد اشتراكات منتهية حالياً"
+                description="لا يوجد أي مشترك متجاوز لتاريخ انتهاء الاشتراك."
+              />
+            ) : (
+              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+                {expiredMembers.map(({ member, days }) => (
+                  <div
+                    key={member.id}
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50/30"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                        {member.name}{' '}
+                        <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                          ({member.phone})
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold text-rose-700 mt-0.5 font-mono tabular-nums">
+                        انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSendWhatsappReminder(member, days)}
+                        className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>رسالة عرض تجديد واتساب</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRenewMemberNow(member, 30, 600)}
+                        className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        تجديد الآن
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      )}
+      </ModalShell>
 
       {/* =====================================================================
           MODAL 2: NEW GYM MEMBER REGISTRATION MODAL
          ===================================================================== */}
-      {isNewMemberModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-          dir="rtl"
-          onClick={() => setIsNewMemberModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل مشترك جيم جديد وإصدار كارت العضوية"
-            className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                  <Dumbbell className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  تسجيل مشترك جيم جديد وإصدار كارت العضوية
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsNewMemberModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+      <ModalShell
+        isOpen={isNewMemberModalOpen}
+        onClose={() => setIsNewMemberModalOpen(false)}
+        title="تسجيل مشترك جيم جديد وإصدار كارت العضوية"
+        subtitle="إصدار كود عضوية وباركود QR فوري قابل للمسح على بوابة الدخول"
+        icon={<Dumbbell className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleCreateNewMember} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              اسم المشترك (الكابتن):
+            </label>
+            <input
+              type="text"
+              required
+              value={newMemberName}
+              onChange={(e) => setNewMemberName(e.target.value)}
+              placeholder="مثال: كابتن زياد محمود"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              رقم الموبايل (لإرسال تنبيهات الواتساب وكارت العضوية):
+            </label>
+            <input
+              type="tel"
+              required
+              dir="ltr"
+              value={newMemberPhone}
+              onChange={(e) => setNewMemberPhone(e.target.value)}
+              placeholder="010xxxxxxxx"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2">
+            <label className="block text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
+              <QrCode className="h-4 w-4 text-[#475569]" />
+              <span>
+                ربط المشترك بالبوابة (مرر كارت الـ RFID أو اكتب رقم البصمة):
+              </span>
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={newMemberCardOrBioId}
+              onChange={(e) => setNewMemberCardOrBioId(e.target.value)}
+              placeholder="اختياري: مرر الكارت (مثال: 000849215) أو اتركه لـ QR تلقائي"
+              className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+            />
+            <p className="text-[11px] font-medium text-[#64748B]">
+              سيُصدر النظام تلقائياً كود عضوية وباركود QR قابل للمسح الضوئي على البوابة فور الحفظ.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                مدة الاشتراك:
+              </label>
+              <select
+                value={newMemberPlanDays}
+                onChange={(e) => {
+                  const d = parseInt(e.target.value, 10);
+                  setNewMemberPlanDays(d);
+                  if (d === 30) setNewMemberPrice('600');
+                  if (d === 90) setNewMemberPrice('1500');
+                  if (d === 180) setNewMemberPrice('2600');
+                  if (d === 365) setNewMemberPrice('4500');
+                }}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <option value={30}>شهر واحد (30 يوم)</option>
+                <option value={90}>3 شهور (90 يوم)</option>
+                <option value={180}>6 شهور (180 يوم)</option>
+                <option value={365}>سنة كاملة (365 يوم)</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreateNewMember} className="p-5 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  اسم المشترك (الكابتن):
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newMemberName}
-                  onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder="مثال: كابتن زياد محمود"
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs font-medium focus:outline-none focus:border-slate-400"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                <span>قيمة الاشتراك (ج.م):</span>
+              </label>
+              <input
+                type="number"
+                readOnly={!isAdmin}
+                value={newMemberPrice}
+                onChange={(e) => {
+                  if (!isAdmin) return;
+                  setNewMemberPrice(e.target.value);
+                }}
+                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
+                  isAdmin
+                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
+                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
+                }`}
+              />
+            </div>
+          </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  رقم الموبايل (لإرسال تنبيهات الواتساب وكارت العضوية):
-                </label>
-                <input
-                  type="tel"
-                  required
-                  dir="ltr"
-                  value={newMemberPhone}
-                  onChange={(e) => setNewMemberPhone(e.target.value)}
-                  placeholder="010xxxxxxxx"
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-center font-mono tabular-nums text-xs font-bold focus:outline-none focus:border-slate-400"
-                />
-              </div>
-
-              <div className="rounded-lg bg-slate-50 p-3 space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                  <QrCode className="h-4 w-4 text-slate-600" />
-                  <span>
-                    ربط المشترك بالبوابة (مرر كارت الـ RFID أو اكتب رقم البصمة):
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={newMemberCardOrBioId}
-                  onChange={(e) => setNewMemberCardOrBioId(e.target.value)}
-                  placeholder="اختياري: مرر الكارت (مثال: 000849215) أو اتركه لـ QR تلقائي"
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
-                />
-                <p className="text-[11px] font-medium text-slate-500">
-                  سيُصدر النظام تلقائياً كود عضوية وباركود QR قابل للمسح الضوئي على البوابة فور الحفظ.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
+          {isAdmin && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    مدة الاشتراك:
-                  </label>
-                  <select
-                    value={newMemberPlanDays}
-                    onChange={(e) => {
-                      const d = parseInt(e.target.value, 10);
-                      setNewMemberPlanDays(d);
-                      if (d === 30) setNewMemberPrice('600');
-                      if (d === 90) setNewMemberPrice('1500');
-                      if (d === 180) setNewMemberPrice('2600');
-                      if (d === 365) setNewMemberPrice('4500');
-                    }}
-                    className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2.5 text-xs font-semibold"
-                  >
-                    <option value={30}>شهر واحد (30 يوم)</option>
-                    <option value={90}>3 شهور (90 يوم)</option>
-                    <option value={180}>6 شهور (180 يوم)</option>
-                    <option value={365}>سنة كاملة (365 يوم)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    <span>قيمة الاشتراك (ج.م):</span>
+                  <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                    حصص التمرين الخاص (PT):
                   </label>
                   <input
                     type="number"
-                    readOnly={!isAdmin}
-                    value={newMemberPrice}
-                    onChange={(e) => {
-                      if (!isAdmin) return;
-                      setNewMemberPrice(e.target.value);
-                    }}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-center font-mono tabular-nums text-xs font-bold ${
-                      isAdmin
-                        ? 'bg-slate-50 border-slate-200 text-slate-900'
-                        : 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
-                    }`}
+                    min="0"
+                    value={newMemberPt}
+                    onChange={(e) => setNewMemberPt(e.target.value)}
+                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                    قياسات InBody المجانية:
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={newMemberInbody}
+                    onChange={(e) => setNewMemberInbody(e.target.value)}
+                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
               </div>
 
-              {isAdmin && (
-                <>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        حصص التمرين الخاص (PT):
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={newMemberPt}
-                        onChange={(e) => setNewMemberPt(e.target.value)}
-                        className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
-                      />
-                    </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                  إرسال تنبيه واتساب قبل انتهاء الاشتراك بـ:
+                </label>
+                <select
+                  value={newMemberReminderDays}
+                  onChange={(e) => setNewMemberReminderDays(parseInt(e.target.value, 10) || 3)}
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                >
+                  <option value={1}>قبل الانتهاء بيوم واحد (24 ساعة)</option>
+                  <option value={2}>قبل الانتهاء بيومين</option>
+                  <option value={3}>قبل الانتهاء بـ 3 أيام (الافتراضي)</option>
+                  <option value={5}>قبل الانتهاء بـ 5 أيام</option>
+                  <option value={7}>قبل الانتهاء بـ 7 أيام (أسبوع)</option>
+                </select>
+              </div>
+            </>
+          )}
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        قياسات InBody المجانية:
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={newMemberInbody}
-                        onChange={(e) => setNewMemberInbody(e.target.value)}
-                        className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      إرسال تنبيه واتساب قبل انتهاء الاشتراك بـ:
-                    </label>
-                    <select
-                      value={newMemberReminderDays}
-                      onChange={(e) => setNewMemberReminderDays(parseInt(e.target.value, 10) || 3)}
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs font-semibold"
-                    >
-                      <option value={1}>قبل الانتهاء بيوم واحد (24 ساعة)</option>
-                      <option value={2}>قبل الانتهاء بيومين</option>
-                      <option value={3}>قبل الانتهاء بـ 3 أيام (الافتراضي)</option>
-                      <option value={5}>قبل الانتهاء بـ 5 أيام</option>
-                      <option value={7}>قبل الانتهاء بـ 7 أيام (أسبوع)</option>
-                    </select>
-                  </div>
-                </>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>تسجيل المشترك وإضافة الاشتراك للفاتورة</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+          <button
+            type="submit"
+            className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            <span>تسجيل المشترك وإضافة الاشتراك للفاتورة</span>
+          </button>
+        </form>
+      </ModalShell>
 
       {/* =====================================================================
           MODAL 3: DIGITAL QR MEMBER PASS CARD & GATE RFID/BIOMETRIC PAIRING
          ===================================================================== */}
-      {selectedPassMember && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-          dir="rtl"
-          onClick={() => setSelectedPassMember(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="كارت العضوية الرقمي وربط بوابة الدخول"
-            className="w-full max-w-md rounded-xl bg-white text-slate-900 border border-slate-200 shadow-xl overflow-hidden my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-slate-700" />
-                <span>كارت العضوية الرقمي (QR) وربط بوابة الدخول</span>
+      <ModalShell
+        isOpen={Boolean(selectedPassMember)}
+        onClose={() => setSelectedPassMember(null)}
+        title="كارت العضوية الرقمي (QR) وربط بوابة الدخول"
+        subtitle={selectedPassMember ? `${selectedPassMember.name} · ${selectedPassMember.planName}` : undefined}
+        icon={<QrCode className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        {selectedPassMember && (
+          <div className="space-y-4 text-center">
+            <div className="text-xs font-bold text-[#64748B]">
+              {storeName || 'نادي وجيم حِسبة الرياضي'}
+            </div>
+            <div className="text-base font-extrabold text-[#0F172A]">{selectedPassMember.name}</div>
+
+            {/* REAL SCANNABLE 2D OFFLINE QR CODE FOR GATE SCANNER */}
+            <div className="flex flex-col items-center justify-center py-1">
+              <div className="p-3 rounded-2xl bg-white border border-[#E5E7EB] inline-block shadow-xs">
+                <DeterministicQrSvg value={selectedPassMember.memberCode} size={136} color="#0F172A" />
+              </div>
+              <div
+                className="mt-2.5 inline-block px-4 py-1.5 rounded-xl bg-[#0F172A] text-white font-mono tabular-nums text-sm font-extrabold tracking-widest"
+                dir="ltr"
+              >
+                {selectedPassMember.memberCode}
+              </div>
+              <span className="text-[11px] font-medium text-[#64748B] mt-1.5">
+                يمرر المشترك هذا الـ QR من موبايله أمام قارئ البوابة للدخول الفوري
               </span>
+            </div>
+
+            <div className="text-xs font-bold text-[#334155]">
+              {selectedPassMember.planName}
+            </div>
+
+            {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
+            {!isCashier && (
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 text-right space-y-2">
+                <label className="block text-[11px] font-bold text-[#0F172A]">
+                  ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={cardBindInput}
+                    onChange={(e) => setCardBindInput(e.target.value)}
+                    placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة..."
+                    className="flex-1 h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanCode = cardBindInput.trim();
+                      const next = members.map((m) =>
+                        m.id === selectedPassMember.id
+                          ? {
+                              ...m,
+                              rfidCardCode: cleanCode || undefined,
+                              biometricDeviceId: cleanCode || undefined,
+                            }
+                          : m
+                      );
+                      saveMembers(next);
+                      setSelectedPassMember({
+                        ...selectedPassMember,
+                        rfidCardCode: cleanCode || undefined,
+                        biometricDeviceId: cleanCode || undefined,
+                      });
+                      setCardBindSavedMsg(
+                        cleanCode
+                          ? `تم ربط الكارت/البصمة (${cleanCode}) بالمشترك على البوابة`
+                          : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR'
+                      );
+                    }}
+                    className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    حفظ بالبوابة
+                  </button>
+                </div>
+                {cardBindSavedMsg && (
+                  <div className="text-[11px] font-bold text-emerald-700">
+                    {cardBindSavedMsg}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E5E7EB] text-[11px] font-bold">
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
+                <div className="text-[#64748B]">تاريخ أول اشتراك</div>
+                <div className="font-mono tabular-nums text-[#0F172A] mt-0.5 font-extrabold">
+                  {selectedPassMember.firstJoinDate || selectedPassMember.startDate}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
+                <div className="text-[#64748B]">تاريخ انتهاء الباقة</div>
+                <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-extrabold">
+                  {selectedPassMember.endDate}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
+                <div className="text-[#64748B]">مرات التجديد بالسنة</div>
+                <div className="font-mono tabular-nums text-[#0F172A] mt-0.5 font-extrabold">
+                  {selectedPassMember.renewalsCountThisYear ?? 1} مرات تجديد
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
+                <div className="text-[#64748B]">حضور الشهر / الكلي</div>
+                <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-extrabold">
+                  {selectedPassMember.monthlyAttendanceCount ?? 12} يوم ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                aria-label="إغلاق"
-                onClick={() => setSelectedPassMember(null)}
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                onClick={() => {
+                  const days = calculateMemberDaysRemaining(
+                    selectedPassMember.endDate
+                  );
+                  handleSendWhatsappReminder(selectedPassMember, days);
+                }}
+                className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <X className="h-4 w-4" />
+                <MessageCircle className="h-4 w-4" />
+                <span>إرسال الكارت والـ QR واتساب</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                title="طباعة كارت العضوية والـ QR"
+              >
+                <Printer className="h-4 w-4" />
+                <span>طباعة</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="نسخ كود العضوية"
+                onClick={() => {
+                  navigator.clipboard.writeText(selectedPassMember.memberCode);
+                  setCopiedPassId(true);
+                  setTimeout(() => setCopiedPassId(false), 1800);
+                }}
+                className="h-10 w-10 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                {copiedPassId ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
               </button>
             </div>
-
-            <div className="p-5 space-y-3.5 text-center">
-              <div className="text-xs font-semibold text-slate-500">
-                {storeName || 'نادي وجيم حِسبة الرياضي'}
-              </div>
-              <div className="text-base font-bold text-slate-900">{selectedPassMember.name}</div>
-
-              {/* REAL SCANNABLE 2D OFFLINE QR CODE FOR GATE SCANNER */}
-              <div className="flex flex-col items-center justify-center py-1">
-                <div className="p-2.5 rounded-xl bg-white border border-slate-200 inline-block">
-                  <DeterministicQrSvg value={selectedPassMember.memberCode} size={136} color="#0F172A" />
-                </div>
-                <div
-                  className="mt-2.5 inline-block px-4 py-1 rounded-lg bg-slate-900 text-white font-mono tabular-nums text-sm font-bold tracking-widest"
-                  dir="ltr"
-                >
-                  {selectedPassMember.memberCode}
-                </div>
-                <span className="text-[11px] font-medium text-slate-500 mt-1">
-                  يمرر المشترك هذا الـ QR من موبايله أمام قارئ البوابة للدخول الفوري
-                </span>
-              </div>
-
-              <div className="text-xs font-semibold text-slate-700">
-                {selectedPassMember.planName}
-              </div>
-
-              {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
-              {!isCashier && (
-                <div className="rounded-lg bg-slate-50 p-3 text-right space-y-1.5">
-                  <label className="block text-[11px] font-semibold text-slate-800">
-                    ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={cardBindInput}
-                      onChange={(e) => setCardBindInput(e.target.value)}
-                      placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة..."
-                      className="flex-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-center font-mono tabular-nums text-xs font-bold text-slate-900"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const cleanCode = cardBindInput.trim();
-                        const next = members.map((m) =>
-                          m.id === selectedPassMember.id
-                            ? {
-                                ...m,
-                                rfidCardCode: cleanCode || undefined,
-                                biometricDeviceId: cleanCode || undefined,
-                              }
-                            : m
-                        );
-                        saveMembers(next);
-                        setSelectedPassMember({
-                          ...selectedPassMember,
-                          rfidCardCode: cleanCode || undefined,
-                          biometricDeviceId: cleanCode || undefined,
-                        });
-                        setCardBindSavedMsg(
-                          cleanCode
-                            ? `تم ربط الكارت/البصمة (${cleanCode}) بالمشترك على البوابة`
-                            : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR'
-                        );
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      حفظ بالبوابة
-                    </button>
-                  </div>
-                  {cardBindSavedMsg && (
-                    <div className="text-[11px] font-semibold text-emerald-700">
-                      {cardBindSavedMsg}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-[11px] font-semibold">
-                <div className="bg-slate-50 p-2.5 rounded-lg">
-                  <div className="text-slate-500">تاريخ أول اشتراك</div>
-                  <div className="font-mono tabular-nums text-slate-900 mt-0.5 font-bold">
-                    {selectedPassMember.firstJoinDate || selectedPassMember.startDate}
-                  </div>
-                </div>
-                <div className="bg-slate-50 p-2.5 rounded-lg">
-                  <div className="text-slate-500">تاريخ انتهاء الباقة</div>
-                  <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-bold">
-                    {selectedPassMember.endDate}
-                  </div>
-                </div>
-                <div className="bg-slate-50 p-2.5 rounded-lg">
-                  <div className="text-slate-500">مرات التجديد بالسنة</div>
-                  <div className="font-mono tabular-nums text-slate-900 mt-0.5 font-bold">
-                    {selectedPassMember.renewalsCountThisYear ?? 1} مرات تجديد
-                  </div>
-                </div>
-                <div className="bg-slate-50 p-2.5 rounded-lg">
-                  <div className="text-slate-500">حضور الشهر / الكلي</div>
-                  <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-bold">
-                    {selectedPassMember.monthlyAttendanceCount ?? 12} يوم ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const days = calculateMemberDaysRemaining(
-                      selectedPassMember.endDate
-                    );
-                    handleSendWhatsappReminder(selectedPassMember, days);
-                  }}
-                  className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>إرسال الكارت والـ QR واتساب</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3.5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  title="طباعة كارت العضوية والـ QR"
-                >
-                  <Printer className="h-4 w-4" />
-                  <span>طباعة</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="نسخ كود العضوية"
-                  onClick={() => {
-                    navigator.clipboard.writeText(selectedPassMember.memberCode);
-                    setCopiedPassId(true);
-                    setTimeout(() => setCopiedPassId(false), 1800);
-                  }}
-                  className="px-3 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer shrink-0"
-                >
-                  {copiedPassId ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* =====================================================================
           MODAL 4: SELF CHECK-IN KIOSK SCREEN (For Tablet / Entrance Turnstile)
@@ -3990,18 +3983,18 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="بوابة الدخول الذاتي للاعبين"
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-white p-4 sm:p-8"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0F172A] text-white p-4 sm:p-8"
           dir="rtl"
         >
           <div className="w-full max-w-2xl space-y-6">
             {/* Top Bar */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
                 <div className="h-11 w-11 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
                   <Dumbbell className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-xl font-bold text-white">
+                  <h2 className="text-base sm:text-xl font-extrabold text-white">
                     بوابة الدخول الذاتي للاعبين — {storeName || 'نادي وجيم حِسبة'}
                   </h2>
                   <p className="text-xs text-slate-300 font-medium">
@@ -4013,7 +4006,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSelfKioskOpen(false)}
-                className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 px-4 rounded-xl bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
                 <span>إغلاق الكشك</span>
@@ -4022,13 +4015,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             {/* Live Turnstile Gate Status Visual */}
             <div
-              className={`rounded-xl p-6 border text-center transition-colors ${
-                gateRelayActivePulse
-                  ? 'bg-emerald-950 border-emerald-500'
-                  : 'bg-slate-900 border-slate-800'
+              className={`hesba-obsidian-card p-6 text-center transition-colors ${
+                gateRelayActivePulse ? 'border-emerald-500/70 bg-emerald-950/60' : ''
               }`}
             >
-              <div className="mx-auto mb-3 h-16 w-16 rounded-xl flex items-center justify-center bg-slate-800 border border-slate-700">
+              <div className="mx-auto mb-3.5 h-16 w-16 rounded-2xl flex items-center justify-center bg-[#0F172A] border border-white/10">
                 {gateRelayActivePulse ? (
                   <Unlock className="h-9 w-9 text-emerald-400" />
                 ) : (
@@ -4036,7 +4027,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 )}
               </div>
 
-              <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums">
+              <div className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums">
                 {gateRelayActivePulse
                   ? `البوابة مفتوحة الآن — تفضل بالدخول (${gateConfig.pulseDurationSeconds} ثوانٍ)`
                   : 'بانتظار تمرير الكارت أو البصمة لفتح البوابة...'}
@@ -4068,7 +4059,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                   setKioskInputCode('');
                 }}
-                className="mt-5 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto"
+                className="mt-5 flex flex-col sm:flex-row gap-2.5 max-w-lg mx-auto"
               >
                 <input
                   type="text"
@@ -4076,11 +4067,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={kioskInputCode}
                   onChange={(e) => setKioskInputCode(e.target.value)}
                   placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
-                  className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-4 py-3 text-center font-mono tabular-nums text-base font-bold text-white focus:outline-none focus:border-emerald-500"
+                  className="hesba-obsidian-input flex-1 h-12 rounded-xl px-4 text-center font-mono tabular-nums text-base font-extrabold text-white"
                 />
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   تسجيل دخول
                 </button>
@@ -4089,7 +4080,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               {/* Quick Demo Buttons for Testing on Kiosk (Only shown if customer DB view is allowed) */}
               {canViewCustomerDatabase && (
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <span className="text-[11px] text-slate-400 font-medium">
+                  <span className="text-[11px] text-slate-400 font-semibold">
                     تجربة تمرير كارت سريع:
                   </span>
                   {members.slice(0, 3).map((m) => (
@@ -4097,7 +4088,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => handleCheckInMember(m, 'kiosk')}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="h-8 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] border border-white/10 text-xs font-bold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {m.name} ({m.memberCode})
                     </button>
@@ -4109,19 +4100,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Active Result Card on Kiosk */}
             {gateAlertBanner && (
               <div
-                className={`rounded-xl p-5 border flex items-center justify-between gap-4 ${
+                className={`rounded-2xl p-5 border flex items-center justify-between gap-4 ${
                   gateAlertBanner.status === 'green'
-                    ? 'bg-emerald-950 border-emerald-500 text-emerald-100'
+                    ? 'bg-emerald-950/90 border-emerald-500 text-emerald-100'
                     : gateAlertBanner.status === 'yellow'
-                    ? 'bg-amber-950 border-amber-500 text-amber-100'
-                    : 'bg-rose-950 border-rose-500 text-rose-100'
+                    ? 'bg-amber-950/90 border-amber-500 text-amber-100'
+                    : 'bg-rose-950/90 border-rose-500 text-rose-100'
                 }`}
               >
                 <div className="space-y-1">
-                  <div className="text-base sm:text-lg font-bold">
+                  <div className="text-base sm:text-lg font-extrabold">
                     {gateAlertBanner.message}
                   </div>
-                  <div className="text-xs font-medium opacity-85 font-mono tabular-nums">
+                  <div className="text-xs font-semibold opacity-85 font-mono tabular-nums">
                     كود العضوية: {gateAlertBanner.member.memberCode} · رصيد PT:{' '}
                     {gateAlertBanner.member.remainingPtSessions} حصص · InBody:{' '}
                     {gateAlertBanner.member.remainingInbodyCount}
@@ -4136,269 +4127,233 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       {/* =====================================================================
           MODAL 5: GATE HARDWARE SETUP WIZARD & ADMIN SECURITY AUDIT LOG MODAL
          ===================================================================== */}
-      {isGateAuditModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
-          dir="rtl"
-          onClick={() => setIsGateAuditModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="طريقة ربط البوابة الإلكترونية وقارئ الكروت"
-            className="w-full max-w-3xl rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden my-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                  <Fingerprint className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                    طريقة ربط البوابة الإلكترونية (Turnstile) وقارئ الكروت والـ QR بالبرنامج
-                  </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    توصيل USB Relay أو بوابة الشبكة + خطوات إضافة كارت المشترك أو الـ QR للبوابة
-                  </p>
-                </div>
+      <ModalShell
+        isOpen={isGateAuditModalOpen}
+        onClose={() => setIsGateAuditModalOpen(false)}
+        title="طريقة ربط البوابة الإلكترونية (Turnstile) وقارئ الكروت والـ QR"
+        subtitle="توصيل USB Relay أو بوابة الشبكة + خطوات إضافة كارت المشترك أو الـ QR وسجل الرقابة"
+        icon={<Fingerprint className="h-4 w-4" />}
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="space-y-5">
+          {/* Step-by-Step Practical Guide for Gym Gate Setup */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[#0F172A]">
+                01. توصيل قارئ الـ QR / الكروت
               </div>
+              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+                وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
+              </p>
+            </div>
+
+            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[#0F172A]">
+                02. توصيل ذراع البوابة (Relay)
+              </div>
+              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+                وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة USB Relay في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
+              </p>
+            </div>
+
+            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[#0F172A]">
+                03. إضافة المشترك للبوابة
+              </div>
+              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+                اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
+              </p>
+            </div>
+          </div>
+
+          {/* Hardware Connection Box */}
+          <div className="md3-card bg-[#F8FAFC] p-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                <Usb className="h-4 w-4 text-[#475569]" />
+                <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
+              </div>
+
               <button
                 type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsGateAuditModalOpen(false)}
-                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                onClick={async () => {
+                  const res = await connectUsbRelayGate();
+                  setUsbRelayConnectedState(res.connected);
+                  setRelayStatusMsg(res.message);
+                }}
+                className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  usbRelayConnectedState
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
+                }`}
               >
-                <X className="h-4 w-4" />
+                <Usb className="h-3.5 w-3.5" />
+                <span>
+                  {usbRelayConnectedState
+                    ? 'متصل بـ USB Relay'
+                    : 'توصيل قطعة USB Relay بالكمبيوتر'}
+                </span>
               </button>
             </div>
 
-            <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
-              {/* Step-by-Step Practical Guide for Gym Gate Setup */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
-                  <div className="text-xs font-bold text-slate-900">
-                    01. توصيل قارئ الـ QR / الكروت
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
-                    وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
-                  </p>
-                </div>
+            {relayStatusMsg && (
+              <div className="rounded-xl bg-white border border-[#E5E7EB] px-3.5 py-2.5 text-xs font-semibold text-[#0F172A]">
+                {relayStatusMsg}
+              </div>
+            )}
 
-                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
-                  <div className="text-xs font-bold text-slate-900">
-                    02. توصيل ذراع البوابة (Relay)
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
-                    وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة USB Relay في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-50 p-3 space-y-1">
-                  <div className="text-xs font-bold text-slate-900">
-                    03. إضافة المشترك للبوابة
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-600 leading-relaxed">
-                    اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
-                  </p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                  نوع توصيل البوابة:
+                </label>
+                <select
+                  value={gateConfig.connectionMode}
+                  onChange={(e) => {
+                    const next: GateHardwareConfig = {
+                      ...gateConfig,
+                      connectionMode: e.target.value as GateHardwareConfig['connectionMode'],
+                    };
+                    setGateConfig(next);
+                    saveGateHardwareConfig(next);
+                  }}
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                >
+                  <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
+                  <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
+                </select>
               </div>
 
-              {/* Hardware Connection Box */}
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Usb className="h-4 w-4 text-slate-700" />
-                    <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await connectUsbRelayGate();
-                      setUsbRelayConnectedState(res.connected);
-                      setRelayStatusMsg(res.message);
-                    }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                      usbRelayConnectedState
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-900 hover:bg-slate-800 text-white'
-                    }`}
-                  >
-                    <Usb className="h-3.5 w-3.5" />
-                    <span>
-                      {usbRelayConnectedState
-                        ? 'متصل بـ USB Relay'
-                        : 'توصيل قطعة USB Relay بالكمبيوتر'}
-                    </span>
-                  </button>
-                </div>
-
-                {relayStatusMsg && (
-                  <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800">
-                    {relayStatusMsg}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      نوع توصيل البوابة:
-                    </label>
-                    <select
-                      value={gateConfig.connectionMode}
-                      onChange={(e) => {
-                        const next: GateHardwareConfig = {
-                          ...gateConfig,
-                          connectionMode: e.target.value as GateHardwareConfig['connectionMode'],
-                        };
-                        setGateConfig(next);
-                        saveGateHardwareConfig(next);
-                      }}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs font-semibold"
-                    >
-                      <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
-                      <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      عنوان IP للبوابة (في وضع الشبكة):
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={gateConfig.networkGateIp}
-                      onChange={(e) => {
-                        const next = { ...gateConfig, networkGateIp: e.target.value };
-                        setGateConfig(next);
-                        saveGateHardwareConfig(next);
-                      }}
-                      placeholder="192.168.1.205"
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      زمن فتح الذراع (بالثواني):
-                    </label>
-                    <select
-                      value={gateConfig.pulseDurationSeconds}
-                      onChange={(e) => {
-                        const next = {
-                          ...gateConfig,
-                          pulseDurationSeconds: parseInt(e.target.value, 10) || 3,
-                        };
-                        setGateConfig(next);
-                        saveGateHardwareConfig(next);
-                      }}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs font-semibold"
-                    >
-                      <option value={2}>ثانيتان (2 ث)</option>
-                      <option value={3}>3 ثوانٍ (القياسي للبوابات)</option>
-                      <option value={5}>5 ثوانٍ (للأبواب الزجاجية)</option>
-                    </select>
-                  </div>
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                  عنوان IP للبوابة (في وضع الشبكة):
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={gateConfig.networkGateIp}
+                  onChange={(e) => {
+                    const next = { ...gateConfig, networkGateIp: e.target.value };
+                    setGateConfig(next);
+                    saveGateHardwareConfig(next);
+                  }}
+                  placeholder="192.168.1.205"
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                />
               </div>
 
-              {!isCashier && (
-                <>
-                  {/* Security Summary Counters (Admin Only) */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
-                      <div className="text-[11px] font-semibold text-slate-500">
-                        دخول نظامي باشتراك ساري
-                      </div>
-                      <div className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-0.5">
-                        {gateLogs.filter((l) => l.eventType === 'allowed_member').length}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
-                      <div className="text-[11px] font-semibold text-slate-500">
-                        محاولات مرفوضة (اشتراك منتهي)
-                      </div>
-                      <div className="text-xl font-bold font-mono tabular-nums text-rose-700 mt-0.5">
-                        {gateLogs.filter((l) => l.eventType === 'denied_expired').length}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-center">
-                      <div className="text-[11px] font-semibold text-slate-500">
-                        فتح يدوي من الاستقبال (بدون كارت)
-                      </div>
-                      <div className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-0.5">
-                        {gateLogs.filter((l) => l.eventType === 'manual_override').length}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Detailed Gate Log List */}
-                  <div className="space-y-2">
-                    <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <ShieldAlert className="h-4 w-4 text-slate-700" />
-                      <span>سجل حركات البوابة التفصيلي (خاص بالإدارة لمراقبة الدخول والفتح اليدوي):</span>
-                    </div>
-
-                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white max-h-64 overflow-y-auto">
-                      {gateLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className={`px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                            log.eventType === 'denied_expired'
-                              ? 'bg-rose-50/40'
-                              : log.eventType === 'manual_override'
-                              ? 'bg-amber-50/40'
-                              : ''
-                          }`}
-                        >
-                          <div>
-                            <div className="font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                              <span>{log.memberName}</span>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span
-                                className="font-mono tabular-nums text-[11px] font-medium text-slate-500"
-                                dir="ltr"
-                              >
-                                {log.memberCode}
-                              </span>
-                              {log.eventType === 'manual_override' && (
-                                <>
-                                  <span aria-hidden="true" className="text-slate-300">·</span>
-                                  <span className="text-amber-700 text-[11px] font-semibold">
-                                    فتح يدوي بدون كارت
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                            <div className="text-[11px] font-medium text-slate-600 mt-0.5">
-                              {log.notes}
-                            </div>
-                          </div>
-
-                          <div className="text-left font-mono tabular-nums text-[11px] font-semibold text-slate-500 shrink-0">
-                            <div>{log.timeFormatted}</div>
-                            <div className="text-[10px]">
-                              {log.triggeredByRole === 'kiosk_self_service'
-                                ? 'كشك اللاعبين'
-                                : log.triggeredByRole === 'cashier'
-                                ? 'الكاشير'
-                                : 'الإدارة'}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
+              <div>
+                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                  زمن فتح الذراع (بالثواني):
+                </label>
+                <select
+                  value={gateConfig.pulseDurationSeconds}
+                  onChange={(e) => {
+                    const next = {
+                      ...gateConfig,
+                      pulseDurationSeconds: parseInt(e.target.value, 10) || 3,
+                    };
+                    setGateConfig(next);
+                    saveGateHardwareConfig(next);
+                  }}
+                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                >
+                  <option value={2}>ثانيتان (2 ث)</option>
+                  <option value={3}>3 ثوانٍ (القياسي للبوابات)</option>
+                  <option value={5}>5 ثوانٍ (للأبواب الزجاجية)</option>
+                </select>
+              </div>
             </div>
           </div>
+
+          {!isCashier && (
+            <>
+              {/* Security Summary Counters (Admin Only) */}
+              <div className="md3-kpi-strip grid-cols-1 sm:grid-cols-3">
+                <MetricCell
+                  label="دخول نظامي باشتراك ساري"
+                  value={gateLogs.filter((l) => l.eventType === 'allowed_member').length}
+                  tone="success"
+                />
+                <MetricCell
+                  label="محاولات مرفوضة (اشتراك منتهي)"
+                  value={gateLogs.filter((l) => l.eventType === 'denied_expired').length}
+                  tone="danger"
+                />
+                <MetricCell
+                  label="فتح يدوي من الاستقبال (بدون كارت)"
+                  value={gateLogs.filter((l) => l.eventType === 'manual_override').length}
+                  tone="warning"
+                />
+              </div>
+
+              {/* Detailed Gate Log List */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-[#475569]" />
+                  <span>سجل حركات البوابة التفصيلي (خاص بالإدارة لمراقبة الدخول والفتح اليدوي):</span>
+                </div>
+
+                {gateLogs.length === 0 ? (
+                  <EmptyStateView
+                    icon={<ShieldAlert className="h-5 w-5" />}
+                    title="لا توجد حركات مسجلة للبوابة"
+                    description="ستظهر هنا كل محاولات الدخول النظامية والمرفوضة وحركات الفتح اليدوي."
+                  />
+                ) : (
+                  <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white max-h-64 overflow-y-auto">
+                    {gateLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                          log.eventType === 'denied_expired'
+                            ? 'bg-rose-50/40'
+                            : log.eventType === 'manual_override'
+                            ? 'bg-amber-50/40'
+                            : ''
+                        }`}
+                      >
+                        <div>
+                          <div className="font-extrabold text-[#0F172A] flex items-center gap-2 flex-wrap">
+                            <span>{log.memberName}</span>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span
+                              className="font-mono tabular-nums text-[11px] font-semibold text-[#64748B]"
+                              dir="ltr"
+                            >
+                              {log.memberCode}
+                            </span>
+                            {log.eventType === 'manual_override' && (
+                              <StatusIndicator tone="warning" label="فتح يدوي بدون كارت" />
+                            )}
+                            {log.eventType === 'denied_expired' && (
+                              <StatusIndicator tone="danger" label="مرفوض" />
+                            )}
+                          </div>
+                          <div className="text-[11px] font-medium text-[#475569] mt-0.5">
+                            {log.notes}
+                          </div>
+                        </div>
+
+                        <div className="text-left font-mono tabular-nums text-[11px] font-bold text-[#64748B] shrink-0">
+                          <div>{log.timeFormatted}</div>
+                          <div className="text-[10px]">
+                            {log.triggeredByRole === 'kiosk_self_service'
+                              ? 'كشك اللاعبين'
+                              : log.triggeredByRole === 'cashier'
+                              ? 'الكاشير'
+                              : 'الإدارة'}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </ModalShell>
     </div>
   );
 };

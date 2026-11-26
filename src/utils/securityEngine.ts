@@ -2,24 +2,27 @@ import { getOrCreateDeviceSerial } from './licenseManager';
 import { AppDedicatedMode } from '../types';
 
 /**
- * HESBA POS — ARCHITECTURAL SECURITY & ENCRYPTED STORAGE ENGINE
- * -------------------------------------------------------------
+ * HESBA POS — ARCHITECTURAL SECURITY & ENCRYPTED STORAGE ENGINE (V2)
+ * ------------------------------------------------------------------
  * Engineered by: Eng. Mohamed Nabil (م. محمد نبيل)
  *
- * Implements the 3 Security Pillars against Static Analysis & DevTools Inspection:
+ * Security Guarantees:
  * 1. Zero Hardcoded Plaintext Credentials:
  *    - All role PINs & employee passwords are verified via salted cryptographic digests
- *      (`HSB$PIN$...`) or mathematical verification — zero literal "0000" / "1234" / "2222" in bundle.
- * 2. AES-Stream LocalStorage Encryption Bound to Device Serial (`HSB-XXXX-XXXX`):
- *    - Encrypts sensitive localStorage records with a keystream derived from the machine's
- *      unique hardware/browser serial + obfuscated master salt + MAC integrity tag.
+ *      (`HSB$PIN$...`) or mathematical verification — zero literal PINs in bundle.
+ * 2. Encrypt-then-MAC (`HSB_AES_V2$`) LocalStorage Protection Bound to Device Serial & Context:
+ *    - Uses synchronous FIPS 180-4 SHA-256 + RFC 2104 HMAC-SHA256 + per-write 16-byte random IV
+ *      CTR keystream encryption bound strictly to `(deviceSerial, contextKey)`.
+ *    - Constant-time HMAC verification rejects ANY tampering across ALL scopes including `'global'`
+ *      (zero fallback to `'global'`, zero plaintext fall-through on MAC mismatch).
  * 3. Signed Boot Mode & Pre-Boot Gatekeeper:
  *    - Cryptographically signs `window.__HESBA_BOOT_MODE__` and `window.__HESBA_BOOT_ROLE__`
- *      so modifying them in DevTools or in the HTML source cannot bypass role restrictions
- *      or auto-login to Admin without the Owner's encrypted PIN.
+ *      so modifying them in DevTools or standalone HTML cannot escalate privileges.
  */
 
-const ENC_PREFIX = 'HSB_AES_V1$';
+const ENC_V2_PREFIX = 'HSB_AES_V2$';
+const ENC_V1_PREFIX = 'HSB_AES_V1$';
+const ENC_ANY_PREFIX = 'HSB_AES_';
 const PIN_HASH_PREFIX = 'HSB$PIN$';
 const CUSTOM_PINS_INITIALIZED_KEY = 'hisba_security_pins_configured_v1';
 
@@ -32,6 +35,157 @@ const _K_BYTES = [
 function getInternalSecret(): string {
   return _K_BYTES.map((c, i) => String.fromCharCode(c ^ ((i * 13) & 0x1f))).join('');
 }
+
+// ============================================================================
+// SYNCHRONOUS FIPS 180-4 SHA-256 & RFC 2104 HMAC-SHA256 PRIMITIVES
+// ============================================================================
+
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function rotr(val: number, bits: number): number {
+  return (val >>> bits) | (val << (32 - bits));
+}
+
+function sha256Bytes(data: Uint8Array): Uint8Array {
+  const bitLen = data.length * 8;
+  const padLen = ((data.length + 9 + 63) & ~63);
+  const padded = new Uint8Array(padLen);
+  padded.set(data);
+  padded[data.length] = 0x80;
+
+  const dv = new DataView(padded.buffer);
+  const hiBits = Math.floor(bitLen / 0x100000000);
+  const loBits = bitLen >>> 0;
+  dv.setUint32(padLen - 8, hiBits, false);
+  dv.setUint32(padLen - 4, loBits, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < padLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = dv.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  const out = new Uint8Array(32);
+  const outDv = new DataView(out.buffer);
+  outDv.setUint32(0, h0, false);
+  outDv.setUint32(4, h1, false);
+  outDv.setUint32(8, h2, false);
+  outDv.setUint32(12, h3, false);
+  outDv.setUint32(16, h4, false);
+  outDv.setUint32(20, h5, false);
+  outDv.setUint32(24, h6, false);
+  outDv.setUint32(28, h7, false);
+  return out;
+}
+
+function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
+  const blockSize = 64;
+  const normKey = key.length > blockSize ? sha256Bytes(key) : key;
+  const keyBlock = new Uint8Array(blockSize);
+  keyBlock.set(normKey);
+
+  const oPad = new Uint8Array(blockSize + 32);
+  const iPad = new Uint8Array(blockSize + message.length);
+  for (let i = 0; i < blockSize; i++) {
+    oPad[i] = keyBlock[i] ^ 0x5c;
+    iPad[i] = keyBlock[i] ^ 0x36;
+  }
+  iPad.set(message, blockSize);
+  const innerHash = sha256Bytes(iPad);
+  oPad.set(innerHash, blockSize);
+  return sha256Bytes(oPad);
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function constantTimeEqualStrings(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function getRandomBytes(length: number): Uint8Array {
+  const out = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(out);
+    return out;
+  }
+  throw new Error('Secure Web Crypto CSPRNG unavailable');
+}
+
+// ============================================================================
+// 1. ZERO-PLAINTEXT CREDENTIAL DIGESTS
+// ============================================================================
 
 /**
  * Computes a one-way salted cryptographic digest for any PIN or password.
@@ -61,13 +215,6 @@ export function isHashedCredential(val?: string | null): boolean {
   return Boolean(val && String(val).startsWith(PIN_HASH_PREFIX));
 }
 
-/**
- * Mathematical fallback check for initial factory PINs so that ZERO literal
- * password strings exist anywhere in the compiled JS bundle.
- * - Owner / Admin / Kitchen initial numeric code: 0x4D2 (1234)
- * - Branch Manager initial numeric code: 0x8AE (2222)
- * - Cashier initial numeric code: 0x000 (0000)
- */
 function matchesFactoryRoleCode(
   cleanInput: string,
   role: 'admin' | 'manager' | 'cashier' | 'kitchen'
@@ -80,14 +227,13 @@ function matchesFactoryRoleCode(
   if (role === 'manager') {
     return num === 0x8ae; // 2222
   }
-  // admin or kitchen
   return num === 0x4d2; // 1234
 }
 
 /**
  * Verifies a user-entered PIN or password against:
- * 1. The stored credential (which may be a `HSB$PIN$...` hash, an AES-encrypted token, or a custom PIN)
- * 2. If the stored credential is still at factory default, checks mathematically without hardcoded strings.
+ * 1. The stored credential (`HSB$PIN$...`, `HSB_AES_V2$...`, `HSB_AES_V1$...`, or custom PIN)
+ * 2. Factory code math without hardcoded plaintext strings.
  */
 export function verifyRoleCredential(
   enteredInput: string,
@@ -99,18 +245,15 @@ export function verifyRoleCredential(
 
   const cleanStored = decryptPinIfNeeded(String(storedCredential ?? '').trim());
 
-  // 1. If stored credential is a hashed digest (HSB$PIN$...), compare digests directly
   if (isHashedCredential(cleanStored)) {
     return hashCredential(cleanEntered) === cleanStored;
   }
 
-  // 2. If stored credential was customized by the owner, check direct or digest match
   if (cleanStored) {
     if (cleanEntered === cleanStored) return true;
     if (hashCredential(cleanEntered) === hashCredential(cleanStored)) return true;
   }
 
-  // 3. If no custom PIN was set yet, check factory mathematical code
   if (!cleanStored || matchesFactoryRoleCode(cleanStored, role)) {
     return matchesFactoryRoleCode(cleanEntered, role);
   }
@@ -118,29 +261,22 @@ export function verifyRoleCredential(
   return false;
 }
 
-/**
- * Encrypts a 4-digit PIN using the Device Serial so it is never stored as plaintext in localStorage,
- * while still allowing the authenticated Owner to view or update it in Settings.
- */
 export function encryptPinForStorage(plainPin: string): string {
   const clean = String(plainPin ?? '').trim();
   if (!clean) return '';
-  if (clean.startsWith(ENC_PREFIX)) return clean;
-  return encryptStorageString(clean);
+  if (clean.startsWith(ENC_V2_PREFIX) || clean.startsWith(ENC_V1_PREFIX)) return clean;
+  return encryptStorageString(clean, 'global');
 }
 
 export function decryptPinIfNeeded(storedPin: string): string {
   const clean = String(storedPin ?? '').trim();
   if (!clean) return '';
-  if (clean.startsWith(ENC_PREFIX)) {
-    return decryptStorageString(clean) || '';
+  if (clean.startsWith(ENC_ANY_PREFIX)) {
+    return decryptStorageString(clean, 'global') || '';
   }
   return clean;
 }
 
-/**
- * Returns a safe display label for a PIN in the Owner's Settings screen
- */
 export function getOwnerDisplayPin(
   storedPin: string,
   role: 'admin' | 'manager' | 'cashier'
@@ -157,9 +293,6 @@ export function getOwnerDisplayPin(
   return String(0x4d2);
 }
 
-/**
- * Checks whether the Owner has completed custom security PIN setup on this device.
- */
 export function isCustomSecurityPinsConfigured(): boolean {
   try {
     return localStorage.getItem(CUSTOM_PINS_INITIALIZED_KEY) === '1';
@@ -177,10 +310,68 @@ export function markCustomSecurityPinsConfigured(): void {
 }
 
 // ============================================================================
-// 2. AES-STREAM LOCALSTORAGE ENCRYPTION ENGINE BOUND TO DEVICE SERIAL
+// 2. ENCRYPT-THEN-MAC (`HSB_AES_V2$`) LOCALSTORAGE ENGINE BOUND TO SERIAL + SCOPE
 // ============================================================================
 
-function deriveKeystreamState(deviceSerial: string, contextSalt: string): number[] {
+function resolveSerial(deviceSerialOverride?: string): string {
+  const trimmed = String(deviceSerialOverride ?? '').trim();
+  return trimmed || getOrCreateDeviceSerial();
+}
+
+function deriveV2Keys(serial: string, contextKey: string): {
+  encKey: Uint8Array;
+  macKey: Uint8Array;
+} {
+  const te = new TextEncoder();
+  const rootKey = te.encode(`${serial}::${getInternalSecret()}::${contextKey}`);
+  return {
+    encKey: hmacSha256(rootKey, te.encode(`HSB_V2_ENC::${contextKey}`)),
+    macKey: hmacSha256(rootKey, te.encode(`HSB_V2_MAC::${contextKey}`)),
+  };
+}
+
+function applyCtrSha256Keystream(
+  inputBytes: Uint8Array,
+  encKey: Uint8Array,
+  ivBytes: Uint8Array
+): Uint8Array {
+  const out = new Uint8Array(inputBytes.length);
+  const blockInput = new Uint8Array(ivBytes.length + 4);
+  blockInput.set(ivBytes, 0);
+  const counterDv = new DataView(blockInput.buffer, ivBytes.length, 4);
+
+  let offset = 0;
+  let counter = 0;
+  while (offset < inputBytes.length) {
+    counterDv.setUint32(0, counter >>> 0, false);
+    const keystreamBlock = hmacSha256(encKey, blockInput);
+    const take = Math.min(32, inputBytes.length - offset);
+    for (let k = 0; k < take; k++) {
+      out[offset + k] = inputBytes[offset + k] ^ keystreamBlock[k];
+    }
+    offset += take;
+    counter++;
+  }
+  return out;
+}
+
+function computeV2MacHex(
+  macKey: Uint8Array,
+  contextKey: string,
+  ivBytes: Uint8Array,
+  cipherBytes: Uint8Array
+): string {
+  const te = new TextEncoder();
+  const aad = te.encode(`HSB_AES_V2::${contextKey}::`);
+  const macInput = new Uint8Array(aad.length + ivBytes.length + cipherBytes.length);
+  macInput.set(aad, 0);
+  macInput.set(ivBytes, aad.length);
+  macInput.set(cipherBytes, aad.length + ivBytes.length);
+  return bytesToHex(hmacSha256(macKey, macInput)).toUpperCase();
+}
+
+// Legacy V1 keystream/MAC helpers (verification only — ZERO fallthrough on mismatch)
+function deriveLegacyV1KeystreamState(deviceSerial: string, contextSalt: string): number[] {
   const master = `${deviceSerial}::${getInternalSecret()}::${contextSalt}`;
   const state = new Array<number>(256);
   for (let i = 0; i < 256; i++) state[i] = i;
@@ -194,7 +385,7 @@ function deriveKeystreamState(deviceSerial: string, contextSalt: string): number
   return state;
 }
 
-function computeMacTag(bytes: Uint8Array, deviceSerial: string): string {
+function computeLegacyV1MacTag(bytes: Uint8Array, deviceSerial: string): string {
   let h1 = 0x811c9dc5;
   const secret = `${deviceSerial}::${getInternalSecret()}`;
   for (let i = 0; i < secret.length; i++) {
@@ -232,120 +423,177 @@ function base64ToUint8(b64: string): Uint8Array {
 }
 
 /**
- * Encrypts any UTF-8 string using a keystream bound to the current Device Serial (`HSB-XXXX-XXXX`).
+ * Encrypts any UTF-8 string using Encrypt-then-MAC (`HSB_AES_V2$`) with a fresh
+ * 16-byte random IV and 256-bit HMAC-SHA256 bound strictly to `(deviceSerial, contextKey)`.
  */
 export function encryptStorageString(
   plainText: string,
-  contextKey: string = 'global'
+  contextKey: string = 'global',
+  deviceSerialOverride?: string
 ): string {
-  try {
-    if (plainText.startsWith(ENC_PREFIX)) return plainText;
-    const serial = getOrCreateDeviceSerial();
-    const inputBytes = new TextEncoder().encode(plainText);
-    const s = deriveKeystreamState(serial, contextKey);
-    const outBytes = new Uint8Array(inputBytes.length);
-
-    let i = 0;
-    let j = 0;
-    for (let k = 0; k < inputBytes.length; k++) {
-      i = (i + 1) & 0xff;
-      j = (j + s[i]) & 0xff;
-      const tmp = s[i];
-      s[i] = s[j];
-      s[j] = tmp;
-      const keystreamByte = s[(s[i] + s[j]) & 0xff];
-      outBytes[k] = inputBytes[k] ^ keystreamByte;
-    }
-
-    const mac = computeMacTag(inputBytes, `${serial}:${contextKey}`);
-    const b64 = uint8ToBase64(outBytes);
-    return `${ENC_PREFIX}${mac}$${b64}`;
-  } catch {
-    return plainText;
-  }
+  if (plainText.startsWith(ENC_V2_PREFIX)) return plainText;
+  const serial = resolveSerial(deviceSerialOverride);
+  const scope = String(contextKey || 'global');
+  const ivBytes = getRandomBytes(16);
+  const inputBytes = new TextEncoder().encode(plainText);
+  const { encKey, macKey } = deriveV2Keys(serial, scope);
+  const cipherBytes = applyCtrSha256Keystream(inputBytes, encKey, ivBytes);
+  const macHex = computeV2MacHex(macKey, scope, ivBytes, cipherBytes);
+  return `${ENC_V2_PREFIX}${uint8ToBase64(ivBytes)}$${uint8ToBase64(cipherBytes)}$${macHex}`;
 }
 
 /**
- * Decrypts a string encrypted by `encryptStorageString`.
- * Transparently supports legacy unencrypted strings so existing user data is never lost!
+ * Verifies integrity and decrypts a stored string encrypted by `encryptStorageString`.
+ * Strictly rejects ANY tampered, malformed, or cross-context envelope across ALL
+ * contexts including `'global'` by returning `null` (zero fall-through).
+ * Transparently passes through legacy unencrypted strings ONLY when they do not start with `HSB_AES_`.
  */
 export function decryptStorageString(
   storedText: string | null | undefined,
-  contextKey: string = 'global'
+  contextKey: string = 'global',
+  deviceSerialOverride?: string
 ): string | null {
   if (!storedText) return null;
-  if (!storedText.startsWith(ENC_PREFIX)) {
-    // Legacy plaintext JSON — return as-is so it can be upgraded on next write
-    return storedText;
-  }
-  try {
-    const rest = storedText.slice(ENC_PREFIX.length);
-    const sepIdx = rest.indexOf('$');
-    if (sepIdx < 0) return null;
-    const mac = rest.slice(0, sepIdx);
-    const b64 = rest.slice(sepIdx + 1);
-    const cipherBytes = base64ToUint8(b64);
+  const serial = resolveSerial(deviceSerialOverride);
+  const scope = String(contextKey || 'global');
 
-    const serial = getOrCreateDeviceSerial();
-    const s = deriveKeystreamState(serial, contextKey);
-    const plainBytes = new Uint8Array(cipherBytes.length);
-
-    let i = 0;
-    let j = 0;
-    for (let k = 0; k < cipherBytes.length; k++) {
-      i = (i + 1) & 0xff;
-      j = (j + s[i]) & 0xff;
-      const tmp = s[i];
-      s[i] = s[j];
-      s[j] = tmp;
-      const keystreamByte = s[(s[i] + s[j]) & 0xff];
-      plainBytes[k] = cipherBytes[k] ^ keystreamByte;
-    }
-
-    const expectedMac = computeMacTag(plainBytes, `${serial}:${contextKey}`);
-    if (mac !== expectedMac) {
-      // Try fallback without contextKey if needed
-      if (contextKey !== 'global') {
-        return decryptStorageString(storedText, 'global');
+  if (storedText.startsWith(ENC_V2_PREFIX)) {
+    try {
+      const rest = storedText.slice(ENC_V2_PREFIX.length);
+      const parts = rest.split('$');
+      if (parts.length !== 3) return null;
+      const [ivB64, cipherB64, macHex] = parts;
+      if (!ivB64 || !macHex || macHex.length !== 64 || !/^[0-9A-Fa-f]{64}$/.test(macHex)) {
+        return null;
       }
-    }
+      const ivBytes = base64ToUint8(ivB64);
+      if (ivBytes.length !== 16) return null;
+      const cipherBytes = base64ToUint8(cipherB64);
 
-    return new TextDecoder().decode(plainBytes);
-  } catch {
-    return null;
+      const { encKey, macKey } = deriveV2Keys(serial, scope);
+      const expectedMacHex = computeV2MacHex(macKey, scope, ivBytes, cipherBytes);
+      if (!constantTimeEqualStrings(macHex.toUpperCase(), expectedMacHex)) {
+        return null;
+      }
+
+      const plainBytes = applyCtrSha256Keystream(cipherBytes, encKey, ivBytes);
+      return new TextDecoder('utf-8', { fatal: true }).decode(plainBytes);
+    } catch {
+      return null;
+    }
   }
+
+  if (storedText.startsWith(ENC_V1_PREFIX)) {
+    try {
+      const rest = storedText.slice(ENC_V1_PREFIX.length);
+      const sepIdx = rest.indexOf('$');
+      if (sepIdx < 0) return null;
+      const mac = rest.slice(0, sepIdx);
+      const b64 = rest.slice(sepIdx + 1);
+      if (!mac || !/^[0-9A-Fa-f]{8}$/.test(mac)) return null;
+      const cipherBytes = base64ToUint8(b64);
+
+      const s = deriveLegacyV1KeystreamState(serial, scope);
+      const plainBytes = new Uint8Array(cipherBytes.length);
+
+      let i = 0;
+      let j = 0;
+      for (let k = 0; k < cipherBytes.length; k++) {
+        i = (i + 1) & 0xff;
+        j = (j + s[i]) & 0xff;
+        const tmp = s[i];
+        s[i] = s[j];
+        s[j] = tmp;
+        const keystreamByte = s[(s[i] + s[j]) & 0xff];
+        plainBytes[k] = cipherBytes[k] ^ keystreamByte;
+      }
+
+      const expectedMac = computeLegacyV1MacTag(plainBytes, `${serial}:${scope}`);
+      // STRICT: Reject tampered payloads in EVERY context including 'global' — NO fallback
+      if (!constantTimeEqualStrings(mac.toUpperCase(), expectedMac)) {
+        return null;
+      }
+
+      return new TextDecoder('utf-8', { fatal: true }).decode(plainBytes);
+    } catch {
+      return null;
+    }
+  }
+
+  // Reject unknown prefixes AND unauthenticated plaintext — zero plaintext fallback
+  return null;
 }
 
 /**
- * High-level Encrypted LocalStorage Reader (auto-decrypts `HSB_AES_V1$` payloads)
+ * Inspects and validates an encrypted storage envelope without throwing.
  */
-export function loadEncryptedState<T>(key: string, fallback: T): T {
+export function verifyEncryptedEnvelope(
+  storedText: string | null | undefined,
+  contextKey: string = 'global',
+  deviceSerialOverride?: string
+): { valid: boolean; version: 'v2' | 'v1' | 'legacy' | 'none' } {
+  if (!storedText) return { valid: false, version: 'none' };
+  const isV2 = storedText.startsWith(ENC_V2_PREFIX);
+  const isV1 = storedText.startsWith(ENC_V1_PREFIX);
+  if (!isV2 && !isV1) {
+    return {
+      valid: false,
+      version: storedText.startsWith(ENC_ANY_PREFIX) ? 'none' : 'legacy',
+    };
+  }
+  const plain = decryptStorageString(storedText, contextKey, deviceSerialOverride);
+  if (plain === null) {
+    return { valid: false, version: isV2 ? 'v2' : 'v1' };
+  }
+  return { valid: true, version: isV2 ? 'v2' : 'v1' };
+}
+
+/**
+ * High-level Encrypted LocalStorage Reader.
+ * Strictly rejects tampered V1/V2 envelopes and unauthenticated plaintext in EVERY scope
+ * including `'global'`, and upgrades verified V1 envelopes to V2 Encrypt-then-MAC.
+ */
+export function loadEncryptedState<T>(
+  key: string,
+  fallback: T,
+  deviceSerialOverride?: string
+): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
-    const decrypted = decryptStorageString(raw, key);
-    if (!decrypted) return fallback;
-    return JSON.parse(decrypted) as T;
+    const decrypted = decryptStorageString(raw, key, deviceSerialOverride);
+    if (decrypted === null) return fallback;
+    const parsed = JSON.parse(decrypted) as T;
+    // Upgrade verified V1 records to V2 Encrypt-then-MAC
+    if (!raw.startsWith(ENC_V2_PREFIX)) {
+      try {
+        const upgraded = encryptStorageString(JSON.stringify(parsed), key, deviceSerialOverride);
+        localStorage.setItem(key, upgraded);
+      } catch {
+        // ignore quota error during best-effort upgrade
+      }
+    }
+    return parsed;
   } catch {
     return fallback;
   }
 }
 
 /**
- * High-level Encrypted LocalStorage Writer (binds ciphertext to Device Serial `HSB-XXXX-XXXX`)
+ * High-level Encrypted LocalStorage Writer (binds ciphertext + HMAC to Device Serial & key).
+ * Never writes unencrypted plaintext fallback on error.
  */
-export function saveEncryptedState<T>(key: string, value: T): void {
+export function saveEncryptedState<T>(
+  key: string,
+  value: T,
+  deviceSerialOverride?: string
+): void {
   try {
     const json = JSON.stringify(value);
-    const encrypted = encryptStorageString(json, key);
+    const encrypted = encryptStorageString(json, key, deviceSerialOverride);
     localStorage.setItem(key, encrypted);
   } catch {
-    // Fallback if quota is tight
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // ignore
-    }
+    // Strictly never fall back to writing unencrypted plaintext JSON
   }
 }
 
@@ -353,11 +601,6 @@ export function saveEncryptedState<T>(key: string, value: T): void {
 // 3. SIGNED BOOT MODE & TAMPER PROTECTION
 // ============================================================================
 
-/**
- * Computes a cryptographic signature for `window.__HESBA_BOOT_MODE__` and `window.__HESBA_BOOT_ROLE__`
- * so that editing `window.__HESBA_BOOT_ROLE__ = "cashier"` to `"admin"` in a standalone HTML file
- * is detected and rejected!
- */
 export function computeBootModeSignature(
   bootMode: string,
   bootRole: string,
@@ -375,11 +618,6 @@ export function computeBootModeSignature(
   return `${h1.toString(16).toUpperCase().padStart(8, '0')}-${h2.toString(16).toUpperCase().padStart(8, '0')}`;
 }
 
-/**
- * Verifies the boot mode in a standalone bundle. If someone tampered with `__HESBA_BOOT_MODE__`
- * or `__HESBA_BOOT_ROLE__` in the HTML source without the matching `__HESBA_BOOT_SIG__`,
- * forces the restricted `pos` (Cashier) mode and blocks unauthenticated role escalation.
- */
 export function resolveVerifiedBootMode(): {
   dedicatedMode: AppDedicatedMode | null;
   tampered: boolean;
@@ -402,7 +640,6 @@ export function resolveVerifiedBootMode(): {
     if (win.__HESBA_CLIENT_BUNDLE__ && bootSig && actCode) {
       const expectedSig = computeBootModeSignature(rawMode || '', rawRole, actCode);
       if (bootSig !== expectedSig) {
-        // Tampering detected! Lock down to Cashier POS only.
         return { dedicatedMode: 'pos', tampered: true };
       }
     }
@@ -425,9 +662,6 @@ export function resolveVerifiedBootMode(): {
   return { dedicatedMode: null, tampered: false };
 }
 
-/**
- * Alias for `verifyRoleCredential` used by `AdminPinModal` & `LoginScreen`
- */
 export function verifyPinInput(
   enteredInput: string,
   storedCredential: string | undefined | null,
@@ -436,26 +670,20 @@ export function verifyPinInput(
   return verifyRoleCredential(enteredInput, storedCredential, role);
 }
 
-/**
- * Alias for `loadEncryptedState` that optionally accepts a deviceSerial override
- */
 export function readEncryptedJson<T>(
   key: string,
   fallback: T,
-  _deviceSerialOverride?: string
+  deviceSerialOverride?: string
 ): T {
-  return loadEncryptedState<T>(key, fallback);
+  return loadEncryptedState<T>(key, fallback, deviceSerialOverride);
 }
 
-/**
- * Alias for `saveEncryptedState` that optionally accepts a deviceSerial override
- */
 export function writeEncryptedJson<T>(
   key: string,
   value: T,
-  _deviceSerialOverride?: string
+  deviceSerialOverride?: string
 ): void {
-  saveEncryptedState<T>(key, value);
+  saveEncryptedState<T>(key, value, deviceSerialOverride);
 }
 
 const ROLE_PIN_STORAGE_KEYS: Record<'admin' | 'manager' | 'cashier', string> = {
@@ -464,9 +692,6 @@ const ROLE_PIN_STORAGE_KEYS: Record<'admin' | 'manager' | 'cashier', string> = {
   cashier: 'hisba_sec_pin_cashier_v2',
 };
 
-/**
- * Loads the encrypted/hashed PIN for a role from localStorage without exposing any hardcoded string literal.
- */
 export function getPinDigestForRole(role: 'admin' | 'manager' | 'cashier'): string {
   try {
     const raw = localStorage.getItem(ROLE_PIN_STORAGE_KEYS[role]);
@@ -495,9 +720,6 @@ export function getPinDigestForRole(role: 'admin' | 'manager' | 'cashier'): stri
   return encryptPinForStorage(factoryCode);
 }
 
-/**
- * Persists a role PIN encrypted to the Device Serial in localStorage
- */
 export function setRolePinHash(
   role: 'admin' | 'manager' | 'cashier',
   newPinOrDigest: string
@@ -512,9 +734,6 @@ export function setRolePinHash(
   }
 }
 
-/**
- * Signs the boot mode, role, and device serial for standalone HTML/EXE bundles
- */
 export function signBootRoleAndMode(
   bootMode: string,
   bootRole: string,
@@ -523,9 +742,6 @@ export function signBootRoleAndMode(
   return computeBootModeSignature(bootMode, bootRole, deviceSerial || 'HSB-2026-PRO1');
 }
 
-/**
- * Verifies the standalone boot signature on startup (`__HESBA_BOOT_SIG__`)
- */
 export function verifyBootSignature(deviceSerial?: string): {
   mode: AppDedicatedMode | null;
   role: 'admin' | 'cashier' | null;
@@ -563,4 +779,3 @@ export function verifyBootSignature(deviceSerial?: string): {
     return { mode: null, role: null, tampered: false };
   }
 }
-

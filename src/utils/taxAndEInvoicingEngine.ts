@@ -4,6 +4,7 @@
  * ونظام الضرائب المرن وطرق الدفع الخليجية والمصرية وتقارير X & Z والتاريخ الهجري
  */
 
+import { sha256 } from '@noble/hashes/sha2.js';
 import {
   CartItem,
   Order,
@@ -14,6 +15,7 @@ import {
 } from '../types';
 import {
   addMoney,
+  calculateInvoiceTotals,
   multiplyMoney,
   percentOfMoney,
   roundMoney,
@@ -92,22 +94,18 @@ export function generateUuidV4(): string {
  * حساب قيمة التجزئة SHA-256 كود غير متزامن أو بديل متوافق سريع
  */
 export async function computeSha256Hex(content: string): Promise<string> {
+  const msgBuffer = new TextEncoder().encode(content);
   try {
     if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
-      const msgBuffer = new TextEncoder().encode(content);
       const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
     }
   } catch (_e) {}
-  // Deterministic fallback hash for offline / non-crypto contexts
-  let hash = 0;
-  for (let i = 0; i < content.length; i++) {
-    hash = (hash << 5) - hash + content.charCodeAt(i);
-    hash |= 0;
-  }
-  const hex = Math.abs(hash).toString(16).padStart(8, '0');
-  return `${hex}${hex}${hex}${hex}${hex}${hex}${hex}${hex}`.substring(0, 64);
+  return Array.from(sha256(msgBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 /**
@@ -213,20 +211,46 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
   const issueTime = safeDate.toTimeString().split(' ')[0] || '12:00:00';
   const sellerVat = (settings.taxNumber || '300000000000003').replace(/\D/g, '');
   const sellerName = settings.cafeName || 'متجر معتمد';
+  const taxRateDefault = settings.taxRatePercent ?? 15;
+  const isTaxInclusive = Boolean(order.isTaxInclusive);
+  const discountTotal = roundMoney(Math.max(0, order.discountAmount || 0));
+  const serviceChargeAmt = roundMoney(Math.max(0, order.serviceChargeAmount || 0));
+  const deliveryFeeAmt = roundMoney(Math.max(0, order.deliveryDetails?.deliveryFee || 0));
+  const chargesTotal = addMoney(serviceChargeAmt, deliveryFeeAmt);
+  const totalTax = roundMoney(Math.max(0, order.taxAmount || 0));
+  const totalPayable = roundMoney(Math.max(0, order.total || 0));
+  const taxExclusiveTotal = Math.max(0, subtractMoney(totalPayable, totalTax));
+  const rawGrossLinesTotal = sumMoney(
+    order.items.map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
+  );
+  const netAfterDiscountRatio =
+    rawGrossLinesTotal > 0
+      ? Math.max(0, subtractMoney(rawGrossLinesTotal, discountTotal)) / rawGrossLinesTotal
+      : 1;
 
+  let lineExtensionSum = 0;
   const linesXml = order.items
     .map((item, idx) => {
-      const unitPrice = getCartItemUnitPrice(item);
-      const lineTotal = multiplyMoney(unitPrice, item.quantity);
-      const vatRate = item.product.isTaxExempt ? 0 : (settings.taxRatePercent || 15);
-      const lineTax = percentOfMoney(lineTotal, vatRate);
+      const grossUnitPrice = getCartItemUnitPrice(item);
+      const vatRate = item.product.isTaxExempt ? 0 : taxRateDefault;
+      const exVatUnitPrice =
+        isTaxInclusive && vatRate > 0
+          ? roundMoney(grossUnitPrice / (1 + vatRate / 100))
+          : roundMoney(grossUnitPrice);
+      const lineExVatBeforeDiscount = multiplyMoney(exVatUnitPrice, item.quantity);
+      const lineDiscount =
+        discountTotal > 0 ? roundMoney(lineExVatBeforeDiscount * (1 - netAfterDiscountRatio)) : 0;
+      const lineNetExVat = Math.max(0, subtractMoney(lineExVatBeforeDiscount, lineDiscount));
+      const lineTax = percentOfMoney(lineNetExVat, vatRate);
+      lineExtensionSum = addMoney(lineExtensionSum, lineExVatBeforeDiscount);
+
       return `    <cac:InvoiceLine>
       <cbc:ID>${idx + 1}</cbc:ID>
       <cbc:InvoicedQuantity unitCode="PCE">${item.quantity}</cbc:InvoicedQuantity>
-      <cbc:LineExtensionAmount currencyID="SAR">${lineTotal.toFixed(2)}</cbc:LineExtensionAmount>
+      <cbc:LineExtensionAmount currencyID="SAR">${lineNetExVat.toFixed(2)}</cbc:LineExtensionAmount>
       <cac:TaxTotal>
         <cbc:TaxAmount currencyID="SAR">${lineTax.toFixed(2)}</cbc:TaxAmount>
-        <cbc:RoundingAmount currencyID="SAR">${addMoney(lineTotal, lineTax).toFixed(2)}</cbc:RoundingAmount>
+        <cbc:RoundingAmount currencyID="SAR">${addMoney(lineNetExVat, lineTax).toFixed(2)}</cbc:RoundingAmount>
       </cac:TaxTotal>
       <cac:Item>
         <cbc:Name>${escapeXml(getCartItemDisplayTitle(item))}</cbc:Name>
@@ -239,22 +263,28 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         </cac:ClassifiedTaxCategory>
       </cac:Item>
       <cac:Price>
-        <cbc:PriceAmount currencyID="SAR">${Number(unitPrice).toFixed(2)}</cbc:PriceAmount>
+        <cbc:PriceAmount currencyID="SAR">${exVatUnitPrice.toFixed(2)}</cbc:PriceAmount>
       </cac:Price>
     </cac:InvoiceLine>`;
     })
     .join('\n');
+
+  const taxableBaseForTaxSubtotal = roundMoney(
+    order.taxableAmount ?? Math.max(0, subtractMoney(taxExclusiveTotal, chargesTotal))
+  );
+  const netLinesAfterDiscountExVat = Math.max(0, subtractMoney(taxExclusiveTotal, chargesTotal));
+  const allowanceExVat = Math.max(0, subtractMoney(lineExtensionSum, netLinesAfterDiscountExVat));
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
          xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
   <cbc:ProfileID>reporting:1.0</cbc:ProfileID>
-  <cbc:ID>${order.orderNumber}</cbc:ID>
-  <cbc:UUID>${uuid}</cbc:UUID>
+  <cbc:ID>${escapeXml(order.orderNumber)}</cbc:ID>
+  <cbc:UUID>${escapeXml(uuid)}</cbc:UUID>
   <cbc:IssueDate>${issueDate}</cbc:IssueDate>
   <cbc:IssueTime>${issueTime}</cbc:IssueTime>
-  <cbc:InvoiceTypeCode name="0200000">388</cbc:InvoiceTypeCode>
+  <cbc:InvoiceTypeCode name="0200000">${order.creditNoteNumber ? '381' : '388'}</cbc:InvoiceTypeCode>
   <cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>
   <cbc:TaxCurrencyCode>SAR</cbc:TaxCurrencyCode>
   <cac:AccountingSupplierParty>
@@ -270,7 +300,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
         </cac:Country>
       </cac:PostalAddress>
       <cac:PartyTaxScheme>
-        <cbc:CompanyID>${sellerVat}</cbc:CompanyID>
+        <cbc:CompanyID>${escapeXml(sellerVat)}</cbc:CompanyID>
         <cac:TaxScheme>
           <cbc:ID>VAT</cbc:ID>
         </cac:TaxScheme>
@@ -281,13 +311,13 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:Party>
   </cac:AccountingSupplierParty>
   <cac:TaxTotal>
-    <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+    <cbc:TaxAmount currencyID="SAR">${totalTax.toFixed(2)}</cbc:TaxAmount>
     <cac:TaxSubtotal>
-      <cbc:TaxableAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxableAmount>
-      <cbc:TaxAmount currencyID="SAR">${Number(order.taxAmount).toFixed(2)}</cbc:TaxAmount>
+      <cbc:TaxableAmount currencyID="SAR">${taxableBaseForTaxSubtotal.toFixed(2)}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="SAR">${totalTax.toFixed(2)}</cbc:TaxAmount>
       <cac:TaxCategory>
-        <cbc:ID>S</cbc:ID>
-        <cbc:Percent>${settings.taxRatePercent || 15}</cbc:Percent>
+        <cbc:ID>${totalTax > 0 ? 'S' : 'E'}</cbc:ID>
+        <cbc:Percent>${taxRateDefault}</cbc:Percent>
         <cac:TaxScheme>
           <cbc:ID>VAT</cbc:ID>
         </cac:TaxScheme>
@@ -295,10 +325,12 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
     </cac:TaxSubtotal>
   </cac:TaxTotal>
   <cac:LegalMonetaryTotal>
-    <cbc:LineExtensionAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
-    <cbc:TaxExclusiveAmount currencyID="SAR">${Number(order.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="SAR">${Number(order.total).toFixed(2)}</cbc:PayableAmount>
+    <cbc:LineExtensionAmount currencyID="SAR">${lineExtensionSum.toFixed(2)}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="SAR">${taxExclusiveTotal.toFixed(2)}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="SAR">${totalPayable.toFixed(2)}</cbc:TaxInclusiveAmount>
+    <cbc:AllowanceTotalAmount currencyID="SAR">${allowanceExVat.toFixed(2)}</cbc:AllowanceTotalAmount>
+    <cbc:ChargeTotalAmount currencyID="SAR">${chargesTotal.toFixed(2)}</cbc:ChargeTotalAmount>
+    <cbc:PayableAmount currencyID="SAR">${totalPayable.toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
 ${linesXml}
 </Invoice>`;
@@ -326,18 +358,40 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
   const safeDate = resolveSafeOrderDate(order);
 
-  const totalDiscount = roundMoney(order.discountAmount || 0);
-  const netAmount = Math.max(0, subtractMoney(order.subtotal, totalDiscount));
-  const taxAmount = roundMoney(order.taxAmount || 0);
-  const totalAmount = roundMoney(order.total || 0);
+  const isTaxInclusive = Boolean(order.isTaxInclusive);
+  const taxRateDefault = settings.taxRatePercent ?? 14;
+  const totalDiscount = roundMoney(Math.max(0, order.discountAmount || 0));
+  const serviceChargeAmt = roundMoney(Math.max(0, order.serviceChargeAmount || 0));
+  const deliveryFeeAmt = roundMoney(Math.max(0, order.deliveryDetails?.deliveryFee || 0));
+  const taxAmount = roundMoney(Math.max(0, order.taxAmount || 0));
+  const totalAmount = roundMoney(Math.max(0, order.total || 0));
+
+  const rawGrossLinesTotal = sumMoney(
+    order.items.map((item) => multiplyMoney(getCartItemUnitPrice(item), item.quantity))
+  );
+  const discountRatio =
+    rawGrossLinesTotal > 0 ? Math.min(1, totalDiscount / rawGrossLinesTotal) : 0;
+
+  let computedExVatTotalSales = 0;
+  let computedCommercialDiscount = 0;
 
   const invoiceLines = order.items.map((item, index) => {
-    const unitPrice = getCartItemUnitPrice(item);
+    const grossUnitPrice = getCartItemUnitPrice(item);
     const quantity = item.quantity;
-    const lineSubtotal = multiplyMoney(unitPrice, quantity);
     const isExempt = !!item.product.isTaxExempt;
-    const taxRate = isExempt ? 0 : (settings.taxRatePercent || 14);
-    const lineTax = percentOfMoney(lineSubtotal, taxRate);
+    const taxRate = isExempt ? 0 : taxRateDefault;
+    const unitPriceExVat =
+      isTaxInclusive && taxRate > 0
+        ? roundMoney(grossUnitPrice / (1 + taxRate / 100))
+        : roundMoney(grossUnitPrice);
+    const lineSalesExVat = multiplyMoney(unitPriceExVat, quantity);
+    const lineDiscount =
+      totalDiscount > 0 ? roundMoney(lineSalesExVat * discountRatio) : 0;
+    const lineNetExVat = Math.max(0, subtractMoney(lineSalesExVat, lineDiscount));
+    const lineTax = percentOfMoney(lineNetExVat, taxRate);
+
+    computedExVatTotalSales = addMoney(computedExVatTotalSales, lineSalesExVat);
+    computedCommercialDiscount = addMoney(computedCommercialDiscount, lineDiscount);
 
     return {
       lineReference: `${index + 1}`,
@@ -346,11 +400,11 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
       description: getCartItemDisplayTitle(item),
       unitType: item.product.unit || 'EA',
       quantity,
-      unitPrice,
-      netPrice: unitPrice,
-      totalSales: lineSubtotal,
-      totalDiscount: 0,
-      netAmount: lineSubtotal,
+      unitPrice: unitPriceExVat,
+      netPrice: unitPriceExVat,
+      totalSales: lineSalesExVat,
+      totalDiscount: lineDiscount,
+      netAmount: lineNetExVat,
       taxableItems: [
         {
           taxType: 'T1', // ضريبة القيمة المضافة
@@ -359,9 +413,55 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
           amount: lineTax,
         },
       ],
-      total: addMoney(lineSubtotal, lineTax),
+      total: addMoney(lineNetExVat, lineTax),
     };
   });
+
+  if (serviceChargeAmt > 0) {
+    invoiceLines.push({
+      lineReference: `${invoiceLines.length + 1}`,
+      itemCode: 'SVC-CHARGE',
+      itemType: 'EGS',
+      description: 'رسوم خدمة الصالة',
+      unitType: 'EA',
+      quantity: 1,
+      unitPrice: serviceChargeAmt,
+      netPrice: serviceChargeAmt,
+      totalSales: serviceChargeAmt,
+      totalDiscount: 0,
+      netAmount: serviceChargeAmt,
+      taxableItems: [{ taxType: 'T1', subType: 'V001', rate: 0, amount: 0 }],
+      total: serviceChargeAmt,
+    });
+    computedExVatTotalSales = addMoney(computedExVatTotalSales, serviceChargeAmt);
+  }
+
+  if (deliveryFeeAmt > 0) {
+    invoiceLines.push({
+      lineReference: `${invoiceLines.length + 1}`,
+      itemCode: 'DELIVERY-FEE',
+      itemType: 'EGS',
+      description: 'رسوم التوصيل',
+      unitType: 'EA',
+      quantity: 1,
+      unitPrice: deliveryFeeAmt,
+      netPrice: deliveryFeeAmt,
+      totalSales: deliveryFeeAmt,
+      totalDiscount: 0,
+      netAmount: deliveryFeeAmt,
+      taxableItems: [{ taxType: 'T1', subType: 'V001', rate: 0, amount: 0 }],
+      total: deliveryFeeAmt,
+    });
+    computedExVatTotalSales = addMoney(computedExVatTotalSales, deliveryFeeAmt);
+  }
+
+  const netAmount = Math.max(0, subtractMoney(totalAmount, taxAmount));
+  const normalizedCommercialDiscount = Math.max(
+    0,
+    subtractMoney(computedExVatTotalSales, netAmount)
+  );
+  const itemsSumTotal = sumMoney(invoiceLines.map((line) => line.total));
+  const adjustment = subtractMoney(totalAmount, itemsSumTotal);
 
   return {
     header: {
@@ -400,9 +500,9 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
       mobileNumber: order.customerPhone || '',
     },
     itemData: invoiceLines,
-    totalSales: order.subtotal,
-    totalCommercialDiscount: totalDiscount,
-    totalItemsDiscount: 0,
+    totalSales: computedExVatTotalSales,
+    totalCommercialDiscount: normalizedCommercialDiscount,
+    totalItemsDiscount: computedCommercialDiscount,
     extraReceiptDiscountData: [],
     netAmount,
     taxTotals: [
@@ -413,12 +513,12 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
     ],
     totalAmount,
     paymentMethod: order.paymentMethod || 'cash',
-    adjustment: 0,
+    adjustment,
   };
 }
 
 /**
- * حساب تفاصيل الضرائب والخدمة والإعفاءات للطلب بدقة فائقة
+ * حساب تفاصيل الضرائب والخدمة والإعفاءات للطلب بدقة فائقة (موحد مع calculateInvoiceTotals)
  */
 export function calculateOrderTaxes(params: {
   items: CartItem[];
@@ -445,48 +545,32 @@ export function calculateOrderTaxes(params: {
       .filter((item) => Boolean(item.product?.isTaxExempt))
       .map((item) => multiplyMoney(getCartItemUnitPrice(item) || 0, item.quantity || 1))
   );
-  const taxableRaw = Math.max(0, subtractMoney(rawSubtotal, exemptRaw));
 
-  const effectiveDiscount = Math.min(roundMoney(Math.max(0, discountAmount)), rawSubtotal);
-  const discountedSubtotal = Math.max(0, subtractMoney(rawSubtotal, effectiveDiscount));
-  const discountRatio = rawSubtotal > 0 ? discountedSubtotal / rawSubtotal : 1;
+  const totals = calculateInvoiceTotals({
+    subtotal: rawSubtotal,
+    taxExemptSubtotal: exemptRaw,
+    cashbackDiscount: discountAmount,
+    taxRatePercent,
+    taxPricingMode: isTaxInclusive ? 'tax_inclusive' : 'tax_exclusive',
+    serviceChargePercent,
+    enableServiceCharge,
+    deliveryFee: 0,
+  });
 
-  const discountedExempt = exemptRaw > 0 ? roundMoney(exemptRaw * discountRatio) : 0;
-  const discountedTaxable = Math.max(0, subtractMoney(discountedSubtotal, discountedExempt));
-
-  let serviceChargeAmount = 0;
-  if (enableServiceCharge && serviceChargePercent > 0) {
-    serviceChargeAmount = percentOfMoney(discountedSubtotal, serviceChargePercent);
-  }
-
-  let taxAmount = 0;
-  let grandTotal = 0;
-
-  if (isTaxInclusive) {
-    const rateFactor = 1 + taxRatePercent / 100;
-    const baseBeforeTax = roundMoney(discountedTaxable / rateFactor);
-    taxAmount = Math.max(0, subtractMoney(discountedTaxable, baseBeforeTax));
-    grandTotal = addMoney(discountedSubtotal, serviceChargeAmount);
-  } else {
-    const serviceShareForTaxable =
-      enableServiceCharge && discountedSubtotal > 0
-        ? roundMoney(serviceChargeAmount * (discountedTaxable / discountedSubtotal))
-        : 0;
-    const taxableBase = addMoney(discountedTaxable, serviceShareForTaxable);
-    taxAmount = percentOfMoney(taxableBase, taxRatePercent);
-    grandTotal = addMoney(addMoney(discountedSubtotal, serviceChargeAmount), taxAmount);
-  }
+  const netAfterDiscount = Math.max(0, subtractMoney(totals.subtotal, totals.discountAmount));
+  const exemptRatio = totals.subtotal > 0 ? exemptRaw / totals.subtotal : 0;
+  const discountedExempt = exemptRaw > 0 ? roundMoney(netAfterDiscount * exemptRatio) : 0;
 
   return {
-    subtotal: rawSubtotal,
-    taxableSubtotal: discountedTaxable,
+    subtotal: totals.subtotal,
+    taxableSubtotal: totals.taxableAmount,
     taxExemptSubtotal: discountedExempt,
     taxRatePercent,
-    taxAmount,
+    taxAmount: totals.taxAmount,
     serviceChargePercent: enableServiceCharge ? serviceChargePercent : 0,
-    serviceChargeAmount,
-    discountAmount: effectiveDiscount,
-    grandTotal,
+    serviceChargeAmount: totals.serviceChargeAmount,
+    discountAmount: totals.discountAmount,
+    grandTotal: totals.total,
     isTaxInclusive,
   };
 }

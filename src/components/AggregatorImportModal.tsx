@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  X,
   FileText,
   CheckCircle2,
   Check,
@@ -12,6 +11,7 @@ import {
   DeliveryAggregatorPlatform,
 } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
+import { ModalShell } from './ui/SaasPrimitives';
 
 interface AggregatorImportModalProps {
   isOpen: boolean;
@@ -220,49 +220,42 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="سحب واستيراد أوردر خارجي"
-        className="relative w-full max-w-2xl rounded-xl border border-slate-200 bg-white text-slate-900 p-5 sm:p-6 shadow-xl space-y-5 my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-              <Bike className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>سحب واستيراد أوردر خارجي</span>
-                <span className="text-xs font-medium text-slate-500">
-                  · جاهز · هنقرستيشن · طلبات
-                </span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                فك شفرة إيصال ماكينة التوصيل وتنزيل الأصناف في السلة فوراً
-              </p>
-            </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="سحب واستيراد أوردر خارجي"
+      subtitle="جاهز · هنقرستيشن · طلبات — فك شفرة إيصال ماكينة التوصيل وتنزيل الأصناف في السلة فوراً"
+      icon={<Bike className="h-4 w-4" />}
+      maxWidthClass="max-w-2xl"
+      footer={
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-[#64748B]">
+            سيتم تحويل الطلب لسلة الكاشير وربطه بـ <strong className="text-[#0F172A]">{currentPlatformConfig.nameAr}</strong>
           </div>
-
-          <button
-            type="button"
-            aria-label="إغلاق"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmImport}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Check className="h-4 w-4" />
+              <span>تنزيل في سلة الكاشير الآن</span>
+            </button>
+          </div>
         </div>
-
+      }
+    >
+      <div className="space-y-5">
         {/* 1. Choose Platform */}
-        <div className="space-y-2">
-          <label className="block text-xs font-bold text-slate-800">
+        <div className="space-y-2.5">
+          <label className="block text-xs font-extrabold text-[#0F172A]">
             1. اختر منصة التوصيل التابع لها الأوردر:
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -274,10 +267,10 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                     key={platform.id}
                     type="button"
                     onClick={() => handleSelectPlatform(platform.id)}
-                    className={`py-2.5 px-3 rounded-lg flex flex-col items-center justify-center gap-1 border transition-colors cursor-pointer ${
+                    className={`py-3 px-3 rounded-xl flex flex-col items-center justify-center gap-1 border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                        ? 'bg-[#0F172A] border-[#0F172A] text-white shadow-sm'
+                        : 'md3-card-interactive bg-[#F8FAFC] text-[#0F172A]'
                     }`}
                   >
                     <span
@@ -288,7 +281,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                     <span className="text-xs font-bold leading-snug text-center">
                       {platform.nameEn}
                     </span>
-                    <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
+                    <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-slate-300' : 'text-[#64748B]'}`}>
                       عمولة {platform.defaultCommissionPercent}%
                     </span>
                   </button>
@@ -299,9 +292,9 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
         </div>
 
         {/* 2. Platform Order Ref & Customer details */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+        <div className="md3-card bg-[#F8FAFC] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-bold text-[#475569] mb-1">
               رقم الأوردر على المنصة:
             </label>
             <input
@@ -310,22 +303,22 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
               value={orderReference}
               onChange={(e) => setOrderReference(e.target.value)}
               placeholder="مثال: #JH-4821"
-              className="w-full rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+              className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-bold text-[#475569] mb-1">
               اسم العميل / السائق:
             </label>
             <input
               type="text"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="w-full rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+              className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-bold text-[#475569] mb-1">
               رقم التواصل:
             </label>
             <input
@@ -333,25 +326,25 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
               dir="ltr"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              className="w-full rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+              className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-mono tabular-nums font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
         </div>
 
         {/* 3. Input Modes: Smart Text vs Instant Presets */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">
+            <span className="text-xs font-extrabold text-[#0F172A]">
               2. طريقة إدخال وتفكيك محتويات البون:
             </span>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+            <div className="md3-segmented">
               <button
                 type="button"
                 onClick={() => setActiveInputMode('smart_text')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
                   activeInputMode === 'smart_text'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -360,10 +353,10 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveInputMode('presets')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
                   activeInputMode === 'presets'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -379,46 +372,46 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                 value={receiptRawText}
                 onChange={(e) => handleParseRawText(e.target.value)}
                 placeholder="الصق هنا نص الأوردر من ماكينة الطلبات أو الرسالة، مثلاً:&#10;2x كابتشينو&#10;1x تشيز كيك لوتس&#10;بدون سكر"
-                className="w-full rounded-lg bg-white border border-slate-300 p-3 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 leading-relaxed"
+                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3 text-xs font-mono text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0F172A] leading-relaxed"
               />
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <div className="flex items-center justify-between text-[11px] text-[#64748B]">
                 <span>يقوم السيستم بالبحث الذكي ومطابقة الأصناف مع منيو المحل تلقائياً</span>
                 {feedbackMsg && (
-                  <span className="text-emerald-700 font-semibold">{feedbackMsg}</span>
+                  <span className="text-emerald-700 font-bold">{feedbackMsg}</span>
                 )}
               </div>
             </div>
           )}
 
           {activeInputMode === 'presets' && (
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-              <div className="text-[11px] text-slate-600 font-semibold">
+            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-2.5">
+              <div className="text-[11px] text-[#475569] font-bold">
                 اختر نموذجاً لتجربة سحب الأوردر في لمح البصر:
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('drinks')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="md3-card-interactive p-3 text-right text-xs cursor-pointer"
                 >
-                  <div className="font-bold text-slate-900">مشروبات ساخنة وباردة</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">2 كابتشينو + لاتيه بارد</div>
+                  <div className="font-bold text-[#0F172A]">مشروبات ساخنة وباردة</div>
+                  <div className="text-[10px] text-[#64748B] mt-0.5">2 كابتشينو + لاتيه بارد</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('meals')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="md3-card-interactive p-3 text-right text-xs cursor-pointer"
                 >
-                  <div className="font-bold text-slate-900">وجبات وساندوتشات</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">2 وجبة رئيسية + مقبلات</div>
+                  <div className="font-bold text-[#0F172A]">وجبات وساندوتشات</div>
+                  <div className="text-[10px] text-[#64748B] mt-0.5">2 وجبة رئيسية + مقبلات</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPresetSimulator('dessert')}
-                  className="p-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-right text-xs transition-colors cursor-pointer"
+                  className="md3-card-interactive p-3 text-right text-xs cursor-pointer"
                 >
-                  <div className="font-bold text-slate-900">مخبوزات وحلويات</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">3 كرواسون زبدة</div>
+                  <div className="font-bold text-[#0F172A]">مخبوزات وحلويات</div>
+                  <div className="text-[10px] text-[#64748B] mt-0.5">3 كرواسون زبدة</div>
                 </button>
               </div>
             </div>
@@ -427,7 +420,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
 
         {/* 4. Parsed Items Preview */}
         {parsedPreviewItems.length > 0 && (
-          <div className="space-y-1.5 bg-emerald-50/70 border border-emerald-200 p-3 rounded-lg">
+          <div className="md3-card bg-emerald-50/70 border-emerald-200 p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -445,7 +438,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
               {parsedPreviewItems.map((item, idx) => (
                 <div
                   key={idx}
-                  className="py-1.5 flex items-center justify-between text-xs text-slate-900"
+                  className="py-1.5 flex items-center justify-between text-xs text-[#0F172A]"
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-mono tabular-nums text-emerald-700 font-bold">
@@ -453,7 +446,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
                     </span>
                     <span className="font-medium">{item.product.nameEg || item.product.nameAr}</span>
                   </div>
-                  <span className="font-mono tabular-nums font-bold text-slate-900">
+                  <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                     {(item.product.price * item.quantity).toFixed(2)} ج
                   </span>
                 </div>
@@ -461,32 +454,7 @@ export const AggregatorImportModal: React.FC<AggregatorImportModalProps> = ({
             </div>
           </div>
         )}
-
-        {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
-          <div className="text-xs text-slate-500">
-            سيتم تحويل الطلب لسلة الكاشير وربطه بـ <strong className="text-slate-800">{currentPlatformConfig.nameAr}</strong>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmImport}
-              className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Check className="h-4 w-4" />
-              <span>تنزيل في سلة الكاشير الآن</span>
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

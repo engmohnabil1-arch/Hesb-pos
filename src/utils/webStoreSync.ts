@@ -45,6 +45,29 @@ export interface WebStoreSyncPayload {
   deliveryCustomers?: DeliveryCustomer[];
   receiptSettings?: ReceiptSettings;
   pairedDevices?: PairedPosDevice[];
+  hubs?: Record<string, unknown>;
+}
+
+export class SyncVersionConflictError extends Error {
+  serverVersion: number;
+  serverData: WebStoreSyncPayload;
+  updatedAtIso: string;
+  connectedDevices: WebSyncDevicePresence[];
+
+  constructor(params: {
+    message: string;
+    serverVersion: number;
+    serverData?: WebStoreSyncPayload;
+    updatedAtIso?: string;
+    connectedDevices?: WebSyncDevicePresence[];
+  }) {
+    super(params.message);
+    this.name = 'SyncVersionConflictError';
+    this.serverVersion = params.serverVersion;
+    this.serverData = params.serverData || {};
+    this.updatedAtIso = params.updatedAtIso || new Date().toISOString();
+    this.connectedDevices = params.connectedDevices || [];
+  }
 }
 
 export interface WebStoreSyncSession {
@@ -138,17 +161,30 @@ export function saveWebStoreSyncSession(session: WebStoreSyncSession | null): vo
   }
 }
 
-export function getSavedSyncVersion(): number {
+function getVersionStorageKey(storeCode?: string, sectorKey?: string): string {
+  if (storeCode && sectorKey) {
+    return `${WEB_SYNC_LAST_VER_KEY}_${storeCode}_${sectorKey}`;
+  }
+  return WEB_SYNC_LAST_VER_KEY;
+}
+
+export function getSavedSyncVersion(storeCode?: string, sectorKey?: string): number {
   try {
-    const raw = Number(localStorage.getItem(WEB_SYNC_LAST_VER_KEY) || '0');
+    const scopedKey = getVersionStorageKey(storeCode, sectorKey);
+    const rawVal =
+      localStorage.getItem(scopedKey) ??
+      localStorage.getItem(WEB_SYNC_LAST_VER_KEY) ??
+      '0';
+    const raw = Number(rawVal);
     return Number.isFinite(raw) ? raw : 0;
   } catch {
     return 0;
   }
 }
 
-export function saveSyncVersion(v: number): void {
+export function saveSyncVersion(v: number, storeCode?: string, sectorKey?: string): void {
   try {
+    localStorage.setItem(getVersionStorageKey(storeCode, sectorKey), String(v));
     localStorage.setItem(WEB_SYNC_LAST_VER_KEY, String(v));
   } catch {
     // ignore
@@ -207,6 +243,7 @@ export async function pairWebStoreSyncRoom(params: {
       sectorKey?: string;
       storeName?: string;
       businessType?: BusinessActivityMode;
+      syncVersion?: number;
     };
     if (!resp.ok || !data.ok || !data.sessionToken) {
       throw new Error(data.error || `تعذر ربط المتجر أونلاين (HTTP ${resp.status})`);
@@ -221,6 +258,9 @@ export async function pairWebStoreSyncRoom(params: {
       pairedAtIso: new Date().toISOString(),
     };
     saveWebStoreSyncSession(session);
+    if (typeof data.syncVersion === 'number' && data.syncVersion > 0) {
+      saveSyncVersion(data.syncVersion, session.storeCode, session.sectorKey);
+    }
     return session;
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -255,7 +295,7 @@ export async function fetchWebStoreSyncState(
       throw new Error(data.error || `فشل جلب المزامنة أونلاين (HTTP ${resp.status})`);
     }
     if (typeof data.syncVersion === 'number') {
-      saveSyncVersion(data.syncVersion);
+      saveSyncVersion(data.syncVersion, session.storeCode, session.sectorKey);
     }
     return data;
   } finally {
@@ -272,9 +312,15 @@ export async function pushWebStoreSyncDelta(params: {
   storeName?: string;
   data: WebStoreSyncPayload;
   replaceKeys?: Array<keyof WebStoreSyncPayload>;
+  expectedVersion?: number;
+  forceOverwrite?: boolean;
 }): Promise<{ syncVersion: number; updatedAtIso: string; connectedDevices: WebSyncDevicePresence[] }> {
   const base = resolveWebSyncApiBase(params.session.apiOrigin);
   const url = `${base}/api/store-sync/push`;
+  const effectiveExpectedVersion =
+    typeof params.expectedVersion === 'number' && params.expectedVersion > 0
+      ? params.expectedVersion
+      : getSavedSyncVersion(params.session.storeCode, params.session.sectorKey) || undefined;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 18000);
@@ -296,21 +342,39 @@ export async function pushWebStoreSyncDelta(params: {
         cashierName: params.cashierName,
         storeName: params.storeName,
         replaceKeys: params.replaceKeys,
+        expectedVersion: effectiveExpectedVersion,
+        forceOverwrite: Boolean(params.forceOverwrite),
         data: params.data,
       }),
     });
     const res = (await resp.json().catch(() => ({}))) as {
       ok?: boolean;
+      code?: string;
       error?: string;
+      serverVersion?: number;
       syncVersion?: number;
       updatedAtIso?: string;
       connectedDevices?: WebSyncDevicePresence[];
+      data?: WebStoreSyncPayload;
     };
+    if (resp.status === 409 || res.code === 'SYNC_VERSION_CONFLICT') {
+      const serverVer = Number(res.serverVersion ?? res.syncVersion ?? 0);
+      if (serverVer > 0) {
+        saveSyncVersion(serverVer, params.session.storeCode, params.session.sectorKey);
+      }
+      throw new SyncVersionConflictError({
+        message: res.error || 'تعارض إصدار المزامنة على الخادم',
+        serverVersion: serverVer,
+        serverData: res.data,
+        updatedAtIso: res.updatedAtIso,
+        connectedDevices: res.connectedDevices,
+      });
+    }
     if (!resp.ok || !res.ok) {
       throw new Error(res.error || `فشل إرسال المزامنة أونلاين (HTTP ${resp.status})`);
     }
     if (typeof res.syncVersion === 'number') {
-      saveSyncVersion(res.syncVersion);
+      saveSyncVersion(res.syncVersion, params.session.storeCode, params.session.sectorKey);
     }
     return {
       syncVersion: res.syncVersion || 0,

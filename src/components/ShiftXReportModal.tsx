@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  X,
   Printer,
   Receipt,
   Clock,
@@ -16,6 +15,7 @@ import {
   wrapThermalDocumentHtml,
 } from '../utils/directPrinter';
 import { addMoney, subtractMoney } from '../utils/money';
+import { ModalShell, MetricCell, StatusIndicator } from './ui/SaasPrimitives';
 
 interface ShiftXReportModalProps {
   isOpen: boolean;
@@ -56,6 +56,10 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
   });
 
   const hijriStr = xReport.hijriDate || formatHijriDate(new Date(), 'ar');
+  const cashSales = addMoney(
+    subtractMoney(xReport.expectedCash, openingFloat),
+    drawerPayoutsTotal
+  );
 
   const handlePrintXReport = () => {
     const esc = (raw: string) =>
@@ -66,10 +70,6 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
         .replace(/"/g, '&quot;');
     const paperWidth: '80mm' | '58mm' =
       receiptSettings?.paperWidth === '58mm' ? '58mm' : '80mm';
-    const cashSales = addMoney(
-      subtractMoney(xReport.expectedCash, openingFloat),
-      drawerPayoutsTotal
-    );
 
     const bodyHtml = [
       `<div class="receipt-page">`,
@@ -155,182 +155,120 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
-      dir="rtl"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="تقرير X استعلام الوردية الحالية"
-        className="relative w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl text-slate-800 space-y-4 my-auto max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Top Bar */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-              <Clock className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>تقرير X (استعلام الوردية الحالية اللحظي)</span>
-                <span className="text-xs font-medium text-sky-700">
-                  · بدون إغلاق الوردية
-                </span>
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                مراجعة دقيقة لإيراد الدرج والضرائب وبوابات الدفع حتى هذه اللحظة مع استمرار العمل
-              </p>
-            </div>
-          </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="تقرير X (استعلام الوردية الحالية اللحظي)"
+      subtitle="مراجعة دقيقة لإيراد الدرج والضرائب وبوابات الدفع دون إغلاق الوردية"
+      icon={<Clock className="h-4 w-4" />}
+      maxWidthClass="max-w-2xl"
+      footer={
+        <>
           <button
             type="button"
-            aria-label="إغلاق"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="h-10 px-4 rounded-xl text-xs font-semibold text-[#475569] hover:text-[#0F172A] bg-white border border-[#E5E7EB] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            إغلاق النافذة
           </button>
-        </div>
 
+          <button
+            type="button"
+            onClick={handlePrintXReport}
+            className="h-10 flex items-center gap-1.5 px-5 rounded-xl text-xs font-semibold bg-[#0F172A] hover:bg-[#1E293B] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            <span>طباعة تقرير X على الطابعة الحرارية</span>
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
         {/* Header Metadata */}
-        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
-            <span className="text-[10px] text-slate-500 block">الكاشير:</span>
-            <strong className="font-semibold text-slate-900">{cashierName}</strong>
+            <span className="text-[11px] text-[#64748B] block">الكاشير</span>
+            <strong className="font-bold text-[#0F172A]">{cashierName}</strong>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block">الفرع:</span>
-            <strong className="font-semibold text-slate-900">{branchName}</strong>
+            <span className="text-[11px] text-[#64748B] block">الفرع</span>
+            <strong className="font-bold text-[#0F172A]">{branchName}</strong>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block">التاريخ الهجري:</span>
+            <span className="text-[11px] text-[#64748B] block">التاريخ الهجري</span>
             <strong className="font-semibold text-emerald-700 text-[11px]">{hijriStr}</strong>
           </div>
-          <div>
-            <span className="text-[10px] text-slate-500 block">عدد الفواتير:</span>
-            <strong className="font-mono tabular-nums font-bold text-slate-900">{xReport.ordersCount} طلب</strong>
+          <div className="flex flex-col items-start">
+            <span className="text-[11px] text-[#64748B] block">الحالة · الفواتير</span>
+            <StatusIndicator tone="info" label={`${xReport.ordersCount} طلب (مفتوحة)`} />
           </div>
         </div>
 
-        {/* Drawer Cash Snapshot */}
-        <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-amber-950 flex items-center gap-1.5">
-              <Banknote className="h-4 w-4 text-amber-700" />
-              <span>النقدية المتوقعة بالدرج (Cash in Drawer):</span>
-            </span>
-            <span className="text-lg font-bold font-mono tabular-nums text-amber-900">
-              {formatCurrency(xReport.expectedCash, currency, dialect)}
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-amber-200 text-slate-700">
-            <div>
-              <span className="text-slate-500 block text-[10px]">عهدة البداية:</span>
-              <strong className="font-mono tabular-nums font-semibold">{formatCurrency(openingFloat, currency, dialect)}</strong>
-            </div>
-            <div>
-              <span className="text-slate-500 block text-[10px]">مبيعات كاش:</span>
-              <strong className="font-mono tabular-nums font-semibold text-emerald-700">
-                {formatCurrency(addMoney(subtractMoney(xReport.expectedCash, openingFloat), drawerPayoutsTotal), currency, dialect)}
-              </strong>
-            </div>
-            <div>
-              <span className="text-slate-500 block text-[10px]">مصاريف ونثريات:</span>
-              <strong className="font-mono tabular-nums font-semibold text-rose-700">
-                -{formatCurrency(drawerPayoutsTotal, currency, dialect)}
-              </strong>
-            </div>
-          </div>
+        {/* Drawer Cash KPI Strip */}
+        <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+          <MetricCell
+            tone="obsidian"
+            icon={<Banknote className="h-4 w-4" />}
+            label="النقدية المتوقعة بالدرج"
+            value={formatCurrency(xReport.expectedCash, currency, dialect)}
+          />
+          <MetricCell
+            label="عهدة البداية"
+            value={formatCurrency(openingFloat, currency, dialect)}
+          />
+          <MetricCell
+            tone="success"
+            label="مبيعات كاش"
+            value={formatCurrency(cashSales, currency, dialect)}
+          />
+          <MetricCell
+            tone="danger"
+            label="مصاريف ونثريات"
+            value={`-${formatCurrency(drawerPayoutsTotal, currency, dialect)}`}
+          />
         </div>
 
         {/* Payment Methods Breakdown */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 text-xs">
-          <div className="font-bold text-slate-900 text-xs border-b border-slate-100 pb-2 flex items-center justify-between gap-2 flex-wrap">
-            <span>توزيع المقبوضات حسب طرق الدفع:</span>
-            <span className="text-[11px] font-medium text-slate-500">
+        <div className="md3-card p-4 space-y-3 text-xs">
+          <div className="font-extrabold text-[#0F172A] text-xs border-b border-[#E5E7EB] pb-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <span>توزيع المقبوضات حسب طرق الدفع</span>
+            <span className="text-[11px] font-medium text-[#64748B]">
               إجمالي المبيعات:{' '}
-              <span className="font-mono tabular-nums font-semibold text-slate-800">
+              <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                 {formatCurrency(xReport.totalShiftSales, currency, dialect)}
               </span>
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">فيزا وبطاقات</span>
-              <strong className="font-mono tabular-nums font-bold text-slate-900">
-                {formatCurrency(xReport.visaTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">مدى (MADA)</span>
-              <strong className="font-mono tabular-nums font-bold text-emerald-700">
-                {formatCurrency(xReport.madaTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">انستا باي (InstaPay)</span>
-              <strong className="font-mono tabular-nums font-bold text-violet-700">
-                {formatCurrency(xReport.instapayTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">فودافون كاش ومحافظ</span>
-              <strong className="font-mono tabular-nums font-bold text-rose-700">
-                {formatCurrency(xReport.vodafoneCashTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">Apple Pay</span>
-              <strong className="font-mono tabular-nums font-bold text-slate-900">
-                {formatCurrency(xReport.applePayTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">STC Pay</span>
-              <strong className="font-mono tabular-nums font-bold text-violet-700">
-                {formatCurrency(xReport.stcPayTotal || 0, currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">فوري وأمان</span>
-              <strong className="font-mono tabular-nums font-bold text-amber-700">
-                {formatCurrency(addMoney(xReport.fawryTotal || 0, xReport.amanTotal || 0), currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">تابي وتمارا (تقسيط)</span>
-              <strong className="font-mono tabular-nums font-bold text-teal-700">
-                {formatCurrency(addMoney(xReport.tabbyTotal || 0, xReport.tamaraTotal || 0), currency, dialect)}
-              </strong>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block text-[10px] mb-0.5">مبيعات آجلة (ذمم)</span>
-              <strong className="font-mono tabular-nums font-bold text-orange-700">
-                {formatCurrency(xReport.creditSalesTotal || 0, currency, dialect)}
-              </strong>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+            {[
+              { label: 'فيزا وبطاقات', val: xReport.visaTotal || 0, tone: 'text-[#0F172A]' },
+              { label: 'مدى (MADA)', val: xReport.madaTotal || 0, tone: 'text-emerald-700' },
+              { label: 'انستا باي (InstaPay)', val: xReport.instapayTotal || 0, tone: 'text-violet-700' },
+              { label: 'فودافون كاش ومحافظ', val: xReport.vodafoneCashTotal || 0, tone: 'text-rose-700' },
+              { label: 'Apple Pay', val: xReport.applePayTotal || 0, tone: 'text-[#0F172A]' },
+              { label: 'STC Pay', val: xReport.stcPayTotal || 0, tone: 'text-violet-700' },
+              { label: 'فوري وأمان', val: addMoney(xReport.fawryTotal || 0, xReport.amanTotal || 0), tone: 'text-amber-700' },
+              { label: 'تابي وتمارا (تقسيط)', val: addMoney(xReport.tabbyTotal || 0, xReport.tamaraTotal || 0), tone: 'text-teal-700' },
+              { label: 'مبيعات آجلة (ذمم)', val: xReport.creditSalesTotal || 0, tone: 'text-orange-700' },
+            ].map((pm) => (
+              <div key={pm.label} className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                <span className="text-[#64748B] block text-[10px] mb-0.5">{pm.label}</span>
+                <strong className={`font-mono tabular-nums font-bold ${pm.tone}`}>
+                  {formatCurrency(pm.val, currency, dialect)}
+                </strong>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Dedicated Aggregators External Ledger */}
         {(xReport.aggregatorOrdersCount || 0) > 0 && (
-          <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+          <div className="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="font-bold text-amber-950 flex items-center gap-1.5">
                 <Receipt className="h-4 w-4 text-amber-700 shrink-0" />
-                <span>منصات التوصيل الخارجية (جاهز · طلبات · هنقرستيشن):</span>
+                <span>منصات التوصيل الخارجية (جاهز · طلبات · هنقرستيشن)</span>
               </span>
               <span className="font-mono tabular-nums font-semibold text-amber-900 text-[11px]">
                 {xReport.aggregatorOrdersCount} طلبات منصات
@@ -338,15 +276,15 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
             </div>
             <div className="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-amber-200">
               <div>
-                <span className="text-amber-800 block text-[10px]">إجمالي مبيعات المنصات:</span>
-                <strong className="font-mono tabular-nums font-bold text-slate-900 text-xs">{formatCurrency(xReport.aggregatorSalesTotal || 0, currency, dialect)}</strong>
+                <span className="text-amber-800 block text-[10px]">إجمالي مبيعات المنصات</span>
+                <strong className="font-mono tabular-nums font-bold text-[#0F172A] text-xs">{formatCurrency(xReport.aggregatorSalesTotal || 0, currency, dialect)}</strong>
               </div>
               <div>
-                <span className="text-amber-800 block text-[10px]">عمولات المنصات المستقطعة:</span>
+                <span className="text-amber-800 block text-[10px]">عمولات المنصات المستقطعة</span>
                 <strong className="font-mono tabular-nums font-bold text-rose-700 text-xs">-{formatCurrency(xReport.aggregatorCommissionTotal || 0, currency, dialect)}</strong>
               </div>
               <div>
-                <span className="text-amber-800 block text-[10px]">صافي المستحق للمحل:</span>
+                <span className="text-amber-800 block text-[10px]">صافي المستحق للمحل</span>
                 <strong className="font-mono tabular-nums font-bold text-emerald-700 text-xs">{formatCurrency(xReport.aggregatorNetTotal || 0, currency, dialect)}</strong>
               </div>
             </div>
@@ -357,50 +295,31 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
         )}
 
         {/* Taxes & Return Summary */}
-        <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <div className="font-bold text-emerald-950 flex items-center gap-1.5">
+            <div className="font-extrabold text-[#0F172A] flex items-center gap-1.5">
               <Percent className="h-4 w-4 text-emerald-700" />
-              <span>الموقف الضريبي للوردية:</span>
+              <span>الموقف الضريبي للوردية</span>
             </div>
-            <div className="text-[11px] text-emerald-900 mt-0.5 space-x-2 space-x-reverse">
-              <span>ضريبة ق.م: <strong className="font-mono tabular-nums font-bold">{formatCurrency(xReport.taxTotalCollected || 0, currency, dialect)}</strong></span>
+            <div className="text-[11px] text-[#475569] mt-1 flex flex-wrap items-center gap-2">
+              <span>ضريبة ق.م: <strong className="font-mono tabular-nums font-bold text-[#0F172A]">{formatCurrency(xReport.taxTotalCollected || 0, currency, dialect)}</strong></span>
               {(xReport.serviceChargeCollected || 0) > 0 && (
-                <span>· خدمة: <strong className="font-mono tabular-nums font-bold">{formatCurrency(xReport.serviceChargeCollected || 0, currency, dialect)}</strong></span>
+                <span>· خدمة: <strong className="font-mono tabular-nums font-bold text-[#0F172A]">{formatCurrency(xReport.serviceChargeCollected || 0, currency, dialect)}</strong></span>
               )}
               {(xReport.taxExemptSalesTotal || 0) > 0 && (
-                <span>· معفى: <strong className="font-mono tabular-nums font-bold">{formatCurrency(xReport.taxExemptSalesTotal || 0, currency, dialect)}</strong></span>
+                <span>· معفى: <strong className="font-mono tabular-nums font-bold text-[#0F172A]">{formatCurrency(xReport.taxExemptSalesTotal || 0, currency, dialect)}</strong></span>
               )}
             </div>
           </div>
 
           {(xReport.refundsTotal || 0) > 0 && (
-            <div className="text-left font-mono tabular-nums text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 font-semibold">
-              مرتجعات: -{formatCurrency(xReport.refundsTotal || 0, currency, dialect)} ({xReport.refundsCount} فواتير)
-            </div>
+            <StatusIndicator
+              tone="danger"
+              label={`مرتجعات: -${formatCurrency(xReport.refundsTotal || 0, currency, dialect)} (${xReport.refundsCount} فواتير)`}
+            />
           )}
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            إغلاق النافذة
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePrintXReport}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            <span>طباعة تقرير X على الطابعة الحرارية</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

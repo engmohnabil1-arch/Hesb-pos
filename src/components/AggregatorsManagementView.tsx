@@ -10,11 +10,21 @@ import {
   Settings,
   Check,
   CreditCard,
-  X,
 } from 'lucide-react';
 import { Order, Currency, DeliveryAggregatorPlatform } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 import { formatCurrency } from '../utils/formatters';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
+import {
+  PageHeader,
+  MetricCell,
+  StatusIndicator,
+  EmptyStateView,
+  ModalShell,
+} from './ui/SaasPrimitives';
 
 interface AggregatorsManagementViewProps {
   orders: Order[];
@@ -69,10 +79,30 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     setCustomCommissions(updated);
     try {
       localStorage.setItem('hisba_aggregator_commissions', JSON.stringify(updated));
+      notifySectorHubChanged('hisba_aggregator_commissions');
     } catch {}
     setSavedFeedback('تم حفظ نسبة العمولة بنجاح');
     setTimeout(() => setSavedFeedback(''), 2500);
   };
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextComm = readEncryptedOrPlainHubState<Record<string, number> | null>(
+        'hisba_aggregator_commissions',
+        null
+      );
+      if (nextComm && typeof nextComm === 'object' && !Array.isArray(nextComm)) {
+        setCustomCommissions(nextComm);
+      }
+      const nextSettle = readEncryptedOrPlainHubState<PlatformSettlementRecord[] | null>(
+        'hisba_aggregator_settlements',
+        null
+      );
+      if (Array.isArray(nextSettle)) setSettlements(nextSettle);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   // Filter only orders that belong to third-party aggregators
   const aggregatorOrders = orders.filter((o) => {
@@ -154,6 +184,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     setSettlements(updated);
     try {
       localStorage.setItem('hisba_aggregator_settlements', JSON.stringify(updated));
+      notifySectorHubChanged('hisba_aggregator_settlements');
     } catch {}
 
     setSettleModalPlatform(null);
@@ -208,145 +239,114 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   };
 
   return (
-    <div className="space-y-6 pb-20">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-white border border-slate-200">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
-            <Bike className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                إدارة منصات التوصيل والتسويات المالية
-              </h2>
-              <span className="text-xs font-medium text-slate-500">
-                · جاهز · هنقرستيشن · طلبات
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              متابعة مبيعات المنصات الخارجية، احتساب العمولات بدقة، ومطابقة التحويلات البنكية
-            </p>
-          </div>
-        </div>
+    <div className="space-y-5 pb-20">
+      <PageHeader
+        title="إدارة منصات التوصيل والتسويات المالية"
+        subtitle="متابعة مبيعات المنصات الخارجية، احتساب العمولات بدقة، ومطابقة التحويلات البنكية"
+        meta="جاهز · هنقرستيشن · طلبات · مرسول"
+        icon={<Bike className="h-5 w-5" />}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowConfigModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Settings className="h-4 w-4 text-[#64748B]" />
+              <span>ضبط العمولات</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="h-4 w-4" />
+              <span>تصدير إكسيل (CSV)</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowConfigModal(true)}
-            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Settings className="h-4 w-4 text-slate-600" />
-            <span>ضبط العمولات</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="h-4 w-4" />
-            <span>تصدير إكسيل (CSV)</span>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-medium">إجمالي مبيعات المنصات</span>
-            <DollarSign className="h-4 w-4 text-slate-600" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-            {formatCurrency(totalGrossSales, currency, 'egyptian')}
-          </div>
-          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
-            إجمالي {allPlatformOrders.length} أوردر عبر التطبيقات
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-medium">عمولات المنصات المستقطعة</span>
-            <Percent className="h-4 w-4 text-rose-600" />
-          </div>
-          <div className="text-2xl font-bold text-rose-700 font-mono tabular-nums">
-            {formatCurrency(totalCommissionsDeducted, currency, 'egyptian')}
-          </div>
-          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
-            متوسط العمولة:{' '}
-            {totalGrossSales > 0
-              ? ((totalCommissionsDeducted / totalGrossSales) * 100).toFixed(1)
-              : 0}
-            %
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-medium">صافي أرباح المطعم المستحقة</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-bold text-emerald-700 font-mono tabular-nums">
-            {formatCurrency(totalNetDue, currency, 'egyptian')}
-          </div>
-          <div className="text-xs text-slate-500 mt-1">
-            المستحق بعد خصم عمولات المنصات
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white border border-slate-200">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-medium">المبالغ المعلقة طرف المنصات</span>
-            <Clock className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="text-2xl font-bold text-amber-700 font-mono tabular-nums">
-            {formatCurrency(pendingCollection, currency, 'egyptian')}
-          </div>
-          <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
-            تم تحويل {formatCurrency(totalSettledInBank, currency, 'egyptian')} للبنك
-          </div>
-        </div>
+      {/* Unified 4-Col KPI Ledger Strip */}
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <MetricCell
+          label="إجمالي مبيعات المنصات"
+          value={formatCurrency(totalGrossSales, currency, 'egyptian')}
+          footnote={
+            <span className="font-mono tabular-nums">
+              إجمالي {allPlatformOrders.length} أوردر عبر التطبيقات
+            </span>
+          }
+          icon={<DollarSign className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="عمولات المنصات المستقطعة"
+          value={formatCurrency(totalCommissionsDeducted, currency, 'egyptian')}
+          tone="danger"
+          footnote={
+            <span className="font-mono tabular-nums">
+              متوسط العمولة:{' '}
+              {totalGrossSales > 0
+                ? ((totalCommissionsDeducted / totalGrossSales) * 100).toFixed(1)
+                : 0}
+              %
+            </span>
+          }
+          icon={<Percent className="h-4 w-4 text-rose-600" />}
+        />
+        <MetricCell
+          label="صافي أرباح المطعم المستحقة"
+          value={formatCurrency(totalNetDue, currency, 'egyptian')}
+          tone="success"
+          footnote="المستحق بعد خصم عمولات المنصات"
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+        />
+        <MetricCell
+          label="المبالغ المعلقة طرف المنصات"
+          value={formatCurrency(pendingCollection, currency, 'egyptian')}
+          tone="warning"
+          footnote={
+            <span className="font-mono tabular-nums">
+              تم تحويل {formatCurrency(totalSettledInBank, currency, 'egyptian')} للبنك
+            </span>
+          }
+          icon={<Clock className="h-4 w-4 text-amber-600" />}
+        />
       </div>
 
       {/* Platform Breakdown Matrix Table */}
-      <div className="rounded-xl bg-white border border-slate-200 p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="md3-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
           <div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
               مطابقة أداء المنصات وموقف التحصيل البنكي
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               تفصيل مبيعات كل منصة، العمولة المستقطعة، والمبالغ الجاري تحصيلها
             </p>
           </div>
-          {savedFeedback && (
-            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 flex items-center gap-1.5">
-              <Check className="h-3.5 w-3.5" />
-              <span>{savedFeedback}</span>
-            </span>
-          )}
+          {savedFeedback && <StatusIndicator tone="success" label={savedFeedback} />}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+        <div className="md3-table-wrap">
+          <table className="md3-table">
             <thead>
-              <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
-                <th className="py-3 px-3">المنصة</th>
-                <th className="py-3 px-3 text-center">عدد الأوردرات</th>
-                <th className="py-3 px-3">إجمالي المبيعات</th>
-                <th className="py-3 px-3 text-center">نسبة العمولة</th>
-                <th className="py-3 px-3">مبلغ العمولة</th>
-                <th className="py-3 px-3">الصافي للمطعم</th>
-                <th className="py-3 px-3">المعلق للتحصيل</th>
-                <th className="py-3 px-3 text-center">إجراءات التحصيل</th>
+              <tr className="whitespace-nowrap">
+                <th>المنصة</th>
+                <th className="text-center">عدد الأوردرات</th>
+                <th>إجمالي المبيعات</th>
+                <th className="text-center">نسبة العمولة</th>
+                <th>مبلغ العمولة</th>
+                <th>الصافي للمطعم</th>
+                <th>المعلق للتحصيل</th>
+                <th className="text-center">إجراءات التحصيل</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {platformBreakdown.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <tr key={row.id}>
+                  <td>
+                    <div className="flex items-center gap-2 font-bold text-[#0F172A]">
                       <span
                         className="h-2.5 w-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: row.color }}
@@ -355,34 +355,32 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                       <span>{row.nameAr}</span>
                     </div>
                   </td>
-                  <td className="py-3 px-3 text-center font-mono tabular-nums font-semibold text-slate-700">
+                  <td className="text-center font-mono tabular-nums font-bold text-[#334155]">
                     {row.ordersCount}
                   </td>
-                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-900">
+                  <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                     {formatCurrency(row.grossSales, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 text-center font-mono tabular-nums font-semibold text-amber-800">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200">
-                      {row.commissionPercent}%
-                    </span>
+                  <td className="text-center font-mono tabular-nums font-bold text-amber-700">
+                    {row.commissionPercent}%
                   </td>
-                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-rose-700">
+                  <td className="font-mono tabular-nums font-bold text-rose-700">
                     {formatCurrency(row.commissionAmount, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-emerald-700">
+                  <td className="font-mono tabular-nums font-bold text-emerald-700">
                     {formatCurrency(row.netDue, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 font-mono tabular-nums font-semibold text-amber-700">
+                  <td className="font-mono tabular-nums font-bold text-amber-700">
                     {formatCurrency(row.pendingAmount, currency, 'egyptian')}
                   </td>
-                  <td className="py-3 px-3 text-center">
+                  <td className="text-center">
                     <button
                       type="button"
                       onClick={() => {
                         setSettleModalPlatform(row.id);
                         setSettleAmount(row.pendingAmount > 0 ? String(row.pendingAmount) : '');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CreditCard className="h-3.5 w-3.5" />
                       <span>تسجيل تحويل بنكي</span>
@@ -396,19 +394,21 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       </div>
 
       {/* Orders Filter & Ledger */}
-      <div className="rounded-xl bg-white border border-slate-200 p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <span>سجل أوردرات المنصات الخارجية (<span className="font-mono tabular-nums">{aggregatorOrders.length}</span> طلب)</span>
+      <div className="md3-card p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
+            <span>
+              سجل أوردرات المنصات الخارجية (
+              <span className="font-mono tabular-nums">{aggregatorOrders.length}</span> طلب)
+            </span>
           </h3>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {/* Filter by Platform */}
             <select
               aria-label="تصفية حسب المنصة"
               value={selectedPlatformFilter}
               onChange={(e) => setSelectedPlatformFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-900"
+              className="h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
             >
               <option value="all">جميع المنصات</option>
               {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => (
@@ -418,45 +418,42 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               ))}
             </select>
 
-            {/* Search */}
-            <div className="relative flex-1 sm:w-56">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute right-3 top-2.5" />
+            <div className="relative flex-1 sm:w-64">
+              <Search className="h-4 w-4 text-[#64748B] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 aria-label="بحث برقم البون أو المنصة"
                 placeholder="بحث برقم البون أو المنصة..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pr-8 pl-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                className="w-full h-10 pr-9 pl-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
         </div>
 
         {aggregatorOrders.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 space-y-2 border-t border-slate-100">
-            <Bike className="h-9 w-9 mx-auto text-slate-300" />
-            <p className="text-sm font-semibold text-slate-600">لا توجد أوردرات مسجلة لهذه المنصة حتى الآن</p>
-            <p className="text-xs text-slate-400">
-              عند اختيار (جاهز، هنقرستيشن، طلبات) من شاشة الكاشير سيتم رصدها وتسجيلها هنا فوراً
-            </p>
-          </div>
+          <EmptyStateView
+            icon={<Bike className="h-5 w-5" />}
+            title="لا توجد أوردرات مسجلة لهذه المنصة حتى الآن"
+            description="عند اختيار (جاهز، هنقرستيشن، طلبات) من شاشة الكاشير سيتم رصدها وتسجيلها هنا فوراً"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+          <div className="md3-table-wrap">
+            <table className="md3-table">
               <thead>
-                <tr className="bg-slate-50 text-slate-600 font-semibold border-y border-slate-200 whitespace-nowrap">
-                  <th className="py-2.5 px-3">رقم الطلب</th>
-                  <th className="py-2.5 px-3">المنصة</th>
-                  <th className="py-2.5 px-3">كود المنصة</th>
-                  <th className="py-2.5 px-3">التاريخ والوقت</th>
-                  <th className="py-2.5 px-3">العميل / السائق</th>
-                  <th className="py-2.5 px-3">الإجمالي</th>
-                  <th className="py-2.5 px-3">العمولة</th>
-                  <th className="py-2.5 px-3">صافي المطعم</th>
+                <tr className="whitespace-nowrap">
+                  <th>رقم الطلب</th>
+                  <th>المنصة</th>
+                  <th>كود المنصة</th>
+                  <th>التاريخ والوقت</th>
+                  <th>العميل / السائق</th>
+                  <th>الإجمالي</th>
+                  <th>العمولة</th>
+                  <th>صافي المطعم</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {aggregatorOrders.map((order) => {
                   const platConf = DEFAULT_DELIVERY_AGGREGATORS.find(
                     (a) => a.id === order.aggregatorPlatform
@@ -469,12 +466,12 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                   const net = Math.max(0, order.total - commAmt);
 
                   return (
-                    <tr key={order.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-slate-900">
+                    <tr key={order.id}>
+                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                         {order.orderNumber}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                      <td>
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
                           {platConf?.color ? (
                             <span
                               className="h-2 w-2 rounded-full shrink-0"
@@ -482,27 +479,27 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                               aria-hidden="true"
                             />
                           ) : (
-                            <Bike className="h-3.5 w-3.5 text-slate-500" />
+                            <Bike className="h-3.5 w-3.5 text-[#64748B]" />
                           )}
                           <span>{platConf?.nameAr || order.aggregatorPlatform}</span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-amber-800">
+                      <td className="font-mono tabular-nums font-bold text-amber-700">
                         {order.aggregatorOrderReference || '—'}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 font-mono tabular-nums text-[11px]" dir="ltr">
+                      <td className="text-[#64748B] font-mono tabular-nums text-[11px]" dir="ltr">
                         {order.timestamp}
                       </td>
-                      <td className="py-2.5 px-3 font-medium text-slate-700">
+                      <td className="font-medium text-[#334155]">
                         {order.customerName || 'عميل المنصة'}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                         {formatCurrency(order.total, currency, 'egyptian')}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-rose-700">
+                      <td className="font-mono tabular-nums font-bold text-rose-700">
                         -{formatCurrency(commAmt, currency, 'egyptian')}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-emerald-700">
+                      <td className="font-mono tabular-nums font-bold text-emerald-700">
                         {formatCurrency(net, currency, 'egyptian')}
                       </td>
                     </tr>
@@ -515,173 +512,127 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       </div>
 
       {/* Settle Modal: Record Received Bank Payout */}
-      {settleModalPlatform && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setSettleModalPlatform(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل استلام تحويل بنكي"
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="font-bold text-slate-900 text-sm">
-                  تسجيل استلام تحويل بنكي
-                </h4>
-                <span className="text-xs text-emerald-700 font-semibold">
-                  · {DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === settleModalPlatform)?.nameAr}
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setSettleModalPlatform(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalShell
+        isOpen={Boolean(settleModalPlatform)}
+        onClose={() => setSettleModalPlatform(null)}
+        title="تسجيل استلام تحويل بنكي"
+        subtitle={
+          settleModalPlatform
+            ? DEFAULT_DELIVERY_AGGREGATORS.find((a) => a.id === settleModalPlatform)?.nameAr
+            : undefined
+        }
+        icon={<CreditCard className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setSettleModalPlatform(null)}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#334155] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={handleRecordSettlement}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Check className="h-4 w-4" />
+              <span>تأكيد وقيد التحويل</span>
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block font-bold text-[#334155] mb-1">
+              المبلغ المحوّل للبنك ({currency}):
+            </label>
+            <input
+              type="number"
+              dir="ltr"
+              value={settleAmount}
+              onChange={(e) => setSettleAmount(e.target.value)}
+              placeholder="0.00"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-sm focus:bg-white focus:outline-none"
+            />
+          </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  المبلغ المحوّل للبنك ({currency}):
-                </label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  value={settleAmount}
-                  onChange={(e) => setSettleAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 text-sm focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  رقم الإشعار / المرجع البنكي (Reference ID):
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={settleBankRef}
-                  onChange={(e) => setSettleBankRef(e.target.value)}
-                  placeholder="TRX-948210"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 text-xs focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setSettleModalPlatform(null)}
-                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={handleRecordSettlement}
-                className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Check className="h-4 w-4" />
-                <span>تأكيد وقيد التحويل</span>
-              </button>
-            </div>
+          <div>
+            <label className="block font-bold text-[#334155] mb-1">
+              رقم الإشعار / المرجع البنكي (Reference ID):
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={settleBankRef}
+              onChange={(e) => setSettleBankRef(e.target.value)}
+              placeholder="TRX-948210"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-xs focus:bg-white focus:outline-none"
+            />
           </div>
         </div>
-      )}
+      </ModalShell>
 
       {/* Commission Configuration Modal */}
-      {showConfigModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setShowConfigModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="ضبط نسب عمولات منصات التوصيل"
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
+      <ModalShell
+        isOpen={showConfigModal}
+        onClose={() => setShowConfigModal(false)}
+        title="ضبط نسب عمولات منصات التوصيل"
+        subtitle="حدد النسبة المئوية المقتطعة لكل منصة لاحتساب صافي الربح تلقائياً"
+        icon={<Settings className="h-4 w-4" />}
+        maxWidthClass="max-w-lg"
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowConfigModal(false)}
+            className="px-5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Settings className="h-4 w-4 text-slate-700" />
-                <span>ضبط نسب عمولات منصات التوصيل</span>
-              </h4>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowConfigModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            <Check className="h-4 w-4" />
+            <span>حفظ وإغلاق</span>
+          </button>
+        }
+      >
+        <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl overflow-hidden">
+          {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => {
+            const currentVal = customCommissions[p.id] ?? p.defaultCommissionPercent;
+            return (
+              <div
+                key={p.id}
+                className="p-3.5 bg-white flex items-center justify-between gap-3 text-xs"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              حدد النسبة المئوية المقتطعة لكل منصة توصيل ليتم احتساب صافي أرباح المطعم في التقارير تلقائياً:
-            </p>
-
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-[60vh] overflow-y-auto">
-              {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => {
-                const currentVal = customCommissions[p.id] ?? p.defaultCommissionPercent;
-                return (
-                  <div
-                    key={p.id}
-                    className="p-3 bg-white flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-3 w-3 rounded-full shrink-0"
-                        style={{ backgroundColor: p.color }}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <div className="font-semibold text-slate-900">{p.nameAr}</div>
-                        <div className="text-[11px] text-slate-500 font-mono">{p.nameEn}</div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-medium text-slate-700">نسبة العمولة:</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        dir="ltr"
-                        value={currentVal}
-                        onChange={(e) =>
-                          handleSaveCommission(p.id, parseFloat(e.target.value) || 0)
-                        }
-                        className="w-16 text-center font-mono tabular-nums font-semibold text-sm p-1.5 rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                      />
-                      <span className="font-semibold text-slate-600">%</span>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="h-3 w-3 rounded-full shrink-0"
+                    style={{ backgroundColor: p.color }}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <div className="font-bold text-[#0F172A]">{p.nameAr}</div>
+                    <div className="text-[11px] text-[#64748B] font-mono">{p.nameEn}</div>
                   </div>
-                );
-              })}
-            </div>
+                </div>
 
-            <div className="flex justify-end pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Check className="h-4 w-4" />
-                <span>حفظ وإغلاق</span>
-              </button>
-            </div>
-          </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-[#475569]">نسبة العمولة:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    dir="ltr"
+                    value={currentVal}
+                    onChange={(e) =>
+                      handleSaveCommission(p.id, parseFloat(e.target.value) || 0)
+                    }
+                    className="w-16 h-9 text-center font-mono tabular-nums font-bold text-sm rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-[#0F172A] focus:bg-white focus:outline-none"
+                  />
+                  <span className="font-bold text-[#475569]">%</span>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      )}
+      </ModalShell>
     </div>
   );
 };

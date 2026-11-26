@@ -134,6 +134,10 @@ export interface ShiftExpectedSummary {
 let saleCommitLockUntilMs = 0;
 
 function parseZReportTimestampMs(zReport: ShiftZReport): number {
+  if (zReport.createdAtIso) {
+    const isoTs = Date.parse(zReport.createdAtIso);
+    if (Number.isFinite(isoTs)) return isoTs;
+  }
   const idStr = String(zReport.id || '').trim();
   const match = /^z(?:-report)?-(\d+)/.exec(idStr);
   if (match) {
@@ -738,12 +742,12 @@ export function calculateShiftExpectedSummary(params: {
     addMoney(params.openingFloat, cashSales),
     params.totalExpensesAndPayouts
   );
+  // Countable tenders physically reconciled by cashier at shift close (Cash drawer + Card/POS + Wallets)
+  // Deferred/receivable settlements (Tabby, Tamara, Store Credit, External Aggregators) are tracked in their own fields.
   const totalExpectedAllMethods = sumMoney([
     expectedCashInDrawer,
     visaSales,
     instapaySales,
-    tabbySales,
-    tamaraSales,
   ]);
 
   return {
@@ -813,6 +817,7 @@ export function closeShiftSessionAndBuildZReport(params: {
 
   clearActiveShiftSession();
 
+  const closedIso = new Date().toISOString();
   return {
     id: `z-${Date.now()}`,
     shiftNumber,
@@ -823,6 +828,7 @@ export function closeShiftSessionAndBuildZReport(params: {
       hour: '2-digit',
       minute: '2-digit',
     }),
+    createdAtIso: closedIso,
     branch: params.branchName,
     cashierName: params.cashierName,
     openingCash: roundMoney(params.openingFloat),

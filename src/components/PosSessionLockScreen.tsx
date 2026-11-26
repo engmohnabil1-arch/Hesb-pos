@@ -144,16 +144,16 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="قفل جلسة الكاشير"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0B0F14]/95 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F172A]/95 backdrop-blur-xs p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0B0F14] p-6 shadow-2xl space-y-5 my-auto text-white">
+      <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F172A] p-6 shadow-2xl space-y-5 my-auto text-white">
         {/* Header */}
         <div className="flex flex-col items-center text-center space-y-2 pb-1">
-          <div className="h-12 w-12 rounded-xl bg-[#131A22] border border-emerald-500/35 flex items-center justify-center text-emerald-400">
+          <div className="h-12 w-12 rounded-xl bg-[#162032] border border-emerald-500/35 flex items-center justify-center text-emerald-400">
             <Lock className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white">قفل جلسة الكاشير</h3>
+            <h3 className="text-base font-extrabold text-white">قفل جلسة الكاشير</h3>
             <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
               الشاشة مقفولة — أدخل رمز الدخول (PIN) لفتح شاشة الكاشير
             </p>
@@ -178,7 +178,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
         {/* PIN Dots Indicator */}
         <div className="text-center py-1">
           <div
-            className={`inline-flex items-center justify-center gap-4 px-6 py-3 rounded-xl bg-[#131A22] border border-white/10 ${
+            className={`inline-flex items-center justify-center gap-4 px-6 py-3 rounded-xl bg-[#162032] border border-white/10 ${
               isPinShaking ? 'animate-shake border-rose-500 bg-rose-950/30' : ''
             }`}
             dir="ltr"
@@ -191,7 +191,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
                   className={`h-4 w-4 rounded-full transition-transform duration-150 ${
                     isFilled
                       ? 'bg-emerald-400 scale-110 shadow-[0_0_10px_rgba(52,211,153,0.45)]'
-                      : 'bg-[#0B0F14] border border-white/20'
+                      : 'bg-[#0F172A] border border-white/20'
                   }`}
                 />
               );

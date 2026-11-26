@@ -12,6 +12,7 @@ import {
   setLogLevel,
   collection,
   doc,
+  deleteDoc,
   getDoc,
   getDocs,
   getDocFromCache,
@@ -23,6 +24,7 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
+import { collectSectorHubsSnapshot } from './sectorHubSync';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   Order,
@@ -494,6 +496,10 @@ export interface WorkspaceCloudPayload {
   deliveryCustomers?: DeliveryCustomer[];
   drivers?: DeliveryDriver[];
   pairedDevices?: PairedPosDevice[];
+  hubs?: Record<string, unknown>;
+  overflowChunkCount?: number;
+  overflowVersion?: number;
+  chunkedFields?: string[];
   syncSourceRole?: 'cashier' | 'admin';
   lastDeviceSyncIso: string;
 }
@@ -563,6 +569,175 @@ function stripUndefinedDeep<T>(value: T): T {
   return value;
 }
 
+const FIRESTORE_PARENT_UTF8_BUDGET = 720_000;
+const FIRESTORE_CHUNK_UTF8_BUDGET = 320_000;
+const FIRESTORE_CHUNK_MAX_ITEMS = 450;
+
+const utf8Encoder = new TextEncoder();
+function estimateUtf8Bytes(value: unknown): number {
+  try {
+    return utf8Encoder.encode(JSON.stringify(value)).length;
+  } catch {
+    return 0;
+  }
+}
+
+interface WorkspaceChunkWriteSpec {
+  chunkId: string;
+  chunkIndex: number;
+  version: number;
+  collectionName: string;
+  items: Array<Record<string, unknown>>;
+}
+
+function splitCollectionIntoChunks(
+  collectionName: string,
+  items: unknown[],
+  startIndex: number,
+  version: number
+): WorkspaceChunkWriteSpec[] {
+  const chunks: WorkspaceChunkWriteSpec[] = [];
+  let currentBatch: Array<Record<string, unknown>> = [];
+  let currentBytes = 128;
+
+  const flushBatch = () => {
+    if (currentBatch.length === 0) return;
+    const chunkIndex = startIndex + chunks.length;
+    chunks.push({
+      chunkId: `chunk_${String(chunkIndex).padStart(3, '0')}`,
+      chunkIndex,
+      version,
+      collectionName,
+      items: currentBatch,
+    });
+    currentBatch = [];
+    currentBytes = 128;
+  };
+
+  for (const rawItem of items) {
+    const normalizedItem: Record<string, unknown> =
+      rawItem && typeof rawItem === 'object' && !Array.isArray(rawItem)
+        ? (rawItem as Record<string, unknown>)
+        : { value: rawItem };
+    const itemBytes = Math.max(8, estimateUtf8Bytes(normalizedItem));
+    if (
+      currentBatch.length > 0 &&
+      (currentBatch.length >= FIRESTORE_CHUNK_MAX_ITEMS ||
+        currentBytes + itemBytes > FIRESTORE_CHUNK_UTF8_BUDGET)
+    ) {
+      flushBatch();
+    }
+    currentBatch.push(normalizedItem);
+    currentBytes += itemBytes;
+  }
+  flushBatch();
+  return chunks;
+}
+
+function splitHubsIntoChunks(
+  hubs: Record<string, unknown>,
+  startIndex: number,
+  version: number
+): WorkspaceChunkWriteSpec[] {
+  const hubItems: Array<Record<string, unknown>> = [];
+  for (const [hubKey, val] of Object.entries(hubs)) {
+    const entryBytes = estimateUtf8Bytes({ hubKey, value: val });
+    if (Array.isArray(val) && entryBytes > FIRESTORE_CHUNK_UTF8_BUDGET && val.length > 1) {
+      const subChunks = splitCollectionIntoChunks(hubKey, val, 0, version);
+      const totalSlices = subChunks.length;
+      subChunks.forEach((sc, sliceIndex) => {
+        hubItems.push({
+          hubKey,
+          sliceIndex,
+          totalSlices,
+          itemsSlice: sc.items,
+        });
+      });
+    } else {
+      hubItems.push({ hubKey, value: val });
+    }
+  }
+  return splitCollectionIntoChunks('hubs', hubItems, startIndex, version);
+}
+
+function buildShardedWorkspacePayload(
+  fullPayload: WorkspaceCloudPayload,
+  version: number
+): {
+  parentPayload: WorkspaceCloudPayload;
+  chunks: WorkspaceChunkWriteSpec[];
+} {
+  if (estimateUtf8Bytes(fullPayload) <= FIRESTORE_PARENT_UTF8_BUDGET) {
+    return {
+      parentPayload: {
+        ...fullPayload,
+        overflowChunkCount: 0,
+        overflowVersion: 0,
+        chunkedFields: [],
+      },
+      chunks: [],
+    };
+  }
+
+  const parentPayload: WorkspaceCloudPayload = { ...fullPayload };
+  const chunks: WorkspaceChunkWriteSpec[] = [];
+  const chunkedFields: string[] = [];
+
+  const shardCandidateArrays: Array<keyof WorkspaceCloudPayload> = [
+    'orders',
+    'products',
+    'deliveryCustomers',
+    'expenses',
+    'zReports',
+    'wholesaleCustomers',
+    'suppliers',
+    'kdsTickets',
+    'employees',
+    'tables',
+    'drivers',
+    'pairedDevices',
+  ];
+
+  // Offload heaviest collections first until parent document comfortably fits < 720 KB
+  const sortedArrayKeys = [...shardCandidateArrays].sort((a, b) => {
+    const sa = estimateUtf8Bytes(parentPayload[a]);
+    const sb = estimateUtf8Bytes(parentPayload[b]);
+    return sb - sa;
+  });
+
+  for (const fieldKey of sortedArrayKeys) {
+    if (estimateUtf8Bytes(parentPayload) <= FIRESTORE_PARENT_UTF8_BUDGET) break;
+    const arr = parentPayload[fieldKey];
+    if (!Array.isArray(arr) || arr.length === 0) continue;
+    const fieldChunks = splitCollectionIntoChunks(
+      String(fieldKey),
+      arr,
+      chunks.length,
+      version
+    );
+    chunks.push(...fieldChunks);
+    chunkedFields.push(String(fieldKey));
+    (parentPayload as unknown as Record<string, unknown>)[String(fieldKey)] = [];
+  }
+
+  if (
+    estimateUtf8Bytes(parentPayload) > FIRESTORE_PARENT_UTF8_BUDGET &&
+    parentPayload.hubs &&
+    Object.keys(parentPayload.hubs).length > 0
+  ) {
+    const hubChunks = splitHubsIntoChunks(parentPayload.hubs, chunks.length, version);
+    chunks.push(...hubChunks);
+    chunkedFields.push('hubs');
+    parentPayload.hubs = {};
+  }
+
+  parentPayload.overflowChunkCount = chunks.length;
+  parentPayload.overflowVersion = chunks.length > 0 ? version : 0;
+  parentPayload.chunkedFields = chunkedFields;
+
+  return { parentPayload, chunks };
+}
+
 export async function pushWorkspaceToCloud(params: {
   user: User;
   brandName: string;
@@ -579,6 +754,7 @@ export async function pushWorkspaceToCloud(params: {
   deliveryCustomers?: DeliveryCustomer[];
   drivers?: DeliveryDriver[];
   pairedDevices?: PairedPosDevice[];
+  hubs?: Record<string, unknown>;
   syncSourceRole?: 'cashier' | 'admin';
 }): Promise<void> {
   const {
@@ -597,6 +773,7 @@ export async function pushWorkspaceToCloud(params: {
     deliveryCustomers = [],
     drivers = [],
     pairedDevices = [],
+    hubs,
     syncSourceRole = 'admin',
   } = params;
   const workspaceId = getActiveStoreCloudCode(user.uid);
@@ -618,124 +795,215 @@ export async function pushWorkspaceToCloud(params: {
     return;
   }
 
+  const effectiveHubs = hubs ?? collectSectorHubsSnapshot();
+  const cleanOwnerId = sanitizeId(user.uid, 128);
+  let previousChunkCount = 0;
+  let writtenChunkCount = 0;
+
   try {
-    // [P2] ACID: read + merge + write must be a single runTransaction with
-    // rollback. A plain getDoc() -> setDoc()/updateDoc() pair lets two branches
-    // or two devices push at the same time and silently overwrite each other's
-    // ordersCount / totalRevenue / activeTicketsCount (lost update race).
+    // [P2] ACID transaction read + merge + write (with complete datasets and native chunking if > 720 KB).
     await runTransaction(db, async (tx) => {
-    let existingSnap;
-    try {
-      existingSnap = await tx.get(docRef);
-    } catch (readErr) {
-      if (isOfflineOrUnavailableError(readErr)) {
+      let existingSnap;
+      try {
+        existingSnap = await tx.get(docRef);
+      } catch (readErr) {
+        if (isOfflineOrUnavailableError(readErr)) {
+          try {
+            existingSnap = await getDocFromCache(docRef);
+          } catch {
+            return;
+          }
+        } else {
+          throw readErr;
+        }
+      }
+      if (!existingSnap.exists()) {
         try {
-          existingSnap = await getDocFromCache(docRef);
+          const confirmed = await getDoc(docRef);
+          if (confirmed.exists()) existingSnap = confirmed;
         } catch {
-          // Offline and no cached copy yet; skip cloud push until connection resumes
           return;
         }
+      }
+
+      let existingPayload = existingSnap.exists()
+        ? (existingSnap.data()?.syncPayload as WorkspaceCloudPayload | undefined)
+        : undefined;
+
+      // Reassemble previous sharded products/pairedDevices if Cashier needs Master Catalog
+      if (
+        syncSourceRole === 'cashier' &&
+        existingPayload &&
+        Number(existingPayload.overflowChunkCount || 0) > 0 &&
+        existingPayload.overflowVersion
+      ) {
+        try {
+          const qChunks = query(
+            collection(db, 'workspaces', workspaceId, 'chunks'),
+            where('ownerId', '==', existingSnap.data()?.ownerId || cleanOwnerId)
+          );
+          const chunkSnap = await getDocs(qChunks);
+          const matchingDocs = chunkSnap.docs
+            .map((d) => d.data())
+            .filter((cd) => Number(cd.version) === Number(existingPayload?.overflowVersion))
+            .sort((a, b) => Number(a.chunkIndex || 0) - Number(b.chunkIndex || 0));
+          const rebuiltProducts: Product[] = [];
+          const rebuiltDevices: PairedPosDevice[] = [];
+          for (const cd of matchingDocs) {
+            if (cd.collectionName === 'products' && Array.isArray(cd.items)) {
+              rebuiltProducts.push(...(cd.items as Product[]));
+            } else if (cd.collectionName === 'pairedDevices' && Array.isArray(cd.items)) {
+              rebuiltDevices.push(...(cd.items as PairedPosDevice[]));
+            }
+          }
+          existingPayload = {
+            ...existingPayload,
+            products:
+              rebuiltProducts.length > 0 ? rebuiltProducts : existingPayload.products,
+            pairedDevices:
+              rebuiltDevices.length > 0 ? rebuiltDevices : existingPayload.pairedDevices,
+          };
+        } catch {
+          // fallback to parent fields if chunk read fails
+        }
+      }
+
+      previousChunkCount = Number(existingPayload?.overflowChunkCount || 0);
+
+      const mergedProducts =
+        syncSourceRole === 'cashier' &&
+        existingPayload?.products &&
+        existingPayload.products.length > 0
+          ? existingPayload.products.map((adminProd) => {
+              const localProd = products.find((p) => p.id === adminProd.id);
+              return localProd
+                ? { ...adminProd, stock: localProd.stock }
+                : adminProd;
+            })
+          : products;
+
+      const mergedDevices =
+        syncSourceRole === 'cashier' &&
+        existingPayload?.pairedDevices &&
+        existingPayload.pairedDevices.length > 0
+          ? existingPayload.pairedDevices.map((d) => {
+              const localDev = pairedDevices.find((ld) => ld.id === d.id);
+              return localDev
+                ? {
+                    ...d,
+                    isOnline: true,
+                    lastSyncIso: new Date().toISOString(),
+                    activeCashierName: localDev.activeCashierName || d.activeCashierName,
+                  }
+                : d;
+            })
+          : pairedDevices;
+
+      // Full uncapped datasets cleaned of undefined values and oversized base64 data URIs
+      const fullPayload: WorkspaceCloudPayload = stripUndefinedDeep({
+        orders,
+        kdsTickets,
+        tables,
+        products: mergedProducts,
+        expenses,
+        zReports,
+        suppliers,
+        employees,
+        wholesaleCustomers,
+        deliveryCustomers,
+        drivers,
+        pairedDevices: mergedDevices,
+        hubs: effectiveHubs,
+        overflowChunkCount: 0,
+        overflowVersion: 0,
+        chunkedFields: [],
+        syncSourceRole,
+        lastDeviceSyncIso: new Date().toISOString(),
+      });
+
+      const overflowVersion = Date.now();
+      const { parentPayload, chunks } = buildShardedWorkspacePayload(
+        fullPayload,
+        overflowVersion
+      );
+      writtenChunkCount = chunks.length;
+
+      // Pre-read any chunk refs before writes (Firestore transaction requirement: all reads before writes)
+      const chunkRefs = chunks.map((c) =>
+        doc(db, 'workspaces', workspaceId, 'chunks', c.chunkId)
+      );
+      const chunkExistingSnaps =
+        chunkRefs.length > 0
+          ? await Promise.all(chunkRefs.map((ref) => tx.get(ref)))
+          : [];
+
+      const docOwnerId =
+        (existingSnap.exists() && String(existingSnap.data()?.ownerId || '')) ||
+        cleanOwnerId;
+
+      if (!existingSnap.exists()) {
+        tx.set(docRef, {
+          ownerId: cleanOwnerId,
+          ownerEmail: safeEmail,
+          brandName: safeBrand,
+          branchId: safeBranch,
+          ordersCount: Math.max(0, orders.length),
+          totalRevenue,
+          activeTicketsCount,
+          syncPayload: parentPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       } else {
-        throw readErr;
+        tx.update(docRef, {
+          ownerEmail: safeEmail,
+          brandName: safeBrand,
+          branchId: safeBranch,
+          ordersCount: Math.max(0, orders.length),
+          totalRevenue,
+          activeTicketsCount,
+          syncPayload: parentPayload,
+          updatedAt: serverTimestamp(),
+        });
       }
-    }
-    if (!existingSnap.exists()) {
-      // [P2] An "empty" baseline is only trustworthy when the SERVER answered.
-      // While the client is unreachable, tx.get / getDocFromCache / getDocFromServer
-      // can all return a phantom "document does not exist" without throwing
-      // (reproduced on the emulator), and blindly setting from that phantom REPLACES
-      // the real server document — catalog, ownerId, createdAt and counters — when
-      // the queued write flushes on reconnect (observed as a 10 -> 1 product wipe).
-      // Plain getDoc serves cached data when it has any and otherwise requires the
-      // server, so it THROWS when unreachable: skip; the next online push merges.
-      try {
-        const confirmed = await getDoc(docRef);
-        if (confirmed.exists()) existingSnap = confirmed;
-      } catch {
-        return;
-      }
-    }
 
-    const existingPayload = existingSnap.exists()
-      ? (existingSnap.data()?.syncPayload as WorkspaceCloudPayload | undefined)
-      : undefined;
-
-    // SMART SPLIT SYNC (Foodics / Odoo Architecture):
-    // When Cashier pushes upward (⬆️), preserve Admin's Master Catalog (products, suppliers, device status)
-    // while updating Orders, KDS Tickets, Tables, Expenses, Z-Reports, and Employee Attendance!
-    const mergedProducts =
-      syncSourceRole === 'cashier' &&
-      existingPayload?.products &&
-      existingPayload.products.length > 0
-        ? existingPayload.products.map((adminProd) => {
-            const localProd = products.find((p) => p.id === adminProd.id);
-            return localProd
-              ? { ...adminProd, stock: localProd.stock }
-              : adminProd;
-          })
-        : products;
-
-    const mergedDevices =
-      syncSourceRole === 'cashier' &&
-      existingPayload?.pairedDevices &&
-      existingPayload.pairedDevices.length > 0
-        ? existingPayload.pairedDevices.map((d) => {
-            const localDev = pairedDevices.find((ld) => ld.id === d.id);
-            return localDev
-              ? {
-                  ...d,
-                  isOnline: true,
-                  lastSyncIso: new Date().toISOString(),
-                  activeCashierName: localDev.activeCashierName || d.activeCashierName,
-                }
-              : d;
-          })
-        : pairedDevices;
-
-    // Keep payload compact, free of undefined values, and well within 1MB Firestore document limit
-    const syncPayload: WorkspaceCloudPayload = stripUndefinedDeep({
-      orders: orders.slice(0, 80),
-      kdsTickets: kdsTickets.slice(0, 40),
-      tables: tables.slice(0, 60),
-      products: mergedProducts.slice(0, 120),
-      expenses: expenses.slice(0, 60),
-      zReports: zReports.slice(0, 30),
-      suppliers: suppliers.slice(0, 40),
-      employees: employees.slice(0, 40),
-      wholesaleCustomers: wholesaleCustomers.slice(0, 40),
-      deliveryCustomers: deliveryCustomers.slice(0, 60),
-      drivers: drivers.slice(0, 30),
-      pairedDevices: mergedDevices.slice(0, 25),
-      syncSourceRole,
-      lastDeviceSyncIso: new Date().toISOString(),
+      chunks.forEach((chunkSpec, idx) => {
+        const cRef = chunkRefs[idx];
+        const cSnap = chunkExistingSnaps[idx];
+        if (!cSnap || !cSnap.exists()) {
+          tx.set(cRef, {
+            ownerId: docOwnerId,
+            workspaceId,
+            chunkId: chunkSpec.chunkId,
+            chunkIndex: chunkSpec.chunkIndex,
+            version: chunkSpec.version,
+            collectionName: chunkSpec.collectionName,
+            items: chunkSpec.items,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.update(cRef, {
+            chunkIndex: chunkSpec.chunkIndex,
+            version: chunkSpec.version,
+            collectionName: chunkSpec.collectionName,
+            items: chunkSpec.items,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      });
     });
 
-    if (!existingSnap.exists()) {
-      tx.set(docRef, {
-        ownerId: sanitizeId(user.uid, 128),
-        ownerEmail: safeEmail,
-        brandName: safeBrand,
-        branchId: safeBranch,
-        ordersCount: Math.max(0, orders.length),
-        totalRevenue,
-        activeTicketsCount,
-        syncPayload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      tx.update(docRef, {
-        ownerEmail: safeEmail,
-        brandName: safeBrand,
-        branchId: safeBranch,
-        ordersCount: Math.max(0, orders.length),
-        totalRevenue,
-        activeTicketsCount,
-        syncPayload,
-        updatedAt: serverTimestamp(),
-      });
+    if (previousChunkCount > writtenChunkCount) {
+      const staleDeletes: Array<Promise<void>> = [];
+      for (let idx = writtenChunkCount; idx < previousChunkCount; idx++) {
+        const chunkId = `chunk_${String(idx).padStart(3, '0')}`;
+        staleDeletes.push(
+          deleteDoc(doc(db, 'workspaces', workspaceId, 'chunks', chunkId)).catch(() => {})
+        );
+      }
+      await Promise.allSettled(staleDeletes);
     }
-    });
   } catch (error) {
     if (isOfflineOrUnavailableError(error)) {
       return;
@@ -752,15 +1020,87 @@ export function subscribeToWorkspaceCloud(
   const workspaceId = getActiveStoreCloudCode(user.uid);
   const docPath = `workspaces/${workspaceId}`;
   const docRef = doc(db, 'workspaces', workspaceId);
+  const cleanUid = sanitizeId(user.uid, 128);
+  let activeSnapshotSeq = 0;
 
   return onSnapshot(
     docRef,
-    (snapshot) => {
+    async (snapshot) => {
       if (!snapshot.exists()) return;
       const data = snapshot.data();
-      if (data && data.syncPayload) {
-        onRemoteUpdate(data.syncPayload as WorkspaceCloudPayload, {
-          updatedAtIso: data.syncPayload.lastDeviceSyncIso || new Date().toISOString(),
+      if (!data || !data.syncPayload) return;
+
+      const seq = ++activeSnapshotSeq;
+      const basePayload = { ...(data.syncPayload as WorkspaceCloudPayload) };
+      const overflowCount = Number(basePayload.overflowChunkCount || 0);
+      const overflowVer = Number(basePayload.overflowVersion || 0);
+
+      if (overflowCount > 0 && overflowVer > 0) {
+        try {
+          const docOwnerId = String(data.ownerId || cleanUid);
+          const qChunks = query(
+            collection(db, 'workspaces', workspaceId, 'chunks'),
+            where('ownerId', '==', docOwnerId)
+          );
+          const chunksSnap = await getDocs(qChunks);
+          if (seq !== activeSnapshotSeq) return; // superseded by newer snapshot
+
+          const sortedChunks = chunksSnap.docs
+            .map((d) => d.data())
+            .filter((cd) => Number(cd.version) === overflowVer)
+            .sort((a, b) => Number(a.chunkIndex || 0) - Number(b.chunkIndex || 0));
+
+          const chunkedFields = Array.isArray(basePayload.chunkedFields)
+            ? basePayload.chunkedFields
+            : [];
+          for (const fieldName of chunkedFields) {
+            if (fieldName === 'hubs') {
+              basePayload.hubs = {};
+            } else {
+              (basePayload as unknown as Record<string, unknown>)[fieldName] = [];
+            }
+          }
+
+          const slicedHubBuckets: Record<string, Array<{ sliceIndex: number; items: unknown[] }>> = {};
+          for (const cd of sortedChunks) {
+            const colName = String(cd.collectionName || '');
+            const items = Array.isArray(cd.items) ? cd.items : [];
+            if (colName === 'hubs') {
+              const targetHubs = (basePayload.hubs || {}) as Record<string, unknown>;
+              for (const entry of items as Array<Record<string, unknown>>) {
+                const hubKey = typeof entry.hubKey === 'string' ? entry.hubKey : '';
+                if (!hubKey) continue;
+                if (Array.isArray(entry.itemsSlice)) {
+                  if (!slicedHubBuckets[hubKey]) slicedHubBuckets[hubKey] = [];
+                  slicedHubBuckets[hubKey].push({
+                    sliceIndex: Number(entry.sliceIndex || 0),
+                    items: entry.itemsSlice,
+                  });
+                } else if ('value' in entry) {
+                  targetHubs[hubKey] = entry.value;
+                }
+              }
+              basePayload.hubs = targetHubs;
+            } else if (colName) {
+              const prevArr = (basePayload as unknown as Record<string, unknown>)[colName];
+              const combined = Array.isArray(prevArr) ? [...prevArr, ...items] : [...items];
+              (basePayload as unknown as Record<string, unknown>)[colName] = combined;
+            }
+          }
+
+          for (const [hubKey, slices] of Object.entries(slicedHubBuckets)) {
+            slices.sort((a, b) => a.sliceIndex - b.sliceIndex);
+            basePayload.hubs = basePayload.hubs || {};
+            basePayload.hubs[hubKey] = slices.flatMap((s) => s.items);
+          }
+        } catch {
+          // If chunks fail to load temporarily, emit inline basePayload rather than dropping updates
+        }
+      }
+
+      if (seq === activeSnapshotSeq) {
+        onRemoteUpdate(basePayload, {
+          updatedAtIso: basePayload.lastDeviceSyncIso || new Date().toISOString(),
         });
       }
     },
@@ -1921,8 +2261,7 @@ export function subscribeToStoreRealtimeFeed(
             })),
           };
         })
-        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''))
-        .slice(0, 120);
+        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
       onFeedUpdate({
         storeId,
         recentOrders,
@@ -1966,8 +2305,7 @@ export function subscribeToStoreRealtimeFeed(
             notes: String(data.notes || ''),
           };
         })
-        .sort((a, b) => b.id.localeCompare(a.id))
-        .slice(0, 60);
+        .sort((a, b) => b.id.localeCompare(a.id));
       onFeedUpdate({
         storeId,
         recentZReports,
@@ -1999,8 +2337,7 @@ export function subscribeToStoreRealtimeFeed(
             isEdited: Boolean(data.isEdited),
           };
         })
-        .sort((a, b) => b.id.localeCompare(a.id))
-        .slice(0, 100);
+        .sort((a, b) => b.id.localeCompare(a.id));
       onFeedUpdate({
         storeId,
         recentExpenses,
@@ -2034,8 +2371,7 @@ export function subscribeToStoreRealtimeFeed(
             isWaste: Boolean(data.isWaste),
           };
         })
-        .sort((a, b) => b.id.localeCompare(a.id))
-        .slice(0, 80);
+        .sort((a, b) => b.id.localeCompare(a.id));
       onFeedUpdate({
         storeId,
         recentAuditLogs,

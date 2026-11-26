@@ -16,27 +16,34 @@ html, body {
   .activity-restaurant_cafe,
   .activity-both {
     color-scheme: light;
-    --hesba-canvas: #F4F4F2;
+    /* MD3 + Modern Enterprise SaaS Surface Hierarchy (60-30-10) */
+    --hesba-canvas: #F6F7F9;
     --hesba-surface: #FFFFFF;
-    --hesba-surface-subtle: #F9F9F7;
-    --hesba-border: #E4E4DF;
-    --hesba-border-strong: #CECEC6;
-    --hesba-obsidian: #0B0F14;
-    --hesba-obsidian-2: #131A22;
-    --hesba-obsidian-3: #1B2430;
+    --hesba-surface-subtle: #F8FAFC;
+    --hesba-surface-container: #F1F5F9;
+    --hesba-surface-container-high: #E2E8F0;
+    --hesba-border: #E5E7EB;
+    --hesba-border-strong: #CBD5E1;
+
+    /* Refined Obsidian Carbon Rail & Anchor Surfaces */
+    --hesba-obsidian: #0F172A;
+    --hesba-obsidian-2: #162032;
+    --hesba-obsidian-3: #1E293B;
     --hesba-obsidian-border: rgba(255, 255, 255, 0.09);
 
-    --hesba-primary: #0B0F14;
+    /* Semantic & Calibrated Sector Accents */
+    --hesba-primary: #0F172A;
     --hesba-secondary: #059669;
-    --hesba-accent: #D97706;
-    --hesba-accent-hover: #B45309;
-    --hesba-accent-on-dark: #FBBF24;
-    --hesba-bg: #F4F4F2;
+    --hesba-accent: #059669;
+    --hesba-accent-hover: #047857;
+    --hesba-accent-on-dark: #34D399;
+    --hesba-bg: #F6F7F9;
     --hesba-card: #FFFFFF;
-    --hesba-text: #0B0F14;
-    --hesba-tint: #FEF3C7;
-    --hesba-tint-border: #FDE68A;
-    --hesba-shadow-rgb: 11, 15, 20;
+    --hesba-text: #0F172A;
+    --hesba-text-muted: #64748B;
+    --hesba-tint: #ECFDF5;
+    --hesba-tint-border: #A7F3D0;
+    --hesba-shadow-rgb: 15, 23, 42;
     --hesba-success: #059669;
     --hesba-warning: #D97706;
     --hesba-danger: #DC2626;
@@ -165,21 +172,26 @@ html, body {
   }
 
   body {
-    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
-    background-color: var(--hesba-canvas, #F4F4F2);
-    color: #0B0F14;
+    font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    background-color: var(--hesba-canvas, #F6F7F9);
+    color: #0F172A;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: 0;
     margin: 0;
   }
+
+  h1, h2, h3, h4 {
+    font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
 }
 
 /* ==========================================================================
-   HESBA HYBRID EXECUTIVE POS ARCHITECTURE (60-30-10 COLOR DISCIPLINE)
-   - 60% Warm Architectural Daylight Canvas (#F4F4F2)
-   - 30% Dual Contrast Surfaces: Crisp White (#FFFFFF) + Obsidian Carbon (#0B0F14 / #131A22)
-   - 10% Calibrated High-Intent Sector Accent (--hesba-accent / --hesba-accent-on-dark)
+   HESBA MATERIAL DESIGN 3 + ENTERPRISE SAAS POS DESIGN SYSTEM
+   - 60% Crisp Daylight Canvas (#F6F7F9)
+   - 30% Elevated White Cards (#FFFFFF) + Refined Slate Obsidian Rail (#0F172A)
+   - 10% High-Intent Sector Accent (--hesba-accent / --hesba-accent-on-dark)
    ========================================================================== */
 
 .font-mono {
@@ -193,59 +205,132 @@ html, body {
   font-feature-settings: "tnum" 1, "lnum" 1 !important;
 }
 
-/* Clean Architectural Daylight Surface (1px hairline, single elevation) */
+/* MD3 Surface Cards (Single-Elevation, Crisp Hairline Border, Zero Nesting Clutter) */
+.md3-card,
 .hesba-surface,
 .hisba-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E4E4DF;
-  border-radius: 14px;
+  background-color: var(--hesba-surface, #FFFFFF);
+  border: 1px solid var(--hesba-border, #E5E7EB);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.md3-card-interactive {
+  background-color: var(--hesba-surface, #FFFFFF);
+  border: 1px solid var(--hesba-border, #E5E7EB);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.md3-card-interactive:hover {
+  border-color: var(--hesba-border-strong, #CBD5E1);
+  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.08);
 }
 
 .hisba-card-elevated {
   background-color: #FFFFFF;
-  border: 1px solid #E4E4DF;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px -4px rgba(11, 15, 20, 0.06);
+  border: 1px solid #E5E7EB;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.08);
 }
 
-/* Obsidian Carbon Command Zones (Sidebar Rail, Hero Cockpit, Hardware Keypad, POS Checkout) */
+/* MD3 Segmented Filter / Tab Container */
+.md3-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: var(--hesba-surface-container, #F1F5F9);
+  border: 1px solid var(--hesba-border, #E5E7EB);
+}
+
+/* Enterprise Data Table Primitives */
+.md3-table-wrap {
+  overflow-x: auto;
+  border-radius: 16px;
+  border: 1px solid var(--hesba-border, #E5E7EB);
+  background-color: #FFFFFF;
+}
+
+.md3-table {
+  width: 100%;
+  text-align: right;
+  font-size: 0.75rem;
+  border-collapse: collapse;
+}
+
+.md3-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: #F8FAFC;
+  color: #475569;
+  font-weight: 700;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid #E5E7EB;
+  white-space: nowrap;
+}
+
+.md3-table tbody tr {
+  border-bottom: 1px solid #F1F5F9;
+  transition: background-color 0.12s ease;
+}
+
+.md3-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.md3-table tbody tr:hover {
+  background-color: #F8FAFC;
+}
+
+.md3-table tbody td {
+  padding: 0.75rem 0.875rem;
+  vertical-align: middle;
+}
+
+/* Obsidian Carbon Command Zones */
 .hesba-obsidian-panel {
-  background-color: #0B0F14;
+  background-color: #0F172A;
   color: #F8FAFC;
   border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .hesba-obsidian-card {
-  background-color: #131A22;
+  background-color: #162032;
   color: #F8FAFC;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .hesba-obsidian-key {
-  background-color: #161F29;
+  background-color: #1A2639;
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 .hesba-obsidian-key:hover:not(:disabled) {
-  background-color: #1E2A37;
-  border-color: rgba(255, 255, 255, 0.18);
+  background-color: #23334B;
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 /* Reusable Interactive Tile */
 .titan-card {
   background-color: #FFFFFF;
-  border: 1px solid #E4E4DF;
-  border-radius: 12px;
-  transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #E5E7EB;
+  border-radius: 14px;
+  transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .titan-card:hover {
-  border-color: #CECEC6;
-  box-shadow: 0 4px 12px -4px rgba(11, 15, 20, 0.07);
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.08);
 }
 .titan-card-dark {
-  background-color: #0B0F14;
+  background-color: #0F172A;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 12px;
+  border-radius: 14px;
   color: #F8FAFC;
 }
 .titan-btn-action {
@@ -263,7 +348,7 @@ html, body {
   transform: scale(0.98);
 }
 
-/* Status Indicator Pip (No decorative pulsing) */
+/* Status Indicator Pip (Static solid telemetry dot - no pulsing clutter) */
 .hisba-status-pip {
   display: inline-block;
   width: 7px;
@@ -285,21 +370,21 @@ html, body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D0D0C8;
+  background: #CBD5E1;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #A8A89E;
+  background: #94A3B8;
 }
 
-/* Clean Daylight Form Inputs (Scoped away from Obsidian dark zones) */
+/* Clean Daylight Form Inputs (MD3 Filled-Outline Hybrid, Scoped away from Obsidian dark zones) */
 @layer base {
   input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input),
   select:not(.hisba-luxury-input):not(.hesba-obsidian-input),
   textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input) {
     background-color: #FFFFFF;
-    color: #0B0F14;
-    border-color: #D4D4CE;
+    color: #0F172A;
+    border-color: #CBD5E1;
     font-weight: 600;
   }
 }
@@ -317,6 +402,14 @@ textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input)::placeholder {
   color: #94A3B8 !important;
 }
 
+/* Accessible Focus Rings */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--hesba-accent, #059669);
+  outline-offset: 2px;
+}
+
 /* Fast Micro-Interaction Latency Budget (<= 140ms) */
 button {
   transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
@@ -328,6 +421,14 @@ button {
 
 button:not(:disabled):active {
   transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -348,10 +449,10 @@ button:not(:disabled):active {
 /* Official Hesba Brand Logo Badge */
 .hesba-logo-badge.hesba-theme-white {
   background: #FFFFFF;
-  border: 1px solid #E4E4DF;
+  border: 1px solid #E5E7EB;
 }
 .hesba-logo-badge.hesba-theme-white .hesba-main-word {
-  color: #0B0F14;
+  color: #0F172A;
 }
 .hesba-logo-badge.hesba-theme-white .hesba-sub-word {
   color: #64748B;
@@ -360,7 +461,7 @@ button:not(:disabled):active {
 .hesba-logo-badge.hesba-theme-obsidian,
 .hesba-logo-badge.hesba-theme-crimson,
 .hesba-logo-badge.hesba-theme-dark {
-  background: #0B0F14;
+  background: #0F172A;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .hesba-logo-badge.hesba-theme-obsidian .hesba-main-word,

@@ -29,7 +29,56 @@ export interface DirectPrinterStatus {
 }
 
 export const CANDIDATE_BRIDGE_PORTS = [19100, 18888, 19101, 19102];
+const BRIDGE_AUTH_TOKEN_STORAGE_KEY = 'hisba_bridge_auth_token_v1';
+export const BRIDGE_AUTH_HEADER = 'X-Hesba-Bridge-Token';
 let activeBridgePort = 19100;
+let lastBridgeAuthError = false;
+
+export function getOrCreateLocalBridgeToken(): string {
+  try {
+    const existing = localStorage.getItem(BRIDGE_AUTH_TOKEN_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{32,128}$/.test(existing.trim())) {
+      return existing.trim();
+    }
+    const rnd = new Uint8Array(32);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(rnd);
+    } else {
+      throw new Error('Web Crypto CSPRNG unavailable');
+    }
+    let hex = '';
+    for (let i = 0; i < rnd.length; i++) {
+      hex += rnd[i].toString(16).padStart(2, '0');
+    }
+    localStorage.setItem(BRIDGE_AUTH_TOKEN_STORAGE_KEY, hex);
+    return hex;
+  } catch {
+    return '';
+  }
+}
+
+export function setLocalBridgeToken(rawToken: string): string {
+  const cleaned = String(rawToken || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128);
+  if (cleaned.length < 16) return '';
+  try {
+    localStorage.setItem(BRIDGE_AUTH_TOKEN_STORAGE_KEY, cleaned);
+    lastBridgeAuthError = false;
+    window.dispatchEvent(new CustomEvent('hesba-bridge-token-updated', { detail: cleaned }));
+  } catch {}
+  return cleaned;
+}
+
+export function getLocalBridgeAuthHeaders(): Record<string, string> {
+  const token = getOrCreateLocalBridgeToken();
+  return token ? { [BRIDGE_AUTH_HEADER]: token } : {};
+}
+
+export function isBridgeAuthErrorDetected(): boolean {
+  return lastBridgeAuthError;
+}
 
 export function getActiveBridgePort(): number {
   try {
@@ -94,24 +143,32 @@ export async function checkLocalBridgeAlive(): Promise<{
   online: boolean;
   usbPrinter?: string;
   port?: number;
+  authError?: boolean;
 }> {
   const currentPort = getActiveBridgePort();
   const portsToTry = [currentPort, ...CANDIDATE_BRIDGE_PORTS.filter((p) => p !== currentPort)];
+  const authHeaders = getLocalBridgeAuthHeaders();
 
   const probePort = async (
     port: number
-  ): Promise<{ online: true; usbPrinter: string; port: number } | null> => {
+  ): Promise<{ online: boolean; usbPrinter: string; port: number; authError?: boolean } | null> => {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 320);
+      const timer = setTimeout(() => ctrl.abort(), 360);
       const res = await fetch(`http://127.0.0.1:${port}/ping`, {
         method: 'GET',
+        headers: authHeaders,
         signal: ctrl.signal,
       });
       clearTimeout(timer);
+      if (res.status === 401 || res.status === 403) {
+        lastBridgeAuthError = true;
+        return { online: false, usbPrinter: '', port, authError: true };
+      }
       if (res.ok) {
         const json = await res.json();
         if (json && json.ok) {
+          lastBridgeAuthError = false;
           return { online: true, usbPrinter: json.usbPrinter || '', port };
         }
       }
@@ -120,16 +177,17 @@ export async function checkLocalBridgeAlive(): Promise<{
   };
 
   const results = await Promise.all(portsToTry.map((p) => probePort(p)));
-  const hit = results.find((r) => r !== null);
+  const hit = results.find((r) => r && r.online);
   if (hit) {
     setActiveBridgePort(hit.port);
     localBridgeVerifiedOnline = true;
     localBridgeUsbPrinterName = hit.usbPrinter;
-    return hit;
+    return { online: true, usbPrinter: hit.usbPrinter, port: hit.port };
   }
 
+  const authFail = results.find((r) => r && r.authError);
   localBridgeVerifiedOnline = false;
-  return { online: false };
+  return { online: false, authError: Boolean(authFail) };
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -1102,7 +1160,10 @@ export async function sendToUsbPrinterViaBridge(
     const timer = setTimeout(() => ctrl.abort(), 4500);
     const res = await fetch(`http://127.0.0.1:${bridgePort}/print`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        ...getLocalBridgeAuthHeaders(),
+      },
       body: JSON.stringify({
         mode: 'usb',
         ip: '',
@@ -1114,9 +1175,14 @@ export async function sendToUsbPrinterViaBridge(
       signal: ctrl.signal,
     });
     clearTimeout(timer);
+    if (res.status === 401 || res.status === 403) {
+      lastBridgeAuthError = true;
+      return { ok: false, error: 'BRIDGE_AUTH_REQUIRED' };
+    }
     if (res.ok) {
       const json = await res.json();
       if (json && json.ok) {
+        lastBridgeAuthError = false;
         return { ok: true, printerName: json.printer || 'USB Thermal Printer' };
       }
       if (json && json.error) {
@@ -1144,7 +1210,10 @@ export async function sendToNetworkIpPrinter(
     const timer = setTimeout(() => ctrl.abort(), 6500);
     const res = await fetch(`http://127.0.0.1:${bridgePort}/print`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        ...getLocalBridgeAuthHeaders(),
+      },
       body: JSON.stringify({
         mode: 'network_ip',
         ip: cleanIp,
@@ -1155,9 +1224,14 @@ export async function sendToNetworkIpPrinter(
       signal: ctrl.signal,
     });
     clearTimeout(timer);
+    if (res.status === 401 || res.status === 403) {
+      lastBridgeAuthError = true;
+      return { ok: false, error: 'BRIDGE_AUTH_REQUIRED' };
+    }
     if (res.ok) {
       const json = await res.json();
       if (json && json.ok) {
+        lastBridgeAuthError = false;
         if (json.discoveredIp && json.discoveredIp !== cleanIp) {
           try {
             localStorage.setItem('hisba_printer_ip', String(json.discoveredIp));
@@ -1917,14 +1991,37 @@ function triggerPopupFallback(docHtml: string): void {
       document.body.appendChild(container);
     }
     const cleanBody = docHtml.replace(/<!DOCTYPE html>/gi, '').replace(/<\/?(html|head|body)[^>]*>/gi, '');
-    container.innerHTML = `
-      <div style="background:#fff;width:340px;max-height:90vh;overflow-y:auto;padding:20px;border-radius:12px;border:1px solid #e2e8f0;position:relative;box-shadow:0 20px 25px -5px rgb(15 23 42 / 0.25);text-align:right;direction:rtl;">
-        <div style="font-weight:700;font-size:15px;margin-bottom:12px;color:#0F172A;">معاينة وطباعة الفاتورة الحرارية</div>
-        <div style="margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:10px;background:#fff;">${cleanBody}</div>
-        <button onclick="window.print();" style="width:100%;background:#059669;color:#fff;border:0;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;margin-bottom:8px;">تأكيد الطباعة الآن</button>
-        <button onclick="document.getElementById('hesba-fallback-print-container').style.display='none';" style="width:100%;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:8px;border-radius:8px;font-weight:600;cursor:pointer;">إغلاق</button>
-      </div>
-    `;
+    container.replaceChildren();
+
+    const modalCard = document.createElement('div');
+    modalCard.style.cssText = 'background:#fff;width:340px;max-height:90vh;overflow-y:auto;padding:20px;border-radius:12px;border:1px solid #e2e8f0;position:relative;box-shadow:0 20px 25px -5px rgb(15 23 42 / 0.25);text-align:right;direction:rtl;';
+
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-weight:700;font-size:15px;margin-bottom:12px;color:#0F172A;';
+    titleEl.textContent = 'معاينة وطباعة الفاتورة الحرارية';
+
+    const previewBox = document.createElement('div');
+    previewBox.style.cssText = 'margin-bottom:16px;border:1px solid #cbd5e1;padding:12px;border-radius:10px;background:#fff;';
+    previewBox.innerHTML = cleanBody;
+
+    const printBtn = document.createElement('button');
+    printBtn.type = 'button';
+    printBtn.style.cssText = 'width:100%;background:#059669;color:#fff;border:0;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;margin-bottom:8px;';
+    printBtn.textContent = 'تأكيد الطباعة الآن';
+    printBtn.addEventListener('click', () => {
+      window.print();
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.style.cssText = 'width:100%;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:8px;border-radius:8px;font-weight:600;cursor:pointer;';
+    closeBtn.textContent = 'إغلاق';
+    closeBtn.addEventListener('click', () => {
+      if (container) container.style.display = 'none';
+    });
+
+    modalCard.append(titleEl, previewBox, printBtn, closeBtn);
+    container.appendChild(modalCard);
     container.style.display = 'flex';
   } catch (err) {
     console.warn('All print methods failed:', err);
@@ -2142,10 +2239,89 @@ export function printViaAndroidRawBT(
  * Generates the PowerShell script lines for the persistent Windows Local LAN TCP Port 9100
  * AND Windows USB / Installed Printer Spooler (`winspool.Drv` + `usbprint.sys` + GDI fallback) Bridge (`http://127.0.0.1:19100/print`).
  */
-export function getWindowsPrintBridgePsLines(): string[] {
+export function getWindowsPrintBridgePsLines(
+  bridgeToken: string = '',
+  allowedOrigins: string[] = []
+): string[] {
+  const cleanToken = String(bridgeToken || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128);
+  const cleanAllowedOrigins = Array.from(
+    new Set(
+      allowedOrigins
+        .map((o) => String(o || '').trim().replace(/\/+$/, ''))
+        .filter((o) => /^https?:\/\/[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(o))
+    )
+  );
+  const originsArrayPs =
+    cleanAllowedOrigins.length > 0
+      ? `@(${cleanAllowedOrigins.map((o) => `"${o}"`).join(', ')})`
+      : '@()';
+
   return [
     '$ErrorActionPreference = "SilentlyContinue"',
     '[System.Net.ServicePointManager]::Expect100Continue = $false',
+    '$bridgeDir = if ($PSScriptRoot) { $PSScriptRoot } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "HesbaPOS" } else { "C:\\Users\\Public\\HesbaPOS" }',
+    '$fallbackDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "HesbaPOS" } elseif ($env:PUBLIC) { Join-Path $env:PUBLIC "HesbaPOS" } else { "C:\\Users\\Public\\HesbaPOS" }',
+    'foreach ($d in @($bridgeDir, $fallbackDir)) { if ($d -and -not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d -ErrorAction SilentlyContinue | Out-Null } }',
+    '$tokenFile = Join-Path $bridgeDir "hesba-bridge.token"',
+    '$fallbackTokenFile = Join-Path $fallbackDir "hesba-bridge.token"',
+    `$embeddedToken = "${cleanToken}"`,
+    '$bridgeToken = ""',
+    'foreach ($tf in @($tokenFile, $fallbackTokenFile)) {',
+    '  if ($tf -and (Test-Path -LiteralPath $tf)) {',
+    '    try {',
+    '      $t = ([System.IO.File]::ReadAllText($tf, [System.Text.Encoding]::UTF8)).Trim()',
+    '      if ($t -match "^[a-zA-Z0-9_-]{32,128}$") { $bridgeToken = $t; break }',
+    '    } catch {}',
+    '  }',
+    '}',
+    'if (-not $bridgeToken) {',
+    '  if ($embeddedToken -match "^[a-zA-Z0-9_-]{32,128}$") {',
+    '    $bridgeToken = $embeddedToken',
+    '  } else {',
+    '    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()',
+    '    $rndBytes = New-Object byte[] 32',
+    '    $rng.GetBytes($rndBytes)',
+    '    $bridgeToken = ([BitConverter]::ToString($rndBytes) -replace "-", "").ToLowerInvariant()',
+    '  }',
+    '  try { [System.IO.File]::WriteAllText($tokenFile, $bridgeToken, [System.Text.Encoding]::UTF8) } catch {}',
+    '  try { if ($fallbackTokenFile -ne $tokenFile) { [System.IO.File]::WriteAllText($fallbackTokenFile, $bridgeToken, [System.Text.Encoding]::UTF8) } } catch {}',
+    '}',
+    `$configuredAllowedOrigins = ${originsArrayPs}`,
+    'function Resolve-CorsOriginState($originHeader) {',
+    '  if ([string]::IsNullOrWhiteSpace($originHeader)) { return @{ allowed = $true; value = "" } }',
+    '  $clean = $originHeader.Trim().TrimEnd("/")',
+    '  if ($clean -ceq "null") { return @{ allowed = $true; value = "null" } }',
+    '  if ($clean -match "^https?://(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?$") { return @{ allowed = $true; value = $clean } }',
+    '  if ($clean -match "^https://ais-(dev|pre)-[a-z0-9-]+(\\.[a-z0-9-]+)*\\.run\\.app$") { return @{ allowed = $true; value = $clean } }',
+    '  foreach ($cfgOrg in $configuredAllowedOrigins) {',
+    '    if ($clean.Equals($cfgOrg, [System.StringComparison]::OrdinalIgnoreCase)) { return @{ allowed = $true; value = $clean } }',
+    '  }',
+    '  return @{ allowed = $false; value = "" }',
+    '}',
+    'function Build-CorsHeadersText($corsValue) {',
+    '  if ([string]::IsNullOrEmpty($corsValue)) { return "" }',
+    '  return "Access-Control-Allow-Origin: $corsValue`r`nVary: Origin`r`nAccess-Control-Allow-Methods: POST, GET, OPTIONS`r`nAccess-Control-Allow-Headers: Content-Type, Authorization, X-Hesba-Bridge-Token, Access-Control-Request-Private-Network`r`nAccess-Control-Allow-Private-Network: true`r`n"',
+    '}',
+    'function Test-BridgeTokenMatch($provided, $expected) {',
+    '  if ([string]::IsNullOrEmpty($provided) -or [string]::IsNullOrEmpty($expected)) { return $false }',
+    '  if ($provided.Length -ne $expected.Length) { return $false }',
+    '  $diff = 0',
+    '  for ($idx = 0; $idx -lt $expected.Length; $idx++) {',
+    '    $diff = $diff -bor ([int][char]$provided[$idx] -bxor [int][char]$expected[$idx])',
+    '  }',
+    '  return ($diff -eq 0)',
+    '}',
+    'function Send-HttpJsonResponse($stream, $statusLine, $corsValue, $jsonStr) {',
+    '  $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($jsonStr)',
+    '  $corsHdr = Build-CorsHeadersText $corsValue',
+    '  $hdr = "$statusLine`r`nContent-Type: application/json; charset=utf-8`r`n${corsHdr}Cache-Control: no-store`r`nContent-Length: $($bodyBytes.Length)`r`nConnection: close`r`n`r`n"',
+    '  $hdrBytes = [System.Text.Encoding]::UTF8.GetBytes($hdr)',
+    '  $stream.Write($hdrBytes, 0, $hdrBytes.Length)',
+    '  if ($bodyBytes.Length -gt 0) { $stream.Write($bodyBytes, 0, $bodyBytes.Length) }',
+    '}',
     '$bridgePort = 19100',
     'foreach ($p in @(19100, 18888, 19101, 19102)) {',
     '  try {',
@@ -2459,6 +2635,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '$lastDiscoveredIp = ""',
     'while ($true) {',
     '  $client = $null',
+    '  $corsOriginVal = ""',
     '  try {',
     '    $client = $listener.AcceptTcpClient()',
     '    $stream = $client.GetStream()',
@@ -2466,19 +2643,45 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)',
     '    $reqLine = $reader.ReadLine()',
     '    $contentLen = 0',
+    '    $reqHeaders = @{}',
     '    while ($true) {',
     '      $hl = $reader.ReadLine()',
     '      if ([string]::IsNullOrEmpty($hl)) { break }',
-    '      if ($hl -match "^Content-Length:\\s*(\\d+)") { $contentLen = [int]$matches[1] }',
+    '      $cIdx = $hl.IndexOf(":")',
+    '      if ($cIdx -gt 0) {',
+    '        $hk = $hl.Substring(0, $cIdx).Trim().ToLowerInvariant()',
+    '        $hv = $hl.Substring($cIdx + 1).Trim()',
+    '        $reqHeaders[$hk] = $hv',
+    '        if ($hk -eq "content-length") { try { $contentLen = [int]$hv } catch { $contentLen = 0 } }',
+    '      }',
     '    }',
+    '    $corsState = Resolve-CorsOriginState $reqHeaders["origin"]',
+    '    if (-not $corsState.allowed) {',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 403 Forbidden" "" \'{"ok":false,"error":"CORS_ORIGIN_FORBIDDEN"}\'',
+    '      $client.Close()',
+    '      continue',
+    '    }',
+    '    $corsOriginVal = [string]$corsState.value',
     '    if ($reqLine -match "^OPTIONS") {',
-    '      $r = "HTTP/1.1 204 No Content`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Methods: POST, GET, OPTIONS`r`nAccess-Control-Allow-Headers: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"',
+    '      $corsHdr = Build-CorsHeadersText $corsOriginVal',
+    '      $r = "HTTP/1.1 204 No Content`r`n${corsHdr}Content-Length: 0`r`nConnection: close`r`n`r`n"',
     '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
     '      $stream.Write($rb, 0, $rb.Length)',
     '      $client.Close()',
     '      continue',
     '    }',
+    '    $providedTok = [string]$reqHeaders["x-hesba-bridge-token"]',
+    '    if ([string]::IsNullOrWhiteSpace($providedTok) -and $reqHeaders["authorization"]) {',
+    '      $authVal = [string]$reqHeaders["authorization"]',
+    '      if ($authVal -match "^Bearer\\s+(.+)$") { $providedTok = $matches[1].Trim() }',
+    '    }',
+    '    if (-not (Test-BridgeTokenMatch $providedTok $bridgeToken)) {',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 401 Unauthorized" $corsOriginVal \'{"ok":false,"error":"BRIDGE_AUTH_REQUIRED"}\'',
+    '      $client.Close()',
+    '      continue',
+    '    }',
     '    if ($reqLine -match "^GET /shutdown") {',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal \'{"ok":true,"shutdown":true}\'',
     '      $client.Close()',
     '      $listener.Stop()',
     '      exit',
@@ -2489,11 +2692,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '    if ($reqLine -match "^GET /device-state") {',
     '      $sJson = if (Test-Path -LiteralPath $stateFile) { [System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8) } else { "{}" }',
     '      if ([string]::IsNullOrWhiteSpace($sJson)) { $sJson = "{}" }',
-    '      $sb = [System.Text.Encoding]::UTF8.GetBytes($sJson)',
-    '      $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json; charset=utf-8`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($sb.Length)`r`nConnection: close`r`n`r`n"',
-    '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '      $stream.Write($rb, 0, $rb.Length)',
-    '      $stream.Write($sb, 0, $sb.Length)',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $sJson',
     '      $client.Close()',
     '      continue',
     '    }',
@@ -2501,10 +2700,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '      $usbPrn = Get-BestThermalPrinter ""',
     '      $safePrn = ($usbPrn -replace "\\\\", "\\\\\\\\" -replace \'"\', \'\')',
     '      $b = \'{"ok":true,"port":\' + $bridgePort + \',"bridge":"HesbaLAN_USB","usbPrinter":"\' + $safePrn + \'"}\'',
-    '      $bb = [System.Text.Encoding]::UTF8.GetBytes($b)',
-    '      $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($bb.Length)`r`nConnection: close`r`n`r`n$b"',
-    '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '      $stream.Write($rb, 0, $rb.Length)',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $b',
     '      $client.Close()',
     '      continue',
     '    }',
@@ -2542,11 +2738,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '          [System.IO.File]::WriteAllText($stateFile, $json, [System.Text.Encoding]::UTF8)',
     '        }',
     '      } catch {}',
-    '      $okStr = \'{"ok":true}\'',
-    '      $okB = [System.Text.Encoding]::UTF8.GetBytes($okStr)',
-    '      $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($okB.Length)`r`nConnection: close`r`n`r`n$okStr"',
-    '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '      $stream.Write($rb, 0, $rb.Length)',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal \'{"ok":true}\'',
     '      $client.Close()',
     '      continue',
     '    }',
@@ -2564,10 +2756,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '        $t.Close()',
     '      } catch {}',
     '      $bJson = \'{"ok":\' + ($bioOk.ToString().ToLower()) + \',"ip":"\' + $foundBioIp + \'","port":\' + $bPort + \'}\'',
-    '      $bb = [System.Text.Encoding]::UTF8.GetBytes($bJson)',
-    '      $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($bb.Length)`r`nConnection: close`r`n`r`n$bJson"',
-    '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '      $stream.Write($rb, 0, $rb.Length)',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $bJson',
     '      $client.Close()',
     '      continue',
     '    }',
@@ -2601,10 +2790,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '        } catch {}',
     '      }',
     '      $gJson = \'{"ok":\' + ($gateOk.ToString().ToLower()) + \',"method":"\' + $gateMethod + \'"}\'',
-    '      $gb = [System.Text.Encoding]::UTF8.GetBytes($gJson)',
-    '      $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($gb.Length)`r`nConnection: close`r`n`r`n$gJson"',
-    '      $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '      $stream.Write($rb, 0, $rb.Length)',
+    '      Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $gJson',
     '      $client.Close()',
     '      continue',
     '    }',
@@ -2642,17 +2828,11 @@ export function getWindowsPrintBridgePsLines(): string[] {
     '      throw "PRINTER_UNREACHABLE: Could not reach printer via LAN ($pIp`:$pPort) or Windows Installed Printers"',
     '    }',
     '    $okJson = \'{"ok":true,"discoveredIp":"\' + $usedIp + \'","printer":"\' + ($usedPrn -replace \'"\', \'\') + \'"}\'',
-    '    $okBytes = [System.Text.Encoding]::UTF8.GetBytes($okJson)',
-    '    $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($okBytes.Length)`r`nConnection: close`r`n`r`n$okJson"',
-    '    $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '    $stream.Write($rb, 0, $rb.Length)',
+    '    Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $okJson',
     '  } catch {',
     '    $msg = ($_.Exception.Message -replace \'"\', "\'")',
     '    $errJson = \'{"ok":false,"error":"\' + $msg + \'"}\'',
-    '    $eb = [System.Text.Encoding]::UTF8.GetBytes($errJson)',
-    '    $r = "HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Private-Network: true`r`nContent-Length: $($eb.Length)`r`nConnection: close`r`n`r`n"',
-    '    $rb = [System.Text.Encoding]::UTF8.GetBytes($r)',
-    '    try { $stream.Write($rb, 0, $rb.Length); $stream.Write($eb, 0, $eb.Length) } catch {}',
+    '    try { Send-HttpJsonResponse $stream "HTTP/1.1 200 OK" $corsOriginVal $errJson } catch {}',
     '  } finally {',
     '    try { if ($client) { $client.Close() } } catch {}',
     '  }',
@@ -2662,8 +2842,7 @@ export function getWindowsPrintBridgePsLines(): string[] {
 
 /**
  * Downloads a 1-click Windows Network IP & USB Printer Bridge installer (`Hesba-Printer-Bridge.bat`)
- * with 100% pure ASCII PowerShell + in-memory execution so cmd.exe, Arabic folder paths,
- * and Windows ExecutionPolicy never block or fail.
+ * with 100% pure ASCII PowerShell, per-installation Bridge Auth Token, and strict CORS allowlist.
  */
 export function downloadWindowsPrinterBridgeInstaller(
   ip: string,
@@ -2682,6 +2861,11 @@ export function downloadWindowsPrinterBridgeInstaller(
     true
   );
   const testB64 = uint8ToBase64(testBytes);
+  const bridgeToken = getOrCreateLocalBridgeToken();
+  const currentOrigin =
+    typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)
+      ? [window.location.origin]
+      : [];
 
   const prependUtf8Bom = (bytes: Uint8Array): Uint8Array => {
     const out = new Uint8Array(bytes.length + 3);
@@ -2693,7 +2877,9 @@ export function downloadWindowsPrinterBridgeInstaller(
   };
 
   const bridgeRawBytes = prependUtf8Bom(
-    new TextEncoder().encode(getWindowsPrintBridgePsLines().join('\r\n'))
+    new TextEncoder().encode(
+      getWindowsPrintBridgePsLines(bridgeToken, currentOrigin).join('\r\n')
+    )
   );
   const bridgeB64 = uint8ToBase64(bridgeRawBytes);
 
@@ -2746,9 +2932,21 @@ export function downloadWindowsPrinterBridgeInstaller(
     '  Write-Host "  [ERROR] Could not read embedded bridge payload from .bat file!" -ForegroundColor Red',
     '  exit 1',
     '}',
-    'try { foreach ($p in @(19100, 18888, 19101)) { Invoke-RestMethod -Uri "http://127.0.0.1:$p/shutdown" -Method Get -TimeoutSec 1 -ErrorAction SilentlyContinue } } catch {}',
+    `$bridgeAuthToken = "${bridgeToken}"`,
+    '$tokenPath = Join-Path $appDir "hesba-bridge.token"',
+    '$localStateDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "HesbaPOS" } else { $appDir }',
+    'if (-not (Test-Path -LiteralPath $localStateDir)) { New-Item -ItemType Directory -Force -Path $localStateDir -ErrorAction SilentlyContinue | Out-Null }',
+    '$localTokenPath = Join-Path $localStateDir "hesba-bridge.token"',
+    '$prevToken = if (Test-Path -LiteralPath $tokenPath) { ([System.IO.File]::ReadAllText($tokenPath, [System.Text.Encoding]::UTF8)).Trim() } else { $bridgeAuthToken }',
+    '$prevHdr = if ($prevToken) { @{ "X-Hesba-Bridge-Token" = $prevToken } } else { @{} }',
+    'try { foreach ($p in @(19100, 18888, 19101)) { Invoke-RestMethod -Uri "http://127.0.0.1:$p/shutdown" -Method Get -Headers $prevHdr -TimeoutSec 1 -ErrorAction SilentlyContinue } } catch {}',
     'Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "powershell" -and $_.CommandLine -match "Hesba-Print-Bridge" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
     'Start-Sleep -Milliseconds 300',
+    'if ($bridgeAuthToken) {',
+    '  [System.IO.File]::WriteAllText($tokenPath, $bridgeAuthToken, [System.Text.Encoding]::UTF8)',
+    '  try { if ($localTokenPath -ne $tokenPath) { [System.IO.File]::WriteAllText($localTokenPath, $bridgeAuthToken, [System.Text.Encoding]::UTF8) } } catch {}',
+    '}',
+    '$authHdr = if ($bridgeAuthToken) { @{ "X-Hesba-Bridge-Token" = $bridgeAuthToken } } else { @{} }',
     '$bridgePath = Join-Path $appDir "Hesba-Print-Bridge.ps1"',
     '[System.IO.File]::WriteAllBytes($bridgePath, [Convert]::FromBase64String($bridgeB64))',
     'try { Unblock-File -LiteralPath $bridgePath -ErrorAction SilentlyContinue } catch {}',
@@ -2775,7 +2973,7 @@ export function downloadWindowsPrinterBridgeInstaller(
     '  try {',
     '    foreach ($p in @(19100, 18888, 19101)) {',
     '      try {',
-    '        $pRes = Invoke-RestMethod -Uri "http://127.0.0.1:$p/ping" -Method Get -TimeoutSec 1 -ErrorAction SilentlyContinue',
+    '        $pRes = Invoke-RestMethod -Uri "http://127.0.0.1:$p/ping" -Method Get -Headers $authHdr -TimeoutSec 1 -ErrorAction SilentlyContinue',
     '        if ($pRes -and $pRes.ok) {',
     '          $pingOk = $true',
     '          $detectedUsbPrn = [string]$pRes.usbPrinter',
@@ -2787,7 +2985,7 @@ export function downloadWindowsPrinterBridgeInstaller(
     '  } catch {}',
     '}',
     'if ($pingOk) {',
-    '  Write-Host "        [OK] Local Bridge Service is ONLINE at http://127.0.0.1:19100" -ForegroundColor Green',
+    '  Write-Host "        [OK] Local Bridge Service is ONLINE (Token Protected) at http://127.0.0.1:19100" -ForegroundColor Green',
     '} else {',
     '  Write-Host "        [INFO] Bridge listener started in background." -ForegroundColor Yellow',
     '}',
@@ -2815,7 +3013,7 @@ export function downloadWindowsPrinterBridgeInstaller(
     '$printedInfo = ""',
     'try {',
     `  $reqBody = '{"mode":"${preferredMode}","ip":"${cleanIp}","port":${cleanPort},"data":"' + $testB64 + '"}'`,
-    '  $res = Invoke-RestMethod -Uri "http://127.0.0.1:19100/print" -Method Post -Body $reqBody -ContentType "text/plain;charset=utf-8" -TimeoutSec 8',
+    '  $res = Invoke-RestMethod -Uri "http://127.0.0.1:19100/print" -Method Post -Headers $authHdr -Body $reqBody -ContentType "text/plain;charset=utf-8" -TimeoutSec 8',
     '  if ($res -and $res.ok) {',
     '    $printedOk = $true',
     '    $printedInfo = if ($res.printer) { "Windows Printer: $($res.printer)" } elseif ($res.discoveredIp) { "LAN Printer: $($res.discoveredIp):' + cleanPort + '" } else { "' + cleanIp + ':' + cleanPort + '" }',
@@ -2832,10 +3030,10 @@ export function downloadWindowsPrinterBridgeInstaller(
     '} else {',
     '  Write-Host ""',
     '  Write-Host "  =================================================================" -ForegroundColor Yellow',
-    '  Write-Host "  [BRIDGE READY] Print Bridge is ACTIVE on http://127.0.0.1:19100" -ForegroundColor Green',
+    '  Write-Host "  [BRIDGE READY] Print Bridge is ACTIVE (Token Protected) on http://127.0.0.1:19100" -ForegroundColor Green',
     '  Write-Host "  [NOTICE] Bridge is ready and listening for print jobs." -ForegroundColor Yellow',
     '  Write-Host "  =================================================================" -ForegroundColor Yellow',
-    '  $msgWarn = [regex]::Unescape("\\u2705 \\u062A\\u0645 \\u062A\\u0641\\u0639\\u064A\\u0644 \\u062E\\u062F\\u0645\\u0629 \\u0645\\u0648\\u0635\\u0644 \\u0627\\u0644\\u0637\\u0628\\u0627\\u0639\\u0629 \\u0639\\u0644\\u0649 \\u0627\\u0644\\u0648\\u064A\\u0646\\u062F\\u0648\\u0632 (127.0.0.1:19100) \\u0628\\u0646\\u062C\\u0627\\u062D!")',
+    '  $msgWarn = [regex]::Unescape("\\u2705 \\u062A\\u0645 \\u062A\\u0641\\u0639\\u064A\\u0644 \\u062E\\u062F\\u0645\\u0629 \\u0645\\u0648\\u0635\\u0644 \\u0627\\u0644\\u0637\\u0628\\u0627\\u0639\\u0629 \\u0627\\u0644\\u0645\\u0624\\u0645\\u0651\\u0646 (127.0.0.1:19100) \\u0628\\u0646\\u062C\\u0627\\u062D!")',
     '  $titleWarn = [regex]::Unescape("\\u0645\\u0648\\u0635\\u0644 \\u0637\\u0627\\u0628\\u0639\\u0629 \\u062D\\u0650\\u0633\\u0628\\u0629 \\u064A\\u0639\\u0645\\u0644 \\u0627\\u0644\\u0622\\u0646")',
     '  $wsPopup.Popup($msgWarn, 6, $titleWarn, 64) | Out-Null',
     '}',

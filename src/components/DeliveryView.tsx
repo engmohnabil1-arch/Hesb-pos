@@ -32,6 +32,14 @@ import {
 } from '../types';
 import { INITIAL_BRANCHES } from '../data/initialData';
 import { AggregatorsManagementView } from './AggregatorsManagementView';
+import {
+  EmptyStateView,
+  MetricCell,
+  ModalShell,
+  PageHeader,
+  SearchToolbar,
+  StatusIndicator,
+} from './ui/SaasPrimitives';
 
 interface DeliveryViewProps {
   drivers: DeliveryDriver[];
@@ -500,98 +508,60 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Stats Hairline-Divided Ledger Strip */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
-        <div className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600 text-xs font-bold">
-              كباتن الدليفري النشطين
-            </span>
-            <Bike className="h-4 w-4 text-slate-600" />
-          </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
-            {drivers.length}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
-            موتوسيكلات وسكوتر وعجل
-          </div>
-        </div>
-
+      <div className="md3-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+        <MetricCell
+          label="كباتن الدليفري النشطين"
+          value={drivers.length}
+          footnote="موتوسيكلات وسكوتر وعجل"
+          icon={<Bike className="h-4 w-4" />}
+        />
         {canViewCustomerDb ? (
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600 text-xs font-bold">
-                قاعدة عملاء الدليفري
-              </span>
-              <Users className="h-4 w-4 text-slate-600" />
-            </div>
-            <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
-              {deliveryCustomers.length}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              محفوظين بالاسم والرقم والعنوان
-            </div>
-          </div>
+          <MetricCell
+            label="قاعدة عملاء الدليفري"
+            value={deliveryCustomers.length}
+            footnote="محفوظين بالاسم والرقم والعنوان"
+            icon={<Users className="h-4 w-4" />}
+          />
         ) : (
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600 text-xs font-bold">
-                أوردرات التوصيل الجارية
-              </span>
-              <Clock className="h-4 w-4 text-slate-600" />
-            </div>
-            <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
-              {activeDeliveries.length}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              قيد التوصيل والتحصيل الآن
-            </div>
-          </div>
+          <MetricCell
+            label="أوردرات التوصيل الجارية"
+            value={activeDeliveries.length}
+            footnote="قيد التوصيل والتحصيل الآن"
+            icon={<Clock className="h-4 w-4" />}
+          />
         )}
-
-        <div className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600 text-xs font-bold">
-              إجمالي نقدية مع الطيارين
-            </span>
-            <Banknote className="h-4 w-4 text-slate-600" />
-          </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-[#0B0F14] font-mono tabular-nums">
-            {totalCashWithDrivers.toFixed(0)}{' '}
-            <span className="text-xs font-sans font-semibold text-slate-500">ج.م</span>
-          </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
-            كاش تم تحصيله من الزبائن
-          </div>
-        </div>
-
-        <div className="p-4 bg-[#0B0F14] text-white">
-          <div className="flex items-center justify-between">
-            <span className="text-emerald-400 text-xs font-bold">
-              صافي مستحق للمحل للدرج
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div className="mt-2 text-xl sm:text-2xl font-bold text-white font-mono tabular-nums">
-            {totalStoreDueFromDrivers.toFixed(0)}{' '}
-            <span className="text-xs font-sans font-semibold text-slate-400">ج.م</span>
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            بعد خصم عمولات المشاوير
-          </div>
-        </div>
+        <MetricCell
+          label="إجمالي نقدية مع الطيارين"
+          value={
+            <>
+              {totalCashWithDrivers.toFixed(0)}{' '}
+              <span className="text-xs font-sans font-semibold text-[#64748B]">ج.م</span>
+            </>
+          }
+          footnote="كاش تم تحصيله من الزبائن"
+          icon={<Banknote className="h-4 w-4" />}
+        />
+        <MetricCell
+          label="صافي مستحق للمحل للدرج"
+          value={
+            <>
+              {totalStoreDueFromDrivers.toFixed(0)}{' '}
+              <span className="text-xs font-sans font-semibold text-slate-400">ج.م</span>
+            </>
+          }
+          footnote="بعد خصم عمولات المشاوير"
+          tone="obsidian"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
       </div>
 
       {/* Sub-Tabs Navigation */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white border border-[#E4E4DF] p-1.5 rounded-2xl">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
+      <div className="md3-card p-2">
+        <div className="md3-segmented overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap w-full">
           <button
             type="button"
             onClick={() => setActiveSubTab('drivers')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'drivers'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
-            }`}
+            className={activeSubTab === 'drivers' ? 'is-active' : ''}
           >
             <Bike className="h-4 w-4" />
             <span>
@@ -603,11 +573,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubTab('customers')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeSubTab === 'customers'
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
-              }`}
+              className={activeSubTab === 'customers' ? 'is-active' : ''}
             >
               <Users className="h-4 w-4" />
               <span>
@@ -620,11 +586,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveSubTab('call_center')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeSubTab === 'call_center'
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
-              }`}
+              className={activeSubTab === 'call_center' ? 'is-active' : ''}
             >
               <Headphones className="h-4 w-4" />
               <span>الكول سنتر وتوجيه الفروع</span>
@@ -634,11 +596,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubTab('aggregators')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'aggregators'
-                ? 'bg-[#0B0F14] text-white'
-                : 'text-slate-600 hover:text-[#0B0F14] hover:bg-[#F4F4F2]'
-            }`}
+            className={activeSubTab === 'aggregators' ? 'is-active' : ''}
           >
             <ShoppingBag className="h-4 w-4" />
             <span>
@@ -655,7 +613,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             type="button"
             aria-label="إغلاق التنبيه"
             onClick={() => setBackupBannerMessage('')}
-            className="p-1 rounded-md text-emerald-700 hover:bg-emerald-100 hover:text-emerald-950 transition-colors cursor-pointer shrink-0"
+            className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 hover:text-emerald-950 transition-colors cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -667,28 +625,23 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       {/* ===================================================================== */}
       {activeSubTab === 'drivers' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#E4E4DF] p-4 rounded-2xl">
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#0B0F14] flex items-center gap-2">
-                <Bike className="h-4 w-4 text-slate-700" />
-                <span>كشف طيارين الدليفري وتسوية العهد اليومية</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                إدارة عمولات المشاوير، احتساب نسب التوصيل، وتسوية كاش الوردية بدقة
-              </p>
-            </div>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setIsAddDriverOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>إضافة كابتن / طيار جديد</span>
-              </button>
-            )}
-          </div>
+          <PageHeader
+            title="كشف طيارين الدليفري وتسوية العهد اليومية"
+            subtitle="إدارة عمولات المشاوير، احتساب نسب التوصيل، وتسوية كاش الوردية بدقة"
+            icon={<Bike className="h-5 w-5" />}
+            actions={
+              isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setIsAddDriverOpen(true)}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>إضافة كابتن / طيار جديد</span>
+                </button>
+              ) : undefined
+            }
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {drivers.map((driver) => {
@@ -697,61 +650,64 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               return (
                 <div
                   key={driver.id}
-                  className="rounded-2xl border border-[#E4E4DF] bg-white p-4 flex flex-col justify-between divide-y divide-[#E4E4DF]"
+                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[#E5E7EB]"
                 >
-                  <div className="space-y-3 pb-3">
-                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
-                          <Bike className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-bold text-slate-900 text-xs sm:text-sm truncate">
-                            {driver.name}
-                          </h3>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
-                            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                              <Phone className="h-3 w-3" />
-                              <span>{driver.phone}</span>
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>{driver.vehicle}</span>
-                          </div>
+                  {/* Tier 1: Driver Identity + StatusIndicator */}
+                  <div className="flex items-center justify-between gap-2 pb-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-10 w-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-center text-[#0F172A] shrink-0">
+                        <Bike className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-extrabold text-[#0F172A] text-xs sm:text-sm truncate">
+                          {driver.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] mt-0.5">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                            <Phone className="h-3 w-3" />
+                            <span>{driver.phone}</span>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{driver.vehicle}</span>
                         </div>
                       </div>
+                    </div>
 
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap shrink-0 ${
-                          driver.status === 'on_delivery'
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : driver.status === 'available'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
-                        }`}
-                      >
-                        {driver.status === 'on_delivery'
+                    <StatusIndicator
+                      label={
+                        driver.status === 'on_delivery'
                           ? 'في مشوار'
                           : driver.status === 'available'
                           ? 'متاح بالفرع'
-                          : 'إجازة / غير متاح'}
-                      </span>
-                    </div>
+                          : 'إجازة'
+                      }
+                      tone={
+                        driver.status === 'on_delivery'
+                          ? 'warning'
+                          : driver.status === 'available'
+                          ? 'success'
+                          : 'neutral'
+                      }
+                    />
+                  </div>
 
-                    <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-1">
-                      <div className="flex justify-between items-center text-slate-700 gap-2">
-                        <span className="font-medium">نظام المحاسبة والعمولة:</span>
-                        <span className="font-semibold text-slate-900 font-mono tabular-nums">
+                  {/* Tier 2: Commission Profile & Cash Ledger */}
+                  <div className="py-3 space-y-2.5">
+                    <div className="px-3 py-2 rounded-xl bg-[#F8FAFC] text-[11px] space-y-1">
+                      <div className="flex justify-between items-center text-[#475569] gap-2">
+                        <span className="font-semibold">نظام العمولة:</span>
+                        <span className="font-bold text-[#0F172A] font-mono tabular-nums">
                           {driver.commissionType === 'fixed_per_order'
                             ? `ثابت: ${driver.commissionValue} ج.م / مشوار`
                             : driver.commissionType === 'percent_of_fee'
                             ? `نسبة: ${driver.commissionValue}% من رسوم التوصيل`
-                            : 'مرتب شهري ثابت (0 عمولة)'}
+                            : 'مرتب شهري ثابت'}
                         </span>
                       </div>
                       {driver.licensePlate && (
-                        <div className="flex justify-between items-center text-[10px] text-slate-500">
+                        <div className="flex justify-between items-center text-[10px] text-[#64748B]">
                           <span>لوحة المركبة:</span>
-                          <span className="font-mono text-slate-800 font-semibold">
+                          <span className="font-mono text-[#0F172A] font-bold">
                             {driver.licensePlate}
                           </span>
                         </div>
@@ -759,46 +715,47 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
 
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-700">
+                      <div className="flex justify-between text-[#475569]">
                         <span>عدد مشاوير اليوم:</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900">
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                           {driver.completedOrdersToday} طلبات
                         </span>
                       </div>
 
-                      <div className="flex justify-between text-slate-700">
+                      <div className="flex justify-between text-[#475569]">
                         <span>كاش تم تحصيله من الزبائن:</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900">
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                           {driver.totalCollectedCashToday.toFixed(2)} ج.م
                         </span>
                       </div>
 
-                      <div className="flex justify-between text-slate-700">
+                      <div className="flex justify-between text-[#475569]">
                         <span>عمولة الكابتن المستحقة له:</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900">
+                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                           {driver.earnedCommissionToday.toFixed(2)} ج.م
                         </span>
                       </div>
 
-                      <div className="flex justify-between items-center pt-2 border-t border-slate-100">
+                      <div className="flex justify-between items-center pt-2 border-t border-[#F1F5F9]">
                         <span className="font-bold text-emerald-700 text-xs">
                           الصافي الواجب توريده للدرج:
                         </span>
-                        <span className="font-mono tabular-nums font-bold text-emerald-700 text-sm">
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 text-sm">
                           {driver.storeDueAmountToday.toFixed(2)} ج.م
                         </span>
                       </div>
                     </div>
                   </div>
 
+                  {/* Tier 3: Settlement Action Footer */}
                   <div className="pt-3">
                     <button
                       type="button"
                       onClick={() => setSettlementDriver(driver)}
                       disabled={isSettled}
-                      className={`w-full py-2.5 px-3 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                         isSettled
-                          ? 'bg-slate-100 text-slate-500 cursor-not-allowed'
+                          ? 'bg-[#F1F5F9] text-[#64748B] cursor-not-allowed'
                           : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                       }`}
                     >
@@ -820,26 +777,21 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           </div>
 
           {activeDeliveriesAll.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="md3-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-slate-700" />
-                  <h3 className="font-bold text-slate-900 text-xs sm:text-sm">
+                  <Clock className="h-4 w-4 text-[#0F172A]" />
+                  <h3 className="font-extrabold text-[#0F172A] text-xs sm:text-sm">
                     أوردرات الدليفري الجارية بالشارع الآن (<span className="font-mono tabular-nums">{activeDeliveries.length}</span>)
                   </h3>
                 </div>
 
-                {/* Multi-Branch Filter for Active Deliveries (Only for Admin/Manager or Call Center Agent) */}
                 {canAccessCallCenter && (
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="md3-segmented flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar">
                     <button
                       type="button"
                       onClick={() => setActiveDeliveryBranchFilter('all')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeDeliveryBranchFilter === 'all'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
+                      className={activeDeliveryBranchFilter === 'all' ? 'is-active' : ''}
                     >
                       كل الفروع (<span className="font-mono tabular-nums">{activeDeliveriesAll.length}</span>)
                     </button>
@@ -853,11 +805,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           key={b.id}
                           type="button"
                           onClick={() => setActiveDeliveryBranchFilter(b.name)}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            activeDeliveryBranchFilter === b.name
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          }`}
+                          className={activeDeliveryBranchFilter === b.name ? 'is-active' : ''}
                         >
                           {b.name} (<span className="font-mono tabular-nums">{count}</span>)
                         </button>
@@ -871,55 +819,55 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {activeDeliveries.map((ord) => (
                   <div
                     key={ord.id}
-                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-2.5 text-xs"
+                    className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col justify-between space-y-2.5 text-xs"
                   >
                     <div>
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200 gap-2 flex-wrap">
+                      <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB] gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono tabular-nums font-bold text-slate-900">
+                          <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
                             {ord.orderNumber}
                           </span>
-                          <span aria-hidden="true" className="text-slate-300">·</span>
-                          <span className="inline-flex items-center gap-1 text-slate-700 text-[11px] font-semibold">
-                            <Store className="h-3.5 w-3.5 text-slate-500" />
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span className="inline-flex items-center gap-1 text-[#475569] text-[11px] font-bold">
+                            <Store className="h-3.5 w-3.5 text-[#64748B]" />
                             <span>
                               {ord.deliveryDetails?.targetBranchName || ord.branch}
                             </span>
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                        <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
                           {ord.timestamp}
                         </span>
                       </div>
 
-                      <div className="pt-2 space-y-1 text-[11px] text-slate-700">
-                        <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                      <div className="pt-2 space-y-1 text-[11px] text-[#475569]">
+                        <div className="flex items-center gap-1.5 font-bold text-[#0F172A]">
                           <span>العميل: {ord.customerName || 'عميل اتصال'}</span>
                           {ord.customerPhone && (
-                            <span className="font-mono tabular-nums text-slate-500">
+                            <span className="font-mono tabular-nums text-[#64748B]">
                               ({ord.customerPhone})
                             </span>
                           )}
                         </div>
-                        <div className="flex items-start gap-1.5 text-slate-600">
-                          <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-[#64748B]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                           <span>{ord.deliveryDetails?.customerAddress}</span>
                         </div>
-                        <div className="flex justify-between items-center text-slate-700 pt-1">
+                        <div className="flex justify-between items-center text-[#475569] pt-1">
                           <span>الكابتن المسؤول:</span>
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-bold text-[#0F172A]">
                             {ord.deliveryDetails?.driverName || 'لم يعين'}
                           </span>
                         </div>
-                        <div className="flex justify-between items-center text-slate-700">
+                        <div className="flex justify-between items-center text-[#475569]">
                           <span>خدمة التوصيل:</span>
-                          <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                             {ord.deliveryDetails?.deliveryFee} ج.م
                           </span>
                         </div>
-                        <div className="flex justify-between items-center text-slate-900">
-                          <span className="font-semibold">إجمالي المطلوب من الزبون:</span>
-                          <span className="font-mono tabular-nums font-bold text-slate-900">
+                        <div className="flex justify-between items-center text-[#0F172A]">
+                          <span className="font-bold">إجمالي المطلوب من الزبون:</span>
+                          <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
                             {ord.total.toFixed(2)} ج.م
                           </span>
                         </div>
@@ -930,7 +878,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateOrderStatus(ord.id, 'delivered')}
-                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         <span>تأكيد استلام الزبون وتحصيل الكاش</span>
@@ -949,49 +897,39 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       {/* ===================================================================== */}
       {activeSubTab === 'customers' && canViewCustomerDb && (
         <div className="space-y-4">
-          {/* Header & Backup/Export Controls */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Users className="h-4 w-4 text-slate-700" />
-                  <span>
-                    سجل وقاعدة بيانات عملاء الدليفري (حفظ تلقائي + نسخ على الجهاز)
-                  </span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  أي عميل يطلب دليفري من الكاشير يُحفظ تلقائياً بالاسم والرقم والعنوان، ويمكنك تحميل نسخة إكسيل أو Backup على جهازك في أي وقت
-                </p>
-              </div>
-
+          <PageHeader
+            title="سجل وقاعدة بيانات عملاء الدليفري"
+            subtitle="أي عميل يطلب دليفري من الكاشير يُحفظ تلقائياً بالاسم والرقم والعنوان، مع إمكانية التصدير والنسخ الاحتياطي"
+            icon={<Users className="h-5 w-5" />}
+            actions={
               <div className="flex flex-wrap items-center gap-2">
                 {isAdmin && (
                   <>
                     <button
                       type="button"
                       onClick={handleExportCustomersCsv}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-                      <span>تصدير شيت إكسيل (CSV)</span>
+                      <span>تصدير Excel</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleExportBackupJson}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Download className="h-4 w-4 text-slate-700" />
-                      <span>حفظ نسخة (Backup)</span>
+                      <Download className="h-4 w-4 text-[#475569]" />
+                      <span>نسخة احتياطية</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Upload className="h-4 w-4 text-slate-700" />
-                      <span>استرجاع ملف عملاء</span>
+                      <Upload className="h-4 w-4 text-[#475569]" />
+                      <span>استرجاع ملف</span>
                     </button>
                     <input
                       ref={fileInputRef}
@@ -1006,58 +944,59 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenAddCustomerModal()}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة عميل دليفري</span>
                 </button>
               </div>
-            </div>
+            }
+          />
 
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                aria-label="بحث في عملاء الدليفري"
-                value={customerSearch}
-                onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-10 pl-4 py-2 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
-              />
-            </div>
-          </div>
+          <SearchToolbar
+            value={customerSearch}
+            onChange={setCustomerSearch}
+            placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
+            rightSlot={
+              <span className="text-xs font-bold text-[#64748B]">
+                عدد النتائج: <span className="font-mono tabular-nums text-[#0F172A]">{filteredCustomers.length}</span>
+              </span>
+            }
+          />
 
-          {/* Customers Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredCustomers.map((cust) => (
-              <div
-                key={cust.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between divide-y divide-slate-100"
-              >
-                <div className="space-y-3 pb-3">
-                  <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+          {filteredCustomers.length === 0 ? (
+            <EmptyStateView
+              icon={<Search className="h-5 w-5" />}
+              title="لم يتم العثور على عملاء مطابقين"
+              description="جرب البحث برقم هاتف آخر أو قم بتسجيل عميل دليفري جديد الآن."
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredCustomers.map((cust) => (
+                <div
+                  key={cust.id}
+                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[#E5E7EB]"
+                >
+                  {/* Tier 1: Customer Header */}
+                  <div className="flex items-start justify-between gap-2 pb-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-slate-900 text-sm">
+                        <h3 className="font-extrabold text-[#0F172A] text-sm">
                           {cust.name}
                         </h3>
                         {cust.zone && (
-                          <>
-                            <span aria-hidden="true" className="text-slate-300">·</span>
-                            <span className="text-xs font-medium text-slate-600">
-                              {cust.zone}
-                            </span>
-                          </>
+                          <span className="text-xs font-semibold text-[#64748B]">
+                            · {cust.zone}
+                          </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-700 mt-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[#475569] mt-1">
                         <span className="inline-flex items-center gap-1">
-                          <Phone className="h-3.5 w-3.5 text-slate-400" />
+                          <Phone className="h-3.5 w-3.5 text-[#64748B]" />
                           <span>{cust.phone}</span>
                         </span>
                         {cust.altPhone && (
-                          <span className="text-slate-500 text-[11px]">
+                          <span className="text-[#64748B] text-[11px]">
                             · بديل: {cust.altPhone}
                           </span>
                         )}
@@ -1068,158 +1007,149 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       type="button"
                       aria-label="تعديل بيانات وعنوان العميل"
                       onClick={() => handleOpenEditCustomerModal(cust)}
-                      className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                      className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer shrink-0"
                       title="تعديل بيانات وعنوان العميل"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-slate-700">
-                    <div className="flex items-start gap-1.5">
-                      <MapPin className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="font-semibold text-slate-900">
-                          {cust.address}
-                        </div>
-                        {(cust.buildingFloor || cust.landmark) && (
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {cust.buildingFloor && (
-                              <span>{cust.buildingFloor} </span>
-                            )}
-                            {cust.landmark && (
-                              <span className="text-slate-700">
-                                ({cust.landmark})
-                              </span>
-                            )}
+                  {/* Tier 2: Address + Stats Divider Strip */}
+                  <div className="py-3 space-y-3">
+                    <div className="space-y-1.5 text-xs text-[#475569]">
+                      <div className="flex items-start gap-1.5">
+                        <MapPin className="h-4 w-4 text-[#64748B] shrink-0 mt-0.5" />
+                        <div>
+                          <div className="font-bold text-[#0F172A]">
+                            {cust.address}
                           </div>
-                        )}
+                          {(cust.buildingFloor || cust.landmark) && (
+                            <div className="text-[11px] text-[#64748B] mt-0.5">
+                              {cust.buildingFloor && (
+                                <span>{cust.buildingFloor} </span>
+                              )}
+                              {cust.landmark && (
+                                <span className="text-[#475569]">
+                                  ({cust.landmark})
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
+
+                      {cust.notes && (
+                        <div className="px-2.5 py-1.5 rounded-xl bg-amber-50/70 text-[11px] text-amber-900 font-medium">
+                          تفضيلات العميل: {cust.notes}
+                        </div>
+                      )}
                     </div>
 
-                    {cust.notes && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200 text-[11px] text-slate-800">
-                        تفضيلات العميل: {cust.notes}
+                    <div className="grid grid-cols-3 divide-x divide-x-reverse divide-[#E5E7EB] rounded-xl bg-[#F8FAFC] py-2 text-center">
+                      <div className="px-2">
+                        <div className="text-[10px] text-[#64748B]">رسوم التوصيل</div>
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-[#0F172A] mt-0.5">
+                          {cust.defaultDeliveryFee} ج.م
+                        </div>
                       </div>
-                    )}
+                      <div className="px-2">
+                        <div className="text-[10px] text-[#64748B]">عدد الأوردرات</div>
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-[#0F172A] mt-0.5">
+                          {cust.ordersCount} طلب
+                        </div>
+                      </div>
+                      <div className="px-2">
+                        <div className="text-[10px] text-[#64748B]">
+                          {isAdmin ? 'إجمالي مسحوباته' : 'آخر طلب'}
+                        </div>
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-emerald-700 mt-0.5">
+                          {isAdmin ? `${cust.totalSpent.toFixed(0)} ج.م` : cust.lastOrderDate}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 rounded-lg bg-slate-50 border border-slate-200 py-2 text-center">
-                    <div className="px-2">
-                      <div className="text-[10px] text-slate-500">رسوم التوصيل</div>
-                      <div className="font-mono tabular-nums font-bold text-xs text-slate-900 mt-0.5">
-                        {cust.defaultDeliveryFee} ج.م
-                      </div>
+                  {/* Tier 3: One-click Order Actions with Target Branch Selection */}
+                  <div className="pt-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 bg-[#F8FAFC] px-2.5 py-1.5 rounded-xl text-[11px]">
+                      <span className="font-bold text-[#475569] flex items-center gap-1 shrink-0">
+                        <Store className="h-3.5 w-3.5 text-[#64748B]" />
+                        <span>توجيه لفرع:</span>
+                      </span>
+                      <select
+                        aria-label={`توجيه طلب ${cust.name} إلى فرع`}
+                        value={dispatchTargetBranch}
+                        onChange={(e) => setDispatchTargetBranch(e.target.value)}
+                        className="flex-1 bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.name}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <div className="px-2">
-                      <div className="text-[10px] text-slate-500">عدد الأوردرات</div>
-                      <div className="font-mono tabular-nums font-bold text-xs text-slate-900 mt-0.5">
-                        {cust.ordersCount} طلب
-                      </div>
-                    </div>
-                    <div className="px-2">
-                      <div className="text-[10px] text-slate-500">
-                        {isAdmin ? 'إجمالي مسحوباته' : 'آخر طلب'}
-                      </div>
-                      <div className="font-mono tabular-nums font-bold text-xs text-emerald-700 mt-0.5">
-                        {isAdmin ? `${cust.totalSpent.toFixed(0)} ج.م` : cust.lastOrderDate}
-                      </div>
-                    </div>
-                  </div>
-                </div>
 
-                {/* One-click Order Actions with Target Branch Selection */}
-                <div className="pt-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
-                    <span className="font-semibold text-slate-700 flex items-center gap-1 shrink-0">
-                      <Store className="h-3.5 w-3.5 text-slate-500" />
-                      <span>توجيه لفرع:</span>
-                    </span>
-                    <select
-                      aria-label={`توجيه طلب ${cust.name} إلى فرع`}
-                      value={dispatchTargetBranch}
-                      onChange={(e) => setDispatchTargetBranch(e.target.value)}
-                      className="flex-1 bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
-                    >
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.name}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onStartOrderForCustomer(cust, false, dispatchTargetBranch)
-                      }
-                      className="flex-1 py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <ShoppingBag className="h-4 w-4" />
-                      <span>فتح أوردر وتوجيهه للفرع</span>
-                    </button>
-
-                    {cust.lastOrderItems && cust.lastOrderItems.length > 0 && (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() =>
-                          onStartOrderForCustomer(cust, true, dispatchTargetBranch)
+                          onStartOrderForCustomer(cust, false, dispatchTargetBranch)
                         }
-                        className="py-2 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        title="فتح الكاشير مع تحميل أصناف آخر أوردر طلبه العميل"
+                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <RotateCcw className="h-4 w-4" />
-                        <span>تكرار آخر أوردر</span>
+                        <ShoppingBag className="h-4 w-4" />
+                        <span>فتح أوردر وتوجيهه للفرع</span>
                       </button>
-                    )}
+
+                      {cust.lastOrderItems && cust.lastOrderItems.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onStartOrderForCustomer(cust, true, dispatchTargetBranch)
+                          }
+                          className="py-2.5 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          title="فتح الكاشير مع تحميل أصناف آخر أوردر طلبه العميل"
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          <span>تكرار آخر أوردر</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TAB 3: CALL CENTER INSTANT PHONE LOOKUP & MULTI-BRANCH DISPATCH       */}
-      {/* ===================================================================== */}
+      {/* TAB 3: CALL CENTER INSTANT PHONE LOOKUP & MULTI-BRANCH DISPATCH */}
       {activeSubTab === 'call_center' && canAccessCallCenter && (
-        <div className="grid grid-cols-1 gap-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
-                  <Headphones className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm">
-                    شاشة موظف الكول سنتر المركزي وتوجيه الفروع
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    اكتب رقم المتصل ليظهر اسمه وعنوانه فوراً، وحدد الفرع الذي سيستلم الأوردر ويجهزه (<span className="font-mono tabular-nums">{branches.length}</span> فروع)
-                  </p>
-                </div>
-              </div>
-
-              {isAdmin && (
+        <div className="space-y-4">
+          <PageHeader
+            title="شاشة موظف الكول سنتر المركزي وتوجيه الفروع"
+            subtitle={`اكتب رقم المتصل ليظهر اسمه وعنوانه فوراً، وحدد الفرع الذي سيستلم الأوردر ويجهزه (${branches.length} فروع)`}
+            icon={<Headphones className="h-5 w-5" />}
+            actions={
+              isAdmin ? (
                 <button
                   type="button"
                   onClick={() => setIsAddingNewBranch((prev) => !prev)}
-                  className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-slate-700" />
+                  <Plus className="h-3.5 w-3.5" />
                   <span>إضافة فرع جديد للسلسلة</span>
                 </button>
-              )}
-            </div>
+              ) : undefined
+            }
+          />
 
-            {/* Optional Quick Add Branch Bar */}
+          <div className="md3-card p-5 space-y-4">
             {isAddingNewBranch && (
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2.5">
-                <Store className="h-4 w-4 text-slate-700 shrink-0" />
-                <span className="text-xs font-semibold text-slate-900 shrink-0">
+              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-wrap items-center gap-2.5">
+                <Store className="h-4 w-4 text-[#475569] shrink-0" />
+                <span className="text-xs font-bold text-[#0F172A] shrink-0">
                   اسم الفرع الجديد:
                 </span>
                 <input
@@ -1228,7 +1158,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={newBranchNameInput}
                   onChange={(e) => setNewBranchNameInput(e.target.value)}
                   placeholder="مثال: فرع التجمع الخامس - شارع التسعين..."
-                  className="flex-1 min-w-[200px] rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                  className="flex-1 min-w-[200px] h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                 />
                 <button
                   type="button"
@@ -1241,33 +1171,31 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     setNewBranchNameInput('');
                     setIsAddingNewBranch(false);
                   }}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ الفرع
                 </button>
               </div>
             )}
 
-            {/* Multi-Branch Selector Bar */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Store className="h-4 w-4 text-slate-700" />
+                <span className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
+                  <Store className="h-4 w-4 text-[#475569]" />
                   <span>
                     1. اختر الفرع المستلم للأوردر (الكاشير وشاشة المطبخ):
                   </span>
                 </span>
                 {callCenterMatchedCustomer && (
-                  <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>
-                      تم اقتراح الفرع الأقرب لعنوان العميل ({callCenterMatchedCustomer.zone || 'تلقائياً'})
-                    </span>
-                  </span>
+                  <StatusIndicator
+                    tone="success"
+                    icon={<MapPin className="h-3.5 w-3.5 text-emerald-700" />}
+                    label={`تم اقتراح الفرع الأقرب (${callCenterMatchedCustomer.zone || 'تلقائياً'})`}
+                  />
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {branches.map((b, idx) => {
                   const isSelected = dispatchTargetBranch === b.name;
                   return (
@@ -1275,10 +1203,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       key={b.id}
                       type="button"
                       onClick={() => setDispatchTargetBranch(b.name)}
-                      className={`p-3 rounded-lg border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`p-3 rounded-xl border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         isSelected
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                          ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                          : 'bg-white hover:bg-[#F8FAFC] text-[#0F172A] border-[#E5E7EB]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -1287,7 +1215,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                         <div
                           className={`text-[11px] truncate mt-0.5 ${
-                            isSelected ? 'text-slate-300' : 'text-slate-500'
+                            isSelected ? 'text-slate-300' : 'text-[#64748B]'
                           }`}
                         >
                           {b.city}
@@ -1302,9 +1230,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               </div>
             </div>
 
-            {/* Phone Lookup Input */}
             <div className="space-y-2">
-              <label htmlFor="call-center-phone-input" className="block text-xs font-semibold text-slate-800">
+              <label htmlFor="call-center-phone-input" className="block text-xs font-bold text-[#0F172A]">
                 2. رقم تليفون المتصل الآن:
               </label>
               <div className="flex gap-2">
@@ -1314,22 +1241,21 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={callCenterPhoneInput}
                   onChange={(e) => setCallCenterPhoneInput(e.target.value)}
                   placeholder="أدخل رقم الموبايل مثل: 01224455667 أو 01002233445..."
-                  className="flex-1 rounded-lg bg-white border border-slate-300 px-4 py-2.5 text-base font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                  className="flex-1 h-11 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-4 text-base font-mono tabular-nums font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
                 />
                 {callCenterPhoneInput && (
                   <button
                     type="button"
                     onClick={() => setCallCenterPhoneInput('')}
-                    className="px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     مسح
                   </button>
                 )}
               </div>
 
-              {/* Quick Sample Caller Buttons */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] font-medium text-[#64748B]">
                   أرقام مسجلة للتجربة السريعة:
                 </span>
                 {deliveryCustomers.slice(0, 4).map((c) => (
@@ -1337,7 +1263,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     key={c.id}
                     type="button"
                     onClick={() => setCallCenterPhoneInput(c.phone)}
-                    className="px-2.5 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-mono tabular-nums text-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[11px] font-mono tabular-nums text-[#334155] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {c.phone} · {c.name}
                   </button>
@@ -1345,28 +1271,24 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               </div>
             </div>
 
-            {/* Lookup Result Box */}
             {callCenterCleanPhone.length >= 4 && (
               <div className="pt-2">
                 {callCenterMatchedCustomer ? (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-3.5">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap mb-1 text-xs">
-                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            عميل مسجل
-                          </span>
-                          <span aria-hidden="true" className="text-slate-400">·</span>
-                          <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                          <StatusIndicator label="عميل مسجل" tone="success" />
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span className="inline-flex items-center gap-1 font-bold text-[#334155]">
                             <Store className="h-3.5 w-3.5" />
                             التوجيه إلى: {dispatchTargetBranch}
                           </span>
                         </div>
-                        <h4 className="text-base font-bold text-slate-900">
+                        <h4 className="text-base font-extrabold text-[#0F172A]">
                           {callCenterMatchedCustomer.name}
                         </h4>
-                        <div className="text-xs font-mono tabular-nums text-slate-700 mt-0.5">
+                        <div className="text-xs font-mono tabular-nums text-[#475569] mt-0.5">
                           {callCenterMatchedCustomer.phone}
                           {callCenterMatchedCustomer.altPhone &&
                             ` · بديل: ${callCenterMatchedCustomer.altPhone}`}
@@ -1374,59 +1296,58 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       </div>
 
                       <div className="text-left">
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-[#64748B]">
                           إجمالي الطلبات
                         </div>
-                        <div className="text-sm font-mono tabular-nums font-bold text-emerald-700">
+                        <div className="text-sm font-mono tabular-nums font-extrabold text-emerald-700">
                           {callCenterMatchedCustomer.ordersCount} أوردر ·{' '}
                           {callCenterMatchedCustomer.totalSpent.toFixed(0)} {currency}
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1 text-xs">
-                      <div className="text-slate-500 text-[11px]">
+                    <div className="p-3.5 rounded-xl bg-white border border-[#E5E7EB] space-y-1 text-xs">
+                      <div className="text-[#64748B] text-[11px] font-semibold">
                         العنوان المسجل للتوصيل:
                       </div>
-                      <div className="font-semibold text-slate-900">
+                      <div className="font-bold text-[#0F172A]">
                         {callCenterMatchedCustomer.address}
                       </div>
                       {(callCenterMatchedCustomer.buildingFloor ||
                         callCenterMatchedCustomer.landmark) && (
-                        <div className="text-[11px] text-slate-600">
+                        <div className="text-[11px] text-[#475569]">
                           {callCenterMatchedCustomer.buildingFloor}{' '}
                           {callCenterMatchedCustomer.landmark &&
                             `· (${callCenterMatchedCustomer.landmark})`}
                         </div>
                       )}
                       {callCenterMatchedCustomer.notes && (
-                        <div className="text-[11px] text-slate-700 pt-1 border-t border-slate-100">
+                        <div className="text-[11px] text-[#334155] pt-1.5 border-t border-[#F1F5F9]">
                           ملاحظة ثابتة: {callCenterMatchedCustomer.notes}
                         </div>
                       )}
                     </div>
 
-                    {/* Last Order Items Preview */}
                     {callCenterMatchedCustomer.lastOrderItems &&
                       callCenterMatchedCustomer.lastOrderItems.length > 0 && (
-                        <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5 text-xs">
-                          <div className="text-[11px] font-semibold text-slate-800">
+                        <div className="p-3.5 rounded-xl bg-white border border-[#E5E7EB] space-y-1.5 text-xs">
+                          <div className="text-[11px] font-bold text-[#0F172A]">
                             آخر أوردر طلبه العميل (<span className="font-mono tabular-nums">{callCenterMatchedCustomer.lastOrderDate}</span>):
                           </div>
-                          <div className="divide-y divide-slate-100">
+                          <div className="divide-y divide-[#F1F5F9]">
                             {callCenterMatchedCustomer.lastOrderItems.map(
                               (item, idx) => (
                                 <div
                                   key={idx}
-                                  className="flex items-center justify-between py-1 text-xs text-slate-700"
+                                  className="flex items-center justify-between py-1.5 text-xs text-[#334155]"
                                 >
                                   <span>
-                                    <span className="font-mono tabular-nums font-semibold">{item.quantity}×</span> {item.product.nameEg}
+                                    <span className="font-mono tabular-nums font-bold text-[#0F172A]">{item.quantity}×</span> {item.product.nameEg}
                                     {item.selectedGrind
                                       ? ` (${item.selectedGrind})`
                                       : ''}
                                   </span>
-                                  <span className="font-mono tabular-nums font-semibold text-slate-900">
+                                  <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                                     {(
                                       item.product.price * item.quantity
                                     ).toFixed(0)}{' '}
@@ -1439,9 +1360,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                       )}
 
-                    {/* Past Invoices History if any */}
                     {callCenterPastOrders.length > 0 && (
-                      <div className="text-[11px] text-slate-600 font-mono tabular-nums">
+                      <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
                         فواتير العميل في هذه الوردية:{' '}
                         {callCenterPastOrders
                           .map((o) => `${o.orderNumber} (${o.total} ${currency} - ${o.branch})`)
@@ -1459,7 +1379,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                             dispatchTargetBranch
                           )
                         }
-                        className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <ShoppingBag className="h-4 w-4" />
                         <span>
@@ -1478,7 +1398,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                                 dispatchTargetBranch
                               )
                             }
-                            className="py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="py-2.5 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <RotateCcw className="h-4 w-4" />
                             <span>
@@ -1489,12 +1409,12 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-slate-900">
+                      <div className="text-xs font-extrabold text-[#0F172A]">
                         رقم متصل جديد غير مسجل (<span className="font-mono tabular-nums">{callCenterCleanPhone}</span>) — التوجيه إلى ({dispatchTargetBranch})
                       </div>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
+                      <p className="text-[11px] text-[#64748B] mt-0.5">
                         يمكنك تسجيل بياناته وعنوانه الآن أو فتح فاتورة دليفري مباشرة وسيحفظه النظام تلقائياً
                       </p>
                     </div>
@@ -1503,7 +1423,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       onClick={() =>
                         handleOpenAddCustomerModal(callCenterCleanPhone)
                       }
-                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                       <span>تسجيل العميل الجديد</span>
@@ -1525,223 +1445,179 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       )}
 
       {/* Add / Edit Delivery Customer Modal */}
-      {isCustomerModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setIsCustomerModalOpen(false)}
+      <ModalShell
+        isOpen={isCustomerModalOpen}
+        onClose={() => setIsCustomerModalOpen(false)}
+        title={
+          editingCustomer
+            ? `تعديل بيانات العميل: ${editingCustomer.name}`
+            : 'إضافة عميل دليفري جديد لقاعدة البيانات'
+        }
+        subtitle="بيانات التوصيل والعنوان الدقيق ورسوم المنطقة"
+        icon={<Users className="h-4 w-4" />}
+        maxWidthClass="max-w-lg"
+      >
+        <form
+          onSubmit={handleSaveCustomerSubmit}
+          className="space-y-3 text-xs"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              editingCustomer
-                ? `تعديل بيانات العميل: ${editingCustomer.name}`
-                : 'إضافة عميل دليفري جديد'
-            }
-            className="relative w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-slate-700" />
-                <h3 className="font-bold text-slate-900 text-sm">
-                  {editingCustomer
-                    ? `تعديل بيانات العميل: ${editingCustomer.name}`
-                    : 'إضافة عميل دليفري جديد لقاعدة البيانات'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsCustomerModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                اسم العميل *
+              </label>
+              <input
+                type="text"
+                required
+                value={custName}
+                onChange={(e) => setCustName(e.target.value)}
+                placeholder="مثال: م/ شريف عثمان"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
             </div>
-
-            <form
-              onSubmit={handleSaveCustomerSubmit}
-              className="space-y-3 text-xs"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    اسم العميل *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={custName}
-                    onChange={(e) => setCustName(e.target.value)}
-                    placeholder="مثال: م/ شريف عثمان"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    رقم الموبايل الأساسي *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={custPhone}
-                    onChange={(e) => setCustPhone(e.target.value)}
-                    placeholder="01XXXXXXXXX"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    رقم موبايل بديل
-                  </label>
-                  <input
-                    type="tel"
-                    value={custAltPhone}
-                    onChange={(e) => setCustAltPhone(e.target.value)}
-                    placeholder="اختياري"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    المنطقة / الحي
-                  </label>
-                  <input
-                    type="text"
-                    value={custZone}
-                    onChange={(e) => setCustZone(e.target.value)}
-                    placeholder="مثال: المعادي - دجلة"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    رسوم التوصيل الثابتة ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={custFee}
-                    onChange={(e) => setCustFee(Number(e.target.value))}
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-800 font-semibold mb-1">
-                  العنوان التفصيلي بالكامل *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={custAddress}
-                  onChange={(e) => setCustAddress(e.target.value)}
-                  placeholder="اسم الشارع، رقم العمارة، الدور، الشقة..."
-                  className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    العمارة / الدور / الشقة
-                  </label>
-                  <input
-                    type="text"
-                    value={custBuildingFloor}
-                    onChange={(e) => setCustBuildingFloor(e.target.value)}
-                    placeholder="مثال: عمارة 14 - الدور 3 - شقة 6"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    علامة مميزة بجوار العميل
-                  </label>
-                  <input
-                    type="text"
-                    value={custLandmark}
-                    onChange={(e) => setCustLandmark(e.target.value)}
-                    placeholder="مثال: بجوار المدرسة الأمريكية"
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-800 font-semibold mb-1">
-                  ملاحظات وتفضيلات العميل (تظهر للكاشير تلقائياً)
-                </label>
-                <input
-                  type="text"
-                  value={custNotes}
-                  onChange={(e) => setCustNotes(e.target.value)}
-                  placeholder="مثال: يفضل البن التركي محوج زيادة هيل..."
-                  className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCustomerModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  حفظ بيانات العميل
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                رقم الموبايل الأساسي *
+              </label>
+              <input
+                type="tel"
+                required
+                value={custPhone}
+                onChange={(e) => setCustPhone(e.target.value)}
+                placeholder="01XXXXXXXXX"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                رقم موبايل بديل
+              </label>
+              <input
+                type="tel"
+                value={custAltPhone}
+                onChange={(e) => setCustAltPhone(e.target.value)}
+                placeholder="اختياري"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                المنطقة / الحي
+              </label>
+              <input
+                type="text"
+                value={custZone}
+                onChange={(e) => setCustZone(e.target.value)}
+                placeholder="مثال: المعادي - دجلة"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                رسوم التوصيل الثابتة ({currency})
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={custFee}
+                onChange={(e) => setCustFee(Number(e.target.value))}
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[#0F172A] font-semibold mb-1">
+              العنوان التفصيلي بالكامل *
+            </label>
+            <input
+              type="text"
+              required
+              value={custAddress}
+              onChange={(e) => setCustAddress(e.target.value)}
+              placeholder="اسم الشارع، رقم العمارة، الدور، الشقة..."
+              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                العمارة / الدور / الشقة
+              </label>
+              <input
+                type="text"
+                value={custBuildingFloor}
+                onChange={(e) => setCustBuildingFloor(e.target.value)}
+                placeholder="مثال: عمارة 14 - الدور 3 - شقة 6"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                علامة مميزة بجوار العميل
+              </label>
+              <input
+                type="text"
+                value={custLandmark}
+                onChange={(e) => setCustLandmark(e.target.value)}
+                placeholder="مثال: بجوار المدرسة الأمريكية"
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[#0F172A] font-semibold mb-1">
+              ملاحظات وتفضيلات العميل (تظهر للكاشير تلقائياً)
+            </label>
+            <input
+              type="text"
+              value={custNotes}
+              onChange={(e) => setCustNotes(e.target.value)}
+              placeholder="مثال: يفضل البن التركي محوج زيادة هيل..."
+              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCustomerModalOpen(false)}
+              className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              حفظ بيانات العميل
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* Driver Settlement Modal */}
-      {settlementDriver && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setSettlementDriver(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="كشف تسوية عهدة طيار دليفري"
-            className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-emerald-700" />
-                <h3 className="font-bold text-slate-900 text-sm">
-                  كشف تسوية عهدة طيار دليفري
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setSettlementDriver(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="rounded-lg bg-slate-50 text-slate-900 p-4 font-mono tabular-nums text-xs space-y-2 border border-slate-200">
-              <div className="text-center pb-2 border-b border-dashed border-slate-300 space-y-0.5">
-                <div className="font-bold text-sm">
+      <ModalShell
+        isOpen={Boolean(settlementDriver)}
+        onClose={() => setSettlementDriver(null)}
+        title="كشف تسوية عهدة طيار دليفري"
+        subtitle="مراجعة المتحصلات النقدية وخصم عمولة التوصيل المستحقة"
+        icon={<Receipt className="h-4 w-4 text-emerald-600" />}
+        maxWidthClass="max-w-sm"
+      >
+        {settlementDriver && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl bg-[#F8FAFC] text-[#0F172A] p-4 font-mono tabular-nums text-xs space-y-2 border border-dashed border-[#CBD5E1]">
+              <div className="text-center pb-2 border-b border-dashed border-[#CBD5E1] space-y-0.5">
+                <div className="font-sans font-bold text-sm">
                   منظومة حِسبة — إدارة الدليفري
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="font-sans text-[11px] text-[#64748B]">
                   كشف تصفية حساب طيار دليفري اليومي
                 </div>
                 <div className="text-[11px] font-semibold">
@@ -1749,22 +1625,22 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1 text-[11px] pb-2 border-b border-dashed border-slate-300">
+              <div className="space-y-1 text-[11px] pb-2 border-b border-dashed border-[#CBD5E1] font-sans">
                 <div className="flex justify-between">
-                  <span>اسم الكابتن:</span>
-                  <span className="font-bold">{settlementDriver.name}</span>
+                  <span className="text-[#64748B]">اسم الكابتن:</span>
+                  <span className="font-bold text-[#0F172A]">{settlementDriver.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>رقم الهاتف:</span>
-                  <span>{settlementDriver.phone}</span>
+                  <span className="text-[#64748B]">رقم الهاتف:</span>
+                  <span className="font-mono tabular-nums">{settlementDriver.phone}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>المركبة:</span>
+                  <span className="text-[#64748B]">المركبة:</span>
                   <span>{settlementDriver.vehicle}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>عدد الأوردرات المسلّمة:</span>
-                  <span className="font-bold">
+                  <span className="text-[#64748B]">عدد الأوردرات المسلّمة:</span>
+                  <span className="font-mono tabular-nums font-bold">
                     {settlementDriver.completedOrdersToday} طلبات
                   </span>
                 </div>
@@ -1772,26 +1648,26 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
               <div className="space-y-1.5 text-xs py-1">
                 <div className="flex justify-between">
-                  <span>(+) إجمالي كاش الزباين:</span>
+                  <span className="font-sans">(+) إجمالي كاش الزباين:</span>
                   <span className="font-bold">
                     {settlementDriver.totalCollectedCashToday.toFixed(2)} {currency}
                   </span>
                 </div>
                 <div className="flex justify-between text-rose-700">
-                  <span>(-) عمولة الكابتن المستحقة:</span>
+                  <span className="font-sans">(-) عمولة الكابتن المستحقة:</span>
                   <span className="font-bold">
                     -{settlementDriver.earnedCommissionToday.toFixed(2)} {currency}
                   </span>
                 </div>
-                <div className="flex justify-between font-bold text-sm pt-2 border-t border-slate-900">
-                  <span>الصافي المورد لدرج الكاشير:</span>
+                <div className="flex justify-between font-bold text-sm pt-2 border-t border-[#0F172A]">
+                  <span className="font-sans">الصافي المورد لدرج الكاشير:</span>
                   <span>
                     {settlementDriver.storeDueAmountToday.toFixed(2)} {currency}
                   </span>
                 </div>
               </div>
 
-              <div className="text-center text-[10px] text-slate-600 pt-2 border-t border-dashed border-slate-300">
+              <div className="text-center font-sans text-[10px] text-[#64748B] pt-2 border-t border-dashed border-[#CBD5E1]">
                 تمت مراجعة النقدية واستلام المبلغ في درج الكاشير بنجاح.
               </div>
             </div>
@@ -1800,223 +1676,200 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSettlementDriver(null)}
-                className="flex-1 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSettlement}
-                className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 تأكيد الاستلام والتسوية
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Add New Driver Modal */}
-      {isAddDriverOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
-          onClick={() => setIsAddDriverOpen(false)}
+      <ModalShell
+        isOpen={isAddDriverOpen}
+        onClose={() => setIsAddDriverOpen(false)}
+        title="تسجيل كابتن دليفري جديد وتحديد عمولته"
+        subtitle="بيانات المركبة، رقم الاتصال، وسياسة حساب عمولة التوصيل"
+        icon={<Bike className="h-4 w-4" />}
+        maxWidthClass="max-w-md"
+      >
+        <form
+          onSubmit={handleAddDriverSubmit}
+          className="space-y-3.5 text-xs"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل كابتن دليفري جديد"
-            className="relative w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-slate-800 space-y-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <Bike className="h-5 w-5 text-slate-700" />
-                <h3 className="font-bold text-slate-900 text-sm">
-                  تسجيل كابتن دليفري جديد وتحديد عمولته
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setIsAddDriverOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+          <div>
+            <label className="block text-[#0F172A] font-semibold mb-1">
+              اسم الكابتن
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="مثال: أحمد عبد الله"
+              value={driverName}
+              onChange={(e) => setDriverName(e.target.value)}
+              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                رقم الهاتف
+              </label>
+              <input
+                type="tel"
+                required
+                placeholder="010XXXXXXXX"
+                value={driverPhone}
+                onChange={(e) => setDriverPhone(e.target.value)}
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-semibold mb-1">
+                نوع المركبة
+              </label>
+              <select
+                value={vehicle}
+                onChange={(e) =>
+                  setVehicle(
+                    e.target.value as
+                      | 'موتوسيكل'
+                      | 'سكوتر'
+                      | 'عجلة'
+                      | 'سيارة'
+                  )
+                }
+                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A] cursor-pointer"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <option value="موتوسيكل">موتوسيكل</option>
+                <option value="سكوتر">سكوتر</option>
+                <option value="عجلة">عجلة</option>
+                <option value="سيارة">سيارة</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[#0F172A] font-semibold mb-1">
+              رقم اللوحة (اختياري)
+            </label>
+            <input
+              type="text"
+              placeholder="مثال: أ ب ج 1234"
+              value={licensePlate}
+              onChange={(e) => setLicensePlate(e.target.value)}
+              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="space-y-2 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+            <label className="block text-[#0F172A] font-semibold">
+              طريقة حساب عمولة المشوار للكابتن:
+            </label>
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="commissionType"
+                  checked={commissionType === 'fixed_per_order'}
+                  onChange={() => setCommissionType('fixed_per_order')}
+                  className="accent-[#0F172A]"
+                />
+                <span className="text-[#0F172A] font-medium">
+                  مبلغ ثابت عن كل مشوار (Fixed {currency})
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="commissionType"
+                  checked={commissionType === 'percent_of_fee'}
+                  onChange={() => setCommissionType('percent_of_fee')}
+                  className="accent-[#0F172A]"
+                />
+                <span className="text-[#0F172A] font-medium">
+                  نسبة مئوية % من رسوم التوصيل
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="commissionType"
+                  checked={commissionType === 'fixed_salary'}
+                  onChange={() => setCommissionType('fixed_salary')}
+                  className="accent-[#0F172A]"
+                />
+                <span className="text-[#0F172A] font-medium">
+                  مرتب شهري ثابت (0 عمولة - الرسوم كاملة للمحل)
+                </span>
+              </label>
             </div>
 
-            <form
-              onSubmit={handleAddDriverSubmit}
-              className="space-y-3.5 text-xs"
-            >
-              <div>
-                <label className="block text-slate-800 font-semibold mb-1">
-                  اسم الكابتن
-                </label>
+            {commissionType === 'fixed_per_order' && (
+              <div className="pt-2 flex items-center gap-2">
+                <span className="text-[#334155]">قيمة عمولة المشوار:</span>
                 <input
-                  type="text"
-                  required
-                  placeholder="مثال: أحمد عبد الله"
-                  value={driverName}
-                  onChange={(e) => setDriverName(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-slate-900"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={commissionValue}
+                  onChange={(e) =>
+                    setCommissionValue(Number(e.target.value))
+                  }
+                  className="w-24 rounded-lg bg-white border border-[#E5E7EB] px-2 py-1 text-[#0F172A] font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
                 />
+                <span className="text-[#64748B]">{currency}</span>
               </div>
+            )}
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    رقم الهاتف
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="010XXXXXXXX"
-                    value={driverPhone}
-                    onChange={(e) => setDriverPhone(e.target.value)}
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono tabular-nums text-xs focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-800 font-semibold mb-1">
-                    نوع المركبة
-                  </label>
-                  <select
-                    value={vehicle}
-                    onChange={(e) =>
-                      setVehicle(
-                        e.target.value as
-                          | 'موتوسيكل'
-                          | 'سكوتر'
-                          | 'عجلة'
-                          | 'سيارة'
-                      )
-                    }
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-slate-900 cursor-pointer"
-                  >
-                    <option value="موتوسيكل">موتوسيكل</option>
-                    <option value="سكوتر">سكوتر</option>
-                    <option value="عجلة">عجلة</option>
-                    <option value="سيارة">سيارة</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-800 font-semibold mb-1">
-                  رقم اللوحة (اختياري)
-                </label>
+            {commissionType === 'percent_of_fee' && (
+              <div className="pt-2 flex items-center gap-2">
+                <span className="text-[#334155]">نسبة الكابتن:</span>
                 <input
-                  type="text"
-                  placeholder="مثال: أ ب ج 1234"
-                  value={licensePlate}
-                  onChange={(e) => setLicensePlate(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-slate-900"
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="5"
+                  value={commissionValue}
+                  onChange={(e) =>
+                    setCommissionValue(Number(e.target.value))
+                  }
+                  className="w-20 rounded-lg bg-white border border-[#E5E7EB] px-2 py-1 text-[#0F172A] font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
                 />
+                <span className="text-[#64748B]">% من رسوم التوصيل</span>
               </div>
-
-              <div className="space-y-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <label className="block text-slate-900 font-semibold">
-                  طريقة حساب عمولة المشوار للكابتن:
-                </label>
-
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="commissionType"
-                      checked={commissionType === 'fixed_per_order'}
-                      onChange={() => setCommissionType('fixed_per_order')}
-                      className="accent-slate-900"
-                    />
-                    <span className="text-slate-900 font-medium">
-                      مبلغ ثابت عن كل مشوار (Fixed {currency})
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="commissionType"
-                      checked={commissionType === 'percent_of_fee'}
-                      onChange={() => setCommissionType('percent_of_fee')}
-                      className="accent-slate-900"
-                    />
-                    <span className="text-slate-900 font-medium">
-                      نسبة مئوية % من رسوم التوصيل
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="commissionType"
-                      checked={commissionType === 'fixed_salary'}
-                      onChange={() => setCommissionType('fixed_salary')}
-                      className="accent-slate-900"
-                    />
-                    <span className="text-slate-900 font-medium">
-                      مرتب شهري ثابت (0 عمولة - الرسوم كاملة للمحل)
-                    </span>
-                  </label>
-                </div>
-
-                {commissionType === 'fixed_per_order' && (
-                  <div className="pt-2 flex items-center gap-2">
-                    <span className="text-slate-800">قيمة عمولة المشوار:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={commissionValue}
-                      onChange={(e) =>
-                        setCommissionValue(Number(e.target.value))
-                      }
-                      className="w-24 rounded-lg bg-white border border-slate-300 px-2 py-1 text-slate-900 font-mono tabular-nums text-center focus:outline-none focus:border-slate-900"
-                    />
-                    <span className="text-slate-600">{currency}</span>
-                  </div>
-                )}
-
-                {commissionType === 'percent_of_fee' && (
-                  <div className="pt-2 flex items-center gap-2">
-                    <span className="text-slate-800">نسبة الكابتن:</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      step="5"
-                      value={commissionValue}
-                      onChange={(e) =>
-                        setCommissionValue(Number(e.target.value))
-                      }
-                      className="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1 text-slate-900 font-mono tabular-nums text-center focus:outline-none focus:border-slate-900"
-                    />
-                    <span className="text-slate-600">% من رسوم التوصيل</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddDriverOpen(false)}
-                  className="flex-1 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  حفظ الكابتن
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
+
+          <div className="pt-2 border-t border-[#E5E7EB] flex gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAddDriverOpen(false)}
+              className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              حفظ الكابتن
+            </button>
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };

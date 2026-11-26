@@ -6,6 +6,12 @@
  * 3. Auto-backup snapshot generation on Shift Close / Z-Report.
  * 4. Quota and storage health diagnostics.
  */
+import {
+  applySectorHubsSnapshot,
+  collectSectorHubsSnapshot,
+  isSectorHubStorageKey,
+  notifySectorHubChanged,
+} from './sectorHubSync';
 
 export interface StorageHealthInfo {
   isPersisted: boolean;
@@ -134,9 +140,12 @@ export function extractFullLocalSnapshot(meta?: Record<string, unknown>): Record
   }
 
   return {
-    __backupVersion: '3.0',
+    __backupVersion: '3.1',
     __exportedAt: new Date().toISOString(),
     ...meta,
+    hubs: collectSectorHubsSnapshot(
+      typeof meta?.businessType === 'string' ? meta.businessType : undefined
+    ),
     rawStorage: rawStorageObj,
   };
 }
@@ -270,11 +279,27 @@ export async function restoreFromVaultSnapshot(snapshotId: string): Promise<{
         }
         const rawMap = (item.payload.rawStorage as Record<string, string>) || {};
         let restoredCount = 0;
+        const restoredHubKeys: string[] = [];
         for (const [k, v] of Object.entries(rawMap)) {
           if (typeof v === 'string') {
             localStorage.setItem(k, v);
             restoredCount++;
+            if (isSectorHubStorageKey(k)) restoredHubKeys.push(k);
           }
+        }
+        if (item.payload.hubs && typeof item.payload.hubs === 'object') {
+          const applied = applySectorHubsSnapshot(
+            item.payload.hubs as Record<string, unknown>,
+            { merge: Object.keys(rawMap).length > 0, notify: true }
+          );
+          restoredCount += applied.updatedKeys.length;
+        } else if (restoredHubKeys.length > 0 && typeof window !== 'undefined') {
+          notifySectorHubChanged(restoredHubKeys);
+          try {
+            window.dispatchEvent(
+              new CustomEvent('hesba-hubs-updated', { detail: { updatedKeys: restoredHubKeys } })
+            );
+          } catch {}
         }
         resolve({
           ok: true,

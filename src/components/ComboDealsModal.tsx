@@ -6,13 +6,13 @@ import {
   Award,
   Plus,
   Check,
-  X,
   Coins,
   Tag,
   Percent,
   Search,
   Clock,
 } from 'lucide-react';
+import { ModalShell, StatusIndicator, EmptyStateView } from './ui/SaasPrimitives';
 import {
   Product,
   CartItem,
@@ -21,6 +21,10 @@ import {
   BusinessActivityMode,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
 
 export interface LoyaltyCustomerAccount {
   id: string;
@@ -244,7 +248,9 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     const next = [created, ...timedPromos];
     setTimedPromos(next);
     try {
-      localStorage.setItem(`hesba_timed_promos_${businessType}`, JSON.stringify(next));
+      const promoKey = `hesba_timed_promos_${businessType}`;
+      localStorage.setItem(promoKey, JSON.stringify(next));
+      notifySectorHubChanged(promoKey);
     } catch (_e) {}
     setNewPromoTitle('');
     setNewPromoDisc(10);
@@ -256,9 +262,23 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     );
     setTimedPromos(next);
     try {
-      localStorage.setItem(`hesba_timed_promos_${businessType}`, JSON.stringify(next));
+      const promoKey = `hesba_timed_promos_${businessType}`;
+      localStorage.setItem(promoKey, JSON.stringify(next));
+      notifySectorHubChanged(promoKey);
     } catch (_e) {}
   };
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextPromos = readEncryptedOrPlainHubState<TimedPromoCampaign[] | null>(
+        `hesba_timed_promos_${businessType}`,
+        null
+      );
+      if (Array.isArray(nextPromos)) setTimedPromos(nextPromos);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, [businessType]);
 
   // Custom Combo Builder State
   const [customItem1Id, setCustomItem1Id] = useState<string>(products[0]?.id || '');
@@ -472,132 +492,116 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5"
-      onClick={onClose}
-      dir="rtl"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        activeTab === 'combos'
+          ? 'مركز عروض الكومبو والباقات الترويجية'
+          : activeTab === 'timed_promos'
+          ? 'العروض والخصومات المؤقتة (Happy Hour)'
+          : 'محفظة نقاط الولاء والكاش باك للعملاء'
+      }
+      subtitle={
+        activeTab === 'combos'
+          ? 'أضف باقات الكومبو وعروض 2+1 بضغطة واحدة مع تطبيق الخصم تلقائياً'
+          : activeTab === 'timed_promos'
+          ? 'حملات خصم مؤقتة لفترة محددة تُطبق مباشرة على الفاتورة'
+          : 'كل 10 نقاط ولاء = 1.00 رصيد كاش باك نقدي يُخصم مباشرةً'
+      }
+      icon={
+        activeTab === 'combos' ? (
+          <Flame className="h-5 w-5" />
+        ) : activeTab === 'timed_promos' ? (
+          <Percent className="h-5 w-5" />
+        ) : (
+          <Award className="h-5 w-5" />
+        )
+      }
+      maxWidthClass="max-w-4xl"
+      footer={
+        <div className="w-full flex items-center justify-between gap-3">
+          <span className="text-[11px] font-medium text-[#64748B]">
+            يمكنك إغلاق النافذة في أي وقت بالضغط على زر الإغلاق أو خارج النافذة
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 px-5 rounded-xl bg-[#0F172A] hover:bg-[#162032] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            إغلاق النافذة
+          </button>
+        </div>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="مركز العروض والكومبو ونقاط الولاء"
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Modal Header */}
-        <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 space-y-3 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
-                {activeTab === 'combos' ? (
-                  <Flame className="h-5 w-5" />
-                ) : activeTab === 'timed_promos' ? (
-                  <Percent className="h-5 w-5" />
-                ) : (
-                  <Award className="h-5 w-5" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                  {activeTab === 'combos'
-                    ? 'مركز عروض الكومبو والباقات الترويجية'
-                    : activeTab === 'timed_promos'
-                    ? 'العروض والخصومات المؤقتة (Happy Hour)'
-                    : 'محفظة نقاط الولاء والكاش باك للعملاء'}
-                </h2>
-                <p className="text-xs text-slate-600 font-medium mt-0.5 truncate">
-                  {activeTab === 'combos'
-                    ? 'أضف باقات الكومبو وعروض 2+1 بضغطة واحدة مع تطبيق الخصم تلقائياً'
-                    : activeTab === 'timed_promos'
-                    ? 'حملات خصم مؤقتة لفترة محددة تُطبق مباشرة على الفاتورة'
-                    : 'كل 10 نقاط ولاء = 1.00 رصيد كاش باك نقدي يُخصم مباشرةً'}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              aria-label="إغلاق نافذة العروض"
-              onClick={onClose}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
-              title="إغلاق شاشة العروض (Esc)"
-            >
-              <X className="h-4 w-4 shrink-0" />
-              <span>إغلاق</span>
-            </button>
-          </div>
-
-          {/* Switch Tabs Row */}
-          <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button
-              type="button"
-              onClick={() => setActiveTab('combos')}
-              className={`px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                activeTab === 'combos'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">باقات الكومبو</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('timed_promos')}
-              className={`px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                activeTab === 'timed_promos'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
-              }`}
-            >
-              <Percent className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">العروض المؤقتة</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('loyalty')}
-              className={`px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                activeTab === 'loyalty'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-white hover:text-slate-900'
-              }`}
-            >
-              <Coins className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {canViewCustomerDatabase
-                  ? `نقاط الولاء (${loyaltyCustomers.length})`
-                  : 'نقاط الولاء'}
-              </span>
-            </button>
-          </div>
+      <div className="space-y-4">
+        {/* MD3 Segmented Switch Tabs Row */}
+        <div className="md3-segmented w-full grid grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('combos')}
+            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'combos'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            <Flame className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">باقات الكومبو</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('timed_promos')}
+            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'timed_promos'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            <Percent className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">العروض المؤقتة</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('loyalty')}
+            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'loyalty'
+                ? 'bg-white text-[#0F172A] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            <Coins className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {canViewCustomerDatabase
+                ? `نقاط الولاء (${loyaltyCustomers.length})`
+                : 'نقاط الولاء'}
+            </span>
+          </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto">
-          {activeTab === 'combos' ? (
+        {activeTab === 'combos' ? (
             <>
               {/* Pre-configured Smart Combo Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {smartCombos.map((combo) => (
                   <div
                     key={combo.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-slate-300 p-4 flex flex-col justify-between gap-3 transition-colors"
+                    className="md3-card-interactive p-4 flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-md bg-slate-200 text-slate-900 font-semibold text-xs whitespace-nowrap">
+                        <span className="text-[11px] font-bold text-[#475569]">
                           {combo.badge}
                         </span>
-                        <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono tabular-nums font-bold text-xs whitespace-nowrap">
-                          وفّر {formatCurrency(combo.savings, currency, dialect)} (-{combo.discountPercent}%)
-                        </span>
+                        <StatusIndicator
+                          tone="success"
+                          label={`وفّر ${formatCurrency(combo.savings, currency, dialect)} (-${combo.discountPercent}%)`}
+                        />
                       </div>
 
-                      <h3 className="font-bold text-slate-900 text-sm">{combo.title}</h3>
-                      <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                      <h3 className="font-extrabold text-[#0F172A] text-sm">{combo.title}</h3>
+                      <p className="text-xs text-[#64748B] font-medium leading-relaxed">
                         {combo.description}
                       </p>
 
@@ -968,25 +972,27 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
 
                   <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
                     {!canViewCustomerDatabase && loyaltySearch.trim().length < 7 && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600">
-                        أدخل رقم موبايل العميل للاستعلام عن رصيد النقاط واستبدال الكاش باك
-                      </div>
+                      <EmptyStateView
+                        icon={<Search className="h-5 w-5" />}
+                        title="استعلام سريع برقم الموبايل"
+                        description="أدخل رقم موبايل العميل للاستعلام عن رصيد النقاط واستبدال الكاش باك"
+                      />
                     )}
                     {filteredLoyalty.map((cust) => {
                       const cashbackEgp = Number((cust.points / 10).toFixed(2));
                       return (
                         <div
                           key={cust.id}
-                          className="rounded-xl border border-slate-200 bg-white hover:border-slate-300 p-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors"
+                          className="md3-card-interactive p-3.5 flex flex-wrap items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-3">
                             <div
-                              className={`h-11 w-11 rounded-lg flex flex-col items-center justify-center font-bold text-xs border shrink-0 ${
+                              className={`h-11 w-11 rounded-xl flex flex-col items-center justify-center font-bold text-xs border shrink-0 ${
                                 cust.tier === 'platinum'
-                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
                                   : cust.tier === 'gold'
                                   ? 'bg-amber-50 text-amber-900 border-amber-200'
-                                  : 'bg-slate-100 text-slate-700 border-slate-200'
+                                  : 'bg-[#F8FAFC] text-[#475569] border-[#E5E7EB]'
                               }`}
                             >
                               <span>
@@ -1000,15 +1006,15 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
 
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                                <span className="font-bold text-[#0F172A] text-xs sm:text-sm">
                                   {cust.name}
                                 </span>
-                                <span className="font-mono tabular-nums text-xs font-semibold text-slate-500">
-                                  ({cust.phone})
+                                <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                                  · {cust.phone}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600 mt-0.5">
-                                <span className="text-slate-900 font-mono tabular-nums">
+                              <div className="flex items-center gap-2.5 text-xs font-semibold text-[#64748B] mt-0.5">
+                                <span className="text-[#0F172A] font-mono tabular-nums">
                                   الرصيد: {cust.points} نقطة
                                 </span>
                                 <span className="text-emerald-700 font-mono tabular-nums">
@@ -1026,7 +1032,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                                 onSelectLoyaltyCustomerForCart(cust, false);
                                 onClose();
                               }}
-                              className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+                              className="h-9 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               ربط وتجميع نقاط
                             </button>
@@ -1038,7 +1044,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                                   onSelectLoyaltyCustomerForCart(cust, true);
                                   onClose();
                                 }}
-                                className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                                className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                               >
                                 <Coins className="h-3.5 w-3.5 shrink-0" />
                                 <span>خصم الكاش باك ({cashbackEgp} ج.م)</span>
@@ -1053,23 +1059,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Sticky Bottom Footer with Explicit Close Button */}
-        <div className="border-t border-slate-200 bg-slate-50 px-4 sm:px-6 py-3 flex items-center justify-between shrink-0 gap-3">
-          <span className="text-xs font-medium text-slate-600">
-            يمكنك إغلاق النافذة في أي وقت بالضغط على زر الإغلاق أو خارج النافذة
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-          >
-            <X className="h-3.5 w-3.5 shrink-0" />
-            <span>إغلاق النافذة</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

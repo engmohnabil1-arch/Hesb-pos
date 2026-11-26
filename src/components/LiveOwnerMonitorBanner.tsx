@@ -25,6 +25,7 @@ import {
   StoreDeviceHeartbeat,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { StatusIndicator } from './ui/SaasPrimitives';
 
 interface LiveOwnerMonitorBannerProps {
   isCloudConnected: boolean;
@@ -113,13 +114,13 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   return (
     <section
       aria-label="مركز البث اللحظي لمتابعة المالك على الموبايل والكمبيوتر"
-      className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden"
+      className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
     >
       {/* Obsidian Status Command Header */}
-      <div className="bg-[#0B0F14] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
+      <div className="bg-[#0F172A] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
         <div className="flex items-start sm:items-center gap-3">
           <div
-            className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${
+            className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
               isCloudConnected && isOnline
                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                 : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
@@ -133,18 +134,18 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-xs sm:text-sm font-bold text-white">
+              <h3 className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
                 غرفة المراقبة اللحظية للمالك والفروع (Live Stream)
               </h3>
               <span className="text-slate-600" aria-hidden="true">·</span>
               <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap ${
                   isCloudConnected && isOnline ? 'text-emerald-400' : 'text-amber-300'
                 }`}
               >
                 <span
-                  className={`hisba-status-pip ${
-                    isCloudConnected && isOnline ? 'online' : 'pending'
+                  className={`h-2 w-2 rounded-full shrink-0 ${
+                    isCloudConnected && isOnline ? 'bg-emerald-400' : 'bg-amber-400'
                   }`}
                 />
                 <span>
@@ -169,7 +170,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           <button
             type="button"
             onClick={handleCopyStoreCode}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131A22] hover:bg-[#1C2632] border border-white/10 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
             title="انسخ كود المتجر لربط موبايل المالك وأجهزة الكاشير"
           >
             <span className="text-slate-400 font-sans">كود المتجر:</span>
@@ -184,9 +185,10 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           </button>
 
           {pendingOutboxCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-bold">
               <UploadCloud className="h-3.5 w-3.5" />
-              <span>{pendingOutboxCount} بانتظار الرفع</span>
+              <span className="font-mono tabular-nums">{pendingOutboxCount}</span>
+              <span>بانتظار الرفع</span>
             </span>
           )}
 
@@ -195,7 +197,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               type="button"
               onClick={onSyncNow}
               disabled={isSyncingCloud}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B0F14] text-[11px] font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0F172A] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
               <span>تحديث فوري</span>
@@ -204,7 +206,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B0F14] text-[11px] font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0F172A] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Cloud className="h-3.5 w-3.5" />
               <span>تفعيل البث المباشر</span>
@@ -215,54 +217,54 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
 
       {/* Live Daily Cloud Rollup Ledger Strip (Unboxed Hairline Dividers) */}
       {isCloudConnected && liveDailySummary && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 bg-white border-b border-[#E4E4DF] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E4E4DF]">
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500">مبيعات السحابة اليوم</div>
-            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 bg-white border-b border-[#E5E7EB] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+          <div className="px-4 py-3.5">
+            <div className="text-[11px] font-semibold text-[#64748B]">مبيعات السحابة اليوم</div>
+            <div className="text-sm sm:text-base font-extrabold font-mono text-[#0F172A] tabular-nums mt-0.5">
               {formatCurrency(liveDailySummary.totalSales, currency, dialect)}
             </div>
             <div className="text-[10px] text-emerald-700 font-semibold mt-0.5 tabular-nums">
               {liveDailySummary.ordersCount} فاتورة مسجلة
             </div>
           </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500">نقدي (كاش بالدرج)</div>
-            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
+          <div className="px-4 py-3.5">
+            <div className="text-[11px] font-semibold text-[#64748B]">نقدي (كاش بالدرج)</div>
+            <div className="text-sm sm:text-base font-extrabold font-mono text-[#0F172A] tabular-nums mt-0.5">
               {formatCurrency(liveDailySummary.cashSales, currency, dialect)}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5 font-mono tabular-nums">
+            <div className="text-[10px] text-[#64748B] mt-0.5 font-mono tabular-nums">
               آخر بون: {liveDailySummary.lastOrderNumber || '—'}
             </div>
           </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500">فيزا ومدفوعات رقمية</div>
-            <div className="text-sm sm:text-base font-bold font-mono text-[#0B0F14] tabular-nums mt-0.5">
+          <div className="px-4 py-3.5">
+            <div className="text-[11px] font-semibold text-[#64748B]">فيزا ومدفوعات رقمية</div>
+            <div className="text-sm sm:text-base font-extrabold font-mono text-[#0F172A] tabular-nums mt-0.5">
               {formatCurrency(
                 liveDailySummary.cardSales + liveDailySummary.walletSales,
                 currency,
                 dialect
               )}
             </div>
-            <div className="text-[10px] text-slate-500 font-medium mt-0.5">
+            <div className="text-[10px] text-[#64748B] font-medium mt-0.5">
               بطاقات + محافظ/إنستاباي
             </div>
           </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500">مصروفات ومرتجعات</div>
-            <div className="text-sm sm:text-base font-bold font-mono text-rose-700 tabular-nums mt-0.5">
+          <div className="px-4 py-3.5">
+            <div className="text-[11px] font-semibold text-[#64748B]">مصروفات ومرتجعات</div>
+            <div className="text-sm sm:text-base font-extrabold font-mono text-rose-700 tabular-nums mt-0.5">
               {formatCurrency(
                 liveDailySummary.expensesTotal + liveDailySummary.refundsTotal,
                 currency,
                 dialect
               )}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+            <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
               {liveDailySummary.refundsCount} مرتجع
             </div>
           </div>
-          <div className="col-span-2 sm:col-span-1 px-4 py-3 bg-[#F9F9F7]">
-            <div className="text-[11px] font-medium text-slate-500">صافي النقدية الحية</div>
-            <div className="text-sm sm:text-base font-bold font-mono text-emerald-700 tabular-nums mt-0.5">
+          <div className="col-span-2 sm:col-span-1 px-4 py-3.5 bg-[#F8FAFC]">
+            <div className="text-[11px] font-semibold text-[#64748B]">صافي النقدية الحية</div>
+            <div className="text-sm sm:text-base font-extrabold font-mono text-emerald-700 tabular-nums mt-0.5">
               {formatCurrency(
                 Math.max(
                   0,
@@ -274,7 +276,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
                 dialect
               )}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">
+            <div className="text-[10px] text-[#64748B] mt-0.5 font-mono tabular-nums">
               {lastEventAtIso
                 ? `آخر تحديث: ${new Date(lastEventAtIso).toLocaleTimeString('ar-EG', {
                     hour: '2-digit',
@@ -286,60 +288,54 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         </div>
       )}
 
-      {/* Compact Sub-Tabs for Live Stream */}
-      <div className="px-4 sm:px-5 pt-2 bg-[#F9F9F7] border-b border-[#E4E4DF] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <button
-          type="button"
-          onClick={() => setActiveLiveTab('devices')}
-          className={`px-3 py-1.5 rounded-t-lg text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-            activeLiveTab === 'devices'
-              ? 'bg-white text-slate-900 border-emerald-600'
-              : 'text-slate-600 border-transparent hover:text-slate-900'
-          }`}
-        >
-          الأجهزة المتصلة ({connectedDevices.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveLiveTab('orders')}
-          className={`px-3 py-1.5 rounded-t-lg text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-            activeLiveTab === 'orders'
-              ? 'bg-white text-slate-900 border-emerald-600'
-              : 'text-slate-600 border-transparent hover:text-slate-900'
-          }`}
-        >
-          أحدث الفواتير الحية ({latestOrders.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveLiveTab('zreports')}
-          className={`px-3 py-1.5 rounded-t-lg text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-            activeLiveTab === 'zreports'
-              ? 'bg-white text-slate-900 border-emerald-600'
-              : 'text-slate-600 border-transparent hover:text-slate-900'
-          }`}
-        >
-          تقارير الورديات Z ({latestZReports.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveLiveTab('alerts')}
-          className={`px-3 py-1.5 rounded-t-lg text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-            activeLiveTab === 'alerts'
-              ? 'bg-white text-slate-900 border-emerald-600'
-              : 'text-slate-600 border-transparent hover:text-slate-900'
-          }`}
-        >
-          تنبيهات الرقابة ({todayAlerts.length})
-        </button>
+      {/* Compact Segmented Sub-Tabs for Live Stream */}
+      <div className="px-4 sm:px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div className="md3-segmented flex-nowrap">
+          <button
+            type="button"
+            onClick={() => setActiveLiveTab('devices')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLiveTab === 'devices' ? 'is-active' : ''
+            }`}
+          >
+            الأجهزة المتصلة ({connectedDevices.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveLiveTab('orders')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLiveTab === 'orders' ? 'is-active' : ''
+            }`}
+          >
+            أحدث الفواتير الحية ({latestOrders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveLiveTab('zreports')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLiveTab === 'zreports' ? 'is-active' : ''
+            }`}
+          >
+            تقارير الورديات Z ({latestZReports.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveLiveTab('alerts')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLiveTab === 'alerts' ? 'is-active' : ''
+            }`}
+          >
+            تنبيهات الرقابة ({todayAlerts.length})
+          </button>
+        </div>
       </div>
 
       {/* Stream Content */}
-      <div className="p-3.5 sm:px-5 sm:py-4">
+      <div className="p-4 sm:px-5 sm:py-4">
         {activeLiveTab === 'devices' && (
           <div>
             {connectedDevices.length === 0 ? (
-              <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 py-2">
+              <div className="text-xs text-[#64748B] flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   {isCloudConnected
                     ? 'في انتظار نبضة الاتصال من أجهزة الكاشير أو الموبايل المرتبطة بنفس الكود...'
@@ -348,13 +344,13 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCloudModal}
-                  className="text-emerald-700 font-bold hover:underline cursor-pointer"
+                  className="text-emerald-700 font-bold hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   فتح إعدادات الربط السحابي ←
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {connectedDevices.map((dev) => {
                   const PlatformIcon = getPlatformIcon(dev.platform);
                   const diffMs = Date.now() - new Date(dev.lastHeartbeatIso || 0).getTime();
@@ -362,49 +358,45 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
                   return (
                     <div
                       key={dev.deviceId}
-                      className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 flex items-center justify-between gap-2.5"
+                      className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3.5 flex flex-col justify-between gap-2.5"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            recentlySeen
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          <PlatformIcon className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">
-                            {dev.deviceName}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                              recentlySeen
+                                ? 'bg-[#0F172A] text-emerald-400'
+                                : 'bg-white border border-[#E5E7EB] text-[#64748B]'
+                            }`}
+                          >
+                            <PlatformIcon className="h-4 w-4" />
                           </div>
-                          <div className="text-[10px] text-slate-500 truncate">
-                            {getRoleLabel(dev.deviceRole)} · {getPlatformLabel(dev.platform)} ·{' '}
-                            {dev.branchName}
-                          </div>
-                          {dev.activeCashierName && (
-                            <div className="text-[10px] text-emerald-700 font-semibold truncate">
-                              المستخدم: {dev.activeCashierName}
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                              {dev.deviceName}
                             </div>
+                            <div className="text-[11px] text-[#64748B] truncate">
+                              {getRoleLabel(dev.deviceRole)} · {getPlatformLabel(dev.platform)} · {dev.branchName}
+                            </div>
+                          </div>
+                        </div>
+                        <StatusIndicator
+                          label={formatRelativeAgo(dev.lastHeartbeatIso)}
+                          tone={recentlySeen ? 'success' : 'neutral'}
+                        />
+                      </div>
+                      {(dev.activeCashierName || dev.pendingOutboxCount > 0) && (
+                        <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-[11px]">
+                          <span className="text-[#475569] font-semibold truncate">
+                            {dev.activeCashierName ? `المستخدم: ${dev.activeCashierName}` : 'جهاز نشط'}
+                          </span>
+                          {dev.pendingOutboxCount > 0 && (
+                            <span className="text-amber-700 font-bold font-mono tabular-nums">
+                              {dev.pendingOutboxCount} معلق
+                            </span>
                           )}
                         </div>
-                      </div>
-                      <div className="text-left shrink-0">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                            recentlySeen
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-slate-100 text-slate-600 border border-slate-200'
-                          }`}
-                        >
-                          {formatRelativeAgo(dev.lastHeartbeatIso)}
-                        </span>
-                        {dev.pendingOutboxCount > 0 && (
-                          <div className="text-[10px] text-amber-700 font-bold mt-1">
-                            {dev.pendingOutboxCount} معلق
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </div>
                   );
                 })}
@@ -414,9 +406,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         )}
 
         {activeLiveTab === 'orders' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {latestOrders.length === 0 ? (
-              <div className="col-span-full text-xs text-slate-500 py-2">
+              <div className="col-span-full text-xs text-[#64748B] py-2">
                 لا توجد فواتير مسجلة حتى الآن.
               </div>
             ) : (
@@ -425,26 +417,27 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
                   key={ord.id}
                   type="button"
                   onClick={() => onViewOrderReceipt && onViewOrderReceipt(ord)}
-                  className="rounded-lg border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-white p-3 text-right transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="md3-card-interactive bg-[#F8FAFC] hover:bg-white p-3.5 text-right flex flex-col justify-between gap-2.5 cursor-pointer"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <Receipt className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span className="text-xs font-bold text-slate-900 font-mono">
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Receipt className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums">
                         {ord.orderNumber}
                       </span>
-                      {ord.status === 'refunded' && (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
-                          مرتجع
-                        </span>
-                      )}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                      {ord.cashierName} · {ord.branch} · {ord.timestamp}
-                    </div>
+                    <StatusIndicator
+                      label={ord.status === 'refunded' ? 'مرتجع' : 'مكتمل'}
+                      tone={ord.status === 'refunded' ? 'danger' : 'success'}
+                    />
                   </div>
-                  <div className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
-                    {formatCurrency(ord.total, currency, dialect)}
+                  <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between gap-2 w-full">
+                    <span className="text-[11px] text-[#64748B] truncate">
+                      {ord.cashierName} · {ord.branch} · {ord.timestamp}
+                    </span>
+                    <span className="text-xs font-extrabold font-mono text-[#0F172A] tabular-nums shrink-0">
+                      {formatCurrency(ord.total, currency, dialect)}
+                    </span>
                   </div>
                 </button>
               ))
@@ -453,9 +446,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         )}
 
         {activeLiveTab === 'zreports' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {latestZReports.length === 0 ? (
-              <div className="col-span-full text-xs text-slate-500 py-2">
+              <div className="col-span-full text-xs text-[#64748B] py-2">
                 لم يتم إغلاق أي وردية (تقرير Z) بعد. فور تقفيل أي كاشير لورديته سيظهر هنا فوراً.
               </div>
             ) : (
@@ -464,26 +457,26 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
                 return (
                   <div
                     key={rep.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex items-center justify-between gap-3"
+                    className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <FileCheck2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span className="text-xs font-bold text-slate-900">
+                      <div className="flex items-center gap-2">
+                        <FileCheck2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span className="text-xs font-extrabold text-[#0F172A]">
                           وردية {rep.shiftNumber}
                         </span>
-                        <span className="text-[10px] text-slate-500">({rep.date})</span>
+                        <span className="text-[11px] text-[#64748B]">· {rep.date}</span>
                       </div>
-                      <div className="text-[10px] text-slate-600 mt-0.5 truncate">
+                      <div className="text-[11px] text-[#475569] mt-1 truncate">
                         الكاشير: {rep.cashierName} · {rep.ordersCount} فاتورة
                       </div>
                     </div>
                     <div className="text-left shrink-0">
-                      <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      <div className="text-xs font-extrabold font-mono text-[#0F172A] tabular-nums">
                         {formatCurrency(rep.totalShiftSales, currency, dialect)}
                       </div>
                       <div
-                        className={`text-[10px] font-bold tabular-nums ${
+                        className={`text-[11px] font-bold font-mono tabular-nums mt-0.5 ${
                           Math.abs(diff) < 0.01
                             ? 'text-emerald-700'
                             : diff < 0
@@ -508,33 +501,33 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         {activeLiveTab === 'alerts' && (
           <div className="space-y-2">
             {todayAlerts.length === 0 ? (
-              <div className="text-xs text-slate-500 py-2">
+              <div className="text-xs text-[#64748B] py-2">
                 سجل الرقابة نظيف — لا توجد مرتجعات أو خصومات استثنائية.
               </div>
             ) : (
               todayAlerts.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 flex items-start justify-between gap-2.5"
+                  className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 flex items-start justify-between gap-2.5"
                 >
-                  <div className="flex items-start gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     {log.isWaste ? (
                       <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                     ) : (
                       <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                     )}
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">
+                      <div className="text-xs font-bold text-[#0F172A] truncate">
                         {log.title || log.description}
                       </div>
-                      <div className="text-[10px] text-slate-600 truncate">
+                      <div className="text-[11px] text-[#64748B] truncate mt-0.5">
                         {log.cashierName}
                         {log.approvedBy ? ` · اعتماد: ${log.approvedBy}` : ''} · {log.timestamp}
                       </div>
                     </div>
                   </div>
                   {typeof log.amountImpact === 'number' && log.amountImpact > 0 && (
-                    <span className="text-[11px] font-bold text-rose-700 tabular-nums shrink-0">
+                    <span className="text-xs font-bold font-mono text-rose-700 tabular-nums shrink-0">
                       {formatCurrency(log.amountImpact, currency, dialect)}
                     </span>
                   )}

@@ -1,6 +1,11 @@
 import { BusinessActivityMode, Product } from '../types';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
+import {
+  applySectorHubsSnapshot,
+  collectSectorHubsSnapshot,
+  isSectorHubStorageKey,
+} from './sectorHubSync';
 
 /**
  * Generates a UTF-8 BOM CSV string of all products so Microsoft Excel opens Arabic text cleanly.
@@ -572,9 +577,12 @@ export function downloadFullSystemBackup(extraMeta?: Record<string, unknown>): v
   }
 
   const backupData: Record<string, unknown> = {
-    __backupVersion: '3.0',
+    __backupVersion: '3.1',
     __exportedAt: new Date().toISOString(),
     ...extraMeta,
+    hubs: collectSectorHubsSnapshot(
+      typeof extraMeta?.businessType === 'string' ? extraMeta.businessType : undefined
+    ),
     storage: storageObj,
     rawStorage: rawStorageObj,
   };
@@ -606,7 +614,11 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
 } {
   try {
     const parsed = JSON.parse(jsonText);
-    if (!parsed || typeof parsed !== 'object' || (!parsed.storage && !parsed.rawStorage)) {
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      (!parsed.storage && !parsed.rawStorage && !parsed.hubs)
+    ) {
       return {
         ok: false,
         keysRestored: 0,
@@ -622,6 +634,7 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
       key.startsWith('roastery_');
 
     let keysRestored = 0;
+    const restoredHubKeys: string[] = [];
 
     // 1. If rawStorage is available (v3.0+), restore exact localStorage strings verbatim
     if (parsed.rawStorage && typeof parsed.rawStorage === 'object') {
@@ -630,6 +643,7 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
         if (isAllowedKey(key) && typeof rawVal === 'string') {
           localStorage.setItem(key, rawVal);
           keysRestored++;
+          if (isSectorHubStorageKey(key)) restoredHubKeys.push(key);
         }
       }
     } else if (parsed.storage && typeof parsed.storage === 'object') {
@@ -661,7 +675,22 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
           localStorage.setItem(key, JSON.stringify(val));
         }
         keysRestored++;
+        if (isSectorHubStorageKey(key)) restoredHubKeys.push(key);
       }
+    }
+
+    if (parsed.hubs && typeof parsed.hubs === 'object') {
+      const appliedHubs = applySectorHubsSnapshot(
+        parsed.hubs as Record<string, unknown>,
+        { merge: Boolean(parsed.rawStorage || parsed.storage), notify: true }
+      );
+      keysRestored += appliedHubs.updatedKeys.length;
+    } else if (restoredHubKeys.length > 0 && typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('hesba-hubs-updated', { detail: { updatedKeys: restoredHubKeys } })
+        );
+      } catch {}
     }
 
     // Ensure Admin PIN, Manager PIN, and Cashier PIN are always valid JSON strings after restore

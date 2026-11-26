@@ -44,6 +44,15 @@ service cloud.firestore {
          get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == request.auth.uid)
       );
     }
+    function isWorkspaceParentOwnerOrAdmin(workspaceId) {
+      return isSignedIn() && isValidId(workspaceId) && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+         get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid) ||
+        (existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+         getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid)
+      );
+    }
 
     // 3. Entity Validation Blueprints
     function isValidWorkspaceSync(data) {
@@ -79,6 +88,40 @@ service cloud.firestore {
       data.totalRevenue is number && data.totalRevenue >= 0 &&
       data.activeTicketsCount is number && data.activeTicketsCount >= 0 &&
       data.syncPayload is map && data.syncPayload.size() <= 50 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceChunk(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'workspaceId',
+        'chunkId',
+        'chunkIndex',
+        'version',
+        'collectionName',
+        'items',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'workspaceId',
+        'chunkId',
+        'chunkIndex',
+        'version',
+        'collectionName',
+        'items',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      isValidId(data.workspaceId) &&
+      isValidId(data.chunkId) &&
+      data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 500 &&
+      data.version is number && data.version >= 1 &&
+      data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 64 &&
+      data.items is list && data.items.size() <= 1000 && (data.items.size() == 0 || data.items[0] is map) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -585,6 +628,41 @@ service cloud.firestore {
         (workspaceId == request.auth.uid && existing().ownerId == request.auth.uid) ||
         isAdmin()
       );
+
+      // 4a. Overflow Native Shards (/workspaces/{workspaceId}/chunks/{chunkId})
+      match /chunks/{chunkId} {
+        allow get: if isValidId(chunkId) && isWorkspaceParentOwnerOrAdmin(workspaceId);
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(chunkId) &&
+          isWorkspaceParentOwnerOrAdmin(workspaceId) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().chunkId == chunkId &&
+          incoming().ownerId == request.auth.uid &&
+          isValidWorkspaceChunk(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn() &&
+          isValidId(chunkId) &&
+          isWorkspaceParentOwnerOrAdmin(workspaceId) &&
+          isValidWorkspaceChunk(incoming()) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().chunkId == existing().chunkId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'chunkIndex',
+            'version',
+            'collectionName',
+            'items',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(chunkId) && isWorkspaceParentOwnerOrAdmin(workspaceId);
+      }
     }
 
     // 5. Real-Time Store Graph: /stores/{storeId} + Normalized Event Subcollections

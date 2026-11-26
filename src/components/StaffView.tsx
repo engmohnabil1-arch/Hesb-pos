@@ -26,6 +26,16 @@ import {
   playBiometricSuccessBeep,
   testBiometricDeviceConnection,
 } from '../utils/biometricAndGateController';
+import {
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
+} from '../utils/sectorHubSync';
+import {
+  PageHeader,
+  MetricCell,
+  StatusIndicator,
+  ModalShell,
+} from './ui/SaasPrimitives';
 
 export interface StaffFinancialAdjustment {
   id: string;
@@ -121,10 +131,35 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
   React.useEffect(() => {
     try {
-      localStorage.setItem('hisba_staff_adjustments_v1', JSON.stringify(adjustments));
-      localStorage.setItem('hisba_staff_paid_v1', JSON.stringify(paidEmployeeIds));
+      const adjSerialized = JSON.stringify(adjustments);
+      const paidSerialized = JSON.stringify(paidEmployeeIds);
+      if (localStorage.getItem('hisba_staff_adjustments_v1') !== adjSerialized) {
+        localStorage.setItem('hisba_staff_adjustments_v1', adjSerialized);
+        notifySectorHubChanged('hisba_staff_adjustments_v1');
+      }
+      if (localStorage.getItem('hisba_staff_paid_v1') !== paidSerialized) {
+        localStorage.setItem('hisba_staff_paid_v1', paidSerialized);
+        notifySectorHubChanged('hisba_staff_paid_v1');
+      }
     } catch (_e) {}
   }, [adjustments, paidEmployeeIds]);
+
+  React.useEffect(() => {
+    const onHubsUpdated = () => {
+      const nextAdj = readEncryptedOrPlainHubState<StaffFinancialAdjustment[] | null>(
+        'hisba_staff_adjustments_v1',
+        null
+      );
+      if (Array.isArray(nextAdj)) setAdjustments(nextAdj);
+      const nextPaid = readEncryptedOrPlainHubState<string[] | null>(
+        'hisba_staff_paid_v1',
+        null
+      );
+      if (Array.isArray(nextPaid)) setPaidEmployeeIds(nextPaid);
+    };
+    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
+    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
+  }, []);
 
   // New Employee Form
   const [name, setName] = useState('');
@@ -349,95 +384,84 @@ export const StaffView: React.FC<StaffViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-[#0B0F14] flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#525A65]" />
-            <span>إدارة الموظفين، البصمة، ومسير الرواتب والسلف</span>
-          </h2>
-          <p className="text-xs text-[#525A65] mt-0.5 font-medium">
-            متابعة حضور الورديات، السلف النقدية، الحوافز والخصومات، وإصدار مسير الرواتب الشهري
-          </p>
-        </div>
+      <PageHeader
+        title="إدارة الموظفين، البصمة، ومسير الرواتب والسلف"
+        subtitle="متابعة حضور الورديات، السلف النقدية، الحوافز والخصومات، وإصدار مسير الرواتب الشهري"
+        icon={<Users className="h-5 w-5" />}
+        actions={
+          <>
+            <div className="md3-segmented overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('attendance')}
+                className={activeSubTab === 'attendance' ? 'is-active' : ''}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Fingerprint className="h-3.5 w-3.5" />
+                  <span className="tabular-nums">الحضور والورديات ({employees.length})</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('payroll')}
+                className={activeSubTab === 'payroll' ? 'is-active' : ''}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Wallet className="h-3.5 w-3.5" />
+                  <span className="tabular-nums">مسير الرواتب والسلف ({adjustments.length})</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const sample =
+                    biometricRawInput.trim() || generateSampleZktecoDatContent(employees);
+                  setBiometricRawInput(sample);
+                  setParsedBioRecords(parseBiometricAttendanceData(sample, employees));
+                  setActiveSubTab('biometric_device');
+                }}
+                className={activeSubTab === 'biometric_device' ? 'is-active' : ''}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Wifi className="h-3.5 w-3.5" />
+                  <span>ربط جهاز البصمة (ZKTeco)</span>
+                </span>
+              </button>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-[#F4F4F2] p-1 rounded-xl border border-[#E4E4DF] overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
-            <button
-              type="button"
-              onClick={() => setActiveSubTab('attendance')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeSubTab === 'attendance'
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-[#525A65] hover:text-[#0B0F14]'
-              }`}
-            >
-              <Fingerprint className="h-3.5 w-3.5" />
-              <span className="tabular-nums">الحضور والورديات ({employees.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSubTab('payroll')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeSubTab === 'payroll'
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-[#525A65] hover:text-[#0B0F14]'
-              }`}
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span className="tabular-nums">مسير الرواتب والسلف ({adjustments.length})</span>
-            </button>
             <button
               type="button"
               onClick={() => {
-                const sample =
-                  biometricRawInput.trim() || generateSampleZktecoDatContent(employees);
-                setBiometricRawInput(sample);
-                setParsedBioRecords(parseBiometricAttendanceData(sample, employees));
-                setActiveSubTab('biometric_device');
+                setAdjEmpId(employees[0]?.id || '');
+                setAdjType('advance');
+                setShowAdjustmentModal(true);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeSubTab === 'biometric_device'
-                  ? 'bg-[#0B0F14] text-white'
-                  : 'text-[#525A65] hover:text-[#0B0F14]'
-              }`}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <Wifi className="h-3.5 w-3.5" />
-              <span>ربط جهاز البصمة (ZKTeco)</span>
+              <Banknote className="h-4 w-4 text-[#64748B]" />
+              <span>تسجيل سلفة / مكافأة / جزاء</span>
             </button>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAdjEmpId(employees[0]?.id || '');
-              setAdjType('advance');
-              setShowAdjustmentModal(true);
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Banknote className="h-4 w-4 text-slate-600" />
-            <span>تسجيل سلفة / مكافأة / جزاء</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>موظف جديد</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>موظف جديد</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportPayrollCsv}
-            className="flex items-center gap-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-            <span>تصدير Excel</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleExportPayrollCsv}
+              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              <span>تصدير Excel</span>
+            </button>
+          </>
+        }
+      />
 
       {activeSubTab === 'attendance' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -455,95 +479,98 @@ export const StaffView: React.FC<StaffViewProps> = ({
             return (
               <div
                 key={emp.id}
-                className="rounded-2xl border border-[#E4E4DF] bg-white p-4 hover:border-[#0B0F14]/35 transition-colors flex flex-col justify-between"
+                className="md3-card-interactive p-4 flex flex-col justify-between gap-3"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    {showFallbackAvatar ? (
-                      <div className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center shrink-0">
-                        {initials || 'م'}
+                {/* Tier 1: Identity & Status */}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {showFallbackAvatar ? (
+                        <div className="h-11 w-11 rounded-xl border border-[#E5E7EB] bg-[#F1F5F9] text-[#0F172A] font-extrabold text-sm flex items-center justify-center shrink-0">
+                          {initials || 'م'}
+                        </div>
+                      ) : (
+                        <img
+                          src={emp.photoUrl}
+                          alt={emp.name}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setImgErrorIds((prev) => ({ ...prev, [emp.id]: true }))
+                          }
+                          className="h-11 w-11 rounded-xl object-cover border border-[#E5E7EB] bg-[#F8FAFC] shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="font-extrabold text-[#0F172A] text-sm truncate">
+                          {emp.name}
+                        </h3>
+                        <div className="text-[11px] text-[#64748B] font-medium truncate">
+                          {roleTitles[emp.role] || emp.role} ·{' '}
+                          <span className="font-mono tabular-nums">
+                            #{emp.biometricDeviceId || 101 + employees.indexOf(emp)}
+                          </span>
+                        </div>
                       </div>
-                    ) : (
-                      <img
-                        src={emp.photoUrl}
-                        alt={emp.name}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setImgErrorIds((prev) => ({ ...prev, [emp.id]: true }))
-                        }
-                        className="h-12 w-12 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
-                      />
+                    </div>
+
+                    <StatusIndicator
+                      label={isPresent ? 'حاضر' : 'منصرف'}
+                      tone={isPresent ? 'success' : 'neutral'}
+                    />
+                  </div>
+
+                  {/* Tier 2: Shift & Payroll Telemetry */}
+                  <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9] text-xs text-[#334155]">
+                    {isPresent && (
+                      <div className="flex items-center justify-between py-1.5 text-[11px]">
+                        <span className="text-[#64748B]">وقت الحضور</span>
+                        <span className="font-semibold font-mono tabular-nums text-emerald-700">
+                          {emp.checkInTime || '08:00 ص'}
+                          {emp.checkOutTime ? ` — ${emp.checkOutTime}` : ''}
+                        </span>
+                      </div>
                     )}
-
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap ${
-                        isPresent
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {isPresent
-                        ? `حاضر (${emp.checkInTime || '08:00 ص'}${
-                            emp.checkOutTime ? ` — انصراف: ${emp.checkOutTime}` : ''
-                          })`
-                        : 'منصرف حالياً'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-bold text-slate-900 text-sm truncate">{emp.name}</h3>
-                    <span
-                      className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono tabular-nums text-[10px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
-                      title="كود الموظف المسجل على جهاز البصمة ZKTeco"
-                    >
-                      #{emp.biometricDeviceId || 101 + employees.indexOf(emp)}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-medium mt-0.5 mb-3">
-                    {roleTitles[emp.role] || emp.role}
-                  </div>
-
-                  <div className="divide-y divide-slate-100 border-t border-slate-100 text-xs text-slate-800 mb-3">
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-slate-500">الوردية</span>
-                      <span className="font-semibold text-slate-900">{emp.shift}</span>
+                      <span className="text-[#64748B]">الوردية</span>
+                      <span className="font-semibold text-[#0F172A]">{emp.shift}</span>
                     </div>
                     {emp.totalHoursThisMonth && (
                       <div className="flex items-center justify-between py-1.5 text-[11px]">
-                        <span className="text-slate-500">ساعات الورديات</span>
-                        <span className="font-semibold text-slate-900 font-mono tabular-nums">
+                        <span className="text-[#64748B]">ساعات الورديات</span>
+                        <span className="font-semibold text-[#0F172A] font-mono tabular-nums">
                           {emp.totalHoursThisMonth} ساعة
                         </span>
                       </div>
                     )}
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-slate-500">الطلبات المنفذة</span>
+                      <span className="text-[#64748B]">الطلبات المنفذة</span>
                       <span className="font-semibold text-emerald-700 font-mono tabular-nums">
                         {emp.monthlyOrdersHandled} طلب (+{payroll.ordersCommission} ج.م)
                       </span>
                     </div>
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-slate-500">الراتب الأساسي</span>
-                      <span className="font-semibold text-slate-900 font-mono tabular-nums">
+                      <span className="text-[#64748B]">الراتب الأساسي</span>
+                      <span className="font-semibold text-[#0F172A] font-mono tabular-nums">
                         {formatCurrency(emp.baseSalary, currency, dialect)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between py-2 text-[11px]">
-                      <span className="text-slate-700 font-semibold">صافي المستحق</span>
-                      <span className="font-bold text-slate-900 font-mono tabular-nums">
+                      <span className="text-[#334155] font-bold">صافي المستحق</span>
+                      <span className="font-extrabold text-[#0F172A] font-mono tabular-nums">
                         {formatCurrency(payroll.netPayable, currency, dialect)}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                {/* Tier 3: Actions */}
+                <div className="pt-2.5 border-t border-[#F1F5F9] space-y-2">
                   <button
                     type="button"
                     onClick={() => onToggleAttendance(emp.id)}
-                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       isPresent
-                        ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200'
+                        ? 'bg-[#F8FAFC] text-[#0F172A] hover:bg-[#F1F5F9] border border-[#E5E7EB]'
                         : 'bg-emerald-600 text-white hover:bg-emerald-700'
                     }`}
                   >
@@ -559,28 +586,28 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         setAdjType('advance');
                         setShowAdjustmentModal(true);
                       }}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <Banknote className="h-3 w-3 text-slate-500" />
+                      <Banknote className="h-3 w-3 text-[#64748B]" />
                       <span>سلفة/حافز</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setSelectedPayslipEmp(emp)}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <FileText className="h-3 w-3 text-slate-500" />
+                      <FileText className="h-3 w-3 text-[#64748B]" />
                       <span>المرتب</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setEditingEmployee({ ...emp })}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                       title="تعديل بيانات الموظف والراتب والوردية"
                     >
-                      <Edit3 className="h-3 w-3 text-slate-500" />
+                      <Edit3 className="h-3 w-3 text-[#64748B]" />
                       <span>تعديل</span>
                     </button>
                   </div>
@@ -591,25 +618,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
         </div>
       ) : activeSubTab === 'biometric_device' ? (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[#E4E4DF]">
+          <div className="md3-card p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-[#0B0F14] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                   <Fingerprint className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                     منظومة الربط بأجهزة البصمة (ZKTeco / Hikvision Biometric Sync)
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-[#64748B] font-medium">
                     استيراد ملف البصمة (attlog.dat / CSV) أو السحب الشبكي لحساب التأخيرات والأوفر تايم وترحيلها لمسير الرواتب تلقائياً
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
-                  <Upload className="h-4 w-4 text-slate-600" />
+                <label className="px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
+                  <Upload className="h-4 w-4 text-[#64748B]" />
                   <span>رفع ملف البصمة (.dat / .csv)</span>
                   <input
                     type="file"
@@ -655,7 +682,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       setBioSyncStatusMsg(conn.message);
                     }
                   }}
-                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <RefreshCw className="h-4 w-4" />
                   <span className="tabular-nums">فحص وسحب من جهاز البصمة (TCP {biometricDevicePort})</span>
@@ -681,9 +708,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       `[بيانات تجريبية للعرض فقط — بدون جهاز بصمة] تمت إضافة سجل تجريبي للموظف (${emp?.name || 'موظف #101'}) الساعة ${hh}:${mm}:${ss}`
                     );
                   }}
-                  className="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Fingerprint className="h-4 w-4 text-slate-500" />
+                  <Fingerprint className="h-4 w-4 text-[#64748B]" />
                   <span>إضافة حركة تجريبية للعرض</span>
                 </button>
               </div>
@@ -691,15 +718,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Network IP Config & Raw Log Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-3.5 space-y-2.5">
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2.5">
+                <div className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
                   <Wifi className="h-4 w-4 text-emerald-600" />
                   <span>إعدادات اتصال جهاز البصمة على الشبكة</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-[11px] font-medium text-[#64748B] mb-1">
                       عنوان IP لجهاز البصمة
                     </label>
                     <input
@@ -707,11 +734,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       dir="ltr"
                       value={biometricDeviceIp}
                       onChange={(e) => setBiometricDeviceIp(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-center font-mono tabular-nums text-xs font-semibold text-slate-900"
+                      className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-[11px] font-medium text-[#64748B] mb-1">
                       المنفذ (Port)
                     </label>
                     <input
@@ -719,14 +746,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       dir="ltr"
                       value={biometricDevicePort}
                       onChange={(e) => setBiometricDevicePort(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-xs font-semibold text-slate-900"
+                      className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-2 text-center font-mono tabular-nums text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                     />
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-500 leading-relaxed">
+                <div className="text-[11px] text-[#64748B] leading-relaxed">
                   أكواد الموظفين المسجلة:{' '}
-                  <span className="font-mono text-slate-700">
+                  <span className="font-mono text-[#334155]">
                     {employees
                       .map((e, i) => `#${e.biometricDeviceId || 101 + i} ${e.name.split(' ')[0]}`)
                       .join(' · ')}
@@ -734,9 +761,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
               </div>
 
-              <div className="lg:col-span-2 rounded-xl bg-slate-50/70 border border-slate-200 p-3.5 space-y-2">
+              <div className="lg:col-span-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-800">
+                  <span className="text-xs font-bold text-[#0F172A]">
                     بيانات ملف البصمة الخام (ZKTeco attlog.dat أو CSV)
                   </span>
                   <button
@@ -750,7 +777,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       setAppliedBioToday(false);
                       setBioSyncStatusMsg('تم إعادة تحليل أوقات الحضور والانصراف');
                     }}
-                    className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     تحليل السجل
                   </button>
@@ -765,7 +792,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       parseBiometricAttendanceData(e.target.value, employees)
                     );
                   }}
-                  className="w-full rounded-xl bg-[#0B0F14] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none hesba-obsidian-input"
+                  className="w-full rounded-xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none hesba-obsidian-input"
                 />
               </div>
             </div>
@@ -780,6 +807,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   type="button"
                   onClick={() => setBioSyncStatusMsg('')}
                   className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                  aria-label="إغلاق"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -787,62 +815,60 @@ export const StaffView: React.FC<StaffViewProps> = ({
             )}
 
             {/* Parsed Biometric Attendance Table */}
-            <div className="overflow-x-auto rounded-2xl border border-[#E4E4DF]">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-[#F9F9F7] text-[#525A65] font-bold border-b border-[#E4E4DF]">
+            <div className="md3-table-wrap">
+              <table className="md3-table">
+                <thead>
                   <tr>
-                    <th className="py-3 px-3">كود البصمة</th>
-                    <th className="py-3 px-3">الموظف والوردية</th>
-                    <th className="py-3 px-3">نوع التحقق</th>
-                    <th className="py-3 px-3">وقت الحضور</th>
-                    <th className="py-3 px-3">وقت الانصراف</th>
-                    <th className="py-3 px-3">ساعات العمل</th>
-                    <th className="py-3 px-3">التأخير / الإضافي</th>
-                    <th className="py-3 px-3">التأثير المالي بالراتب</th>
+                    <th>كود البصمة</th>
+                    <th>الموظف والوردية</th>
+                    <th>نوع التحقق</th>
+                    <th>وقت الحضور</th>
+                    <th>وقت الانصراف</th>
+                    <th>ساعات العمل</th>
+                    <th>التأخير / الإضافي</th>
+                    <th>التأثير المالي بالراتب</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E4DF] bg-white">
+                <tbody>
                   {parsedBioRecords.map((rec) => (
-                    <tr key={`${rec.employeeId}_${rec.dateIso}`} className="hover:bg-[#F9F9F7]">
-                      <td className="py-3 px-3 font-mono tabular-nums font-bold text-slate-900">
+                    <tr key={`${rec.employeeId}_${rec.dateIso}`}>
+                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
                         #{rec.biometricDeviceId}
                       </td>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-slate-900">{rec.employeeName}</div>
-                        <div className="text-[11px] text-slate-500">
+                      <td>
+                        <div className="font-bold text-[#0F172A]">{rec.employeeName}</div>
+                        <div className="text-[11px] text-[#64748B]">
                           {rec.shiftName}
                         </div>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
-                          {rec.verifyMethod}
-                        </span>
+                      <td className="text-[11px] font-semibold text-[#334155]">
+                        {rec.verifyMethod}
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-emerald-700">
+                      <td className="font-mono tabular-nums font-semibold text-emerald-700">
                         {rec.checkInFormatted}
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-800">
+                      <td className="font-mono tabular-nums font-semibold text-[#0F172A]">
                         {rec.checkOutFormatted}
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="font-mono tabular-nums font-semibold text-[#0F172A]">
                         {rec.workedHours} ساعة
                       </td>
-                      <td className="py-3 px-3">
+                      <td>
                         {rec.lateMinutes >= 15 ? (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-semibold font-mono tabular-nums text-[11px]">
-                            تأخير {rec.lateMinutes} د
-                          </span>
+                          <StatusIndicator
+                            label={`تأخير ${rec.lateMinutes} د`}
+                            tone="danger"
+                          />
                         ) : rec.overtimeHours >= 1 ? (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold font-mono tabular-nums text-[11px]">
-                            +{rec.overtimeHours} س إضافي
-                          </span>
+                          <StatusIndicator
+                            label={`+${rec.overtimeHours} س إضافي`}
+                            tone="success"
+                          />
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px]">
-                            حضور منتظم
-                          </span>
+                          <StatusIndicator label="حضور منتظم" tone="neutral" />
                         )}
                       </td>
-                      <td className="py-3 px-3">
+                      <td>
                         {rec.suggestedFinancialType === 'penalty' ? (
                           <span className="font-semibold text-rose-700 font-mono tabular-nums">
                             خصم {rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
@@ -852,7 +878,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             حافز +{rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : (
-                          <span className="text-slate-500">بدون تسوية</span>
+                          <span className="text-[#64748B]">بدون تسوية</span>
                         )}
                       </td>
                     </tr>
@@ -863,8 +889,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Apply Biometric Data to Employees & Payroll Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-slate-600 shrink-0" />
+              <div className="text-xs text-[#64748B] flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-[#475569] shrink-0" />
                 <span>
                   عند الاعتماد يتم تحديث أوقات الحضور والانصراف الفعلية وإدراج خصومات التأخير وحوافز الإضافي في مسير الرواتب مباشرة.
                 </span>
@@ -912,10 +938,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     `تم اعتماد حركات جهاز البصمة وتحديث حضور الموظفين وترحيل (${newBioAdjustments.length}) تسوية مالية إلى مسير الرواتب بنجاح`
                   );
                 }}
-                className={`px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   appliedBioToday
                     ? 'bg-emerald-600 text-white cursor-default'
-                    : 'bg-slate-900 hover:bg-slate-800 text-white'
+                    : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
@@ -931,32 +957,24 @@ export const StaffView: React.FC<StaffViewProps> = ({
       ) : (
         /* Automated Payroll & Staff Advances Sheet */
         <div className="space-y-4">
-          {/* Summary Banner */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <span className="text-xs font-medium text-slate-500 block">
-                إجمالي صافي مسير الرواتب المستحق
-              </span>
-              <span className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1 block">
-                {formatCurrency(totalMonthlyPayroll, currency, dialect)}
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <span className="text-xs font-medium text-slate-500 block">
-                إجمالي السلف النقدية المسحوبة هذا الشهر
-              </span>
-              <span className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1 block">
-                {formatCurrency(totalAdvancesGiven, currency, dialect)}
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between gap-3">
+          {/* Unified 3-Column Payroll Summary Strip */}
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+            <MetricCell
+              label="إجمالي صافي مسير الرواتب المستحق"
+              value={formatCurrency(totalMonthlyPayroll, currency, dialect)}
+              icon={<Banknote className="h-4 w-4 text-[#64748B]" />}
+            />
+            <MetricCell
+              label="إجمالي السلف النقدية المسحوبة هذا الشهر"
+              value={formatCurrency(totalAdvancesGiven, currency, dialect)}
+              tone="warning"
+            />
+            <div className="p-4 flex items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-medium text-slate-500 block">
+                <span className="text-[11px] font-bold text-[#64748B] block">
                   حالة صرف الرواتب الشهرية
                 </span>
-                <span className="text-base font-bold text-emerald-700 font-mono tabular-nums mt-1 block">
+                <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums mt-1 block">
                   تم صرف {paidEmployeeIds.length} من {employees.length} موظف
                 </span>
               </div>
@@ -981,7 +999,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   }
                   setPaidEmployeeIds(employees.map((e) => e.id));
                 }}
-                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 اعتماد وصرف الكل
               </button>
@@ -989,61 +1007,67 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           {/* Payroll Table */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">
-              كشف مسير الرواتب الشهري المجمع (Automated Payroll Sheet)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+          <div className="md3-card p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[#0F172A]">
+                كشف مسير الرواتب الشهري المجمع
+              </h3>
+              <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                {employees.length} موظف
+              </span>
+            </div>
+            <div className="md3-table-wrap">
+              <table className="md3-table">
+                <thead>
                   <tr>
-                    <th className="p-3">الموظف</th>
-                    <th className="p-3">الراتب الأساسي</th>
-                    <th className="p-3">عمولة الطلبات</th>
-                    <th className="p-3">الحوافز والمكافآت</th>
-                    <th className="p-3">السلف المسحوبة</th>
-                    <th className="p-3">الخصومات والتأمين</th>
-                    <th className="p-3">صافي المستحق للصرف</th>
-                    <th className="p-3">الحالة والإجراء</th>
+                    <th>الموظف</th>
+                    <th>الراتب الأساسي</th>
+                    <th>عمولة الطلبات</th>
+                    <th>الحوافز والمكافآت</th>
+                    <th>السلف المسحوبة</th>
+                    <th>الخصومات والتأمين</th>
+                    <th>صافي المستحق للصرف</th>
+                    <th>الحالة والإجراء</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {employees.map((emp) => {
                     const p = getEmployeePayroll(emp);
                     const isPaid = paidEmployeeIds.includes(emp.id);
                     return (
-                      <tr key={emp.id} className="hover:bg-slate-50/80">
-                        <td className="p-3">
-                          <div className="font-semibold text-slate-900">{emp.name}</div>
-                          <div className="text-[11px] text-slate-500">
+                      <tr key={emp.id}>
+                        <td>
+                          <div className="font-bold text-[#0F172A]">{emp.name}</div>
+                          <div className="text-[11px] text-[#64748B]">
                             {roleTitles[emp.role] || emp.role}
                           </div>
                         </td>
-                        <td className="p-3 font-mono tabular-nums font-medium text-slate-800">
+                        <td className="font-mono tabular-nums font-semibold text-[#334155]">
                           {formatCurrency(emp.baseSalary, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono tabular-nums text-emerald-700 font-semibold">
+                        <td className="font-mono tabular-nums text-emerald-700 font-bold">
                           +{formatCurrency(p.ordersCommission, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono tabular-nums text-emerald-700 font-semibold">
+                        <td className="font-mono tabular-nums text-emerald-700 font-bold">
                           +{formatCurrency(p.totalBonuses, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono tabular-nums text-amber-700 font-semibold">
+                        <td className="font-mono tabular-nums text-amber-700 font-bold">
                           -{formatCurrency(p.totalAdvances, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono tabular-nums text-rose-700 font-semibold">
+                        <td className="font-mono tabular-nums text-rose-700 font-bold">
                           -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                         </td>
-                        <td className="p-3 font-mono tabular-nums font-bold text-sm text-slate-900">
+                        <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
                           {formatCurrency(p.netPayable, currency, dialect)}
                         </td>
-                        <td className="p-3">
+                        <td>
                           <div className="flex items-center gap-1.5">
                             {isPaid ? (
-                              <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>تم الصرف</span>
-                              </span>
+                              <StatusIndicator
+                                tone="success"
+                                label="تم الصرف"
+                                icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                              />
                             ) : (
                               <button
                                 type="button"
@@ -1057,7 +1081,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                                   }
                                   setPaidEmployeeIds((prev) => [...prev, emp.id]);
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                               >
                                 صرف الراتب
                               </button>
@@ -1065,7 +1089,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedPayslipEmp(emp)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+                              className="px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               مفردات
                             </button>
@@ -1080,11 +1104,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           {/* Recent Advances & Adjustments Log */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">
+          <div className="md3-card p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0F172A]">
               سجل السلف والمكافآت والجزاءات المسجلة
             </h3>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#E5E7EB]">
               {adjustments.map((adj) => (
                 <div
                   key={adj.id}
@@ -1092,34 +1116,36 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 >
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                      <StatusIndicator
+                        tone={
                           adj.type === 'bonus'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'success'
                             : adj.type === 'advance'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}
-                      >
-                        {adj.type === 'advance'
-                          ? 'سلفة نقدية'
-                          : adj.type === 'bonus'
-                          ? 'مكافأة وحافز'
-                          : 'خصم / جزاء'}
-                      </span>
-                      <span className="font-semibold text-slate-900 text-xs">
+                            ? 'warning'
+                            : 'danger'
+                        }
+                        label={
+                          adj.type === 'advance'
+                            ? 'سلفة نقدية'
+                            : adj.type === 'bonus'
+                            ? 'مكافأة وحافز'
+                            : 'خصم / جزاء'
+                        }
+                      />
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <span className="font-bold text-[#0F172A] text-xs">
                         {adj.employeeName}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                      <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
                         · {adj.date}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <p className="text-xs text-[#475569] mt-1">
                       {adj.reason}
                     </p>
                   </div>
                   <div
-                    className={`font-mono tabular-nums font-bold text-sm shrink-0 ${
+                    className={`font-mono tabular-nums font-extrabold text-sm shrink-0 ${
                       adj.type === 'bonus' ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
@@ -1134,508 +1160,423 @@ export const StaffView: React.FC<StaffViewProps> = ({
       )}
 
       {/* Modal: Record Advance / Bonus / Penalty */}
-      {showAdjustmentModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setShowAdjustmentModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تسجيل سلفة أو مكافأة أو جزاء لموظف"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-slate-700" />
-                <span>تسجيل سلفة أو مكافأة أو جزاء لموظف</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowAdjustmentModal(false)}
-                className="text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalShell
+        isOpen={showAdjustmentModal}
+        onClose={() => setShowAdjustmentModal(false)}
+        title="تسجيل سلفة أو مكافأة أو جزاء لموظف"
+        icon={<Banknote className="h-4 w-4 text-[#0F172A]" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleAddAdjustmentSubmit} className="space-y-3.5 text-xs">
+          <div>
+            <label className="block text-[#0F172A] font-bold mb-1">
+              اختر الموظف
+            </label>
+            <select
+              value={adjEmpId}
+              onChange={(e) => setAdjEmpId(e.target.value)}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+            >
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} — (الأساسي: {e.baseSalary} ج.م)
+                </option>
+              ))}
+            </select>
+          </div>
 
-            <form onSubmit={handleAddAdjustmentSubmit} className="space-y-3">
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  اختر الموظف
-                </label>
-                <select
-                  value={adjEmpId}
-                  onChange={(e) => setAdjEmpId(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
+          <div>
+            <label className="block text-[#0F172A] font-bold mb-1">
+              نوع الحركة المالية
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'advance', label: 'سلفة نقدية' },
+                { id: 'bonus', label: 'مكافأة / حافز' },
+                { id: 'penalty', label: 'خصم / جزاء' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAdjType(t.id as any)}
+                  className={`h-10 rounded-xl font-bold text-xs border transition-colors cursor-pointer whitespace-nowrap ${
+                    adjType === t.id
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-[#F8FAFC] text-[#475569] border-[#E5E7EB] hover:bg-white hover:text-[#0F172A]'
+                  }`}
                 >
-                  {employees.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name} — (الأساسي: {e.baseSalary} ج.م)
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  نوع الحركة المالية
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'advance', label: 'سلفة نقدية' },
-                    { id: 'bonus', label: 'مكافأة / حافز' },
-                    { id: 'penalty', label: 'خصم / جزاء' },
-                  ].map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setAdjType(t.id as any)}
-                      className={`py-2 rounded-lg font-semibold text-xs border transition-colors cursor-pointer ${
-                        adjType === t.id
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
+          <div>
+            <label className="block text-[#0F172A] font-bold mb-1">
+              المبلغ (ج.م)
+            </label>
+            <input
+              type="number"
+              min="10"
+              value={adjAmount}
+              onChange={(e) => setAdjAmount(Number(e.target.value))}
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-[#0F172A] font-bold mb-1">
+              السبب / البيان
+            </label>
+            <input
+              type="text"
+              value={adjReason}
+              onChange={(e) => setAdjReason(e.target.value)}
+              placeholder="مثال: سلفة نقدية تُخصم من راتب الشهر..."
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:border-[#0F172A] focus:outline-none"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdjustmentModal(false)}
+              className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="h-10 px-4 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+            >
+              حفظ واعتماد في المسير
+            </button>
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* Modal: Detailed Payslip */}
+      {(() => {
+        const p = selectedPayslipEmp ? getEmployeePayroll(selectedPayslipEmp) : null;
+        return (
+          <ModalShell
+            isOpen={Boolean(selectedPayslipEmp)}
+            onClose={() => setSelectedPayslipEmp(null)}
+            title="قسيمة مفردات راتب الموظف المعتمدة"
+            icon={<ShieldCheck className="h-4 w-4 text-[#0F172A]" />}
+            maxWidthClass="max-w-md"
+            footer={
+              <div className="flex justify-end gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPayslipEmp(null)}
+                  className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  إغلاق
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.print();
+                    setSelectedPayslipEmp(null);
+                  }}
+                  className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>طباعة بيان الراتب</span>
+                </button>
+              </div>
+            }
+          >
+            {selectedPayslipEmp && p && (
+              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-[#F8FAFC] rounded-2xl p-4 space-y-1 text-xs">
+                <div className="flex justify-between items-center pb-2.5">
+                  <div>
+                    <div className="font-extrabold text-[#0F172A] text-sm">
+                      {selectedPayslipEmp.name}
+                    </div>
+                    <div className="text-[11px] text-[#64748B]">
+                      {roleTitles[selectedPayslipEmp.role]}
+                    </div>
+                  </div>
+                  <div className="text-left font-mono tabular-nums text-[11px] text-[#64748B]">
+                    الرقم القومي: {selectedPayslipEmp.nationalId}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2.5 text-[#0F172A]">
+                  <div className="flex justify-between">
+                    <span className="text-[#64748B]">الراتب الأساسي</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      {formatCurrency(selectedPayslipEmp.baseSalary, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب)</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      +{formatCurrency(p.ordersCommission, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>المكافآت والحوافز الإضافية</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      +{formatCurrency(p.totalBonuses, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-amber-800 font-semibold">
+                    <span>خصم السلف النقدية المسحوبة</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      -{formatCurrency(p.totalAdvances, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-rose-700 font-semibold">
+                    <span>الجزاءات + التأمينات (5%)</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-extrabold text-[#0F172A] text-sm pt-2 border-t border-[#E5E7EB]">
+                    <span>صافي المستحق للصرف</span>
+                    <span className="font-mono tabular-nums text-[#0F172A] text-base">
+                      {formatCurrency(p.netPayable, currency, dialect)}
+                    </span>
+                  </div>
                 </div>
               </div>
+            )}
+          </ModalShell>
+        );
+      })()}
 
+      {/* Modal: New Staff */}
+      <ModalShell
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="إضافة موظف جديد"
+        icon={<Users className="h-4 w-4 text-[#0F172A]" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleAddSubmit} className="space-y-3.5 text-xs">
+          <div>
+            <label className="block text-[#0F172A] font-bold mb-1">
+              اسم الموظف
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="مثال: يوسف إبراهيم"
+              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:border-[#0F172A] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[#0F172A] font-bold mb-1">
+                الوظيفة
+              </label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              >
+                <option value="cashier">كاشير</option>
+                <option value="senior_barista">كاشير ومشرف صالة</option>
+                <option value="branch_manager">مدير فرع</option>
+                <option value="head_roaster">شيف / مسؤول تحضير</option>
+                <option value="accountant">محاسب مالي</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-bold mb-1">
+                الوردية
+              </label>
+              <select
+                value={shift}
+                onChange={(e) => setShift(e.target.value)}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              >
+                <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
+                <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
+                <option value="مرن">دوام مرن</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[#0F172A] font-bold mb-1">
+                رقم الهاتف
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="010..."
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[#0F172A] font-bold mb-1">
+                الراتب الشهري (ج.م)
+              </label>
+              <input
+                type="number"
+                value={salary}
+                onChange={(e) => setSalary(Number(e.target.value))}
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+            >
+              حفظ الموظف
+            </button>
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* Modal: Edit Existing Employee Details, Salary, Role, and Shift */}
+      <ModalShell
+        isOpen={Boolean(editingEmployee)}
+        onClose={() => setEditingEmployee(null)}
+        title="تعديل بيانات الموظف والراتب والوردية"
+        icon={<Edit3 className="h-4 w-4 text-[#0F172A]" />}
+        maxWidthClass="max-w-md"
+      >
+        {editingEmployee && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!editingEmployee.name.trim()) return;
+              if (onEditEmployee) {
+                onEditEmployee(editingEmployee);
+              }
+              setEditingEmployee(null);
+            }}
+            className="space-y-3.5 text-xs"
+          >
+            <div>
+              <label className="block text-[#0F172A] font-bold mb-1">
+                اسم الموظف الثلاثي
+              </label>
+              <input
+                type="text"
+                required
+                value={editingEmployee.name}
+                onChange={(e) =>
+                  setEditingEmployee({ ...editingEmployee, name: e.target.value })
+                }
+                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  المبلغ (ج.م)
+                <label className="block text-[#0F172A] font-bold mb-1">
+                  الوظيفة / المسمى
+                </label>
+                <select
+                  value={editingEmployee.role}
+                  onChange={(e) =>
+                    setEditingEmployee({
+                      ...editingEmployee,
+                      role: e.target.value as Employee['role'],
+                    })
+                  }
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                >
+                  <option value="cashier">كاشير الفرع</option>
+                  <option value="senior_barista">كاشير ومشرف صالة</option>
+                  <option value="branch_manager">مدير الفرع</option>
+                  <option value="head_roaster">شيف / مسؤول تحضير</option>
+                  <option value="accountant">محاسب مالي</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[#0F172A] font-bold mb-1">
+                  الوردية المعتمدة
+                </label>
+                <select
+                  value={editingEmployee.shift}
+                  onChange={(e) =>
+                    setEditingEmployee({ ...editingEmployee, shift: e.target.value })
+                  }
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                >
+                  <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
+                  <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
+                  <option value="مرن">دوام مرن</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[#0F172A] font-bold mb-1">
+                  رقم الهاتف
+                </label>
+                <input
+                  type="tel"
+                  value={editingEmployee.phone}
+                  onChange={(e) =>
+                    setEditingEmployee({ ...editingEmployee, phone: e.target.value })
+                  }
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[#0F172A] font-bold mb-1">
+                  الراتب الأساسي الشهري (ج.م)
                 </label>
                 <input
                   type="number"
-                  min="10"
-                  value={adjAmount}
-                  onChange={(e) => setAdjAmount(Number(e.target.value))}
-                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold"
+                  min="0"
                   required
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  السبب / البيان
-                </label>
-                <input
-                  type="text"
-                  value={adjReason}
-                  onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="مثال: سلفة نقدية تُخصم من راتب الشهر..."
-                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdjustmentModal(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer"
-                >
-                  حفظ واعتماد في المسير
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Detailed Payslip */}
-      {selectedPayslipEmp && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setSelectedPayslipEmp(null)}
-        >
-          {(() => {
-            const p = getEmployeePayroll(selectedPayslipEmp);
-            return (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="قسيمة مفردات راتب الموظف"
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-              >
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-5 w-5 text-slate-700" />
-                    <span className="text-sm font-bold text-slate-900">
-                      قسيمة مفردات راتب الموظف المعتمدة
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="إغلاق"
-                    onClick={() => setSelectedPayslipEmp(null)}
-                    className="text-slate-500 hover:text-slate-900 cursor-pointer"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg p-4 space-y-1">
-                  <div className="flex justify-between items-center pb-2.5">
-                    <div>
-                      <div className="font-bold text-slate-900 text-sm">
-                        {selectedPayslipEmp.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {roleTitles[selectedPayslipEmp.role]}
-                      </div>
-                    </div>
-                    <div className="text-left font-mono tabular-nums text-[11px] text-slate-600">
-                      الرقم القومي: {selectedPayslipEmp.nationalId}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 pt-2.5 text-slate-800">
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">الراتب الأساسي</span>
-                      <span className="font-mono tabular-nums font-semibold">
-                        {formatCurrency(selectedPayslipEmp.baseSalary, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-emerald-700 font-medium">
-                      <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب)</span>
-                      <span className="font-mono tabular-nums font-semibold">
-                        +{formatCurrency(p.ordersCommission, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-emerald-700 font-medium">
-                      <span>المكافآت والحوافز الإضافية</span>
-                      <span className="font-mono tabular-nums font-semibold">
-                        +{formatCurrency(p.totalBonuses, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-amber-800 font-medium">
-                      <span>خصم السلف النقدية المسحوبة</span>
-                      <span className="font-mono tabular-nums font-semibold">
-                        -{formatCurrency(p.totalAdvances, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-rose-700">
-                      <span>الجزاءات + التأمينات (5%)</span>
-                      <span className="font-mono tabular-nums font-semibold">
-                        -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between font-bold text-slate-900 text-sm pt-2 border-t border-slate-200">
-                      <span>صافي المستحق للصرف</span>
-                      <span className="font-mono tabular-nums text-slate-900 text-base">
-                        {formatCurrency(p.netPayable, currency, dialect)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPayslipEmp(null)}
-                    className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
-                  >
-                    إغلاق
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.print();
-                      setSelectedPayslipEmp(null);
-                    }}
-                    className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Printer className="h-4 w-4" />
-                    <span>طباعة بيان الراتب</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* Modal: New Staff */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="إضافة موظف جديد"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Users className="h-4 w-4 text-slate-700" />
-                <span>إضافة موظف جديد</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setShowAddModal(false)}
-                className="text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSubmit} className="space-y-3">
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  اسم الموظف
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: يوسف إبراهيم"
-                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الوظيفة
-                  </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
-                  >
-                    <option value="cashier">كاشير</option>
-                    <option value="senior_barista">كاشير ومشرف صالة</option>
-                    <option value="branch_manager">مدير فرع</option>
-                    <option value="head_roaster">شيف / مسؤول تحضير</option>
-                    <option value="accountant">محاسب مالي</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الوردية
-                  </label>
-                  <select
-                    value={shift}
-                    onChange={(e) => setShift(e.target.value)}
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900"
-                  >
-                    <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
-                    <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
-                    <option value="مرن">دوام مرن</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    رقم الهاتف
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="010..."
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الراتب الشهري (ج.م)
-                  </label>
-                  <input
-                    type="number"
-                    value={salary}
-                    onChange={(e) => setSalary(Number(e.target.value))}
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
-                >
-                  حفظ الموظف
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Edit Existing Employee Details, Salary, Role, and Shift */}
-      {editingEmployee && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setEditingEmployee(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="تعديل بيانات الموظف"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl text-xs space-y-4"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Edit3 className="h-4 w-4 text-slate-700" />
-                <span>تعديل بيانات الموظف والراتب والوردية</span>
-              </h3>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setEditingEmployee(null)}
-                className="text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!editingEmployee.name.trim()) return;
-                if (onEditEmployee) {
-                  onEditEmployee(editingEmployee);
-                }
-                setEditingEmployee(null);
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  اسم الموظف الثلاثي
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingEmployee.name}
+                  value={editingEmployee.baseSalary}
                   onChange={(e) =>
-                    setEditingEmployee({ ...editingEmployee, name: e.target.value })
+                    setEditingEmployee({
+                      ...editingEmployee,
+                      baseSalary: Math.max(0, Number(e.target.value) || 0),
+                    })
                   }
-                  className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
+                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
                 />
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الوظيفة / المسمى
-                  </label>
-                  <select
-                    value={editingEmployee.role}
-                    onChange={(e) =>
-                      setEditingEmployee({
-                        ...editingEmployee,
-                        role: e.target.value as Employee['role'],
-                      })
-                    }
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
-                  >
-                    <option value="cashier">كاشير الفرع</option>
-                    <option value="senior_barista">كاشير ومشرف صالة</option>
-                    <option value="branch_manager">مدير الفرع</option>
-                    <option value="head_roaster">شيف / مسؤول تحضير</option>
-                    <option value="accountant">محاسب مالي</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الوردية المعتمدة
-                  </label>
-                  <select
-                    value={editingEmployee.shift}
-                    onChange={(e) =>
-                      setEditingEmployee({ ...editingEmployee, shift: e.target.value })
-                    }
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-semibold"
-                  >
-                    <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
-                    <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
-                    <option value="مرن">دوام مرن</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    رقم الهاتف
-                  </label>
-                  <input
-                    type="tel"
-                    value={editingEmployee.phone}
-                    onChange={(e) =>
-                      setEditingEmployee({ ...editingEmployee, phone: e.target.value })
-                    }
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    الراتب الأساسي الشهري (ج.م)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={editingEmployee.baseSalary}
-                    onChange={(e) =>
-                      setEditingEmployee({
-                        ...editingEmployee,
-                        baseSalary: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full rounded-lg bg-white border border-slate-200 p-2.5 text-slate-900 font-mono tabular-nums font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingEmployee(null)}
-                  className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
-                >
-                  حفظ التعديلات
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingEmployee(null)}
+                className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+              >
+                حفظ التعديلات
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalShell>
     </div>
   );
 };

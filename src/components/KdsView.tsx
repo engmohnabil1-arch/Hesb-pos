@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { KdsTicket, Branch, UserRole, AppPermissions } from '../types';
 import { INITIAL_BRANCHES } from '../data/initialData';
+import { EmptyStateView, StatusIndicator } from './ui/SaasPrimitives';
 
 interface KdsViewProps {
   tickets: KdsTicket[];
@@ -172,7 +173,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
   return (
     <div className="space-y-4">
       {recalledBanner && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-900 flex items-center justify-between">
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-900 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <RotateCcw className="h-4 w-4 text-amber-700 shrink-0" />
             <span>{recalledBanner}</span>
@@ -189,15 +190,15 @@ export const KdsView: React.FC<KdsViewProps> = ({
       )}
 
       {/* Top Obsidian Command Bar for Kitchen / Barista */}
-      <div className="rounded-2xl border border-[#E4E4DF] bg-white overflow-hidden">
-        <div className="bg-[#0B0F14] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="md3-card overflow-hidden">
+        <div className="bg-[#0F172A] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="h-10 w-10 rounded-xl bg-[#131A22] border border-white/10 text-[var(--hesba-accent-on-dark,#FBBF24)] flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-[#162032] border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">
               <Coffee className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-white">
+                <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
                   شاشة المطبخ والبار الفورية (KDS Kitchen Display)
                 </h2>
                 <span className="text-xs font-bold text-emerald-400">
@@ -221,7 +222,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
               type="button"
               onClick={handleRecallLastCompleted}
               disabled={tickets.filter((t) => t.status === 'delivered').length === 0}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border border-white/15 bg-[#131A22] hover:bg-[#1B2430] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border border-white/15 bg-[#162032] hover:bg-[#1E293B] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="استرجاع آخر طلب تم تسليمه بالخطأ إلى الشاشة النشطة"
             >
               <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
@@ -238,7 +239,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 soundEnabled
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
-                  : 'bg-[#131A22] text-slate-400 border-white/10 hover:text-white'
+                  : 'bg-[#162032] text-slate-400 border-white/10 hover:text-white'
               }`}
             >
               {soundEnabled ? (
@@ -255,154 +256,119 @@ export const KdsView: React.FC<KdsViewProps> = ({
             </button>
           </div>
         </div>
+
         <div className="p-4 sm:px-5 space-y-3 bg-white">
-
-        {/* Row 1.5: Multi-Branch Kitchen Filter (لتوزيع أوردرات الكول سنتر على مطابخ الفروع) */}
-        {canSwitchBranches && branches.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
-            <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 ml-1">
-              <Store className="h-3.5 w-3.5 text-slate-700" />
-              <span>مطبخ الفرع:</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setBranchFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                branchFilter === 'all'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              كل الفروع (<span className="font-mono tabular-nums">{tickets.filter((t) => t.status !== 'delivered').length}</span>)
-            </button>
-            {branches.map((b) => {
-              const cnt = tickets.filter(
-                (t) =>
-                  t.status !== 'delivered' &&
-                  (t.branch || branches[0]?.name) === b.name
-              ).length;
-              return (
+          {/* Multi-Branch Kitchen Filter */}
+          {canSwitchBranches && branches.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-[#E5E7EB]">
+              <span className="text-xs font-bold text-[#64748B] flex items-center gap-1.5 ml-1">
+                <Store className="h-3.5 w-3.5 text-[#0F172A]" />
+                <span>مطبخ الفرع:</span>
+              </span>
+              <div className="md3-segmented flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar">
                 <button
-                  key={b.id}
                   type="button"
-                  onClick={() => setBranchFilter(b.name)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    branchFilter === b.name
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                  onClick={() => setBranchFilter('all')}
+                  className={branchFilter === 'all' ? 'is-active' : ''}
                 >
-                  {b.name} (<span className="font-mono tabular-nums">{cnt}</span>)
+                  كل الفروع (<span className="font-mono tabular-nums">{tickets.filter((t) => t.status !== 'delivered').length}</span>)
                 </button>
-              );
-            })}
-          </div>
-        )}
+                {branches.map((b) => {
+                  const cnt = tickets.filter(
+                    (t) =>
+                      t.status !== 'delivered' &&
+                      (t.branch || branches[0]?.name) === b.name
+                  ).length;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setBranchFilter(b.name)}
+                      className={branchFilter === b.name ? 'is-active' : ''}
+                    >
+                      {b.name} (<span className="font-mono tabular-nums">{cnt}</span>)
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-        {/* Row 2: Station Routing Filter + Ticket Status Filter */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-          {/* Station Filter (محطات التحضير) */}
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
-            {[
-              { id: 'all', label: 'كل المحطات', icon: Layers },
-              { id: 'bar', label: 'بار المشروبات والقهوة', icon: Coffee },
-              { id: 'kitchen', label: 'المطبخ الساخن والمشويات', icon: Flame },
-              { id: 'pastry', label: 'الحلويات والمخبوزات', icon: CakeSlice },
-            ].map((st) => {
-              const Icon = st.icon;
-              const active = stationFilter === st.id;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setStationFilter(st.id as any)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors flex items-center gap-1.5 ${
-                    active
-                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{st.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Row 2: Station Routing Filter + Ticket Status Filter */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            {/* Station Filter (محطات التحضير) */}
+            <div className="md3-segmented overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
+              {[
+                { id: 'all', label: 'كل المحطات', icon: Layers },
+                { id: 'bar', label: 'بار المشروبات والقهوة', icon: Coffee },
+                { id: 'kitchen', label: 'المطبخ الساخن والمشويات', icon: Flame },
+                { id: 'pastry', label: 'الحلويات والمخبوزات', icon: CakeSlice },
+              ].map((st) => {
+                const Icon = st.icon;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStationFilter(st.id as any)}
+                    className={stationFilter === st.id ? 'is-active' : ''}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{st.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Filter Tabs & KPI Counters */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap pb-1">
-            <button
-              type="button"
-              onClick={() => setStatusFilter('active')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
-                statusFilter === 'active'
-                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
-                  : 'bg-white text-slate-700 border-[#E4E4DF] hover:bg-[#F9F9F7]'
-              }`}
-            >
-              النشطة (<span className="font-mono tabular-nums">{activeTickets.length}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('new')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
-                statusFilter === 'new'
-                  ? 'bg-amber-600 text-white border-amber-600'
-                  : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
-              }`}
-            >
-              طلب جديد (<span className="font-mono tabular-nums">{newTicketsCount}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('preparing')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
-                statusFilter === 'preparing'
-                  ? 'bg-sky-700 text-white border-sky-700'
-                  : 'bg-white text-sky-800 border-sky-200 hover:bg-sky-50'
-              }`}
-            >
-              قيد التحضير (<span className="font-mono tabular-nums">{preparingTicketsCount}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ready')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
-                statusFilter === 'ready'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
-              }`}
-            >
-              جاهز للتسليم (<span className="font-mono tabular-nums">{readyTicketsCount}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('delivered')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                statusFilter === 'delivered'
-                  ? 'bg-[#0B0F14] text-white border-[#0B0F14]'
-                  : 'bg-white text-slate-600 border-[#E4E4DF] hover:bg-[#F9F9F7]'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" />
-              <span>تم التسليم (<span className="font-mono tabular-nums">{deliveredTicketsCount}</span>)</span>
-            </button>
+            {/* Filter Tabs & KPI Counters */}
+            <div className="md3-segmented overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('active')}
+                className={statusFilter === 'active' ? 'is-active' : ''}
+              >
+                النشطة (<span className="font-mono tabular-nums">{activeTickets.length}</span>)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('new')}
+                className={statusFilter === 'new' ? 'is-active' : ''}
+              >
+                طلب جديد (<span className="font-mono tabular-nums">{newTicketsCount}</span>)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('preparing')}
+                className={statusFilter === 'preparing' ? 'is-active' : ''}
+              >
+                قيد التحضير (<span className="font-mono tabular-nums">{preparingTicketsCount}</span>)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ready')}
+                className={statusFilter === 'ready' ? 'is-active' : ''}
+              >
+                جاهز للتسليم (<span className="font-mono tabular-nums">{readyTicketsCount}</span>)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('delivered')}
+                className={statusFilter === 'delivered' ? 'is-active' : ''}
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>تم التسليم (<span className="font-mono tabular-nums">{deliveredTicketsCount}</span>)</span>
+              </button>
+            </div>
           </div>
-        </div>
         </div>
       </div>
 
       {/* Live Kanban Ticket Grid */}
       {displayedTickets.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 p-12 text-center bg-white">
-          <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-600 mb-3" />
-          <h3 className="font-bold text-slate-900 text-base">
-            لا توجد طلبات في هذه المحطة حالياً
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            أي فاتورة جديدة من الكاشير ستظهر هنا فوراً مع تنبيه صوتي
-          </p>
-        </div>
+        <EmptyStateView
+          icon={<CheckCircle2 className="h-6 w-6 text-emerald-600" />}
+          title="لا توجد طلبات في هذه المحطة حالياً"
+          description="أي فاتورة جديدة من الكاشير ستظهر هنا فوراً مع تنبيه صوتي وتوزيع تلقائي حسب محطة التحضير."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
           {displayedTickets.map((ticket) => {
@@ -414,12 +380,12 @@ export const KdsView: React.FC<KdsViewProps> = ({
 
             const headerBarColor =
               ticket.status === 'new'
-                ? 'bg-amber-50 border-b border-amber-200 text-amber-950'
+                ? 'bg-[#FFFBEB] border-b border-amber-200 text-[#0F172A]'
                 : ticket.status === 'preparing'
-                ? 'bg-[#0B0F14] border-b border-[#0B0F14] text-white'
+                ? 'bg-[#0F172A] border-b border-[#0F172A] text-white'
                 : ticket.status === 'ready'
                 ? 'bg-emerald-600 border-b border-emerald-600 text-white'
-                : 'bg-[#F4F4F2] border-b border-[#E4E4DF] text-slate-700';
+                : 'bg-[#F8FAFC] border-b border-[#E5E7EB] text-[#475569]';
 
             const visibleItems =
               stationFilter === 'all'
@@ -428,31 +394,47 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     (it) => classifyItemStation(it.name) === stationFilter
                   );
 
+            const statusLabel =
+              ticket.status === 'new'
+                ? 'جديد'
+                : ticket.status === 'preparing'
+                ? 'يتحضر'
+                : ticket.status === 'ready'
+                ? 'جاهز'
+                : 'تم التسليم';
+
+            const statusTone =
+              ticket.status === 'new'
+                ? 'warning'
+                : ticket.status === 'preparing'
+                ? 'info'
+                : ticket.status === 'ready'
+                ? 'success'
+                : 'neutral';
+
             return (
               <div
                 key={ticket.id}
-                className={`rounded-2xl border bg-white overflow-hidden flex flex-col justify-between transition-colors ${
+                className={`md3-card-interactive overflow-hidden flex flex-col justify-between ${
                   isLate
                     ? 'border-rose-400 ring-1 ring-rose-500/20'
                     : ticket.status === 'new'
                     ? 'border-amber-300'
-                    : ticket.status === 'preparing'
-                    ? 'border-[#0B0F14]/30'
-                    : 'border-[#E4E4DF]'
+                    : ''
                 }`}
               >
                 <div>
-                  {/* Ticket Status Top Banner */}
+                  {/* Tier 1: Ticket Status Top Banner */}
                   <div
-                    className={`px-4 py-3 flex items-center justify-between gap-2 ${headerBarColor}`}
+                    className={`px-4 py-3.5 flex items-center justify-between gap-2 ${headerBarColor}`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono tabular-nums text-base font-bold tracking-tight">
+                        <span className="font-mono tabular-nums text-base font-extrabold tracking-tight">
                           {ticket.orderNumber}
                         </span>
                         {ticket.branch && (
-                          <span className="text-[11px] font-medium opacity-85 flex items-center gap-1">
+                          <span className="text-[11px] font-medium opacity-80 flex items-center gap-1">
                             <span>·</span>
                             <Store className="h-3 w-3 shrink-0" />
                             <span className="truncate max-w-[110px]">{ticket.branch}</span>
@@ -464,36 +446,34 @@ export const KdsView: React.FC<KdsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       <span
-                        className={`text-xs font-mono tabular-nums font-semibold px-2 py-1 rounded-md flex items-center gap-1 ${
+                        className={`text-xs font-mono tabular-nums font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${
                           isLate
                             ? 'bg-rose-600 text-white'
                             : isMedium
-                            ? 'bg-amber-100 text-amber-900'
-                            : ticket.status === 'new'
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-black/15 text-current'
+                            ? 'bg-amber-200/80 text-amber-950'
+                            : ticket.status === 'preparing' || ticket.status === 'ready'
+                            ? 'bg-white/15 text-white'
+                            : 'bg-white border border-[#E5E7EB] text-[#0F172A]'
                         }`}
                       >
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock className="h-3 w-3" />
                         <span>{ticket.elapsedMinutes} د</span>
                       </span>
 
-                      <span className="text-[11px] font-semibold px-2 py-1 rounded-md bg-black/10">
-                        {ticket.status === 'new'
-                          ? 'جديد'
-                          : ticket.status === 'preparing'
-                          ? 'يتحضر'
-                          : ticket.status === 'ready'
-                          ? 'جاهز'
-                          : 'تم التسليم'}
-                      </span>
+                      {ticket.status === 'preparing' || ticket.status === 'ready' ? (
+                        <span className="text-[11px] font-bold text-white/90">
+                          {statusLabel}
+                        </span>
+                      ) : (
+                        <StatusIndicator label={statusLabel} tone={statusTone} />
+                      )}
                     </div>
                   </div>
 
-                  {/* Ticket Line Items (Interactive check-off per item for chef/barista) */}
-                  <div className="divide-y divide-slate-100">
+                  {/* Tier 2: Ticket Line Items (Interactive check-off per item for chef/barista) */}
+                  <div className="divide-y divide-[#E5E7EB]">
                     {visibleItems.map((item, idx) => {
                       const itemStation = classifyItemStation(item.name);
                       const isItemDone = !!checkedItemsMap[`${ticket.id}_${idx}`];
@@ -504,8 +484,8 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           onClick={() => toggleItemChecked(ticket.id, idx)}
                           className={`w-full text-right px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
                             isItemDone
-                              ? 'bg-emerald-50/60 opacity-75'
-                              : 'bg-white hover:bg-slate-50'
+                              ? 'bg-emerald-50/50 opacity-75'
+                              : 'bg-white hover:bg-[#F8FAFC]'
                           }`}
                           title="اضغط للتعليم على الصنف كـ تم تحضيره داخل التذكرة"
                         >
@@ -515,27 +495,27 @@ export const KdsView: React.FC<KdsViewProps> = ({
                                 className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                                   isItemDone
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-white border-slate-300 text-transparent'
+                                    : 'bg-white border-[#CBD5E1] text-transparent'
                                 }`}
                               >
                                 <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                               </span>
                               <span
-                                className={`font-semibold text-sm truncate ${
+                                className={`font-bold text-sm truncate ${
                                   isItemDone
-                                    ? 'line-through text-slate-500'
-                                    : 'text-slate-900'
+                                    ? 'line-through text-[#64748B]'
+                                    : 'text-[#0F172A]'
                                 }`}
                               >
                                 {item.name}
                               </span>
                             </div>
-                            <span className="font-mono tabular-nums font-bold text-xs text-white bg-slate-900 px-2.5 py-0.5 rounded-md shrink-0">
+                            <span className="font-mono tabular-nums font-bold text-xs text-white bg-[#0F172A] px-2 py-0.5 rounded-lg shrink-0">
                               ×{item.quantity}
                             </span>
                           </div>
 
-                          <div className="text-[11px] font-medium text-slate-500 pr-7">
+                          <div className="text-[11px] font-medium text-[#64748B] pr-7">
                             {itemStation === 'bar'
                               ? 'قسم البار والمشروبات'
                               : itemStation === 'kitchen'
@@ -560,13 +540,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Action Footer */}
-                <div className="p-3.5 border-t border-slate-100 bg-slate-50/50">
+                {/* Tier 3: Action Footer */}
+                <div className="p-3.5 border-t border-[#E5E7EB] bg-[#F8FAFC]">
                   {ticket.status === 'new' && (
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'preparing')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="h-4 w-4 fill-white" />
                       <span>بدء التحضير الآن</span>
@@ -577,7 +557,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'ready')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>الطلب جاهز على الكاونتر</span>
@@ -588,7 +568,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'delivered')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCheck className="h-4 w-4" />
                       <span>تأكيد تسليم الطلب للعميل</span>
@@ -605,7 +585,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                         );
                         setTimeout(() => setRecalledBanner(null), 3000);
                       }}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="h-4 w-4 text-amber-600" />
                       <span>إعادة استرجاع الطلب للشاشة النشطة (Recall)</span>

@@ -8,10 +8,10 @@ import {
   CreditCard,
   Smartphone,
   Printer,
-  X,
   AlertTriangle,
   Users,
 } from 'lucide-react';
+import { ModalShell, MetricCell } from './ui/SaasPrimitives';
 import {
   CartItem,
   Currency,
@@ -186,51 +186,24 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
-      onClick={onClose}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="تقسيم الفاتورة بالأصناف أو بالتساوي (Split Bill)"
+      subtitle="حدد الأصناف والكميات التي سيدفعها العميل الأول في بون مستقل وتبقى باقي الأصناف مفتوحة"
+      icon={<Split className="h-4 w-4" />}
+      maxWidthClass="max-w-xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="تقسيم الفاتورة بالأصناف أو بالتساوي"
-        className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl space-y-4 my-auto text-xs"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-              <Split className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                تقسيم الفاتورة بالأصناف أو بالتساوي (Split Bill)
-              </h3>
-              <p className="text-[11px] text-slate-500 font-medium">
-                حدد الأصناف والكميات التي سيدفعها العميل الأول في بون مستقل وتبقى باقي الأصناف مفتوحة
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="إغلاق"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition-colors cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
+      <div className="space-y-4 text-xs">
         {/* Mode Switcher */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg border border-slate-200">
+        <div className="md3-segmented grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => setSplitTab('by_items')}
-            className={`py-2 px-3 rounded-md font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               splitTab === 'by_items'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'is-active'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Split className="h-3.5 w-3.5" />
@@ -239,10 +212,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
           <button
             type="button"
             onClick={() => setSplitTab('equal_shares')}
-            className={`py-2 px-3 rounded-md font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               splitTab === 'equal_shares'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'is-active'
+                : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
             <Users className="h-3.5 w-3.5" />
@@ -251,19 +224,19 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
         </div>
 
         {splitTab === 'equal_shares' ? (
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+          <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-slate-900">اختر عدد الأفراد المشتركين في الفاتورة:</span>
+              <span className="font-bold text-[#0F172A]">اختر عدد الأفراد المشتركين في الفاتورة:</span>
               <div className="flex items-center gap-1.5">
                 {[2, 3, 4, 5, 6, 8].map((num) => (
                   <button
                     key={num}
                     type="button"
                     onClick={() => setEqualPersons(num)}
-                    className={`h-8 w-8 rounded-lg font-mono tabular-nums font-bold transition-colors cursor-pointer ${
+                    className={`h-9 w-9 rounded-xl font-mono tabular-nums font-bold transition-colors cursor-pointer ${
                       equalPersons === num
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'
+                        ? 'bg-[#0F172A] text-white'
+                        : 'bg-white border border-[#E5E7EB] text-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
                     {num}
@@ -272,28 +245,23 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-              <div className="rounded-lg bg-white border border-slate-200 p-3.5">
-                <div className="text-[11px] font-semibold text-slate-500">إجمالي الفاتورة الكلي</div>
-                <div className="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">
-                  {formatCurrency(fullTotal, currency, dialect)}
-                </div>
-              </div>
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3.5">
-                <div className="text-[11px] font-semibold text-emerald-900">
-                  نصيب كل فرد (<span className="font-mono tabular-nums">{equalPersons}</span> أفراد)
-                </div>
-                <div className="text-lg font-bold font-mono tabular-nums text-emerald-800 mt-1">
-                  {formatCurrency(roundMoney(fullTotal / equalPersons), currency, dialect)}
-                </div>
-              </div>
+            <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-2 divide-x divide-x-reverse divide-[#E5E7EB]">
+              <MetricCell
+                label="إجمالي الفاتورة الكلي"
+                value={formatCurrency(fullTotal, currency, dialect)}
+              />
+              <MetricCell
+                tone="success"
+                label={`نصيب كل فرد (${equalPersons} أفراد)`}
+                value={formatCurrency(roundMoney(fullTotal / equalPersons), currency, dialect)}
+              />
             </div>
           </div>
         ) : (
           <>
             {/* Item & Quantity Selector */}
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 px-1">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#64748B] px-1">
                 <span>حدد الأصناف والكمية المراد محاسبتها الآن:</span>
                 <button
                   type="button"
@@ -318,10 +286,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                 return (
                   <div
                     key={lineKey}
-                    className={`p-3 rounded-lg border flex items-center justify-between gap-3 transition-colors ${
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
                       isSelected
                         ? 'bg-emerald-50/50 border-emerald-300'
-                        : 'bg-slate-50 border-slate-200'
+                        : 'bg-[#F8FAFC] border-[#E5E7EB]'
                     }`}
                   >
                     <button
@@ -333,16 +301,16 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                         className={`h-5 w-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
                           isSelected
                             ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-white border-slate-300'
+                            : 'bg-white border-[#CBD5E1]'
                         }`}
                       >
                         {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate">
+                        <div className="font-bold text-[#0F172A] truncate">
                           {getCartItemDisplayTitle(item)}
                         </div>
-                        <div className="text-[10px] font-medium text-slate-500">
+                        <div className="text-[10px] font-medium text-[#64748B]">
                           الكمية الكلية:{' '}
                           <span className="font-mono tabular-nums">
                             {item.quantity} × {unitPrice}
@@ -353,29 +321,29 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                     </button>
 
                     {/* Quantity Stepper for Partial Item Split */}
-                    <div className="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 p-1 shrink-0">
+                    <div className="flex items-center gap-1.5 bg-white rounded-xl border border-[#E5E7EB] p-1 shrink-0">
                       <button
                         type="button"
                         aria-label="تقليل الكمية"
                         onClick={() => adjustSelectedQty(item, -1)}
-                        className="h-6 w-6 rounded-md bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-800 cursor-pointer transition-colors"
+                        className="h-7 w-7 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center text-[#0F172A] cursor-pointer transition-colors"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
-                      <span className="min-w-[44px] text-center font-mono font-bold text-slate-900 tabular-nums">
+                      <span className="min-w-[44px] text-center font-mono font-bold text-[#0F172A] tabular-nums">
                         {selectedQty} / {item.quantity}
                       </span>
                       <button
                         type="button"
                         aria-label="زيادة الكمية"
                         onClick={() => adjustSelectedQty(item, 1)}
-                        className="h-6 w-6 rounded-md bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-7 w-7 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white flex items-center justify-center cursor-pointer transition-colors"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
                     </div>
 
-                    <div className="font-mono font-bold text-slate-900 min-w-[64px] text-left tabular-nums">
+                    <div className="font-mono font-bold text-[#0F172A] min-w-[64px] text-left tabular-nums">
                       {formatCurrency(multiplyMoney(unitPrice, selectedQty), currency, dialect)}
                     </div>
                   </div>
@@ -384,10 +352,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
             </div>
 
             {/* Partial Totals Summary */}
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-              <div className="flex justify-between text-slate-600 font-medium">
+            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1.5">
+              <div className="flex justify-between text-[#475569] font-medium">
                 <span>مجموع الأصناف المحددة (<span className="font-mono tabular-nums">{selectedSplitItems.length}</span> صنف):</span>
-                <span className="font-mono font-bold text-slate-900 tabular-nums">
+                <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                   {formatCurrency(partialSubtotal, currency, dialect)}
                 </span>
               </div>
@@ -399,25 +367,25 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-slate-600 font-medium">
+              <div className="flex justify-between text-[#475569] font-medium">
                 <span>ضريبة القيمة المضافة (<span className="font-mono tabular-nums">{taxRatePercent}%</span>):</span>
-                <span className="font-mono font-bold text-slate-900 tabular-nums">
+                <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                   +{formatCurrency(partialTax, currency, dialect)}
                 </span>
               </div>
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+              <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-slate-900 text-sm block">
-                    المطلوب تحصيله لهذا البون الجزئي:
+                  <span className="font-extrabold text-[#0F172A] text-sm block">
+                    المطلوب تحصيله لهذا البون الجزئي
                   </span>
-                  <span className="text-[10px] font-medium text-slate-500">
+                  <span className="text-[10px] font-medium text-[#64748B]">
                     يتبقى في الفاتورة الأصلية بعد الدفع:{' '}
-                    <strong className="font-mono tabular-nums text-slate-800">
+                    <strong className="font-mono tabular-nums text-[#0F172A]">
                       {formatCurrency(remainingTotal, currency, dialect)}
                     </strong>
                   </span>
                 </div>
-                <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
+                <span className="text-lg font-extrabold font-mono tabular-nums text-[#0F172A]">
                   {formatCurrency(partialTotal, currency, dialect)}
                 </span>
               </div>
@@ -428,10 +396,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('cash')}
-                className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-10 px-3 rounded-xl font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'cash'
                     ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    : 'bg-white border-[#E5E7EB] text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
                 <Banknote className="h-4 w-4" />
@@ -440,10 +408,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('card')}
-                className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-10 px-3 rounded-xl font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'card'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                    : 'bg-white border-[#E5E7EB] text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
                 <CreditCard className="h-4 w-4" />
@@ -452,10 +420,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('instapay')}
-                className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-10 px-3 rounded-xl font-semibold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'instapay'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                    : 'bg-white border-[#E5E7EB] text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
                 <Smartphone className="h-4 w-4" />
@@ -464,13 +432,13 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
             </div>
 
             {paymentMethod === 'cash' && partialTotal > 0 && (
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-800">المبلغ المستلم نقداً:</span>
-                <div className="flex items-center gap-1.5">
+              <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#0F172A]">المبلغ المستلم نقداً:</span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setCashTendered(partialTotal.toFixed(2))}
-                    className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     بالظبط ({partialTotal.toFixed(0)} ج)
                   </button>
@@ -481,14 +449,14 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                     placeholder={partialTotal.toFixed(0)}
                     value={cashTendered}
                     onChange={(e) => setCashTendered(e.target.value)}
-                    className="w-24 rounded-lg bg-white border border-slate-300 px-2 py-1 text-center font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                    className="w-28 h-9 rounded-xl bg-white border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
                   />
                 </div>
               </div>
             )}
 
             {isCashUnderpaid && (
-              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-semibold flex items-center gap-1.5">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 font-semibold flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
                   المبلغ المدفوع أقل من قيمة الأصناف المحددة بـ{' '}
@@ -501,10 +469,10 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               type="button"
               onClick={handleConfirm}
               disabled={!canConfirm}
-              className={`w-full py-2.5 px-4 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+              className={`w-full h-11 px-4 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
                 canConfirm
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
-                  : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                  : 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E5E7EB] cursor-not-allowed'
               }`}
             >
               <Printer className="h-4 w-4" />
@@ -517,6 +485,6 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
           </>
         )}
       </div>
-    </div>
+    </ModalShell>
   );
 };

@@ -1,0 +1,321 @@
+import { BusinessActivityMode } from '../types';
+import { decryptStorageString, encryptStorageString } from './securityEngine';
+
+/**
+ * Unified Registry of Sector Hubs & Operational Ledger Keys across Hesba POS 12 Sectors.
+ * Used by Cloud Sync (Firebase Firestore), Web Store Sync (/api/store-sync),
+ * Offline IndexedDB Vault, and Full System JSON Backups.
+ */
+export const SECTOR_HUB_KEYS = [
+  'hisba_commercial_hub_v2',
+  'hisba_gym_members_v1',
+  'hisba_gym_members_v2',
+  'hisba_gym_Trainers_v2',
+  'hisba_gym_pt_v2',
+  'hisba_gym_classes_v2',
+  'hisba_gym_checkins_v2',
+  'hisba_gym_diet_v1',
+  'hisba_gym_inbody_v2',
+  'hisba_gym_lockers_v2',
+  'hisba_gym_alert_days_v1',
+  'hisba_gym_gate_access_logs_v1',
+  'hisba_gym_gate_hw_config_v1',
+  'hisba_turnstile_logs_v1',
+  'hisba_perfume_formulas_v1',
+  'hisba_perfume_oil_drums_v1',
+  'hisba_patisserie_cake_orders_v1',
+  'hisba_custom_cake_orders_v1',
+  'hisba_sweets_tray_logs_v1',
+  'hisba_salon_appointments_v2',
+  'hisba_salon_appointments_hub_v1',
+  'hisba_produce_spoilage_v1',
+  'hisba_warranties_v1',
+  'hisba_roast_batches_v1',
+  'hisba_wholesale_ledger_v1',
+  'hisba_b2b_quotations_v1',
+  'hisba_treasury_vouchers_v1',
+  'hisba_staff_adjustments_v1',
+  'hisba_staff_paid_v1',
+  'hisba_biometric_logs_v1',
+  'hisba_pos_86_items_v1',
+  'hisba_table_waiters_v1',
+  'hisba_table_reservations_v1',
+  'hisba_daily_wastage_v1',
+] as const;
+
+export const SECTOR_SCOPED_HUB_PREFIXES = [
+  'hisba_supplier_grn_v2_',
+  'hisba_supplier_ledger_v2_',
+  'hisba_inventory_wastage_v2_',
+  'hisba_stock_transfers_v2_',
+  'hisba_aggregator_commissions',
+  'hisba_aggregator_settlements',
+  'hesba_payroll',
+  'hesba_timed_promos',
+] as const;
+
+const SECTOR_HUB_KEY_SET = new Set<string>(SECTOR_HUB_KEYS);
+
+export function isSectorHubStorageKey(key: string): boolean {
+  if (!key) return false;
+  if (SECTOR_HUB_KEY_SET.has(key)) return true;
+  return SECTOR_SCOPED_HUB_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+export function getSectorScopedHubKeys(businessType?: BusinessActivityMode | string): string[] {
+  const mode = String(businessType || '').trim();
+  if (!mode) return [];
+  return [
+    `hisba_supplier_grn_v2_${mode}`,
+    `hisba_supplier_ledger_v2_${mode}`,
+    `hisba_inventory_wastage_v2_${mode}`,
+    `hisba_stock_transfers_v2_${mode}`,
+  ];
+}
+
+function sanitizeHubValue<T>(val: T): T {
+  if (val === undefined) return null as unknown as T;
+  if (typeof val === 'number') {
+    return (Number.isFinite(val) ? val : 0) as unknown as T;
+  }
+  if (Array.isArray(val)) {
+    return val
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeHubValue(item)) as unknown as T;
+  }
+  if (val !== null && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = sanitizeHubValue(v);
+      }
+    }
+    return out as T;
+  }
+  return val;
+}
+
+function readRawOrEncryptedHubValue(key: string): unknown | undefined {
+  if (typeof localStorage === 'undefined') return undefined;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === '') return undefined;
+    if (raw.startsWith('HSB_AES_')) {
+      const dec = decryptStorageString(raw, key);
+      if (dec === null) return undefined;
+      try {
+        return JSON.parse(dec);
+      } catch {
+        return dec;
+      }
+    }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Collects a structured dictionary of all Sector Hubs and Ledger records currently
+ * stored on this terminal so they are preserved cleanly across Cloud Sync, Web Store Sync,
+ * Offline Vault, and Full System JSON Backups.
+ */
+export function collectSectorHubsSnapshot(
+  businessType?: BusinessActivityMode | string
+): Record<string, unknown> {
+  if (typeof localStorage === 'undefined') return {};
+  const candidateKeys = new Set<string>([
+    ...SECTOR_HUB_KEYS,
+    ...getSectorScopedHubKeys(businessType),
+  ]);
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && isSectorHubStorageKey(k)) {
+        candidateKeys.add(k);
+      }
+    }
+  } catch {
+    // ignore storage iteration failures
+  }
+
+  const snapshot: Record<string, unknown> = {};
+  for (const key of candidateKeys) {
+    const val = readRawOrEncryptedHubValue(key);
+    if (val !== undefined && val !== null) {
+      snapshot[key] = sanitizeHubValue(val);
+    }
+  }
+  return snapshot;
+}
+
+function getHubItemIdentity(item: unknown): string | null {
+  if (!item || typeof item !== 'object') return null;
+  const rec = item as Record<string, unknown>;
+  for (const field of ['id', 'memberId', 'orderId', 'voucherId', 'key', 'code', 'uid']) {
+    const candidate = rec[field];
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return `${field}:${candidate.trim()}`;
+    }
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+      return `${field}:${candidate}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Merges a remote Sector Hub value with the local value without destructive data loss.
+ */
+export function mergeHubRecord(
+  localVal: unknown,
+  remoteVal: unknown,
+  preferRemoteScalar: boolean = true
+): unknown {
+  if (remoteVal === undefined || remoteVal === null) return localVal;
+  if (localVal === undefined || localVal === null) return remoteVal;
+
+  if (Array.isArray(remoteVal) && Array.isArray(localVal)) {
+    const merged: unknown[] = [];
+    const seenIds = new Set<string>();
+    const seenSerialized = new Set<string>();
+
+    const pushUnique = (item: unknown) => {
+      const id = getHubItemIdentity(item);
+      if (id) {
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+        merged.push(item);
+        return;
+      }
+      const sig = typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean'
+        ? String(item)
+        : (() => {
+            try {
+              return JSON.stringify(item);
+            } catch {
+              return '';
+            }
+          })();
+      if (sig && seenSerialized.has(sig)) return;
+      if (sig) seenSerialized.add(sig);
+      merged.push(item);
+    };
+
+    // Remote items take priority for matching IDs; local-only items are preserved
+    remoteVal.forEach(pushUnique);
+    localVal.forEach(pushUnique);
+    return merged;
+  }
+
+  if (
+    typeof remoteVal === 'object' &&
+    !Array.isArray(remoteVal) &&
+    typeof localVal === 'object' &&
+    !Array.isArray(localVal)
+  ) {
+    const out: Record<string, unknown> = { ...(localVal as Record<string, unknown>) };
+    for (const [k, rv] of Object.entries(remoteVal as Record<string, unknown>)) {
+      if (rv === undefined) continue;
+      const lv = out[k];
+      if (Array.isArray(rv) && Array.isArray(lv)) {
+        out[k] = mergeHubRecord(lv, rv, preferRemoteScalar);
+      } else if (
+        rv &&
+        lv &&
+        typeof rv === 'object' &&
+        typeof lv === 'object' &&
+        !Array.isArray(rv) &&
+        !Array.isArray(lv)
+      ) {
+        out[k] = mergeHubRecord(lv, rv, preferRemoteScalar);
+      } else {
+        out[k] = rv;
+      }
+    }
+    return out;
+  }
+
+  return preferRemoteScalar ? remoteVal : localVal;
+}
+
+/**
+ * Applies a synchronized Sector Hubs dictionary back into localStorage safely
+ * and notifies active Hub React views (`hesba-hubs-updated`).
+ */
+export function applySectorHubsSnapshot(
+  hubs: Record<string, unknown> | undefined | null,
+  options?: { merge?: boolean; notify?: boolean }
+): { updatedKeys: string[] } {
+  if (!hubs || typeof hubs !== 'object' || typeof localStorage === 'undefined') {
+    return { updatedKeys: [] };
+  }
+  const merge = options?.merge !== false;
+  const notify = options?.notify !== false;
+  const updatedKeys: string[] = [];
+
+  for (const [key, remoteVal] of Object.entries(hubs)) {
+    if (!isSectorHubStorageKey(key) || remoteVal === undefined || remoteVal === null) {
+      continue;
+    }
+    try {
+      const existingRaw = localStorage.getItem(key);
+      const localVal = readRawOrEncryptedHubValue(key);
+      const nextVal = merge && localVal !== undefined ? mergeHubRecord(localVal, remoteVal) : remoteVal;
+      const serialized =
+        typeof nextVal === 'string' && !existingRaw?.startsWith('{') && !existingRaw?.startsWith('[')
+          ? nextVal
+          : JSON.stringify(nextVal);
+      const finalValue = existingRaw?.startsWith('HSB_AES_')
+        ? encryptStorageString(serialized, key)
+        : serialized;
+
+      if (existingRaw !== serialized && existingRaw !== finalValue) {
+        localStorage.setItem(key, finalValue);
+        updatedKeys.push(key);
+      }
+    } catch {
+      // ignore per-key storage errors
+    }
+  }
+
+  if (notify && updatedKeys.length > 0 && typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent('hesba-hubs-updated', { detail: { updatedKeys } })
+      );
+    } catch {
+      // ignore custom event dispatch failure
+    }
+  }
+
+  return { updatedKeys };
+}
+
+/**
+ * Called by Hub components after writing any Sector Hub key so Cloud Sync / Web Store Sync
+ * pushes updated Hub records automatically.
+ */
+export function notifySectorHubChanged(key: string | string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keys = Array.isArray(key) ? key : [key];
+    window.dispatchEvent(
+      new CustomEvent('hesba-hub-local-mutated', {
+        detail: { key: keys[0] || '', keys, ts: Date.now() },
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function readEncryptedOrPlainHubState<T>(key: string, fallback: T): T {
+  const val = readRawOrEncryptedHubValue(key);
+  return val !== undefined && val !== null ? (val as T) : fallback;
+}
