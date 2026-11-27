@@ -63,5 +63,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Cache Firebase emulator (jars land in ~/.cache/firebase/emulators)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-tools-15.37.0
+          restore-keys: |
+            firebase-emulators-${{ runner.os }}-
+
       - name: Rules must not lock the owner out
         run: bun run test:rules
