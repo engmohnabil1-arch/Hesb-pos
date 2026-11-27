@@ -138,6 +138,9 @@ import {
   setRolePinHash,
   encryptPinForStorage,
   verifyPinInput,
+  isUsingFactoryDefaultPin,
+  isInitialPinHardened,
+  markInitialPinHardened,
 } from './utils/securityEngine';
 import {
   requestPersistentStorage,
@@ -165,7 +168,10 @@ import {
   applySectorHubsSnapshot,
   collectSectorHubsSnapshot,
   isSectorHubStorageKey,
+  notifySectorHubChanged,
+  readEncryptedOrPlainHubState,
 } from './utils/sectorHubSync';
+import { generateOfficialCreditNote } from './utils/taxAndEInvoicingEngine';
 import {
   applyExchangeInventoryDelta,
   applyPurchaseReceiptStock,
@@ -1028,6 +1034,12 @@ export default function App() {
   const [managerPin, setManagerPin] = useState<string>(() => getPinDigestForRole('manager'));
   const [cashierPin, setCashierPin] = useState<string>(() => getPinDigestForRole('cashier'));
   const [isAdminPinModalOpen, setIsAdminPinModalOpen] = useState<boolean>(false);
+  const [forcePinSetupInput, setForcePinSetupInput] = useState<string>('');
+  const [forcePinSetupConfirm, setForcePinSetupConfirm] = useState<string>('');
+  const [forcePinSetupError, setForcePinSetupError] = useState<string>('');
+  const [pinHardenedDismissed, setPinHardenedDismissed] = useState<boolean>(() =>
+    isInitialPinHardened()
+  );
 
   // Initial System Setup & Themes Configuration (Persistent — Defaults to Restaurant & Cafe FIRST)
   const [systemSetup, setSystemSetup] = useState<SystemSetupConfig>(() => {
@@ -3011,6 +3023,55 @@ export default function App() {
       isEditedAfterPrint: Boolean(existingOrder),
     };
 
+    // Enforce credit limit & match credit customer strictly before mutating state
+    const isCreditSale =
+      newOrder.paymentMethod === 'credit' || existingOrder?.paymentMethod === 'credit';
+    const prevDebtAmount =
+      existingOrder?.paymentMethod === 'credit' ? existingOrder.creditDueAmount || 0 : 0;
+    const nextDebtAmount =
+      newOrder.paymentMethod === 'credit' ? newOrder.creditDueAmount || 0 : 0;
+    const debtDelta = subtractMoney(nextDebtAmount, prevDebtAmount);
+    const totalDelta = existingOrder
+      ? subtractMoney(newOrder.total, existingOrder.total)
+      : newOrder.total;
+
+    const cleanCustName = (newOrder.customerName || 'عميل آجل').trim();
+    const cleanCustPhone = (newOrder.customerPhone || '').trim();
+    const hasValidPhone = Boolean(cleanCustPhone && cleanCustPhone !== 'بدون هاتف');
+
+    const findMatchingCreditCustomerIdx = (list: WholesaleCustomer[]) => {
+      if (hasValidPhone) {
+        const phoneIdx = list.findIndex((c) => (c.phone || '').trim() === cleanCustPhone);
+        if (phoneIdx > -1) return phoneIdx;
+      }
+      return list.findIndex(
+        (c) =>
+          c.businessName.toLowerCase() === cleanCustName.toLowerCase() &&
+          (!hasValidPhone || !c.phone || c.phone === 'بدون هاتف')
+      );
+    };
+
+    if (isCreditSale && debtDelta > 0) {
+      const existingCustIdx = findMatchingCreditCustomerIdx(wholesaleCustomers);
+      if (existingCustIdx > -1) {
+        const cust = wholesaleCustomers[existingCustIdx];
+        const projectedBalance = addMoney(cust.balanceDue, debtDelta);
+        if (cust.creditLimit > 0 && projectedBalance > cust.creditLimit) {
+          return {
+            ok: false,
+            errorMessage: `تم رفض البيع الآجل: يتجاوز الحد الائتماني للعميل (${cust.businessName}) البالغ ${cust.creditLimit.toFixed(
+              2
+            )} ج.م.`,
+          };
+        }
+      } else if (nextDebtAmount > 10000) {
+        return {
+          ok: false,
+          errorMessage: 'قيمة الآجل لعميل غير مسجل تتجاوز الحد الافتراضي (10,000 ج.م). أضف العميل من قائمة الآجل أولاً.',
+        };
+      }
+    }
+
     if (precommittedProducts) {
       setProducts(precommittedProducts);
       persistProductsSafely(precommittedProducts);
@@ -3046,46 +3107,65 @@ export default function App() {
       setOrders((prev) => [orderWithPrintCount, ...prev]);
     }
 
-    if (
-      newOrder.paymentMethod === 'credit' &&
-      (newOrder.creditDueAmount || 0) > 0
-    ) {
-      const debtAmount = newOrder.creditDueAmount || 0;
-      const custName = (newOrder.customerName || 'عميل آجل').trim();
-      const custPhone = (newOrder.customerPhone || '').trim();
+    if (isCreditSale && (debtDelta !== 0 || totalDelta !== 0)) {
+      const todayIsoDate = new Date().toISOString().split('T')[0];
+      let targetCustomerIdForLedger = '';
 
       setWholesaleCustomers((prev) => {
-        const matchIdx = prev.findIndex(
-          (c) =>
-            (custPhone && c.phone === custPhone) ||
-            c.businessName.toLowerCase() === custName.toLowerCase()
-        );
+        const matchIdx = findMatchingCreditCustomerIdx(prev);
         if (matchIdx > -1) {
+          targetCustomerIdForLedger = prev[matchIdx].id;
           return prev.map((c, idx) =>
             idx === matchIdx
               ? {
                   ...c,
-                  balanceDue: addMoney(c.balanceDue, debtAmount),
-                  totalPurchased: addMoney(c.totalPurchased || 0, newOrder.total),
-                  lastOrderDate: new Date().toISOString().split('T')[0],
+                  balanceDue: addMoney(c.balanceDue, debtDelta),
+                  totalPurchased: addMoney(c.totalPurchased || 0, totalDelta),
+                  lastOrderDate: todayIsoDate,
                 }
               : c
           );
         }
+        const newCreditCustomerId = `ws-pos-${Date.now()}`;
+        targetCustomerIdForLedger = newCreditCustomerId;
         const newCreditCustomer: WholesaleCustomer = {
-          id: `ws-pos-${Date.now()}`,
-          businessName: custName,
-          contactPerson: custName,
-          phone: custPhone || 'بدون هاتف',
+          id: newCreditCustomerId,
+          businessName: cleanCustName,
+          contactPerson: cleanCustName,
+          phone: cleanCustPhone || 'بدون هاتف',
           address: 'عميل آجل من نقطة البيع (الكاشير)',
-          balanceDue: debtAmount,
+          balanceDue: Math.max(0, nextDebtAmount),
           creditLimit: 10000,
           totalPurchased: newOrder.total,
           discountRate: 0,
-          lastOrderDate: new Date().toISOString().split('T')[0],
+          lastOrderDate: todayIsoDate,
         };
         return [newCreditCustomer, ...prev];
       });
+
+      if (debtDelta > 0) {
+        try {
+          const existingLedger = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+            'hisba_wholesale_ledger_v1',
+            []
+          );
+          const ledgerEntry = {
+            id: `wled-pos-${Date.now()}`,
+            customerId: targetCustomerIdForLedger || cleanCustPhone || cleanCustName,
+            date: todayIsoDate,
+            refNumber: orderWithPrintCount.orderNumber,
+            type: 'invoice',
+            description: `فاتورة كاشير آجل (${orderWithPrintCount.orderNumber})`,
+            debit: debtDelta,
+            credit: 0,
+          };
+          localStorage.setItem(
+            'hisba_wholesale_ledger_v1',
+            JSON.stringify([ledgerEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])])
+          );
+          notifySectorHubChanged('hisba_wholesale_ledger_v1');
+        } catch {}
+      }
     }
 
     // If delivery order, automatically save/update customer in Delivery Customers CRM
@@ -3454,16 +3534,8 @@ export default function App() {
         persistProductsSafely(result.nextProducts);
         return result.nextProducts;
       });
-    } else {
-      setProducts((prev) => {
-        let next = prev;
-        for (const line of params.returnedLines) {
-          next = deductProductStock(next, line.product.id, line.quantity);
-        }
-        persistProductsSafely(next);
-        return next;
-      });
     }
+    // Note: when params.restock === false (waste), stock was already deducted on original sale; never deduct a second time.
   };
 
   const handleApplyInstantExchangeStock = (params: {
@@ -3538,14 +3610,67 @@ export default function App() {
       return;
     }
 
+    const refundReasonText = reason || 'استرجاع فاتورة بعد الطباعة';
+    const creditNote = generateOfficialCreditNote(targetOrder, resolvedApprover, refundReasonText);
     const updatedOrder: Order = {
       ...targetOrder,
       status: 'refunded',
+      refundedAtIso: creditNote.refundedAtIso,
+      creditNoteNumber: creditNote.orderNumber,
+      refundedBy: resolvedApprover,
+      refundReason: refundReasonText,
+      isWasteRefund: Boolean(isWaste),
       isEditedAfterPrint: true,
     };
-    setOrders((prev) =>
-      prev.map((o) => (o.id === targetOrder.id ? updatedOrder : o))
-    );
+    setOrders((prev) => [
+      creditNote,
+      ...prev.map((o) => (o.id === targetOrder.id ? updatedOrder : o)),
+    ]);
+
+    if (targetOrder.paymentMethod === 'credit' && (targetOrder.creditDueAmount || 0) > 0) {
+      const creditReversal = targetOrder.creditDueAmount || 0;
+      const targetPhone = (targetOrder.customerPhone || '').trim();
+      const targetName = (targetOrder.customerName || '').trim().toLowerCase();
+      let reversedCustomerId = '';
+
+      setWholesaleCustomers((prev) =>
+        prev.map((c) => {
+          const matchesPhone = Boolean(targetPhone && targetPhone !== 'بدون هاتف' && c.phone === targetPhone);
+          const matchesName = Boolean(targetName && c.businessName.toLowerCase() === targetName);
+          if (matchesPhone || matchesName) {
+            reversedCustomerId = c.id;
+            return {
+              ...c,
+              balanceDue: subtractMoney(c.balanceDue, creditReversal),
+            };
+          }
+          return c;
+        })
+      );
+
+      try {
+        const existingLedger = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+          'hisba_wholesale_ledger_v1',
+          []
+        );
+        const reversalEntry = {
+          id: `wled-cn-${Date.now()}`,
+          customerId: reversedCustomerId || targetPhone || targetOrder.customerName || 'credit-refund',
+          date: new Date().toISOString().split('T')[0],
+          refNumber: creditNote.orderNumber,
+          type: 'collection',
+          description: `إشعار دائن مرتجع آجل (${creditNote.orderNumber} / أصل ${targetOrder.orderNumber})`,
+          debit: 0,
+          credit: creditReversal,
+        };
+        localStorage.setItem(
+          'hisba_wholesale_ledger_v1',
+          JSON.stringify([reversalEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])])
+        );
+        notifySectorHubChanged('hisba_wholesale_ledger_v1');
+      } catch {}
+    }
+
     pushStoreOrderRealtime({
       user: cloudUser,
       brandName: receiptSettings.cafeName || 'حِسبة POS',
@@ -3569,11 +3694,11 @@ export default function App() {
 
     handleAddAuditLog({
       actionType: 'refund_order',
-      title: `استرجاع / إلغاء فاتورة مطبوعة بالكامل (${targetOrder.orderNumber})`,
-      description: `استرجاع / إلغاء فاتورة مطبوعة بالكامل (${targetOrder.orderNumber})`,
+      title: `استرجاع وإصدار إشعار دائن (${creditNote.orderNumber}) لأصل ${targetOrder.orderNumber}`,
+      description: `تم إصدار إشعار دائن رسمي رقم ${creditNote.orderNumber} بقيمة ${targetOrder.total.toFixed(2)} ج.م`,
       cashierName,
       approvedBy: resolvedApprover,
-      reason: reason || 'استرجاع فاتورة بعد الطباعة',
+      reason: refundReasonText,
       orderNumber: targetOrder.orderNumber,
       amountImpact: targetOrder.total,
       isWaste: Boolean(isWaste),
@@ -3973,11 +4098,15 @@ export default function App() {
   const handleRecordWholesaleSale = (
     customerId: string,
     amount: number,
-    _beanName: string,
-    _weightKg: number,
+    beanName: string,
+    weightKg: number,
     productId?: string,
     productQty?: number
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const targetCust = wholesaleCustomers.find((c) => c.id === customerId);
+    const qtyToBill = Math.max(0.01, Number(productQty ?? weightKg) || 1);
+
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId
@@ -3991,6 +4120,7 @@ export default function App() {
       )
     );
 
+    const matchedProd = productId ? products.find((p) => p.id === productId) : undefined;
     if (productId && productQty && productQty > 0) {
       setProducts((prev) => {
         const next = deductProductStock(prev, productId, productQty);
@@ -3998,6 +4128,48 @@ export default function App() {
         return next;
       });
     }
+
+    const lineUnitPrice = qtyToBill > 0 ? amount / qtyToBill : amount;
+    const b2bCartItem: CartItem = {
+      product: matchedProd
+        ? { ...matchedProd, price: lineUnitPrice }
+        : {
+            id: `ws-item-${Date.now()}`,
+            sku: 'B2B-ITEM',
+            barcode: '',
+            nameAr: beanName || 'توريد جملة B2B',
+            nameEg: beanName || 'توريد جملة B2B',
+            nameEn: beanName || 'B2B Supply',
+            category: 'specialty_beans',
+            price: lineUnitPrice,
+            cost: 0,
+            stock: 0,
+            unit: 'وحدة',
+            imageUrl: '',
+            lowStockThreshold: 0,
+          },
+      quantity: qtyToBill,
+    };
+
+    const b2bOrder = buildCompletedInvoice({
+      existingInvoices: orders,
+      items: [b2bCartItem],
+      branchName: activeBranch.name,
+      taxNumber: activeBranch.taxNumber,
+      cashierName: `${cashierName} (B2B)`,
+      orderType: 'takeaway',
+      paymentMethod: 'credit',
+      customerName: targetCust?.businessName,
+      customerPhone: targetCust?.phone,
+      taxRatePercent: systemSetup.taxRatePercent ?? 14,
+      receiptSettings: {
+        ...receiptSettings,
+        taxPricingMode: 'tax_inclusive',
+      },
+      paidAmount: 0,
+      creditDueAmount: amount,
+    });
+    setOrders((prev) => [b2bOrder, ...prev]);
   };
 
   const handleCollectWholesalePayment = (
@@ -4007,7 +4179,7 @@ export default function App() {
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId
-          ? { ...c, balanceDue: Math.max(0, subtractMoney(c.balanceDue, amount)) }
+          ? { ...c, balanceDue: subtractMoney(c.balanceDue, amount) }
           : c
       )
     );
@@ -5574,6 +5746,100 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {isAuthenticated &&
+        licenseState.isActivated &&
+        !pinHardenedDismissed &&
+        userRole === 'admin' &&
+        isUsingFactoryDefaultPin(adminPin, 'admin') && (
+          <div
+            dir="rtl"
+            className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    تأمين رمز دخول المالك لأول تشغيل
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    النسخة المفعّلة تستخدم رمز الأونر الافتراضي. يرجى تعيين رمز PIN خاص من 4 إلى 8 أرقام لحماية التقارير المالية والمرتجعات.
+                  </p>
+                </div>
+              </div>
+              {forcePinSetupError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+                  {forcePinSetupError}
+                </div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const p1 = forcePinSetupInput.trim();
+                  const p2 = forcePinSetupConfirm.trim();
+                  if (!/^\d{4,8}$/.test(p1)) {
+                    setForcePinSetupError('يجب أن يتكون الرمز الجديد من 4 إلى 8 أرقام.');
+                    return;
+                  }
+                  if (p1 === '1234' || p1 === '0000' || p1 === '2222') {
+                    setForcePinSetupError('يرجى اختيار رمز غير الرموز الافتراضية.');
+                    return;
+                  }
+                  if (p1 !== p2) {
+                    setForcePinSetupError('الرمزان غير متطابقين.');
+                    return;
+                  }
+                  const encryptedPin = encryptPinForStorage(p1);
+                  setAdminPin(encryptedPin);
+                  setRolePinHash('admin', encryptedPin);
+                  markInitialPinHardened();
+                  setPinHardenedDismissed(true);
+                  setForcePinSetupInput('');
+                  setForcePinSetupConfirm('');
+                  setForcePinSetupError('');
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    رمز الأونر الجديد (4-8 أرقام):
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    value={forcePinSetupInput}
+                    onChange={(e) => setForcePinSetupInput(e.target.value)}
+                    placeholder="أدخل رمزاً سرياً جديداً"
+                    className="w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    تأكيد الرمز الجديد:
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    value={forcePinSetupConfirm}
+                    onChange={(e) => setForcePinSetupConfirm(e.target.value)}
+                    placeholder="أعد إدخال الرمز الجديد"
+                    className="w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+                    required
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="submit"
+                    className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                  >
+                    حفظ وتأمين رمز المالك
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
       <OfflineIndicator />
     </div>

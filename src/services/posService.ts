@@ -75,6 +75,9 @@ export interface AtomicSaleParams {
   aggregatorPlatform?: DeliveryAggregatorPlatform;
   aggregatorOrderReference?: string;
   virtualBrandId?: string;
+  userRole?: UserRole;
+  maxDiscountPercent?: number;
+  allowSellBelowCost?: boolean;
 }
 
 export interface AtomicSplitSaleParams {
@@ -158,7 +161,20 @@ function resolveInvoiceTimestampMs(invoice: Invoice): number {
     const idTs = Number(match[1]);
     if (Number.isFinite(idTs)) return idTs;
   }
+  const rawTs = String(invoice.timestamp || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(rawTs)) {
+    const parsed = Date.parse(rawTs);
+    if (Number.isFinite(parsed)) return parsed;
+  }
   return NaN;
+}
+
+function resolveRefundTimestampMs(invoice: Invoice): number {
+  if (invoice.refundedAtIso) {
+    const ts = Date.parse(invoice.refundedAtIso);
+    if (Number.isFinite(ts)) return ts;
+  }
+  return resolveInvoiceTimestampMs(invoice);
 }
 
 export function addItemToCart(
@@ -358,6 +374,17 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     return { ok: false, errorMessage: 'جاري حفظ الفاتورة الحالية، برجاء الانتظار لحظة.' };
   }
 
+  if (
+    params.userRole === 'cashier' &&
+    typeof params.maxDiscountPercent === 'number' &&
+    params.discountPercent > params.maxDiscountPercent
+  ) {
+    return {
+      ok: false,
+      errorMessage: `الخصم المطلوب (${params.discountPercent}%) يتجاوز سقف صلاحية الكاشير (${params.maxDiscountPercent}%). يرجى اعتماد المدير.`,
+    };
+  }
+
   const financials = calculateCartFinancials({
     cart: params.cart,
     discountPercent: params.discountPercent,
@@ -372,6 +399,36 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
 
   if (financials.total <= 0) {
     return { ok: false, errorMessage: 'إجمالي الفاتورة يجب أن يكون أكبر من صفر.' };
+  }
+
+  const totalCostFloor = sumMoney(
+    params.cart.map((cartItem) => {
+      const matchedVariant = cartItem.selectedVariantId
+        ? cartItem.product.variants?.find((v) => v.id === cartItem.selectedVariantId)
+        : undefined;
+      const unitCost =
+        matchedVariant && typeof matchedVariant.cost === 'number' && matchedVariant.cost >= 0
+          ? matchedVariant.cost
+          : cartItem.product.cost;
+      return multiplyMoney(Math.max(0, unitCost), cartItem.quantity);
+    })
+  );
+  const netItemsRevenue = Math.max(
+    0,
+    subtractMoney(financials.subtotal, financials.discountAmount)
+  );
+  if (
+    !params.allowSellBelowCost &&
+    params.userRole !== 'admin' &&
+    totalCostFloor > 0 &&
+    netItemsRevenue + 0.01 < totalCostFloor
+  ) {
+    return {
+      ok: false,
+      errorMessage: `لا يمكن إتمام البيع بأقل من إجمالي التكلفة (${totalCostFloor.toFixed(
+        2
+      )} ج.م) دون اعتماد المالك أو المدير.`,
+    };
   }
 
   const hasCashInput = params.cashTenderedRaw.trim() !== '';
@@ -649,13 +706,33 @@ export function calculateShiftExpectedSummary(params: {
     if (invoice.branch && invoice.branch !== params.branchName) return false;
     if (lastClosedShiftMs > 0) {
       const orderTs = resolveInvoiceTimestampMs(invoice);
-      if (Number.isFinite(orderTs) && orderTs <= lastClosedShiftMs) return false;
+      if (Number.isFinite(orderTs)) {
+        return orderTs > lastClosedShiftMs;
+      }
+      // Dateless legacy seed orders must not leak into subsequent closed shifts
+      return false;
     }
     return true;
   });
 
+  const priorShiftRefundsInCurrentShift = params.orders.filter((invoice) => {
+    if (invoice.status !== 'refunded' || invoice.isRefundCreditNote) return false;
+    if (invoice.branch && invoice.branch !== params.branchName) return false;
+    if (lastClosedShiftMs <= 0) return false;
+    const origTs = resolveInvoiceTimestampMs(invoice);
+    const refundTs = resolveRefundTimestampMs(invoice);
+    return (
+      (!Number.isFinite(origTs) || origTs <= lastClosedShiftMs) &&
+      Number.isFinite(refundTs) &&
+      refundTs > lastClosedShiftMs
+    );
+  });
+
   const completedOrders = currentShiftOrders.filter((invoice) => invoice.status === 'completed');
-  const refundedOrders = currentShiftOrders.filter((invoice) => invoice.status === 'refunded');
+  const sameShiftRefunds = currentShiftOrders.filter(
+    (invoice) => invoice.status === 'refunded' && !invoice.isRefundCreditNote
+  );
+  const refundedOrders = [...sameShiftRefunds, ...priorShiftRefundsInCurrentShift];
 
   let cashSales = 0;
   let cardOnlySales = 0;
@@ -726,8 +803,23 @@ export function calculateShiftExpectedSummary(params: {
   }
 
   // Group into Shift Closing settlement buckets (preserving granular breakdown too)
-  const visaSales = sumMoney([cardOnlySales, madaSales, applePaySales, fawrySales]);
-  const instapaySales = sumMoney([instapayOnlySales, vodafoneCashSales, stcPaySales, amanSales]);
+  // Fawry (cash/ref network) and Aman (BNPL/installment financing) remain in their dedicated buckets
+  const visaSales = sumMoney([cardOnlySales, madaSales, applePaySales]);
+  const instapaySales = sumMoney([instapayOnlySales, vodafoneCashSales, stcPaySales]);
+
+  // Subtract cash refunded in THIS shift for orders that originated in PREVIOUS shifts
+  let priorShiftCashRefundOutflow = 0;
+  for (const rInv of priorShiftRefundsInCurrentShift) {
+    if (rInv.paymentMethod === 'cash') {
+      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, rInv.total || 0);
+    } else if (rInv.paymentMethod === 'split') {
+      const splitCash = Math.min(rInv.total || 0, Math.max(0, rInv.splitCashAmount ?? 0));
+      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, splitCash);
+    } else if (rInv.paymentMethod === 'credit') {
+      const paidNow = Math.min(rInv.total || 0, Math.max(0, rInv.paidAmount ?? 0));
+      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, paidNow);
+    }
+  }
 
   const taxTotalCollected = sumMoney(completedOrders.map((inv) => inv.taxAmount || 0));
   const serviceChargeCollected = sumMoney(
@@ -740,14 +832,15 @@ export function calculateShiftExpectedSummary(params: {
   const totalShiftSales = sumMoney(completedOrders.map((inv) => inv.total));
   const expectedCashInDrawer = subtractMoney(
     addMoney(params.openingFloat, cashSales),
-    params.totalExpensesAndPayouts
+    addMoney(params.totalExpensesAndPayouts, priorShiftCashRefundOutflow)
   );
   // Countable tenders physically reconciled by cashier at shift close (Cash drawer + Card/POS + Wallets)
-  // Deferred/receivable settlements (Tabby, Tamara, Store Credit, External Aggregators) are tracked in their own fields.
+  // Deferred/receivable settlements (Tabby, Tamara, Aman, Store Credit, External Aggregators) are tracked in their own fields.
   const totalExpectedAllMethods = sumMoney([
     expectedCashInDrawer,
     visaSales,
     instapaySales,
+    fawrySales,
   ]);
 
   return {

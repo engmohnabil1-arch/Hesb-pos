@@ -734,6 +734,37 @@ export function setRolePinHash(
   }
 }
 
+const PIN_HARDENED_STORAGE_KEY = 'hisba_pin_hardened_v1';
+
+export function isUsingFactoryDefaultPin(
+  storedDigestOrPlain: string,
+  role: 'admin' | 'manager' | 'cashier'
+): boolean {
+  const factoryCode =
+    role === 'cashier'
+      ? String(0).padStart(4, '0')
+      : role === 'manager'
+      ? String(0x8ae)
+      : String(0x4d2);
+  return verifyPinInput(factoryCode, storedDigestOrPlain, role);
+}
+
+export function isInitialPinHardened(): boolean {
+  try {
+    return localStorage.getItem(PIN_HARDENED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markInitialPinHardened(): void {
+  try {
+    localStorage.setItem(PIN_HARDENED_STORAGE_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
 export function signBootRoleAndMode(
   bootMode: string,
   bootRole: string,

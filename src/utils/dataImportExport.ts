@@ -456,8 +456,26 @@ export function parseProductsFromCsv(
     return result;
   };
 
+  const normalizeCsvNum = (raw: string | undefined): number | null => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return null;
+    const latin = trimmed
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[،,\u066C\s]/g, '')
+      .replace(/\u066B/g, '.');
+    const parsed = Number(latin);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
   const mapById = new Map<string, Product>();
-  existingProducts.forEach((p) => mapById.set(p.id, p));
+  const usedBarcodes = new Set<string>();
+  const usedSkus = new Set<string>();
+  existingProducts.forEach((p) => {
+    mapById.set(p.id, p);
+    if (p.barcode) usedBarcodes.add(p.barcode.trim());
+    if (p.sku) usedSkus.add(p.sku.trim().toLowerCase());
+  });
 
   let addedCount = 0;
   let updatedCount = 0;
@@ -469,6 +487,8 @@ export function parseProductsFromCsv(
     'pastries',
     'gear',
   ];
+
+  const batchStamp = Date.now().toString().slice(-6);
 
   for (let i = 1; i < lines.length; i++) {
     const cols = parseCsvLine(lines[i]);
@@ -489,19 +509,42 @@ export function parseProductsFromCsv(
     if (!name) continue;
 
     const id = (rawId || '').trim() || `prod-csv-${Date.now()}-${i}`;
-    const sku = (rawSku || '').trim() || `SKU-${100 + i}`;
+    const existing = mapById.get(id);
+
+    let sku = (rawSku || '').trim() || `SKU-${batchStamp}-${i}`;
+    if (!existing && usedSkus.has(sku.toLowerCase())) {
+      sku = `${sku}-${i}`;
+    }
+    usedSkus.add(sku.toLowerCase());
+
     const catClean = (rawCategory || '').trim() as Product['category'];
     const category: Product['category'] = validCategories.includes(catClean)
       ? catClean
-      : 'espresso_drinks';
-    const price = Math.max(0, Number(rawPrice) || 0);
-    const cost = Math.max(0, Number(rawCost) || Math.round(price * 0.4));
-    const stock = Math.max(0, Number(rawStock) || 50);
-    const unit = (rawUnit || 'قطعة').trim();
-    const barcode = (rawBarcode || '').trim() || `622000${100 + i}`;
-    const lowStockThreshold = Math.max(1, Number(rawLowStock) || 10);
+      : existing?.category || 'espresso_drinks';
 
-    const existing = mapById.get(id);
+    const parsedPrice = normalizeCsvNum(rawPrice);
+    const price = Math.max(0, parsedPrice ?? (existing?.price ?? 0));
+
+    const parsedCost = normalizeCsvNum(rawCost);
+    const cost = Math.max(0, parsedCost ?? (existing?.cost ?? 0));
+
+    const parsedStock = normalizeCsvNum(rawStock);
+    const stock = Math.max(0, parsedStock ?? (existing?.stock ?? 0));
+
+    const unit = (rawUnit || existing?.unit || 'قطعة').trim();
+
+    let barcode = (rawBarcode || '').trim();
+    if (!barcode) {
+      barcode = existing?.barcode || `622${batchStamp}${String(i).padStart(4, '0')}`;
+    }
+    while (!existing && usedBarcodes.has(barcode)) {
+      barcode = `${barcode}${i}`;
+    }
+    usedBarcodes.add(barcode);
+
+    const parsedLowStock = normalizeCsvNum(rawLowStock);
+    const lowStockThreshold = Math.max(1, parsedLowStock ?? (existing?.lowStockThreshold ?? 10));
+
     if (existing) {
       mapById.set(id, {
         ...existing,

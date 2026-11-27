@@ -154,7 +154,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     businessType === 'both';
 
   const completedOrders = orders.filter((o) => o.status === 'completed');
-  const refundedOrders = orders.filter((o) => o.status === 'refunded');
+  const refundedOrders = orders.filter((o) => o.status === 'refunded' && !o.isRefundCreditNote);
 
   const totalRevenue = completedOrders.reduce((sum, o) => sum + o.total, 0);
   const totalTaxCollected = completedOrders.reduce((sum, o) => sum + (o.taxAmount || 0), 0);
@@ -166,7 +166,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     0,
     totalRevenue - totalTaxCollected - totalDeliveryFees
   );
-  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  // Supplier purchase & inventory GRN payouts settle payables/inventory and must not double-count COGS in P&L
+  const totalExpenses = expenses
+    .filter((e) => e.category !== 'raw_materials' && e.category !== 'green_beans')
+    .reduce((sum, e) => sum + e.amount, 0);
 
   const totalCOGS = completedOrders.reduce((sum, o) => {
     return (
@@ -181,7 +184,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     completedOrders.length > 0 ? totalRevenue / completedOrders.length : 0;
   const profitMarginPct =
     netRevenueExTaxAndDelivery > 0
-      ? Math.max(0, (grossProfit / netRevenueExTaxAndDelivery) * 100)
+      ? (grossProfit / netRevenueExTaxAndDelivery) * 100
       : 0;
   const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold);
 

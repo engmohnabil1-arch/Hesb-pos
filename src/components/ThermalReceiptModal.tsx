@@ -205,7 +205,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
   const handleExportEtaJson = () => {
     try {
-      const jsonDoc = generateEtaReceiptJson(order, effectiveSettings);
+      const jsonDoc = generateEtaReceiptJson(order, {
+        ...effectiveSettings,
+        businessType,
+      });
       const blob = new Blob([JSON.stringify(jsonDoc, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

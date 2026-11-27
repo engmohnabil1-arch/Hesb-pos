@@ -318,18 +318,37 @@ export function applyPurchaseReceiptStock(
   products: readonly Product[],
   receivedLines: readonly { productId: string; quantity: number; unitCost?: number }[]
 ): Product[] {
-  const lineMap = new Map<string, { quantity: number; unitCost?: number }>();
+  const aggMap = new Map<string, { quantity: number; totalCostValue: number; pricedQty: number }>();
   for (const line of receivedLines) {
     if (line.quantity <= 0) continue;
-    lineMap.set(line.productId, { quantity: line.quantity, unitCost: line.unitCost });
+    const prev = aggMap.get(line.productId) || { quantity: 0, totalCostValue: 0, pricedQty: 0 };
+    const safeQty = roundQuantity(line.quantity);
+    const hasValidCost = typeof line.unitCost === 'number' && Number.isFinite(line.unitCost) && line.unitCost > 0;
+    aggMap.set(line.productId, {
+      quantity: roundQuantity(prev.quantity + safeQty),
+      totalCostValue: prev.totalCostValue + (hasValidCost ? safeQty * (line.unitCost as number) : 0),
+      pricedQty: prev.pricedQty + (hasValidCost ? safeQty : 0),
+    });
   }
   return products.map((product) => {
-    const matchedLine = lineMap.get(product.id);
-    if (!matchedLine) return product;
+    const matched = aggMap.get(product.id);
+    if (!matched || matched.quantity <= 0) return product;
+
+    const existingStock = Math.max(0, product.stock);
+    const nextStock = roundQuantity(existingStock + matched.quantity);
+
+    let nextCost = product.cost;
+    if (matched.pricedQty > 0 && nextStock > 0) {
+      const incomingAvgCost = matched.totalCostValue / matched.pricedQty;
+      const totalStockAfterPriced = existingStock + matched.quantity;
+      const totalVal = existingStock * Math.max(0, product.cost) + matched.quantity * incomingAvgCost;
+      nextCost = Math.round((totalVal / totalStockAfterPriced) * 100) / 100;
+    }
+
     return {
       ...product,
-      stock: roundQuantity(product.stock + matchedLine.quantity),
-      cost: matchedLine.unitCost || product.cost,
+      stock: nextStock,
+      cost: nextCost,
     };
   });
 }

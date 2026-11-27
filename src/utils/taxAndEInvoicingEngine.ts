@@ -349,13 +349,71 @@ function escapeXml(unsafe: string): string {
   });
 }
 
+function mapArabicUnitToEtaCode(rawUnit?: string): string {
+  const u = (rawUnit || '').trim().toLowerCase();
+  if (!u) return 'EA';
+  if (/^[a-z0-9]{2,4}$/i.test(u)) return u.toUpperCase();
+  if (u.includes('لفة') || u.includes('رول') || u.includes('roll') || u.includes('بكرة')) return 'ROL';
+  if (u.includes('متر') || u.includes('meter') || u.includes('mtr')) return 'MTR';
+  if (u.includes('كيلو') || u.includes('كجم') || u.includes('kg')) return 'KGM';
+  if (u.includes('جم') || u.includes('جرام') || u.includes('gram')) return 'GRM';
+  if (u.includes('لتر') || u.includes('liter')) return 'LTR';
+  if (u.includes('كرتون') || u.includes('علب') || u.includes('صندوق') || u.includes('box')) return 'BX';
+  if (u.includes('باكت') || u.includes('عبوة') || u.includes('كيس') || u.includes('pack')) return 'PK';
+  if (u.includes('زجاج') || u.includes('قنينة') || u.includes('bottle')) return 'BO';
+  if (u.includes('طقم') || u.includes('set')) return 'SET';
+  if (u.includes('زوج') || u.includes('pair')) return 'PR';
+  return 'EA';
+}
+
+function isValidGs1Gtin(rawCode?: string): boolean {
+  const digits = (rawCode || '').trim();
+  if (!/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(digits)) return false;
+  const arr = digits.split('').map(Number);
+  const checkDigit = arr[arr.length - 1];
+  let sum = 0;
+  for (let i = arr.length - 2, pos = 1; i >= 0; i--, pos++) {
+    sum += arr[i] * (pos % 2 === 1 ? 3 : 1);
+  }
+  const computed = (10 - (sum % 10)) % 10;
+  return computed === checkDigit;
+}
+
+function resolveEtaActivityCode(settings: ReceiptSettings): string {
+  const explicit = (settings.etaActivityCode || '').replace(/\D/g, '');
+  if (explicit.length >= 4) return explicit;
+  switch (settings.businessType) {
+    case 'electrical_hardware':
+      return '4759'; // بيع الأجهزة والمعدات والعدد والأدوات الكهربائية بالتجزئة
+    case 'retail_fashion':
+      return '4771'; // بيع الملابس والأحذية بالتجزئة
+    case 'supermarket':
+    case 'produce_market':
+      return '4711'; // البيع بالتجزئة في المتاجر غير المتخصصة (سوبر ماركت / أغذية)
+    case 'bookstore_stationary':
+      return '4761'; // بيع الكتب والصحف والأدوات المكتبية
+    case 'perfumery':
+      return '4772'; // بيع مستحضرات التجميل والعطور
+    case 'beauty_salon':
+      return '9602'; // تصفيف الشعر وتجميل السيدات والرجال
+    case 'gym_fitness':
+      return '9311'; // تشغيل المنشآت والمراكز الرياضية
+    default:
+      return '5610'; // المطاعم والكافيهات والخدمات الغذائية
+  }
+}
+
 /**
  * تجهيز وثيقة الإيصال الإلكتروني المصري القياسية (ETA E-Receipt Schema v1.0)
  * مصلحة الضرائب المصرية
  */
-export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings): Record<string, unknown> {
+export function generateEtaReceiptJson(
+  order: Order,
+  settings: ReceiptSettings,
+  previousReceiptUuid?: string
+): Record<string, unknown> {
   const uuid = order.eInvoiceUuid || generateUuidV4();
-  const taxId = (settings.taxNumber || '300847921').replace(/\D/g, '');
+  const taxId = (settings.etaTaxRegistrationNumber || settings.taxNumber || '300847921').replace(/\D/g, '');
   const safeDate = resolveSafeOrderDate(order);
 
   const isTaxInclusive = Boolean(order.isTaxInclusive);
@@ -393,12 +451,17 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
     computedExVatTotalSales = addMoney(computedExVatTotalSales, lineSalesExVat);
     computedCommercialDiscount = addMoney(computedCommercialDiscount, lineDiscount);
 
+    const rawBarcode = (item.product.barcode || '').trim();
+    const isGs1 = isValidGs1Gtin(rawBarcode);
+    const skuClean = (item.product.sku || item.product.id || `ITEM-${index + 1}`)
+      .replace(/[^A-Za-z0-9_-]/g, '');
+
     return {
       lineReference: `${index + 1}`,
-      itemCode: item.product.barcode || item.product.sku || `ITEM-${item.product.id}`,
-      itemType: 'GS1',
+      itemCode: isGs1 ? rawBarcode : `EG-${taxId}-${skuClean}`,
+      itemType: isGs1 ? 'GS1' : 'EGS',
       description: getCartItemDisplayTitle(item),
-      unitType: item.product.unit || 'EA',
+      unitType: mapArabicUnitToEtaCode(item.product.unit),
       quantity,
       unitPrice: unitPriceExVat,
       netPrice: unitPriceExVat,
@@ -420,7 +483,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   if (serviceChargeAmt > 0) {
     invoiceLines.push({
       lineReference: `${invoiceLines.length + 1}`,
-      itemCode: 'SVC-CHARGE',
+      itemCode: `EG-${taxId}-SVC-CHARGE`,
       itemType: 'EGS',
       description: 'رسوم خدمة الصالة',
       unitType: 'EA',
@@ -439,7 +502,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
   if (deliveryFeeAmt > 0) {
     invoiceLines.push({
       lineReference: `${invoiceLines.length + 1}`,
-      itemCode: 'DELIVERY-FEE',
+      itemCode: `EG-${taxId}-DELIVERY-FEE`,
       itemType: 'EGS',
       description: 'رسوم التوصيل',
       unitType: 'EA',
@@ -468,7 +531,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
       dateTimeIssued: safeDate.toISOString(),
       receiptNumber: order.orderNumber,
       uuid,
-      previousUUID: '',
+      previousUUID: previousReceiptUuid || '',
       referenceOldUUID: order.originalInvoiceUuid || '',
       currency: 'EGP',
       exchangeRate: 0,
@@ -484,7 +547,7 @@ export function generateEtaReceiptJson(order: Order, settings: ReceiptSettings):
       companyTradeName: settings.cafeName || 'شركة معتمدة',
       branchCode: settings.etaBranchCode || '0',
       deviceSerialNumber: settings.etaPosDeviceSerialNumber || 'POS-EGY-001',
-      activityCode: '5610', // كود نشاط المطاعم والخدمات الغذائية والتجزئة
+      activityCode: resolveEtaActivityCode(settings),
       branchAddress: {
         country: 'EG',
         governorate: 'Cairo',
@@ -770,6 +833,7 @@ export function buildShiftReportSnapshot(params: {
  * إنشاء إشعار دائن رسمي (Credit Note) عند استرجاع فاتورة معتمدة
  */
 export function generateOfficialCreditNote(originalOrder: Order, cashierName: string, reason: string): Order {
+  const nowIso = new Date().toISOString();
   const cnNumber = `CN-${originalOrder.orderNumber.replace(/\D/g, '') || Date.now().toString().slice(-5)}`;
   const uuid = generateUuidV4();
 
@@ -777,7 +841,14 @@ export function generateOfficialCreditNote(originalOrder: Order, cashierName: st
     ...originalOrder,
     id: `refund-${originalOrder.id}-${Date.now()}`,
     orderNumber: cnNumber,
-    timestamp: new Date().toISOString(),
+    timestamp: new Date().toLocaleTimeString('ar-EG', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }),
+    createdAtIso: nowIso,
+    refundedAtIso: nowIso,
+    isRefundCreditNote: true,
     status: 'refunded',
     creditNoteNumber: cnNumber,
     originalInvoiceNumber: originalOrder.orderNumber,

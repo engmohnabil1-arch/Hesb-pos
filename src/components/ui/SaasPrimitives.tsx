@@ -19,15 +19,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <div
-    className={`rounded-2xl border border-[#E5E7EB] bg-white px-4 py-4 sm:px-6 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${className}`}
+    className={`rounded-2xl border border-[#E5E7EB] bg-white px-4 py-4 sm:px-6 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-start xl:items-center justify-between gap-4 ${className}`}
   >
-    <div className="flex items-start gap-3.5 min-w-0">
+    <div className="flex items-start gap-3.5 min-w-[240px] flex-1">
       {icon && (
         <div className="h-10 w-10 rounded-xl bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] flex items-center justify-center shrink-0 mt-0.5">
           {icon}
         </div>
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         {meta && (
           <div className="text-[11px] font-semibold text-[#64748B] mb-0.5 truncate">
             {meta}
@@ -44,7 +44,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       </div>
     </div>
     {actions && (
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 max-w-full">
         {actions}
       </div>
     )}

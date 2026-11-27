@@ -226,6 +226,35 @@ export function calculatePartialRefundTotals(
   return fromCents(cents);
 }
 
+/**
+ * Calculates proportional refund value respecting invoice-level discounts, VAT, and service charge.
+ * Excludes non-refundable delivery fees from item proportionality.
+ */
+export function calculateProportionalRefundAmount(params: {
+  orderTotal: number;
+  deliveryFee?: number;
+  itemsRawSubtotal: number;
+  returnedRawAmount: number;
+}): number {
+  const safeReturnedRaw = roundMoney(Math.max(0, params.returnedRawAmount));
+  if (safeReturnedRaw <= 0) return 0;
+
+  const safeOrderTotal = roundMoney(Math.max(0, params.orderTotal));
+  const safeDelivery = roundMoney(Math.max(0, params.deliveryFee || 0));
+  const refundableItemsTotal = Math.max(0, subtractMoney(safeOrderTotal, safeDelivery));
+  const safeItemsRawSubtotal = roundMoney(Math.max(0, params.itemsRawSubtotal));
+
+  if (safeItemsRawSubtotal <= 0 || refundableItemsTotal <= 0) {
+    return safeReturnedRaw;
+  }
+
+  const ratio = Math.min(1, safeReturnedRaw / safeItemsRawSubtotal);
+  if (ratio >= 0.9999) {
+    return refundableItemsTotal;
+  }
+  return roundMoney(refundableItemsTotal * ratio);
+}
+
 export function calculateInstantExchangeDiff(
   replacementUnitPrice: number,
   replacementQty: number,

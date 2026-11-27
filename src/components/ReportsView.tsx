@@ -258,7 +258,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   });
 
   const completedOrders = filteredOrders.filter((invoice) => invoice.status === 'completed');
-  const refundedOrders = filteredOrders.filter((invoice) => invoice.status === 'refunded');
+  const refundedOrders = filteredOrders.filter(
+    (invoice) => invoice.status === 'refunded' && !invoice.isRefundCreditNote
+  );
 
   const grossSales = sumMoney(completedOrders.map((invoice) => invoice.subtotal));
   const totalTaxCollected = sumMoney(completedOrders.map((invoice) => invoice.taxAmount));
@@ -452,7 +454,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
 
     soldQty = roundQuantity(soldQty);
-    const profit = Math.max(0, subtractMoney(revenue, cogs));
+    const profit = subtractMoney(revenue, cogs);
     const foodCostPct = revenue > 0 ? (cogs / revenue) * 100 : 0;
 
     return {
@@ -644,7 +646,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const periodExpenses = expenses.filter((e) =>
     isDateInPeriod(resolveExpenseDate(e.date), periodFilter)
   );
-  const totalExpenses = sumMoney(periodExpenses.map((e) => e.amount));
+  // Supplier purchase & inventory GRN cash payouts (raw_materials / green_beans) are balance-sheet / treasury settlements,
+  // not operating expenses, because sold inventory is already expensed via COGS.
+  const operatingPeriodExpenses = periodExpenses.filter(
+    (e) => e.category !== 'raw_materials' && e.category !== 'green_beans'
+  );
+  const totalExpenses = sumMoney(operatingPeriodExpenses.map((e) => e.amount));
   const grossProfit = subtractMoney(netSales, estimatedCogs);
   const netOperatingProfit = subtractMoney(grossProfit, totalExpenses);
 
@@ -656,7 +663,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         return acc + matchingItems.reduce((s, i) => s + i.quantity, 0);
       }, 0)
     );
-    const unitProfit = Math.max(0, subtractMoney(prod.price, prod.cost));
+    const unitProfit = subtractMoney(prod.price, prod.cost);
     const profitMarginPct =
       prod.price > 0 ? Math.round((unitProfit / prod.price) * 100) : 0;
     const totalProfitGenerated = multiplyMoney(unitProfit, soldQty);

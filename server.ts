@@ -30,7 +30,11 @@ function parseCliFlag(flagName: string): string | undefined {
   return undefined;
 }
 
-const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
+const OWNER_ALLOWED_EMAIL = (
+  process.env.HESBA_OWNER_EMAIL || 'engmohnabil1@gmail.com'
+)
+  .trim()
+  .toLowerCase();
 const IS_PROD = process.env.NODE_ENV === 'production';
 const cliPort = Number(parseCliFlag('--port'));
 const envPort = Number(process.env.PORT);
@@ -202,10 +206,45 @@ async function startServer() {
     next();
   });
 
+  const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request): boolean => {
+    if (!origin) return true;
+    if (origin === 'null') return false;
+    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim().toLowerCase();
+    const normalizedOrigin = origin.trim();
+    if (reqHost) {
+      if (normalizedOrigin.toLowerCase() === `https://${reqHost}` || normalizedOrigin.toLowerCase() === `http://${reqHost}`) {
+        return true;
+      }
+    }
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(normalizedOrigin)) {
+      return true;
+    }
+    if (normalizedOrigin === 'capacitor://localhost') {
+      return true;
+    }
+    if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.europe-west3\.run\.app$/i.test(normalizedOrigin)) {
+      return true;
+    }
+    const extraOrigins = String(process.env.HESBA_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return extraOrigins.includes(normalizedOrigin);
+  };
+
+  const isPrivateRfc1918Ipv4 = (octets: number[]): boolean => {
+    const [a, b] = octets;
+    if (a === 10) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    return false;
+  };
+
   const validateHardwareLanTarget = (
     rawIp: unknown,
     rawPort: unknown,
-    defaultPort: number
+    defaultPort: number,
+    allowedPorts: readonly number[]
   ): { ok: true; ip: string; port: number } | { ok: false; error: string } => {
     const ip = String(rawIp || '').trim();
     if (!net.isIPv4(ip)) {
@@ -218,27 +257,38 @@ async function startServer() {
     ) {
       return { ok: false, error: 'Malformed IPv4 octets' };
     }
-    if (
-      octets[0] === 0 ||
-      octets[0] === 127 ||
-      (octets[0] === 169 && octets[1] === 254) ||
-      octets[0] >= 224
-    ) {
-      return { ok: false, error: 'Unsupported loopback, link-local, or multicast IP' };
+    if (!isPrivateRfc1918Ipv4(octets)) {
+      return { ok: false, error: 'Only private LAN IPv4 addresses (10.x, 172.16-31.x, 192.168.x) are permitted' };
     }
     const parsedPort = rawPort === undefined || rawPort === null || rawPort === ''
       ? defaultPort
       : Number(rawPort);
-    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
-      return { ok: false, error: 'Invalid TCP port' };
+    if (!Number.isInteger(parsedPort) || !allowedPorts.includes(parsedPort)) {
+      return { ok: false, error: 'Port is not in the hardware device allowlist' };
     }
     return { ok: true, ip, port: parsedPort };
   };
 
+  app.use('/api/hardware', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.get('origin');
+    const secFetchSite = String(req.get('sec-fetch-site') || '').toLowerCase();
+    if (origin && !isAllowedAppCorsOrigin(origin, req)) {
+      res.status(403).json({ ok: false, error: 'Cross-origin hardware access denied' });
+      return;
+    }
+    if (secFetchSite === 'cross-site' && !origin) {
+      res.status(403).json({ ok: false, error: 'Cross-site hardware request denied' });
+      return;
+    }
+    next();
+  });
+
   // 2. HARDWARE PROXY API ROUTES (LAN Printer, Biometric, Access Gate)
   app.post('/api/hardware/print-network', (req: Request, res: Response) => {
     try {
-      const target = validateHardwareLanTarget(req.body?.ip, req.body?.port, 9100);
+      const target = validateHardwareLanTarget(req.body?.ip, req.body?.port, 9100, [
+        9100, 9101, 9102, 515, 631,
+      ]);
       const rawData = typeof req.body?.data === 'string' ? req.body.data.trim() : '';
 
       if (!target.ok || !rawData || rawData.length > 750_000) {
@@ -288,7 +338,8 @@ async function startServer() {
       const target = validateHardwareLanTarget(
         req.body?.ip || '192.168.1.201',
         req.body?.port ?? 4370,
-        4370
+        4370,
+        [4370, 80, 443]
       );
       if (!target.ok) {
         res.status(400).json({ ok: false, error: target.error, message: target.error });
@@ -321,7 +372,8 @@ async function startServer() {
       const target = validateHardwareLanTarget(
         req.body?.ip || '192.168.1.205',
         req.body?.port ?? 80,
-        80
+        80,
+        [80, 443, 4370, 8000, 8080]
       );
       if (!target.ok) {
         res.status(400).json({ ok: false, error: target.error, message: target.error });
@@ -355,7 +407,7 @@ async function startServer() {
     'hesba-private-key.local.json'
   );
   const DEFAULT_HESBA_PUBLIC_KEY_HEX =
-    '26e15d0d6c68936496bfefc4a9289214917ddf1f1b459c2b353a2c6a7fa78e78';
+    '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
 
   const resolveOwnerPrivateKeyPayload = (): {
     privateKeyHex: string;
@@ -1389,41 +1441,39 @@ async function startServer() {
     }
   };
 
-  const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request): boolean => {
-    if (!origin) return true;
-    if (origin === 'null') return false;
-    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim().toLowerCase();
-    const normalizedOrigin = origin.trim();
-    if (reqHost) {
-      if (normalizedOrigin.toLowerCase() === `https://${reqHost}` || normalizedOrigin.toLowerCase() === `http://${reqHost}`) {
-        return true;
-      }
+  const menuParseHitsByIp = new Map<string, number[]>();
+  const MENU_PARSE_WINDOW_MS = 10 * 60 * 1000;
+  const MENU_PARSE_MAX_REQUESTS = 10;
+
+  const rateLimitMenuParse = (req: Request, res: Response, next: NextFunction) => {
+    const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    const recent = (menuParseHitsByIp.get(clientIp) || []).filter(
+      (ts) => now - ts < MENU_PARSE_WINDOW_MS
+    );
+    if (recent.length >= MENU_PARSE_MAX_REQUESTS) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMITED',
+        error: 'تم تجاوز الحد الأقصى لطلبات تحليل المنيو مؤقتاً. انتظر بضع دقائق وحاول مجدداً.',
+      });
+      return;
     }
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(normalizedOrigin)) {
-      return true;
-    }
-    if (normalizedOrigin === 'capacitor://localhost') {
-      return true;
-    }
-    if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.europe-west3\.run\.app$/i.test(normalizedOrigin)) {
-      return true;
-    }
-    const extraOrigins = String(process.env.HESBA_ALLOWED_ORIGINS || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return extraOrigins.includes(normalizedOrigin);
+    recent.push(now);
+    menuParseHitsByIp.set(clientIp, recent);
+    next();
   };
 
   app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.get('origin');
+    const secFetchSite = String(req.get('sec-fetch-site') || '').toLowerCase();
     res.setHeader('Vary', 'Origin');
     if (origin && isAllowedAppCorsOrigin(origin, req)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Max-Age', '86400');
-    } else if (origin) {
+    } else if (origin || secFetchSite === 'cross-site') {
       res.status(403).json({ ok: false, error: 'Cross-origin access denied' });
       return;
     }
@@ -1441,8 +1491,8 @@ async function startServer() {
     });
   });
 
-  app.post('/api/menu/parse-images', handleMenuImagesParse);
-  app.post('/api/vault/parse-menu', requireVerifiedOwner, handleMenuImagesParse);
+  app.post('/api/menu/parse-images', rateLimitMenuParse, handleMenuImagesParse);
+  app.post('/api/vault/parse-menu', requireVerifiedOwner, rateLimitMenuParse, handleMenuImagesParse);
 
   // =========================================================================
   // 3.5 ONLINE WEB APP STORE SYNC (Cashier <-> Admin <-> KDS without Google Email)
@@ -1599,6 +1649,10 @@ async function startServer() {
     next();
   });
 
+  const syncPinFailures = new Map<string, { count: number; lockUntilMs: number }>();
+  const SYNC_PIN_MAX_FAILURES = 5;
+  const SYNC_PIN_LOCKOUT_MS = 15 * 60 * 1000;
+
   app.post('/api/store-sync/pair', (req: Request, res: Response) => {
     try {
       const storeCode = sanitizeRoomCode(req.body?.storeCode);
@@ -1629,6 +1683,17 @@ async function startServer() {
         return;
       }
 
+      const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
+      const throttleKey = `${clientIp}::${storeCode}::${sectorKey}`;
+      const existingThrottle = syncPinFailures.get(throttleKey);
+      if (existingThrottle && existingThrottle.lockUntilMs > Date.now()) {
+        res.status(429).json({
+          ok: false,
+          error: 'تم حظر محاولات الربط مؤقتاً لكثرة المحاولات الخاطئة. انتظر 15 دقيقة.',
+        });
+        return;
+      }
+
       const rawToken = crypto.randomBytes(32).toString('hex');
       const tokenHash = sha256Hex(rawToken);
       const nowIso = new Date().toISOString();
@@ -1636,12 +1701,18 @@ async function startServer() {
       let room = readSyncRoom(storeCode, sectorKey);
       if (room) {
         if (!verifySyncPin(syncPin, room.pinSalt, room.pinHash)) {
+          const nextCount = (existingThrottle?.count || 0) + 1;
+          syncPinFailures.set(throttleKey, {
+            count: nextCount,
+            lockUntilMs: nextCount >= SYNC_PIN_MAX_FAILURES ? Date.now() + SYNC_PIN_LOCKOUT_MS : 0,
+          });
           res.status(403).json({
             ok: false,
             error: 'رمز الأمان (PIN) غير صحيح لهذا الكود.',
           });
           return;
         }
+        syncPinFailures.delete(throttleKey);
         room.sessionTokenHashes = [tokenHash, ...(room.sessionTokenHashes || [])].slice(0, 40);
         room.connectedDevices[deviceId] = {
           deviceId,
@@ -1708,7 +1779,8 @@ async function startServer() {
 
   const authenticateStoreRequest = (
     req: Request,
-    res: Response
+    res: Response,
+    options: { allowQueryToken?: boolean } = {}
   ): StoredSyncRoom | null => {
     const storeCode = sanitizeRoomCode(req.query.storeCode || req.body?.storeCode);
     const sectorKey = sanitizeSectorKey(req.query.sectorKey || req.body?.sectorKey);
@@ -1717,7 +1789,7 @@ async function startServer() {
     const token = String(
       bearerMatch?.[1] ||
         req.headers['x-hesba-sync-token'] ||
-        req.query.token ||
+        (options.allowQueryToken ? req.query.token : '') ||
         ''
     ).trim();
 
@@ -1738,7 +1810,7 @@ async function startServer() {
   };
 
   app.get('/api/store-sync/state', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res);
+    const room = authenticateStoreRequest(req, res, { allowQueryToken: false });
     if (!room) return;
     res.json({
       ok: true,
@@ -1755,7 +1827,7 @@ async function startServer() {
   });
 
   app.post('/api/store-sync/push', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res);
+    const room = authenticateStoreRequest(req, res, { allowQueryToken: false });
     if (!room) return;
     try {
       const nowIso = new Date().toISOString();
@@ -1939,7 +2011,7 @@ async function startServer() {
   });
 
   app.get('/api/store-sync/stream', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res);
+    const room = authenticateStoreRequest(req, res, { allowQueryToken: true });
     if (!room) return;
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

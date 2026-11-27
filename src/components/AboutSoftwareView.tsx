@@ -98,14 +98,17 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
         title={storeName || brandInfo.nameAr}
         subtitle={OFFICIAL_COMPANY_INFO.companyTagline}
         meta={`الإصدار المؤسسي المعتمد 2026 · ${OFFICIAL_COMPANY_INFO.companyName}`}
-        icon={<AppLogo size="sm" theme="white" />}
+        icon={<ShieldCheck className="h-5 w-5" />}
         actions={
-          licenseState ? (
-            <StatusIndicator
-              tone={licenseState.isActivated ? 'success' : 'warning'}
-              label={licenseState.isActivated ? 'ترخيص مفعل رسمياً' : 'وضع المعاينة'}
-            />
-          ) : undefined
+          <div className="flex items-center gap-3 flex-wrap">
+            {licenseState && (
+              <StatusIndicator
+                tone={licenseState.isActivated ? 'success' : 'warning'}
+                label={licenseState.isActivated ? 'ترخيص مفعل رسمياً' : 'وضع المعاينة'}
+              />
+            )}
+            <AppLogo size="sm" theme="obsidian" />
+          </div>
         }
       />
 

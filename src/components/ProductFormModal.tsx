@@ -282,9 +282,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [customCategoryLabel, setCustomCategoryLabel] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [formError, setFormError] = useState<string>('');
 
   useEffect(() => {
     if (!isOpen) return;
+    setFormError('');
     if (editingProduct) {
       setName(editingProduct.nameEg || editingProduct.nameAr);
       setCategory(editingProduct.category);
@@ -522,6 +524,23 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       cleanedVariants.length > 0 && basePrice === 0
         ? Math.min(...cleanedVariants.map((v) => v.price))
         : basePrice;
+    const resolvedCost = Math.max(0, Number(cost) || 0);
+
+    if (resolvedBasePrice > 0 && resolvedCost > resolvedBasePrice) {
+      setFormError(
+        `لا يمكن حفظ الصنف: التكلفة (${resolvedCost.toFixed(2)}) أعلى من سعر البيع (${resolvedBasePrice.toFixed(2)}). راجع التسعير لتجنب البيع بالخسارة.`
+      );
+      return;
+    }
+
+    const losingVariant = cleanedVariants.find((v) => v.price > 0 && (v.cost ?? 0) > v.price);
+    if (losingVariant) {
+      setFormError(
+        `الحجم "${losingVariant.label}" تكلفته (${(losingVariant.cost ?? 0).toFixed(2)}) أعلى من سعر بيعه (${losingVariant.price.toFixed(2)}).`
+      );
+      return;
+    }
+    setFormError('');
 
     const payload: Product = {
       ...(editingProduct || {}),
@@ -535,7 +554,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       categoryNameAr: customCategoryLabel.trim() || undefined,
       description: description.trim() || undefined,
       price: resolvedBasePrice,
-      cost: Math.max(0, Number(cost) || 0),
+      cost: resolvedCost,
       stock: Math.max(0, Number(stock) || 0),
       unit: unit.trim() || (isFashion ? 'قطعة' : 'وجبة'),
       variants: cleanedVariants.length > 0 ? cleanedVariants : undefined,
@@ -551,7 +570,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     onClose();
   };
 
-  const netProfitPerUnit = Math.max(0, price - cost);
+  const netProfitPerUnit = Number((price - cost).toFixed(2));
   const profitMarginPct = price > 0 ? Math.round(((price - cost) / price) * 100) : 0;
 
   return (
@@ -598,6 +617,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         onSubmit={handleSubmit}
         className="space-y-5 text-xs"
       >
+        {formError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+            {formError}
+          </div>
+        )}
         {/* SECTION 1: PRODUCT IMAGE UPLOAD & LIVE POS CARD PREVIEW */}
         <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -1025,8 +1049,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               {/* Live Profit Margin Indicator */}
               <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-slate-200 whitespace-nowrap">
                 <span className="text-xs text-slate-600">صافي ربح القطعة:</span>
-                <span className="font-mono tabular-nums font-bold text-emerald-700 text-xs">
-                  +{formatCurrency(netProfitPerUnit, currency, dialect)} ({profitMarginPct}%)
+                <span
+                  className={`font-mono tabular-nums font-bold text-xs ${
+                    netProfitPerUnit < 0 ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {netProfitPerUnit >= 0 ? '+' : ''}
+                  {formatCurrency(netProfitPerUnit, currency, dialect)} ({profitMarginPct}%)
                 </span>
               </div>
             </div>

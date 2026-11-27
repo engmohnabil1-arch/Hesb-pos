@@ -79,7 +79,9 @@ import {
   calculateCreditDue,
   calculateInstantExchangeDiff,
   calculatePartialRefundTotals,
+  calculateProportionalRefundAmount,
   calculateSplitPayment,
+  multiplyMoney,
   percentOfMoney,
   roundMoney,
   roundQuantity,
@@ -1501,6 +1503,10 @@ export const PosView: React.FC<PosViewProps> = ({
         aggregatorOrderReference:
           orderType === 'delivery' && aggregatorOrderRef ? aggregatorOrderRef.trim() : undefined,
         virtualBrandId: selectedVirtualBrandId !== 'all' ? selectedVirtualBrandId : undefined,
+        userRole,
+        maxDiscountPercent: maxDiscountAllowed,
+        allowSellBelowCost:
+          userRole === 'admin' || userRole === 'manager' || isDiscountUnlockedByManager,
       });
 
       if (!saleResult.ok || !saleResult.invoice) {
@@ -3536,12 +3542,22 @@ export const PosView: React.FC<PosViewProps> = ({
                 );
               }
 
-              const totalRefundVal = calculatePartialRefundTotals(
+              const returnedRawVal = calculatePartialRefundTotals(
                 targetRefundOrder.items.map((cartItem, idx) => ({
                   unitPrice: getCartItemUnitPrice(cartItem),
                   quantity: refundQuantities[idx] || 0,
                 }))
               );
+              const totalRefundVal = calculateProportionalRefundAmount({
+                orderTotal: targetRefundOrder.total,
+                deliveryFee: targetRefundOrder.deliveryDetails?.deliveryFee || 0,
+                itemsRawSubtotal: sumMoney(
+                  targetRefundOrder.items.map((it) =>
+                    multiplyMoney(getCartItemUnitPrice(it), it.quantity)
+                  )
+                ),
+                returnedRawAmount: returnedRawVal,
+              });
 
               const returnedLinesForPrint = targetRefundOrder.items
                 .map((cartItem, idx) => ({

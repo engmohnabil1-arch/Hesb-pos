@@ -76,6 +76,7 @@ export interface B2BQuotation {
   quoteNumber: string;
   customerId: string;
   customerName: string;
+  productId?: string;
   itemsSummary: string;
   quantity: number;
   unitPrice: number;
@@ -101,7 +102,8 @@ interface WholesaleViewProps {
     amount: number,
     beanName: string,
     weightKg: number,
-    productId?: string
+    productId?: string,
+    productQty?: number
   ) => void;
   onCollectPayment: (customerId: string, amount: number) => void;
 }
@@ -158,6 +160,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [printableQuote, setPrintableQuote] = useState<B2BQuotation | null>(null);
   const [printableVoucher, setPrintableVoucher] =
     useState<ThermalCollectionVoucherData | null>(null);
+  const [wholesaleError, setWholesaleError] = useState<string | null>(null);
 
   const isElectrical = businessType === 'electrical_hardware';
   const isBookstore = businessType === 'bookstore_stationary';
@@ -304,7 +307,37 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [quoteUnitPrice, setQuoteUnitPrice] = useState<number>(850);
   const [quoteDiscountPct, setQuoteDiscountPct] = useState<number>(10);
   const [quoteVatPct, setQuoteVatPct] = useState<number>(14);
-  const [quoteValidUntil, setQuoteValidUntil] = useState<string>('2026-10-25');
+  const [quoteValidUntil, setQuoteValidUntil] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toISOString().split('T')[0];
+  });
+
+  const nextSequentialWholesaleRef = (prefix: 'B2B' | 'RV' | 'QT'): string => {
+    const year = new Date().getFullYear();
+    const fullPrefix = `${prefix}-${year}-`;
+    let maxSeq = 0;
+    const scanRefs = [
+      ...customerLedger.map((e) => e.refNumber),
+      ...quotations.map((q) => q.quoteNumber),
+    ];
+    for (const ref of scanRefs) {
+      if (typeof ref === 'string' && ref.startsWith(fullPrefix)) {
+        const parsed = parseInt(ref.slice(fullPrefix.length), 10);
+        if (Number.isFinite(parsed) && parsed > maxSeq) maxSeq = parsed;
+      }
+    }
+    const seqStorageKey = `hisba_ws_seq_${prefix}_${year}`;
+    let storedSeq = 0;
+    try {
+      storedSeq = parseInt(localStorage.getItem(seqStorageKey) || '0', 10) || 0;
+    } catch {}
+    const nextSeq = Math.max(maxSeq, storedSeq) + 1;
+    try {
+      localStorage.setItem(seqStorageKey, String(nextSeq));
+    } catch {}
+    return `${fullPrefix}${String(nextSeq).padStart(4, '0')}`;
+  };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -334,25 +367,68 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     e.preventDefault();
     if (!selectedCustomerForSale || saleWeightKg <= 0) return;
 
+    const selectedProd =
+      selectedSaleProductId !== 'custom'
+        ? products.find((p) => p.id === selectedSaleProductId)
+        : undefined;
+
+    const discountedUnitPrice = subtractMoney(
+      pricePerKg,
+      percentOfMoney(pricePerKg, selectedCustomerForSale.discountRate)
+    );
+    if (selectedProd && selectedProd.cost > 0 && discountedUnitPrice < selectedProd.cost) {
+      setWholesaleError(
+        `البيع بأقل من التكلفة مرفوض: سعر الوحدة بعد خصم العميل (${discountedUnitPrice.toFixed(
+          2
+        )} ج.م) أقل من التكلفة (${selectedProd.cost.toFixed(2)} ج.م).`
+      );
+      return;
+    }
+
+    if (selectedProd && selectedProd.stock < saleWeightKg) {
+      setWholesaleError(
+        `الرصيد بالمخزن غير كافٍ للصنف "${selectedProd.nameEg}" (المتاح: ${selectedProd.stock}، المطلوب: ${saleWeightKg}).`
+      );
+      return;
+    }
+
     const rawTotal = multiplyMoney(pricePerKg, saleWeightKg);
     const discount = percentOfMoney(rawTotal, selectedCustomerForSale.discountRate);
     const netTotal = subtractMoney(rawTotal, discount);
+    const projectedBalance = addMoney(selectedCustomerForSale.balanceDue, netTotal);
+
+    if (
+      selectedCustomerForSale.creditLimit > 0 &&
+      projectedBalance > selectedCustomerForSale.creditLimit
+    ) {
+      setWholesaleError(
+        `تجاوز الحد الائتماني المسموح للعميل (${selectedCustomerForSale.creditLimit.toFixed(
+          2
+        )} ج.م). المديونية المتوقعة: ${projectedBalance.toFixed(2)} ج.م.`
+      );
+      return;
+    }
+
+    setWholesaleError(null);
+    const qtyToDeduct = selectedSaleProductId !== 'custom' ? saleWeightKg : undefined;
+    const invoiceRef = nextSequentialWholesaleRef('B2B');
 
     onRecordWholesaleSale(
       selectedCustomerForSale.id,
       netTotal,
       saleBeanName,
       saleWeightKg,
-      selectedSaleProductId !== 'custom' ? selectedSaleProductId : undefined
+      selectedSaleProductId !== 'custom' ? selectedSaleProductId : undefined,
+      qtyToDeduct
     );
     setCustomerLedger((prev) => [
       {
         id: `wled-${Date.now()}`,
         customerId: selectedCustomerForSale.id,
         date: new Date().toISOString().split('T')[0],
-        refNumber: `B2B-${Math.floor(1000 + Math.random() * 9000)}`,
+        refNumber: invoiceRef,
         type: 'invoice',
-        description: `فاتورة آجل: ${saleWeightKg} × ${saleBeanName} (خصم ${selectedCustomerForSale.discountRate}%)`,
+        description: `فاتورة آجل (${invoiceRef}): ${saleWeightKg} × ${saleBeanName} (خصم ${selectedCustomerForSale.discountRate}%)`,
         debit: netTotal,
         credit: 0,
       },
@@ -367,8 +443,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
     const prevBal = selectedCustomerForPayment.balanceDue;
     const paid = Number(collectAmount);
-    const remBal = Math.max(0, subtractMoney(prevBal, paid));
-    const voucherNo = `RV-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const remBal = subtractMoney(prevBal, paid);
+    const voucherNo = nextSequentialWholesaleRef('RV');
     const todayStr = new Date().toISOString().split('T')[0];
     const timeStr = new Date().toLocaleTimeString('ar-EG', {
       hour: '2-digit',
@@ -421,7 +497,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
     const newQ: B2BQuotation = {
       id: `qt-${Date.now()}`,
-      quoteNumber: `QT-2026-${Math.floor(100 + Math.random() * 900)}`,
+      quoteNumber: nextSequentialWholesaleRef('QT'),
       customerId: targetCust?.id || 'ws-custom',
       customerName: targetCust?.businessName || 'عميل شركات B2B',
       itemsSummary: quoteItemsSummary,
@@ -443,12 +519,54 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
   const handleConvertQuoteToInvoice = (quote: B2BQuotation) => {
     if (quote.status === 'converted_to_invoice') return;
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (quote.validUntil && quote.validUntil < todayStr) {
+      setWholesaleError(
+        `لا يمكن تحويل عرض السعر (${quote.quoteNumber}) لأنه منتهي الصلاحية بتاريخ ${quote.validUntil}.`
+      );
+      return;
+    }
+
+    const targetCust = customers.find((c) => c.id === quote.customerId);
+    if (
+      targetCust &&
+      targetCust.creditLimit > 0 &&
+      addMoney(targetCust.balanceDue, quote.netTotalWithVat) > targetCust.creditLimit
+    ) {
+      setWholesaleError(
+        `تحويل عرض السعر (${quote.quoteNumber}) سيتجاوز الحد الائتماني المسموح للعميل (${targetCust.creditLimit.toFixed(
+          2
+        )} ج.م).`
+      );
+      return;
+    }
+
+    setWholesaleError(null);
+    const invoiceRef = nextSequentialWholesaleRef('B2B');
+
     onRecordWholesaleSale(
       quote.customerId,
       quote.netTotalWithVat,
       quote.itemsSummary,
-      quote.quantity
+      quote.quantity,
+      quote.productId,
+      quote.productId ? quote.quantity : undefined
     );
+
+    setCustomerLedger((prev) => [
+      {
+        id: `wled-qt-${Date.now()}`,
+        customerId: quote.customerId,
+        date: todayStr,
+        refNumber: invoiceRef,
+        type: 'invoice',
+        description: `تحويل عرض سعر (${quote.quoteNumber}) إلى فاتورة: ${quote.quantity} × ${quote.itemsSummary}`,
+        debit: quote.netTotalWithVat,
+        credit: 0,
+      },
+      ...prev,
+    ]);
+
     const updated = quotations.map((q) =>
       q.id === quote.id ? { ...q, status: 'converted_to_invoice' as const } : q
     );
@@ -517,6 +635,18 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {wholesaleError && !selectedCustomerForSale && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs flex items-center justify-between gap-3">
+          <span>{wholesaleError}</span>
+          <button
+            type="button"
+            onClick={() => setWholesaleError(null)}
+            className="text-rose-700 hover:text-rose-900 font-extrabold px-2 cursor-pointer"
+          >
+            إغلاق
+          </button>
+        </div>
+      )}
       {/* Header & Sub-Tabs */}
       <PageHeader
         title="إدارة مبيعات الجملة والتعاقدات الآجلة (B2B)"
@@ -1155,7 +1285,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       {/* Modal: Record Wholesale Sale */}
       <ModalShell
         isOpen={Boolean(selectedCustomerForSale)}
-        onClose={() => setSelectedCustomerForSale(null)}
+        onClose={() => {
+          setWholesaleError(null);
+          setSelectedCustomerForSale(null);
+        }}
         title={
           selectedCustomerForSale
             ? `إصدار فاتورة جملة — ${selectedCustomerForSale.businessName}`
@@ -1171,6 +1304,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       >
         {selectedCustomerForSale && (
           <form onSubmit={handleSaleSubmit} className="space-y-3 text-xs">
+            {wholesaleError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+                {wholesaleError}
+              </div>
+            )}
             {products.length > 0 && (
               <div>
                 <label className="block text-[#334155] mb-1 font-semibold">
@@ -1314,8 +1452,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </label>
                 <input
                   type="number"
-                  min="1"
-                  max={selectedCustomerForPayment.balanceDue}
+                  min="0.01"
+                  step="any"
                   value={collectAmount}
                   onChange={(e) => setCollectAmount(Number(e.target.value))}
                   className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-sm font-bold focus:bg-white focus:outline-none focus:border-[#0F172A]"

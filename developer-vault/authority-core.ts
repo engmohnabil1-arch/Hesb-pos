@@ -34,7 +34,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 ed.hashes.sha512 = sha512;
 
 export const DEFAULT_PUBLIC_KEY_HEX =
-  '26e15d0d6c68936496bfefc4a9289214917ddf1f1b459c2b353a2c6a7fa78e78';
+  '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
 
 export function getExpectedPublicKeyHex(): string {
   try {

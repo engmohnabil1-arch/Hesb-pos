@@ -141,6 +141,8 @@ export interface ReceiptSettings {
   etaTaxRegistrationNumber?: string;
   etaBranchCode?: string;
   etaPosDeviceSerialNumber?: string;
+  etaActivityCode?: string;
+  businessType?: string;
   enableVirtualBrands?: boolean;
   paperWidth?: '80mm' | '58mm';
   ownerWhatsappPhone?: string;
@@ -233,7 +235,9 @@ export interface Invoice {
   invoiceQrData?: string;
   refundReason?: string;
   refundedBy?: string;
+  refundedAtIso?: string;
   isWasteRefund?: boolean;
+  isRefundCreditNote?: boolean;
   loyaltyPointsEarned?: number;
   loyaltyPointsUsed?: number;
   eInvoiceUuid?: string;
