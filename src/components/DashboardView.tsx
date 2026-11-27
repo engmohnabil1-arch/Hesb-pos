@@ -590,6 +590,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             : zReports
         }
         recentAuditLogs={liveFeedState?.recentAuditLogs || []}
+        feedTruncation={liveFeedState?.feedTruncation}
         currency={currency}
         dialect={dialect}
         onSyncNow={onSyncNow || (() => {})}

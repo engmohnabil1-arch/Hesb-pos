@@ -25,6 +25,8 @@ import {
   StoreDeviceHeartbeat,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { FEED_LIMITS, FEED_WINDOW_DAYS } from '../utils/firebaseSync';
+import type { StoreFeedTruncationKey } from '../types';
 import { StatusIndicator } from './ui/SaasPrimitives';
 
 interface LiveOwnerMonitorBannerProps {
@@ -39,6 +41,7 @@ interface LiveOwnerMonitorBannerProps {
   recentOrders: Order[];
   recentZReports: ShiftZReport[];
   recentAuditLogs: AuditLogEntry[];
+  feedTruncation?: Partial<Record<StoreFeedTruncationKey, boolean>>;
   currency: Currency;
   dialect: Dialect;
   onSyncNow: () => void;
@@ -88,6 +91,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   recentOrders,
   recentZReports,
   recentAuditLogs,
+  feedTruncation,
   currency,
   dialect,
   onSyncNow,
@@ -111,11 +115,30 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   const latestOrders = recentOrders.slice(0, 6);
   const latestZReports = recentZReports.slice(0, 4);
 
+  const truncatedFeedLabels = [
+    feedTruncation?.orders
+      ? `آخر ${FEED_LIMITS.orders} طلب / ${FEED_WINDOW_DAYS.orders} يوم`
+      : null,
+    feedTruncation?.zReports ? `آخر ${FEED_LIMITS.zReports} تقفيل وردية` : null,
+    feedTruncation?.expenses ? `آخر ${FEED_LIMITS.expenses} مصروف` : null,
+    feedTruncation?.auditLogs
+      ? `آخر ${FEED_LIMITS.auditLogs} سجل تدقيق / ${FEED_WINDOW_DAYS.auditLogs} يوم`
+      : null,
+    feedTruncation?.dailySummaries ? `آخر ${FEED_LIMITS.dailySummaries} ملخص يومي` : null,
+  ].filter(Boolean) as string[];
+
   return (
     <section
       aria-label="مركز البث اللحظي لمتابعة المالك على الموبايل والكمبيوتر"
       className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
     >
+      {truncatedFeedLabels.length > 0 && (
+        <div className="bg-amber-50 px-4 py-2 text-[11px] font-semibold leading-relaxed text-amber-900 border-b border-amber-200">
+          القوائم السحابية هنا معروضة مختصرة ({truncatedFeedLabels.join(' · ')}) — الإجماليات
+          والتقارير بتتحسب من البيانات الكاملة المحفوظة على الجهاز، والأقدم من كده مش بيتحمّل
+          سحابياً على الأجهزة الجديدة.
+        </div>
+      )}
       {/* Obsidian Status Command Header */}
       <div className="bg-[#0F172A] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
         <div className="flex items-start sm:items-center gap-3">

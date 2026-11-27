@@ -447,6 +447,14 @@ export interface StoreDeviceHeartbeat {
   lastHeartbeatIso: string;
 }
 
+/** Cloud feeds that are showing only their newest page on this device. */
+export type StoreFeedTruncationKey =
+  | 'dailySummaries'
+  | 'orders'
+  | 'zReports'
+  | 'expenses'
+  | 'auditLogs';
+
 export interface StoreRealtimeFeedState {
   storeId: string;
   dailySummaries: StoreDailySummary[];
@@ -456,4 +464,6 @@ export interface StoreRealtimeFeedState {
   recentAuditLogs: AuditLogEntry[];
   connectedDevices: StoreDeviceHeartbeat[];
   lastEventAtIso: string | null;
+  /** Set when a feed came back at its maximum size, so older events are not on this device. */
+  feedTruncation?: Partial<Record<StoreFeedTruncationKey, boolean>>;
 }

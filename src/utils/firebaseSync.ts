@@ -2180,7 +2180,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Cloud feeds are capped. A terminal only needs the recent window of events; the
 // complete history stays in the local database and in the workspace sync payload.
-const FEED_LIMITS = {
+export const FEED_LIMITS = {
   dailySummaries: 400,
   orders: 500,
   zReports: 200,
@@ -2189,7 +2189,7 @@ const FEED_LIMITS = {
   devices: 50,
 } as const;
 
-const FEED_WINDOW_DAYS = {
+export const FEED_WINDOW_DAYS = {
   dailySummaries: 400,
   orders: 180,
   zReports: 365,
@@ -2258,6 +2258,7 @@ export function subscribeToStoreRealtimeFeed(
       onFeedUpdate({
         storeId,
         dailySummaries,
+        feedTruncation: { dailySummaries: snap.size >= FEED_LIMITS.dailySummaries },
         lastEventAtIso: new Date().toISOString(),
       });
     },
@@ -2321,6 +2322,7 @@ export function subscribeToStoreRealtimeFeed(
       onFeedUpdate({
         storeId,
         recentOrders,
+        feedTruncation: { orders: snap.size >= FEED_LIMITS.orders },
         lastEventAtIso: new Date().toISOString(),
       });
     },
@@ -2368,6 +2370,7 @@ export function subscribeToStoreRealtimeFeed(
       onFeedUpdate({
         storeId,
         recentZReports,
+        feedTruncation: { zReports: snap.size >= FEED_LIMITS.zReports },
         lastEventAtIso: new Date().toISOString(),
       });
     },
@@ -2403,6 +2406,7 @@ export function subscribeToStoreRealtimeFeed(
       onFeedUpdate({
         storeId,
         recentExpenses,
+        feedTruncation: { expenses: snap.size >= FEED_LIMITS.expenses },
         lastEventAtIso: new Date().toISOString(),
       });
     },
@@ -2440,6 +2444,7 @@ export function subscribeToStoreRealtimeFeed(
       onFeedUpdate({
         storeId,
         recentAuditLogs,
+        feedTruncation: { auditLogs: snap.size >= FEED_LIMITS.auditLogs },
         lastEventAtIso: new Date().toISOString(),
       });
     },
