@@ -10,7 +10,7 @@
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit",
-    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/utility-core.test.ts",
+    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
     "prepare:native": "tsx scripts/prepare-native-dist.ts",
