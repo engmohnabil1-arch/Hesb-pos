@@ -30,11 +30,21 @@ function parseCliFlag(flagName: string): string | undefined {
   return undefined;
 }
 
-const OWNER_ALLOWED_EMAIL = (
-  process.env.HESBA_OWNER_EMAIL || 'engmohnabil1@gmail.com'
-)
-  .trim()
-  .toLowerCase();
+// Owner accounts must match isBootstrappedOwner() in firestore.rules: an account that
+// passes the database rules but is rejected here can sync writes yet lose every vault API.
+const BOOTSTRAP_OWNER_EMAILS = [
+  'engmohnabil1@gmail.com',
+  'mohamedgapir19850921@gmail.com',
+] as const;
+const OWNER_ALLOWED_EMAILS: ReadonlySet<string> = new Set(
+  (process.env.HESBA_OWNER_EMAILS || process.env.HESBA_OWNER_EMAIL || BOOTSTRAP_OWNER_EMAILS.join(','))
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean)
+);
+function isOwnerEmail(email: string | undefined | null): boolean {
+  return OWNER_ALLOWED_EMAILS.has(String(email ?? '').trim().toLowerCase());
+}
 const IS_PROD = process.env.NODE_ENV === 'production';
 const cliPort = Number(parseCliFlag('--port'));
 const envPort = Number(process.env.PORT);
@@ -48,7 +58,7 @@ const PORT =
       : Number.isFinite(envPort) && envPort > 0
         ? envPort
         : defaultAppPort;
-const HOST = parseCliFlag('--host') || '0.0.0.0';
+const HOST = parseCliFlag('--host') || (process.env.HOST || '').trim() || '0.0.0.0';
 const HESBA_SYNC_DIR = path.resolve(__dirname, '.hesba-store-sync');
 
 const AUTHORITY_CONSOLE_PATH = path.resolve(
@@ -107,7 +117,7 @@ async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwne
     };
     const u = data.users?.[0];
     if (!u || !u.email || u.disabled === true) return null;
-    if (u.email.toLowerCase() !== OWNER_ALLOWED_EMAIL) return null;
+    if (!isOwnerEmail(u.email)) return null;
     if (u.emailVerified !== true) return null;
 
     return {
@@ -491,7 +501,7 @@ async function startServer() {
     });
   });
 
-  // 3. AUTHENTICATED OWNER VAULT APIs (Strict Firebase ID Token check -> engmohnabil1@gmail.com ONLY)
+  // 3. AUTHENTICATED OWNER VAULT APIs (Strict Firebase ID Token check -> the bootstrap owners only)
   app.get('/api/vault/status', requireVerifiedOwner, async (req: Request, res: Response) => {
     const ownerUser = (req as Request & { ownerUser?: VerifiedOwnerUser }).ownerUser;
     const skipAutoBuild = req.query.autoBuild === '0';

@@ -126,7 +126,9 @@
 ## 5. حالة المشروع الحالية (Build & Quality Status)
 - **TypeScript (`tsc --noEmit`):** يمر بصفر أخطاء بعد تثبيت الحزم (`bun install`).
 - **الحزم:** لازم يعاد تثبيتها على أي جهاز جديد؛ بدون `node_modules` أي فحص typecheck بيفشل بسبب تعاريف `vite/client` و`vite-plugin-pwa/client`.
-- **التشغيل:** `npm run dev` محتاج Node 20+ (لأنه `tsx server.ts`). على جهاز بدون Node يمكن تشغيل Vite مباشرة بـ bun (انظر `README.md`).
+- **التشغيل:** `npm run dev` محتاج Node 20+ (لأنه `tsx server.ts`)؛ على جهاز بدون Node استخدم `bun run dev:bun` (نفس خادم Express عبر bun) أو شغّل Vite مباشرة (انظر `README.md`).
+- **قايمة المالكين:** `server.ts` بقى يقرأ إيميلات متعددة (`HESBA_OWNER_EMAILS` مفصولة بفواصل، الافتراضي = نفس إيميلات `isBootstrappedOwner` في `firestore.rules`) بدل إيميل واحد، فمفيش حساب بيمر من القواعد ويفشل على الـ vault.
+- **اللينت:** `bun run lint:rules` (ESLint + `@firebase/eslint-plugin-security-rules`) بيمسك قواعد مفتوحة زي `allow read, write: if true`؛ مجلدات `dev-dist/` و`bench/` و`public/` متجاهلة عن قصد، و`dev-dist/` بقت خارج git.
 - **الاختبارات:** `bun run test` يشغّل 61 حالة في خمسة ملفات: `tests/financial-core.test.ts` (23 حالة: إجماليات الفاتورة، الضريبة شاملة/غير شاملة، الإعفاء، الخدمة، التوصيل، الكاش/التقسيط/الآجل، المرتجع، وملخص درج الوردية) · `tests/security-credentials.test.ts` (6 حالات لتحقق الرموز) · `tests/utility-core.test.ts` (10 حالات: ميزان الباركود EAN-13، البحث في الكتالوج، حساب صلاحية الترخيص، ورفض التوكنات المشوهة) · `tests/inventory-core.test.ts` (12 حالة: خصم المخزون والـ idempotency، تعديل الطلب، المرتجع، الاستبدال، استلام المشتريات، الجرد، ومنع الرصيد السالب) · `tests/firestore-rules.test.ts` (10 حالات فحص ثابت على `firestore.rules`: deny-all، منع `if true`، وجود بلوك لكل مجموعة، append-only للـ audit_logs، وحماية PII — بديل عن محاكي Firestore الذي يحتاج JVM) — هارنس صغير في `tests/support.ts` بدون أي حزم إضافية. `firestore.rules.test.ts` ما زال جدول حالات مرجعي بدون مشغّل، و`bench/` سكربتات قياس.
 - **حفظ الدليل:** هذا الملف محفوظ في جذر المشروع كمسودة تشغيلية مرجعية لتسليم المهام بين الجلسات.
 

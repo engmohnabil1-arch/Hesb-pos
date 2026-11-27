@@ -17,9 +17,11 @@
 
 ```bash
 bun install            # أو npm ci — الملف المقفول هو bun.lock
-bun run dev            # Express + Vite على المنفذ 3000 (HOST افتراضيًا 0.0.0.0)
+bun run dev            # Express + Vite على المنفذ 3000 (يحتاج Node: tsx server.ts)
+bun run dev:bun        # نفس الخادم عبر bun، للجهاز اللي مفيهوش Node
 bun run build          # بناء الإنتاج إلى dist/
 bun run lint           # tsc --noEmit
+bun run lint:rules     # eslint . (قواعد Firestore الأمنية)
 bun run test           # 61 اختبارًا: الفاتورة/الضريبة/الوردية، المخزون، ميزان الباركود، الترخيص، رموز الدخول، وقواعد Firestore
 ```
 
@@ -67,7 +69,7 @@ bench/                    # سكربتات قياس الأداء (idempotency, f
 2. **أول استخدام:** بوابة إلزامية لمستخدم المالك (`isUsingFactoryDefaultPin` + `markInitialPinHardened` في `src/App.tsx` و`securityEngine.ts`) بتمنع العمل برمز المصنع لحد ما يتغير.
 3. **الترخيص:** توكن `HSB2…` موقّع بـ Ed25519؛ العميل يملك المفتاح العام فقط ويتحقق منه (`licenseManager.ts`). توقيع الخادم يحتاج `HESBA_LICENSE_PRIVATE_KEY_HEX` وبيقع في `server.ts`.
 4. **Firestore:** رفض افتراضي لكل مسار، `hasOnly()` على كل حقل، فحص ملكية الأب عبر `get()/exists()`، و`request.time` إجباري على كل طوابع الوقت.
-5. **حسابات المالك المدمجة:** `firestore.rules` بتعتبر إيميلين فقط مالكين تلقائيًا: `engmohnabil1@gmail.com` (الوحيد المقبول كذلك في `server.ts`) و`mohamedgapir19850921@gmail.com`. إزالة أي منهما تحتاج تعديل القواعد ونشرها.
+5. **حسابات المالك المدمجة:** إيميلين فقط بيبقوا مالكين تلقائيًا: `engmohnabil1@gmail.com` و`mohamedgapir19850921@gmail.com` — نفس القايمة في `firestore.rules` (`isBootstrappedOwner`) وفي `server.ts` (`HESBA_OWNER_EMAILS`، مفصولة بفواصل). إزالة أي منهما محتاجة تعديل الاتنين ونشر القواعد، وإلا بقى الحساب يعدّي على قاعدة البيانات ويفشل على APIs الخزنة.
 
 ## البناء الأصلي
 
