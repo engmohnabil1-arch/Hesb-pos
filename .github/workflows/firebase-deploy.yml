@@ -1,0 +1,45 @@
+name: Deploy Firestore rules & indexes
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - firestore.rules
+      - firestore.indexes.json
+      - firebase.json
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy rules & indexes (basic-grid-msmzh)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Check the deploy token
+        id: token
+        run: echo "ready=${{ secrets.FIREBASE_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Firestore rules and indexes
+        if: steps.token.outputs.ready == 'true'
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          bun x firebase-tools@15.37.0 deploy \
+            --only firestore:rules,firestore:indexes \
+            --project basic-grid-msmzh \
+            --non-interactive \
+            --token "$FIREBASE_TOKEN"
+
+      - name: Skip notice
+        if: steps.token.outputs.ready != 'true'
+        run: |
+          echo "::warning::FIREBASE_TOKEN is not set, so rules/indexes were NOT deployed."
+          echo "Create one with \`firebase login:ci\` and add it as a repository secret."

@@ -15,7 +15,8 @@
  *
  * Nothing is deleted unless --apply is passed.
  */
-import { accessToken, cliFlag, createApi, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
+import { cliFlag, connect, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
+import { planAuditLogPruning } from "./lib/retention.mjs";
 
 const { project, database } = resolveTarget();
 const days = Number(cliFlag("days", 365));
@@ -43,9 +44,9 @@ const fieldText = (doc, key) => {
   return String(value.stringValue ?? value.integerValue ?? value.timestampValue ?? "");
 };
 
-/** Every audit log in the project (all stores), newest first. */
+/** Every audit log in the project (all stores), newest first, in the planner's shape. */
 async function listAuditLogs(api, dbRoot) {
-  const docs = [];
+  const logs = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const rows = await api(`${dbRoot}:runQuery`, {
       method: "POST",
@@ -59,63 +60,51 @@ async function listAuditLogs(api, dbRoot) {
       },
     });
     const page = rows.filter((row) => row.document).map((row) => row.document);
-    docs.push(...page);
-    if (page.length < PAGE_SIZE) return docs;
+    logs.push(
+      ...page.map((doc) => ({
+        name: doc.name,
+        storeId: fieldText(doc, "storeId"),
+        createdAtIso: fieldText(doc, "createdAtIso"),
+      }))
+    );
+    if (page.length < PAGE_SIZE) return logs;
   }
 }
 
 async function main() {
-  const api = createApi(project, await accessToken());
+  const api = await connect(project);
   const dbRoot = databaseRoot(project, database);
   const cutoffIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  const docs = await listAuditLogs(api, dbRoot);
-
-  const seenPerStore = new Map();
-  const targets = [];
-  let expired = 0;
-  let overLimit = 0;
-
-  for (const doc of docs) {
-    const storeId = fieldText(doc, "storeId") || "(unknown store)";
-    const seen = (seenPerStore.get(storeId) || 0) + 1;
-    seenPerStore.set(storeId, seen);
-
-    if (fieldText(doc, "createdAtIso") < cutoffIso) {
-      targets.push(doc.name);
-      expired += 1;
-    } else if (seen > keep) {
-      targets.push(doc.name);
-      overLimit += 1;
-    }
-  }
+  const logs = await listAuditLogs(api, dbRoot);
+  const plan = planAuditLogPruning(logs, { cutoffIso, keep });
 
   console.log(`Audit-log retention: ${project} / ${database}`);
-  console.log(`  scanned    : ${docs.length} log(s) across ${seenPerStore.size} store(s)`);
+  console.log(`  scanned    : ${logs.length} log(s) across ${plan.stores} store(s)`);
   console.log(`  cutoff     : createdAtIso < ${cutoffIso} (older than ${days} days)`);
   console.log(`  newest kept: ${keep} per store`);
-  console.log(`  to delete  : ${targets.length} (age ${expired}, over limit ${overLimit})`);
+  console.log(`  to delete  : ${plan.targets.length} (age ${plan.expired}, over limit ${plan.overLimit})`);
 
-  if (targets.length === 0) {
+  if (plan.targets.length === 0) {
     console.log("Nothing to prune.");
     return;
   }
   if (!apply) {
-    for (const name of targets.slice(0, 10)) console.log(`  - would delete ${name}`);
-    if (targets.length > 10) console.log(`  … and ${targets.length - 10} more`);
+    for (const name of plan.targets.slice(0, 10)) console.log(`  - would delete ${name}`);
+    if (plan.targets.length > 10) console.log(`  … and ${plan.targets.length - 10} more`);
     console.log("Dry run. Nothing was deleted. Re-run with --apply to delete.");
     return;
   }
 
   const BATCH = 400;
   let deleted = 0;
-  for (let i = 0; i < targets.length; i += BATCH) {
-    const batch = targets.slice(i, i + BATCH);
+  for (let i = 0; i < plan.targets.length; i += BATCH) {
+    const batch = plan.targets.slice(i, i + BATCH);
     await api(`${dbRoot}:commit`, {
       method: "POST",
       body: { writes: batch.map((name) => ({ delete: name })) },
     });
     deleted += batch.length;
-    console.log(`  deleted ${deleted}/${targets.length}`);
+    console.log(`  deleted ${deleted}/${plan.targets.length}`);
   }
   console.log(`Done: ${deleted} audit log(s) deleted.`);
 }

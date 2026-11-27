@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { homedir, platform } from "node:os";
 
 const API = "https://firestore.googleapis.com/v1";
+const EMULATOR_HOST = (process.env.FIRESTORE_EMULATOR_HOST || "").trim();
 
 // Public OAuth client that ships inside firebase-tools; used only to refresh the
 // CLI session's access token. It is not a project secret.
@@ -102,12 +103,20 @@ export function databaseRoot(project, database) {
   return `projects/${project}/databases/${database}/documents`;
 }
 
+/** The local emulator's REST base when FIRESTORE_EMULATOR_HOST is set, else production. */
+export function firestoreBase() {
+  return EMULATOR_HOST ? `http://${EMULATOR_HOST}/v1` : API;
+}
+
 /** Authenticated Firestore REST call for one project, reporting HTTP failures briefly. */
 export function createApi(project, token) {
   return async function api(path, { method = "GET", body } = {}) {
-    const res = await fetch(`${API}/${path}`, {
+    const res = await fetch(`${firestoreBase()}/${path}`, {
       method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
@@ -123,4 +132,9 @@ export function createApi(project, token) {
     }
     return json;
   };
+}
+
+/** An `api` bound to the CLI session — or to the emulator, which needs no token. */
+export async function connect(project) {
+  return createApi(project, EMULATOR_HOST ? null : await accessToken());
 }

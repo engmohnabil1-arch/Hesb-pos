@@ -4,19 +4,25 @@
  *
  * Auth: uses the Firebase CLI session already on the machine
  * (~/.config/configstore/firebase-tools.json) or GOOGLE_OAUTH_ACCESS_TOKEN.
- * No service-account key file is needed and no secret is written to disk.
+ * With FIRESTORE_EMULATOR_HOST set, both modes talk to the local emulator instead.
+ *
+ * Every dump file is AES-256-GCM encrypted with the key in HESBA_BACKUP_KEY_FILE
+ * (default ~/.hesba/backup.key, created on first use) because backups carry customer
+ * data and usually live in a cloud-synced folder. `--no-encrypt` opts out.
  *
  * Usage:
- *   bun scripts/firestore-backup.mjs backup [--out backups] [--keep 30]
+ *   bun scripts/firestore-backup.mjs backup [--out backups] [--keep 30] [--no-encrypt]
  *   bun scripts/firestore-backup.mjs restore --from backups/<stamp> --project <id> [--apply]
  *
  * Backup is read-only and keeps the newest `--keep` snapshots (default 30) by
  * deleting older timestamped folders in the output directory. Restore is a
  * dry-run unless --apply is passed.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { accessToken, cliFlag, createApi, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
+import { cliFlag, connect, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
+import { decryptBuffer, encryptText, loadKey, loadOrCreateKey } from "./lib/backup-crypto.mjs";
+import { pruneOldBackups } from "./lib/retention.mjs";
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -32,10 +38,26 @@ if (!project) {
 }
 
 const dbRoot = databaseRoot(project, database);
-
-// ---------- backup ----------
 const lastSegment = (p) => String(p).split("/").filter(Boolean).pop();
 
+// ---------- backup files ----------
+const backupFiles = (docsDir) =>
+  readdirSync(docsDir).filter((f) => f.endsWith(".json") || f.endsWith(".json.enc"));
+
+/** Reads back a docs/ folder, decrypting when needed — used by both integrity and restore. */
+function readBackupDocs(docsDir, key) {
+  const docs = [];
+  for (const file of backupFiles(docsDir)) {
+    const full = join(docsDir, file);
+    const text = file.endsWith(".enc")
+      ? decryptBuffer(readFileSync(full), key)
+      : readFileSync(full, "utf8");
+    docs.push(...JSON.parse(String(text)));
+  }
+  return docs;
+}
+
+// ---------- REST ----------
 async function listCollectionIds(api, parentPath) {
   const ids = [];
   let pageToken;
@@ -77,11 +99,15 @@ async function serverCount(api, collectionPath) {
   return Number(row.integerValue ?? row.doubleValue ?? NaN);
 }
 
+// ---------- backup ----------
 async function backup(api) {
   const outDir = String(cliFlag("out", "backups"));
   const target = join(outDir, stamp);
   const docsDir = join(target, "docs");
   mkdirSync(docsDir, { recursive: true });
+
+  const encrypt = !argv.includes("--no-encrypt");
+  const key = encrypt ? loadOrCreateKey() : null;
 
   const collections = [];
   let totalDocs = 0;
@@ -90,7 +116,9 @@ async function backup(api) {
   async function walkCollection(collectionPath) {
     const docs = await listDocuments(api, collectionPath);
     const rel = collectionPath.replace(`${dbRoot}/`, "").split("/").join("__");
-    writeFileSync(join(docsDir, `${rel}.json`), JSON.stringify(docs));
+    const payload = JSON.stringify(docs);
+    if (encrypt) writeFileSync(join(docsDir, `${rel}.json.enc`), encryptText(payload, key));
+    else writeFileSync(join(docsDir, `${rel}.json`), payload);
     totalDocs += docs.length;
 
     let count = null;
@@ -116,6 +144,7 @@ async function backup(api) {
     createdAt: new Date().toISOString(),
     project,
     database,
+    encrypted: encrypt,
     rootCollections: rootCollections.length,
     documents: totalDocs,
     collections,
@@ -123,16 +152,14 @@ async function backup(api) {
   };
   writeFileSync(join(target, "manifest.json"), JSON.stringify(manifest, null, 2));
 
-  // integrity: the files on disk must add up to the manifest total
-  let onDisk = 0;
-  for (const file of readdirSync(docsDir)) {
-    onDisk += JSON.parse(readFileSync(join(docsDir, file), "utf8")).length;
-  }
+  // integrity: the files on disk must decrypt back to the manifest total
+  const onDisk = readBackupDocs(docsDir, key).length;
   const mismatched = verify.filter((v) => v.server !== null && v.server !== v.docs);
 
   console.log(`Backup written to ${target}`);
   console.log(`  project  : ${project}`);
   console.log(`  database : ${database}`);
+  console.log(`  encrypted: ${encrypt ? `yes (${key.length * 8}-bit AES-GCM)` : "NO (--no-encrypt)"}`);
   console.log(`  roots    : ${rootCollections.length}`);
   console.log(`  documents: ${totalDocs} (on disk: ${onDisk})`);
   for (const v of verify) {
@@ -157,22 +184,6 @@ async function backup(api) {
   }
 }
 
-/** Deletes all but the newest `keep` timestamped backup folders. Never touches other files. */
-function pruneOldBackups(outDir, keep) {
-  const stampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/;
-  let names = [];
-  try {
-    names = readdirSync(outDir).filter((name) => stampPattern.test(name)).sort();
-  } catch {
-    return [];
-  }
-  const excess = names.slice(0, Math.max(0, names.length - keep));
-  for (const name of excess) {
-    rmSync(join(outDir, name), { recursive: true, force: true });
-  }
-  return excess;
-}
-
 // ---------- restore ----------
 async function restore(api) {
   const from = String(cliFlag("from", join("backups", stamp)));
@@ -187,19 +198,26 @@ async function restore(api) {
     process.exit(2);
   }
 
-  const files = readdirSync(docsDir).filter((f) => f.endsWith(".json"));
-  let planned = 0;
-  const writes = [];
-  for (const file of files) {
-    const docs = JSON.parse(readFileSync(join(docsDir, file), "utf8"));
-    for (const doc of docs) {
-      const name = doc.name.replace(/^projects\/[^/]+\/databases\/[^/]+\//, `projects/${project}/databases/${database}/`);
-      writes.push({ update: { name, fields: doc.fields || {} } });
-      planned += 1;
-    }
-  }
+  const files = backupFiles(docsDir);
+  const needsKey = files.some((f) => f.endsWith(".enc"));
+  const key = needsKey ? loadKey() : null;
+  const docs = readBackupDocs(docsDir, key);
 
-  console.log(`Restore plan: ${planned} document(s) from ${from} -> ${project} / ${database}`);
+  const writes = docs.map((doc) => ({
+    update: {
+      name: doc.name.replace(
+        /^projects\/[^/]+\/databases\/[^/]+\//,
+        `projects/${project}/databases/${database}/`
+      ),
+      fields: doc.fields || {},
+    },
+  }));
+
+  console.log(
+    `Restore plan: ${writes.length} document(s) from ${from} -> ${project} / ${database}${
+      needsKey ? " (decrypted)" : ""
+    }`
+  );
   if (!apply) {
     console.log("Dry run. Nothing was written. Re-run with --apply to write.");
     return;
@@ -211,14 +229,14 @@ async function restore(api) {
     const chunk = writes.slice(i, i + BATCH);
     await api(`${dbRoot}:commit`, { method: "POST", body: { writes: chunk } });
     written += chunk.length;
-    console.log(`  written ${written}/${planned}`);
+    console.log(`  written ${written}/${writes.length}`);
   }
   console.log(`Restore complete: ${written} document(s).`);
 }
 
 // ---------- main ----------
 try {
-  const api = createApi(project, await accessToken());
+  const api = await connect(project);
   if (mode === "backup") await backup(api);
   else await restore(api);
 } catch (err) {

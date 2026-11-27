@@ -27,6 +27,7 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
+import type { QueryDocumentSnapshot, QuerySnapshot } from 'firebase/firestore';
 import { collectSectorHubsSnapshot } from './sectorHubSync';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -2197,6 +2198,16 @@ const FEED_LIMITS: Record<StoreFeedName, number> = {
   devices: 50,
 };
 
+// Firestore collection id for each feed (the keys are camelCase for the UI).
+const FEED_COLLECTIONS: Record<StoreFeedName, string> = {
+  dailySummaries: 'daily_summaries',
+  orders: 'orders',
+  zReports: 'z_reports',
+  expenses: 'expenses',
+  auditLogs: 'audit_logs',
+  devices: 'devices',
+};
+
 // 0 = no time window: heartbeats are upserted per device and never accumulate.
 const FEED_WINDOW_DAYS: Record<StoreFeedName, number> = {
   dailySummaries: 400,
@@ -2219,12 +2230,28 @@ function feedSince(days: number): Timestamp | null {
 function storeFeedQuery(storeId: string, uid: string, name: StoreFeedName) {
   const since = feedSince(FEED_WINDOW_DAYS[name]);
   return query(
-    collection(db, 'stores', storeId, name),
+    collection(db, 'stores', storeId, FEED_COLLECTIONS[name]),
     where('ownerId', '==', uid),
     ...(since ? [where('createdAt', '>=', since)] : []),
     orderBy('createdAt', 'desc'),
     limit(FEED_LIMITS[name])
   );
+}
+
+/**
+ * Keeps the previously mapped documents and only re-maps the ones this snapshot changed,
+ * so a live feed costs one document per update instead of rebuilding the whole page.
+ */
+function incrementalFeed<T>(
+  snap: QuerySnapshot,
+  cache: Map<string, T>,
+  mapDoc: (doc: QueryDocumentSnapshot) => T
+): T[] {
+  for (const change of snap.docChanges()) {
+    if (change.type === 'removed') cache.delete(change.doc.id);
+    else cache.set(change.doc.id, mapDoc(change.doc));
+  }
+  return Array.from(cache.values());
 }
 
 export function subscribeToStoreRealtimeFeed(
@@ -2234,6 +2261,12 @@ export function subscribeToStoreRealtimeFeed(
 ): () => void {
   const uid = sanitizeId(user.uid, 128);
   const storeId = getActiveStoreCloudCode(uid);
+  const summariesCache = new Map<string, StoreDailySummary>();
+  const ordersCache = new Map<string, Order>();
+  const zReportsCache = new Map<string, ShiftZReport>();
+  const expensesCache = new Map<string, Expense>();
+  const auditLogsCache = new Map<string, AuditLogEntry>();
+  const devicesCache = new Map<string, StoreDeviceHeartbeat>();
 
   const handleSubErr = (subPath: string) => (error: unknown) => {
     if (isOfflineOrUnavailableError(error)) return;
@@ -2249,8 +2282,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubSummaries = onSnapshot(
     qSummaries,
     (snap) => {
-      const dailySummaries: StoreDailySummary[] = snap.docs
-        .map((d) => {
+      const dailySummaries: StoreDailySummary[] = incrementalFeed(snap, summariesCache, (d) => {
           const data = d.data();
           return {
             ownerId: String(data.ownerId || uid),
@@ -2285,8 +2317,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubOrders = onSnapshot(
     qOrders,
     (snap) => {
-      const recentOrders: Order[] = snap.docs
-        .map((d) => {
+      const recentOrders: Order[] = incrementalFeed(snap, ordersCache, (d) => {
           const data = d.data();
           const summaryItems = Array.isArray(data.itemsSummary) ? data.itemsSummary : [];
           return {
@@ -2343,8 +2374,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubZReports = onSnapshot(
     qZReports,
     (snap) => {
-      const recentZReports: ShiftZReport[] = snap.docs
-        .map((d) => {
+      const recentZReports: ShiftZReport[] = incrementalFeed(snap, zReportsCache, (d) => {
           const data = d.data();
           return {
             id: String(data.reportId || d.id),
@@ -2385,8 +2415,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubExpenses = onSnapshot(
     qExpenses,
     (snap) => {
-      const recentExpenses: Expense[] = snap.docs
-        .map((d) => {
+      const recentExpenses: Expense[] = incrementalFeed(snap, expensesCache, (d) => {
           const data = d.data();
           return {
             id: String(data.expenseId || d.id),
@@ -2415,8 +2444,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubAuditLogs = onSnapshot(
     qAuditLogs,
     (snap) => {
-      const recentAuditLogs: AuditLogEntry[] = snap.docs
-        .map((d) => {
+      const recentAuditLogs: AuditLogEntry[] = incrementalFeed(snap, auditLogsCache, (d) => {
           const data = d.data();
           return {
             id: String(data.logId || d.id),
@@ -2447,8 +2475,7 @@ export function subscribeToStoreRealtimeFeed(
   const unsubDevices = onSnapshot(
     qDevices,
     (snap) => {
-      const connectedDevices: StoreDeviceHeartbeat[] = snap.docs
-        .map((d) => {
+      const connectedDevices: StoreDeviceHeartbeat[] = incrementalFeed(snap, devicesCache, (d) => {
           const data = d.data();
           return {
             ownerId: String(data.ownerId || uid),

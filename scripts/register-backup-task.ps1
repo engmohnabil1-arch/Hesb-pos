@@ -1,12 +1,15 @@
 <#
 .SYNOPSIS
-  Registers (or refreshes) the daily Windows task that backs up the Firestore database.
+  Registers the daily Windows tasks that back up Firestore and check that backup.
 
 .DESCRIPTION
-  Runs `bun scripts/firestore-backup.mjs backup --keep <Keep>` every day at -Time,
-  under the current user, from the repository root. Re-running the script simply
-  replaces the existing task, so it is safe to run after changing the time or the
-  retention count.
+  Two tasks are installed under the current user, from the repository root:
+    1. <TaskName>        - runs `bun scripts/firestore-backup.mjs backup --keep <Keep>` at -Time;
+    2. <TaskName>-Health - runs `bun scripts/check-backup-health.mjs` at -HealthTime, which exits
+       non-zero (and emails the owner when AgentMail is configured) if the newest snapshot is
+       missing, empty, unencrypted or stale.
+
+  Re-running the script replaces both tasks, so it is safe after changing times or retention.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-backup-task.ps1
@@ -17,6 +20,7 @@
 param(
   [string]$TaskName = 'HesbaPOS-FirestoreBackup',
   [string]$Time = '22:00',
+  [string]$HealthTime = '22:30',
   [int]$Keep = 30,
   [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot)
 )
@@ -30,34 +34,45 @@ if (-not $bun -or -not (Test-Path $bun)) {
 }
 
 $backupScript = Join-Path $ProjectRoot 'scripts\firestore-backup.mjs'
-if (-not (Test-Path $backupScript)) {
-  throw "Backup script not found at $backupScript"
+$healthScript = Join-Path $ProjectRoot 'scripts\check-backup-health.mjs'
+foreach ($script in @($backupScript, $healthScript)) {
+  if (-not (Test-Path $script)) { throw "Script not found at $script" }
 }
 
-$action = New-ScheduledTaskAction `
-  -Execute $bun `
-  -Argument "`"$backupScript`" backup --keep $Keep" `
-  -WorkingDirectory $ProjectRoot
-$trigger = New-ScheduledTaskTrigger -Daily -At $Time
 $settings = New-ScheduledTaskSettingsSet `
   -StartWhenAvailable `
   -AllowStartIfOnBatteries `
   -DontStopIfGoingOnBatteries `
   -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-$description = "Daily Firestore backup for Hesb POS (keeps the newest $Keep snapshots in backups\)."
 
-Register-ScheduledTask `
-  -TaskName $TaskName `
-  -Action $action `
-  -Trigger $trigger `
-  -Settings $settings `
-  -Description $description `
-  -Force | Out-Null
+function Register-HesbaTask {
+  param(
+    [string]$Name,
+    [string]$ScriptPath,
+    [string]$Arguments,
+    [datetime]$At,
+    [string]$Description
+  )
 
-$info = Get-ScheduledTaskInfo -TaskName $TaskName
-Write-Host "Task '$TaskName' registered."
-Write-Host "  runs   : daily at $Time (start when available if the PC was off)"
-Write-Host "  command: $bun `"$backupScript`" backup --keep $Keep"
-Write-Host "  folder : $ProjectRoot\backups"
-Write-Host "  next   : $($info.NextRunTime)"
-Write-Host "Remove it at any time with: Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false"
+  $command = ('"{0}" {1}' -f $ScriptPath, $Arguments).Trim()
+  $action = New-ScheduledTaskAction -Execute $bun -Argument $command -WorkingDirectory $ProjectRoot
+  $trigger = New-ScheduledTaskTrigger -Daily -At $At
+
+  Register-ScheduledTask -TaskName $Name -Action $action -Trigger $trigger -Settings $settings -Description $Description -Force | Out-Null
+
+  $info = Get-ScheduledTaskInfo -TaskName $Name
+  Write-Host ("Task '{0}' registered. Next run: {1}" -f $Name, $info.NextRunTime)
+}
+
+Register-HesbaTask -Name $TaskName -ScriptPath $backupScript -Arguments "backup --keep $Keep" -At $Time `
+  -Description ("Daily Firestore backup for Hesb POS (keeps the newest {0} encrypted snapshots in backups\)." -f $Keep)
+
+Register-HesbaTask -Name "$TaskName-Health" -ScriptPath $healthScript -Arguments '' -At $HealthTime `
+  -Description 'Checks the newest Hesb POS backup: freshness, integrity, encryption. Emails the owner on failure.'
+
+Write-Host ''
+Write-Host ("  folder : {0}\backups" -f $ProjectRoot)
+Write-Host ("  key    : {0}\.hesba\backup.key (set HESBA_BACKUP_KEY_FILE to move it)" -f $env:USERPROFILE)
+Write-Host 'Remove both tasks with:'
+Write-Host ('  Unregister-ScheduledTask -TaskName ''{0}'' -Confirm:$false' -f $TaskName)
+Write-Host ('  Unregister-ScheduledTask -TaskName ''{0}-Health'' -Confirm:$false' -f $TaskName)
