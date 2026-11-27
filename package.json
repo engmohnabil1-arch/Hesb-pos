@@ -16,6 +16,8 @@
     "test:rules": "bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json \"tsx tests/firestore-rules.emulator.ts\"",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
+    "backup:firestore": "bun scripts/firestore-backup.mjs backup",
+    "restore:firestore": "bun scripts/firestore-backup.mjs restore",
     "prepare:native": "tsx scripts/prepare-native-dist.ts",
     "cap:sync": "npm run prepare:native && npx cap sync android",
     "electron:dev": "npm run prepare:native && electron electron/main.cjs",
