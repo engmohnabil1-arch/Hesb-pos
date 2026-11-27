@@ -1976,10 +1976,7 @@ export default function App() {
         recentExpenses: partial.recentExpenses ?? prev?.recentExpenses ?? [],
         recentAuditLogs: partial.recentAuditLogs ?? prev?.recentAuditLogs ?? [],
         connectedDevices: partial.connectedDevices ?? prev?.connectedDevices ?? [],
-        feedTruncation: {
-          ...(prev?.feedTruncation || {}),
-          ...(partial.feedTruncation || {}),
-        },
+        feedTruncation: { ...prev?.feedTruncation, ...partial.feedTruncation },
         lastEventAtIso: partial.lastEventAtIso ?? prev?.lastEventAtIso ?? null,
       }));
 

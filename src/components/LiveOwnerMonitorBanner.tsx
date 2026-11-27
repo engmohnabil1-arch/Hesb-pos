@@ -25,7 +25,6 @@ import {
   StoreDeviceHeartbeat,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
-import { FEED_LIMITS, FEED_WINDOW_DAYS } from '../utils/firebaseSync';
 import type { StoreFeedTruncationKey } from '../types';
 import { StatusIndicator } from './ui/SaasPrimitives';
 
@@ -79,6 +78,14 @@ function getRoleLabel(role: StoreDeviceHeartbeat['deviceRole']): string {
   return 'نظام شامل';
 }
 
+const FEED_TRUNCATION_LABELS: Record<StoreFeedTruncationKey, string> = {
+  orders: 'طلبات',
+  zReports: 'تقفيلات ورديات',
+  expenses: 'مصروفات',
+  auditLogs: 'سجل تدقيق',
+  dailySummaries: 'ملخصات يومية',
+};
+
 export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   isCloudConnected,
   isOnline,
@@ -115,17 +122,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
   const latestOrders = recentOrders.slice(0, 6);
   const latestZReports = recentZReports.slice(0, 4);
 
-  const truncatedFeedLabels = [
-    feedTruncation?.orders
-      ? `آخر ${FEED_LIMITS.orders} طلب / ${FEED_WINDOW_DAYS.orders} يوم`
-      : null,
-    feedTruncation?.zReports ? `آخر ${FEED_LIMITS.zReports} تقفيل وردية` : null,
-    feedTruncation?.expenses ? `آخر ${FEED_LIMITS.expenses} مصروف` : null,
-    feedTruncation?.auditLogs
-      ? `آخر ${FEED_LIMITS.auditLogs} سجل تدقيق / ${FEED_WINDOW_DAYS.auditLogs} يوم`
-      : null,
-    feedTruncation?.dailySummaries ? `آخر ${FEED_LIMITS.dailySummaries} ملخص يومي` : null,
-  ].filter(Boolean) as string[];
+  const truncatedFeedLabels = (Object.keys(FEED_TRUNCATION_LABELS) as StoreFeedTruncationKey[])
+    .filter((key) => feedTruncation?.[key])
+    .map((key) => FEED_TRUNCATION_LABELS[key]);
 
   return (
     <section

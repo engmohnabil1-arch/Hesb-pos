@@ -9,17 +9,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir, platform } from "node:os";
 
-export const API = "https://firestore.googleapis.com/v1";
+const API = "https://firestore.googleapis.com/v1";
 
 // Public OAuth client that ships inside firebase-tools; used only to refresh the
 // CLI session's access token. It is not a project secret.
-export const FIREBASE_CLIENT_ID =
+const FIREBASE_CLIENT_ID =
   process.env.FIREBASE_CLIENT_ID ||
   "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com";
-export const FIREBASE_CLIENT_SECRET =
+const FIREBASE_CLIENT_SECRET =
   process.env.FIREBASE_CLIENT_SECRET || "j9iVZfS8kkCEFUPaAeJV0sAi";
 
-export function readJson(file) {
+function readJson(file) {
   try {
     return JSON.parse(readFileSync(file, "utf8"));
   } catch {
@@ -27,7 +27,7 @@ export function readJson(file) {
   }
 }
 
-export function configstorePath() {
+function configstorePath() {
   const candidates = [];
   if (process.env.XDG_CONFIG_HOME) {
     candidates.push(join(process.env.XDG_CONFIG_HOME, "configstore", "firebase-tools.json"));
@@ -76,30 +76,35 @@ export async function accessToken() {
   return body.access_token;
 }
 
+/** `--name value` from the command line, `true` for a bare `--name`, else `fallback`. */
+export function cliFlag(name, fallback) {
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf(`--${name}`);
+  if (at === -1) return fallback;
+  const value = argv[at + 1];
+  return value && !value.startsWith("--") ? value : true;
+}
+
+/** Project and (possibly named) database: flags first, then env, then the repo config. */
+export function resolveTarget() {
+  const rc = readJson(".firebaserc");
+  const fbJson = readJson("firebase.json");
+  return {
+    project: String(cliFlag("project", process.env.FIREBASE_PROJECT || rc?.projects?.default || "")),
+    database: String(
+      cliFlag("database", process.env.FIRESTORE_DATABASE || fbJson?.firestore?.database || "(default)")
+    ),
+  };
+}
+
 /** `projects/<p>/databases/<db>/documents` for the given project/database. */
 export function databaseRoot(project, database) {
   return `projects/${project}/databases/${database}/documents`;
 }
 
-/**
- * Resolves the project and the (possibly named) database from CLI flags, the
- * environment, then the repo's own config — the same precedence the other
- * maintenance scripts use.
- */
-export function resolveTarget(flag, argv = process.argv.slice(2)) {
-  const rc = readJson(".firebaserc");
-  const fbJson = readJson("firebase.json");
-  const project = String(flag("project", process.env.FIREBASE_PROJECT || rc?.projects?.default || ""));
-  const database = String(
-    flag("database", process.env.FIRESTORE_DATABASE || fbJson?.firestore?.database || "(default)")
-  );
-  return { project, database, argv };
-}
-
-/** Thin authenticated JSON wrapper that reports HTTP failures with a short message. */
-export function makeApi({ project, getToken }) {
+/** Authenticated Firestore REST call for one project, reporting HTTP failures briefly. */
+export function createApi(project, token) {
   return async function api(path, { method = "GET", body } = {}) {
-    const token = getToken();
     const res = await fetch(`${API}/${path}`, {
       method,
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

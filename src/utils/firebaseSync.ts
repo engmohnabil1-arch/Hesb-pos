@@ -75,7 +75,7 @@ export const auth = getAuth(app);
 const appCheckSiteKey = String(
   (firebaseConfig as { recaptchaSiteKey?: string }).recaptchaSiteKey || ''
 ).trim();
-export const isAppCheckEnabled = appCheckSiteKey.length > 0;
+const isAppCheckEnabled = appCheckSiteKey.length > 0;
 if (isAppCheckEnabled) {
   try {
     initializeAppCheck(app, {
@@ -2178,27 +2178,53 @@ export async function flushStoreOutboxQueue(user: User | null): Promise<{
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Cloud feeds are capped. A terminal only needs the recent window of events; the
-// complete history stays in the local database and in the workspace sync payload.
-export const FEED_LIMITS = {
+// Cloud feeds are capped: a terminal only needs the recent window of events, while
+// the complete history stays in the local database and in the workspace sync payload.
+type StoreFeedName =
+  | 'dailySummaries'
+  | 'orders'
+  | 'zReports'
+  | 'expenses'
+  | 'auditLogs'
+  | 'devices';
+
+const FEED_LIMITS: Record<StoreFeedName, number> = {
   dailySummaries: 400,
   orders: 500,
   zReports: 200,
   expenses: 500,
   auditLogs: 300,
   devices: 50,
-} as const;
+};
 
-export const FEED_WINDOW_DAYS = {
+// 0 = no time window: heartbeats are upserted per device and never accumulate.
+const FEED_WINDOW_DAYS: Record<StoreFeedName, number> = {
   dailySummaries: 400,
   orders: 180,
   zReports: 365,
   expenses: 365,
   auditLogs: 180,
-} as const;
+  devices: 0,
+};
 
-function feedSince(days: number): Timestamp {
-  return Timestamp.fromDate(new Date(Date.now() - days * DAY_MS));
+function feedSince(days: number): Timestamp | null {
+  return days > 0 ? Timestamp.fromDate(new Date(Date.now() - days * DAY_MS)) : null;
+}
+
+/**
+ * One bounded feed: the ownerId filter the rules require, the newest page of a rolling
+ * window, newest first. The (ownerId, createdAt) indexes live in firestore.indexes.json;
+ * removing them there makes these subscriptions fail with FAILED_PRECONDITION.
+ */
+function storeFeedQuery(storeId: string, uid: string, name: StoreFeedName) {
+  const since = feedSince(FEED_WINDOW_DAYS[name]);
+  return query(
+    collection(db, 'stores', storeId, name),
+    where('ownerId', '==', uid),
+    ...(since ? [where('createdAt', '>=', since)] : []),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS[name])
+  );
 }
 
 export function subscribeToStoreRealtimeFeed(
@@ -2219,17 +2245,7 @@ export function subscribeToStoreRealtimeFeed(
     } catch {}
   };
 
-  // Every feed is bounded: ownerId == uid (what the `allow list` rules require),
-  // a rolling window on the server timestamp, and a hard limit, newest first.
-  // The (ownerId ASC, createdAt DESC) indexes live in firestore.indexes.json;
-  // removing them there makes these subscriptions fail with FAILED_PRECONDITION.
-  const qSummaries = query(
-    collection(db, 'stores', storeId, 'daily_summaries'),
-    where('ownerId', '==', uid),
-    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.dailySummaries)),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.dailySummaries)
-  );
+  const qSummaries = storeFeedQuery(storeId, uid, 'dailySummaries');
   const unsubSummaries = onSnapshot(
     qSummaries,
     (snap) => {
@@ -2265,13 +2281,7 @@ export function subscribeToStoreRealtimeFeed(
     handleSubErr(`stores/${storeId}/daily_summaries`)
   );
 
-  const qOrders = query(
-    collection(db, 'stores', storeId, 'orders'),
-    where('ownerId', '==', uid),
-    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.orders)),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.orders)
-  );
+  const qOrders = storeFeedQuery(storeId, uid, 'orders');
   const unsubOrders = onSnapshot(
     qOrders,
     (snap) => {
@@ -2329,13 +2339,7 @@ export function subscribeToStoreRealtimeFeed(
     handleSubErr(`stores/${storeId}/orders`)
   );
 
-  const qZReports = query(
-    collection(db, 'stores', storeId, 'z_reports'),
-    where('ownerId', '==', uid),
-    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.zReports)),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.zReports)
-  );
+  const qZReports = storeFeedQuery(storeId, uid, 'zReports');
   const unsubZReports = onSnapshot(
     qZReports,
     (snap) => {
@@ -2377,13 +2381,7 @@ export function subscribeToStoreRealtimeFeed(
     handleSubErr(`stores/${storeId}/z_reports`)
   );
 
-  const qExpenses = query(
-    collection(db, 'stores', storeId, 'expenses'),
-    where('ownerId', '==', uid),
-    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.expenses)),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.expenses)
-  );
+  const qExpenses = storeFeedQuery(storeId, uid, 'expenses');
   const unsubExpenses = onSnapshot(
     qExpenses,
     (snap) => {
@@ -2413,13 +2411,7 @@ export function subscribeToStoreRealtimeFeed(
     handleSubErr(`stores/${storeId}/expenses`)
   );
 
-  const qAuditLogs = query(
-    collection(db, 'stores', storeId, 'audit_logs'),
-    where('ownerId', '==', uid),
-    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.auditLogs)),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.auditLogs)
-  );
+  const qAuditLogs = storeFeedQuery(storeId, uid, 'auditLogs');
   const unsubAuditLogs = onSnapshot(
     qAuditLogs,
     (snap) => {
@@ -2451,12 +2443,7 @@ export function subscribeToStoreRealtimeFeed(
     handleSubErr(`stores/${storeId}/audit_logs`)
   );
 
-  const qDevices = query(
-    collection(db, 'stores', storeId, 'devices'),
-    where('ownerId', '==', uid),
-    orderBy('createdAt', 'desc'),
-    limit(FEED_LIMITS.devices)
-  );
+  const qDevices = storeFeedQuery(storeId, uid, 'devices');
   const unsubDevices = onSnapshot(
     qDevices,
     (snap) => {

@@ -16,26 +16,14 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { API, accessToken, readJson } from "./lib/firebase-rest.mjs";
+import { accessToken, cliFlag, createApi, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
 const mode = argv[0] === "restore" ? "restore" : "backup";
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  if (i === -1) return fallback;
-  const v = argv[i + 1];
-  return v && !v.startsWith("--") ? v : true;
-};
 
 // ---------- project / database defaults from the repo config ----------
-const rc = readJson(".firebaserc");
-const fbJson = readJson("firebase.json");
-const defaultProject = process.env.FIREBASE_PROJECT || rc?.projects?.default || "";
-const defaultDatabase = process.env.FIRESTORE_DATABASE || fbJson?.firestore?.database || "(default)";
-
-const project = String(flag("project", defaultProject));
-const database = String(flag("database", defaultDatabase));
+const { project, database } = resolveTarget();
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
 if (!project) {
@@ -43,36 +31,12 @@ if (!project) {
   process.exit(2);
 }
 
-const dbRoot = `projects/${project}/databases/${database}/documents`;
-
-// ---------- auth ----------
-// The CLI-session token resolution lives in ./lib/firebase-rest.mjs so the
-// pruning job and this backup job authenticate exactly the same way.
-let TOKEN = "";
-async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch(`${API}/${path}`, {
-    method,
-    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json = {};
-  try {
-    json = text ? JSON.parse(text) : {};
-  } catch {
-    json = {};
-  }
-  if (!res.ok) {
-    const msg = json?.error?.message || text.slice(0, 300) || res.statusText;
-    throw new Error(`${method} ${path.replace(project, "<project>")} -> HTTP ${res.status}: ${msg}`);
-  }
-  return json;
-}
+const dbRoot = databaseRoot(project, database);
 
 // ---------- backup ----------
 const lastSegment = (p) => String(p).split("/").filter(Boolean).pop();
 
-async function listCollectionIds(parentPath) {
+async function listCollectionIds(api, parentPath) {
   const ids = [];
   let pageToken;
   do {
@@ -84,7 +48,7 @@ async function listCollectionIds(parentPath) {
   return ids;
 }
 
-async function listDocuments(collectionPath) {
+async function listDocuments(api, collectionPath) {
   const docs = [];
   let pageToken;
   do {
@@ -97,7 +61,7 @@ async function listDocuments(collectionPath) {
   return docs;
 }
 
-async function serverCount(collectionPath) {
+async function serverCount(api, collectionPath) {
   const parent = collectionPath.slice(0, collectionPath.length - lastSegment(collectionPath).length - 1);
   const out = await api(`${parent || dbRoot}:runAggregationQuery`, {
     method: "POST",
@@ -113,8 +77,8 @@ async function serverCount(collectionPath) {
   return Number(row.integerValue ?? row.doubleValue ?? NaN);
 }
 
-async function backup() {
-  const outDir = String(flag("out", "backups"));
+async function backup(api) {
+  const outDir = String(cliFlag("out", "backups"));
   const target = join(outDir, stamp);
   const docsDir = join(target, "docs");
   mkdirSync(docsDir, { recursive: true });
@@ -124,14 +88,14 @@ async function backup() {
   const verify = [];
 
   async function walkCollection(collectionPath) {
-    const docs = await listDocuments(collectionPath);
+    const docs = await listDocuments(api, collectionPath);
     const rel = collectionPath.replace(`${dbRoot}/`, "").split("/").join("__");
     writeFileSync(join(docsDir, `${rel}.json`), JSON.stringify(docs));
     totalDocs += docs.length;
 
     let count = null;
     try {
-      count = await serverCount(collectionPath);
+      count = await serverCount(api, collectionPath);
     } catch (err) {
       verify.push({ path: rel, docs: docs.length, server: null, note: String(err.message).slice(0, 200) });
     }
@@ -139,13 +103,13 @@ async function backup() {
     collections.push({ path: rel, documents: docs.length });
 
     for (const doc of docs) {
-      for (const sub of await listCollectionIds(doc.name)) {
+      for (const sub of await listCollectionIds(api, doc.name)) {
         await walkCollection(`${doc.name}/${sub}`);
       }
     }
   }
 
-  const rootCollections = await listCollectionIds(dbRoot);
+  const rootCollections = await listCollectionIds(api, dbRoot);
   for (const id of rootCollections) await walkCollection(`${dbRoot}/${id}`);
 
   const manifest = {
@@ -185,7 +149,7 @@ async function backup() {
   }
   console.log("Integrity check passed.");
 
-  const keep = Number(flag("keep", 30));
+  const keep = Number(cliFlag("keep", 30));
   if (Number.isFinite(keep) && keep >= 1) {
     const removed = pruneOldBackups(outDir, Math.floor(keep));
     console.log(`Retention: newest ${keep} snapshot(s) kept in ${outDir}; removed ${removed.length}.`);
@@ -210,19 +174,17 @@ function pruneOldBackups(outDir, keep) {
 }
 
 // ---------- restore ----------
-async function restore() {
-  const from = String(flag("from", join("backups", stamp)));
+async function restore(api) {
+  const from = String(cliFlag("from", join("backups", stamp)));
   const docsDir = join(from, "docs");
   const apply = argv.includes("--apply");
   if (!existsSync(docsDir)) {
     console.error(`No backup found at ${from} (missing docs/).`);
     process.exit(2);
   }
-  if (!fbJson?.firestore?.database && database === "(default)") {
-    if (!argv.includes("--project")) {
-      console.error("Refusing to restore without an explicit --project.");
-      process.exit(2);
-    }
+  if (database === "(default)" && !argv.includes("--project")) {
+    console.error("Refusing to restore into the (default) database without an explicit --project.");
+    process.exit(2);
   }
 
   const files = readdirSync(docsDir).filter((f) => f.endsWith(".json"));
@@ -256,9 +218,9 @@ async function restore() {
 
 // ---------- main ----------
 try {
-  TOKEN = await accessToken();
-  if (mode === "backup") await backup();
-  else await restore();
+  const api = createApi(project, await accessToken());
+  if (mode === "backup") await backup(api);
+  else await restore(api);
 } catch (err) {
   console.error(String(err?.message || err));
   process.exit(1);

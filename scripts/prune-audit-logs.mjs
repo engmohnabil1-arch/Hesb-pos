@@ -15,20 +15,12 @@
  *
  * Nothing is deleted unless --apply is passed.
  */
-import { accessToken, databaseRoot, makeApi, resolveTarget } from "./lib/firebase-rest.mjs";
+import { accessToken, cliFlag, createApi, databaseRoot, resolveTarget } from "./lib/firebase-rest.mjs";
 
-const argv = process.argv.slice(2);
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  if (i === -1) return fallback;
-  const v = argv[i + 1];
-  return v && !v.startsWith("--") ? v : true;
-};
-
-const { project, database } = resolveTarget(flag, argv);
-const days = Number(flag("days", 365));
-const keep = Number(flag("keep", 2000));
-const apply = argv.includes("--apply");
+const { project, database } = resolveTarget();
+const days = Number(cliFlag("days", 365));
+const keep = Number(cliFlag("keep", 2000));
+const apply = process.argv.slice(2).includes("--apply");
 
 if (!project) {
   console.error("No project id. Pass --project <id> or set a default in .firebaserc.");
@@ -43,17 +35,18 @@ if (!Number.isFinite(keep) || keep < 1) {
   process.exit(2);
 }
 
-const dbRoot = databaseRoot(project, database);
-let TOKEN = "";
-const api = makeApi({ project, getToken: () => TOKEN });
-
 const PAGE_SIZE = 300;
 
-/** Reads every audit log in the project (all stores), newest first. */
-async function listAuditLogs() {
+const fieldText = (doc, key) => {
+  const value = doc.fields?.[key];
+  if (!value) return "";
+  return String(value.stringValue ?? value.integerValue ?? value.timestampValue ?? "");
+};
+
+/** Every audit log in the project (all stores), newest first. */
+async function listAuditLogs(api, dbRoot) {
   const docs = [];
-  let offset = 0;
-  for (;;) {
+  for (let offset = 0; ; offset += PAGE_SIZE) {
     const rows = await api(`${dbRoot}:runQuery`, {
       method: "POST",
       body: {
@@ -67,47 +60,40 @@ async function listAuditLogs() {
     });
     const page = rows.filter((row) => row.document).map((row) => row.document);
     docs.push(...page);
-    if (page.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+    if (page.length < PAGE_SIZE) return docs;
   }
-  return docs;
 }
 
-const fieldText = (doc, key) => {
-  const value = doc.fields?.[key];
-  if (!value) return "";
-  return String(value.stringValue ?? value.integerValue ?? value.timestampValue ?? "");
-};
-
 async function main() {
-  TOKEN = await accessToken();
+  const api = createApi(project, await accessToken());
+  const dbRoot = databaseRoot(project, database);
   const cutoffIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  const docs = await listAuditLogs();
+  const docs = await listAuditLogs(api, dbRoot);
 
   const seenPerStore = new Map();
   const targets = [];
-  const reasons = { age: 0, count: 0 };
+  let expired = 0;
+  let overLimit = 0;
 
   for (const doc of docs) {
     const storeId = fieldText(doc, "storeId") || "(unknown store)";
-    const iso = fieldText(doc, "createdAtIso");
     const seen = (seenPerStore.get(storeId) || 0) + 1;
     seenPerStore.set(storeId, seen);
 
-    if (iso && iso < cutoffIso) {
+    if (fieldText(doc, "createdAtIso") < cutoffIso) {
       targets.push(doc.name);
-      reasons.age += 1;
+      expired += 1;
     } else if (seen > keep) {
       targets.push(doc.name);
-      reasons.count += 1;
+      overLimit += 1;
     }
   }
 
   console.log(`Audit-log retention: ${project} / ${database}`);
-  console.log(`  scanned   : ${docs.length} log(s) across ${seenPerStore.size} store(s)`);
-  console.log(`  cutoff    : createdAtIso < ${cutoffIso} (older than ${days} days)`);
-  console.log(`  keep/newest: ${keep} per store`);
-  console.log(`  to delete : ${targets.length} (age ${reasons.age}, over limit ${reasons.count})`);
+  console.log(`  scanned    : ${docs.length} log(s) across ${seenPerStore.size} store(s)`);
+  console.log(`  cutoff     : createdAtIso < ${cutoffIso} (older than ${days} days)`);
+  console.log(`  newest kept: ${keep} per store`);
+  console.log(`  to delete  : ${targets.length} (age ${expired}, over limit ${overLimit})`);
 
   if (targets.length === 0) {
     console.log("Nothing to prune.");
