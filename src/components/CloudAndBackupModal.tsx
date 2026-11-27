@@ -202,7 +202,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   const [newTaxNumber, setNewTaxNumber] = useState<string>('300-847-921');
   const [newCommRecord] = useState<string>('104928 القاهرة');
   const [newBusinessType, setNewBusinessType] = useState<BusinessActivityMode>(currentBusinessType);
-  const [newAdminPin, setNewAdminPin] = useState<string>('1234');
+  const [newAdminPin, setNewAdminPin] = useState<string>('');
   const [resetScope, setResetScope] = useState<
     'clear_transactions_keep_menu' | 'factory_blank_store'
   >('clear_transactions_keep_menu');

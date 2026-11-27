@@ -1,6 +1,7 @@
 # دليل التطوير والهندسة المعمارية لمنظومة «حِسبة POS & ERP»
 > **وثيقة مرجعية هندسية دائمة ومحدثة لجميع المطورين ونماذج الذكاء الاصطناعي اللاحقة**  
 > آخر تحديث: أكتوبر 2026 | بيئة الإنتاج: React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + Firebase Firestore
+> **تنبيه دقة (نوفمبر 2026):** المصفوفة أدناه تسجّل ما اتنفذ تاريخيًا، وبعض المكوّنات المذكورة فيها (`MarketingLandingView.tsx` · `LandingSectorScreensPreview.tsx` · `VirtualPosLiveSandbox.tsx` · `RoiCalculatorWidget.tsx`، وصفحات التسويق) **غير موجودة في المستودع الحالي**. راجع `README.md` لخريطة الملفات الفعلية قبل الاعتماد على أي مسار هنا.
 
 ---
 

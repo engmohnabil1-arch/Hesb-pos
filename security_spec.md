@@ -14,6 +14,12 @@
    - Bounded Lists & Strict Schemas: Order items in `orders/{orderId}` (`itemsSummary` list or string) enforce strict `.size()` bounds and first-element type validation. Audit logs (`audit_logs/{logId}`) are append-only (`allow update: if false;`) to preserve forensic integrity.
 4. **Admin Collection (`admins/{adminId}`)**:
    - Strictly read-only for the owner/admin; client-side self-promotion is blocked unless the user is the bootstrapped owner (`engmohnabil1@gmail.com` / `mohamedgapir19850921@gmail.com` with `email_verified == true`).
+   - Both addresses are hardcoded in `firestore.rules`; the second one is a deliberate co-owner account and is **not** accepted by the vault APIs in `server.ts` (which allow `OWNER_ALLOWED_EMAIL = engmohnabil1@gmail.com` only). Removing or replacing it requires a rules deploy and the owner's sign-off.
+
+## 1b. Device Credential Rules (client-side)
+1. **No empty-credential fallback**: `verifyRoleCredential` rejects an empty stored credential outright; the shipped factory codes (1234 / 2222 / 0000) are only accepted while the stored credential is still that same factory code.
+2. **Mandatory first-run reset**: an owner session on a device whose PIN is still the factory default is blocked by the first-run gate in `src/App.tsx` (`isUsingFactoryDefaultPin` / `isInitialPinHardened` / `markInitialPinHardened` in `securityEngine.ts`) until a new PIN is saved.
+3. **No plaintext PIN literals**: UI components must not ship factory codes as prop defaults; all comparisons go through `verifyPinInput` / `verifyRoleCredential`.
 5. **Non-PII Signed License Delivery (`device_activations/{deviceSerial}`)**:
    - Contains ZERO PII (only `deviceSerial`, Ed25519-signed `signedToken`, `activityCode`, `revoked`, `updatedBy`, timestamps).
    - Only exact single-document `get` lookup by a valid `HSB-XXXX-XXXX` serial is permitted; `list` queries are blocked for non-owners (`isBootstrappedOwner() && existing().updatedBy == request.auth.uid`), and all writes (`create`, `update`, `delete`) require verified `isAdmin()` authority + strict schema + `request.time`.

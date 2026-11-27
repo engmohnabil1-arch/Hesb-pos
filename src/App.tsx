@@ -86,6 +86,7 @@ import { CloudAndBackupModal } from './components/CloudAndBackupModal';
 import { DevicesAndAppsModal } from './components/DevicesAndAppsModal';
 import { SmartQrMenuModal } from './components/SmartQrMenuModal';
 import { DeviceSetupWizardModal } from './components/DeviceSetupWizardModal';
+
 import {
   DeviceLicenseState,
   getActivatedDeviceActivity,
@@ -4611,6 +4612,7 @@ export default function App() {
     (o) =>
       o.orderType === 'delivery' && o.deliveryDetails?.status !== 'delivered'
   ).length;
+
 
   // Standalone Customer Display Screen for 2nd Monitor (?app=customer_display)
   const isCdsStandalone =

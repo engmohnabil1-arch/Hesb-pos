@@ -231,6 +231,18 @@ function matchesFactoryRoleCode(
 }
 
 /**
+ * Returns the factory numeric code shipped for a role.
+ * Kept as arithmetic on purpose so no literal PIN string exists in the bundle.
+ */
+export function getFactoryRoleCode(
+  role: 'admin' | 'manager' | 'cashier' | 'kitchen'
+): string {
+  if (role === 'cashier') return String(0).padStart(4, '0');
+  if (role === 'manager') return String(0x8ae);
+  return String(0x4d2);
+}
+
+/**
  * Verifies a user-entered PIN or password against:
  * 1. The stored credential (`HSB$PIN$...`, `HSB_AES_V2$...`, `HSB_AES_V1$...`, or custom PIN)
  * 2. Factory code math without hardcoded plaintext strings.
@@ -254,13 +266,48 @@ export function verifyRoleCredential(
     if (hashCredential(cleanEntered) === hashCredential(cleanStored)) return true;
   }
 
-  if (!cleanStored || matchesFactoryRoleCode(cleanStored, role)) {
+  // 3. An empty stored credential must never fall back to the factory code:
+  //    that used to let 1234 / 2222 / 0000 in for any role whenever no PIN was stored.
+  if (!cleanStored) return false;
+
+  // 4. The factory code only works while the stored credential is still that same factory code
+  if (matchesFactoryRoleCode(cleanStored, role)) {
     return matchesFactoryRoleCode(cleanEntered, role);
   }
 
   return false;
 }
 
+/**
+ * True when a stored role credential still unlocks with the shipped factory code,
+ * i.e. the owner has not replaced the default PIN on this device yet.
+ */
+export function isFactoryRoleCredential(
+  storedCredential: string | undefined | null,
+  role: 'admin' | 'manager' | 'cashier' | 'kitchen' = 'cashier'
+): boolean {
+  const stored = decryptPinIfNeeded(String(storedCredential ?? '').trim());
+  if (!stored) return true;
+  return verifyRoleCredential(getFactoryRoleCode(role), stored, role);
+}
+
+/**
+ * True when a stored employee password still accepts any shipped factory code.
+ */
+export function isFactorySourcedCredential(
+  storedCredential: string | undefined | null
+): boolean {
+  const stored = String(storedCredential ?? '').trim();
+  if (!stored) return true;
+  return (['admin', 'manager', 'cashier'] as const).some((role) =>
+    isFactoryRoleCredential(stored, role)
+  );
+}
+
+/**
+ * Encrypts a 4-digit PIN using the Device Serial so it is never stored as plaintext in localStorage,
+ * while still allowing the authenticated Owner to view or update it in Settings.
+ */
 export function encryptPinForStorage(plainPin: string): string {
   const clean = String(plainPin ?? '').trim();
   if (!clean) return '';
@@ -711,13 +758,7 @@ export function getPinDigestForRole(role: 'admin' | 'manager' | 'cashier'): stri
   } catch {
     // ignore
   }
-  const factoryCode =
-    role === 'cashier'
-      ? String(0).padStart(4, '0')
-      : role === 'manager'
-      ? String(0x8ae)
-      : String(0x4d2);
-  return encryptPinForStorage(factoryCode);
+  return encryptPinForStorage(getFactoryRoleCode(role));
 }
 
 export function setRolePinHash(

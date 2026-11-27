@@ -25,6 +25,11 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
+    // Bootstrapped owners: two hardcoded, email-verified accounts hold admin authority across
+    // every store. engmohnabil1@gmail.com is also the only account accepted by the vault APIs in
+    // server.ts; mohamedgapir19850921@gmail.com is a deliberate second owner account (documented in
+    // security_spec.md). Removing either one takes effect only after a rules deploy and instantly
+    // revokes that account's access to every customer store, so confirm with the owner first.
     function isBootstrappedOwner() {
       return isSignedIn() && (
         request.auth.token.email == 'engmohnabil1@gmail.com' ||
