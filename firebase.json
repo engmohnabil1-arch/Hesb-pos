@@ -33,6 +33,7 @@
     ]
   },
   "firestore": {
+    "database": "ai-studio-royalroasterycaf-786490c6-71cf-4091-b065-cb4a616fd3ee",
     "rules": "firestore.rules"
   }
 }
