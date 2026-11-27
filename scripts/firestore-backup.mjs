@@ -7,19 +7,16 @@
  * No service-account key file is needed and no secret is written to disk.
  *
  * Usage:
- *   bun scripts/firestore-backup.mjs backup [--out backups]
+ *   bun scripts/firestore-backup.mjs backup [--out backups] [--keep 30]
  *   bun scripts/firestore-backup.mjs restore --from backups/<stamp> --project <id> [--apply]
  *
- * Backup is read-only. Restore is a dry-run unless --apply is passed.
+ * Backup is read-only and keeps the newest `--keep` snapshots (default 30) by
+ * deleting older timestamped folders in the output directory. Restore is a
+ * dry-run unless --apply is passed.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { homedir, platform } from "node:os";
-
-const API = "https://firestore.googleapis.com/v1";
-const FIREBASE_CLIENT_ID =
-  process.env.FIREBASE_CLIENT_ID || "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com";
-const FIREBASE_CLIENT_SECRET = process.env.FIREBASE_CLIENT_SECRET || "j9iVZfS8kkCEFUPaAeJV0sAi";
+import { API, accessToken, readJson } from "./lib/firebase-rest.mjs";
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -32,13 +29,6 @@ const flag = (name, fallback) => {
 };
 
 // ---------- project / database defaults from the repo config ----------
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
 const rc = readJson(".firebaserc");
 const fbJson = readJson("firebase.json");
 const defaultProject = process.env.FIREBASE_PROJECT || rc?.projects?.default || "";
@@ -56,49 +46,8 @@ if (!project) {
 const dbRoot = `projects/${project}/databases/${database}/documents`;
 
 // ---------- auth ----------
-function configstorePath() {
-  const candidates = [];
-  if (process.env.XDG_CONFIG_HOME) candidates.push(join(process.env.XDG_CONFIG_HOME, "configstore", "firebase-tools.json"));
-  candidates.push(join(homedir(), ".config", "configstore", "firebase-tools.json"));
-  if (platform() === "win32") {
-    if (process.env.APPDATA) candidates.push(join(process.env.APPDATA, "configstore", "firebase-tools.json"));
-    if (process.env.LOCALAPPDATA) candidates.push(join(process.env.LOCALAPPDATA, "configstore", "firebase-tools.json"));
-  }
-  return candidates.find((p) => existsSync(p));
-}
-
-async function accessToken() {
-  const fromEnv = process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
-  if (fromEnv) return fromEnv;
-
-  const file = configstorePath();
-  if (!file) {
-    throw new Error("No Firebase CLI session found. Run `bun x firebase-tools login` or set GOOGLE_OAUTH_ACCESS_TOKEN.");
-  }
-  const tokens = readJson(file)?.tokens;
-  if (!tokens) throw new Error("The Firebase CLI session file has no tokens. Run `firebase login` again.");
-
-  const stillValid = tokens.access_token && Number(tokens.expires_at || 0) - 60_000 > Date.now();
-  if (stillValid) return tokens.access_token;
-  if (!tokens.refresh_token) throw new Error("Session expired and has no refresh token. Run `firebase login` again.");
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: FIREBASE_CLIENT_ID,
-      client_secret: FIREBASE_CLIENT_SECRET,
-      refresh_token: tokens.refresh_token,
-    }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.access_token) {
-    throw new Error(`Could not refresh the Firebase CLI session (HTTP ${res.status}). Run \`firebase login\` again.`);
-  }
-  return body.access_token;
-}
-
+// The CLI-session token resolution lives in ./lib/firebase-rest.mjs so the
+// pruning job and this backup job authenticate exactly the same way.
 let TOKEN = "";
 async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(`${API}/${path}`, {
@@ -235,6 +184,29 @@ async function backup() {
     process.exit(1);
   }
   console.log("Integrity check passed.");
+
+  const keep = Number(flag("keep", 30));
+  if (Number.isFinite(keep) && keep >= 1) {
+    const removed = pruneOldBackups(outDir, Math.floor(keep));
+    console.log(`Retention: newest ${keep} snapshot(s) kept in ${outDir}; removed ${removed.length}.`);
+    for (const name of removed) console.log(`  - removed ${name}`);
+  }
+}
+
+/** Deletes all but the newest `keep` timestamped backup folders. Never touches other files. */
+function pruneOldBackups(outDir, keep) {
+  const stampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/;
+  let names = [];
+  try {
+    names = readdirSync(outDir).filter((name) => stampPattern.test(name)).sort();
+  } catch {
+    return [];
+  }
+  const excess = names.slice(0, Math.max(0, names.length - keep));
+  for (const name of excess) {
+    rmSync(join(outDir, name), { recursive: true, force: true });
+  }
+  return excess;
 }
 
 // ---------- restore ----------

@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -17,7 +18,9 @@ import {
   getDocs,
   getDocFromCache,
   getDocFromServer,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   where,
   runTransaction,
@@ -64,6 +67,26 @@ export const db = initializeFirestore(
   firestoreDatabaseId
 );
 export const auth = getAuth(app);
+
+// App Check is opt-in: it starts working as soon as `recaptchaSiteKey` in
+// firebase-applet-config.json holds a reCAPTCHA v3 site key. Enforcement is a
+// per-service switch in the Firebase console, so an empty key keeps local builds,
+// offline POS terminals and CI working exactly as before.
+const appCheckSiteKey = String(
+  (firebaseConfig as { recaptchaSiteKey?: string }).recaptchaSiteKey || ''
+).trim();
+export const isAppCheckEnabled = appCheckSiteKey.length > 0;
+if (isAppCheckEnabled) {
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (error) {
+    console.warn('App Check could not be initialised:', error);
+  }
+}
+
 const googleProvider = new GoogleAuthProvider();
 
 export const DRIVE_OAUTH_SCOPES = [
@@ -1372,7 +1395,7 @@ export async function listOwnerIssuedLicenses(
   }
   const uid = sanitizeId(user.uid, 128);
   try {
-    const q = query(collection(db, 'issued_licenses'), where('ownerId', '==', uid));
+    const q = query(collection(db, 'issued_licenses'), where('ownerId', '==', uid), limit(500));
     const snap = await getDocs(q);
     const items: OwnerIssuedLicenseRecord[] = snap.docs.map((d) => {
       const data = d.data();
@@ -1404,7 +1427,7 @@ export async function listOwnerDeviceActivations(
   }
   const uid = sanitizeId(user.uid, 128);
   try {
-    const q = query(collection(db, 'device_activations'), where('updatedBy', '==', uid));
+    const q = query(collection(db, 'device_activations'), where('updatedBy', '==', uid), limit(200));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => {
@@ -2153,6 +2176,31 @@ export async function flushStoreOutboxQueue(user: User | null): Promise<{
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Cloud feeds are capped. A terminal only needs the recent window of events; the
+// complete history stays in the local database and in the workspace sync payload.
+const FEED_LIMITS = {
+  dailySummaries: 400,
+  orders: 500,
+  zReports: 200,
+  expenses: 500,
+  auditLogs: 300,
+  devices: 50,
+} as const;
+
+const FEED_WINDOW_DAYS = {
+  dailySummaries: 400,
+  orders: 180,
+  zReports: 365,
+  expenses: 365,
+  auditLogs: 180,
+} as const;
+
+function feedSince(days: number): Timestamp {
+  return Timestamp.fromDate(new Date(Date.now() - days * DAY_MS));
+}
+
 export function subscribeToStoreRealtimeFeed(
   user: User,
   onFeedUpdate: (partial: Partial<StoreRealtimeFeedState>) => void,
@@ -2171,11 +2219,16 @@ export function subscribeToStoreRealtimeFeed(
     } catch {}
   };
 
-  // All queries filter by ownerId == uid to match Firestore security rules `allow list`
-  // and sort client-side so zero composite indexes are ever needed.
+  // Every feed is bounded: ownerId == uid (what the `allow list` rules require),
+  // a rolling window on the server timestamp, and a hard limit, newest first.
+  // The (ownerId ASC, createdAt DESC) indexes live in firestore.indexes.json;
+  // removing them there makes these subscriptions fail with FAILED_PRECONDITION.
   const qSummaries = query(
     collection(db, 'stores', storeId, 'daily_summaries'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.dailySummaries)),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.dailySummaries)
   );
   const unsubSummaries = onSnapshot(
     qSummaries,
@@ -2213,7 +2266,10 @@ export function subscribeToStoreRealtimeFeed(
 
   const qOrders = query(
     collection(db, 'stores', storeId, 'orders'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.orders)),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.orders)
   );
   const unsubOrders = onSnapshot(
     qOrders,
@@ -2273,7 +2329,10 @@ export function subscribeToStoreRealtimeFeed(
 
   const qZReports = query(
     collection(db, 'stores', storeId, 'z_reports'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.zReports)),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.zReports)
   );
   const unsubZReports = onSnapshot(
     qZReports,
@@ -2317,7 +2376,10 @@ export function subscribeToStoreRealtimeFeed(
 
   const qExpenses = query(
     collection(db, 'stores', storeId, 'expenses'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.expenses)),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.expenses)
   );
   const unsubExpenses = onSnapshot(
     qExpenses,
@@ -2349,7 +2411,10 @@ export function subscribeToStoreRealtimeFeed(
 
   const qAuditLogs = query(
     collection(db, 'stores', storeId, 'audit_logs'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    where('createdAt', '>=', feedSince(FEED_WINDOW_DAYS.auditLogs)),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.auditLogs)
   );
   const unsubAuditLogs = onSnapshot(
     qAuditLogs,
@@ -2383,7 +2448,9 @@ export function subscribeToStoreRealtimeFeed(
 
   const qDevices = query(
     collection(db, 'stores', storeId, 'devices'),
-    where('ownerId', '==', uid)
+    where('ownerId', '==', uid),
+    orderBy('createdAt', 'desc'),
+    limit(FEED_LIMITS.devices)
   );
   const unsubDevices = onSnapshot(
     qDevices,

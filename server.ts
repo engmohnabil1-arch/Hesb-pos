@@ -14,6 +14,14 @@ import {
   inspectCoreVaultTemplate,
   resolveActiveLicensePublicKeyHex,
 } from './scripts/privateCoreBuilder.ts';
+import {
+  AGENT_MAIL_WEBHOOK_PATH,
+  createAgentMailWebhookRouter,
+  ensureAgentMailInbox,
+  isAgentMailConfigured,
+  isAgentMailWebhookConfigured,
+  sendAgentMail,
+} from './agentMail.ts';
 
 ed.hashes.sha512 = sha512;
 
@@ -159,6 +167,10 @@ async function requireVerifiedOwner(req: Request, res: Response, next: NextFunct
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+
+  // AgentMail signs every delivery, so the webhook must see the raw request body:
+  // mount it before express.json() replaces req.body with a parsed object.
+  app.use(AGENT_MAIL_WEBHOOK_PATH, createAgentMailWebhookRouter());
   app.use(express.json({ limit: '25mb' }));
 
   // 1. STRICT SECURITY BLOCKLIST — never allow static access to private directories or legacy installers
@@ -1503,6 +1515,78 @@ async function startServer() {
 
   app.post('/api/menu/parse-images', rateLimitMenuParse, handleMenuImagesParse);
   app.post('/api/vault/parse-menu', requireVerifiedOwner, rateLimitMenuParse, handleMenuImagesParse);
+
+  // =========================================================================
+  // 3.4 AGENT MAILBOX (AgentMail) — agent inbox, outbound mail, signed replies
+  // =========================================================================
+  app.get('/api/agentmail/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      agentMailConfigured: isAgentMailConfigured(),
+      webhookConfigured: isAgentMailWebhookConfigured(),
+    });
+  });
+
+  app.get('/api/agentmail/inbox', requireVerifiedOwner, async (_req: Request, res: Response) => {
+    if (!isAgentMailConfigured()) {
+      res.status(503).json({
+        ok: false,
+        code: 'AGENTMAIL_KEY_MISSING',
+        error:
+          'مفتاح AGENTMAIL_API_KEY غير مهيأ في متغيرات الخادم (Settings > Secrets). أضفه ثم أعد المحاولة.',
+      });
+      return;
+    }
+    try {
+      const inbox = await ensureAgentMailInbox();
+      res.json({ ok: true, inboxId: inbox.inboxId, email: inbox.email });
+    } catch (err) {
+      console.error('[Hesba AgentMail] inbox lookup failed:', err);
+      res.status(502).json({
+        ok: false,
+        code: 'AGENTMAIL_INBOX_FAILED',
+        error: 'تعذر الوصول إلى صندوق بريد الوكيل. راجع المفتاح ثم أعد المحاولة.',
+      });
+    }
+  });
+
+  app.post('/api/agentmail/send', requireVerifiedOwner, async (req: Request, res: Response) => {
+    if (!isAgentMailConfigured()) {
+      res.status(503).json({
+        ok: false,
+        code: 'AGENTMAIL_KEY_MISSING',
+        error:
+          'مفتاح AGENTMAIL_API_KEY غير مهيأ في متغيرات الخادم (Settings > Secrets). أضفه ثم أعد المحاولة.',
+      });
+      return;
+    }
+    const to = String(req.body?.to || '').trim();
+    const subject = String(req.body?.subject || '').trim();
+    const text = String(req.body?.text || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      res.status(400).json({ ok: false, code: 'INVALID_RECIPIENT', error: 'بريد المستلم غير صالح.' });
+      return;
+    }
+    if (!subject || !text) {
+      res.status(400).json({
+        ok: false,
+        code: 'EMPTY_MESSAGE',
+        error: 'يجب إدخال موضوع الرسالة ونصها.',
+      });
+      return;
+    }
+    try {
+      const sent = await sendAgentMail({ to, subject, text });
+      res.json({ ok: true, ...sent });
+    } catch (err) {
+      console.error('[Hesba AgentMail] send failed:', err);
+      res.status(502).json({
+        ok: false,
+        code: 'AGENTMAIL_SEND_FAILED',
+        error: 'تعذر إرسال الرسالة من صندوق بريد الوكيل. راجع إعدادات AgentMail ثم أعد المحاولة.',
+      });
+    }
+  });
 
   // =========================================================================
   // 3.5 ONLINE WEB APP STORE SYNC (Cashier <-> Admin <-> KDS without Google Email)
