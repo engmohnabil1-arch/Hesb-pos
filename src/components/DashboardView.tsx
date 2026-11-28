@@ -56,7 +56,29 @@ import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 import { LiveOwnerMonitorBanner } from './LiveOwnerMonitorBanner';
-import { EmptyStateView, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
+import {
+  getEffectiveOrderTax,
+  getEffectiveOrderTotal,
+  getOpenShiftDrawerExpenses,
+  getOrderCardCollection,
+  getOrderCashCollection,
+  getOrderCOGS,
+  getOrderCreditReceivable,
+  getOrderItemUnitCost,
+  getOrderLineNetRevenueMap,
+  getOrderNetRevenueExTaxAndDelivery,
+  getOrderWalletCollection,
+  isOperatingExpense,
+  resolveCanonicalOrderDate,
+} from '../utils/accountingEngine';
+import { calculateShiftExpectedSummary } from '../services/posService';
+import {
+  CarbonDataTableShell,
+  CarbonKpiGrid,
+  EmptyStateView,
+  SideDrawer,
+  StatusIndicator,
+} from './ui/SaasPrimitives';
 
 interface DashboardViewProps {
   orders: Order[];
@@ -127,6 +149,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'all' | 'stars' | 'plowhorses' | 'puzzles' | 'dogs'
   >('all');
   const [orderSearch, setOrderSearch] = useState('');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [draftStoreName, setDraftStoreName] = useState<string>(storeName || '');
   const [storeNameSavedToast, setStoreNameSavedToast] = useState<boolean>(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -156,27 +179,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const completedOrders = orders.filter((o) => o.status === 'completed');
   const refundedOrders = orders.filter((o) => o.status === 'refunded' && !o.isRefundCreditNote);
 
-  const totalRevenue = completedOrders.reduce((sum, o) => sum + o.total, 0);
-  const totalTaxCollected = completedOrders.reduce((sum, o) => sum + (o.taxAmount || 0), 0);
+  const totalRevenue = completedOrders.reduce((sum, o) => sum + getEffectiveOrderTotal(o), 0);
+  const totalTaxCollected = completedOrders.reduce((sum, o) => sum + getEffectiveOrderTax(o), 0);
   const totalDeliveryFees = completedOrders.reduce(
     (sum, o) => sum + (o.deliveryDetails?.deliveryFee || 0),
     0
   );
-  const netRevenueExTaxAndDelivery = Math.max(
-    0,
-    totalRevenue - totalTaxCollected - totalDeliveryFees
+  const netRevenueExTaxAndDelivery = completedOrders.reduce(
+    (sum, o) => sum + getOrderNetRevenueExTaxAndDelivery(o),
+    0
   );
   // Supplier purchase & inventory GRN payouts settle payables/inventory and must not double-count COGS in P&L
   const totalExpenses = expenses
-    .filter((e) => e.category !== 'raw_materials' && e.category !== 'green_beans')
+    .filter(isOperatingExpense)
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalCOGS = completedOrders.reduce((sum, o) => {
-    return (
-      sum +
-      o.items.reduce((itemSum, item) => itemSum + item.product.cost * item.quantity, 0)
-    );
-  }, 0);
+  const totalCOGS = completedOrders.reduce((sum, o) => sum + getOrderCOGS(o), 0);
 
   const grossProfit = netRevenueExTaxAndDelivery - totalCOGS;
   const netProfit = grossProfit - totalExpenses;
@@ -192,56 +210,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const nowDate = new Date();
   const todayKey = nowDate.toDateString();
 
-  const resolveOrderDate = (order: Order): Date | null => {
-    if (order.createdAtIso) {
-      const d = new Date(order.createdAtIso);
-      if (!isNaN(d.getTime())) return d;
-    }
-    const raw = order.timestamp || '';
-    if (raw.includes('اليوم')) return new Date();
-    if (raw.includes('أمس') || raw.includes('امس')) {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      return y;
-    }
-    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-      const d = new Date(raw);
-      if (!isNaN(d.getTime())) return d;
-    }
-    // If timestamp is like "02:30 م", it was created during the active browser session today
-    if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
-      return new Date();
-    }
-    return null;
-  };
-
-  const isSameDay = (raw?: string) => {
-    if (!raw) return false;
-    if (raw.includes('اليوم')) return true;
-    const parsed = new Date(raw);
-    return !isNaN(parsed.getTime()) && parsed.toDateString() === todayKey;
-  };
-
   const todayOrders = completedOrders.filter((o) => {
-    const d = resolveOrderDate(o);
+    const d = resolveCanonicalOrderDate(o);
     return d ? d.toDateString() === todayKey : false;
   });
-  const todayRevenue = todayOrders.reduce((s, o) => s + o.total, 0);
+  const todayRevenue = todayOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
   const todayTicketValue = todayOrders.length > 0 ? todayRevenue / todayOrders.length : 0;
-  const todayCashCollected = todayOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'cash') return s + o.total;
-    if (o.paymentMethod === 'split') return s + (o.splitCashAmount ?? o.total / 2);
-    if (o.paymentMethod === 'credit') return s + (o.paidAmount ?? 0);
-    return s;
-  }, 0);
-  const todayExpensesTotal = expenses
-    .filter((e) => isSameDay(e.date))
-    .reduce((s, e) => s + e.amount, 0);
-  const expectedDrawerCash = openingFloat + todayCashCollected - todayExpensesTotal;
-  const creditOutstanding = orders.reduce((s, o) => {
-    if (o.paymentMethod !== 'credit' || o.status !== 'completed') return s;
-    return s + Math.max(0, o.total - (o.paidAmount ?? 0));
-  }, 0);
+
+  const openShiftDrawerExpenses = getOpenShiftDrawerExpenses(expenses, zReports, branchName);
+  const openShiftDrawerExpensesSum = openShiftDrawerExpenses.reduce((s, e) => s + e.amount, 0);
+  const openShiftSummary = calculateShiftExpectedSummary({
+    orders,
+    zReports,
+    branchName,
+    openingFloat,
+    totalExpensesAndPayouts: openShiftDrawerExpensesSum,
+  });
+  const expectedDrawerCash = openShiftSummary.expectedCashInDrawer;
+  const creditOutstanding = orders.reduce((s, o) => s + getOrderCreditReceivable(o), 0);
   const outOfStockCount = products.filter((p) => p.stock <= 0).length;
   const nowHour = nowDate.getHours();
 
@@ -251,22 +237,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const yesterdayKey = yesterdayDate.toDateString();
 
   const yesterdayOrders = completedOrders.filter((o) => {
-    const d = resolveOrderDate(o);
+    const d = resolveCanonicalOrderDate(o);
     return d ? d.toDateString() === yesterdayKey : false;
   });
-  const yesterdayRevenue = yesterdayOrders.reduce((s, o) => s + o.total, 0);
+  const yesterdayRevenue = yesterdayOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
   const yesterdaySameTimeRevenue = yesterdayOrders
     .filter((o) => {
-      const d = resolveOrderDate(o);
+      const d = resolveCanonicalOrderDate(o);
       return d !== null && !isNaN(d.getTime()) && d.getHours() <= nowHour;
     })
-    .reduce((s, o) => s + o.total, 0);
+    .reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
   const compareBase = yesterdaySameTimeRevenue > 0 ? yesterdaySameTimeRevenue : yesterdayRevenue;
   const hasComparison = compareBase > 0;
   const growthPct = hasComparison ? ((todayRevenue - compareBase) / compareBase) * 100 : 0;
 
   // توقع الإقفال: مزيج 65% سرعة بيع اليوم + 35% متوسط آخر 7 أيام (لنفس الساعة)
-  // ساعات التشغيل بتيجي من إعدادات الوردية (شاشة الصلاحيات) — ولو الإعداد غلط نرجع للافتراضي
   const hasValidShiftHours =
     Number.isFinite(shiftOpenHour) &&
     Number.isFinite(shiftCloseHour) &&
@@ -290,13 +275,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const weekSameTimeByDay = new Map<string, number>();
   const weekFullByDay = new Map<string, number>();
   completedOrders.forEach((o) => {
-    const d = resolveOrderDate(o);
+    const d = resolveCanonicalOrderDate(o);
     if (!d || isNaN(d.getTime())) return;
     const key = d.toDateString();
     if (!last7DayKeys.includes(key)) return;
-    weekFullByDay.set(key, (weekFullByDay.get(key) ?? 0) + o.total);
+    const ordTotal = getEffectiveOrderTotal(o);
+    weekFullByDay.set(key, (weekFullByDay.get(key) ?? 0) + ordTotal);
     if (d.getHours() <= nowHour) {
-      weekSameTimeByDay.set(key, (weekSameTimeByDay.get(key) ?? 0) + o.total);
+      weekSameTimeByDay.set(key, (weekSameTimeByDay.get(key) ?? 0) + ordTotal);
     }
   });
   const activeWeekDays = last7DayKeys.filter((k) => (weekFullByDay.get(k) ?? 0) > 0);
@@ -327,39 +313,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const deliveryOrders = completedOrders.filter((o) => o.orderType === 'delivery');
 
-  const dineInTotal = dineInOrders.reduce((s, o) => s + o.total, 0);
-  const takeawayTotal = takeawayOrders.reduce((s, o) => s + o.total, 0);
-  const deliveryTotal = deliveryOrders.reduce((s, o) => s + o.total, 0);
+  const dineInTotal = dineInOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
+  const takeawayTotal = takeawayOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
+  const deliveryTotal = deliveryOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
 
   const safeRev = Math.max(1, totalRevenue);
   const dineInPct = Math.round((dineInTotal / safeRev) * 100);
   const takeawayPct = Math.round((takeawayTotal / safeRev) * 100);
   const deliveryPct = Math.round((deliveryTotal / safeRev) * 100);
 
-  // Cash vs Digital Wallet Breakdown
-  const cashCollected = completedOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'cash') return s + o.total;
-    if (o.paymentMethod === 'split') return s + (o.splitCashAmount ?? o.total / 2);
-    if (o.paymentMethod === 'credit') return s + (o.paidAmount ?? 0);
-    return s;
-  }, 0);
-  const digitalCollected = completedOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'split') return s + (o.splitCardAmount ?? o.total / 2);
-    if (o.paymentMethod !== 'cash' && o.paymentMethod !== 'credit') return s + o.total;
-    return s;
-  }, 0);
+  // Cash vs Digital Wallet Breakdown (strictly excluding external delivery aggregators)
+  const cashCollected = completedOrders.reduce((s, o) => s + getOrderCashCollection(o), 0);
+  const digitalCollected = completedOrders.reduce(
+    (s, o) => s + getOrderCardCollection(o) + getOrderWalletCollection(o),
+    0
+  );
 
-  // Top Selling Products Aggregation
+  // Top Selling Products Aggregation (reconciled net revenue & variant cost)
   const productSalesMap = new Map<
     string,
     { product: Product; qtySold: number; revenue: number; profit: number }
   >();
   completedOrders.forEach((order) => {
-    order.items.forEach((item) => {
+    const allocatedLineRevs = getOrderLineNetRevenueMap(order);
+    order.items.forEach((item, idx) => {
       const existing = productSalesMap.get(item.product.id);
-      const unitPrice = getCartItemUnitPrice(item);
-      const lineRev = unitPrice * item.quantity;
-      const lineProfit = (unitPrice - item.product.cost) * item.quantity;
+      const lineRev = allocatedLineRevs[idx] ?? getCartItemUnitPrice(item) * item.quantity;
+      const unitCost = getOrderItemUnitCost(item);
+      const lineProfit = lineRev - unitCost * item.quantity;
       if (existing) {
         existing.qtySold += item.quantity;
         existing.revenue += lineRev;
@@ -488,14 +469,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         if (isPM && ordHour < 12) ordHour += 12;
         if (isAM && ordHour === 12) ordHour = 0;
       } else {
-        const resolved = resolveOrderDate(o);
+        const resolved = resolveCanonicalOrderDate(o);
         if (resolved) ordHour = resolved.getHours();
       }
       if (
         ordHour !== null &&
         ((ordHour >= slot.startH && ordHour < slot.endH) || (ordHour < 9 && slotIdx === 0))
       ) {
-        amount += o.total;
+        amount += getEffectiveOrderTotal(o);
         ordersCount += 1;
       }
     });
@@ -655,7 +636,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
-                className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-[4px] bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ShoppingCart
                   className="h-4 w-4 shrink-0"
@@ -667,7 +648,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenShiftClosing}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-[4px] bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileCheck2 className="h-4 w-4 shrink-0" />
                   <span>تقفيل الوردية وتقرير Z</span>
@@ -677,7 +658,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenQrMenuModal('whatsapp_owner')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#162032] border border-white/10 hover:bg-[#1E293B] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#162032] border border-white/15 hover:bg-[#1E293B] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="إرسال ملخص الوردية لواتساب المالك"
                 >
                   <MessageCircle className="h-4 w-4 text-emerald-400" />
@@ -782,7 +763,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             {hasComparison && (
               <span
-                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border shrink-0 flex items-center gap-1 font-mono tabular-nums ${
+                className={`text-xs font-extrabold px-2.5 py-1 rounded-[4px] border shrink-0 flex items-center gap-1 font-mono tabular-nums ${
                   growthPct >= 0
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                     : 'bg-rose-50 border-rose-200 text-rose-700'
@@ -830,7 +811,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Store Name Quick Editor & Alerts Strip */}
         {(onSaveStoreName || lowStockItems.length > 0 || creditOutstanding > 0) && (
-          <div className="px-5 py-3.5 bg-[#F8FAFC] flex flex-col gap-3">
+          <div className="px-5 py-3.5 bg-[#EAECEF]/70 border-t border-[#C6C6C6] flex flex-col gap-3">
             {onSaveStoreName && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <label
@@ -851,7 +832,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onSaveStoreName(val);
                     }}
                     placeholder="اكتب اسم متجرك أو مطعمك هنا..."
-                    className="flex-1 h-9 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs sm:text-sm font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none"
+                    className="flex-1 h-9 rounded-[4px] border border-[#C6C6C6] bg-white px-3 text-xs sm:text-sm font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
                   />
                   <button
                     type="button"
@@ -860,7 +841,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       setStoreNameSavedToast(true);
                       setTimeout(() => setStoreNameSavedToast(false), 2500);
                     }}
-                    className="h-9 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs px-3.5 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs px-3.5 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                     <span>{storeNameSavedToast ? 'تم الحفظ' : 'حفظ الاسم'}</span>
@@ -875,7 +856,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('inventory')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100/70 px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-[4px] bg-amber-50 border border-amber-300 hover:bg-amber-100/70 px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors cursor-pointer"
                   >
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
                     <span>
@@ -887,7 +868,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('reports')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F1F5F9] px-3 py-1.5 text-xs font-bold text-[#334155] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-[4px] bg-white border border-[#C6C6C6] hover:bg-[#F1F5F9] px-3 py-1.5 text-xs font-bold text-[#334155] transition-colors cursor-pointer"
                   >
                     <Wallet className="h-3.5 w-3.5 text-[#475569]" />
                     <span>توجد مديونيات آجل غير محصلة — مراجعة الحسابات</span>
@@ -900,9 +881,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* =====================================================================
-          ROW 1: UNIFIED 4-COLUMN EXECUTIVE LEDGER STRIP
+          ROW 1: UNIFIED 4-COLUMN CARBON EXECUTIVE LEDGER STRIP
          ===================================================================== */}
-      <div className="md3-card overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#E5E7EB]">
+      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {/* KPI 1: Total Revenue */}
         <button
           type="button"
@@ -1006,7 +987,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
         </button>
-      </div>
+      </CarbonKpiGrid>
 
       {/* =====================================================================
           ROW 2: EXECUTIVE FINANCIAL CHARTS
@@ -1023,9 +1004,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ROW 2.5: VISUAL FINANCIAL FLOW PIPELINE
          ===================================================================== */}
       <div className="md3-card overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] px-5 sm:px-6 py-4 bg-[#F8FAFC]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#C6C6C6] px-5 sm:px-6 py-4 bg-[#EAECEF]/70">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-[4px] bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
               <Zap className="h-4 w-4" />
             </div>
             <div>
@@ -1110,7 +1091,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* RIGHT 8 COLS: HIGH-DENSITY DATA TABLES & CHARTS */}
         <div className="lg:col-span-8 md3-card overflow-hidden">
           {/* Tab Header */}
-          <div className="p-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
+          <div className="p-4 border-b border-[#C6C6C6] bg-[#EAECEF]/70 flex flex-wrap items-center justify-between gap-3">
             <div className="md3-segmented overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
               {[
                 {
@@ -1151,8 +1132,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setDashTab(t.id as any)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      active ? '!bg-[#0F172A] !text-white' : ''
+                    className={`flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active ? 'is-active' : ''
                     }`}
                   >
                     <Icon className={`h-3.5 w-3.5 ${active ? 'text-emerald-400' : 'text-[#64748B]'}`} />
@@ -1170,7 +1151,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="بحث برقم الفاتورة أو الصنف..."
-                  className="w-full h-9 rounded-xl border border-[#E5E7EB] bg-white pr-8.5 pl-8 text-xs font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none"
+                  className="w-full h-9 rounded-[4px] border border-[#C6C6C6] bg-white pr-8.5 pl-8 text-xs font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
                 />
                 {orderSearch && (
                   <button
@@ -1188,26 +1169,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* TAB 0: CLOSED SHIFT Z-REPORTS TABLE */}
           {dashTab === 'zreports' && (
-            <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E5E7EB]">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">
-                    سجل تقارير تقفيل الورديات واستلام الإيراد والمصاريف (Z-Reports)
-                  </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    جميع الورديات التي تم تقفيلها بواسطة الكاشير مع مطابقة الكاش والفيزا وإنستا باي والمصاريف
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('reports')}
-                  className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>فتح شاشة التقارير الكاملة</span>
-                  <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              </div>
-
+            <div className="p-4 sm:p-5 space-y-3">
               {zReports.length === 0 ? (
                 <EmptyStateView
                   icon={<FileCheck2 className="h-5 w-5" />}
@@ -1215,8 +1177,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   description="سيتم توثيق كل وردية تلقائياً هنا فور تقفيلها من شاشة الكاشير."
                 />
               ) : (
-                <div className="md3-table-wrap">
-                  <table className="md3-table text-right">
+                <CarbonDataTableShell
+                  title="سجل تقارير تقفيل الورديات (Z-Reports)"
+                  meta={`${zReports.length} وردية`}
+                  density={tableDensity}
+                  onToggleDensity={() =>
+                    setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                  }
+                  toolbar={
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('reports')}
+                      className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold text-emerald-700 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>شاشة التقارير</span>
+                      <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  }
+                >
+                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                     <thead>
                       <tr>
                         <th>رقم الوردية والتاريخ</th>
@@ -1314,16 +1293,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       })}
                     </tbody>
                   </table>
-                </div>
+                </CarbonDataTableShell>
               )}
             </div>
           )}
 
           {/* TAB 1: TOP SELLING PRODUCTS TABLE */}
           {dashTab === 'top_items' && (
-            <div className="p-5">
-              <div className="md3-table-wrap">
-                <table className="md3-table text-right">
+            <div className="p-4 sm:p-5">
+              <CarbonDataTableShell
+                title="الأصناف الأعلى مبيعاً وربحية"
+                meta={`${topSellingItems.length} صنف`}
+                density={tableDensity}
+                onToggleDensity={() =>
+                  setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                }
+              >
+                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -1400,7 +1386,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </tbody>
                 </table>
-              </div>
+              </CarbonDataTableShell>
             </div>
           )}
 
@@ -1437,8 +1423,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setMatrixFilter(f.id as any)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      matrixFilter === f.id ? '!bg-[#0F172A] !text-white' : ''
+                    className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      matrixFilter === f.id ? 'is-active' : ''
                     }`}
                   >
                     {f.label}
@@ -1446,8 +1432,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ))}
               </div>
 
-              <div className="md3-table-wrap">
-                <table className="md3-table text-right">
+              <div className="carbon-table-wrap">
+                <table className="carbon-table is-compact text-right">
                   <thead>
                     <tr>
                       <th>الصنف</th>
@@ -1517,9 +1503,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* TAB 3: RECENT INVOICES TABLE */}
           {dashTab === 'orders' && (
-            <div className="p-5">
-              <div className="md3-table-wrap">
-                <table className="md3-table text-right">
+            <div className="p-4 sm:p-5">
+              <CarbonDataTableShell
+                title={isEn ? 'Recent Invoices Ledger' : 'دفتر الفواتير الصادرة'}
+                meta={`${filteredRecentOrders.length} فاتورة`}
+                density={tableDensity}
+                onToggleDensity={() =>
+                  setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                }
+              >
+                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                   <thead>
                     <tr>
                       <th>رقم الفاتورة</th>
@@ -1640,7 +1633,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </tbody>
                 </table>
-              </div>
+              </CarbonDataTableShell>
             </div>
           )}
 
@@ -1682,9 +1675,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {dashTab === 'advisor' && (
             <div className="p-5 space-y-5">
               {/* Advisor Header & Summary Cards */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C6C6C6] pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-[4px] bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                     <Lightbulb className="h-5 w-5" />
                   </div>
                   <div>
@@ -1703,15 +1696,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab('inventory')}
-                  className="rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Package className="h-4 w-4 text-emerald-400 shrink-0" />
                   <span>{isEn ? 'Manage Inventory' : 'إدارة المخزون والتوريد'}</span>
                 </button>
               </div>
 
-              {/* 4 Quick Stat KPIs (Hairline Divider Strip) */}
-              <div className="rounded-xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+              {/* 4 Quick Stat KPIs (Carbon Hairline Strip) */}
+              <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
                 <div className="p-4">
                   <div className="flex items-center justify-between text-xs font-semibold text-rose-700">
                     <span>{isEn ? 'Critical Stockouts' : 'خطر نفاد وشيك'}</span>
@@ -1763,7 +1756,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {isEn ? 'Requires liquidation promo' : 'يوصى بتصريفه في كومبو'}
                   </div>
                 </div>
-              </div>
+              </CarbonKpiGrid>
 
               {/* Actionable Insights List */}
               <div className="space-y-3">
@@ -1780,7 +1773,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {advisorReport.criticalStockouts.slice(0, 3).map((item) => (
                     <div
                       key={item.productId}
-                      className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1806,7 +1799,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('suppliers')}
-                          className="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="px-3.5 py-2 rounded-[4px] bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {isEn ? 'Order Restock' : 'طلب توريد'}
                         </button>
@@ -1817,7 +1810,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {advisorReport.deadStockItems.slice(0, 2).map((item) => (
                     <div
                       key={item.productId}
-                      className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1843,7 +1836,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('pos')}
-                          className="px-3.5 py-2 rounded-xl bg-[#0F172A] text-white font-bold text-xs hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="px-3.5 py-2 rounded-[4px] bg-[#0F172A] text-white font-bold text-xs hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {isEn ? 'Create Combo' : 'إدراج بكومبو'}
                         </button>
@@ -1854,14 +1847,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               {/* Comprehensive Product Velocity Table */}
-              <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
-                <h4 className="text-xs font-extrabold text-[#0F172A]">
-                  {isEn
-                    ? 'Inventory Velocity & Stockout Risk Table'
-                    : 'جدول سرعة دوران المخزون ومخاطر النفاد'}
-                </h4>
-                <div className="md3-table-wrap">
-                  <table className="md3-table text-right">
+              <div className="pt-2">
+                <CarbonDataTableShell
+                  title={
+                    isEn
+                      ? 'Inventory Velocity & Stockout Risk Table'
+                      : 'جدول سرعة دوران المخزون ومخاطر النفاد'
+                  }
+                  density={tableDensity}
+                  onToggleDensity={() =>
+                    setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                  }
+                >
+                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                     <thead>
                       <tr>
                         <th>{isEn ? 'Product' : 'الصنف'}</th>
@@ -1916,7 +1914,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         ))}
                     </tbody>
                   </table>
-                </div>
+                </CarbonDataTableShell>
               </div>
             </div>
           )}
@@ -2100,10 +2098,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={mod.id}
                     type="button"
                     onClick={() => onNavigateTab(mod.id)}
-                    className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-[#F8FAFC] rounded-xl px-2 transition-colors group cursor-pointer"
+                    className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-[#F8FAFC] rounded-[4px] px-2 transition-colors group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-8 w-8 rounded-xl bg-[#F1F5F9] group-hover:bg-[#0F172A] text-[#334155] group-hover:text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
+                      <div className="h-8 w-8 rounded-[4px] bg-[#F1F5F9] group-hover:bg-[#0F172A] text-[#334155] group-hover:text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
@@ -2127,20 +2125,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Detailed Printable Shift Z-Report Modal for Owner */}
-      <ModalShell
+      {/* Detailed Printable Shift Z-Report Carbon SideDrawer Inspector */}
+      <SideDrawer
         isOpen={Boolean(selectedZReport)}
         onClose={() => setSelectedZReport(null)}
-        title={selectedZReport ? `تقرير تقفيل الوردية التفصيلي (${selectedZReport.shiftNumber})` : ''}
+        title={selectedZReport ? `تقرير تقفيل الوردية (${selectedZReport.shiftNumber})` : ''}
         subtitle={selectedZReport ? `${selectedZReport.date} · ${selectedZReport.branch}` : undefined}
         icon={<FileText className="h-4 w-4" />}
-        maxWidthClass="max-w-xl"
+        widthClass="max-w-xl"
         footer={
           <>
             <button
               type="button"
               onClick={() => window.print()}
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-md bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="h-4 w-4 shrink-0" />
               <span>طباعة تقرير التقفيل</span>
@@ -2148,7 +2146,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => setSelectedZReport(null)}
-              className="rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#334155] px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F1F5F9] text-[#334155] px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إغلاق
             </button>
@@ -2198,8 +2196,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="md3-table-wrap">
-              <table className="md3-table text-right">
+            <div className="carbon-table-wrap bg-white">
+              <table className="carbon-table is-compact text-right">
                 <thead>
                   <tr>
                     <th>وسيلة الدفع</th>
@@ -2275,7 +2273,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
         )}
-      </ModalShell>
+      </SideDrawer>
     </div>
   );
 };

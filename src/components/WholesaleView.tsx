@@ -37,6 +37,9 @@ import {
 } from '../utils/money';
 import {
   PageHeader,
+  CarbonKpiGrid,
+  CarbonDataTableShell,
+  SideDrawer,
   MetricCell,
   StatusIndicator,
   EmptyStateView,
@@ -105,7 +108,11 @@ interface WholesaleViewProps {
     productId?: string,
     productQty?: number
   ) => void;
-  onCollectPayment: (customerId: string, amount: number) => void;
+  onCollectPayment: (
+    customerId: string,
+    amount: number,
+    paymentMethodLabel?: string
+  ) => void;
 }
 
 const INITIAL_QUOTATIONS: B2BQuotation[] = [
@@ -155,6 +162,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   onCollectPayment,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'accounts' | 'quotations'>('accounts');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showNewQuoteModal, setShowNewQuoteModal] = useState(false);
   const [printableQuote, setPrintableQuote] = useState<B2BQuotation | null>(null);
@@ -451,7 +459,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       minute: '2-digit',
     });
 
-    onCollectPayment(selectedCustomerForPayment.id, paid);
+    onCollectPayment(selectedCustomerForPayment.id, paid, collectPaymentMethod);
     setCustomerLedger((prev) => [
       {
         id: `wled-pay-${Date.now()}`,
@@ -677,7 +685,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       />
 
       {/* KPI Strip & Segmented Tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-2xl border border-[#E5E7EB] bg-[#E5E7EB] gap-px overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
         <MetricCell
           label="إجمالي المديونيات الآجلة المستحقة"
           value={formatCurrency(totalWholesaleBalance, currency, dialect)}
@@ -698,7 +706,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           tone="success"
           icon={<FileCheck2 className="h-4 w-4" />}
         />
-      </div>
+      </CarbonKpiGrid>
 
       <div className="md3-segmented overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
         <button
@@ -752,12 +760,12 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               return (
                 <div
                   key={cust.id}
-                  className="md3-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-3"
+                  className="rounded-lg border border-[#E0E0E0] bg-white hover:border-[#0F172A] transition-colors p-4 flex flex-col justify-between gap-3"
                 >
                   {/* Tier 1: Header & Status */}
-                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+                  <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#E0E0E0]">
                     <div className="min-w-0">
-                      <h3 className="font-extrabold text-[#0F172A] text-sm sm:text-base truncate">
+                      <h3 className="font-extrabold text-[#0F172A] text-sm truncate">
                         {cust.businessName}
                       </h3>
                       <div className="text-xs text-[#64748B] font-medium mt-0.5 truncate">
@@ -799,7 +807,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 gap-2 text-xs">
+                    <div className="grid grid-cols-2 rounded-md border border-[#E0E0E0] bg-[#F8FAFC] p-2.5 gap-2 text-xs">
                       <div>
                         <span className="text-[11px] text-[#64748B] block">المديونية المستحقة</span>
                         <span
@@ -810,7 +818,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                           {formatCurrency(cust.balanceDue, currency, dialect)}
                         </span>
                       </div>
-                      <div className="border-r border-[#E5E7EB] pr-3">
+                      <div className="border-r border-[#E0E0E0] pr-2.5">
                         <span className="text-[11px] text-[#64748B] block">الحد الائتماني</span>
                         <span className="font-mono tabular-nums font-bold text-sm text-[#0F172A]">
                           {formatCurrency(cust.creditLimit, currency, dialect)}
@@ -820,7 +828,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   </div>
 
                   {/* Tier 3: Actions */}
-                  <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-[#E5E7EB]">
+                  <div className="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-[#E0E0E0]">
                     <button
                       type="button"
                       onClick={() => {
@@ -831,7 +839,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                         }
                         setSelectedCustomerForSale(cust);
                       }}
-                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      className="flex items-center justify-center gap-1 py-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Package className="h-3.5 w-3.5" />
                       <span>فاتورة آجل</span>
@@ -840,7 +848,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setStatementCustomer(cust)}
-                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] text-[11px] font-semibold transition-colors border border-[#E5E7EB] cursor-pointer whitespace-nowrap"
+                      className="flex items-center justify-center gap-1 py-2 rounded-md bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-[11px] font-semibold transition-colors border border-[#CBD5E1] cursor-pointer whitespace-nowrap"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5" />
                       <span>كشف حساب</span>
@@ -853,7 +861,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                         setSelectedCustomerForPayment(cust);
                       }}
                       disabled={cust.balanceDue <= 0}
-                      className={`flex items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold transition-colors whitespace-nowrap ${
+                      className={`flex items-center justify-center gap-1 py-2 rounded-md text-[11px] font-bold transition-colors whitespace-nowrap ${
                         cust.balanceDue > 0
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                           : 'bg-[#F1F5F9] text-slate-400 cursor-not-allowed'
@@ -874,108 +882,99 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           TAB 2: B2B QUOTATIONS & TAX INVOICES
       ===================================================================== */}
       {activeSubTab === 'quotations' && (
-        <div className="md3-card overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-[#64748B]" />
-                <span>سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)</span>
-              </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                أصدر عرض سعر رسمي شامل ضريبة القيمة المضافة وحوّله بضغطة زر واحدة إلى فاتورة بيع آجل معتمدة
-              </p>
-            </div>
-          </div>
-
-          {quotations.length === 0 ? (
-            <div className="p-5">
-              <EmptyStateView
-                icon={<FileText className="h-5 w-5" />}
-                title="لا توجد عروض أسعار مسجلة بعد"
-                description="أصدر أول عرض سعر رسمي للشركات لتحويله بسهولة إلى فاتورة آجل."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setShowNewQuoteModal(true)}
-                    className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs cursor-pointer"
-                  >
-                    إصدار عرض سعر رسمي
-                  </button>
-                }
-              />
-            </div>
-          ) : (
-            <div className="md3-table-wrap rounded-none border-0 border-t border-[#E5E7EB]">
-              <table className="md3-table">
-                <thead>
-                  <tr>
-                    <th>رقم العرض</th>
-                    <th>الشركة / العميل</th>
-                    <th>بيان الأصناف والكمية</th>
-                    <th>الخصم والضريبة</th>
-                    <th>الصافي شامل الضريبة</th>
-                    <th>صالح حتى</th>
-                    <th>الحالة</th>
-                    <th>إجراءات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {quotations.map((q) => (
-                    <tr key={q.id}>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
-                        {q.quoteNumber}
-                      </td>
-                      <td className="font-bold text-[#0F172A]">{q.customerName}</td>
-                      <td>
-                        <div className="font-semibold text-[#0F172A]">{q.itemsSummary}</div>
-                        <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
-                          الكمية: {q.quantity} · سعر الوحدة: {q.unitPrice} ج.م
-                        </div>
-                      </td>
-                      <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
-                        خصم {q.discountPercent}% · ضريبة {q.vatPercent}%
-                      </td>
-                      <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
-                        {formatCurrency(q.netTotalWithVat, currency, dialect)}
-                      </td>
-                      <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
-                        {q.validUntil}
-                      </td>
-                      <td>
-                        <StatusIndicator
-                          label={q.status === 'converted_to_invoice' ? 'تم التحويل لفاتورة' : 'عرض سعر ساري'}
-                          tone={q.status === 'converted_to_invoice' ? 'success' : 'warning'}
-                        />
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-1.5">
-                          {q.status === 'pending' && (
-                            <button
-                              type="button"
-                              onClick={() => handleConvertQuoteToInvoice(q)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                              <ArrowRightLeft className="h-3 w-3" />
-                              <span>تحويل لفاتورة</span>
-                            </button>
-                          )}
+        quotations.length === 0 ? (
+          <EmptyStateView
+            icon={<FileText className="h-5 w-5" />}
+            title="لا توجد عروض أسعار مسجلة بعد"
+            description="أصدر أول عرض سعر رسمي للشركات لتحويله بسهولة إلى فاتورة آجل."
+            action={
+              <button
+                type="button"
+                onClick={() => setShowNewQuoteModal(true)}
+                className="px-4 py-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs cursor-pointer"
+              >
+                إصدار عرض سعر رسمي
+              </button>
+            }
+          />
+        ) : (
+          <CarbonDataTableShell
+            title="سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)"
+            meta={`${quotations.length} مستند`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+            }
+          >
+            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <thead>
+                <tr>
+                  <th>رقم العرض</th>
+                  <th>الشركة / العميل</th>
+                  <th>بيان الأصناف والكمية</th>
+                  <th>الخصم والضريبة</th>
+                  <th>الصافي شامل الضريبة</th>
+                  <th>صالح حتى</th>
+                  <th>الحالة</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {quotations.map((q) => (
+                  <tr key={q.id}>
+                    <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      {q.quoteNumber}
+                    </td>
+                    <td className="font-bold text-[#0F172A]">{q.customerName}</td>
+                    <td>
+                      <div className="font-semibold text-[#0F172A]">{q.itemsSummary}</div>
+                      <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                        الكمية: {q.quantity} · سعر الوحدة: {q.unitPrice} ج.م
+                      </div>
+                    </td>
+                    <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                      خصم {q.discountPercent}% · ضريبة {q.vatPercent}%
+                    </td>
+                    <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
+                      {formatCurrency(q.netTotalWithVat, currency, dialect)}
+                    </td>
+                    <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                      {q.validUntil}
+                    </td>
+                    <td>
+                      <StatusIndicator
+                        label={q.status === 'converted_to_invoice' ? 'تم التحويل لفاتورة' : 'عرض سعر ساري'}
+                        tone={q.status === 'converted_to_invoice' ? 'success' : 'warning'}
+                      />
+                    </td>
+                    <td>
+                      <div className="flex items-center gap-1.5">
+                        {q.status === 'pending' && (
                           <button
                             type="button"
-                            onClick={() => setPrintableQuote(q)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                            onClick={() => handleConvertQuoteToInvoice(q)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Printer className="h-3.5 w-3.5" />
-                            <span>طباعة</span>
+                            <ArrowRightLeft className="h-3 w-3" />
+                            <span>تحويل لفاتورة</span>
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setPrintableQuote(q)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>طباعة</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CarbonDataTableShell>
+        )
       )}
 
       {/* Modal: Create New Official Quotation */}
@@ -1627,8 +1626,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         )}
       </ModalShell>
 
-      {/* Modal: Wholesale Customer Statement of Account (كشف حساب عميل آجل تفصيلي) */}
-      <ModalShell
+      {/* SideDrawer: Wholesale Customer Statement of Account (كشف حساب عميل آجل تفصيلي) */}
+      <SideDrawer
         isOpen={Boolean(statementCustomer)}
         onClose={() => setStatementCustomer(null)}
         title={
@@ -1642,20 +1641,20 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             : undefined
         }
         icon={<FileSpreadsheet className="h-4 w-4" />}
-        maxWidthClass="max-w-2xl"
+        widthClass="max-w-2xl"
         footer={
           <>
             <button
               type="button"
               onClick={() => setStatementCustomer(null)}
-              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 text-xs"
+              className="h-9 px-4 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 text-xs"
             >
               إغلاق
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 text-xs"
+              className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 text-xs"
             >
               <Printer className="h-4 w-4" />
               <span>طباعة كشف الحساب</span>
@@ -1665,7 +1664,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       >
         {statementCustomer && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
               <MetricCell
                 label="الحد الائتماني المسموح"
                 value={formatCurrency(statementCustomer.creditLimit, currency, dialect)}
@@ -1679,10 +1678,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 value={formatCurrency(statementCustomer.balanceDue, currency, dialect)}
                 tone="obsidian"
               />
-            </div>
+            </CarbonKpiGrid>
 
-            <div className="md3-table-wrap max-h-72 overflow-y-auto">
-              <table className="md3-table">
+            <div className="carbon-table-wrap bg-white max-h-[60vh] overflow-y-auto">
+              <table className="carbon-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ</th>
@@ -1731,7 +1730,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                                   notes: entry.description,
                                 })
                               }
-                              className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                              className="px-2 py-1 rounded-[4px] bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Printer className="h-3 w-3" />
                               <span>إيصال 80mm</span>
@@ -1755,7 +1754,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             </div>
           </div>
         )}
-      </ModalShell>
+      </SideDrawer>
     </div>
   );
 };

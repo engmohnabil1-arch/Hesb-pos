@@ -2226,6 +2226,7 @@ async function startServer() {
         res
           .status(200)
           .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
           .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
@@ -2241,6 +2242,7 @@ async function startServer() {
         res
           .status(200)
           .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
           .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
@@ -2256,6 +2258,7 @@ async function startServer() {
         res
           .status(200)
           .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
           .end(injectPublicKeyIntoHtml(transformed));
       } catch (e) {
         next(e);
@@ -2271,7 +2274,11 @@ async function startServer() {
         const cleanHtml = injectPublicKeyIntoHtml(
           transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', '')
         );
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(cleanHtml);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+          .end(cleanHtml);
       } catch (e) {
         next(e);
       }
@@ -2295,7 +2302,11 @@ async function startServer() {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+          .send(html);
         return;
       }
       res.status(404).type('text/plain').send('Not Found');
@@ -2305,7 +2316,11 @@ async function startServer() {
       const appFile = path.join(distDir, 'app.html');
       if (fs.existsSync(appFile)) {
         const html = injectPublicKeyIntoHtml(fs.readFileSync(appFile, 'utf8'));
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+          .send(html);
         return;
       }
       res.status(404).type('text/plain').send('Not Found');
@@ -2326,7 +2341,11 @@ async function startServer() {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+        res
+          .status(200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+          .send(html);
         return;
       }
       res.status(404).type('text/plain').send('Not Found');

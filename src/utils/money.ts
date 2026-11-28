@@ -112,9 +112,11 @@ export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotals
   const taxMode = input.taxPricingMode ?? 'tax_exclusive';
   const deliveryAmount = roundMoney(Math.max(0, input.deliveryFee ?? 0));
 
-  const taxExemptRatio = subtotal > 0 ? rawTaxExempt / subtotal : 0;
+  const taxExemptRatio = subtotal > 0 ? Math.min(1, rawTaxExempt / subtotal) : 0;
   const exemptAfterDiscount =
-    rawTaxExempt > 0 ? roundMoney(netAfterDiscount * taxExemptRatio) : 0;
+    rawTaxExempt > 0
+      ? Math.min(netAfterDiscount, roundMoney(netAfterDiscount * taxExemptRatio))
+      : 0;
   const netTaxablePortion = Math.max(0, subtractMoney(netAfterDiscount, exemptAfterDiscount));
 
   let taxableAmount = netTaxablePortion;
@@ -253,6 +255,28 @@ export function calculateProportionalRefundAmount(params: {
     return refundableItemsTotal;
   }
   return roundMoney(refundableItemsTotal * ratio);
+}
+
+export function calculateProportionalRefundBreakdown(params: {
+  orderTotal: number;
+  orderTaxAmount?: number;
+  deliveryFee?: number;
+  itemsRawSubtotal: number;
+  returnedRawAmount: number;
+}): { refundTotal: number; refundTax: number } {
+  const refundTotal = calculateProportionalRefundAmount(params);
+  if (refundTotal <= 0) return { refundTotal: 0, refundTax: 0 };
+
+  const safeDelivery = roundMoney(Math.max(0, params.deliveryFee || 0));
+  const refundableTotal = Math.max(0, subtractMoney(Math.max(0, params.orderTotal), safeDelivery));
+  const safeTax = roundMoney(Math.max(0, params.orderTaxAmount || 0));
+  if (refundableTotal <= 0 || safeTax <= 0) {
+    return { refundTotal, refundTax: 0 };
+  }
+
+  const ratio = Math.min(1, refundTotal / refundableTotal);
+  const refundTax = ratio >= 0.9999 ? safeTax : roundMoney(safeTax * ratio);
+  return { refundTotal, refundTax };
 }
 
 export function calculateInstantExchangeDiff(

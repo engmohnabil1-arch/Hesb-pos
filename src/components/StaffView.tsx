@@ -33,8 +33,11 @@ import {
 import {
   PageHeader,
   MetricCell,
+  CarbonKpiGrid,
+  CarbonDataTableShell,
   StatusIndicator,
   ModalShell,
+  SideDrawer,
 } from './ui/SaasPrimitives';
 
 export interface StaffFinancialAdjustment {
@@ -71,6 +74,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<
     'attendance' | 'payroll' | 'biometric_device'
   >('attendance');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [selectedPayslipEmp, setSelectedPayslipEmp] = useState<Employee | null>(null);
@@ -436,7 +440,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 setAdjType('advance');
                 setShowAdjustmentModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Banknote className="h-4 w-4 text-[#64748B]" />
               <span>تسجيل سلفة / مكافأة / جزاء</span>
@@ -445,7 +449,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>موظف جديد</span>
@@ -454,7 +458,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <button
               type="button"
               onClick={handleExportPayrollCsv}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
               <span>تصدير Excel</span>
@@ -479,14 +483,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
             return (
               <div
                 key={emp.id}
-                className="md3-card-interactive p-4 flex flex-col justify-between gap-3"
+                className="rounded-lg border border-[#E0E0E0] bg-white hover:border-[#0F172A] transition-colors p-4 flex flex-col justify-between gap-3"
               >
                 {/* Tier 1: Identity & Status */}
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {showFallbackAvatar ? (
-                        <div className="h-11 w-11 rounded-xl border border-[#E5E7EB] bg-[#F1F5F9] text-[#0F172A] font-extrabold text-sm flex items-center justify-center shrink-0">
+                        <div className="h-10 w-10 rounded-md border border-[#E0E0E0] bg-[#F4F5F7] text-[#0F172A] font-extrabold text-sm flex items-center justify-center shrink-0">
                           {initials || 'م'}
                         </div>
                       ) : (
@@ -497,7 +501,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                           onError={() =>
                             setImgErrorIds((prev) => ({ ...prev, [emp.id]: true }))
                           }
-                          className="h-11 w-11 rounded-xl object-cover border border-[#E5E7EB] bg-[#F8FAFC] shrink-0"
+                          className="h-10 w-10 rounded-md object-cover border border-[#E0E0E0] bg-[#F8FAFC] shrink-0"
                         />
                       )}
                       <div className="min-w-0">
@@ -564,13 +568,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
 
                 {/* Tier 3: Actions */}
-                <div className="pt-2.5 border-t border-[#F1F5F9] space-y-2">
+                <div className="pt-2.5 border-t border-[#E0E0E0] space-y-2">
                   <button
                     type="button"
                     onClick={() => onToggleAttendance(emp.id)}
-                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       isPresent
-                        ? 'bg-[#F8FAFC] text-[#0F172A] hover:bg-[#F1F5F9] border border-[#E5E7EB]'
+                        ? 'bg-[#F8FAFC] text-[#0F172A] hover:bg-[#F1F5F9] border border-[#CBD5E1]'
                         : 'bg-emerald-600 text-white hover:bg-emerald-700'
                     }`}
                   >
@@ -586,7 +590,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         setAdjType('advance');
                         setShowAdjustmentModal(true);
                       }}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
                       <Banknote className="h-3 w-3 text-[#64748B]" />
                       <span>سلفة/حافز</span>
@@ -595,7 +599,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedPayslipEmp(emp)}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
                       <FileText className="h-3 w-3 text-[#64748B]" />
                       <span>المرتب</span>
@@ -604,7 +608,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingEmployee({ ...emp })}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                       title="تعديل بيانات الموظف والراتب والوردية"
                     >
                       <Edit3 className="h-3 w-3 text-[#64748B]" />
@@ -618,10 +622,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
         </div>
       ) : activeSubTab === 'biometric_device' ? (
         <div className="space-y-4">
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
+          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[#E0E0E0]">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-md bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                   <Fingerprint className="h-5 w-5" />
                 </div>
                 <div>
@@ -815,8 +819,17 @@ export const StaffView: React.FC<StaffViewProps> = ({
             )}
 
             {/* Parsed Biometric Attendance Table */}
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <CarbonDataTableShell
+              title="سجل قراءات جهاز البصمة المحلل"
+              meta={`${parsedBioRecords.length} سجل`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
+              }
+            >
+              <table
+                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+              >
                 <thead>
                   <tr>
                     <th>كود البصمة</th>
@@ -885,7 +898,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </CarbonDataTableShell>
 
             {/* Apply Biometric Data to Employees & Payroll Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -958,7 +971,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
         /* Automated Payroll & Staff Advances Sheet */
         <div className="space-y-4">
           {/* Unified 3-Column Payroll Summary Strip */}
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
             <MetricCell
               label="إجمالي صافي مسير الرواتب المستحق"
               value={formatCurrency(totalMonthlyPayroll, currency, dialect)}
@@ -969,7 +982,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               value={formatCurrency(totalAdvancesGiven, currency, dialect)}
               tone="warning"
             />
-            <div className="p-4 flex items-center justify-between gap-3">
+            <div className="bg-white p-4 flex items-center justify-between gap-3">
               <div>
                 <span className="text-[11px] font-bold text-[#64748B] block">
                   حالة صرف الرواتب الشهرية
@@ -999,116 +1012,115 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   }
                   setPaidEmployeeIds(employees.map((e) => e.id));
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 اعتماد وصرف الكل
               </button>
             </div>
-          </div>
+          </CarbonKpiGrid>
 
           {/* Payroll Table */}
-          <div className="md3-card p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[#0F172A]">
-                كشف مسير الرواتب الشهري المجمع
-              </h3>
-              <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
-                {employees.length} موظف
-              </span>
-            </div>
-            <div className="md3-table-wrap">
-              <table className="md3-table">
-                <thead>
-                  <tr>
-                    <th>الموظف</th>
-                    <th>الراتب الأساسي</th>
-                    <th>عمولة الطلبات</th>
-                    <th>الحوافز والمكافآت</th>
-                    <th>السلف المسحوبة</th>
-                    <th>الخصومات والتأمين</th>
-                    <th>صافي المستحق للصرف</th>
-                    <th>الحالة والإجراء</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {employees.map((emp) => {
-                    const p = getEmployeePayroll(emp);
-                    const isPaid = paidEmployeeIds.includes(emp.id);
-                    return (
-                      <tr key={emp.id}>
-                        <td>
-                          <div className="font-bold text-[#0F172A]">{emp.name}</div>
-                          <div className="text-[11px] text-[#64748B]">
-                            {roleTitles[emp.role] || emp.role}
-                          </div>
-                        </td>
-                        <td className="font-mono tabular-nums font-semibold text-[#334155]">
-                          {formatCurrency(emp.baseSalary, currency, dialect)}
-                        </td>
-                        <td className="font-mono tabular-nums text-emerald-700 font-bold">
-                          +{formatCurrency(p.ordersCommission, currency, dialect)}
-                        </td>
-                        <td className="font-mono tabular-nums text-emerald-700 font-bold">
-                          +{formatCurrency(p.totalBonuses, currency, dialect)}
-                        </td>
-                        <td className="font-mono tabular-nums text-amber-700 font-bold">
-                          -{formatCurrency(p.totalAdvances, currency, dialect)}
-                        </td>
-                        <td className="font-mono tabular-nums text-rose-700 font-bold">
-                          -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
-                        </td>
-                        <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
-                          {formatCurrency(p.netPayable, currency, dialect)}
-                        </td>
-                        <td>
-                          <div className="flex items-center gap-1.5">
-                            {isPaid ? (
-                              <StatusIndicator
-                                tone="success"
-                                label="تم الصرف"
-                                icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                              />
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (onRecordPayrollExpense && p.netPayable > 0) {
-                                    onRecordPayrollExpense(
-                                      `صرف صافي راتب شهر — ${emp.name}`,
-                                      p.netPayable,
-                                      emp.name
-                                    );
-                                  }
-                                  setPaidEmployeeIds((prev) => [...prev, emp.id]);
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                              >
-                                صرف الراتب
-                              </button>
-                            )}
+          <CarbonDataTableShell
+            title="كشف مسير الرواتب الشهري المجمع"
+            meta={`${employees.length} موظف`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
+            }
+          >
+            <table
+              className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+            >
+              <thead>
+                <tr>
+                  <th>الموظف</th>
+                  <th>الراتب الأساسي</th>
+                  <th>عمولة الطلبات</th>
+                  <th>الحوافز والمكافآت</th>
+                  <th>السلف المسحوبة</th>
+                  <th>الخصومات والتأمين</th>
+                  <th>صافي المستحق للصرف</th>
+                  <th>الحالة والإجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                {employees.map((emp) => {
+                  const p = getEmployeePayroll(emp);
+                  const isPaid = paidEmployeeIds.includes(emp.id);
+                  return (
+                    <tr key={emp.id}>
+                      <td>
+                        <div className="font-bold text-[#0F172A]">{emp.name}</div>
+                        <div className="text-[11px] text-[#64748B]">
+                          {roleTitles[emp.role] || emp.role}
+                        </div>
+                      </td>
+                      <td className="font-mono tabular-nums font-semibold text-[#334155]">
+                        {formatCurrency(emp.baseSalary, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums text-emerald-700 font-bold">
+                        +{formatCurrency(p.ordersCommission, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums text-emerald-700 font-bold">
+                        +{formatCurrency(p.totalBonuses, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums text-amber-700 font-bold">
+                        -{formatCurrency(p.totalAdvances, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums text-rose-700 font-bold">
+                        -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
+                      </td>
+                      <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
+                        {formatCurrency(p.netPayable, currency, dialect)}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5">
+                          {isPaid ? (
+                            <StatusIndicator
+                              tone="success"
+                              label="تم الصرف"
+                              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                            />
+                          ) : (
                             <button
                               type="button"
-                              onClick={() => setSelectedPayslipEmp(emp)}
-                              className="px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              onClick={() => {
+                                if (onRecordPayrollExpense && p.netPayable > 0) {
+                                  onRecordPayrollExpense(
+                                    `صرف صافي راتب شهر — ${emp.name}`,
+                                    p.netPayable,
+                                    emp.name
+                                  );
+                                }
+                                setPaidEmployeeIds((prev) => [...prev, emp.id]);
+                              }}
+                              className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
-                              مفردات
+                              صرف الراتب
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPayslipEmp(emp)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                          >
+                            مفردات
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </CarbonDataTableShell>
 
           {/* Recent Advances & Adjustments Log */}
-          <div className="md3-card p-5 space-y-3">
+          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4 sm:p-5 space-y-3">
             <h3 className="text-sm font-extrabold text-[#0F172A]">
               سجل السلف والمكافآت والجزاءات المسجلة
             </h3>
-            <div className="divide-y divide-[#E5E7EB]">
+            <div className="divide-y divide-[#E0E0E0]">
               {adjustments.map((adj) => (
                 <div
                   key={adj.id}
@@ -1256,22 +1268,27 @@ export const StaffView: React.FC<StaffViewProps> = ({
         </form>
       </ModalShell>
 
-      {/* Modal: Detailed Payslip */}
+      {/* SideDrawer: Detailed Payslip */}
       {(() => {
         const p = selectedPayslipEmp ? getEmployeePayroll(selectedPayslipEmp) : null;
         return (
-          <ModalShell
+          <SideDrawer
             isOpen={Boolean(selectedPayslipEmp)}
             onClose={() => setSelectedPayslipEmp(null)}
             title="قسيمة مفردات راتب الموظف المعتمدة"
-            icon={<ShieldCheck className="h-4 w-4 text-[#0F172A]" />}
-            maxWidthClass="max-w-md"
+            subtitle={
+              selectedPayslipEmp
+                ? `${selectedPayslipEmp.name} · ${roleTitles[selectedPayslipEmp.role] || selectedPayslipEmp.role}`
+                : undefined
+            }
+            icon={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
+            widthClass="max-w-md"
             footer={
               <div className="flex justify-end gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setSelectedPayslipEmp(null)}
-                  className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+                  className="h-9 px-4 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
                 >
                   إغلاق
                 </button>
@@ -1281,7 +1298,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     window.print();
                     setSelectedPayslipEmp(null);
                   }}
-                  className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="h-4 w-4" />
                   <span>طباعة بيان الراتب</span>
@@ -1290,7 +1307,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             }
           >
             {selectedPayslipEmp && p && (
-              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-[#F8FAFC] rounded-2xl p-4 space-y-1 text-xs">
+              <div className="divide-y divide-[#E0E0E0] border border-[#E0E0E0] bg-white rounded-lg p-4 space-y-1 text-xs">
                 <div className="flex justify-between items-center pb-2.5">
                   <div>
                     <div className="font-extrabold text-[#0F172A] text-sm">
@@ -1305,7 +1322,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 pt-2.5 text-[#0F172A]">
+                <div className="space-y-2 pt-2.5 text-[#0F172A]">
                   <div className="flex justify-between">
                     <span className="text-[#64748B]">الراتب الأساسي</span>
                     <span className="font-mono tabular-nums font-bold">
@@ -1336,7 +1353,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between font-extrabold text-[#0F172A] text-sm pt-2 border-t border-[#E5E7EB]">
+                  <div className="flex justify-between font-extrabold text-[#0F172A] text-sm pt-2.5 border-t border-[#E0E0E0]">
                     <span>صافي المستحق للصرف</span>
                     <span className="font-mono tabular-nums text-[#0F172A] text-base">
                       {formatCurrency(p.netPayable, currency, dialect)}
@@ -1345,7 +1362,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
               </div>
             )}
-          </ModalShell>
+          </SideDrawer>
         );
       })()}
 

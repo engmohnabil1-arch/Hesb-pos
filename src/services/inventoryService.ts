@@ -368,3 +368,28 @@ export function applyStocktakeAdjustments(
     };
   });
 }
+
+export function applyPurchaseReturnStock(
+  products: readonly Product[],
+  params: { productId?: string; quantity?: number; returnTotalValue: number }
+): Product[] {
+  if (!params.productId || !params.quantity || params.quantity <= 0) {
+    return [...products];
+  }
+  const safeReturnQty = roundQuantity(params.quantity);
+  return products.map((product) => {
+    if (product.id !== params.productId) return product;
+    const existingStock = Math.max(0, product.stock);
+    const nextStock = Math.max(0, roundQuantity(existingStock - safeReturnQty));
+    let nextCost = product.cost;
+    if (nextStock > 0 && params.returnTotalValue > 0 && existingStock > safeReturnQty) {
+      const remainingValue = Math.max(0, existingStock * Math.max(0, product.cost) - params.returnTotalValue);
+      nextCost = Math.round((remainingValue / nextStock) * 100) / 100;
+    }
+    return {
+      ...product,
+      stock: nextStock,
+      cost: nextCost,
+    };
+  });
+}

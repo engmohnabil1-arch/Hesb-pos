@@ -23,7 +23,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { CafeTable, Currency, Dialect, CartItem, UserRole, getCartItemDisplayTitle, getCartItemUnitPrice } from '../types';
-import { MetricCell, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
+import { CarbonKpiGrid, MetricCell, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import { formatCurrency } from '../utils/formatters';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
 import {
@@ -365,8 +365,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Stats Hairline-Divided Ledger Strip */}
-      <div className="md3-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+      {/* Top Stats Hairline-Divided Carbon Strip */}
+      <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
         <MetricCell
           label="إجمالي الطاولات"
           value={totalTables}
@@ -395,7 +395,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
           tone="obsidian"
           icon={<Receipt className="h-4 w-4" />}
         />
-      </div>
+      </CarbonKpiGrid>
 
       {/* Filter and Table Management Bar */}
       <div className="md3-card p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
@@ -453,8 +453,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
         </div>
       </div>
 
-      {/* Interactive Tables Visual Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+      {/* Interactive Square POS Touch Floor Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {filteredTables.map((table, idx) => {
           const isOccupied = table.status === 'occupied';
           const elapsedMins =
@@ -466,216 +466,227 @@ export const TablesView: React.FC<TablesViewProps> = ({
             ? reservations.find((r) => r.tableId === table.id && r.status === 'confirmed')
             : undefined;
 
+          const topBandClass = isIdleAlert
+            ? 'bg-rose-600'
+            : isOccupied
+            ? 'bg-amber-500'
+            : activeRes
+            ? 'bg-sky-600'
+            : 'bg-emerald-600';
+
           return (
             <div
               key={table.id}
-              className={`md3-card-interactive p-4 flex flex-col justify-between ${
+              className={`rounded-lg border bg-white overflow-hidden flex flex-col justify-between transition-colors ${
                 isIdleAlert
-                  ? 'border-rose-300 ring-1 ring-rose-500/15'
+                  ? 'border-rose-300'
                   : isOccupied
                   ? 'border-amber-300'
-                  : ''
+                  : 'border-[#E0E0E0] hover:border-[#0F172A]'
               }`}
             >
               <div>
-                {/* Tier 1: Table Info & StatusIndicator */}
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`h-9 w-9 rounded-xl flex items-center justify-center font-extrabold font-mono tabular-nums text-xs shrink-0 ${
-                        isIdleAlert
-                          ? 'bg-rose-600 text-white'
-                          : isOccupied
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-[#0F172A] text-white'
-                      }`}
-                    >
-                      {table.tableNumber}
+                <div className={`h-1.5 w-full ${topBandClass}`} />
+                <div className="p-3.5">
+                  {/* Tier 1: Table Info & StatusIndicator */}
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`h-10 w-10 rounded-md flex items-center justify-center font-extrabold font-mono tabular-nums text-xs shrink-0 ${
+                          isIdleAlert
+                            ? 'bg-rose-600 text-white'
+                            : isOccupied
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-[#0F172A] text-white'
+                        }`}
+                      >
+                        {table.tableNumber}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#0F172A] text-xs truncate">{table.section}</div>
+                        <div className="text-[11px] text-[#64748B]">
+                          السعة: <span className="font-mono tabular-nums">{table.capacity}</span> مقاعد
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-[#0F172A] text-xs truncate">{table.section}</div>
-                      <div className="text-[11px] text-[#64748B]">
-                        السعة: <span className="font-mono tabular-nums">{table.capacity}</span> مقاعد
+
+                    <div className="flex flex-col items-end gap-0.5 shrink-0">
+                      <StatusIndicator
+                        label={isIdleAlert ? 'متأخرة' : isOccupied ? 'مشغولة' : activeRes ? 'محجوزة' : 'شاغرة'}
+                        tone={isIdleAlert ? 'danger' : isOccupied ? 'warning' : activeRes ? 'info' : 'success'}
+                      />
+                      {isOccupied && billRequestedTables[table.id] && (
+                        <span className="text-[10px] font-bold text-[#0F172A]">
+                          طلب الشيك
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Waiter Assignment Row */}
+                  <div className="mt-2 flex items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9] text-[11px]">
+                    <span className="text-[#64748B] font-semibold flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-[#475569]" />
+                      <span>الكابتن:</span>
+                    </span>
+                    <select
+                      aria-label={`الكابتن المسؤول عن طاولة ${table.tableNumber}`}
+                      value={getTableWaiter(table, idx)}
+                      onChange={(e) => assignWaiterToTable(table.id, e.target.value)}
+                      className="h-8 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-2 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A] cursor-pointer"
+                    >
+                      {WAITERS_LIST.map((w) => (
+                        <option key={w} value={w}>
+                          {w}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Tier 2: Interactive Architectural Table Graphic + Touch Guest Stepper */}
+                  <div className="my-2.5 py-2 px-2 bg-[#F8FAFC] border border-[#F1F5F9] rounded-md flex items-center justify-between gap-2">
+                    <DiningTableGraphic
+                      tableNumber={table.tableNumber}
+                      guestCount={getTableGuests(table)}
+                      capacity={table.capacity}
+                      status={
+                        isIdleAlert
+                          ? 'alert'
+                          : isOccupied
+                          ? 'occupied'
+                          : activeRes
+                          ? 'reserved'
+                          : 'available'
+                      }
+                      size="sm"
+                    />
+
+                    <div className="flex flex-col items-end gap-1.5">
+                      <span className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+                        <Users className="h-3 w-3 text-[#64748B]" />
+                        <span>الضيوف</span>
+                      </span>
+                      <div className="inline-flex items-center gap-1 bg-white rounded-md border border-[#CBD5E1] p-1">
+                        <button
+                          type="button"
+                          aria-label="تقليل عدد الضيوف"
+                          onClick={() => updateTableGuests(table, -1)}
+                          disabled={getTableGuests(table) <= 1}
+                          className="h-9 w-9 rounded-[4px] bg-[#F1F5F9] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+                          title="تقليل الضيوف"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+
+                        <div className="min-w-[38px] text-center px-1">
+                          <span className="font-mono tabular-nums text-sm font-extrabold text-[#0F172A]">
+                            {getTableGuests(table)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          aria-label="زيادة عدد الضيوف"
+                          onClick={() => updateTableGuests(table, 1)}
+                          className="h-9 w-9 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white flex items-center justify-center transition-colors cursor-pointer"
+                          title="زيادة الضيوف"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end gap-0.5 shrink-0">
-                    <StatusIndicator
-                      label={isIdleAlert ? 'متأخرة' : isOccupied ? 'مشغولة' : activeRes ? 'محجوزة' : 'شاغرة'}
-                      tone={isIdleAlert ? 'danger' : isOccupied ? 'warning' : activeRes ? 'info' : 'success'}
-                    />
-                    {isOccupied && billRequestedTables[table.id] && (
-                      <span className="text-[10px] font-bold text-[#0F172A]">
-                        طلب الشيك
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Waiter Assignment Row */}
-                <div className="mt-2.5 flex items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9] text-[11px]">
-                  <span className="text-[#64748B] font-semibold flex items-center gap-1.5">
-                    <UserCheck className="h-3.5 w-3.5 text-[#475569]" />
-                    <span>الكابتن:</span>
-                  </span>
-                  <select
-                    aria-label={`الكابتن المسؤول عن طاولة ${table.tableNumber}`}
-                    value={getTableWaiter(table, idx)}
-                    onChange={(e) => assignWaiterToTable(table.id, e.target.value)}
-                    className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-lg px-2 py-1 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A] cursor-pointer"
-                  >
-                    {WAITERS_LIST.map((w) => (
-                      <option key={w} value={w}>
-                        {w}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Tier 2: Interactive Architectural Table Graphic + Live Guest Counter */}
-                <div className="my-2.5 py-2 px-2 bg-[#F8FAFC] rounded-xl flex items-center justify-between gap-2">
-                  <DiningTableGraphic
-                    tableNumber={table.tableNumber}
-                    guestCount={getTableGuests(table)}
-                    capacity={table.capacity}
-                    status={
-                      isIdleAlert
-                        ? 'alert'
-                        : isOccupied
-                        ? 'occupied'
-                        : activeRes
-                        ? 'reserved'
-                        : 'available'
-                    }
-                    size="sm"
-                  />
-
-                  <div className="flex flex-col items-end gap-1.5">
-                    <span className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
-                      <Users className="h-3 w-3 text-[#64748B]" />
-                      <span>الضيوف</span>
-                    </span>
-                    <div className="inline-flex items-center gap-1 bg-white rounded-xl border border-[#E5E7EB] p-1">
-                      <button
-                        type="button"
-                        aria-label="تقليل عدد الضيوف"
-                        onClick={() => updateTableGuests(table, -1)}
-                        disabled={getTableGuests(table) <= 1}
-                        className="h-7 w-7 rounded-lg bg-[#F1F5F9] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
-                        title="تقليل الضيوف"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-
-                      <div className="min-w-[48px] text-center px-1">
-                        <span className="font-mono tabular-nums text-sm font-extrabold text-[#0F172A]">
-                          {getTableGuests(table)}
+                  {/* Occupied details / Reservation preview */}
+                  {isOccupied && table.activeOrder ? (
+                    <div className="py-1.5 space-y-2 text-xs border-t border-[#F1F5F9]">
+                      <div className="flex items-center justify-between text-[#475569] pt-1">
+                        <span
+                          className={`flex items-center gap-1 text-[11px] font-bold ${
+                            isIdleAlert ? 'text-rose-700' : 'text-[#475569]'
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5 text-amber-600" />
+                          <span>منذ <span className="font-mono tabular-nums">{elapsedMins}</span> دقيقة</span>
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#64748B]">
+                          <span className="font-mono tabular-nums">{getTableGuests(table)}</span> أفراد
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        aria-label="زيادة عدد الضيوف"
-                        onClick={() => updateTableGuests(table, 1)}
-                        className="h-7 w-7 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white flex items-center justify-center transition-colors cursor-pointer"
-                        title="زيادة الضيوف"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Occupied details / Reservation preview */}
-                {isOccupied && table.activeOrder ? (
-                  <div className="py-1.5 space-y-2 text-xs border-t border-[#F1F5F9]">
-                    <div className="flex items-center justify-between text-[#475569] pt-1">
-                      <span
-                        className={`flex items-center gap-1 text-[11px] font-bold ${
-                          isIdleAlert ? 'text-rose-700' : 'text-[#475569]'
-                        }`}
-                      >
-                        <Clock className="h-3.5 w-3.5 text-amber-600" />
-                        <span>منذ <span className="font-mono tabular-nums">{elapsedMins}</span> دقيقة</span>
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#64748B]">
-                        <span className="font-mono tabular-nums">{getTableGuests(table)}</span> أفراد
-                      </span>
-                    </div>
-
-                    {isIdleAlert && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-[11px] text-rose-700 font-semibold">
-                        مضى أكثر من ساعة — يُنصح بمتابعة الطاولة
-                      </div>
-                    )}
-
-                    {table.activeOrder.customerName && (
-                      <div className="text-[11px] text-[#0F172A] font-semibold truncate">
-                        العميل: {table.activeOrder.customerName}
-                      </div>
-                    )}
-
-                    <div className="divide-y divide-[#F1F5F9] border-y border-[#F1F5F9] py-1">
-                      {table.activeOrder.items.slice(0, 3).map((item, i) => (
-                        <div key={i} className="flex justify-between py-1 text-[11px] text-[#0F172A]">
-                          <span className="truncate max-w-[145px] font-medium">
-                            <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
-                          </span>
-                          <span className="font-mono tabular-nums font-bold text-[#475569]">
-                            {(item.quantity * item.product.price).toFixed(0)} ج.م
-                          </span>
+                      {isIdleAlert && (
+                        <div className="px-2.5 py-1.5 rounded-md bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold">
+                          مضى أكثر من ساعة — يُنصح بمتابعة الطاولة
                         </div>
-                      ))}
-                      {table.activeOrder.items.length > 3 && (
-                        <div className="text-[11px] text-amber-700 font-semibold pt-1">
-                          + <span className="font-mono tabular-nums">{table.activeOrder.items.length - 3}</span> أصناف أخرى...
+                      )}
+
+                      {table.activeOrder.customerName && (
+                        <div className="text-[11px] text-[#0F172A] font-semibold truncate">
+                          العميل: {table.activeOrder.customerName}
+                        </div>
+                      )}
+
+                      <div className="divide-y divide-[#F1F5F9] border-y border-[#F1F5F9] py-1">
+                        {table.activeOrder.items.slice(0, 3).map((item, i) => (
+                          <div key={i} className="flex justify-between py-1 text-[11px] text-[#0F172A]">
+                            <span className="truncate max-w-[145px] font-medium">
+                              <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
+                            </span>
+                            <span className="font-mono tabular-nums font-bold text-[#475569]">
+                              {(item.quantity * item.product.price).toFixed(0)} ج.م
+                            </span>
+                          </div>
+                        ))}
+                        {table.activeOrder.items.length > 3 && (
+                          <div className="text-[11px] text-amber-700 font-semibold pt-1">
+                            + <span className="font-mono tabular-nums">{table.activeOrder.items.length - 3}</span> أصناف أخرى...
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[#64748B] text-xs font-semibold">حساب الأصناف:</span>
+                        <span className="font-mono tabular-nums font-extrabold text-[#0F172A] text-base">
+                          {table.activeOrder.subtotal.toFixed(2)} ج.م
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-2 border-t border-[#F1F5F9] text-center">
+                      {activeRes ? (
+                        <div className="w-full p-2.5 rounded-md bg-sky-50/70 border border-sky-200 text-right space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-sky-900">
+                              محجوزة (<span className="font-mono tabular-nums">{activeRes.time}</span>)
+                            </span>
+                            {activeRes.deposit > 0 && (
+                              <span className="text-[11px] font-bold text-emerald-700">
+                                عربون: <span className="font-mono tabular-nums">{activeRes.deposit}</span> ج.م
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-bold text-[#0F172A] text-xs">
+                            {activeRes.customerName}
+                          </div>
+                          <div className="text-[11px] text-[#64748B] flex items-center gap-1.5">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            <span className="font-mono tabular-nums">{activeRes.phone}</span>
+                            <span aria-hidden="true">·</span>
+                            <span><span className="font-mono tabular-nums">{activeRes.guests}</span> ضيوف</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-md py-2 px-3 w-full">
+                          الطاولة جاهزة لاستقبال (<span className="font-mono tabular-nums">{getTableGuests(table)}</span> ضيوف)
                         </div>
                       )}
                     </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[#64748B] text-xs font-semibold">حساب الأصناف:</span>
-                      <span className="font-mono tabular-nums font-extrabold text-[#0F172A] text-base">
-                        {table.activeOrder.subtotal.toFixed(2)} ج.م
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-2 border-t border-[#F1F5F9] text-center">
-                    {activeRes ? (
-                      <div className="w-full p-2.5 rounded-xl bg-sky-50/70 text-right space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-sky-900">
-                            محجوزة (<span className="font-mono tabular-nums">{activeRes.time}</span>)
-                          </span>
-                          {activeRes.deposit > 0 && (
-                            <span className="text-[11px] font-bold text-emerald-700">
-                              عربون: <span className="font-mono tabular-nums">{activeRes.deposit}</span> ج.م
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-bold text-[#0F172A] text-xs">
-                          {activeRes.customerName}
-                        </div>
-                        <div className="text-[11px] text-[#64748B] flex items-center gap-1.5">
-                          <Phone className="h-3 w-3 shrink-0" />
-                          <span className="font-mono tabular-nums">{activeRes.phone}</span>
-                          <span aria-hidden="true">·</span>
-                          <span><span className="font-mono tabular-nums">{activeRes.guests}</span> ضيوف</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/70 rounded-xl py-2 px-3 w-full">
-                        الطاولة جاهزة لاستقبال (<span className="font-mono tabular-nums">{getTableGuests(table)}</span> ضيوف)
-                      </div>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
-              {/* Tier 3: Actions Footer */}
-              <div className="pt-3 border-t border-[#E5E7EB] space-y-1.5">
+              {/* Tier 3: Touch-First Actions Dock */}
+              <div className="p-3 border-t border-[#E0E0E0] bg-[#F8FAFC] space-y-1.5">
                 {isOccupied ? (
                   <>
                     <div className="flex gap-1.5">
@@ -687,7 +698,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                             capacity: getTableGuests(table),
                           })
                         }
-                        className="flex-1 py-2 px-2 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#E5E7EB] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 min-h-[40px] px-2 rounded-md bg-white hover:bg-[#F1F5F9] text-[#0F172A] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
                         title="إضافة أصناف للطاولة"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -703,7 +714,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           }));
                           setPreCheckTable(table);
                         }}
-                        className="py-2 px-2.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#E5E7EB] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="min-h-[40px] px-2.5 rounded-md bg-white hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
                         title="طباعة شيك مبدئي لمراجعة العميل قبل الدفع (Guest Check)"
                       >
                         <Printer className="h-3.5 w-3.5" />
@@ -714,7 +725,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openMoveMergeModal(table)}
-                          className="py-2 px-2.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#E5E7EB] whitespace-nowrap shrink-0 cursor-pointer"
+                          className="min-h-[40px] px-2.5 rounded-md bg-white hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
                           title="نقل أو دمج الطاولة"
                         >
                           <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -726,7 +737,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openTableCheckoutModal(table)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[46px] px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       title="تحصيل حساب الطاولة"
                     >
                       <Split className="h-4 w-4" />
@@ -742,7 +753,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         capacity: getTableGuests(table),
                       })
                     }
-                    className="w-full py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="pos-touch-btn w-full min-h-[46px] px-3 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RealTableIcon className="h-4 w-4" />
                     <span>فتح طاولة (<span className="font-mono tabular-nums">{getTableGuests(table)}</span> ضيوف)</span>

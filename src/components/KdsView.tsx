@@ -370,7 +370,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
           description="أي فاتورة جديدة من الكاشير ستظهر هنا فوراً مع تنبيه صوتي وتوزيع تلقائي حسب محطة التحضير."
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
           {displayedTickets.map((ticket) => {
             const isLate = ticket.elapsedMinutes >= 7 && ticket.status !== 'delivered';
             const isMedium =
@@ -386,6 +386,16 @@ export const KdsView: React.FC<KdsViewProps> = ({
                 : ticket.status === 'ready'
                 ? 'bg-emerald-600 border-b border-emerald-600 text-white'
                 : 'bg-[#F8FAFC] border-b border-[#E5E7EB] text-[#475569]';
+
+            const topBandColor = isLate
+              ? 'bg-rose-600'
+              : ticket.status === 'new'
+              ? 'bg-amber-500'
+              : ticket.status === 'preparing'
+              ? 'bg-sky-500'
+              : ticket.status === 'ready'
+              ? 'bg-emerald-500'
+              : 'bg-slate-400';
 
             const visibleItems =
               stationFilter === 'all'
@@ -415,18 +425,19 @@ export const KdsView: React.FC<KdsViewProps> = ({
             return (
               <div
                 key={ticket.id}
-                className={`md3-card-interactive overflow-hidden flex flex-col justify-between ${
+                className={`rounded-lg border bg-white overflow-hidden flex flex-col justify-between ${
                   isLate
-                    ? 'border-rose-400 ring-1 ring-rose-500/20'
+                    ? 'border-rose-400'
                     : ticket.status === 'new'
                     ? 'border-amber-300'
-                    : ''
+                    : 'border-[#CBD5E1]'
                 }`}
               >
                 <div>
+                  <div className={`h-1.5 w-full ${topBandColor}`} />
                   {/* Tier 1: Ticket Status Top Banner */}
                   <div
-                    className={`px-4 py-3.5 flex items-center justify-between gap-2 ${headerBarColor}`}
+                    className={`px-4 py-3 flex items-center justify-between gap-2 ${headerBarColor}`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -448,14 +459,14 @@ export const KdsView: React.FC<KdsViewProps> = ({
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span
-                        className={`text-xs font-mono tabular-nums font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${
+                        className={`text-xs font-mono tabular-nums font-bold px-2 py-0.5 rounded-[4px] flex items-center gap-1 ${
                           isLate
                             ? 'bg-rose-600 text-white'
                             : isMedium
                             ? 'bg-amber-200/80 text-amber-950'
                             : ticket.status === 'preparing' || ticket.status === 'ready'
                             ? 'bg-white/15 text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#0F172A]'
+                            : 'bg-white border border-[#CBD5E1] text-[#0F172A]'
                         }`}
                       >
                         <Clock className="h-3 w-3" />
@@ -472,7 +483,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Tier 2: Ticket Line Items (Interactive check-off per item for chef/barista) */}
+                  {/* Tier 2: Ticket Line Items (Interactive 48px touch check-off per item for chef/barista) */}
                   <div className="divide-y divide-[#E5E7EB]">
                     {visibleItems.map((item, idx) => {
                       const itemStation = classifyItemStation(item.name);
@@ -482,7 +493,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           key={idx}
                           type="button"
                           onClick={() => toggleItemChecked(ticket.id, idx)}
-                          className={`w-full text-right px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
+                          className={`w-full min-h-[48px] text-right px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
                             isItemDone
                               ? 'bg-emerald-50/50 opacity-75'
                               : 'bg-white hover:bg-[#F8FAFC]'
@@ -492,13 +503,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                className={`h-6 w-6 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
                                   isItemDone
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
                                     : 'bg-white border-[#CBD5E1] text-transparent'
                                 }`}
                               >
-                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                <Check className="h-4 w-4 stroke-[2.5]" />
                               </span>
                               <span
                                 className={`font-bold text-sm truncate ${
@@ -510,12 +521,12 @@ export const KdsView: React.FC<KdsViewProps> = ({
                                 {item.name}
                               </span>
                             </div>
-                            <span className="font-mono tabular-nums font-bold text-xs text-white bg-[#0F172A] px-2 py-0.5 rounded-lg shrink-0">
+                            <span className="font-mono tabular-nums font-extrabold text-xs text-white bg-[#0F172A] px-2.5 py-1 rounded-[4px] shrink-0">
                               ×{item.quantity}
                             </span>
                           </div>
 
-                          <div className="text-[11px] font-medium text-[#64748B] pr-7">
+                          <div className="text-[11px] font-medium text-[#64748B] pr-8">
                             {itemStation === 'bar'
                               ? 'قسم البار والمشروبات'
                               : itemStation === 'kitchen'
@@ -524,13 +535,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           </div>
 
                           {item.grind && (
-                            <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-medium mr-7">
+                            <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-[4px] font-medium mr-8">
                               الطحن / التحضير: {item.grind}
                             </div>
                           )}
 
                           {item.notes && (
-                            <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg font-medium mr-7">
+                            <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-[4px] font-medium mr-8">
                               ملاحظة: {item.notes}
                             </div>
                           )}
@@ -540,13 +551,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Tier 3: Action Footer */}
-                <div className="p-3.5 border-t border-[#E5E7EB] bg-[#F8FAFC]">
+                {/* Tier 3: Touch-First Kitchen Bump Action Footer */}
+                <div className="p-3 border-t border-[#E0E0E0] bg-[#F8FAFC]">
                   {ticket.status === 'new' && (
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'preparing')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="h-4 w-4 fill-white" />
                       <span>بدء التحضير الآن</span>
@@ -557,7 +568,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'ready')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-md bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>الطلب جاهز على الكاونتر</span>
@@ -568,7 +579,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'delivered')}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCheck className="h-4 w-4" />
                       <span>تأكيد تسليم الطلب للعميل</span>
@@ -585,7 +596,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                         );
                         setTimeout(() => setRecalledBanner(null), 3000);
                       }}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[44px] flex items-center justify-center gap-2 rounded-md bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#CBD5E1] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="h-4 w-4 text-amber-600" />
                       <span>إعادة استرجاع الطلب للشاشة النشطة (Recall)</span>

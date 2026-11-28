@@ -7,6 +7,14 @@ import {
 } from 'lucide-react';
 import { Order, Expense, Product, Currency, Dialect } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import {
+  getOrderCOGS,
+  getOrderNetRevenueExTaxAndDelivery,
+  isOperatingExpense,
+  resolveCanonicalExpenseDate,
+  resolveCanonicalOrderDate,
+} from '../utils/accountingEngine';
+import { roundMoney } from '../utils/money';
 
 interface ExecutiveFinancialChartsProps {
   orders: Order[];
@@ -42,52 +50,6 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
   const [chartType, setChartType] = useState<ChartDisplayType>('area_trend');
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
 
-  // Build product cost lookup map
-  const productCostMap = useMemo(() => {
-    const map = new Map<string, number>();
-    products.forEach((p) => {
-      map.set(p.id, p.cost || 0);
-    });
-    return map;
-  }, [products]);
-
-  // Parse real dates from orders & expenses without injecting synthetic numbers
-  const resolveOrderDate = (ord: Order): Date | null => {
-    if (ord.createdAtIso) {
-      const parsed = new Date(ord.createdAtIso);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    const raw = (ord.timestamp || '').trim();
-    if (!raw) return null;
-    if (raw.includes('اليوم')) return new Date();
-    if (raw.includes('أمس') || raw.includes('امس')) {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      return y;
-    }
-    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-      const parsed = new Date(raw);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
-      return new Date();
-    }
-    return null;
-  };
-
-  const resolveExpenseDate = (exp: Expense): Date | null => {
-    const raw = (exp.date || '').trim();
-    if (!raw) return null;
-    if (raw.includes('اليوم')) return new Date();
-    if (raw.includes('أمس') || raw.includes('امس')) {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      return y;
-    }
-    const parsed = new Date(raw);
-    return !Number.isNaN(parsed.getTime()) ? parsed : null;
-  };
-
   const getOrderHour = (ord: Order): number | null => {
     const ts = ord.timestamp || '';
     const matchH = ts.match(/(\d+):/);
@@ -99,28 +61,32 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       if (isAM && ordH === 12) ordH = 0;
       return ordH;
     }
-    const d = resolveOrderDate(ord);
+    const d = resolveCanonicalOrderDate(ord);
     return d ? d.getHours() : null;
   };
 
-  // Aggregate time series strictly from real orders & expenses
+  // Aggregate time series strictly from real orders & operating expenses (ex-VAT revenue & exact COGS)
   const timeSeriesData: TimePointData[] = useMemo(() => {
     const now = new Date();
     const todayKey = now.toDateString();
     const completedOrders = orders.filter((o) => o.status === 'completed');
+    const operatingExpenses = expenses.filter(isOperatingExpense);
 
     if (horizon === 'today') {
       const todayOrders = completedOrders.filter((ord) => {
-        const d = resolveOrderDate(ord);
+        const d = resolveCanonicalOrderDate(ord);
         return d ? d.toDateString() === todayKey : false;
       });
-      const todayExpensesTotal = expenses
+      const todayExpensesTotal = operatingExpenses
         .filter((exp) => {
-          const d = resolveExpenseDate(exp);
+          const d = resolveCanonicalExpenseDate(exp);
           return d ? d.toDateString() === todayKey : false;
         })
         .reduce((sum, exp) => sum + exp.amount, 0);
-      const totalTodayRev = todayOrders.reduce((sum, o) => sum + o.total, 0);
+      const totalTodayRev = todayOrders.reduce(
+        (sum, o) => sum + getOrderNetRevenueExTaxAndDelivery(o),
+        0
+      );
 
       const blocks: TimePointData[] = [];
       for (let h = 8; h <= 22; h += 2) {
@@ -139,12 +105,9 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
           const ordH = getOrderHour(ord);
           const matchesFirstBlock = ordH !== null && ordH < 8 && h === 8;
           if ((ordH !== null && ordH >= startH && ordH < endH) || matchesFirstBlock) {
-            blockRev += ord.total;
+            blockRev += getOrderNetRevenueExTaxAndDelivery(ord);
             blockOrdersCount += 1;
-            ord.items.forEach((it) => {
-              const cost = productCostMap.get(it.product.id) ?? it.product.cost ?? 0;
-              blockCogs += cost * it.quantity;
-            });
+            blockCogs += getOrderCOGS(ord);
           }
         });
 
@@ -161,11 +124,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         blocks.push({
           label: displayLabel,
           shortLabel,
-          revenue: Math.round(blockRev),
-          cogs: Math.round(blockCogs),
-          expenses: Math.round(blockExp),
-          totalCost: Math.round(totalCost),
-          netProfit: Math.round(netProfit),
+          revenue: roundMoney(blockRev),
+          cogs: roundMoney(blockCogs),
+          expenses: roundMoney(blockExp),
+          totalCost: roundMoney(totalCost),
+          netProfit: roundMoney(netProfit),
           ordersCount: blockOrdersCount,
           marginPct: Math.round(marginPct),
         });
@@ -190,20 +153,17 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         let dayOrdersCount = 0;
 
         completedOrders.forEach((ord) => {
-          const ordDate = resolveOrderDate(ord);
+          const ordDate = resolveCanonicalOrderDate(ord);
           if (ordDate && ordDate.toDateString() === dayKey) {
-            dayRev += ord.total;
+            dayRev += getOrderNetRevenueExTaxAndDelivery(ord);
             dayOrdersCount += 1;
-            ord.items.forEach((it) => {
-              const cost = productCostMap.get(it.product.id) ?? it.product.cost ?? 0;
-              dayCogs += cost * it.quantity;
-            });
+            dayCogs += getOrderCOGS(ord);
           }
         });
 
-        const dayExp = expenses
+        const dayExp = operatingExpenses
           .filter((exp) => {
-            const expDate = resolveExpenseDate(exp);
+            const expDate = resolveCanonicalExpenseDate(exp);
             return expDate ? expDate.toDateString() === dayKey : false;
           })
           .reduce((sum, exp) => sum + exp.amount, 0);
@@ -215,11 +175,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         days.push({
           label: `${dayOfWeek} (${dateStr})${isToday ? ' - اليوم' : ''}`,
           shortLabel: isToday ? 'اليوم' : dayOfWeek,
-          revenue: Math.round(dayRev),
-          cogs: Math.round(dayCogs),
-          expenses: Math.round(dayExp),
-          totalCost: Math.round(totalCost),
-          netProfit: Math.round(netProfit),
+          revenue: roundMoney(dayRev),
+          cogs: roundMoney(dayCogs),
+          expenses: roundMoney(dayExp),
+          totalCost: roundMoney(totalCost),
+          netProfit: roundMoney(netProfit),
           ordersCount: dayOrdersCount,
           marginPct: Math.round(marginPct),
         });
@@ -255,7 +215,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       let bucketExp = 0;
 
       completedOrders.forEach((ord) => {
-        const ordDate = resolveOrderDate(ord);
+        const ordDate = resolveCanonicalOrderDate(ord);
         if (!ordDate) return;
         const ordDayStart = new Date(
           ordDate.getFullYear(),
@@ -264,17 +224,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         ).getTime();
         const diffDays = Math.floor((todayStart - ordDayStart) / dayMs);
         if (diffDays >= minDaysAgo && diffDays <= maxDaysAgo) {
-          bucketRev += ord.total;
+          bucketRev += getOrderNetRevenueExTaxAndDelivery(ord);
           bucketOrdersCount += 1;
-          ord.items.forEach((it) => {
-            const cost = productCostMap.get(it.product.id) ?? it.product.cost ?? 0;
-            bucketCogs += cost * it.quantity;
-          });
+          bucketCogs += getOrderCOGS(ord);
         }
       });
 
-      expenses.forEach((exp) => {
-        const expDate = resolveExpenseDate(exp);
+      operatingExpenses.forEach((exp) => {
+        const expDate = resolveCanonicalExpenseDate(exp);
         if (!expDate) return;
         const expDayStart = new Date(
           expDate.getFullYear(),
@@ -294,17 +251,17 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       buckets.push({
         label: bucketName,
         shortLabel: b === 0 ? 'الحالية' : `فترة -${b}`,
-        revenue: Math.round(bucketRev),
-        cogs: Math.round(bucketCogs),
-        expenses: Math.round(bucketExp),
-        totalCost: Math.round(totalCost),
-        netProfit: Math.round(netProfit),
+        revenue: roundMoney(bucketRev),
+        cogs: roundMoney(bucketCogs),
+        expenses: roundMoney(bucketExp),
+        totalCost: roundMoney(totalCost),
+        netProfit: roundMoney(netProfit),
         ordersCount: bucketOrdersCount,
         marginPct: Math.round(marginPct),
       });
     }
     return buckets;
-  }, [horizon, orders, expenses, productCostMap]);
+  }, [horizon, orders, expenses, products]);
 
   // Aggregate totals for the selected period
   const periodTotals = useMemo(() => {
@@ -445,7 +402,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
             <button
               type="button"
               onClick={() => setChartType('area_trend')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'area_trend' ? 'is-active' : ''
               }`}
             >
@@ -456,7 +413,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
             <button
               type="button"
               onClick={() => setChartType('bar_compare')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'bar_compare' ? 'is-active' : ''
               }`}
             >
@@ -467,7 +424,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
             <button
               type="button"
               onClick={() => setChartType('margin_pnl')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 chartType === 'margin_pnl' ? 'is-active' : ''
               }`}
             >
@@ -490,8 +447,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   setHorizon(t.id as TimeHorizon);
                   setHoveredPointIndex(null);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  horizon === t.id ? '!bg-[#0F172A] !text-white' : ''
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  horizon === t.id ? 'is-active' : ''
                 }`}
               >
                 {t.label}
@@ -502,7 +459,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
       </div>
 
       {/* SUMMARY EXECUTIVE LEDGER STRIP (Unified Hairline Cells — No Nested Cards) */}
-      <div className="my-5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+      <div className="my-5 rounded-[4px] border border-[#C6C6C6] bg-[#F8FAFC] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#C6C6C6]">
         <div className="p-4 flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>مبيعات الفترة</span>

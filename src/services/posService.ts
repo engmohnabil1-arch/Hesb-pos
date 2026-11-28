@@ -26,6 +26,15 @@ import {
   sumMoney,
 } from '../utils/money';
 import {
+  getEffectiveOrderTax,
+  getEffectiveOrderTotal,
+  getLastClosedShiftTimestampMs,
+  getOrderCreditReceivable,
+  resolveInvoiceTimestampMs,
+  resolvePartialRefundTimestampMs,
+  resolveRefundTimestampMs,
+} from '../utils/accountingEngine';
+import {
   commitOrderStockDeduction,
   rollbackStockSnapshot,
   validateOrderStockAvailability,
@@ -135,47 +144,6 @@ export interface ShiftExpectedSummary {
 }
 
 let saleCommitLockUntilMs = 0;
-
-function parseZReportTimestampMs(zReport: ShiftZReport): number {
-  if (zReport.createdAtIso) {
-    const isoTs = Date.parse(zReport.createdAtIso);
-    if (Number.isFinite(isoTs)) return isoTs;
-  }
-  const idStr = String(zReport.id || '').trim();
-  const match = /^z(?:-report)?-(\d+)/.exec(idStr);
-  if (match) {
-    const ts = Number(match[1]);
-    if (Number.isFinite(ts)) return ts;
-  }
-  const dateTs = zReport.date ? Date.parse(zReport.date) : NaN;
-  return Number.isFinite(dateTs) ? dateTs : 0;
-}
-
-function resolveInvoiceTimestampMs(invoice: Invoice): number {
-  if (invoice.createdAtIso) {
-    const isoTs = Date.parse(invoice.createdAtIso);
-    if (Number.isFinite(isoTs)) return isoTs;
-  }
-  const match = /^(?:ord|refund)-(?:[a-z]+-)?(\d+)/i.exec(String(invoice.id || ''));
-  if (match) {
-    const idTs = Number(match[1]);
-    if (Number.isFinite(idTs)) return idTs;
-  }
-  const rawTs = String(invoice.timestamp || '').trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(rawTs)) {
-    const parsed = Date.parse(rawTs);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return NaN;
-}
-
-function resolveRefundTimestampMs(invoice: Invoice): number {
-  if (invoice.refundedAtIso) {
-    const ts = Date.parse(invoice.refundedAtIso);
-    if (Number.isFinite(ts)) return ts;
-  }
-  return resolveInvoiceTimestampMs(invoice);
-}
 
 export function addItemToCart(
   currentCart: readonly CartItem[],
@@ -695,12 +663,7 @@ export function calculateShiftExpectedSummary(params: {
   openingFloat: number;
   totalExpensesAndPayouts: number;
 }): ShiftExpectedSummary {
-  let lastClosedShiftMs = 0;
-  for (const zReport of params.zReports) {
-    if (zReport.branch && zReport.branch !== params.branchName) continue;
-    const ts = parseZReportTimestampMs(zReport);
-    if (ts > lastClosedShiftMs) lastClosedShiftMs = ts;
-  }
+  const lastClosedShiftMs = getLastClosedShiftTimestampMs(params.zReports, params.branchName);
 
   const currentShiftOrders = params.orders.filter((invoice) => {
     if (invoice.branch && invoice.branch !== params.branchName) return false;
@@ -728,6 +691,24 @@ export function calculateShiftExpectedSummary(params: {
     );
   });
 
+  const priorShiftPartialAdjustmentsInCurrentShift = params.orders.filter((invoice) => {
+    if (invoice.status !== 'completed') return false;
+    if (invoice.branch && invoice.branch !== params.branchName) return false;
+    if (lastClosedShiftMs <= 0) return false;
+    const hasPartialOrExchange =
+      (invoice.partialRefundAmount || 0) > 0 ||
+      (invoice.partialRefundCashOutflow || 0) > 0 ||
+      (invoice.exchangeAdditionalCash || 0) > 0;
+    if (!hasPartialOrExchange) return false;
+    const origTs = resolveInvoiceTimestampMs(invoice);
+    const adjTs = resolvePartialRefundTimestampMs(invoice);
+    return (
+      (!Number.isFinite(origTs) || origTs <= lastClosedShiftMs) &&
+      Number.isFinite(adjTs) &&
+      adjTs > lastClosedShiftMs
+    );
+  });
+
   const completedOrders = currentShiftOrders.filter((invoice) => invoice.status === 'completed');
   const sameShiftRefunds = currentShiftOrders.filter(
     (invoice) => invoice.status === 'refunded' && !invoice.isRefundCreditNote
@@ -747,14 +728,29 @@ export function calculateShiftExpectedSummary(params: {
   let tamaraSales = 0;
   let creditSales = 0;
   let aggregatorSales = 0;
+  let sameShiftPartialCashOutflow = 0;
+  let sameShiftPartialRefundTotal = 0;
 
   for (const invoice of completedOrders) {
     const isAggregator = Boolean(
       invoice.aggregatorPlatform && invoice.aggregatorPlatform !== 'direct'
     );
     if (isAggregator) {
-      aggregatorSales = addMoney(aggregatorSales, invoice.total);
+      aggregatorSales = addMoney(aggregatorSales, getEffectiveOrderTotal(invoice));
       continue;
+    }
+
+    const exchangeExtraCash = Math.max(0, invoice.exchangeAdditionalCash || 0);
+    if (exchangeExtraCash > 0) {
+      cashSales = addMoney(cashSales, exchangeExtraCash);
+    }
+    const partialCashOut = Math.max(0, invoice.partialRefundCashOutflow || 0);
+    if (partialCashOut > 0) {
+      sameShiftPartialCashOutflow = addMoney(sameShiftPartialCashOutflow, partialCashOut);
+    }
+    const partialRefundAmt = Math.max(0, invoice.partialRefundAmount || 0);
+    if (partialRefundAmt > 0) {
+      sameShiftPartialRefundTotal = addMoney(sameShiftPartialRefundTotal, partialRefundAmt);
     }
 
     const pm = invoice.paymentMethod;
@@ -782,10 +778,7 @@ export function calculateShiftExpectedSummary(params: {
       tamaraSales = addMoney(tamaraSales, invoice.total);
     } else if (pm === 'credit') {
       const paidNow = Math.min(invoice.total, Math.max(0, invoice.paidAmount ?? 0));
-      const dueAmount =
-        invoice.creditDueAmount !== undefined
-          ? invoice.creditDueAmount
-          : Math.max(0, subtractMoney(invoice.total, paidNow));
+      const dueAmount = getOrderCreditReceivable(invoice);
       if (paidNow > 0) cashSales = addMoney(cashSales, paidNow);
       if (dueAmount > 0) creditSales = addMoney(creditSales, dueAmount);
     } else if (pm === 'split') {
@@ -802,10 +795,35 @@ export function calculateShiftExpectedSummary(params: {
     }
   }
 
-  // Group into Shift Closing settlement buckets (preserving granular breakdown too)
-  // Fawry (cash/ref network) and Aman (BNPL/installment financing) remain in their dedicated buckets
-  const visaSales = sumMoney([cardOnlySales, madaSales, applePaySales]);
-  const instapaySales = sumMoney([instapayOnlySales, vodafoneCashSales, stcPaySales]);
+  let priorShiftPartialCashOutflow = 0;
+  let priorShiftPartialRefundTotal = 0;
+  let priorShiftPartialTaxRefund = 0;
+  let priorShiftExchangeCashIn = 0;
+  for (const pInv of priorShiftPartialAdjustmentsInCurrentShift) {
+    priorShiftPartialCashOutflow = addMoney(
+      priorShiftPartialCashOutflow,
+      Math.max(0, pInv.partialRefundCashOutflow || 0)
+    );
+    priorShiftPartialRefundTotal = addMoney(
+      priorShiftPartialRefundTotal,
+      Math.max(0, pInv.partialRefundAmount || 0)
+    );
+    priorShiftPartialTaxRefund = addMoney(
+      priorShiftPartialTaxRefund,
+      Math.max(0, pInv.partialRefundTaxAmount || 0)
+    );
+    priorShiftExchangeCashIn = addMoney(
+      priorShiftExchangeCashIn,
+      Math.max(0, pInv.exchangeAdditionalCash || 0)
+    );
+  }
+  if (priorShiftExchangeCashIn > 0) {
+    cashSales = addMoney(cashSales, priorShiftExchangeCashIn);
+  }
+
+  // Group into the 3 Shift Closing settlement inputs (Cash, Visa/Cards/Fawry, InstaPay/Wallets/Aman)
+  const visaSales = sumMoney([cardOnlySales, madaSales, applePaySales, fawrySales]);
+  const instapaySales = sumMoney([instapayOnlySales, vodafoneCashSales, stcPaySales, amanSales]);
 
   // Subtract cash refunded in THIS shift for orders that originated in PREVIOUS shifts
   let priorShiftCashRefundOutflow = 0;
@@ -821,26 +839,50 @@ export function calculateShiftExpectedSummary(params: {
     }
   }
 
-  const taxTotalCollected = sumMoney(completedOrders.map((inv) => inv.taxAmount || 0));
+  const taxTotalCollected = Math.max(
+    0,
+    subtractMoney(
+      sumMoney(completedOrders.map((inv) => getEffectiveOrderTax(inv))),
+      priorShiftPartialTaxRefund
+    )
+  );
   const serviceChargeCollected = sumMoney(
     completedOrders.map((inv) => inv.serviceChargeAmount || 0)
   );
   const taxExemptSalesTotal = sumMoney(completedOrders.map((inv) => inv.taxExemptAmount || 0));
-  const refundsTotal = sumMoney(refundedOrders.map((inv) => inv.total || 0));
-  const refundsCount = refundedOrders.length;
+  const refundsTotal = sumMoney([
+    ...refundedOrders.map((inv) => inv.total || 0),
+    sameShiftPartialRefundTotal,
+    priorShiftPartialRefundTotal,
+  ]);
+  const refundsCount =
+    refundedOrders.length +
+    completedOrders.filter((inv) => (inv.partialRefundAmount || 0) > 0).length +
+    priorShiftPartialAdjustmentsInCurrentShift.filter((inv) => (inv.partialRefundAmount || 0) > 0).length;
 
-  const totalShiftSales = sumMoney(completedOrders.map((inv) => inv.total));
+  const totalShiftSales = Math.max(
+    0,
+    subtractMoney(
+      addMoney(sumMoney(completedOrders.map((inv) => getEffectiveOrderTotal(inv))), priorShiftExchangeCashIn),
+      priorShiftPartialRefundTotal
+    )
+  );
+  const totalCashOutflows = sumMoney([
+    params.totalExpensesAndPayouts,
+    priorShiftCashRefundOutflow,
+    sameShiftPartialCashOutflow,
+    priorShiftPartialCashOutflow,
+  ]);
   const expectedCashInDrawer = subtractMoney(
     addMoney(params.openingFloat, cashSales),
-    addMoney(params.totalExpensesAndPayouts, priorShiftCashRefundOutflow)
+    totalCashOutflows
   );
-  // Countable tenders physically reconciled by cashier at shift close (Cash drawer + Card/POS + Wallets)
-  // Deferred/receivable settlements (Tabby, Tamara, Aman, Store Credit, External Aggregators) are tracked in their own fields.
+  // Countable tenders physically reconciled by cashier at shift close (Cash drawer + Card/Fawry + Wallets/Aman)
+  // Deferred/receivable settlements (Tabby, Tamara, Store Credit, External Aggregators) are tracked separately.
   const totalExpectedAllMethods = sumMoney([
     expectedCashInDrawer,
     visaSales,
     instapaySales,
-    fawrySales,
   ]);
 
   return {

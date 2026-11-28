@@ -721,11 +721,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <div
-      className="min-h-screen w-full bg-[#F6F7F9] text-[#0F172A] flex flex-col justify-between select-none relative overflow-x-hidden font-sans"
+      className="min-h-screen w-full bg-[#E5E7EB] text-[#0F172A] flex flex-col justify-between select-none relative overflow-x-hidden font-sans"
       dir="rtl"
     >
       {/* TOP TERMINAL BAR — 3 ZONES */}
-      <header className="relative z-20 w-full px-4 sm:px-8 py-3 border-b border-[#E5E7EB] bg-white flex items-center justify-between gap-4">
+      <header className="relative z-20 w-full px-4 sm:px-8 py-3 border-b-2 border-[#0F172A] bg-white flex items-center justify-between gap-4">
         {/* Zone 1: Brand & Sector Context */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="shrink-0" title="منظومة حِسبة">
@@ -746,13 +746,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         {/* Zone 2: Live Time & Date */}
-        <div className="hidden md:flex items-center gap-2 text-xs text-[#64748B] whitespace-nowrap shrink-0">
-          <Clock className="h-3.5 w-3.5 text-[#94A3B8] shrink-0" />
+        <div className="hidden md:flex items-center gap-2 text-xs text-[#525252] whitespace-nowrap shrink-0">
+          <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
           <span dir="ltr" className="font-mono font-bold text-[#0F172A] tabular-nums">
             {timeFormattedStr}
           </span>
           <span className="text-slate-300" aria-hidden="true">|</span>
-          <span className="text-[11px] font-medium text-[#64748B] tabular-nums">
+          <span className="text-[11px] font-medium text-[#525252] tabular-nums">
             {gregorianDateStr}
           </span>
         </div>
@@ -763,12 +763,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <button
               type="button"
               onClick={onOpenDevicesModal}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 webSyncSession && webSyncConnected
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
                   : webSyncSession
-                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#475569] border-[#E5E7EB]'
+                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                  : 'bg-[#F4F4F4] hover:bg-[#EAECEF] text-[#334155] border-[#C6C6C6]'
               }`}
               title="إدارة ربط الأجهزة أونلاين"
             >
@@ -782,8 +782,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </span>
             </button>
           )}
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-1.5 text-xs font-semibold text-[#0F172A] shrink-0">
-            <MapPin className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+          <div className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#F4F4F4] border border-[#C6C6C6] px-3 py-1.5 text-xs font-bold text-[#0F172A] shrink-0">
+            <MapPin className="h-3.5 w-3.5 text-[#525252] shrink-0" />
             {branches.length > 1 ? (
               <select
                 value={activeBranch.id}
@@ -792,7 +792,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   if (found) onSelectBranch(found);
                 }}
                 aria-label="اختيار الفرع"
-                className="bg-transparent border-none text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer p-0"
+                className="bg-transparent border-none text-xs font-bold text-[#0F172A] focus:outline-none cursor-pointer p-0"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id} className="text-[#0F172A] bg-white">
@@ -809,10 +809,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <button
               type="button"
               onClick={onOpenLicenseModal}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 licenseState?.isActivated ?? isDeviceActivated
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
               }`}
             >
               <Key className="h-3.5 w-3.5 shrink-0" />
@@ -831,9 +831,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* MAIN EXECUTIVE TERMINAL FRAME */}
       <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center items-center">
-        <div className="w-full rounded-2xl bg-white border border-[#E5E7EB] shadow-[0_12px_32px_-12px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        <div className="w-full rounded-[4px] bg-white border border-[#94A3B8] border-t-4 border-t-[#0F172A] shadow-[0_8px_24px_-10px_rgba(15,23,42,0.16)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* RIGHT PANEL: STATION LEDGER & SHIFT SETUP (5 Cols) */}
-          <div className="lg:col-span-5 bg-[#F8FAFC] p-6 sm:p-7 border-b lg:border-b-0 lg:border-l border-[#E5E7EB] flex flex-col justify-between gap-6">
+          <div className="lg:col-span-5 bg-[#F4F4F4] p-6 sm:p-7 border-b lg:border-b-0 lg:border-l border-[#C6C6C6] flex flex-col justify-between gap-6">
             <div className="space-y-5">
               {/* Gate Heading */}
               <div className="space-y-1.5">
@@ -852,7 +852,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <h1 className="text-lg sm:text-xl font-extrabold text-[#0F172A] leading-snug">
                   {cafeName || brandInfo.nameAr}
                 </h1>
-                <p className="text-xs text-[#64748B] leading-relaxed">
+                <p className="text-xs text-[#525252] leading-relaxed">
                   {dedicatedMode === 'admin'
                     ? 'دخول مباشر إلى الإدارة المالية، المخازن، المشتريات، والتقارير المعتمدة للمالك ومدير الفرع.'
                     : dedicatedMode === 'pos'
@@ -865,7 +865,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               {/* Temporary Break or Last Shift Banner */}
               {isTemporaryBreakLock ? (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
+                <div className="p-3.5 rounded-[4px] bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold">
                     <PauseCircle className="h-4 w-4 text-amber-700 shrink-0" />
                     <span>الوردية مقفولة مؤقتاً للاستراحة</span>
@@ -875,7 +875,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </p>
                 </div>
               ) : lastClosedShiftMessage ? (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+                <div className="p-3.5 rounded-[4px] bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
                   <span>{lastClosedShiftMessage}</span>
                 </div>
@@ -883,23 +883,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               {/* Mode-Specific Structured Content */}
               {dedicatedMode === 'admin' || dedicatedMode === 'kds' ? (
-                <div className="rounded-xl bg-white border border-[#E5E7EB] divide-y divide-[#F1F5F9] overflow-hidden text-xs">
+                <div className="rounded-[4px] bg-white border border-[#C6C6C6] divide-y divide-[#E5E7EB] overflow-hidden text-xs">
                   <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#64748B] font-medium">الفرع النشط</span>
+                    <span className="text-[#525252] font-medium">الفرع النشط</span>
                     <span className="font-bold text-[#0F172A] truncate">{activeBranch.name}</span>
                   </div>
                   <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#64748B] font-medium">القطاع النشاطي</span>
+                    <span className="text-[#525252] font-medium">القطاع النشاطي</span>
                     <span className="font-bold text-[#0F172A] truncate">{luxurySector.shortAr}</span>
                   </div>
                   <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#64748B] font-medium">نطاق الصلاحية</span>
+                    <span className="text-[#525252] font-medium">نطاق الصلاحية</span>
                     <span className="font-bold text-[#0F172A]">
                       {dedicatedMode === 'admin' ? 'المالك ومدير الفرع' : 'طاقم المطبخ والتحضير'}
                     </span>
                   </div>
                   <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#64748B] font-medium">رقم المحطة</span>
+                    <span className="text-[#525252] font-medium">رقم المحطة</span>
                     <span className="font-mono tabular-nums font-bold text-[#0F172A]" dir="ltr">
                       {deviceSerial}
                     </span>
@@ -909,12 +909,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <>
                   {/* Cashier / Employee Selector */}
                   {!isTemporaryBreakLock && (
-                    <div className="space-y-2 pt-3 border-t border-[#E5E7EB]">
+                    <div className="space-y-2 pt-3 border-t border-[#C6C6C6]">
                       <div className="text-xs font-bold text-[#0F172A]">
                         كاشير النقطة / الوردية الحالية
                       </div>
                       {employees.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white px-3.5 py-3 text-[11px] text-[#64748B] leading-relaxed">
+                        <div className="rounded-[4px] border border-dashed border-[#94A3B8] bg-white px-3.5 py-3 text-[11px] text-[#525252] leading-relaxed">
                           لا يوجد موظفون مسجلون حالياً — يمكنك تسجيل الدخول برمز الـ PIN مباشرة وإضافة طاقم العمل لاحقاً من شاشة الموظفين.
                         </div>
                       ) : (
@@ -933,17 +933,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                   });
                                   setErrorMsg('');
                                 }}
-                                className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer flex items-center gap-2.5 ${
+                                className={`p-2.5 rounded-[4px] border text-right transition-all cursor-pointer flex items-center gap-2.5 ${
                                   isSelected
                                     ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                                    : 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
+                                    : 'bg-white hover:bg-[#EAECEF] text-[#0F172A] border-[#C6C6C6]'
                                 }`}
                               >
                                 <div
-                                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                                  className={`w-7 h-7 rounded-[4px] flex items-center justify-center font-bold text-xs shrink-0 ${
                                     isSelected
                                       ? 'bg-white/15 text-emerald-400'
-                                      : 'bg-[#F1F5F9] text-[#0F172A]'
+                                      : 'bg-[#F4F4F4] border border-[#D1D5DB] text-[#0F172A]'
                                   }`}
                                 >
                                   {emp.name.charAt(0)}
@@ -952,7 +952,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                   <div className="text-xs font-bold truncate">{emp.name}</div>
                                   <div
                                     className={`text-[10px] truncate ${
-                                      isSelected ? 'text-slate-300' : 'text-[#64748B]'
+                                      isSelected ? 'text-slate-300' : 'text-[#525252]'
                                     }`}
                                   >
                                     {emp.role === 'branch_manager' ? 'مدير فرع' : 'كاشير'}
@@ -967,7 +967,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   )}
 
                   {/* Opening Float Control Strip */}
-                  <div className="pt-3 border-t border-[#E5E7EB] space-y-2.5">
+                  <div className="pt-3 border-t border-[#C6C6C6] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-[#0F172A] flex items-center gap-1.5">
                         <Coins className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -987,9 +987,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               value={openingFloatInput}
                               onChange={(e) => setOpeningFloatInput(e.target.value)}
                               aria-label="العهدة الافتتاحية"
-                              className="w-24 rounded-lg bg-white border border-[#E5E7EB] px-2.5 py-1 text-left font-mono font-bold text-xs text-[#0F172A] tabular-nums focus:outline-none"
+                              className="w-24 rounded-[4px] bg-white border border-[#94A3B8] px-2.5 py-1 text-left font-mono font-bold text-xs text-[#0F172A] tabular-nums focus:outline-none"
                             />
-                            <span className="text-[11px] font-bold text-[#64748B]">ج.م</span>
+                            <span className="text-[11px] font-bold text-[#525252]">ج.م</span>
                           </>
                         )}
                       </div>
@@ -1002,7 +1002,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             key={amt}
                             type="button"
                             onClick={() => handleAddFloatAmount(amt)}
-                            className="py-1 px-2.5 rounded-lg bg-white hover:bg-[#0F172A] hover:text-white border border-[#E5E7EB] text-[11px] font-mono font-semibold text-[#0F172A] transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
+                            className="py-1 px-2.5 rounded-[4px] bg-white hover:bg-[#0F172A] hover:text-white border border-[#C6C6C6] text-[11px] font-mono font-bold text-[#0F172A] transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
                           >
                             +{amt}
                           </button>
@@ -1010,7 +1010,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setOpeningFloatInput('0')}
-                          className="py-1 px-2.5 rounded-lg bg-white hover:bg-rose-50 border border-[#E5E7EB] hover:border-rose-200 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
+                          className="py-1 px-2.5 rounded-[4px] bg-white hover:bg-rose-50 border border-[#C6C6C6] hover:border-rose-300 text-[11px] font-bold text-rose-700 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
                         >
                           تصفير
                         </button>
@@ -1022,15 +1022,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
 
             {/* Quiet Station Metadata Footer */}
-            <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-              <span className="font-medium">{activeBranch.name}</span>
+            <div className="pt-3 border-t border-[#C6C6C6] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#525252]">
+              <span className="font-bold">{activeBranch.name}</span>
               <div className="flex items-center gap-2">
                 {webSyncSession && (
                   <span className={webSyncConnected ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'}>
                     {webSyncConnected ? `مزامنة أونلاين (${webSyncSession.storeCode})` : `غرفة ${webSyncSession.storeCode}`}
                   </span>
                 )}
-                <span className="font-mono tabular-nums text-[#94A3B8]" dir="ltr">
+                <span className="font-mono tabular-nums text-[#64748B]" dir="ltr">
                   {deviceSerial}
                 </span>
               </div>
@@ -1040,7 +1040,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           {/* LEFT PANEL: CLEAN DAYLIGHT + OBSIDIAN PIN DISPLAY CONSOLE (7 Cols) */}
           <div className="lg:col-span-7 bg-white p-6 sm:p-8 flex flex-col justify-between gap-5">
             {/* Header & Auth Mode Segmented Control */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E7EB]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#C6C6C6]">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 mb-0.5">
                   <BadgeCheck className="h-4 w-4 shrink-0" />
@@ -1058,11 +1058,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     setShowTextLoginForm(false);
                     setErrorMsg('');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    !showTextLoginForm
-                      ? 'bg-[#0F172A] text-white'
-                      : 'text-[#475569] hover:text-[#0F172A]'
-                  }`}
+                  className={!showTextLoginForm ? 'is-active' : ''}
                 >
                   رمز PIN
                 </button>
@@ -1072,11 +1068,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     setShowTextLoginForm(true);
                     setErrorMsg('');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    showTextLoginForm
-                      ? 'bg-[#0F172A] text-white'
-                      : 'text-[#475569] hover:text-[#0F172A]'
-                  }`}
+                  className={showTextLoginForm ? 'is-active' : ''}
                 >
                   كلمة المرور
                 </button>
@@ -1085,14 +1077,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             {/* Error & Lockout Alerts */}
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+              <div className="p-3 rounded-[4px] bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {lockoutRemaining > 0 && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-center space-y-1">
+              <div className="p-3.5 rounded-[4px] bg-rose-50 border border-rose-300 text-center space-y-1">
                 <div className="flex items-center justify-center gap-1.5 text-rose-800 font-bold text-xs">
                   <Lock className="w-4 h-4 shrink-0" />
                   <span>تم تجميد لوحة الدخول مؤقتاً لحماية النظام</span>
@@ -1108,7 +1100,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="w-full max-w-[340px] space-y-3.5">
                   {/* Compact Obsidian PIN Readout Module */}
                   <div
-                    className={`rounded-xl bg-[#0F172A] border px-5 py-3.5 flex items-center justify-between ${
+                    className={`rounded-[4px] bg-[#0F172A] border px-5 py-3.5 flex items-center justify-between ${
                       isPinShaking
                         ? 'animate-shake border-rose-500 bg-rose-950'
                         : 'border-[#0F172A]'
@@ -1153,7 +1145,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         type="button"
                         disabled={lockoutRemaining > 0}
                         onClick={() => handlePinDigitPress(digit)}
-                        className={`h-14 rounded-xl bg-[#F8FAFC] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] border border-[#E5E7EB] hover:border-[#0F172A] shadow-[0_1px_0_#CBD5E1] text-[#0F172A] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-colors select-none ${
+                        className={`h-14 rounded-[6px] bg-[#F4F4F4] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] border border-[#94A3B8] hover:border-[#0F172A] shadow-[0_2px_0_#CBD5E1] text-[#0F172A] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-colors select-none ${
                           lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                         }`}
                       >
@@ -1165,7 +1157,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       type="button"
                       disabled={lockoutRemaining > 0}
                       onClick={handlePinClear}
-                      className={`h-14 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 font-bold text-xs transition-colors flex items-center justify-center select-none whitespace-nowrap ${
+                      className={`h-14 rounded-[6px] bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 hover:border-rose-600 font-bold text-xs transition-colors flex items-center justify-center select-none whitespace-nowrap ${
                         lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     >
@@ -1176,7 +1168,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       type="button"
                       disabled={lockoutRemaining > 0}
                       onClick={() => handlePinDigitPress('0')}
-                      className={`h-14 rounded-xl bg-[#F8FAFC] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] border border-[#E5E7EB] hover:border-[#0F172A] shadow-[0_1px_0_#CBD5E1] text-[#0F172A] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-colors select-none ${
+                      className={`h-14 rounded-[6px] bg-[#F4F4F4] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] border border-[#94A3B8] hover:border-[#0F172A] shadow-[0_2px_0_#CBD5E1] text-[#0F172A] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-colors select-none ${
                         lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     >
@@ -1189,7 +1181,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       onClick={handlePinBackspace}
                       aria-label="حذف رقم"
                       title="حذف رقم"
-                      className={`h-14 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] border border-[#E5E7EB] transition-colors flex items-center justify-center select-none ${
+                      className={`h-14 rounded-[6px] bg-[#EAECEF] hover:bg-[#CBD5E1] text-[#0F172A] border border-[#94A3B8] transition-colors flex items-center justify-center select-none ${
                         lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     >
@@ -1202,14 +1194,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     type="button"
                     onClick={() => verifyAndSubmitPin(pinDigits)}
                     disabled={pinDigits.length === 0}
-                    className="w-full py-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#E2E8F0] disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                    className="w-full py-3.5 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#E2E8F0] disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <LogIn className="h-4 w-4 text-emerald-400 shrink-0" />
                     <span>دخول النظام</span>
                   </button>
                 </div>
 
-                <p className="text-[11px] text-[#64748B] text-center">
+                <p className="text-[11px] text-[#525252] text-center">
                   أدخل ٤ أرقام للفتح التلقائي — يدعم لوحة المفاتيح وشاشات اللمس
                 </p>
               </div>
@@ -1228,7 +1220,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     value={adminUsername}
                     onChange={(e) => setAdminUsername(e.target.value)}
                     placeholder="admin"
-                    className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] focus:outline-none"
+                    className="w-full rounded-[4px] bg-[#F4F4F4] border border-[#94A3B8] px-3.5 py-2.5 text-sm font-semibold text-[#0F172A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -1241,13 +1233,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       value={adminPassword}
                       onChange={(e) => setAdminPassword(e.target.value)}
                       placeholder="أدخل كلمة المرور..."
-                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-3.5 pl-11 py-2.5 text-sm font-semibold text-[#0F172A] focus:outline-none"
+                      className="w-full rounded-[4px] bg-[#F4F4F4] border border-[#94A3B8] pr-3.5 pl-11 py-2.5 text-sm font-semibold text-[#0F172A] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowAdminPassword(!showAdminPassword)}
                       aria-label={showAdminPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F172A] p-1 cursor-pointer"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F172A] p-1 cursor-pointer"
                     >
                       {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -1255,7 +1247,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-3.5 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <LogIn className="h-4 w-4 text-emerald-400 shrink-0" />
                   <span>تأكيد ودخول الإدارة</span>
@@ -1267,7 +1259,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </main>
 
       {/* FOOTER: MINIMAL ARCHITECTURAL LINE */}
-      <footer className="relative z-10 w-full px-4 sm:px-8 py-3 bg-white border-t border-[#E5E7EB] text-center text-xs text-[#64748B] font-medium flex flex-col sm:flex-row items-center justify-between gap-2">
+      <footer className="relative z-10 w-full px-4 sm:px-8 py-3 bg-white border-t border-[#C6C6C6] text-center text-xs text-[#525252] font-medium flex flex-col sm:flex-row items-center justify-between gap-2">
         <div>منظومة حِسبة لإدارة نقاط البيع والمنشآت التجارية</div>
         <div className="flex items-center gap-2 text-[11px]">
           <span>تطوير: م. محمد نبيل</span>
@@ -1293,13 +1285,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             aria-modal="true"
             aria-label="عن منظومة حِسبة"
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 relative border border-[#E5E7EB] shadow-2xl"
+            className="bg-white rounded-[4px] border-t-2 border-t-[#0F172A] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 relative border border-[#94A3B8] shadow-2xl"
           >
             <button
               type="button"
               onClick={() => setIsAboutModalOpen(false)}
               aria-label="إغلاق"
-              className="absolute top-4 left-4 p-2 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] transition-colors cursor-pointer z-10"
+              className="absolute top-4 left-4 p-2 rounded-[4px] bg-[#F4F4F4] border border-[#C6C6C6] hover:bg-[#EAECEF] text-[#0F172A] transition-colors cursor-pointer z-10"
             >
               <X className="h-4 w-4" />
             </button>

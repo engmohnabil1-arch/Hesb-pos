@@ -35,9 +35,12 @@ import {
 import {
   PageHeader,
   MetricCell,
+  CarbonKpiGrid,
+  CarbonDataTableShell,
   StatusIndicator,
   EmptyStateView,
   ModalShell,
+  SideDrawer,
 } from './ui/SaasPrimitives';
 
 export interface ThermalSupplierVoucherData {
@@ -96,7 +99,7 @@ interface SuppliersViewProps {
   businessType?: BusinessActivityMode;
   storeName?: string;
   onAddSupplier: (supplier: Supplier) => void;
-  onPaySupplier: (supplierId: string, amount: number) => void;
+  onPaySupplier: (supplierId: string, amount: number, paymentMethodLabel?: string) => void;
   onReturnSupplierPurchase?: (
     supplierId: string,
     returnAmount: number,
@@ -125,11 +128,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   storeName = 'حِسبة POS & ERP',
   onAddSupplier,
   onPaySupplier,
+  onReturnSupplierPurchase,
   onReceivePurchaseOrder,
   onReturnPurchaseOrder,
 }) => {
   const actTheme = getActivityThemeConfig(businessType);
   const [activeTab, setActiveTab] = useState<'suppliers' | 'grn'>('suppliers');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showGrnModal, setShowGrnModal] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -339,7 +344,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       minute: '2-digit',
     });
 
-    onPaySupplier(selectedSupplierForPayment.id, paid);
+    onPaySupplier(selectedSupplierForPayment.id, paid, supplierPaymentMethod);
     setLedgerEntries((prev) => [
       {
         id: `sled-${Date.now()}`,
@@ -427,8 +432,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       onReturnPurchaseOrder(targetSup.id, totalReturnVal, [
         { productId: targetProd.id, quantity: returnQty },
       ]);
-    } else {
-      onPaySupplier(targetSup.id, totalReturnVal);
+    } else if (onReturnSupplierPurchase) {
+      onReturnSupplierPurchase(targetSup.id, totalReturnVal, targetProd.id, returnQty);
     }
 
     setLedgerEntries((prev) => [
@@ -582,7 +587,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 setGrnPaidAmount(0);
                 setShowGrnModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <PackagePlus className="h-4 w-4" />
               <span>فاتورة مشتريات / إذن استلام</span>
@@ -596,7 +601,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 setReturnUnitCost(products[0]?.cost || 100);
                 setShowReturnModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               <span>مرتجع مشتريات</span>
@@ -605,7 +610,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>مورد جديد</span>
@@ -635,7 +640,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       </div>
 
       {/* Unified Supplier KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
         <MetricCell
           label="إجمالي مسحوبات المشتريات"
           value={formatCurrency(totalSupplierPurchases, currency, dialect)}
@@ -658,7 +663,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           tone="success"
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
-      </div>
+      </CarbonKpiGrid>
 
       {activeTab === 'suppliers' ? (
         /* Suppliers Grid */
@@ -669,17 +674,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             description="أضف مورداً جديداً لبدء تسجيل أذون الاستلام وحساب المديونيات."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {suppliers.map((sup) => (
               <div
                 key={sup.id}
-                className="md3-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                className="rounded-lg border border-[#E0E0E0] bg-white hover:border-[#0F172A] transition-colors p-4 flex flex-col justify-between gap-3.5"
               >
                 <div>
                   {/* Tier 1: Identity & Rating */}
-                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5E7EB] mb-3">
+                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E0E0E0] mb-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A] border border-[#E5E7EB] shrink-0">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#F4F5F7] text-[#0F172A] border border-[#E0E0E0] shrink-0">
                         <Building2 className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
@@ -708,7 +713,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-[#334155] py-2.5 border-t border-[#E5E7EB]">
+                  <div className="space-y-1.5 text-xs text-[#334155] py-2.5 border-t border-[#E0E0E0]">
                     <div className="flex items-center gap-2">
                       <Phone className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
                       <span dir="ltr" className="font-mono tabular-nums text-[11px] font-medium">
@@ -727,7 +732,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 </div>
 
                 {/* Tier 3: Financial Status & Actions */}
-                <div className="pt-3 border-t border-[#E5E7EB] space-y-2.5">
+                <div className="pt-3 border-t border-[#E0E0E0] space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#64748B] font-medium">إجمالي المشتريات</span>
                     <span className="font-mono tabular-nums text-[#0F172A] font-bold">
@@ -759,7 +764,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                         setSelectedGrnSupplierId(sup.id);
                         setShowGrnModal(true);
                       }}
-                      className="rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] py-2 text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 border border-[#E5E7EB] cursor-pointer whitespace-nowrap"
+                      className="rounded-md bg-white hover:bg-[#F8FAFC] text-[#0F172A] py-2 text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 border border-[#CBD5E1] cursor-pointer whitespace-nowrap"
                     >
                       <FilePlus2 className="h-3.5 w-3.5" />
                       <span>توريد</span>
@@ -768,7 +773,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setStatementSupplier(sup)}
-                      className="rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] py-2 text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 border border-[#E5E7EB] cursor-pointer whitespace-nowrap"
+                      className="rounded-md bg-white hover:bg-[#F8FAFC] text-[#0F172A] py-2 text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 border border-[#CBD5E1] cursor-pointer whitespace-nowrap"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5" />
                       <span>كشف حساب</span>
@@ -781,12 +786,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                           setSelectedSupplierForPayment(sup);
                           setPaymentAmount(Math.min(5000, sup.balanceDue));
                         }}
-                        className="rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white py-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                        className="rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white py-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                       >
                         سداد دفعة
                       </button>
                     ) : (
-                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 text-center text-[11px] text-emerald-800 py-2 font-semibold">
+                      <div className="rounded-md bg-emerald-50 border border-emerald-200 text-center text-[11px] text-emerald-800 py-2 font-semibold">
                         خالص
                       </div>
                     )}
@@ -798,18 +803,14 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         )
       ) : (
         /* GRN / Purchase Invoices Table */
-        <div className="md3-table-wrap">
-          <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-white">
-            <div>
-              <h3 className="text-sm font-bold text-[#0F172A]">
-                دفتر فواتير المشتريات وأذون الإضافة المخزنية (Goods Received Notes)
-              </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                كل فاتورة مشتريات تغذي رصيد المخزن وتحدث حساب المورد المالي تلقائياً
-              </p>
-            </div>
-          </div>
-
+        <CarbonDataTableShell
+          title="دفتر فواتير المشتريات وأذون الإضافة المخزنية (GRN)"
+          meta={`${grnList.length} إذن`}
+          density={tableDensity}
+          onToggleDensity={() =>
+            setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
+          }
+        >
           {grnList.length === 0 ? (
             <div className="p-4">
               <EmptyStateView
@@ -819,69 +820,69 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="md3-table">
-                <thead>
-                  <tr>
-                    <th>رقم إذن الاستلام</th>
-                    <th>المورد</th>
-                    <th>مرجع فاتورة المورد</th>
-                    <th>التاريخ</th>
-                    <th>الأصناف المستلمة</th>
-                    <th>إجمالي الفاتورة</th>
-                    <th>المدفوع نقداً</th>
-                    <th>المتبقي آجل</th>
-                    <th>إجراء</th>
+            <table
+              className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+            >
+              <thead>
+                <tr>
+                  <th>رقم إذن الاستلام</th>
+                  <th>المورد</th>
+                  <th>مرجع فاتورة المورد</th>
+                  <th>التاريخ</th>
+                  <th>الأصناف المستلمة</th>
+                  <th>إجمالي الفاتورة</th>
+                  <th>المدفوع نقداً</th>
+                  <th>المتبقي آجل</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                {grnList.map((grn) => (
+                  <tr key={grn.id}>
+                    <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      {grn.grnNumber}
+                    </td>
+                    <td className="font-semibold text-[#0F172A]">
+                      {grn.supplierName}
+                    </td>
+                    <td className="font-mono tabular-nums text-[#64748B]">
+                      {grn.invoiceRef}
+                    </td>
+                    <td className="font-mono tabular-nums text-[#64748B]">{grn.date}</td>
+                    <td>
+                      <div className="space-y-0.5 text-[11px] font-medium text-[#0F172A]">
+                        {grn.items.map((it, idx) => (
+                          <div key={idx} className="font-mono tabular-nums">
+                            {it.quantity} {it.unit} · <span className="font-sans">{it.productName}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      {formatCurrency(grn.totalAmount, currency, dialect)}
+                    </td>
+                    <td className="font-mono tabular-nums font-semibold text-emerald-700">
+                      {formatCurrency(grn.paidAmount, currency, dialect)}
+                    </td>
+                    <td className="font-mono tabular-nums font-semibold text-amber-700">
+                      {formatCurrency(grn.creditAmount, currency, dialect)}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewGrn(grn)}
+                        className="px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>عرض / طباعة</span>
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {grnList.map((grn) => (
-                    <tr key={grn.id}>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
-                        {grn.grnNumber}
-                      </td>
-                      <td className="font-semibold text-[#0F172A]">
-                        {grn.supplierName}
-                      </td>
-                      <td className="font-mono tabular-nums text-[#64748B]">
-                        {grn.invoiceRef}
-                      </td>
-                      <td className="font-mono tabular-nums text-[#64748B]">{grn.date}</td>
-                      <td>
-                        <div className="space-y-0.5 text-[11px] font-medium text-[#0F172A]">
-                          {grn.items.map((it, idx) => (
-                            <div key={idx} className="font-mono tabular-nums">
-                              {it.quantity} {it.unit} · <span className="font-sans">{it.productName}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
-                        {formatCurrency(grn.totalAmount, currency, dialect)}
-                      </td>
-                      <td className="font-mono tabular-nums font-semibold text-emerald-700">
-                        {formatCurrency(grn.paidAmount, currency, dialect)}
-                      </td>
-                      <td className="font-mono tabular-nums font-semibold text-amber-700">
-                        {formatCurrency(grn.creditAmount, currency, dialect)}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewGrn(grn)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>عرض / طباعة</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
-        </div>
+        </CarbonDataTableShell>
       )}
 
       {/* Modal: New Purchase Order / GRN */}
@@ -943,8 +944,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </button>
             </div>
 
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <div className="carbon-table-wrap">
+              <table className="carbon-table is-compact">
                 <thead>
                   <tr>
                     <th>الصنف</th>
@@ -1151,8 +1152,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
             </div>
 
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <div className="carbon-table-wrap">
+              <table className="carbon-table is-compact">
                 <thead>
                   <tr>
                     <th>الصنف</th>
@@ -1600,8 +1601,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         </form>
       </ModalShell>
 
-      {/* Modal: Supplier Statement of Account (كشف حساب مورد تفصيلي) */}
-      <ModalShell
+      {/* SideDrawer: Supplier Statement of Account (كشف حساب مورد تفصيلي) */}
+      <SideDrawer
         isOpen={Boolean(statementSupplier)}
         onClose={() => setStatementSupplier(null)}
         title={statementSupplier ? `كشف حساب مورد — ${statementSupplier.name}` : ''}
@@ -1611,11 +1612,30 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             : ''
         }
         icon={<FileSpreadsheet className="h-4 w-4 text-emerald-400" />}
-        maxWidthClass="max-w-2xl"
+        widthClass="max-w-2xl"
+        footer={
+          <div className="flex justify-end gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setStatementSupplier(null)}
+              className="px-4 py-2 rounded-md bg-white border border-[#CBD5E1] text-[#334155] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              إغلاق
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="h-4 w-4" />
+              <span>طباعة كشف الحساب</span>
+            </button>
+          </div>
+        }
       >
         {statementSupplier && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[#E5E7EB] bg-[#E5E7EB] gap-px overflow-hidden">
+            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
               <MetricCell
                 label="إجمالي التوريدات"
                 value={formatCurrency(statementSupplier.totalPurchases, currency, dialect)}
@@ -1634,10 +1654,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 value={formatCurrency(statementSupplier.balanceDue, currency, dialect)}
                 tone={statementSupplier.balanceDue > 0 ? 'warning' : 'default'}
               />
-            </div>
+            </CarbonKpiGrid>
 
-            <div className="md3-table-wrap max-h-72 overflow-y-auto">
-              <table className="md3-table">
+            <div className="carbon-table-wrap max-h-[55vh] overflow-y-auto">
+              <table className="carbon-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ</th>
@@ -1676,27 +1696,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 </tbody>
               </table>
             </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
-              <button
-                type="button"
-                onClick={() => setStatementSupplier(null)}
-                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
-              >
-                إغلاق
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="h-4 w-4" />
-                <span>طباعة كشف الحساب</span>
-              </button>
-            </div>
           </div>
         )}
-      </ModalShell>
+      </SideDrawer>
     </div>
   );
 };

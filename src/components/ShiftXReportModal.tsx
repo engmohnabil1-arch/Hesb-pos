@@ -21,6 +21,7 @@ interface ShiftXReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   orders: Order[];
+  zReports?: ShiftZReport[];
   openingFloat: number;
   drawerPayoutsTotal: number;
   cashierName: string;
@@ -34,6 +35,7 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
   isOpen,
   onClose,
   orders,
+  zReports = [],
   openingFloat,
   drawerPayoutsTotal,
   cashierName,
@@ -44,9 +46,10 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  // Build real-time X-Report snapshot without closing the shift
+  // Build real-time X-Report snapshot scoped to the current open shift without closing
   const xReport: ShiftZReport = buildShiftReportSnapshot({
     orders,
+    zReports,
     openingCash: openingFloat,
     drawerPayouts: drawerPayoutsTotal,
     cashierName,

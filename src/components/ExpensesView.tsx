@@ -23,15 +23,36 @@ import {
   Edit3,
   Trash2,
 } from 'lucide-react';
-import { Expense, Currency, Dialect, Branch, Order, BusinessActivityMode } from '../types';
+import {
+  Expense,
+  Currency,
+  Dialect,
+  Branch,
+  Order,
+  BusinessActivityMode,
+  ShiftZReport,
+} from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
   notifySectorHubChanged,
   readEncryptedOrPlainHubState,
 } from '../utils/sectorHubSync';
+import { calculateShiftExpectedSummary } from '../services/posService';
+import {
+  TreasuryVaultId,
+  getExpenseVaultId,
+  getLastClosedShiftTimestampMs,
+  getOpenShiftDrawerExpenses,
+  getOrderCardCollection,
+  getOrderCashCollection,
+  getOrderWalletCollection,
+} from '../utils/accountingEngine';
+import { addMoney, subtractMoney, sumMoney } from '../utils/money';
 import {
   PageHeader,
+  CarbonKpiGrid,
+  CarbonDataTableShell,
   StatusIndicator,
   EmptyStateView,
   ModalShell,
@@ -53,6 +74,7 @@ export interface TreasuryVoucher {
 interface ExpensesViewProps {
   expenses: Expense[];
   orders?: Order[];
+  zReports?: ShiftZReport[];
   branches: Branch[];
   currentBranch: Branch;
   currency: Currency;
@@ -125,6 +147,7 @@ const INITIAL_TREASURY_VOUCHERS: TreasuryVoucher[] = [
 export const ExpensesView: React.FC<ExpensesViewProps> = ({
   expenses,
   orders = [],
+  zReports = [],
   currentBranch,
   currency,
   dialect,
@@ -135,6 +158,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   onDeleteExpense,
 }) => {
   const [activeFinanceTab, setActiveFinanceTab] = useState<'treasury' | 'expenses'>('treasury');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
 
@@ -188,7 +212,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   // Expense Form state
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<any>('raw_materials');
+  const [category, setCategory] = useState<string>('raw_materials');
+  const [expenseVaultId, setExpenseVaultId] = useState<TreasuryVaultId>('main_safe');
   const [amount, setAmount] = useState<number>(1000);
   const [paidTo, setPaidTo] = useState('');
   const [receiptNumber, setReceiptNumber] = useState(
@@ -196,67 +221,107 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   );
   const [approvedBy] = useState('إدارة الفرع والمالك');
 
-  const totalExpenseAmount = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const totalExpenseAmount = sumMoney(expenses.map((e) => e.amount || 0));
 
-  // Live Vault Balance Calculations (Strictly excluding refunded orders & accounting for split/credit payments)
+  // Live Vault Balance Calculations:
+  // 1) Cashier Drawer = strictly scoped to current open shift + open-shift drawer vouchers
+  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, currentBranch.name);
+  const openShiftDrawerExpenses = getOpenShiftDrawerExpenses(
+    expenses,
+    zReports,
+    currentBranch.name
+  );
+  const openShiftDrawerExpensesSum = sumMoney(openShiftDrawerExpenses.map((e) => e.amount || 0));
+  const openShiftSummary = calculateShiftExpectedSummary({
+    orders,
+    zReports,
+    branchName: currentBranch.name,
+    openingFloat,
+    totalExpensesAndPayouts: openShiftDrawerExpensesSum,
+  });
+
+  // 2) Cash, Bank & Digital Wallet = strictly excluding external delivery aggregators & refunded invoices
   const validVaultOrders = orders.filter((o) => o.status !== 'refunded');
+  const posCashSales = sumMoney(validVaultOrders.map((o) => getOrderCashCollection(o)));
+  const posCardSales = sumMoney(validVaultOrders.map((o) => getOrderCardCollection(o)));
+  const posWalletSales = sumMoney(validVaultOrders.map((o) => getOrderWalletCollection(o)));
 
-  const posCashSales = validVaultOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'cash') return s + o.total;
-    if (o.paymentMethod === 'split') return s + (o.splitCashAmount ?? o.total / 2);
-    if (o.paymentMethod === 'credit') return s + (o.paidAmount ?? 0);
-    return s;
-  }, 0);
-
-  const posCardSales = validVaultOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'card' || o.paymentMethod === 'apple_pay') return s + o.total;
-    if (o.paymentMethod === 'split') return s + (o.splitCardAmount ?? o.total / 2);
-    return s;
-  }, 0);
-
-  const posWalletSales = validVaultOrders
-    .filter(
-      (o) =>
-        o.paymentMethod === 'instapay' ||
-        o.paymentMethod === 'mobile_wallet' ||
-        o.paymentMethod === 'vodafone_cash' ||
-        o.paymentMethod === 'fawry'
-    )
-    .reduce((s, o) => s + o.total, 0);
-
-  const calcVaultNetVouchers = (vId: TreasuryVoucher['vaultId']) => {
-    return vouchers.reduce((acc, v) => {
-      if (v.type === 'receipt' && v.vaultId === vId) return acc + v.amount;
-      if (v.type === 'payment' && v.vaultId === vId) return acc - v.amount;
+  const calcVaultNetVouchersFromList = (
+    vId: TreasuryVoucher['vaultId'],
+    list: readonly TreasuryVoucher[]
+  ) => {
+    return list.reduce((acc, v) => {
+      if (v.type === 'receipt' && v.vaultId === vId) return addMoney(acc, v.amount);
+      if (v.type === 'payment' && v.vaultId === vId) return subtractMoney(acc, v.amount);
       if (v.type === 'transfer') {
-        if (v.vaultId === vId) return acc - v.amount;
-        if (v.targetVaultId === vId) return acc + v.amount;
+        if (v.vaultId === vId) return subtractMoney(acc, v.amount);
+        if (v.targetVaultId === vId) return addMoney(acc, v.amount);
       }
       return acc;
     }, 0);
   };
+  const calcVaultNetVouchers = (vId: TreasuryVoucher['vaultId']) =>
+    calcVaultNetVouchersFromList(vId, vouchers);
 
-  const drawerExpensesAmount = expenses
-    .filter(
-      (e) =>
-        e.paymentMethod === 'كاش من الدرج' ||
-        e.id.startsWith('exp-drawer-') ||
-        e.id.startsWith('exp-close-')
-    )
-    .reduce((sum, e) => sum + e.amount, 0);
-  const safeExpensesAmount = Math.max(0, totalExpenseAmount - drawerExpensesAmount);
+  const openShiftDrawerVouchers = vouchers.filter((v) => {
+    if (v.vaultId !== 'cashier_drawer' && v.targetVaultId !== 'cashier_drawer') return false;
+    if (lastClosedShiftMs <= 0) return true;
+    const match = /^tv-(\d{10,})/.exec(v.id);
+    if (match) {
+      return Number(match[1]) > lastClosedShiftMs;
+    }
+    return false;
+  });
 
-  const cashierDrawerBalance =
-    openingFloat + posCashSales + calcVaultNetVouchers('cashier_drawer') - drawerExpensesAmount;
-  const mainSafeBalance =
-    calcVaultNetVouchers('main_safe') - safeExpensesAmount;
-  const bankAccountBalance =
-    posCardSales + calcVaultNetVouchers('bank_account');
-  const digitalWalletBalance =
-    posWalletSales + calcVaultNetVouchers('digital_wallet');
+  // Legacy closed Z-reports that predate automatic tv-z-* treasury receipt vouchers still transfer net shift cash to main safe
+  const legacyClosedShiftsCash = sumMoney(
+    zReports
+      .filter((z) => {
+        if (z.branch && z.branch !== currentBranch.name) return false;
+        return !vouchers.some((v) => v.id === `tv-z-${z.id}`);
+      })
+      .map((z) => Math.max(0, subtractMoney(z.actualCashCounted || 0, z.openingCash || 0)))
+  );
 
-  const totalCompanyLiquidity =
-    cashierDrawerBalance + mainSafeBalance + bankAccountBalance + digitalWalletBalance;
+  const safeExpensesAmount = sumMoney(
+    expenses
+      .filter((e) => getExpenseVaultId(e) === 'main_safe')
+      .map((e) => e.amount || 0)
+  );
+  const bankExpensesAmount = sumMoney(
+    expenses
+      .filter((e) => getExpenseVaultId(e) === 'bank_account')
+      .map((e) => e.amount || 0)
+  );
+  const walletExpensesAmount = sumMoney(
+    expenses
+      .filter((e) => getExpenseVaultId(e) === 'digital_wallet')
+      .map((e) => e.amount || 0)
+  );
+
+  const cashierDrawerBalance = addMoney(
+    openShiftSummary.expectedCashInDrawer,
+    calcVaultNetVouchersFromList('cashier_drawer', openShiftDrawerVouchers)
+  );
+  const mainSafeBalance = subtractMoney(
+    addMoney(legacyClosedShiftsCash, calcVaultNetVouchers('main_safe')),
+    safeExpensesAmount
+  );
+  const bankAccountBalance = subtractMoney(
+    addMoney(posCardSales, calcVaultNetVouchers('bank_account')),
+    bankExpensesAmount
+  );
+  const digitalWalletBalance = subtractMoney(
+    addMoney(posWalletSales, calcVaultNetVouchers('digital_wallet')),
+    walletExpensesAmount
+  );
+
+  const totalCompanyLiquidity = sumMoney([
+    cashierDrawerBalance,
+    mainSafeBalance,
+    bankAccountBalance,
+    digitalWalletBalance,
+  ]);
 
   const vaultLabels: Record<TreasuryVoucher['vaultId'], { name: string; sub: string; icon: any; color: string }> = {
     cashier_drawer: {
@@ -342,14 +407,24 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const handleSubmitExpense = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || amount <= 0) return;
+    const now = new Date();
+    const paymentMethodByVault: Record<TreasuryVaultId, string> = {
+      cashier_drawer: 'كاش من الدرج',
+      main_safe: 'الخزينة الرئيسية',
+      bank_account: 'تحويل بنكي / فيزا',
+      digital_wallet: 'محفظة إلكترونية / إنستا باي',
+    };
     const newExp: Expense = {
-      id: `exp-${Date.now()}`,
+      id: expenseVaultId === 'cashier_drawer' ? `exp-drawer-${Date.now()}` : `exp-${Date.now()}`,
       title,
       category,
       amount: Number(amount),
-      date: new Date().toISOString().split('T')[0],
+      date: now.toISOString().split('T')[0],
+      createdAtIso: now.toISOString(),
       branch: currentBranch.name,
       paidTo: paidTo || 'جهة الخدمة',
+      paymentMethod: paymentMethodByVault[expenseVaultId],
+      vaultId: expenseVaultId,
       receiptNumber,
       approvedBy,
     };
@@ -357,6 +432,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     setShowAddModal(false);
     setTitle('');
     setPaidTo('');
+    setExpenseVaultId('main_safe');
     setReceiptNumber(`EXP-${Math.floor(1000 + Math.random() * 9000)}`);
   };
 
@@ -413,7 +489,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('receipt');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowDownLeft className="h-4 w-4" />
               <span>سند قبض / إيداع</span>
@@ -425,7 +501,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('payment');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowUpRight className="h-4 w-4" />
               <span>سند صرف نقدية</span>
@@ -438,7 +514,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherVault('cashier_drawer');
                 setVoucherTargetVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowLeftRight className="h-4 w-4" />
               <span>تحويل بين الخزنة والبنك</span>
@@ -447,7 +523,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>تسجيل مصروف تشغيلي</span>
@@ -456,7 +532,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <button
               type="button"
               onClick={handleExportFinanceCsv}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
               <span>تصدير Excel</span>
@@ -491,7 +567,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
           {/* Obsidian Carbon Liquidity Cockpit */}
-          <div className="rounded-2xl border border-[#1E293B] bg-[#0F172A] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-[#1E293B] bg-[#0F172A] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
                 إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة · {currentBranch.name}
@@ -504,7 +580,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-xl px-4 py-3 shrink-0">
+            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-md px-4 py-3 shrink-0">
               <div>
                 <span className="block text-[11px] font-medium text-slate-400">مبيعات الكاشير (نقدي)</span>
                 <span className="font-mono tabular-nums font-bold text-emerald-400 text-sm">
@@ -521,8 +597,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </div>
           </div>
 
-          {/* 4 Live Financial Vault Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 4 Live Financial Vault Cells (Carbon 1px Hairline Strip) */}
+          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 id: 'cashier_drawer' as const,
@@ -550,20 +626,20 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               return (
                 <div
                   key={vault.id}
-                  className="md3-card p-4 sm:p-5 flex flex-col justify-between gap-4"
+                  className="bg-white p-4 flex flex-col justify-between gap-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-[#0F172A]">{cfg.name}</h3>
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0F172A]">{cfg.name}</h3>
                       <p className="text-[11px] text-[#64748B] mt-0.5">{cfg.sub}</p>
                     </div>
-                    <div className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${cfg.color}`}>
+                    <div className={`h-8 w-8 rounded-md border flex items-center justify-center shrink-0 ${cfg.color}`}>
                       <Icon className="h-4 w-4" />
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[#E5E7EB]">
-                    <div className="text-xl font-bold font-mono tabular-nums text-[#0F172A]">
+                  <div className="pt-2.5 border-t border-[#F1F5F9]">
+                    <div className="text-lg sm:text-xl font-extrabold font-mono tabular-nums text-[#0F172A]">
                       {formatCurrency(vault.balance, currency, dialect)}
                     </div>
                     <div className="text-[11px] text-[#64748B] font-medium font-mono tabular-nums mt-1">
@@ -573,22 +649,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 </div>
               );
             })}
-          </div>
+          </CarbonKpiGrid>
 
           {/* Unified Treasury Vouchers Ledger */}
-          <div className="md3-table-wrap">
-            <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
-              <div>
-                <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#64748B]" />
-                  <span className="tabular-nums">دفتر سندات القبض والصرف والتحويلات المالية ({vouchers.length})</span>
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  سجل محاسبي موثق لكل حركة إيداع أو سحب أو تغذية بين الخزائن والبنوك مع إمكانية طباعة السند الرسمي
-                </p>
-              </div>
-            </div>
-
+          <CarbonDataTableShell
+            title="دفتر سندات القبض والصرف والتحويلات المالية"
+            meta={`${vouchers.length} سند`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
+            }
+          >
             {vouchers.length === 0 ? (
               <div className="p-4">
                 <EmptyStateView
@@ -598,81 +669,81 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>رقم السند</th>
-                      <th>نوع الحركة</th>
-                      <th>الخزينة / الحساب</th>
-                      <th>الجهة / البيان</th>
-                      <th>المبلغ</th>
-                      <th>التاريخ والوقت</th>
-                      <th>إجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vouchers.map((v) => {
-                      const sourceName = vaultLabels[v.vaultId]?.name || v.vaultId;
-                      const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
-                      return (
-                        <tr key={v.id}>
-                          <td className="font-mono tabular-nums font-bold text-[#0F172A]">
-                            {v.voucherNumber}
-                          </td>
-                          <td>
-                            {v.type === 'receipt' && (
-                              <StatusIndicator label="سند قبض / إيداع" tone="success" />
-                            )}
-                            {v.type === 'payment' && (
-                              <StatusIndicator label="سند صرف / سحب" tone="danger" />
-                            )}
-                            {v.type === 'transfer' && (
-                              <StatusIndicator label="تحويل سيولة داخلي" tone="info" />
-                            )}
-                          </td>
-                          <td className="text-[#334155] font-medium">
-                            {v.type === 'transfer'
-                              ? `من: ${sourceName} ← إلى: ${targetName}`
-                              : sourceName}
-                          </td>
-                          <td>
-                            <div className="font-semibold text-[#0F172A]">{v.partyName}</div>
-                            <div className="text-[11px] text-[#64748B]">{v.description}</div>
-                          </td>
-                          <td
-                            className={`font-mono tabular-nums font-bold text-sm ${
-                              v.type === 'receipt'
-                                ? 'text-emerald-700'
-                                : v.type === 'payment'
-                                ? 'text-rose-700'
-                                : 'text-sky-700'
-                            }`}
+              <table
+                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+              >
+                <thead>
+                  <tr>
+                    <th>رقم السند</th>
+                    <th>نوع الحركة</th>
+                    <th>الخزينة / الحساب</th>
+                    <th>الجهة / البيان</th>
+                    <th>المبلغ</th>
+                    <th>التاريخ والوقت</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vouchers.map((v) => {
+                    const sourceName = vaultLabels[v.vaultId]?.name || v.vaultId;
+                    const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
+                    return (
+                      <tr key={v.id}>
+                        <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                          {v.voucherNumber}
+                        </td>
+                        <td>
+                          {v.type === 'receipt' && (
+                            <StatusIndicator label="سند قبض / إيداع" tone="success" />
+                          )}
+                          {v.type === 'payment' && (
+                            <StatusIndicator label="سند صرف / سحب" tone="danger" />
+                          )}
+                          {v.type === 'transfer' && (
+                            <StatusIndicator label="تحويل سيولة داخلي" tone="info" />
+                          )}
+                        </td>
+                        <td className="text-[#334155] font-medium">
+                          {v.type === 'transfer'
+                            ? `من: ${sourceName} ← إلى: ${targetName}`
+                            : sourceName}
+                        </td>
+                        <td>
+                          <div className="font-semibold text-[#0F172A]">{v.partyName}</div>
+                          <div className="text-[11px] text-[#64748B]">{v.description}</div>
+                        </td>
+                        <td
+                          className={`font-mono tabular-nums font-bold text-sm ${
+                            v.type === 'receipt'
+                              ? 'text-emerald-700'
+                              : v.type === 'payment'
+                              ? 'text-rose-700'
+                              : 'text-sky-700'
+                          }`}
+                        >
+                          {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
+                          {formatCurrency(v.amount, currency, dialect)}
+                        </td>
+                        <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                          {v.date}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => setPrintableVoucher(v)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
-                            {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
-                            {formatCurrency(v.amount, currency, dialect)}
-                          </td>
-                          <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
-                            {v.date}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              onClick={() => setPrintableVoucher(v)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                              <span>طباعة السند</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>طباعة السند</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
-          </div>
+          </CarbonDataTableShell>
         </div>
       )}
 
@@ -682,7 +753,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'expenses' && (
         <div className="space-y-5">
           {/* Category breakdown visual */}
-          <div className="md3-card p-4 sm:p-5">
+          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4">
             <h3 className="text-xs font-bold text-[#0F172A] mb-3">
               تصفية المصروفات حسب البند:
             </h3>
@@ -700,10 +771,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onClick={() =>
                       setSelectedCategoryFilter(active ? 'all' : key)
                     }
-                    className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
+                    className={`text-right p-3 rounded-md border transition-colors cursor-pointer flex flex-col justify-between ${
                       active
                         ? 'border-[#0F172A] bg-[#0F172A] text-white'
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A]'
+                        : 'border-[#E0E0E0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A]'
                     }`}
                   >
                     <div className={`flex items-start gap-1.5 text-[11px] mb-1.5 ${active ? 'text-slate-300' : 'text-[#64748B]'}`}>
@@ -720,7 +791,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Expenses Table */}
-          <div className="md3-table-wrap">
+          <CarbonDataTableShell
+            title="سجل المصروفات التشغيلية"
+            meta={`${filteredExpenses.length} مصروف`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
+            }
+          >
             {filteredExpenses.length === 0 ? (
               <div className="p-4">
                 <EmptyStateView
@@ -730,116 +808,116 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>بيان المصروف</th>
-                      <th>نوع البند</th>
-                      <th>المبلغ المدفوع</th>
-                      <th>المستلم</th>
-                      <th>رقم السند</th>
-                      <th>اعتماد الإدارة</th>
-                      <th>التاريخ</th>
-                      <th className="text-center">تصحيح / إلغاء</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredExpenses.map((exp) => {
-                      const cfg = categoryLabels[normalizeExpenseCategory(exp.category)] || {
-                        label: exp.category,
-                      };
-                      const isFromDrawer =
-                        exp.paymentMethod === 'كاش من الدرج' ||
-                        exp.id.startsWith('exp-drawer-') ||
-                        exp.id.startsWith('exp-close-');
-                      return (
-                        <tr key={exp.id}>
-                          <td className="font-semibold text-[#0F172A] max-w-xs">
-                            <div>{exp.title}</div>
-                            {isFromDrawer && (
-                              <div className="mt-1">
-                                <StatusIndicator
-                                  label="مخصوم من درج الكاشير"
-                                  tone="success"
-                                  icon={<Wallet className="h-3 w-3" />}
-                                />
-                              </div>
-                            )}
-                            {exp.isEdited && exp.originalAmount !== undefined && (
-                              <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
-                                تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
-                                {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <span className="text-[11px] font-semibold text-[#334155]">
-                              {cfg.label}
-                            </span>
-                          </td>
-                          <td className="font-bold font-mono tabular-nums text-rose-700">
-                            -{formatCurrency(exp.amount, currency, dialect)}
-                          </td>
-                          <td className="text-[#0F172A]">{exp.paidTo || '—'}</td>
-                          <td className="font-mono tabular-nums text-[#64748B] text-[11px]">
-                            {exp.receiptNumber || '—'}
-                          </td>
-                          <td>
-                            <StatusIndicator
-                              label={exp.approvedBy}
-                              tone="success"
-                              icon={<CheckCircle className="h-3 w-3" />}
-                            />
-                          </td>
-                          <td className="text-[#64748B] font-mono tabular-nums text-[11px]">
-                            {exp.date}
-                          </td>
-                          <td className="text-center">
-                            <div className="inline-flex items-center gap-1.5">
-                              {onEditExpense && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingExp(exp);
-                                    setEditExpTitle(exp.title);
-                                    setEditExpAmount(String(exp.amount));
-                                    setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                                  title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                  <span>تصحيح</span>
-                                </button>
-                              )}
-                              {onDeleteExpense && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onDeleteExpense(
-                                      exp.id,
-                                      'حذف وإلغاء المصروف من شاشة الإدارة',
-                                      'إدارة الفرع / الأونر'
-                                    );
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                                  title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  <span>إلغاء</span>
-                                </button>
-                              )}
+              <table
+                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+              >
+                <thead>
+                  <tr>
+                    <th>بيان المصروف</th>
+                    <th>نوع البند</th>
+                    <th>المبلغ المدفوع</th>
+                    <th>المستلم</th>
+                    <th>رقم السند</th>
+                    <th>اعتماد الإدارة</th>
+                    <th>التاريخ</th>
+                    <th className="text-center">تصحيح / إلغاء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredExpenses.map((exp) => {
+                    const cfg = categoryLabels[normalizeExpenseCategory(exp.category)] || {
+                      label: exp.category,
+                    };
+                    const isFromDrawer =
+                      exp.paymentMethod === 'كاش من الدرج' ||
+                      exp.id.startsWith('exp-drawer-') ||
+                      exp.id.startsWith('exp-close-');
+                    return (
+                      <tr key={exp.id}>
+                        <td className="font-semibold text-[#0F172A] max-w-xs">
+                          <div>{exp.title}</div>
+                          {isFromDrawer && (
+                            <div className="mt-1">
+                              <StatusIndicator
+                                label="مخصوم من درج الكاشير"
+                                tone="success"
+                                icon={<Wallet className="h-3 w-3" />}
+                              />
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          )}
+                          {exp.isEdited && exp.originalAmount !== undefined && (
+                            <div className="mt-1 px-2 py-0.5 rounded-[4px] bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
+                              تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
+                              {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span className="text-[11px] font-semibold text-[#334155]">
+                            {cfg.label}
+                          </span>
+                        </td>
+                        <td className="font-bold font-mono tabular-nums text-rose-700">
+                          -{formatCurrency(exp.amount, currency, dialect)}
+                        </td>
+                        <td className="text-[#0F172A]">{exp.paidTo || '—'}</td>
+                        <td className="font-mono tabular-nums text-[#64748B] text-[11px]">
+                          {exp.receiptNumber || '—'}
+                        </td>
+                        <td>
+                          <StatusIndicator
+                            label={exp.approvedBy}
+                            tone="success"
+                            icon={<CheckCircle className="h-3 w-3" />}
+                          />
+                        </td>
+                        <td className="text-[#64748B] font-mono tabular-nums text-[11px]">
+                          {exp.date}
+                        </td>
+                        <td className="text-center">
+                          <div className="inline-flex items-center gap-1.5">
+                            {onEditExpense && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingExp(exp);
+                                  setEditExpTitle(exp.title);
+                                  setEditExpAmount(String(exp.amount));
+                                  setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
+                                }}
+                                className="px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                                title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                <span>تصحيح</span>
+                              </button>
+                            )}
+                            {onDeleteExpense && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteExpense(
+                                    exp.id,
+                                    'حذف وإلغاء المصروف من شاشة الإدارة',
+                                    'إدارة الفرع / الأونر'
+                                  );
+                                }}
+                                className="px-2.5 py-1.5 rounded-md bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                                title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>إلغاء</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
-          </div>
+          </CarbonDataTableShell>
 
           {/* Modal: Edit / Correct Expense Amount */}
           <ModalShell
@@ -1188,6 +1266,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[#334155] font-semibold mb-1">
+              خزينة / مصدر الصرف:
+            </label>
+            <select
+              value={expenseVaultId}
+              onChange={(e) => setExpenseVaultId(e.target.value as TreasuryVaultId)}
+              className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+            >
+              <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
+              <option value="cashier_drawer">درج نقدية الكاشير (الوردية الحالية)</option>
+              <option value="bank_account">الحساب البنكي التجاري / شيكات</option>
+              <option value="digital_wallet">المحافظ الإلكترونية و InstaPay</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-2">

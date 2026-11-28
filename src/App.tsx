@@ -173,6 +173,7 @@ import { generateOfficialCreditNote } from './utils/taxAndEInvoicingEngine';
 import {
   applyExchangeInventoryDelta,
   applyPurchaseReceiptStock,
+  applyPurchaseReturnStock,
   commitOrderStockDeduction,
   deductProductStock,
   restoreStockFromRefund,
@@ -203,10 +204,16 @@ import {
   addMoney,
   calculateInvoiceTotals,
   multiplyMoney,
+  roundMoney,
   roundQuantity,
   subtractMoney,
   sumMoney,
 } from './utils/money';
+import {
+  getOpenShiftDrawerExpenses,
+  getOrderItemUnitCost,
+  TreasuryVaultId,
+} from './utils/accountingEngine';
 import {
   executeDemoDataReset,
   isDemoTransactionsClearedFor,
@@ -887,14 +894,18 @@ export default function App() {
     return 'pos';
   });
 
-  // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY by a real login event so first entry
-  // right after LoginScreen does not prompt twice, while switching back from another tab re-arms it.
+  // POS Session Lock (قفل جلسة الكاشير بـ PIN) — armed ONLY for cashier sessions so
+  // authenticated Admin/Manager users can freely switch between Console and POS without re-entering PIN.
   const [isPosSessionArmed, setIsPosSessionArmed] = useState<boolean>(false);
   const [isPosSessionUnlocked, setIsPosSessionUnlocked] = useState<boolean>(false);
+  const lastNonPosTabRef = React.useRef<ActiveTab>('dashboard');
 
-  // Leaving the POS tab re-arms the lock: the next time the POS screen opens it demands the PIN again
+  // Leaving the POS tab re-arms the lock for cashiers & tracks last non-POS screen for closing the lock dialog
   useEffect(() => {
-    if (activeTab !== 'pos') setIsPosSessionUnlocked(false);
+    if (activeTab !== 'pos') {
+      lastNonPosTabRef.current = activeTab;
+      setIsPosSessionUnlocked(false);
+    }
   }, [activeTab]);
 
   // Modals
@@ -2250,15 +2261,18 @@ export default function App() {
   // Petty Cash Drawer Payout Handler
   const handleAddDrawerPayout = (amount: number, reason: string, paidTo?: string, approvedByLabel?: string) => {
     setDrawerPayoutsTotal((prev) => addMoney(prev, amount));
+    const nowIso = new Date().toISOString();
     const newExpense: Expense = {
       id: `exp-drawer-${Date.now()}`,
       title: reason.startsWith('نثرية من درج الكاشير:') ? reason : `نثرية من درج الكاشير: ${reason}`,
       category: 'مشتريات طارئة من الدرج',
       amount,
-      date: new Date().toISOString().split('T')[0],
+      date: nowIso.split('T')[0],
+      createdAtIso: nowIso,
       branch: activeBranch.name,
       paidTo: paidTo || 'مشتريات سريعة للفرع',
       paymentMethod: 'كاش من الدرج',
+      vaultId: 'cashier_drawer',
       receiptNumber: `DRW-${Math.floor(1000 + Math.random() * 9000)}`,
       approvedBy: approvedByLabel || 'المدير المناوب (PIN)',
     };
@@ -2383,7 +2397,7 @@ export default function App() {
       openingCash: openingFloat,
       existingReports: zReports,
     });
-    setIsPosSessionArmed(true);
+    setIsPosSessionArmed(false);
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
   };
@@ -2519,7 +2533,7 @@ export default function App() {
       openingCash: params.openingFloat,
       existingReports: zReports,
     });
-    setIsPosSessionArmed(true);
+    setIsPosSessionArmed(enforcedRole === 'cashier');
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
   };
@@ -2591,6 +2605,8 @@ export default function App() {
   const handleAdminLoginSuccess = () => {
     setUserRole('admin');
     setActiveTab('dashboard');
+    setIsPosSessionArmed(false);
+    setIsPosSessionUnlocked(true);
     try {
       localStorage.setItem('hisba_session_role_v1', 'admin');
       localStorage.removeItem('hisba_dedicated_app_mode_v1');
@@ -3129,6 +3145,7 @@ export default function App() {
     restock: boolean;
     refundReason: string;
     totalRefundAmount: number;
+    refundMode?: 'cash' | 'store_credit';
   }) => {
     if (!requireActivatedLicenseForOperation()) return;
     if (params.restock) {
@@ -3146,7 +3163,114 @@ export default function App() {
         return result.nextProducts;
       });
     }
-    // Note: when params.restock === false (waste), stock was already deducted on original sale; never deduct a second time.
+    // Note: when params.restock === false (waste), stock was already deducted on original sale; never deduct a second time, and COGS stays expensed.
+    const nowIso = new Date().toISOString();
+    const returnedCogs = params.restock
+      ? sumMoney(
+          params.returnedLines.map((line) => {
+            const matchedItem = params.order.items.find(
+              (item) => item.product.id === line.product.id
+            );
+            const unitCost = getOrderItemUnitCost({
+              product: line.product,
+              quantity: line.quantity,
+              selectedVariantId: matchedItem?.selectedVariantId,
+            });
+            return multiplyMoney(unitCost, line.quantity);
+          })
+        )
+      : 0;
+
+    if (params.refundMode === 'store_credit') {
+      // Store credit immediately reduces the replacement cart/order via redeemedCashbackEgp,
+      // so we only reverse recovered COGS here to prevent double-deducting revenue & cash.
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === params.order.id
+            ? {
+                ...o,
+                partialRefundCogsReversed: addMoney(
+                  o.partialRefundCogsReversed || 0,
+                  returnedCogs
+                ),
+                partialRefundAtIso: nowIso,
+              }
+            : o
+        )
+      );
+      return;
+    }
+
+    const deliveryFee = Math.max(0, params.order.deliveryDetails?.deliveryFee || 0);
+    const refundableOrderTotal = Math.max(0, subtractMoney(params.order.total || 0, deliveryFee));
+    const ratio =
+      refundableOrderTotal > 0
+        ? Math.min(1, params.totalRefundAmount / refundableOrderTotal)
+        : 0;
+    const refundTax =
+      (params.order.taxAmount || 0) > 0
+        ? roundMoney((params.order.taxAmount || 0) * ratio)
+        : 0;
+
+    let creditReduction = 0;
+    let cashOutflow = params.totalRefundAmount;
+    if (params.order.paymentMethod === 'credit') {
+      const remainingCreditDue = Math.max(
+        0,
+        subtractMoney(
+          params.order.creditDueAmount ??
+            subtractMoney(params.order.total || 0, params.order.paidAmount ?? 0),
+          params.order.partialRefundAmount || 0
+        )
+      );
+      creditReduction = Math.min(remainingCreditDue, params.totalRefundAmount);
+      cashOutflow = Math.max(0, subtractMoney(params.totalRefundAmount, creditReduction));
+      if (creditReduction > 0) {
+        const targetPhone = (params.order.customerPhone || '').trim();
+        const targetName = (params.order.customerName || '').trim().toLowerCase();
+        setWholesaleCustomers((prev) =>
+          prev.map((c) => {
+            const matchesPhone = Boolean(
+              targetPhone && targetPhone !== 'بدون هاتف' && c.phone === targetPhone
+            );
+            const matchesName = Boolean(
+              targetName && c.businessName.toLowerCase() === targetName
+            );
+            if (matchesPhone || matchesName) {
+              return {
+                ...c,
+                balanceDue: Math.max(0, subtractMoney(c.balanceDue, creditReduction)),
+              };
+            }
+            return c;
+          })
+        );
+      }
+    }
+
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === params.order.id
+          ? {
+              ...o,
+              partialRefundAmount: addMoney(
+                o.partialRefundAmount || 0,
+                params.totalRefundAmount
+              ),
+              partialRefundTaxAmount: addMoney(o.partialRefundTaxAmount || 0, refundTax),
+              partialRefundCogsReversed: addMoney(
+                o.partialRefundCogsReversed || 0,
+                returnedCogs
+              ),
+              partialRefundCashOutflow: addMoney(
+                o.partialRefundCashOutflow || 0,
+                cashOutflow
+              ),
+              partialRefundAtIso: nowIso,
+            }
+          : o
+      )
+    );
   };
 
   const handleApplyInstantExchangeStock = (params: {
@@ -3169,6 +3293,105 @@ export default function App() {
       persistProductsSafely(result.nextProducts);
       return result.nextProducts;
     });
+
+    const nowIso = new Date().toISOString();
+    const returnedCogs = params.restockReturned
+      ? sumMoney(
+          params.returnedLines.map((line) => {
+            const matchedItem = params.order.items.find(
+              (item) => item.product.id === line.product.id
+            );
+            const unitCost = getOrderItemUnitCost({
+              product: line.product,
+              quantity: line.quantity,
+              selectedVariantId: matchedItem?.selectedVariantId,
+            });
+            return multiplyMoney(unitCost, line.quantity);
+          })
+        )
+      : 0;
+    const replacementCogs = multiplyMoney(
+      params.replacementProduct.cost || 0,
+      params.replacementQty
+    );
+
+    const deliveryFee = Math.max(0, params.order.deliveryDetails?.deliveryFee || 0);
+    const refundableOrderTotal = Math.max(0, subtractMoney(params.order.total || 0, deliveryFee));
+    const effectiveTaxRatio =
+      refundableOrderTotal > 0 && (params.order.taxAmount || 0) > 0
+        ? Math.min(1, (params.order.taxAmount || 0) / refundableOrderTotal)
+        : 0;
+    const taxDelta = roundMoney(Math.abs(params.netPriceDiff) * effectiveTaxRatio);
+
+    let creditReduction = 0;
+    if (params.netPriceDiff < 0 && params.order.paymentMethod === 'credit') {
+      const refundAbs = Math.abs(params.netPriceDiff);
+      const remainingCreditDue = Math.max(
+        0,
+        subtractMoney(
+          params.order.creditDueAmount ??
+            subtractMoney(params.order.total || 0, params.order.paidAmount ?? 0),
+          params.order.partialRefundAmount || 0
+        )
+      );
+      creditReduction = Math.min(remainingCreditDue, refundAbs);
+      if (creditReduction > 0) {
+        const targetPhone = (params.order.customerPhone || '').trim();
+        const targetName = (params.order.customerName || '').trim().toLowerCase();
+        setWholesaleCustomers((prev) =>
+          prev.map((c) => {
+            const matchesPhone = Boolean(
+              targetPhone && targetPhone !== 'بدون هاتف' && c.phone === targetPhone
+            );
+            const matchesName = Boolean(
+              targetName && c.businessName.toLowerCase() === targetName
+            );
+            if (matchesPhone || matchesName) {
+              return {
+                ...c,
+                balanceDue: Math.max(0, subtractMoney(c.balanceDue, creditReduction)),
+              };
+            }
+            return c;
+          })
+        );
+      }
+    }
+
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== params.order.id) return o;
+        if (params.netPriceDiff > 0) {
+          return {
+            ...o,
+            exchangeAdditionalCash: addMoney(o.exchangeAdditionalCash || 0, params.netPriceDiff),
+            exchangeAdditionalTax: addMoney(o.exchangeAdditionalTax || 0, taxDelta),
+            partialRefundCogsReversed: addMoney(o.partialRefundCogsReversed || 0, returnedCogs),
+            exchangeAdditionalCogs: addMoney(o.exchangeAdditionalCogs || 0, replacementCogs),
+            partialRefundAtIso: nowIso,
+          };
+        }
+        if (params.netPriceDiff < 0) {
+          const refundAbs = Math.abs(params.netPriceDiff);
+          const cashOutflow = Math.max(0, subtractMoney(refundAbs, creditReduction));
+          return {
+            ...o,
+            partialRefundAmount: addMoney(o.partialRefundAmount || 0, refundAbs),
+            partialRefundTaxAmount: addMoney(o.partialRefundTaxAmount || 0, taxDelta),
+            partialRefundCashOutflow: addMoney(o.partialRefundCashOutflow || 0, cashOutflow),
+            partialRefundCogsReversed: addMoney(o.partialRefundCogsReversed || 0, returnedCogs),
+            exchangeAdditionalCogs: addMoney(o.exchangeAdditionalCogs || 0, replacementCogs),
+            partialRefundAtIso: nowIso,
+          };
+        }
+        return {
+          ...o,
+          partialRefundCogsReversed: addMoney(o.partialRefundCogsReversed || 0, returnedCogs),
+          exchangeAdditionalCogs: addMoney(o.exchangeAdditionalCogs || 0, replacementCogs),
+          partialRefundAtIso: nowIso,
+        };
+      })
+    );
   };
 
   const handleDeleteInvoice = (invoiceId: string) => {
@@ -3775,7 +3998,7 @@ export default function App() {
       taxRatePercent: systemSetup.taxRatePercent ?? 14,
       receiptSettings: {
         ...receiptSettings,
-        taxPricingMode: 'tax_inclusive',
+        taxPricingMode: receiptSettings.taxPricingMode ?? 'tax_exclusive',
       },
       paidAmount: 0,
       creditDueAmount: amount,
@@ -3785,15 +4008,50 @@ export default function App() {
 
   const handleCollectWholesalePayment = (
     customerId: string,
-    amount: number
+    amount: number,
+    paymentMethodLabel?: string
   ) => {
+    const targetCust = wholesaleCustomers.find((c) => c.id === customerId);
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId
-          ? { ...c, balanceDue: subtractMoney(c.balanceDue, amount) }
+          ? { ...c, balanceDue: Math.max(0, subtractMoney(c.balanceDue, amount)) }
           : c
       )
     );
+    if (amount > 0) {
+      const pmLower = (paymentMethodLabel || '').toLowerCase();
+      const vaultId: TreasuryVaultId =
+        pmLower.includes('بنك') || pmLower.includes('فيزا') || pmLower.includes('شيك')
+          ? 'bank_account'
+          : pmLower.includes('محفظ') || pmLower.includes('انستا') || pmLower.includes('فودافون')
+          ? 'digital_wallet'
+          : 'main_safe';
+      try {
+        const existingVouchers = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+          'hisba_treasury_vouchers_v1',
+          []
+        );
+        const now = new Date();
+        const voucher = {
+          id: `tv-ws-${Date.now()}`,
+          type: 'receipt',
+          vaultId,
+          amount,
+          description: `تحصيل آجل جملة B2B (${targetCust?.businessName || 'عميل جملة'})${
+            paymentMethodLabel ? ` — ${paymentMethodLabel}` : ''
+          }`,
+          date: now.toISOString().split('T')[0],
+          createdAtIso: now.toISOString(),
+          reference: `WS-COL-${Math.floor(1000 + Math.random() * 9000)}`,
+        };
+        localStorage.setItem(
+          'hisba_treasury_vouchers_v1',
+          JSON.stringify([voucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])])
+        );
+        notifySectorHubChanged('hisba_treasury_vouchers_v1');
+      } catch (_e) {}
+    }
   };
 
   const handleAddRecipe = (newRec: BOMRecipe) => {
@@ -3867,8 +4125,12 @@ export default function App() {
     }).catch(() => {});
 
     // If cashier entered extra expenses before closing, add them to Expenses log
-    const extraExpenseDiff = Math.max(0, subtractMoney(report.drawerPayouts || 0, drawerPayoutsTotal));
+    const extraExpenseDiff = Math.max(
+      0,
+      subtractMoney(report.drawerPayouts || 0, computedDrawerExpensesSum)
+    );
     if (extraExpenseDiff > 0) {
+      const closeNowIso = new Date().toISOString();
       const closingExpense: Expense = {
         id: `exp-close-${Date.now()}`,
         title: report.extraExpensesTitle
@@ -3876,9 +4138,11 @@ export default function App() {
           : `مصاريف نقدية مسجلة عند تقفيل الوردية (${report.shiftNumber})`,
         category: 'مشتريات ومصاريف وردية',
         amount: extraExpenseDiff,
-        date: new Date().toISOString().split('T')[0],
+        date: closeNowIso.split('T')[0],
+        createdAtIso: closeNowIso,
         branch: report.branch,
         paymentMethod: 'كاش من الدرج',
+        vaultId: 'cashier_drawer',
         approvedBy: report.cashierName,
       };
       setExpenses((prev) => {
@@ -3896,6 +4160,46 @@ export default function App() {
         businessType: systemSetup.businessType || 'restaurant_cafe',
         expense: closingExpense,
       }).catch(() => {});
+    }
+
+    setDrawerPayoutsTotal(0);
+
+    // Record automatic Treasury Receipt Voucher when net cash is swept from Cashier Drawer into Main Safe
+    const netCashToSafe = Math.max(
+      0,
+      subtractMoney(report.actualCashCounted || 0, report.openingCash || 0)
+    );
+    if (netCashToSafe > 0) {
+      try {
+        const existingVouchers = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+          'hisba_treasury_vouchers_v1',
+          []
+        );
+        const alreadyRecorded = (Array.isArray(existingVouchers) ? existingVouchers : []).some(
+          (v) => v && v.id === `tv-z-${report.id}`
+        );
+        if (!alreadyRecorded) {
+          const nowIso = new Date().toISOString();
+          const sweepVoucher = {
+            id: `tv-z-${report.id}`,
+            type: 'receipt',
+            vaultId: 'main_safe',
+            amount: netCashToSafe,
+            description: `توريد نقدية تقفيل وردية (${report.shiftNumber}) للخزينة الرئيسية — ${report.cashierName}`,
+            date: nowIso.split('T')[0],
+            createdAtIso: nowIso,
+            reference: report.shiftNumber,
+          };
+          localStorage.setItem(
+            'hisba_treasury_vouchers_v1',
+            JSON.stringify([
+              sweepVoucher,
+              ...(Array.isArray(existingVouchers) ? existingVouchers : []),
+            ])
+          );
+          notifySectorHubChanged('hisba_treasury_vouchers_v1');
+        }
+      } catch (_e) {}
     }
 
     const totalDiff =
@@ -4102,7 +4406,11 @@ export default function App() {
     setSuppliers((prev) => [sup, ...prev]);
   };
 
-  const handlePaySupplier = (supplierId: string, amount: number) => {
+  const handlePaySupplier = (
+    supplierId: string,
+    amount: number,
+    paymentMethodLabel?: string
+  ) => {
     if (!requireActivatedLicenseForOperation()) return;
     const targetSup = suppliers.find((s) => s.id === supplierId);
     setSuppliers((prev) =>
@@ -4116,14 +4424,24 @@ export default function App() {
       )
     );
     if (amount > 0) {
+      const pmLower = (paymentMethodLabel || '').toLowerCase();
+      const vaultId: TreasuryVaultId =
+        pmLower.includes('بنك') || pmLower.includes('فيزا') || pmLower.includes('شيك')
+          ? 'bank_account'
+          : pmLower.includes('محفظ') || pmLower.includes('انستا') || pmLower.includes('فودافون')
+          ? 'digital_wallet'
+          : 'main_safe';
+      const nowIso = new Date().toISOString();
       const supExpense: Expense = {
         id: `exp-sup-${Date.now()}`,
         title: `دفعة سداد مورد: ${targetSup ? (targetSup.companyName || targetSup.name) : 'مورد'}`,
         category: 'raw_materials',
         amount,
-        date: new Date().toISOString().split('T')[0],
+        date: nowIso.split('T')[0],
+        createdAtIso: nowIso,
         branch: activeBranch.name,
-        paymentMethod: 'الخزينة الرئيسية',
+        paymentMethod: paymentMethodLabel || 'الخزينة الرئيسية',
+        vaultId,
         approvedBy: 'الأونر (المدير العام)',
       };
       setExpenses((prev) => [supExpense, ...prev]);
@@ -4149,7 +4467,11 @@ export default function App() {
     );
     if (productId && quantity && quantity > 0) {
       setProducts((prev) => {
-        const next = deductProductStock(prev, productId, quantity);
+        const next = applyPurchaseReturnStock(prev, {
+          productId,
+          quantity,
+          returnTotalValue: returnAmount,
+        });
         persistProductsSafely(next);
         return next;
       });
@@ -4167,13 +4489,8 @@ export default function App() {
     }).catch(() => {});
   };
 
-  // All drawer-funded expenses recorded in current shift/day
-  const shiftDrawerExpenses = expenses.filter(
-    (e) =>
-      e.id.startsWith('exp-drawer-') ||
-      e.id.startsWith('exp-close-') ||
-      e.paymentMethod === 'كاش من الدرج'
-  );
+  // All drawer-funded expenses recorded in current open shift
+  const shiftDrawerExpenses = getOpenShiftDrawerExpenses(expenses, zReports, activeBranch.name);
   const computedDrawerExpensesSum = sumMoney(shiftDrawerExpenses.map((e) => e.amount || 0));
   const effectiveDrawerPayoutsTotal =
     shiftDrawerExpenses.length > 0 ? computedDrawerExpensesSum : drawerPayoutsTotal;
@@ -4368,9 +4685,13 @@ export default function App() {
     );
   }
 
-  // POS Session Lock evaluation for this render
+  // POS Session Lock evaluation for this render (only applies to cashier sessions; Admin/Manager switch freely)
   const isPosSessionLocked =
-    isPosSessionArmed && isAuthenticated && activeTab === 'pos' && !isPosSessionUnlocked;
+    isPosSessionArmed &&
+    userRole === 'cashier' &&
+    isAuthenticated &&
+    activeTab === 'pos' &&
+    !isPosSessionUnlocked;
 
   // 2. AUTHENTICATED APP VIEW
   const useManagementSidebar =
@@ -4407,26 +4728,42 @@ export default function App() {
 
   const renderInnerApp = () => (
     <div
-      className={`flex flex-col bg-[#F6F7F9] text-[#0F172A] activity-${
+      className={`flex flex-col text-[#0F172A] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
-        activeTab === 'pos' ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+        activeTab === 'pos'
+          ? 'h-[100dvh] overflow-hidden bg-[#E5E7EB]'
+          : 'min-h-screen bg-[#F4F4F4]'
       }`}
     >
-      {/* POS Session Lock — PIN gate covering the whole session while the POS screen is open */}
+      {/* POS Session Lock — PIN gate for cashier sessions with clean close/exit options */}
       {isPosSessionLocked && (
         <PosSessionLockScreen
           cashierName={cashierName}
           branchName={activeBranch.name}
           onVerifyPin={verifyPosSessionPin}
           onUnlock={() => setIsPosSessionUnlocked(true)}
+          closeLabel={
+            lastNonPosTabRef.current && lastNonPosTabRef.current !== 'pos'
+              ? 'العودة للشاشة السابقة'
+              : 'إغلاق'
+          }
+          onClose={() => {
+            const fallbackTab = lastNonPosTabRef.current;
+            if (fallbackTab && fallbackTab !== 'pos') {
+              setActiveTab(fallbackTab);
+            } else {
+              handleLogoutToLoginScreen();
+            }
+          }}
+          onSwitchAccount={handleLogoutToLoginScreen}
         />
       )}
 
       {/* Unified Top Sticky Bar */}
       <div className="shrink-0 bg-white z-40">
         {!licenseState.isActivated && (
-          <div className="bg-amber-50/90 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200">
+          <div className="bg-amber-50/90 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-300">
             <div className="flex items-center gap-2">
               <span className="hisba-status-pip pending shrink-0" />
               <span>
@@ -4436,7 +4773,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsLicenseModalOpen(true)}
-              className="px-3 py-1 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3 py-1 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               إدخال كود التفعيل
             </button>
@@ -4595,7 +4932,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setKdsReadyBannerTicket(null)}
-                className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] cursor-pointer shrink-0"
+                className="p-2 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] hover:bg-[#F1F5F9] text-[#475569] cursor-pointer shrink-0"
                 title="إخفاء التنبيه"
               >
                 <X className="h-4 w-4" />
@@ -4612,7 +4949,7 @@ export default function App() {
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="mb-1.5 shrink-0 rounded-xl bg-[#0F172A] text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
+              <div className="mb-1.5 shrink-0 rounded-[4px] bg-[#0F172A] border-b-2 border-b-emerald-500 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
                   <span className="hisba-status-pip online" />
                   <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
@@ -4620,7 +4957,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('dashboard')}
-                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1 rounded-[4px] bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span>العودة للوحة الإدارة</span>
@@ -4660,6 +4997,7 @@ export default function App() {
             onEditProduct={handleEditProduct}
             lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
             orders={orders}
+            zReports={zReports}
             onReprintOrder={handleReprintOrder}
             onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
             onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
@@ -4866,14 +5204,17 @@ export default function App() {
                 return next;
               });
               if (paidAmount > 0) {
+                const nowIso = new Date().toISOString();
                 const grnExpense: Expense = {
                   id: `exp-grn-${Date.now()}`,
                   title: `سداد فاتورة توريد بضاعة وخامات (${targetSup ? (targetSup.companyName || targetSup.name) : 'مورد'})`,
                   category: 'raw_materials',
                   amount: paidAmount,
-                  date: new Date().toISOString().split('T')[0],
+                  date: nowIso.split('T')[0],
+                  createdAtIso: nowIso,
                   branch: activeBranch.name,
                   paymentMethod: 'الخزينة الرئيسية',
+                  vaultId: 'main_safe',
                   approvedBy:
                     userRole === 'admin'
                       ? 'الأونر (المدير العام)'
@@ -4891,6 +5232,7 @@ export default function App() {
           <ExpensesView
             expenses={expenses}
             orders={orders}
+            zReports={zReports}
             branches={branches}
             currentBranch={activeBranch}
             currency={currency}
@@ -4919,14 +5261,17 @@ export default function App() {
               )
             }
             onRecordPayrollExpense={(title, amount) => {
+              const nowIso = new Date().toISOString();
               const payrollExp: Expense = {
                 id: `exp-pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
                 title,
                 category: 'salaries',
                 amount,
-                date: new Date().toISOString().split('T')[0],
+                date: nowIso.split('T')[0],
+                createdAtIso: nowIso,
                 branch: activeBranch.name,
                 paymentMethod: 'الخزينة الرئيسية',
+                vaultId: 'main_safe',
                 approvedBy:
                   userRole === 'admin'
                     ? 'الأونر (المدير العام)'

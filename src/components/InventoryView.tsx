@@ -60,6 +60,9 @@ import {
 } from '../utils/sectorHubSync';
 import {
   PageHeader,
+  CarbonKpiGrid,
+  CarbonDataTableShell,
+  SideDrawer,
   MetricCell,
   StatusIndicator,
   SearchToolbar,
@@ -119,6 +122,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   >('products');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
@@ -820,8 +824,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               }
             />
           ) : (
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <CarbonDataTableShell
+              title="دفتر الأصناف والأرصدة المخزنية"
+              meta={`${filteredProducts.length} صنف`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+              footer={
+                filteredProducts.length > visibleProductCount ? (
+                  <div className="flex items-center justify-between w-full gap-3">
+                    <span className="text-xs text-[#64748B] font-mono tabular-nums">
+                      معروض {Math.min(visibleProductCount, filteredProducts.length)} من {filteredProducts.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleProductCount((c) => c + 200)}
+                      className="px-4 py-1.5 rounded-md bg-[#0F172A] text-white font-bold text-xs hover:bg-[#1E293B] transition-colors cursor-pointer"
+                    >
+                      عرض المزيد ({filteredProducts.length - visibleProductCount} صنف متبقٍ)
+                    </button>
+                  </div>
+                ) : undefined
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>الصورة واسم الصنف</th>
@@ -851,8 +878,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         <td>
                           <div className="flex items-center gap-3">
                             {showImgFallback ? (
-                              <div className="h-11 w-11 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-center shrink-0 text-[#94A3B8]">
-                                <Package className="h-5 w-5" />
+                              <div className="h-10 w-10 rounded-md bg-[#F8FAFC] border border-[#E0E0E0] flex items-center justify-center shrink-0 text-[#94A3B8]">
+                                <Package className="h-4 w-4" />
                               </div>
                             ) : (
                               <img
@@ -862,7 +889,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 onError={() =>
                                   setImgErrorIds((prev) => ({ ...prev, [p.id]: true }))
                                 }
-                                className="h-11 w-11 rounded-xl object-cover bg-[#F8FAFC] border border-[#E5E7EB] shrink-0"
+                                className="h-10 w-10 rounded-md object-cover bg-[#F8FAFC] border border-[#E0E0E0] shrink-0"
                               />
                             )}
                             <div>
@@ -932,11 +959,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           />
                         </td>
                         <td className="text-center">
-                          <div className="inline-flex items-center gap-1 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-1">
+                          <div className="inline-flex items-center gap-1 bg-[#F8FAFC] rounded-md border border-[#E0E0E0] p-0.5">
                             <button
                               type="button"
                               onClick={() => onUpdateProductStock(p.id, Math.max(0, p.stock - 1))}
-                              className="h-7 w-7 rounded-lg bg-white border border-[#E5E7EB] text-[#334155] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer"
+                              className="h-7 w-7 rounded-[4px] bg-white border border-[#E0E0E0] text-[#334155] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer"
                               title="نقص 1"
                             >
                               <Minus className="h-3.5 w-3.5" />
@@ -958,7 +985,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateProductStock(p.id, p.stock + 1)}
-                              className="h-7 w-7 rounded-lg bg-white border border-[#E5E7EB] text-[#334155] hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 flex items-center justify-center transition-colors cursor-pointer"
+                              className="h-7 w-7 rounded-[4px] bg-white border border-[#E0E0E0] text-[#334155] hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 flex items-center justify-center transition-colors cursor-pointer"
                               title="زود 1"
                             >
                               <Plus className="h-3.5 w-3.5" />
@@ -970,7 +997,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBinCardProduct(p)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                               title="كارت حركة الصنف التفصيلي (وارد / منصرف / رصيد)"
                             >
                               <FileSpreadsheet className="h-3.5 w-3.5 text-[#64748B]" />
@@ -980,7 +1007,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBarcodeLabelProduct(p)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                               title="طباعة ملصقات باركود وتسعير حراري"
                             >
                               <Barcode className="h-3.5 w-3.5 text-[#64748B]" />
@@ -990,7 +1017,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditProductModal(p)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap cursor-pointer transition-colors"
                             >
                               <Edit3 className="h-3.5 w-3.5 text-[#64748B]" />
                               <span>تعديل</span>
@@ -1002,21 +1029,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   })}
                 </tbody>
               </table>
-              {filteredProducts.length > visibleProductCount && (
-                <div className="flex items-center justify-center gap-3 p-4 border-t border-[#E5E7EB]">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleProductCount((c) => c + 200)}
-                    className="px-4 py-2 rounded-xl bg-[#0F172A] text-white font-bold text-xs hover:bg-[#1E293B] transition-colors cursor-pointer"
-                  >
-                    عرض المزيد ({filteredProducts.length - visibleProductCount} صنف متبقٍ)
-                  </button>
-                  <span className="text-xs text-[#64748B] font-mono tabular-nums">
-                    معروض {Math.min(visibleProductCount, filteredProducts.length)} من {filteredProducts.length}
-                  </span>
-                </div>
-              )}
-            </div>
+            </CarbonDataTableShell>
           )}
         </div>
       )}
@@ -1060,7 +1073,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         return (
           <div className="space-y-4">
             {/* Top Summary & Action Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-2xl border border-[#E5E7EB] bg-[#E5E7EB] gap-px overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               <MetricCell
                 label="إجمالي الأصناف الخاضعة للجرد"
                 value={`${rows.length} صنف`}
@@ -1104,7 +1117,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhysicalCounts({})}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-md bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>إعادة ضبط</span>
@@ -1112,17 +1125,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCommitStocktake}
-                    className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="flex-1 py-1.5 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>اعتماد وتحديث المخزن</span>
                   </button>
                 </div>
               </div>
-            </div>
+            </CarbonKpiGrid>
 
             {stocktakeSavedBanner && (
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+              <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
                 <Check className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span>
                   تم اعتماد محضر الجرد الفعلي وتحديث كافة أرصدة الأصناف في المخزن بنجاح!
@@ -1131,8 +1144,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             )}
 
             {/* Stocktake Audit Table */}
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <CarbonDataTableShell
+              title="جدول الجرد الفعلي ومقارنة الأرصدة الدفترية"
+              meta={`${rows.length} صنف`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>الصنف والكود</th>
@@ -1254,7 +1274,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </div>
+            </CarbonDataTableShell>
           </div>
         );
       })()}
@@ -1276,7 +1296,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeSubTab === 'transfer' && (
         <div className="space-y-5">
           {/* Multi-Warehouse Overview Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 rounded-2xl border border-[#E5E7EB] bg-[#E5E7EB] gap-px overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
             <MetricCell
               label="المخزن الرئيسي المركزي (التموين)"
               value="الإمداد والتوريدات"
@@ -1299,7 +1319,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               tone="obsidian"
               icon={<ArrowUpDown className="h-4 w-4" />}
             />
-          </div>
+          </CarbonKpiGrid>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Transfer Form (5 Cols) */}
@@ -1445,27 +1465,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* Transfer Ledger Table (7 Cols) */}
-            <div className="lg:col-span-7 md3-card overflow-hidden flex flex-col">
-              <div className="p-4 sm:p-5 border-b border-[#E5E7EB]">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">
-                  سجل أذون التحويل والصرف المخزني بين الفروع ({transferHistory.length})
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  جميع التحركات المخزنية الصادرة والواردة موثقة بالتاريخ والتكلفة
-                </p>
-              </div>
-
+            <div className="lg:col-span-7">
               {transferHistory.length === 0 ? (
-                <div className="p-5">
-                  <EmptyStateView
-                    icon={<ArrowUpDown className="h-5 w-5" />}
-                    title="لا توجد أذون تحويل مسجلة بعد"
-                    description="استخدم نموذج التحويل لإصدار أول إذن صرف وتحويل بضاعة بين الفروع."
-                  />
-                </div>
+                <EmptyStateView
+                  icon={<ArrowUpDown className="h-5 w-5" />}
+                  title="لا توجد أذون تحويل مسجلة بعد"
+                  description="استخدم نموذج التحويل لإصدار أول إذن صرف وتحويل بضاعة بين الفروع."
+                />
               ) : (
-                <div className="md3-table-wrap rounded-none border-0 border-t border-[#E5E7EB]">
-                  <table className="md3-table">
+                <CarbonDataTableShell
+                  title="سجل أذون التحويل والصرف المخزني بين الفروع"
+                  meta={`${transferHistory.length} إذن`}
+                  density={tableDensity}
+                  onToggleDensity={() =>
+                    setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                  }
+                >
+                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                     <thead>
                       <tr>
                         <th>رقم الإذن</th>
@@ -1504,7 +1520,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPrintableTransferSlip(slip)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               <Printer className="h-3.5 w-3.5" />
                               <span>طباعة</span>
@@ -1514,7 +1530,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </CarbonDataTableShell>
               )}
             </div>
           </div>
@@ -1783,28 +1799,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             {/* Right Table: Wastage History Ledger */}
             <div className="lg:col-span-7 space-y-3">
-              <div className="md3-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">
-                    سجل أذونات الهالك والتالف المعتمدة
-                  </h3>
-                  <p className="text-[11px] text-[#64748B] font-medium mt-0.5">
-                    إجمالي تكلفة الهالك المسجل:{' '}
-                    <strong className="font-mono tabular-nums text-rose-700">
-                      {formatCurrency(
-                        wastageHistory.reduce((s, w) => s + w.totalLoss, 0),
-                        currency,
-                        dialect
-                      )}
-                    </strong>
-                  </p>
-                </div>
-                <StatusIndicator
-                  label={`${wastageHistory.length} إذن معتمد`}
-                  tone={wastageHistory.length > 0 ? 'danger' : 'neutral'}
-                />
-              </div>
-
               {wastageHistory.length === 0 ? (
                 <EmptyStateView
                   icon={<AlertTriangle className="h-5 w-5" />}
@@ -1812,8 +1806,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   description="عند تسجيل أي إذن هالك سيتم خصم الكمية من المخزون وتوثيق الخسارة هنا."
                 />
               ) : (
-                <div className="md3-table-wrap">
-                  <table className="md3-table">
+                <CarbonDataTableShell
+                  title="سجل أذونات الهالك والتالف المعتمدة"
+                  meta={`${wastageHistory.length} إذن · إجمالي الخسارة ${formatCurrency(
+                    wastageHistory.reduce((s, w) => s + w.totalLoss, 0),
+                    currency,
+                    dialect
+                  )}`}
+                  density={tableDensity}
+                  onToggleDensity={() =>
+                    setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                  }
+                >
+                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                     <thead>
                       <tr>
                         <th>رقم الإذن</th>
@@ -1852,15 +1857,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </CarbonDataTableShell>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}
-      <ModalShell
+      {/* SideDrawer: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}
+      <SideDrawer
         isOpen={Boolean(binCardProduct)}
         onClose={() => setBinCardProduct(null)}
         title={
@@ -1874,20 +1879,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             : undefined
         }
         icon={<FileSpreadsheet className="h-4 w-4" />}
-        maxWidthClass="max-w-3xl"
+        widthClass="max-w-2xl"
         footer={
           <>
             <button
               type="button"
               onClick={() => setBinCardProduct(null)}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors text-xs"
+              className="h-9 px-4 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors text-xs"
             >
               إغلاق
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors text-xs"
+              className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors text-xs"
             >
               <Printer className="h-4 w-4" />
               <span>طباعة كارت الصنف</span>
@@ -1898,7 +1903,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         {binCardProduct && (
           <div className="space-y-4 text-xs">
             {/* Bin Card Summary KPIs */}
-            <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+            <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
               <MetricCell
                 label="الرصيد الدفتري الحالي"
                 value={`${binCardProduct.stock} ${binCardProduct.unit}`}
@@ -1919,11 +1924,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 footnote="صالحة للتداول"
                 tone="success"
               />
-            </div>
+            </CarbonKpiGrid>
 
             {/* Chronological Ledger Table */}
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <div className="carbon-table-wrap bg-white">
+              <table className="carbon-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ والوقت</th>
@@ -1976,7 +1981,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
         )}
-      </ModalShell>
+      </SideDrawer>
 
       {/* Modal: Thermal Barcode Sticker Studio (طباعة ملصقات الباركود والتسعير حسب النشاط) */}
       <ModalShell
@@ -2482,8 +2487,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </select>
           </div>
 
-          <div className="md3-table-wrap">
-            <table className="md3-table">
+          <div className="carbon-table-wrap">
+            <table className="carbon-table is-compact">
               <thead>
                 <tr>
                   <th>الصنف والقسم</th>

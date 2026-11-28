@@ -1,0 +1,335 @@
+import {
+  CartItem,
+  Expense,
+  Invoice,
+  ShiftZReport,
+  getCartItemUnitPrice,
+} from '../types/Invoice';
+import {
+  addMoney,
+  multiplyMoney,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from './money';
+
+export type TreasuryVaultId = 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
+
+export function isExternalAggregatorOrder(order: Invoice): boolean {
+  return Boolean(order.aggregatorPlatform && order.aggregatorPlatform !== 'direct');
+}
+
+export function getOrderItemUnitCost(item: CartItem): number {
+  const matchedVariant = item.selectedVariantId
+    ? item.product.variants?.find((v) => v.id === item.selectedVariantId)
+    : undefined;
+  if (matchedVariant && typeof matchedVariant.cost === 'number' && matchedVariant.cost >= 0) {
+    return roundMoney(matchedVariant.cost);
+  }
+  return roundMoney(Math.max(0, item.product.cost || 0));
+}
+
+export function getOrderCOGS(order: Invoice): number {
+  const rawCogs = sumMoney(
+    order.items.map((item) => multiplyMoney(getOrderItemUnitCost(item), item.quantity))
+  );
+  const reversed = Math.max(0, order.partialRefundCogsReversed || 0);
+  const exchangeAddedCogs = Math.max(0, order.exchangeAdditionalCogs || 0);
+  return Math.max(0, addMoney(subtractMoney(rawCogs, reversed), exchangeAddedCogs));
+}
+
+export function getEffectiveOrderTotal(order: Invoice): number {
+  const refundedPart = Math.max(0, order.partialRefundAmount || 0);
+  const exchangeAdded = Math.max(0, order.exchangeAdditionalCash || 0);
+  return Math.max(0, addMoney(subtractMoney(order.total || 0, refundedPart), exchangeAdded));
+}
+
+export function getEffectiveOrderTax(order: Invoice): number {
+  const refundedTax = Math.max(0, order.partialRefundTaxAmount || 0);
+  const exchangeAddedTax = Math.max(0, order.exchangeAdditionalTax || 0);
+  return Math.max(0, addMoney(subtractMoney(order.taxAmount || 0, refundedTax), exchangeAddedTax));
+}
+
+/**
+ * Canonical Net Operating Revenue (Ex-VAT & Ex-Delivery)
+ * Equivalent across both tax_inclusive and tax_exclusive modes:
+ * effectiveTotal - effectiveTax - deliveryFee
+ */
+export function getOrderNetRevenueExTaxAndDelivery(order: Invoice): number {
+  const effectiveTotal = getEffectiveOrderTotal(order);
+  const effectiveTax = getEffectiveOrderTax(order);
+  const deliveryFee = Math.max(0, order.deliveryDetails?.deliveryFee || 0);
+  return Math.max(0, subtractMoney(subtractMoney(effectiveTotal, effectiveTax), deliveryFee));
+}
+
+/**
+ * Allocates an order's net ex-VAT item revenue proportionally across its line items
+ * so category/product breakdowns reconcile 100% with invoice discounts & inclusive VAT.
+ */
+export function getOrderLineNetRevenueMap(order: Invoice): number[] {
+  const items = order.items || [];
+  if (items.length === 0) return [];
+
+  const rawLines = items.map((item) =>
+    multiplyMoney(getCartItemUnitPrice(item), Math.max(0, item.quantity || 0))
+  );
+  const rawItemsTotal = sumMoney(rawLines);
+  const serviceCharge = Math.max(0, order.serviceChargeAmount || 0);
+  const itemsNetRevenue = Math.max(
+    0,
+    subtractMoney(getOrderNetRevenueExTaxAndDelivery(order), serviceCharge)
+  );
+
+  if (rawItemsTotal <= 0 || itemsNetRevenue <= 0) {
+    return items.map(() => 0);
+  }
+
+  const ratio = itemsNetRevenue / rawItemsTotal;
+  const allocated = rawLines.map((lineRaw) => roundMoney(lineRaw * ratio));
+  const allocatedSum = sumMoney(allocated);
+  const drift = subtractMoney(itemsNetRevenue, allocatedSum);
+  if (drift !== 0 && allocated.length > 0) {
+    allocated[allocated.length - 1] = Math.max(
+      0,
+      addMoney(allocated[allocated.length - 1], drift)
+    );
+  }
+  return allocated;
+}
+
+export function getOrderCashCollection(order: Invoice): number {
+  if (isExternalAggregatorOrder(order) || order.status === 'refunded') return 0;
+
+  let baseCash = 0;
+  if (order.paymentMethod === 'cash') {
+    baseCash = order.total || 0;
+  } else if (order.paymentMethod === 'split') {
+    baseCash = Math.min(
+      order.total || 0,
+      Math.max(0, order.splitCashAmount ?? roundMoney((order.total || 0) / 2))
+    );
+  } else if (order.paymentMethod === 'credit') {
+    baseCash = Math.min(order.total || 0, Math.max(0, order.paidAmount ?? 0));
+  }
+
+  const exchangeAdded = Math.max(0, order.exchangeAdditionalCash || 0);
+  const cashRefunded = Math.max(0, order.partialRefundCashOutflow || 0);
+  return subtractMoney(addMoney(baseCash, exchangeAdded), cashRefunded);
+}
+
+export function getOrderCardCollection(order: Invoice): number {
+  if (isExternalAggregatorOrder(order) || order.status === 'refunded') return 0;
+  const pm = order.paymentMethod;
+  if (pm === 'card' || pm === 'mada' || pm === 'apple_pay' || pm === 'fawry') {
+    return Math.max(0, order.total || 0);
+  }
+  if (pm === 'split') {
+    const splitCash = Math.min(
+      order.total || 0,
+      Math.max(0, order.splitCashAmount ?? roundMoney((order.total || 0) / 2))
+    );
+    const splitCard =
+      order.splitCardAmount !== undefined
+        ? Math.max(0, order.splitCardAmount)
+        : Math.max(0, subtractMoney(order.total || 0, splitCash));
+    return splitCard;
+  }
+  return 0;
+}
+
+export function getOrderWalletCollection(order: Invoice): number {
+  if (isExternalAggregatorOrder(order) || order.status === 'refunded') return 0;
+  const pm = order.paymentMethod;
+  if (
+    pm === 'instapay' ||
+    pm === 'vodafone_cash' ||
+    pm === 'mobile_wallet' ||
+    pm === 'stc_pay' ||
+    pm === 'aman'
+  ) {
+    return Math.max(0, order.total || 0);
+  }
+  return 0;
+}
+
+export function getOrderCreditReceivable(order: Invoice): number {
+  if (isExternalAggregatorOrder(order) || order.status !== 'completed') return 0;
+  if (order.paymentMethod !== 'credit') return 0;
+  const paidNow = Math.max(0, order.paidAmount ?? 0);
+  const baseDue =
+    order.creditDueAmount !== undefined
+      ? order.creditDueAmount
+      : Math.max(0, subtractMoney(order.total || 0, paidNow));
+  return Math.max(0, subtractMoney(baseDue, order.partialRefundAmount || 0));
+}
+
+/**
+ * Raw material / supplier payable cash payouts are Balance Sheet settlements,
+ * NOT P&L operating expenses (since sold goods are already expensed in COGS).
+ */
+export function isOperatingExpense(expense: Expense): boolean {
+  return expense.category !== 'raw_materials' && expense.category !== 'green_beans';
+}
+
+export function isDrawerFundedExpense(expense: Expense): boolean {
+  return (
+    expense.vaultId === 'cashier_drawer' ||
+    expense.paymentMethod === 'كاش من الدرج' ||
+    expense.id.startsWith('exp-drawer-') ||
+    expense.id.startsWith('exp-close-')
+  );
+}
+
+export function getExpenseVaultId(expense: Expense): TreasuryVaultId {
+  if (expense.vaultId) return expense.vaultId;
+  if (isDrawerFundedExpense(expense)) return 'cashier_drawer';
+  const pm = (expense.paymentMethod || '').toLowerCase();
+  if (pm.includes('بنك') || pm.includes('فيزا') || pm.includes('bank') || pm.includes('شيك')) {
+    return 'bank_account';
+  }
+  if (pm.includes('محفظ') || pm.includes('انستا') || pm.includes('instapay') || pm.includes('فودافون')) {
+    return 'digital_wallet';
+  }
+  return 'main_safe';
+}
+
+export function parseZReportTimestampMs(zReport: ShiftZReport): number {
+  if (zReport.createdAtIso) {
+    const isoTs = Date.parse(zReport.createdAtIso);
+    if (Number.isFinite(isoTs)) return isoTs;
+  }
+  const idStr = String(zReport.id || '').trim();
+  const match = /^z(?:-report)?-(\d+)/.exec(idStr);
+  if (match) {
+    const ts = Number(match[1]);
+    if (Number.isFinite(ts)) return ts;
+  }
+  const dateTs = zReport.date ? Date.parse(zReport.date) : NaN;
+  return Number.isFinite(dateTs) ? dateTs : 0;
+}
+
+export function getLastClosedShiftTimestampMs(
+  zReports: readonly ShiftZReport[],
+  branchName?: string
+): number {
+  let lastClosedShiftMs = 0;
+  for (const zReport of zReports) {
+    if (branchName && zReport.branch && zReport.branch !== branchName) continue;
+    const ts = parseZReportTimestampMs(zReport);
+    if (ts > lastClosedShiftMs) lastClosedShiftMs = ts;
+  }
+  return lastClosedShiftMs;
+}
+
+export function getExpenseTimestampMs(expense: Expense): number {
+  if (expense.createdAtIso) {
+    const isoTs = Date.parse(expense.createdAtIso);
+    if (Number.isFinite(isoTs)) return isoTs;
+  }
+  const match = /^exp-(?:drawer|close|grn|sup|pay)?-?(\d{10,})/i.exec(String(expense.id || ''));
+  if (match) {
+    const idTs = Number(match[1]);
+    if (Number.isFinite(idTs)) return idTs;
+  }
+  if (expense.date) {
+    const parsed = Date.parse(expense.date);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return NaN;
+}
+
+export function resolveInvoiceTimestampMs(invoice: Invoice): number {
+  if (invoice.createdAtIso) {
+    const isoTs = Date.parse(invoice.createdAtIso);
+    if (Number.isFinite(isoTs)) return isoTs;
+  }
+  const match = /^(?:ord|refund)-(?:[a-z]+-)?(\d+)/i.exec(String(invoice.id || ''));
+  if (match) {
+    const idTs = Number(match[1]);
+    if (Number.isFinite(idTs)) return idTs;
+  }
+  const rawTs = String(invoice.timestamp || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(rawTs)) {
+    const parsed = Date.parse(rawTs);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return NaN;
+}
+
+export function resolveRefundTimestampMs(invoice: Invoice): number {
+  if (invoice.refundedAtIso) {
+    const ts = Date.parse(invoice.refundedAtIso);
+    if (Number.isFinite(ts)) return ts;
+  }
+  return resolveInvoiceTimestampMs(invoice);
+}
+
+export function resolvePartialRefundTimestampMs(invoice: Invoice): number {
+  if (invoice.partialRefundAtIso) {
+    const ts = Date.parse(invoice.partialRefundAtIso);
+    if (Number.isFinite(ts)) return ts;
+  }
+  return resolveInvoiceTimestampMs(invoice);
+}
+
+export function getOpenShiftDrawerExpenses(
+  expenses: readonly Expense[],
+  zReports: readonly ShiftZReport[],
+  branchName: string
+): Expense[] {
+  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, branchName);
+  return expenses.filter((expense) => {
+    if (!isDrawerFundedExpense(expense)) return false;
+    if (expense.branch && expense.branch !== branchName) return false;
+    if (lastClosedShiftMs > 0) {
+      const ts = getExpenseTimestampMs(expense);
+      return Number.isFinite(ts) && ts > lastClosedShiftMs;
+    }
+    return true;
+  });
+}
+
+export function resolveCanonicalOrderDate(order: Invoice): Date | null {
+  if (order.createdAtIso) {
+    const d = new Date(order.createdAtIso);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const match = /^(?:ord|refund)-(?:[a-z]+-)?(\d{10,})/i.exec(String(order.id || ''));
+  if (match) {
+    const d = new Date(Number(match[1]));
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const raw = (order.timestamp || '').trim();
+  if (!raw) return null;
+  if (raw.includes('اليوم')) return new Date();
+  if (raw.includes('أمس') || raw.includes('امس')) {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    return y;
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
+    return new Date();
+  }
+  return null;
+}
+
+export function resolveCanonicalExpenseDate(expense: Expense): Date | null {
+  if (expense.createdAtIso) {
+    const d = new Date(expense.createdAtIso);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const raw = (expense.date || '').trim();
+  if (!raw) return null;
+  if (raw.includes('اليوم')) return new Date();
+  if (raw.includes('أمس') || raw.includes('امس')) {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    return y;
+  }
+  const parsed = new Date(raw);
+  return !Number.isNaN(parsed.getTime()) ? parsed : null;
+}

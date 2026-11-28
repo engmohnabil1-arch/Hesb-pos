@@ -1,17 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Lock, Delete, AlertCircle, LogIn, UserRound, Store } from 'lucide-react';
+import { Lock, Delete, AlertCircle, LogIn, UserRound, Store, X, ArrowRight, LogOut } from 'lucide-react';
 
 /**
  * HESBA POS — POS SESSION LOCK (قفل جلسة الكاشير)
  * ------------------------------------------------
- * Full-screen PIN gate that covers the whole authenticated session while the
- * POS tab is open. It does NOT touch the existing LoginScreen flow: it is
- * armed only by a real login event and its verification rules mirror the
- * LoginScreen credential acceptance exactly, so every PIN that opens a shift
- * also opens this lock (and nothing weaker).
- *
- * There is intentionally no close/dismiss button — the gate can only be
- * cleared by a valid PIN (or by leaving the POS tab, which re-arms it).
+ * Full-screen PIN gate for cashier sessions when re-entering the POS screen.
+ * Includes a close/return button and switch-account exit so the user is never trapped.
  */
 
 interface PosSessionLockScreenProps {
@@ -20,6 +14,9 @@ interface PosSessionLockScreenProps {
   /** Returns true when the entered PIN is accepted for the current session (verification lives in App, next to the login rules). */
   onVerifyPin: (enteredPin: string) => boolean;
   onUnlock: () => void;
+  onClose?: () => void;
+  closeLabel?: string;
+  onSwitchAccount?: () => void;
 }
 
 // Keypad audio click synthesizer (same tactile tick as LoginScreen)
@@ -51,6 +48,9 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
   branchName,
   onVerifyPin,
   onUnlock,
+  onClose,
+  closeLabel = 'إغلاق والعودة للخلف',
+  onSwitchAccount,
 }) => {
   const [pinDigits, setPinDigits] = useState<string>('');
   const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
@@ -124,9 +124,16 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         handlePinBackspace();
-      } else if (e.key === 'Escape' || e.key === 'Delete') {
+      } else if (e.key === 'Delete') {
         e.preventDefault();
         handlePinClear();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        if (pinDigits.length > 0) {
+          handlePinClear();
+        } else if (onClose) {
+          onClose();
+        }
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (pinDigits.length > 0) {
@@ -137,7 +144,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [handlePinDigitPress, pinDigits, attemptUnlock]);
+  }, [handlePinDigitPress, pinDigits, attemptUnlock, onClose]);
 
   return (
     <div
@@ -146,10 +153,22 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
       aria-label="قفل جلسة الكاشير"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F172A]/95 backdrop-blur-xs p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F172A] p-6 shadow-2xl space-y-5 my-auto text-white">
+      <div className="relative w-full max-w-sm rounded-lg border border-white/15 bg-[#0F172A] p-6 shadow-2xl space-y-5 my-auto text-white">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق"
+            title={closeLabel}
+            className="absolute top-3.5 left-3.5 h-8 w-8 rounded-[4px] bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+
         {/* Header */}
         <div className="flex flex-col items-center text-center space-y-2 pb-1">
-          <div className="h-12 w-12 rounded-xl bg-[#162032] border border-emerald-500/35 flex items-center justify-center text-emerald-400">
+          <div className="h-12 w-12 rounded-lg bg-[#162032] border border-emerald-500/35 flex items-center justify-center text-emerald-400">
             <Lock className="h-6 w-6" />
           </div>
           <div>
@@ -251,16 +270,43 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           </button>
         </div>
 
-        {/* Unlock Action */}
-        <button
-          type="button"
-          onClick={() => attemptUnlock(pinDigits)}
-          disabled={pinDigits.length === 0}
-          className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-35 disabled:cursor-not-allowed text-[#0B0F14] font-bold text-sm flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <LogIn className="h-4 w-4" />
-          <span>فتح شاشة الكاشير (Enter)</span>
-        </button>
+        {/* Unlock & Exit Actions */}
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => attemptUnlock(pinDigits)}
+            disabled={pinDigits.length === 0}
+            className="w-full py-3 rounded-[4px] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-35 disabled:cursor-not-allowed text-[#0B0F14] font-bold text-sm flex items-center justify-center gap-2 transition whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogIn className="h-4 w-4 shrink-0" />
+            <span>فتح شاشة الكاشير (Enter)</span>
+          </button>
+
+          {(onClose || onSwitchAccount) && (
+            <div className={`grid gap-2 ${onClose && onSwitchAccount ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="py-2.5 px-3 rounded-[4px] bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                  <span>{closeLabel}</span>
+                </button>
+              )}
+              {onSwitchAccount && (
+                <button
+                  type="button"
+                  onClick={onSwitchAccount}
+                  className="py-2.5 px-3 rounded-[4px] bg-white/5 hover:bg-rose-500/15 border border-white/15 hover:border-rose-500/35 text-slate-300 hover:text-rose-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                  <span>تبديل الحساب</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

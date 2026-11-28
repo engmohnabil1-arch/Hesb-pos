@@ -57,6 +57,7 @@ import {
   DynamicMenuCategory,
   ProductVariant,
   CartItemSelectedModifier,
+  ShiftZReport,
   getCartItemDisplayTitle,
   getCartItemLineKey,
   getCartItemUnitPrice,
@@ -157,6 +158,7 @@ interface PosViewProps {
   onEditProduct?: (product: Product) => void;
   lastOrder?: Order | null;
   orders?: Order[];
+  zReports?: ShiftZReport[];
   onReprintOrder?: (order: Order) => void;
   onPreviewLastOrder?: (order: Order) => void;
   onUpdateOrderPaymentMethod?: (
@@ -212,6 +214,7 @@ interface PosViewProps {
     restock: boolean;
     refundReason: string;
     totalRefundAmount: number;
+    refundMode?: 'cash' | 'store_credit';
   }) => void;
   onApplyInstantExchangeStock?: (params: {
     order: Order;
@@ -242,6 +245,7 @@ export const PosView: React.FC<PosViewProps> = ({
   onEditProduct,
   lastOrder,
   orders = [],
+  zReports = [],
   onReprintOrder,
   onPreviewLastOrder,
   onUpdateOrderPaymentMethod,
@@ -290,7 +294,7 @@ export const PosView: React.FC<PosViewProps> = ({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [layoutMode, setLayoutMode] = useState<'grid' | 'compact' | 'list'>('grid');
+  const [layoutMode, setLayoutMode] = useState<'tiles' | 'grid' | 'compact' | 'list'>('tiles');
   const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
@@ -1900,7 +1904,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* TOP FULL-WIDTH SEARCH & QUICK COMMAND BAR */}
       <div
-        className={`shrink-0 rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2 sm:p-2.5 space-y-2 ${
+        className={`shrink-0 rounded-[6px] border border-[#CBD5E1] bg-white p-2 space-y-2 shadow-[0_1px_0_#CBD5E1] ${
           mobilePosTab === 'cart' ? 'hidden lg:block' : ''
         }`}
       >
@@ -1914,14 +1918,14 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-10 sm:h-11 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-10 pl-32 text-xs sm:text-sm font-bold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full h-10 sm:h-11 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] pr-10 pl-32 text-xs sm:text-sm font-bold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-emerald-600 focus:bg-white"
             />
             <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="h-8 w-8 rounded-lg flex items-center justify-center text-[#64748B] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="h-8 w-8 rounded-[4px] flex items-center justify-center text-[#64748B] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="h-4 w-4" />
@@ -1932,7 +1936,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? 'Scan barcode or scale item' : 'مسح باركود الصنف أو الميزان'}
-                  className="h-8 sm:h-9 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-8 sm:h-9 px-3 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Scan className="h-4 w-4" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
@@ -1945,10 +1949,10 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 heldOrders.length > 0
-                  ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
-                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
+                  ? 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
+                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
               }`}
             >
               <PauseCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -1961,7 +1965,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRefundModal}
-                className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'Refund / Return' : 'استرجاع جزئي أو استبدال'}
               >
                 <RotateCcw className="h-4 w-4 shrink-0 text-rose-600" />
@@ -1973,7 +1977,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'X-Report' : 'تقرير X للوردية'}
               >
                 <Receipt className="h-4 w-4 shrink-0 text-[#475569]" />
@@ -1988,7 +1992,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast('تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3500);
               }}
-              className="h-10 sm:h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
               title={isEn ? 'Open Cash Drawer (F12)' : 'فتح درج النقدية (F12)'}
             >
               <Coins className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -1999,10 +2003,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                className={`h-10 sm:h-11 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                   isMoreToolsOpen
                     ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
+                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
                 }`}
                 title="أدوات وعمليات إضافية"
               >
@@ -2016,10 +2020,10 @@ export const PosView: React.FC<PosViewProps> = ({
         {/* Live Barcode Scan / Cash Drawer Feedback Banner */}
         {scanFeedback && (
           <div
-            className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border ${
+            className={`rounded-[6px] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border ${
               scanFeedback.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                : 'bg-rose-50 border-rose-300 text-rose-900'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -2042,7 +2046,7 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {checkoutError && (
-          <div className="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border bg-rose-50 border-rose-300 text-rose-900">
+          <div className="rounded-[6px] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border bg-rose-50 border-rose-300 text-rose-900">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
               <span>{checkoutError}</span>
@@ -2059,12 +2063,12 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {drawerKickToast && (
-          <div className="rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between">
+          <div className="rounded-[6px] bg-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Coins className="h-4 w-4 text-emerald-100" />
               <span>{drawerKickToast}</span>
             </div>
-            <span className="font-mono text-xs bg-white/20 px-2 py-0.5 rounded-md font-bold">
+            <span className="font-mono text-xs bg-white/20 px-2 py-0.5 rounded-[4px] font-bold">
               ESC/POS
             </span>
           </div>
@@ -2330,7 +2334,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* RIGHT SIDE (RTL Col 1): Enterprise Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 rounded-2xl bg-white text-[#0F172A] border border-[#E5E7EB] p-2.5 sm:p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:col-span-5 xl:col-span-4 pos-polaris-dock text-[#0F172A] p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -3884,10 +3888,23 @@ export const PosView: React.FC<PosViewProps> = ({
                       {(() => {
                         const replacementProd = products.find((p) => p.id === exchangeProductId);
                         if (!replacementProd) return null;
+                        const fallbackFirstItemVal = targetRefundOrder.items[0]
+                          ? calculateProportionalRefundAmount({
+                              orderTotal: targetRefundOrder.total,
+                              deliveryFee: targetRefundOrder.deliveryDetails?.deliveryFee || 0,
+                              itemsRawSubtotal: sumMoney(
+                                targetRefundOrder.items.map((it) =>
+                                  multiplyMoney(getCartItemUnitPrice(it), it.quantity)
+                                )
+                              ),
+                              returnedRawAmount: multiplyMoney(
+                                getCartItemUnitPrice(targetRefundOrder.items[0]),
+                                1
+                              ),
+                            })
+                          : 0;
                         const effectiveRefundVal =
-                          totalRefundVal > 0
-                            ? totalRefundVal
-                            : (targetRefundOrder.items[0] ? getCartItemUnitPrice(targetRefundOrder.items[0]) : 0);
+                          totalRefundVal > 0 ? totalRefundVal : fallbackFirstItemVal;
                         const { replacementTotal, netDifference: netDiff } =
                           calculateInstantExchangeDiff(
                             replacementProd.price,
@@ -4036,6 +4053,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             restock: refundCondition === 'restock',
                             refundReason: refundReason || activityRefundReasons[0],
                             totalRefundAmount: totalRefundVal,
+                            refundMode: 'cash',
                           });
                           if (emitAuditLog) {
                             emitAuditLog({
@@ -4087,6 +4105,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             restock: refundCondition === 'restock',
                             refundReason: refundReason || activityRefundReasons[0],
                             totalRefundAmount: totalRefundVal,
+                            refundMode: 'store_credit',
                           });
                           setRedeemedCashbackEgp((prev) => addMoney(prev, totalRefundVal));
                           setActiveComboBadge(
@@ -4733,6 +4752,7 @@ export const PosView: React.FC<PosViewProps> = ({
         isOpen={isLocalXReportOpen}
         onClose={() => setIsLocalXReportOpen(false)}
         orders={orders.length > 0 ? orders : lastOrder ? [lastOrder] : []}
+        zReports={zReports}
         openingFloat={openingFloat ?? (currentBranch as any).openingCash ?? 500}
         drawerPayoutsTotal={sumMoney(shiftDrawerExpenses.map((e) => e.amount || 0))}
         cashierName={cashierName}

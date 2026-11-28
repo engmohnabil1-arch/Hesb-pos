@@ -415,18 +415,18 @@ export const Navigation: React.FC<NavigationProps> = ({
                 onSelectTab(item.id);
                 setIsServicesHubOpen(false);
               }}
-              className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border text-right transition-all cursor-pointer ${
+              className={`flex items-center justify-between gap-2.5 p-3 rounded-[4px] border text-right transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-[#0F172A] text-white border-[#0F172A] font-bold shadow-sm'
-                  : 'bg-[#F8FAFC] hover:bg-white text-[#0F172A] border-[#E5E7EB] hover:border-[#CBD5E1] font-semibold'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] font-bold'
+                  : 'bg-[#F4F4F4] hover:bg-white text-[#0F172A] border-[#C6C6C6] hover:border-[#0F172A] font-semibold'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 ${
                     isActive
                       ? 'bg-white/10'
-                      : 'bg-white text-[#475569] border border-[#E5E7EB]'
+                      : 'bg-white text-[#334155] border border-[#C6C6C6]'
                   }`}
                   style={
                     isActive ? { color: 'var(--hesba-accent-on-dark, #34D399)' } : undefined
@@ -438,7 +438,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               </span>
               {item.badge !== undefined && item.badge > 0 && (
                 <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                  className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                     isActive
                       ? 'bg-white text-[#0F172A]'
                       : 'bg-amber-100 text-amber-800'
@@ -495,7 +495,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             onClick={() => setIsSidebarCollapsed((prev) => !prev)}
             aria-label={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
             title={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-            className="h-8 w-8 rounded-lg bg-[#162032] border border-white/10 hover:bg-[#1E293B] text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-8 w-8 rounded-[4px] bg-[#162032] border border-white/15 hover:bg-[#1E293B] text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
           >
             {isSidebarCollapsed ? (
               <PanelRightOpen className="h-4 w-4" />
@@ -525,19 +525,19 @@ export const Navigation: React.FC<NavigationProps> = ({
                       type="button"
                       title={tab.label}
                       onClick={() => onSelectTab(tab.id)}
-                      className={`relative w-full flex items-center rounded-xl transition-all cursor-pointer border ${
+                      className={`relative w-full flex items-center rounded-[4px] transition-all cursor-pointer border ${
                         isSidebarCollapsed
                           ? 'justify-center px-2 py-2.5'
                           : 'justify-between gap-2 px-3 py-2.5 text-right'
                       } text-xs leading-snug ${
                         isActive
-                          ? 'bg-[#162032] text-white font-bold border-white/15 shadow-xs'
-                          : 'text-slate-400 border-transparent hover:bg-white/[0.04] hover:text-slate-100 font-medium'
+                          ? 'bg-[#1E293B] text-white font-bold border-white/20'
+                          : 'text-slate-400 border-transparent hover:bg-white/[0.05] hover:text-slate-100 font-medium'
                       }`}
                     >
                       {isActive && !isSidebarCollapsed && (
                         <span
-                          className="absolute right-0 top-2 bottom-2 w-[3px] rounded-l-full"
+                          className="absolute right-0 top-1.5 bottom-1.5 w-[3px]"
                           style={{ backgroundColor: 'var(--hesba-accent-on-dark, #34D399)' }}
                         />
                       )}
@@ -558,7 +558,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                       </span>
                       {!isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
                         <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                          className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                             isActive
                               ? 'bg-white text-[#0F172A]'
                               : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
@@ -585,7 +585,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               type="button"
               title={isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}
               onClick={() => setIsServicesHubOpen(true)}
-              className={`w-full flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#162032] hover:bg-[#1E293B] py-2.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer ${
+              className={`w-full flex items-center justify-center gap-2 rounded-[4px] border border-white/15 bg-[#162032] hover:bg-[#1E293B] py-2.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer ${
                 isSidebarCollapsed ? 'px-2' : 'px-3'
               }`}
             >
@@ -619,10 +619,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => onSelectTab(tab.id)}
-                    className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
+                    className={`flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                       isActive
-                        ? 'bg-white text-[#0F172A] border-white font-bold shadow-xs'
-                        : 'bg-[#162032] text-slate-300 border-white/[0.07] hover:bg-[#1E293B] hover:text-white font-medium'
+                        ? 'bg-white text-[#0F172A] border-white font-bold'
+                        : 'bg-[#162032] text-slate-300 border-white/10 hover:bg-[#1E293B] hover:text-white font-medium'
                     }`}
                   >
                     <span
@@ -638,7 +638,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <span>{tab.label}</span>
                     {tab.badge !== undefined && tab.badge > 0 && (
                       <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
+                        className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
                           isActive
                             ? 'bg-[#0F172A] text-white'
                             : 'bg-amber-500/20 text-amber-300'
@@ -655,7 +655,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsServicesHubOpen(true)}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#162032] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
+                  className="flex items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#162032] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
                   title={isEn ? 'All System Modules Index' : 'فهرس جميع شاشات النظام'}
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-slate-400 shrink-0" />

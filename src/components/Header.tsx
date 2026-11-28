@@ -389,7 +389,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="relative z-20 border-b border-[#E5E7EB] bg-white">
+    <header className="relative z-20 border-b-2 border-[#0F172A] bg-white">
       <div className="mx-auto flex h-14 sm:h-[60px] max-w-[1680px] items-center justify-between gap-4 px-3 sm:px-5">
         {/* RIGHT: Clean Architectural Brand + Store Context */}
         <div className="flex items-center gap-3 min-w-0">
@@ -495,11 +495,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('cashier');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'pos'
-                    ? 'font-bold bg-[#0F172A] text-white shadow-xs'
-                    : 'font-semibold text-[#475569] hover:text-[#0F172A]'
-                }`}
+                className={activeTab === 'pos' ? 'is-active' : ''}
               >
                 <ShoppingCart
                   className="h-3.5 w-3.5 shrink-0"
@@ -509,7 +505,7 @@ export const Header: React.FC<HeaderProps> = ({
                       : { color: 'var(--hesba-accent, #059669)' }
                   }
                 />
-                <span className="hidden md:inline">{isEn ? 'POS' : 'نقطة البيع'}</span>
+                <span className="hidden md:inline">{isEn ? 'POS (Touch)' : 'نقطة البيع (لمس)'}</span>
               </button>
 
               <button
@@ -521,11 +517,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onRequestSwitchRole('admin');
                   }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab !== 'pos'
-                    ? 'font-bold bg-[#0F172A] text-white shadow-xs'
-                    : 'font-semibold text-[#475569] hover:text-[#0F172A]'
-                }`}
+                className={activeTab !== 'pos' ? 'is-active' : ''}
               >
                 <ShieldCheck
                   className="h-3.5 w-3.5 shrink-0"
@@ -546,10 +538,10 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onChangeDialect(isEn ? 'egyptian' : 'en')}
               aria-label={isEn ? 'Switch interface language' : 'تبديل لغة الواجهة'}
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-mono font-bold text-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 rounded-[4px] border border-[#94A3B8] bg-white hover:bg-[#F4F4F4] px-2.5 py-1.5 text-[11px] font-mono font-bold text-[#0F172A] transition cursor-pointer whitespace-nowrap shrink-0"
               title="تبديل لغة الواجهة (AR / EN)"
             >
-              <Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <Globe className="h-3.5 w-3.5 text-[#525252] shrink-0" />
               <span>{isEn ? 'EN' : 'AR'}</span>
             </button>
           )}
@@ -559,10 +551,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onSyncNow}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 !isOnline
-                  ? 'bg-amber-50 border-amber-200 text-amber-800'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                  ? 'bg-amber-50 border-amber-300 text-amber-800'
+                  : 'bg-white hover:bg-[#F4F4F4] border-[#94A3B8] text-[#0F172A]'
               }`}
               title={isEn ? 'Sync data with management' : 'مزامنة البيانات مع الإدارة'}
             >
@@ -595,16 +587,16 @@ export const Header: React.FC<HeaderProps> = ({
                 setIsNotifOpen((prev) => !prev);
                 setIsToolsMenuOpen(false);
               }}
-              className={`relative flex items-center justify-center h-9 w-9 rounded-xl border transition-all cursor-pointer ${
+              className={`relative flex items-center justify-center h-9 w-9 rounded-[4px] border transition-all cursor-pointer ${
                 isNotifOpen
                   ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                  : 'bg-white hover:bg-[#F8FAFC] border-[#E5E7EB] text-[#475569]'
+                  : 'bg-white hover:bg-[#F4F4F4] border-[#94A3B8] text-[#0F172A]'
               }`}
               title={isEn ? 'Notification Center' : 'مركز التنبيهات والإشعارات'}
             >
               <Bell className="h-4 w-4" />
               {totalNotifCount > 0 && (
-                <span className="absolute -top-1 -left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-md bg-rose-600 px-1 text-[9px] font-mono font-bold text-white tabular-nums">
+                <span className="absolute -top-1 -left-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-[2px] bg-rose-600 px-1 text-[9px] font-mono font-bold text-white tabular-nums">
                   {totalNotifCount}
                 </span>
               )}
@@ -620,10 +612,10 @@ export const Header: React.FC<HeaderProps> = ({
                   role="dialog"
                   aria-modal="true"
                   aria-label="مركز التنبيهات التشغيلية"
-                  className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl overflow-hidden text-right"
+                  className="w-full max-w-md rounded-[4px] border border-[#94A3B8] border-t-2 border-t-[#0F172A] bg-white shadow-2xl overflow-hidden text-right"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-[#F8FAFC] px-5 py-4">
+                  <div className="flex items-center justify-between border-b border-[#C6C6C6] bg-[#EAECEF] px-5 py-4">
                     <div className="flex items-center gap-2.5 text-sm font-extrabold text-[#0F172A]">
                       <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
                         <Bell className="h-4 w-4" />
@@ -733,10 +725,10 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsToolsMenuOpen((prev) => !prev);
                   setIsNotifOpen(false);
                 }}
-                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isToolsMenuOpen
                     ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-white hover:bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A]'
+                    : 'bg-white hover:bg-[#F4F4F4] border-[#94A3B8] text-[#0F172A]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 opacity-80 shrink-0" />
@@ -754,10 +746,10 @@ export const Header: React.FC<HeaderProps> = ({
                     role="dialog"
                     aria-modal="true"
                     aria-label="أدوات وخدمات النظام السريعة"
-                    className="w-full max-w-sm rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden shadow-2xl text-right"
+                    className="w-full max-w-sm rounded-[4px] border border-[#94A3B8] border-t-2 border-t-[#0F172A] bg-white overflow-hidden shadow-2xl text-right"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex items-center justify-between px-4 py-3.5 bg-[#F8FAFC] text-xs font-extrabold text-[#0F172A] border-b border-[#E5E7EB]">
+                    <div className="flex items-center justify-between px-4 py-3.5 bg-[#EAECEF] text-xs font-extrabold text-[#0F172A] border-b border-[#C6C6C6]">
                       <span>أدوات وخدمات النظام السريعة</span>
                       <button
                         type="button"
@@ -900,7 +892,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenShiftClosing}
-            className="hidden sm:flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white hover:border-rose-600 px-3 py-1.5 text-xs font-bold text-rose-700 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:flex items-center gap-1.5 rounded-[4px] border border-rose-300 bg-rose-50 hover:bg-rose-600 hover:text-white hover:border-rose-600 px-3 py-1.5 text-xs font-bold text-rose-700 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>{isEn ? 'Close Shift' : 'إغلاق الوردية'}</span>
@@ -912,7 +904,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               aria-label={isEn ? 'Logout or switch account' : 'تسجيل الخروج أو تبديل الحساب'}
               onClick={onLogout}
-              className="hidden sm:flex items-center justify-center h-9 w-9 rounded-xl bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 border border-[#E5E7EB] text-[#475569] transition-all cursor-pointer shrink-0"
+              className="hidden sm:flex items-center justify-center h-9 w-9 rounded-[4px] bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-[#94A3B8] text-[#0F172A] transition-all cursor-pointer shrink-0"
               title={isEn ? 'Logout / Switch Account' : 'تسجيل الخروج أو تبديل الحساب'}
             >
               <LogOut className="h-4 w-4" />
@@ -924,7 +916,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             aria-label={isEn ? 'Open navigation menu' : 'فتح القائمة والإجراءات'}
             onClick={() => setIsMobileMenuOpen(true)}
-            className="sm:hidden flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-bold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="sm:hidden flex items-center gap-1.5 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-bold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
             title={isEn ? 'Menu & Actions' : 'القائمة والإجراءات'}
           >
             <Menu className="h-4 w-4 shrink-0" />

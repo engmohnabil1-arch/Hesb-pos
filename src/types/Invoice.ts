@@ -263,6 +263,14 @@ export interface Invoice {
   virtualBrandName?: string;
   pricingTier?: 'retail' | 'semi_wholesale' | 'wholesale';
   pricingTierLabel?: string;
+  partialRefundAmount?: number;
+  partialRefundTaxAmount?: number;
+  partialRefundCogsReversed?: number;
+  partialRefundCashOutflow?: number;
+  partialRefundAtIso?: string;
+  exchangeAdditionalCash?: number;
+  exchangeAdditionalTax?: number;
+  exchangeAdditionalCogs?: number;
 }
 
 export type Order = Invoice;
@@ -309,9 +317,11 @@ export interface Expense {
     | string;
   amount: number;
   date: string;
+  createdAtIso?: string;
   branch: string;
   paidTo?: string;
   paymentMethod?: string;
+  vaultId?: 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
   receiptNumber?: string;
   approvedBy: string;
   isEdited?: boolean;

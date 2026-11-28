@@ -260,7 +260,7 @@ export const Cart: React.FC<CartProps> = ({
         <button
           type="button"
           onClick={onReturnToCatalogMobile}
-          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold transition-colors cursor-pointer"
+          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold transition-colors cursor-pointer"
         >
           <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[#475569]" />
           <span>
@@ -271,9 +271,9 @@ export const Cart: React.FC<CartProps> = ({
 
       <div className="flex flex-col flex-1 min-h-0 gap-2">
         {/* Clean Enterprise Ticket Header */}
-        <div className="shrink-0 pb-2.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+        <div className="shrink-0 pb-2.5 border-b border-[#CBD5E1] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="h-9 w-9 rounded-[6px] bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
               <Receipt className="h-4 w-4" />
             </span>
             <div className="min-w-0">
@@ -306,7 +306,7 @@ export const Cart: React.FC<CartProps> = ({
         </div>
 
         {isEditingPrintedOrder && (
-          <div className="shrink-0 p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between text-xs text-amber-950 font-bold">
+          <div className="shrink-0 p-2.5 rounded-[6px] bg-amber-50 border border-amber-400 flex items-center justify-between text-xs text-amber-950 font-bold">
             <span>تعديل فاتورة مطبوعة ({editingOrderNumber}) بموافقة المدير</span>
             <span className="text-[11px] font-mono text-amber-700">تحت المراجعة</span>
           </div>
@@ -314,7 +314,7 @@ export const Cart: React.FC<CartProps> = ({
 
         {/* Order Type Selector (MD3 Segmented) */}
         {businessType === 'gym_fitness' ? (
-          <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] flex items-center justify-between gap-2">
+          <div className="p-3 bg-[#F8FAFC] rounded-[6px] border border-[#CBD5E1] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span className="text-xs font-bold text-[#0F172A] truncate">
@@ -326,7 +326,7 @@ export const Cart: React.FC<CartProps> = ({
             </span>
           </div>
         ) : businessType === 'beauty_salon' ? (
-          <div className="p-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-[#0F172A] flex items-center justify-between gap-2">
+          <div className="p-3 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Scissors
                 className={`h-4 w-4 shrink-0 ${
@@ -340,14 +340,14 @@ export const Cart: React.FC<CartProps> = ({
             </span>
           </div>
         ) : isDirectTwoChannelBusiness ? (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F1F5F9] rounded-xl border border-[#E5E7EB]">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[#E2E8F0] rounded-[6px] border border-[#CBD5E1]">
             <button
               type="button"
               onClick={() => onChangeOrderType('takeaway')}
-              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
                 orderType === 'takeaway'
-                  ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               <ShoppingBag className="h-4 w-4 shrink-0" />
@@ -373,10 +373,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('delivery')}
-              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
                 orderType === 'delivery'
-                  ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               <Bike className="h-4 w-4 shrink-0" />
@@ -390,14 +390,14 @@ export const Cart: React.FC<CartProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1 p-1 bg-[#F1F5F9] rounded-xl border border-[#E5E7EB]">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-[#E2E8F0] rounded-[6px] border border-[#CBD5E1]">
             <button
               type="button"
               onClick={() => onChangeOrderType('takeaway')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'takeaway'
-                  ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               <ShoppingBag className="h-4 w-4 shrink-0" />
@@ -407,10 +407,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('dine_in')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'dine_in'
-                  ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               <RealTableIcon className="h-4 w-4 shrink-0" />
@@ -420,10 +420,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('delivery')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'delivery'
-                  ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               <Bike className="h-4 w-4 shrink-0" />
@@ -433,9 +433,9 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {orderType === 'dine_in' && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-slate-50 border border-[#CBD5E1] space-y-2 text-xs">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-white rounded-xl border border-slate-200 px-3 py-2">
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-white rounded-[6px] border border-[#CBD5E1] px-3 py-2">
                 <DiningTableGraphic
                   tableNumber={selectedTable?.tableNumber || 'T1'}
                   guestCount={guestCount}
@@ -699,10 +699,10 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {/* Cart Items List — Flex-1 so it ALWAYS scrolls independently without pushing Pay buttons off screen */}
-        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[#E5E7EB]/80 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-1.5 sm:p-2">
+        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[#CBD5E1]/70 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] p-1.5">
           {cart.length === 0 ? (
             <div className="py-8 text-center text-[#64748B]">
-              <div className="mx-auto h-10 w-10 rounded-xl bg-white border border-[#E5E7EB] flex items-center justify-center text-[#94A3B8] mb-2">
+              <div className="mx-auto h-10 w-10 rounded-[6px] bg-white border border-[#CBD5E1] flex items-center justify-center text-[#94A3B8] mb-2">
                 <ShoppingBag className="h-5 w-5" />
               </div>
               <p className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
@@ -728,10 +728,10 @@ export const Cart: React.FC<CartProps> = ({
               const isPastry = cartItem.product.category === 'pastries';
 
               return (
-                <div key={lineKey} className="py-2.5 px-1.5 space-y-1.5 hover:bg-white/70 rounded-lg transition-colors">
+                <div key={lineKey} className="py-2 px-1.5 space-y-1.5 hover:bg-white rounded-md transition-colors">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                      <span className="h-6 w-6 rounded-lg bg-white border border-[#E5E7EB] text-[#475569] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                    <div className="flex items-start gap-2 flex-1 min-w-0">
+                      <span className="h-6 w-6 rounded-[4px] bg-white border border-[#CBD5E1] text-[#334155] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                         {lineIndex + 1}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -762,8 +762,8 @@ export const Cart: React.FC<CartProps> = ({
                       </div>
                     </div>
 
-                    {/* Touch Quantity Stepper */}
-                    <div className="flex items-center gap-1 bg-white rounded-xl border border-[#E5E7EB] p-0.5 shrink-0">
+                    {/* Touch Quantity Stepper (>=40px touch buttons) */}
+                    <div className="flex items-center gap-1 bg-white rounded-md border border-[#CBD5E1] p-0.5 shrink-0">
                       <button
                         type="button"
                         aria-label={`تقليل كمية ${displayTitle}`}
@@ -771,25 +771,25 @@ export const Cart: React.FC<CartProps> = ({
                         title={
                           userRole === 'cashier' ? 'تقليل الكمية يتطلب باسورد المدير' : 'تقليل الكمية'
                         }
-                        className="h-8 w-8 flex items-center justify-center rounded-lg text-[#334155] bg-[#F8FAFC] hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer"
+                        className="h-10 w-10 flex items-center justify-center rounded-[4px] text-[#334155] bg-[#F4F5F7] hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer"
                       >
-                        <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                        <Minus className="h-4 w-4 stroke-[2.5]" />
                       </button>
-                      <span className="min-w-[26px] text-center font-mono font-extrabold text-[#0F172A] text-xs sm:text-sm tabular-nums">
+                      <span className="min-w-[28px] text-center font-mono font-extrabold text-[#0F172A] text-sm tabular-nums">
                         {cartItem.quantity}
                       </span>
                       <button
                         type="button"
                         aria-label={`زيادة كمية ${displayTitle}`}
                         onClick={() => onUpdateQuantity(lineKey, 1)}
-                        className="h-8 w-8 flex items-center justify-center rounded-lg text-[#0F172A] bg-[#F8FAFC] hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                        className="h-10 w-10 flex items-center justify-center rounded-[4px] text-[#0F172A] bg-[#F4F5F7] hover:bg-emerald-600 hover:text-white transition cursor-pointer"
                       >
-                        <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-mono font-extrabold text-sm text-[#0F172A] min-w-[60px] text-left tabular-nums">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-mono font-extrabold text-sm text-[#0F172A] min-w-[58px] text-left tabular-nums">
                         {lineTotal.toFixed(2)} ج
                       </span>
 
@@ -798,10 +798,10 @@ export const Cart: React.FC<CartProps> = ({
                           type="button"
                           aria-label="تخصيص الصنف"
                           onClick={() => onToggleExpandItem(isExpanded ? null : lineKey)}
-                          className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                          className={`h-9 w-9 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
                             isExpanded
                               ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                              : 'bg-white text-[#475569] border-[#E5E7EB] hover:border-[#CBD5E1] hover:text-[#0F172A]'
+                              : 'bg-white text-[#475569] border-[#CBD5E1] hover:border-[#0F172A] hover:text-[#0F172A]'
                           }`}
                           title="تخصيص الصنف"
                         >
@@ -818,7 +818,7 @@ export const Cart: React.FC<CartProps> = ({
                             ? 'حذف الصنف يتطلب باسورد المدير وتحديد السبب'
                             : 'حذف الصنف'
                         }
-                        className="h-8 w-8 rounded-lg text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
+                        className="h-9 w-9 rounded-md text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1782,10 +1782,10 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onToggleCustomerPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-[6px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showCustomerPanel || customerName || customerPhone
                 ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
+                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
             }`}
           >
             <User className="h-4 w-4 shrink-0" />
@@ -1795,10 +1795,10 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onOpenDiscountPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showDiscountPanel || discountPercent > 0
                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E5E7EB] text-[#0F172A]'
+                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
             }`}
           >
             {userRole === 'cashier' && !isDiscountUnlockedByManager ? (
@@ -1820,7 +1820,7 @@ export const Cart: React.FC<CartProps> = ({
               type="button"
               onClick={onOpenSplitBillModal}
               disabled={cart.length === 0}
-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
               title="تقسيم الفاتورة"
             >
               <Split className="h-4 w-4 text-[#64748B] shrink-0" />
@@ -1832,7 +1832,7 @@ export const Cart: React.FC<CartProps> = ({
             type="button"
             onClick={onHoldCurrentOrder}
             disabled={cart.length === 0}
-            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
             title="تعليق الفاتورة"
           >
             <PauseCircle className="h-4 w-4 text-amber-600 shrink-0" />
@@ -1841,7 +1841,7 @@ export const Cart: React.FC<CartProps> = ({
         </div>
 
         {(showCustomerPanel || paymentMethod === 'credit' || matchedLoyaltyCustomer) && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] space-y-2 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -1948,12 +1948,12 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {showDiscountPanel && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-xl bg-[#F8FAFC] border border-emerald-200 space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-[#F8FAFC] border border-emerald-300 space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <label htmlFor="pos-discount-pct-input" className="text-xs text-emerald-800 font-bold">
                 نسبة الخصم %:
               </label>
-              <div className="flex items-center gap-1 bg-white rounded-xl border border-[#E5E7EB] p-1">
+              <div className="flex items-center gap-1 bg-white rounded-[6px] border border-[#CBD5E1] p-1">
                 <button
                   type="button"
                   aria-label="تقليل الخصم"

@@ -55,6 +55,21 @@ import {
   sumMoney,
 } from '../utils/money';
 import {
+  getEffectiveOrderTax,
+  getEffectiveOrderTotal,
+  getOrderCardCollection,
+  getOrderCashCollection,
+  getOrderCOGS,
+  getOrderCreditReceivable,
+  getOrderItemUnitCost,
+  getOrderLineNetRevenueMap,
+  getOrderNetRevenueExTaxAndDelivery,
+  getOrderWalletCollection,
+  isOperatingExpense,
+  resolveCanonicalExpenseDate,
+  resolveCanonicalOrderDate,
+} from '../utils/accountingEngine';
+import {
   canUserDeleteInvoice,
   getVisibleInvoicesForRole,
 } from '../services/invoiceService';
@@ -65,7 +80,10 @@ import {
 } from '../services/resetService';
 import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
 import {
+  CarbonDataTableShell,
+  CarbonKpiGrid,
   MetricCell,
+  SideDrawer,
   StatusIndicator,
   EmptyStateView,
   ModalShell,
@@ -152,28 +170,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [periodFilter, setPeriodFilter] = useState<'today' | 'yesterday' | 'week' | 'month'>('today');
   const [channelFilter, setChannelFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'cash' | 'card' | 'instapay' | 'credit'>('all');
-
-  const resolveReportOrderDate = (order: Order): Date | null => {
-    if (order.createdAtIso) {
-      const d = new Date(order.createdAtIso);
-      if (!isNaN(d.getTime())) return d;
-    }
-    const raw = order.timestamp || '';
-    if (raw.includes('اليوم')) return new Date();
-    if (raw.includes('أمس') || raw.includes('امس')) {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      return y;
-    }
-    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-      const d = new Date(raw);
-      if (!isNaN(d.getTime())) return d;
-    }
-    if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
-      return new Date();
-    }
-    return null;
-  };
+  const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
+  const [selectedInvoice, setSelectedInvoice] = useState<Order | null>(null);
 
   const isDateInPeriod = (
     d: Date | null,
@@ -198,18 +196,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
     const startOfMonth = startOfToday - 29 * 24 * 60 * 60 * 1000;
     return targetMs >= startOfMonth && targetMs <= endOfToday;
-  };
-
-  const resolveExpenseDate = (raw?: string): Date | null => {
-    if (!raw) return null;
-    if (raw.includes('اليوم')) return new Date();
-    if (raw.includes('أمس') || raw.includes('امس')) {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      return y;
-    }
-    const d = new Date(raw);
-    return isNaN(d.getTime()) ? null : d;
   };
 
   // Owner Email & Alert Thresholds Configuration
@@ -240,7 +226,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const roleVisibleOrders = getVisibleInvoicesForRole(orders, userRole, cashierName);
   const periodOrders = roleVisibleOrders.filter((invoice) =>
-    isDateInPeriod(resolveReportOrderDate(invoice), periodFilter)
+    isDateInPeriod(resolveCanonicalOrderDate(invoice), periodFilter)
   );
   const filteredOrders = periodOrders.filter((invoice) => {
     if (channelFilter !== 'all') {
@@ -263,25 +249,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
 
   const grossSales = sumMoney(completedOrders.map((invoice) => invoice.subtotal));
-  const totalTaxCollected = sumMoney(completedOrders.map((invoice) => invoice.taxAmount));
+  const totalTaxCollected = sumMoney(completedOrders.map((invoice) => getEffectiveOrderTax(invoice)));
   const totalDiscountsFromOrders = sumMoney(completedOrders.map((invoice) => invoice.discountAmount));
   const totalDeliveryFees = sumMoney(
     completedOrders.map((invoice) => invoice.deliveryDetails?.deliveryFee ?? 0)
   );
   const netSales = sumMoney(
-    completedOrders.map((invoice) => {
-      const afterDiscount = Math.max(
-        0,
-        subtractMoney(invoice.subtotal, invoice.discountAmount || 0)
-      );
-      if (invoice.isTaxInclusive) {
-        return Math.max(0, subtractMoney(afterDiscount, invoice.taxAmount || 0));
-      }
-      return afterDiscount;
-    })
+    completedOrders.map((invoice) => getOrderNetRevenueExTaxAndDelivery(invoice))
   );
   const totalGrossWithTaxAndDelivery = sumMoney(
-    completedOrders.map((invoice) => invoice.total)
+    completedOrders.map((invoice) => getEffectiveOrderTotal(invoice))
   );
   const scaledOrdersCount = completedOrders.length;
   const avgTicketValue =
@@ -294,19 +271,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     roleVisibleOrders
       .filter((invoice) => {
         if (invoice.status !== 'completed') return false;
-        const d = resolveReportOrderDate(invoice);
+        const d = resolveCanonicalOrderDate(invoice);
         return d ? d.toDateString() === nowRef.toDateString() : false;
       })
-      .map((invoice) => invoice.total)
+      .map((invoice) => getEffectiveOrderTotal(invoice))
   );
   const yesterdayRealRevenue = sumMoney(
     roleVisibleOrders
       .filter((invoice) => {
         if (invoice.status !== 'completed') return false;
-        const d = resolveReportOrderDate(invoice);
+        const d = resolveCanonicalOrderDate(invoice);
         return d ? d.toDateString() === yRef.toDateString() : false;
       })
-      .map((invoice) => invoice.total)
+      .map((invoice) => getEffectiveOrderTotal(invoice))
   );
   const realGrowthPct =
     yesterdayRealRevenue > 0
@@ -320,9 +297,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
   const deliveryOrders = allCompletedOrders.filter((invoice) => invoice.orderType === 'delivery');
 
-  const dineInRevenue = sumMoney(dineInOrders.map((invoice) => invoice.total));
-  const takeawayRevenue = sumMoney(takeawayOrders.map((invoice) => invoice.total));
-  const deliveryRevenue = sumMoney(deliveryOrders.map((invoice) => invoice.total));
+  const dineInRevenue = sumMoney(dineInOrders.map((invoice) => getEffectiveOrderTotal(invoice)));
+  const takeawayRevenue = sumMoney(takeawayOrders.map((invoice) => getEffectiveOrderTotal(invoice)));
+  const deliveryRevenue = sumMoney(deliveryOrders.map((invoice) => getEffectiveOrderTotal(invoice)));
   const totalAllChannelsRevenue = Math.max(
     1,
     sumMoney([dineInRevenue, takeawayRevenue, deliveryRevenue])
@@ -390,51 +367,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const isHighDiscountAlert = discountRatePct >= discountPctThreshold;
 
   const cashSalesTotal = sumMoney(
-    completedOrders.map((invoice) => {
-      if (invoice.paymentMethod === 'cash') return invoice.total;
-      if (invoice.paymentMethod === 'split') return invoice.splitCashAmount || 0;
-      if (invoice.paymentMethod === 'credit') return invoice.paidAmount || 0;
-      return 0;
-    })
+    completedOrders.map((invoice) => getOrderCashCollection(invoice))
   );
 
   const cardSalesTotal = sumMoney(
-    completedOrders.map((invoice) => {
-      if (
-        invoice.paymentMethod === 'card' ||
-        invoice.paymentMethod === 'mada' ||
-        invoice.paymentMethod === 'apple_pay' ||
-        invoice.paymentMethod === 'fawry'
-      ) {
-        return invoice.total;
-      }
-      if (invoice.paymentMethod === 'split') return invoice.splitCardAmount || 0;
-      return 0;
-    })
+    completedOrders.map((invoice) => getOrderCardCollection(invoice))
   );
 
   const instapaySalesTotal = sumMoney(
-    completedOrders
-      .filter(
-        (invoice) =>
-          invoice.paymentMethod === 'instapay' ||
-          invoice.paymentMethod === 'mobile_wallet' ||
-          invoice.paymentMethod === 'vodafone_cash' ||
-          invoice.paymentMethod === 'stc_pay' ||
-          invoice.paymentMethod === 'aman'
-      )
-      .map((invoice) => invoice.total)
+    completedOrders.map((invoice) => getOrderWalletCollection(invoice))
   );
 
   const creditDueTotal = sumMoney(
-    completedOrders
-      .filter((invoice) => invoice.paymentMethod === 'credit')
-      .map((invoice) =>
-        invoice.creditDueAmount || subtractMoney(invoice.total, invoice.paidAmount || 0)
-      )
+    completedOrders.map((invoice) => getOrderCreditReceivable(invoice))
   );
 
-  // 6. Category Matrix (Sales, COGS, Cost %, Net Profit per Category - Adapted to Activity)
+  // 6. Category Matrix (Reconciled Net Ex-VAT Sales, Variant-aware COGS, Cost %, Net Profit per Category)
   const categoryDefinitions: { id: Product['category']; name: string }[] =
     getSectorCategoryDefinitions(businessType, resolveSalonGenderFromStorage());
 
@@ -444,13 +392,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     let cogs = 0;
 
     completedOrders.forEach((ord) => {
-      ord.items
-        .filter((it) => it.product.category === catDef.id)
-        .forEach((it) => {
-          soldQty = roundQuantity(soldQty + it.quantity);
-          revenue = addMoney(revenue, multiplyMoney(getCartItemUnitPrice(it), it.quantity));
-          cogs = addMoney(cogs, multiplyMoney(it.product.cost, it.quantity));
-        });
+      const lineNetRevs = getOrderLineNetRevenueMap(ord);
+      ord.items.forEach((it, idx) => {
+        if (it.product.category !== catDef.id) return;
+        soldQty = roundQuantity(soldQty + it.quantity);
+        revenue = addMoney(
+          revenue,
+          lineNetRevs[idx] ?? multiplyMoney(getCartItemUnitPrice(it), it.quantity)
+        );
+        cogs = addMoney(cogs, multiplyMoney(getOrderItemUnitCost(it), it.quantity));
+      });
     });
 
     soldQty = roundQuantity(soldQty);
@@ -638,19 +589,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   });
 
   // 10. COGS & P&L
-  const estimatedCogs = sumMoney(
-    completedOrders.flatMap((o) =>
-      o.items.map((item) => multiplyMoney(item.product.cost, item.quantity))
-    )
-  );
+  const estimatedCogs = sumMoney(completedOrders.map((o) => getOrderCOGS(o)));
   const periodExpenses = expenses.filter((e) =>
-    isDateInPeriod(resolveExpenseDate(e.date), periodFilter)
+    isDateInPeriod(resolveCanonicalExpenseDate(e), periodFilter)
   );
   // Supplier purchase & inventory GRN cash payouts (raw_materials / green_beans) are balance-sheet / treasury settlements,
   // not operating expenses, because sold inventory is already expensed via COGS.
-  const operatingPeriodExpenses = periodExpenses.filter(
-    (e) => e.category !== 'raw_materials' && e.category !== 'green_beans'
-  );
+  const operatingPeriodExpenses = periodExpenses.filter(isOperatingExpense);
   const totalExpenses = sumMoney(operatingPeriodExpenses.map((e) => e.amount));
   const grossProfit = subtractMoney(netSales, estimatedCogs);
   const netOperatingProfit = subtractMoney(grossProfit, totalExpenses);
@@ -841,7 +786,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+      <div className="rounded-lg border border-slate-800 bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`h-2 w-2 rounded-full shrink-0 ${
@@ -993,7 +938,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* ROW 2: 8 EXECUTIVE ANALYTICS & FORENSIC SUB-TABS */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className="rounded-lg border border-[#E0E0E0] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
         {[
           {
             id: 'Enterprise_channels',
@@ -1055,10 +1000,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveReportSubTab(tab.id as any)}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#0F172A] text-white'
-                    : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                    : 'text-[#475569] hover:bg-[#F4F5F7] hover:text-[#0F172A]'
                 }`}
               >
                 <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-[#64748B]'}`} />
@@ -1068,8 +1013,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           })}
       </div>
 
-      {/* ROW 2.5: EXECUTIVE KPI LEDGER STRIP FOR REPORTS */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      {/* ROW 2.5: EXECUTIVE CARBON KPI LEDGER STRIP FOR REPORTS */}
+      <CarbonKpiGrid columnsClass="grid-cols-2 md:grid-cols-5">
         <MetricCell
           label="صافي المبيعات"
           value={formatCurrency(netSales, currency, dialect)}
@@ -1118,7 +1063,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             footnote="ضريبة محصلة فعلياً من الفواتير"
           />
         </div>
-      </div>
+      </CarbonKpiGrid>
 
       {/* Email Dispatched Toast */}
       {emailSentToast && (
@@ -1359,67 +1304,60 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          {/* 2. Sales & Cost % by Category Table */}
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4 text-emerald-600" />
-                  <span>
-                    {!isGym && !isElectrical && !isBookstore && !isFashion && !isPerfumery
-                      ? 'أداء الأقسام ونسبة تكلفة الخامات'
-                      : 'أداء الأقسام ونسبة التكلفة المباشرة (COGS)'}
-                  </span>
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  تحليل إيرادات كل قسم رئيسي ومقارنتها بتكلفة الخامات المباشرة وصافي الربح المحقق
-                </p>
-              </div>
-            </div>
-
-            <div className="md3-table-wrap">
-              <table className="md3-table">
-                <thead>
-                  <tr>
-                    <th>القسم الرئيسي</th>
-                    <th>الكمية المباعة</th>
-                    <th>إجمالي المبيعات</th>
-                    <th>تكلفة الخامات (COGS)</th>
-                    <th>نسبة التكلفة</th>
-                    <th>مجمل الربح الصافي</th>
+          {/* 2. Sales & Cost % by Category Table (Carbon Data Table) */}
+          <CarbonDataTableShell
+            title={
+              !isGym && !isElectrical && !isBookstore && !isFashion && !isPerfumery
+                ? 'أداء الأقسام ونسبة تكلفة الخامات'
+                : 'أداء الأقسام ونسبة التكلفة المباشرة (COGS)'
+            }
+            meta={`${categoryAnalytics.length} أقسام`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+            }
+          >
+            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <thead>
+                <tr>
+                  <th>القسم الرئيسي</th>
+                  <th>الكمية المباعة</th>
+                  <th>إجمالي المبيعات</th>
+                  <th>تكلفة الخامات (COGS)</th>
+                  <th>نسبة التكلفة</th>
+                  <th>مجمل الربح الصافي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categoryAnalytics.map((cat) => (
+                  <tr key={cat.id}>
+                    <td className="font-bold text-[#0F172A]">{cat.name}</td>
+                    <td className="font-mono font-semibold text-[#475569] tabular-nums">
+                      {cat.soldQty} وحدة
+                    </td>
+                    <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                      {formatCurrency(cat.revenue, currency, dialect)}
+                    </td>
+                    <td className="font-mono font-semibold text-rose-700 tabular-nums">
+                      {formatCurrency(cat.cogs, currency, dialect)}
+                    </td>
+                    <td className="font-mono font-bold tabular-nums">
+                      <span
+                        className={
+                          cat.foodCostPct > 45 ? 'text-rose-700' : 'text-emerald-700'
+                        }
+                      >
+                        {cat.foodCostPct.toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className="font-mono font-bold text-emerald-700 tabular-nums">
+                      +{formatCurrency(cat.profit, currency, dialect)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {categoryAnalytics.map((cat) => (
-                    <tr key={cat.id}>
-                      <td className="font-bold text-[#0F172A]">{cat.name}</td>
-                      <td className="font-mono font-semibold text-[#475569] tabular-nums">
-                        {cat.soldQty} وحدة
-                      </td>
-                      <td className="font-mono font-bold text-[#0F172A] tabular-nums">
-                        {formatCurrency(cat.revenue, currency, dialect)}
-                      </td>
-                      <td className="font-mono font-semibold text-rose-700 tabular-nums">
-                        {formatCurrency(cat.cogs, currency, dialect)}
-                      </td>
-                      <td className="font-mono font-bold tabular-nums">
-                        <span
-                          className={
-                            cat.foodCostPct > 45 ? 'text-rose-700' : 'text-emerald-700'
-                          }
-                        >
-                          {cat.foodCostPct.toFixed(1)}%
-                        </span>
-                      </td>
-                      <td className="font-mono font-bold text-emerald-700 tabular-nums">
-                        +{formatCurrency(cat.profit, currency, dialect)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                ))}
+              </tbody>
+            </table>
+          </CarbonDataTableShell>
 
           {/* 3. Official VAT Tax & Payment Methods Reconciliation Table */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1547,76 +1485,86 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          <div className="md3-card p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
-              <h3 className="text-sm font-extrabold text-[#0F172A]">
-                سجل الفواتير الصادرة ({filteredOrders.length})
-              </h3>
-              <span className="text-[11px] font-semibold text-[#64748B]">
-                {canUserDeleteInvoice(userRole)
-                  ? 'صلاحية المالك: عرض وحذف الفواتير متاح'
-                  : 'صلاحية الكاشير: عرض مبيعاتك فقط (الحذف مغلق)'}
-              </span>
-            </div>
-            {filteredOrders.length === 0 ? (
-              <EmptyStateView
-                icon={<Receipt className="h-5 w-5" />}
-                title="لا توجد فواتير مطابقة"
-                description="لا توجد فواتير مطابقة للفلتر الحالي."
-              />
-            ) : (
-              <div className="md3-table-wrap">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>رقم الفاتورة</th>
-                      <th>الوقت</th>
-                      <th>الكاشير</th>
-                      <th>القناة</th>
-                      <th>طريقة الدفع</th>
-                      <th>الإجمالي</th>
-                      {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
-                        <th className="text-center">إجراء</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOrders.slice(0, 50).map((invoice) => (
-                      <tr key={invoice.id}>
-                        <td className="font-mono tabular-nums font-bold text-[#0F172A]">
-                          {invoice.orderNumber}
-                        </td>
-                        <td className="text-[#64748B] font-mono tabular-nums">{invoice.timestamp}</td>
-                        <td className="font-semibold text-[#0F172A]">{invoice.cashierName}</td>
-                        <td>
-                          {invoice.orderType === 'dine_in'
-                            ? 'صالة'
-                            : invoice.orderType === 'delivery'
-                            ? 'دليفري'
-                            : 'تيك أواي'}
-                        </td>
-                        <td className="font-mono text-[#334155]">{invoice.paymentMethod}</td>
-                        <td className="font-mono font-bold tabular-nums text-emerald-700">
-                          {formatCurrency(invoice.total, currency, dialect)}
-                        </td>
-                        {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
-                          <td className="text-center">
+          {filteredOrders.length === 0 ? (
+            <EmptyStateView
+              icon={<Receipt className="h-5 w-5" />}
+              title="لا توجد فواتير مطابقة"
+              description="لا توجد فواتير مطابقة للفلتر الحالي."
+            />
+          ) : (
+            <CarbonDataTableShell
+              title={`سجل الفواتير الصادرة (${filteredOrders.length})`}
+              meta={
+                canUserDeleteInvoice(userRole)
+                  ? 'صلاحية المالك: فحص وحذف الفواتير متاح'
+                  : 'صلاحية الكاشير: عرض مبيعاتك فقط'
+              }
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                <thead>
+                  <tr>
+                    <th>رقم الفاتورة</th>
+                    <th>الوقت</th>
+                    <th>الكاشير</th>
+                    <th>القناة</th>
+                    <th>طريقة الدفع</th>
+                    <th>الإجمالي</th>
+                    <th className="text-center">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredOrders.slice(0, 50).map((invoice) => (
+                    <tr
+                      key={invoice.id}
+                      onClick={() => setSelectedInvoice(invoice)}
+                      className="cursor-pointer"
+                    >
+                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        {invoice.orderNumber}
+                      </td>
+                      <td className="text-[#64748B] font-mono tabular-nums">{invoice.timestamp}</td>
+                      <td className="font-semibold text-[#0F172A]">{invoice.cashierName}</td>
+                      <td>
+                        {invoice.orderType === 'dine_in'
+                          ? 'صالة'
+                          : invoice.orderType === 'delivery'
+                          ? 'دليفري'
+                          : 'تيك أواي'}
+                      </td>
+                      <td className="font-mono text-[#334155]">{invoice.paymentMethod}</td>
+                      <td className="font-mono font-bold tabular-nums text-emerald-700">
+                        {formatCurrency(invoice.total, currency, dialect)}
+                      </td>
+                      <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedInvoice(invoice)}
+                            className="px-2.5 py-1 rounded-[4px] bg-[#F4F5F7] hover:bg-[#E2E8F0] text-[#0F172A] border border-[#CBD5E1] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            فحص
+                          </button>
+                          {canUserDeleteInvoice(userRole) && onDeleteInvoice && (
                             <button
                               type="button"
                               onClick={() => onDeleteInvoice(invoice.id)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 rounded-[4px] bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               حذف
                             </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CarbonDataTableShell>
+          )}
         </div>
       )}
 
@@ -1626,93 +1574,82 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {activeReportSubTab === 'Enterprise_variance' && (
         <div className="space-y-5">
           {/* 1. Inventory Variance Report */}
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-emerald-600" />
-                  <span>تقرير الانحراف المعياري للمخزون والريسبي</span>
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  يقارن بين الاستهلاك النظري المفترض حسب الريسبي للمبيعات وبين الجرد الفعلي لكشف الهدر أو العجز
-                </p>
-              </div>
-              <StatusIndicator
-                tone="danger"
-                label={`قيمة انحراف الخامات: -${inventoryVarianceItems
-                  .reduce(
-                    (s, v) => s + Math.max(0, v.actualQty - v.theoreticalQty) * v.unitCost,
-                    0
-                  )
-                  .toFixed(0)} ج.م`}
-              />
-            </div>
-
-            {inventoryVarianceItems.length === 0 ? (
-              <EmptyStateView
-                icon={<Scale className="h-5 w-5" />}
-                title="لا توجد بيانات انحراف معياري مسجلة حتى الآن"
-                description="يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون."
-              />
-            ) : (
-              <div className="md3-table-wrap">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>الخامة / المكون الأساسي</th>
-                      <th>الاستهلاك النظري</th>
-                      <th>الاستهلاك الفعلي (الجرد)</th>
-                      <th>كمية الانحراف</th>
-                      <th>قيمة العجز</th>
-                      <th>التشخيص التلقائي للسبب</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {inventoryVarianceItems.map((v) => {
-                      const diffQty = v.actualQty - v.theoreticalQty;
-                      const diffCost = diffQty * v.unitCost;
-                      const diffPct =
-                        v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
-                      return (
-                        <tr key={v.id}>
-                          <td className="font-bold text-[#0F172A]">{v.item}</td>
-                          <td className="font-mono font-semibold text-[#475569] tabular-nums">
-                            {v.theoreticalQty} {v.unit}
-                          </td>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
-                            {v.actualQty} {v.unit}
-                          </td>
-                          <td className="font-mono font-bold tabular-nums">
-                            {diffQty <= 0.01 ? (
-                              <StatusIndicator tone="success" label="0.00 (مطابق)" />
-                            ) : (
-                              <span className="text-rose-700">
-                                +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
-                              </span>
-                            )}
-                          </td>
-                          <td className="font-mono font-bold tabular-nums">
-                            {diffCost <= 1 ? (
-                              <span className="text-emerald-700">0 ج.م</span>
-                            ) : (
-                              <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
-                            )}
-                          </td>
-                          <td className="text-[#475569]">{v.reason}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          {inventoryVarianceItems.length === 0 ? (
+            <EmptyStateView
+              icon={<Scale className="h-5 w-5" />}
+              title="لا توجد بيانات انحراف معياري مسجلة حتى الآن"
+              description="يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون."
+            />
+          ) : (
+            <CarbonDataTableShell
+              title="تقرير الانحراف المعياري للمخزون والريسبي"
+              meta={`انحراف الخامات: -${inventoryVarianceItems
+                .reduce(
+                  (s, v) => s + Math.max(0, v.actualQty - v.theoreticalQty) * v.unitCost,
+                  0
+                )
+                .toFixed(0)} ج.م`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                <thead>
+                  <tr>
+                    <th>الخامة / المكون الأساسي</th>
+                    <th>الاستهلاك النظري</th>
+                    <th>الاستهلاك الفعلي (الجرد)</th>
+                    <th>كمية الانحراف</th>
+                    <th>قيمة العجز</th>
+                    <th>التشخيص التلقائي للسبب</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inventoryVarianceItems.map((v) => {
+                    const diffQty = v.actualQty - v.theoreticalQty;
+                    const diffCost = diffQty * v.unitCost;
+                    const diffPct =
+                      v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
+                    return (
+                      <tr key={v.id}>
+                        <td className="font-bold text-[#0F172A]">{v.item}</td>
+                        <td className="font-mono font-semibold text-[#475569] tabular-nums">
+                          {v.theoreticalQty} {v.unit}
+                        </td>
+                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          {v.actualQty} {v.unit}
+                        </td>
+                        <td className="font-mono font-bold tabular-nums">
+                          {diffQty <= 0.01 ? (
+                            <StatusIndicator tone="success" label="0.00 (مطابق)" />
+                          ) : (
+                            <span className="text-rose-700">
+                              +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
+                            </span>
+                          )}
+                        </td>
+                        <td className="font-mono font-bold tabular-nums">
+                          {diffCost <= 1 ? (
+                            <span className="text-emerald-700">0 ج.م</span>
+                          ) : (
+                            <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
+                          )}
+                        </td>
+                        <td className="text-[#475569]">{v.reason}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CarbonDataTableShell>
+          )}
 
           {/* 2. Waste vs Return to Stock + Delivery Drivers Settlement */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Waste vs Return to Stock */}
             <div className="md3-card p-5 space-y-4">
-              <div className="pb-2.5 border-b border-[#E5E7EB]">
+              <div className="pb-2.5 border-b border-[#E0E0E0]">
                 <h3 className="text-sm font-extrabold text-[#0F172A]">
                   تحليل المرتجعات: هالك فعلي مقابل مرتجع سليم للمخزن
                 </h3>
@@ -1721,7 +1658,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+              <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2">
                 <MetricCell
                   label="هالك بعد التحضير"
                   value={formatCurrency(totalWasteCostValue, currency, dialect)}
@@ -1736,92 +1673,81 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   tone="success"
                   icon={<RefreshCw className="h-4 w-4 text-emerald-600" />}
                 />
-              </div>
+              </CarbonKpiGrid>
             </div>
 
             {/* Delivery Drivers Financial Settlement OR PT Trainers Commission Settlement */}
-            <div className="md3-card p-5 space-y-3">
-              <div className="pb-2.5 border-b border-[#E5E7EB] flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                    {isGym ? (
-                      <UserCheck className="h-4 w-4 text-emerald-600" />
-                    ) : (
-                      <Bike className="h-4 w-4 text-[#475569]" />
-                    )}
-                    <span>
-                      {isGym
-                        ? 'تقرير عمولات كباتن التدريب الشخصي (PT)'
-                        : 'تقرير تصفية عهدة الطيارين والمناديب'}
-                    </span>
-                  </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    {isGym
-                      ? 'حصر جلسات التدريب الشخصي PT المنفذة ونسبة عمولة كل كابتن مدرب'
-                      : 'المبالغ النقدية المطلوب تحصيلها من كل طيار/مندوب في نهاية الوردية'}
-                  </p>
-                </div>
-              </div>
-
-              {!isGym && driverSettlements.length === 0 ? (
+            {!isGym && driverSettlements.length === 0 ? (
+              <div className="md3-card p-5">
                 <EmptyStateView
                   icon={<Bike className="h-5 w-5" />}
                   title="لا توجد طلبات توصيل مسجلة"
                   description="لا توجد طلبات توصيل (دليفري) مسجلة في هذه الفترة حتى الآن."
                 />
-              ) : (
-                <div className="md3-table-wrap">
-                  <table className="md3-table">
-                    <thead>
-                      <tr>
-                        <th>{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
-                        <th>{isGym ? 'باقات وحصص PT' : 'عدد الطلبات'}</th>
-                        <th>{isGym ? 'عمولة الكابتن (30%)' : 'رسوم التوصيل'}</th>
-                        <th>{isGym ? 'صافي إيراد الجيم' : 'المطلوب توريده للخزينة'}</th>
+              </div>
+            ) : (
+              <CarbonDataTableShell
+                title={
+                  isGym
+                    ? 'تقرير عمولات كباتن التدريب الشخصي (PT)'
+                    : 'تقرير تصفية عهدة الطيارين والمناديب'
+                }
+                meta={isGym ? '3 كباتن' : `${driverSettlements.length} مندوب`}
+                density={tableDensity}
+                onToggleDensity={() =>
+                  setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+                }
+              >
+                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                  <thead>
+                    <tr>
+                      <th>{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
+                      <th>{isGym ? 'باقات وحصص PT' : 'عدد الطلبات'}</th>
+                      <th>{isGym ? 'عمولة الكابتن (30%)' : 'رسوم التوصيل'}</th>
+                      <th>{isGym ? 'صافي إيراد الجيم' : 'المطلوب توريده للخزينة'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(isGym
+                      ? [
+                          {
+                            driverName: 'كابتن سيف الدين طارق (Head Coach)',
+                            ordersCount: 9,
+                            deliveryFeesTotal: 3240,
+                            cashToCollect: 7560,
+                          },
+                          {
+                            driverName: 'كابتن مريم وائل (Fitness & Rehab)',
+                            ordersCount: 6,
+                            deliveryFeesTotal: 2160,
+                            cashToCollect: 5040,
+                          },
+                          {
+                            driverName: 'كابتن عمر الجبالي (CrossFit & Strength)',
+                            ordersCount: 5,
+                            deliveryFeesTotal: 1800,
+                            cashToCollect: 4200,
+                          },
+                        ]
+                      : driverSettlements
+                    ).map((drv, idx) => (
+                      <tr key={idx}>
+                        <td className="font-bold text-[#0F172A]">{drv.driverName}</td>
+                        <td className="font-mono font-semibold tabular-nums">
+                          {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
+                        </td>
+                        <td className="font-mono text-sky-700 font-bold tabular-nums">
+                          {drv.deliveryFeesTotal} ج.م
+                        </td>
+                        <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                          {drv.cashToCollect} ج.م
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {(isGym
-                        ? [
-                            {
-                              driverName: 'كابتن سيف الدين طارق (Head Coach)',
-                              ordersCount: 9,
-                              deliveryFeesTotal: 3240,
-                              cashToCollect: 7560,
-                            },
-                            {
-                              driverName: 'كابتن مريم وائل (Fitness & Rehab)',
-                              ordersCount: 6,
-                              deliveryFeesTotal: 2160,
-                              cashToCollect: 5040,
-                            },
-                            {
-                              driverName: 'كابتن عمر الجبالي (CrossFit & Strength)',
-                              ordersCount: 5,
-                              deliveryFeesTotal: 1800,
-                              cashToCollect: 4200,
-                            },
-                          ]
-                        : driverSettlements
-                      ).map((drv, idx) => (
-                        <tr key={idx}>
-                          <td className="font-bold text-[#0F172A]">{drv.driverName}</td>
-                          <td className="font-mono font-semibold tabular-nums">
-                            {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
-                          </td>
-                          <td className="font-mono text-sky-700 font-bold tabular-nums">
-                            {drv.deliveryFeesTotal} ج.م
-                          </td>
-                          <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
-                            {drv.cashToCollect} ج.م
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </CarbonDataTableShell>
+            )}
           </div>
         </div>
       )}
@@ -2006,8 +1932,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 1: FORENSIC SALES, VOIDS & DISCOUNTS BREAKDOWN */}
       {activeReportSubTab === 'forensic_rates' && (
         <div className="space-y-5">
-          {/* 4 Key Rate Unified Ledger Strip */}
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+          {/* 4 Key Rate Unified Carbon Ledger Strip */}
+          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCell
               label="معدل وصافي المبيعات"
               value={formatCurrency(netSales, currency, dialect)}
@@ -2055,264 +1981,235 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
               </div>
             </div>
-          </div>
+          </CarbonKpiGrid>
 
           {/* SECTION A: DETAILED CANCELLED / VOIDED / REFUNDED ORDERS TABLE */}
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-              <div>
-                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
-                  <Ban className="h-4 w-4 text-rose-600" />
-                  <span>
-                    كشف الأوردرات والأصناف الملغاة والمرتجعة بالتفصيل
-                  </span>
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  يعرض أي فاتورة تم استرجاعها بعد الطباعة أو أي صنف تم حذفه من الشاشة بعد نزوله
-                </p>
-              </div>
-              <StatusIndicator
-                tone="danger"
-                label={`إجمالي الملغي: ${totalCancellationEventsCount} حركات (${totalCancelledMoneyValue.toFixed(2)} ج.م)`}
-              />
-            </div>
-
-            {refundedOrders.length === 0 && voidAuditEntries.length === 0 ? (
-              <EmptyStateView
-                icon={<Ban className="h-5 w-5" />}
-                title="لا توجد أي أوردرات ملغاة أو أصناف محذوفة اليوم"
-                description="السجل التشغيلي لم يسجل أي عمليات حذف أو استرجاع حتى الآن."
-              />
-            ) : (
-              <div className="md3-table-wrap">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>رقم الأوردر / الحركة</th>
-                      <th>التاريخ والوقت</th>
-                      <th>نوع الإلغاء والأصناف</th>
-                      <th>السبب المسجل</th>
-                      <th>الكاشير</th>
-                      <th>حالة المخزن</th>
-                      <th>المبلغ الملغي</th>
+          {refundedOrders.length === 0 && voidAuditEntries.length === 0 ? (
+            <EmptyStateView
+              icon={<Ban className="h-5 w-5" />}
+              title="لا توجد أي أوردرات ملغاة أو أصناف محذوفة اليوم"
+              description="السجل التشغيلي لم يسجل أي عمليات حذف أو استرجاع حتى الآن."
+            />
+          ) : (
+            <CarbonDataTableShell
+              title="كشف الأوردرات والأصناف الملغاة والمرتجعة بالتفصيل"
+              meta={`${totalCancellationEventsCount} حركات · ${totalCancelledMoneyValue.toFixed(2)} ج.م`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                <thead>
+                  <tr>
+                    <th>رقم الأوردر / الحركة</th>
+                    <th>التاريخ والوقت</th>
+                    <th>نوع الإلغاء والأصناف</th>
+                    <th>السبب المسجل</th>
+                    <th>الكاشير</th>
+                    <th>حالة المخزن</th>
+                    <th>المبلغ الملغي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {refundedOrders.map((ord) => (
+                    <tr key={ord.id} className="bg-rose-50/40">
+                      <td className="font-mono font-bold text-rose-700 tabular-nums">
+                        {ord.orderNumber}
+                      </td>
+                      <td className="font-mono text-[#475569] tabular-nums">
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
+                          <span>{ord.timestamp}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className="font-bold text-rose-700 block">
+                          إلغاء واسترجاع فاتورة مطبوعة بالكامل
+                        </span>
+                        <span className="text-[11px] text-[#64748B]">
+                          {ord.items
+                            .map((i) => `${i.product.nameEg} (×${i.quantity})`)
+                            .join(' + ')}
+                        </span>
+                      </td>
+                      <td className="text-[#0F172A] font-semibold">
+                        {ord.refundReason || 'مرتجع فاتورة مطبوعة باعتماد المدير (PIN)'}
+                      </td>
+                      <td className="text-[#334155]">{ord.cashierName}</td>
+                      <td className="text-[#475569] text-xs">
+                        تمت معالجة المخزن
+                      </td>
+                      <td className="font-mono font-extrabold text-rose-700 tabular-nums">
+                        {ord.total.toFixed(2)} ج.م
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {refundedOrders.map((ord) => (
-                      <tr key={ord.id} className="bg-rose-50/40">
-                        <td className="font-mono font-bold text-rose-700 tabular-nums">
-                          {ord.orderNumber}
+                  ))}
+
+                  {voidAuditEntries.map((log) => {
+                    const isWaste =
+                      log.actionType === 'waste_item' || Boolean(log.isWaste);
+                    return (
+                      <tr key={log.id}>
+                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          {log.orderNumber || 'أثناء الطلب'}
                         </td>
                         <td className="font-mono text-[#475569] tabular-nums">
                           <div className="flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
-                            <span>{ord.timestamp}</span>
+                            <span>{log.timestamp}</span>
                           </div>
                         </td>
                         <td>
-                          <span className="font-bold text-rose-700 block">
-                            إلغاء واسترجاع فاتورة مطبوعة بالكامل
-                          </span>
-                          <span className="text-[11px] text-[#64748B]">
-                            {ord.items
-                              .map((i) => `${i.product.nameEg} (×${i.quantity})`)
-                              .join(' + ')}
-                          </span>
+                          <div className="font-bold text-[#0F172A]">
+                            {log.title || log.description}
+                          </div>
+                          {log.details && (
+                            <div className="text-[11px] text-[#64748B]">
+                              {log.details}
+                            </div>
+                          )}
                         </td>
-                        <td className="text-[#0F172A] font-semibold">
-                          {ord.refundReason || 'مرتجع فاتورة مطبوعة باعتماد المدير (PIN)'}
+                        <td className="text-emerald-700 font-semibold">
+                          {log.reason || 'بدون سبب'}
                         </td>
-                        <td className="text-[#334155]">{ord.cashierName}</td>
-                        <td className="text-[#475569] text-xs">
-                          تمت معالجة المخزن
+                        <td className="text-[#334155]">{log.cashierName}</td>
+                        <td>
+                          <StatusIndicator
+                            tone={isWaste ? 'danger' : 'success'}
+                            label={isWaste ? 'هالك (خصم من المخزن)' : 'رجع للمخزن سليم'}
+                          />
                         </td>
                         <td className="font-mono font-extrabold text-rose-700 tabular-nums">
-                          {ord.total.toFixed(2)} ج.م
+                          {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
                         </td>
                       </tr>
-                    ))}
-
-                    {voidAuditEntries.map((log) => {
-                      const isWaste =
-                        log.actionType === 'waste_item' || Boolean(log.isWaste);
-                      return (
-                        <tr key={log.id}>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
-                            {log.orderNumber || 'أثناء الطلب'}
-                          </td>
-                          <td className="font-mono text-[#475569] tabular-nums">
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
-                              <span>{log.timestamp}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="font-bold text-[#0F172A]">
-                              {log.title || log.description}
-                            </div>
-                            {log.details && (
-                              <div className="text-[11px] text-[#64748B]">
-                                {log.details}
-                              </div>
-                            )}
-                          </td>
-                          <td className="text-emerald-700 font-semibold">
-                            {log.reason || 'بدون سبب'}
-                          </td>
-                          <td className="text-[#334155]">{log.cashierName}</td>
-                          <td>
-                            <StatusIndicator
-                              tone={isWaste ? 'danger' : 'success'}
-                              label={isWaste ? 'هالك (خصم من المخزن)' : 'رجع للمخزن سليم'}
-                            />
-                          </td>
-                          <td className="font-mono font-extrabold text-rose-700 tabular-nums">
-                            {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CarbonDataTableShell>
+          )}
 
           {/* SECTION B: DETAILED DISCOUNTS TABLE */}
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-              <div>
-                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
-                  <Percent className="h-4 w-4 text-amber-600" />
-                  <span>
-                    كشف الخصومات التفصيلي (الأوردرات المخصومة، نسبة الخصم، الكاشير، والتوقيت)
-                  </span>
-                </h3>
-              </div>
-              <StatusIndicator
-                tone="warning"
-                label={`إجمالي الخصومات: ${totalDiscountValue.toFixed(2)} ج.م (${discountRatePct.toFixed(1)}% من المبيعات)`}
-              />
-            </div>
-
-            {discountedOrders.length === 0 && discountAuditEntries.length === 0 ? (
-              <EmptyStateView
-                icon={<Percent className="h-5 w-5" />}
-                title="لا توجد خصومات مسجلة اليوم"
-                description="لم يتم منح أي خصومات على الفواتير اليوم حتى الآن."
-              />
-            ) : (
-              <div className="md3-table-wrap">
-                <table className="md3-table">
-                  <thead>
-                    <tr>
-                      <th>رقم الفاتورة</th>
-                      <th>التوقيت</th>
-                      <th>الأصل قبل الخصم</th>
-                      <th>قيمة الخصم</th>
-                      <th>نسبة الخصم %</th>
-                      <th>الصافي المدفوع</th>
-                      <th>الكاشير</th>
-                      <th>العميل / السبب</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {discountedOrders.map((ord) => {
-                      const pct =
-                        ord.subtotal > 0
-                          ? ((ord.discountAmount / ord.subtotal) * 100).toFixed(1)
-                          : '0';
-                      return (
-                        <tr key={ord.id}>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
-                            {ord.orderNumber}
-                          </td>
-                          <td className="font-mono text-[#475569] tabular-nums">{ord.timestamp}</td>
-                          <td className="font-mono text-[#475569] tabular-nums">
-                            {ord.subtotal.toFixed(2)} ج.م
-                          </td>
-                          <td className="font-mono font-bold text-rose-700 tabular-nums">
-                            -{ord.discountAmount.toFixed(2)} ج.م
-                          </td>
-                          <td className="font-mono font-bold text-amber-700 tabular-nums">
-                            {pct}%
-                          </td>
-                          <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
-                            {ord.total.toFixed(2)} ج.م
-                          </td>
-                          <td className="text-[#334155]">{ord.cashierName}</td>
-                          <td className="text-[#475569]">
-                            {ord.customerName || 'موافقة المدير (PIN)'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* SECTION C: CASHIER PERFORMANCE & RISK MATRIX */}
-          <div className="md3-card p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-              <div>
-                <h3 className="font-extrabold text-[#0F172A] text-sm flex items-center gap-2">
-                  <UserCheck className="h-4 w-4 text-emerald-600" />
-                  <span>
-                    تقييم أداء ورقابة موظفي الكاشير (المبيعات مقابل الإلغاءات والخصومات)
-                  </span>
-                </h3>
-              </div>
-            </div>
-
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+          {discountedOrders.length === 0 && discountAuditEntries.length === 0 ? (
+            <EmptyStateView
+              icon={<Percent className="h-5 w-5" />}
+              title="لا توجد خصومات مسجلة اليوم"
+              description="لم يتم منح أي خصومات على الفواتير اليوم حتى الآن."
+            />
+          ) : (
+            <CarbonDataTableShell
+              title="كشف الخصومات التفصيلي (الأوردرات المخصومة، نسبة الخصم، الكاشير، والتوقيت)"
+              meta={`${totalDiscountValue.toFixed(2)} ج.م (${discountRatePct.toFixed(1)}%)`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
-                    <th>اسم الكاشير</th>
-                    <th>عدد الفواتير المكتملة</th>
-                    <th>إجمالي المبيعات</th>
-                    <th>عدد مرات الإلغاء/الحذف</th>
-                    <th>قيمة الملغي عنده</th>
-                    <th>الخصومات الممنوحة</th>
-                    <th>إعادة طباعة البون (COPY)</th>
+                    <th>رقم الفاتورة</th>
+                    <th>التوقيت</th>
+                    <th>الأصل قبل الخصم</th>
+                    <th>قيمة الخصم</th>
+                    <th>نسبة الخصم %</th>
+                    <th>الصافي المدفوع</th>
+                    <th>الكاشير</th>
+                    <th>العميل / السبب</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {cashierStats.map((cs, idx) => (
-                    <tr key={idx}>
-                      <td className="font-bold text-[#0F172A]">{cs.name}</td>
-                      <td className="font-mono text-[#475569] tabular-nums">
-                        {cs.ordersCount} فاتورة
-                      </td>
-                      <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
-                        {cs.totalSales.toFixed(2)} ج.م
-                      </td>
-                      <td className="font-mono font-bold tabular-nums">
-                        <span
-                          className={
-                            cs.voidsCount >= 3 ? 'text-rose-700' : 'text-[#334155]'
-                          }
-                        >
-                          {cs.voidsCount} مرات
-                        </span>
-                      </td>
-                      <td className="font-mono font-bold text-rose-700 tabular-nums">
-                        {cs.voidsValue.toFixed(2)} ج.م
-                      </td>
-                      <td className="font-mono font-bold text-[#0F172A] tabular-nums">
-                        {cs.totalDiscounts.toFixed(2)} ج.م
-                      </td>
-                      <td className="font-mono text-[#475569] tabular-nums">
-                        {cs.reprintsCount} نسخ مكررة
-                      </td>
-                    </tr>
-                  ))}
+                  {discountedOrders.map((ord) => {
+                    const pct =
+                      ord.subtotal > 0
+                        ? ((ord.discountAmount / ord.subtotal) * 100).toFixed(1)
+                        : '0';
+                    return (
+                      <tr key={ord.id}>
+                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          {ord.orderNumber}
+                        </td>
+                        <td className="font-mono text-[#475569] tabular-nums">{ord.timestamp}</td>
+                        <td className="font-mono text-[#475569] tabular-nums">
+                          {ord.subtotal.toFixed(2)} ج.م
+                        </td>
+                        <td className="font-mono font-bold text-rose-700 tabular-nums">
+                          -{ord.discountAmount.toFixed(2)} ج.م
+                        </td>
+                        <td className="font-mono font-bold text-amber-700 tabular-nums">
+                          {pct}%
+                        </td>
+                        <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                          {ord.total.toFixed(2)} ج.م
+                        </td>
+                        <td className="text-[#334155]">{ord.cashierName}</td>
+                        <td className="text-[#475569]">
+                          {ord.customerName || 'موافقة المدير (PIN)'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            </div>
-          </div>
+            </CarbonDataTableShell>
+          )}
+
+          {/* SECTION C: CASHIER PERFORMANCE & RISK MATRIX */}
+          <CarbonDataTableShell
+            title="تقييم أداء ورقابة موظفي الكاشير (المبيعات مقابل الإلغاءات والخصومات)"
+            meta={`${cashierStats.length} كاشير`}
+            density={tableDensity}
+            onToggleDensity={() =>
+              setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+            }
+          >
+            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <thead>
+                <tr>
+                  <th>اسم الكاشير</th>
+                  <th>عدد الفواتير المكتملة</th>
+                  <th>إجمالي المبيعات</th>
+                  <th>عدد مرات الإلغاء/الحذف</th>
+                  <th>قيمة الملغي عنده</th>
+                  <th>الخصومات الممنوحة</th>
+                  <th>إعادة طباعة البون (COPY)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cashierStats.map((cs, idx) => (
+                  <tr key={idx}>
+                    <td className="font-bold text-[#0F172A]">{cs.name}</td>
+                    <td className="font-mono text-[#475569] tabular-nums">
+                      {cs.ordersCount} فاتورة
+                    </td>
+                    <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                      {cs.totalSales.toFixed(2)} ج.م
+                    </td>
+                    <td className="font-mono font-bold tabular-nums">
+                      <span
+                        className={
+                          cs.voidsCount >= 3 ? 'text-rose-700' : 'text-[#334155]'
+                        }
+                      >
+                        {cs.voidsCount} مرات
+                      </span>
+                    </td>
+                    <td className="font-mono font-bold text-rose-700 tabular-nums">
+                      {cs.voidsValue.toFixed(2)} ج.م
+                    </td>
+                    <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                      {cs.totalDiscounts.toFixed(2)} ج.م
+                    </td>
+                    <td className="font-mono text-[#475569] tabular-nums">
+                      {cs.reprintsCount} نسخ مكررة
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CarbonDataTableShell>
         </div>
       )}
 
@@ -2411,8 +2308,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="md3-table-wrap">
-                      <table className="md3-table text-[11px]">
+                    <div className="carbon-table-wrap">
+                      <table className="carbon-table is-compact text-[11px]">
                         <thead>
                           <tr>
                             <th>طريقة الدفع</th>
@@ -2556,18 +2453,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* SUB-TAB 3: SECURITY AUDIT LOG */}
       {activeReportSubTab === 'audit_log' && (
-        <div className="md3-card p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3.5 border-b border-[#E5E7EB]">
-            <div>
-              <h3 className="font-extrabold text-[#0F172A] text-sm">
-                سجل الرقابة الأمني الكامل (Audit Log)
-              </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                يوثق كل عملية حذف صنف، تسجيل هالك، خصم، إعادة طباعة بون، أو سحب نقدية من الدرج بالتوقيت والسبب
-              </p>
-            </div>
-          </div>
-
+        <div className="space-y-4">
           {auditLogs.length === 0 ? (
             <EmptyStateView
               icon={<History className="h-5 w-5" />}
@@ -2575,8 +2461,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="لا توجد أي عمليات استثنائية أو حذف أو خصومات مسجلة حتى الآن."
             />
           ) : (
-            <div className="md3-table-wrap">
-              <table className="md3-table">
+            <CarbonDataTableShell
+              title="سجل الرقابة الأمني الكامل (Audit Log)"
+              meta={`${auditLogs.length} حركة`}
+              density={tableDensity}
+              onToggleDensity={() =>
+                setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
+              }
+            >
+              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>التوقيت</th>
@@ -2608,7 +2501,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </CarbonDataTableShell>
           )}
         </div>
       )}
@@ -2624,7 +2517,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             dialect={dialect}
           />
 
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB]">
+          <CarbonKpiGrid columnsClass="grid-cols-1 md:grid-cols-3">
             <MetricCell
               label="صافي إيرادات المبيعات (بعد الخصم)"
               value={formatCurrency(netSales, currency, dialect)}
@@ -2645,7 +2538,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               tone="obsidian"
               icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
             />
-          </div>
+          </CarbonKpiGrid>
         </div>
       )}
 
@@ -2848,6 +2741,162 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
       </ModalShell>
+
+      {/* CARBON SIDE DRAWER: INVOICE LEDGER INSPECTOR */}
+      <SideDrawer
+        isOpen={Boolean(selectedInvoice)}
+        onClose={() => setSelectedInvoice(null)}
+        title={selectedInvoice ? `تفاصيل الفاتورة #${selectedInvoice.orderNumber}` : ''}
+        subtitle={
+          selectedInvoice
+            ? `${selectedInvoice.timestamp} · ${selectedInvoice.cashierName} · ${selectedInvoice.paymentMethod}`
+            : undefined
+        }
+        icon={<Receipt className="h-4 w-4" />}
+        footer={
+          selectedInvoice && (
+            <div className="flex items-center justify-between w-full gap-2">
+              {canUserDeleteInvoice(userRole) && onDeleteInvoice ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteInvoice(selectedInvoice.id);
+                    setSelectedInvoice(null);
+                  }}
+                  className="h-9 px-3.5 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  حذف الفاتورة
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedInvoice(null)}
+                className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          )
+        }
+      >
+        {selectedInvoice && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-lg border border-[#E0E0E0] bg-white p-3.5 space-y-2">
+              <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+                <span className="font-bold text-[#0F172A]">بيانات المستند والقناة</span>
+                <StatusIndicator
+                  tone={selectedInvoice.status === 'refunded' ? 'danger' : 'success'}
+                  label={selectedInvoice.status === 'refunded' ? 'فاتورة مسترجعة' : 'فاتورة معتمدة'}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div>
+                  <span className="text-[#64748B] block">القناة</span>
+                  <strong className="text-[#0F172A]">
+                    {selectedInvoice.orderType === 'dine_in'
+                      ? 'صالة'
+                      : selectedInvoice.orderType === 'delivery'
+                      ? 'دليفري'
+                      : 'تيك أواي'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#64748B] block">طريقة السداد</span>
+                  <strong className="font-mono text-[#0F172A]">{selectedInvoice.paymentMethod}</strong>
+                </div>
+                {selectedInvoice.customerName && (
+                  <div className="col-span-2">
+                    <span className="text-[#64748B] block">العميل</span>
+                    <strong className="text-[#0F172A]">
+                      {selectedInvoice.customerName}
+                      {selectedInvoice.customerPhone ? ` · ${selectedInvoice.customerPhone}` : ''}
+                    </strong>
+                  </div>
+                )}
+                {selectedInvoice.refundReason && (
+                  <div className="col-span-2 text-rose-700 font-semibold">
+                    سبب المرتجع: {selectedInvoice.refundReason}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="carbon-table-wrap bg-white">
+              <table className="carbon-table is-compact">
+                <thead>
+                  <tr>
+                    <th>الصنف</th>
+                    <th className="text-center">الكمية</th>
+                    <th>السعر</th>
+                    <th>الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedInvoice.items.map((item, idx) => {
+                    const unitP = getCartItemUnitPrice(item);
+                    return (
+                      <tr key={idx}>
+                        <td>
+                          <div className="font-bold text-[#0F172A]">
+                            {item.product.nameEg || item.product.nameAr}
+                          </div>
+                          {item.selectedVariantLabel && (
+                            <div className="text-[10px] text-[#64748B]">
+                              {item.selectedVariantLabel}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-center font-mono tabular-nums font-bold">
+                          {item.quantity}
+                        </td>
+                        <td className="font-mono tabular-nums text-[#475569]">
+                          {formatCurrency(unitP, currency, dialect)}
+                        </td>
+                        <td className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                          {formatCurrency(multiplyMoney(unitP, item.quantity), currency, dialect)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-lg border border-[#E0E0E0] bg-white p-3.5 space-y-1.5">
+              <div className="flex justify-between text-[#475569]">
+                <span>المجموع الفرعي</span>
+                <span className="font-mono tabular-nums font-bold">
+                  {formatCurrency(selectedInvoice.subtotal, currency, dialect)}
+                </span>
+              </div>
+              {selectedInvoice.discountAmount > 0 && (
+                <div className="flex justify-between text-amber-700 font-semibold">
+                  <span>الخصم</span>
+                  <span className="font-mono tabular-nums">
+                    -{formatCurrency(selectedInvoice.discountAmount, currency, dialect)}
+                  </span>
+                </div>
+              )}
+              {selectedInvoice.taxAmount > 0 && (
+                <div className="flex justify-between text-[#475569]">
+                  <span>الضريبة (VAT)</span>
+                  <span className="font-mono tabular-nums font-bold">
+                    {formatCurrency(selectedInvoice.taxAmount, currency, dialect)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between pt-2 border-t border-[#E0E0E0] text-sm font-extrabold text-[#0F172A]">
+                <span>الإجمالي النهائي</span>
+                <span className="font-mono tabular-nums text-emerald-700">
+                  {formatCurrency(selectedInvoice.total, currency, dialect)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </SideDrawer>
     </div>
   );
 };

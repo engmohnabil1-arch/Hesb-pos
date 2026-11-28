@@ -40,8 +40,8 @@ export interface ProductGridProps {
   categories: ProductGridCategory[];
   selectedCategory: string;
   onSelectCategory: (categoryId: string) => void;
-  layoutMode: 'grid' | 'compact' | 'list';
-  onLayoutModeChange: (mode: 'grid' | 'compact' | 'list') => void;
+  layoutMode: 'tiles' | 'grid' | 'compact' | 'list';
+  onLayoutModeChange: (mode: 'tiles' | 'grid' | 'compact' | 'list') => void;
   isTouchModeLarge: boolean;
   cart: CartItem[];
   outOfStock86Map: Record<string, boolean>;
@@ -100,6 +100,27 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return qtyMap;
   }, [cart]);
 
+  const getCategoryTileTheme = React.useCallback(
+    (catId: string): { band: string; tint: string; dot: string } => {
+      const palette = [
+        { band: 'bg-emerald-600', tint: 'bg-emerald-50/40', dot: 'bg-emerald-600' },
+        { band: 'bg-sky-600', tint: 'bg-sky-50/40', dot: 'bg-sky-600' },
+        { band: 'bg-amber-500', tint: 'bg-amber-50/40', dot: 'bg-amber-500' },
+        { band: 'bg-violet-600', tint: 'bg-violet-50/40', dot: 'bg-violet-600' },
+        { band: 'bg-rose-600', tint: 'bg-rose-50/40', dot: 'bg-rose-600' },
+        { band: 'bg-cyan-600', tint: 'bg-cyan-50/40', dot: 'bg-cyan-600' },
+        { band: 'bg-indigo-600', tint: 'bg-indigo-50/40', dot: 'bg-indigo-600' },
+        { band: 'bg-[#0F172A]', tint: 'bg-slate-100/60', dot: 'bg-[#0F172A]' },
+      ];
+      let hash = 0;
+      for (let i = 0; i < catId.length; i++) {
+        hash = (hash * 31 + catId.charCodeAt(i)) >>> 0;
+      }
+      return palette[hash % palette.length];
+    },
+    []
+  );
+
   const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('scroll');
   const catScrollRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
@@ -144,8 +165,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </div>
         )}
 
-      {/* Categories Strip (Smooth Horizontal Touch/Drag/Arrow Scroll OR Full Multi-Row) + MD3 Segmented View Toggle */}
-      <div className="shrink-0 min-w-0 flex flex-col gap-2 bg-white rounded-2xl border border-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2 sm:p-2.5">
+      {/* Categories Strip + Square / Polaris View Toggle */}
+      <div className="shrink-0 min-w-0 flex flex-col gap-2 bg-white rounded-[6px] border border-[#CBD5E1] p-2 sm:p-2.5 shadow-[0_1px_0_#CBD5E1]">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {categoryWrapMode === 'scroll' && (
@@ -237,10 +258,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       if (dragStateRef.current.moved) return;
                       onSelectCategory(category.id);
                     }}
-                    className={`h-9 sm:h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                    className={`h-9 sm:h-10 px-3 rounded-[6px] text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
                       isSelected
-                        ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-2xs'
-                        : 'bg-[#F8FAFC] text-[#334155] border-[#E5E7EB] hover:border-[#CBD5E1] hover:bg-[#F1F5F9]'
+                        ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                        : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:border-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <CategoryIcon
@@ -285,10 +306,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                     ? 'ضغط الأقسام في شريط أفقي قابل للسحب'
                     : 'عرض كل الأقسام بالكامل في صفوف'
                 }
-                className={`h-9 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-9 px-2.5 rounded-[6px] border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   categoryWrapMode === 'wrapped'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-[#F8FAFC] text-[#334155] border-[#E5E7EB] hover:bg-[#F1F5F9]'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-[#F1F5F9]'
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
@@ -299,12 +320,21 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             <div className="md3-segmented shrink-0">
               <button
                 type="button"
+                onClick={() => onLayoutModeChange('tiles')}
+                title="بلاطات لمس سريعة (Square POS)"
+                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  layoutMode === 'tiles' ? 'is-active' : ''
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{isEnglish ? 'Tiles' : 'بلاطات لمس'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onLayoutModeChange('grid')}
                 title="عرض بطاقات كبيرة"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  layoutMode === 'grid'
-                    ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  layoutMode === 'grid' ? 'is-active' : ''
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -314,10 +344,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => onLayoutModeChange('compact')}
                 title="عرض شبكي مكثف"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  layoutMode === 'compact'
-                    ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  layoutMode === 'compact' ? 'is-active' : ''
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -327,10 +355,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => onLayoutModeChange('list')}
                 title="عرض قائمة سريعة"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  layoutMode === 'list'
-                    ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  layoutMode === 'list' ? 'is-active' : ''
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
@@ -342,9 +368,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       </div>
 
       {is86ManageMode && (
-        <div className="shrink-0 rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+        <div className="shrink-0 rounded-[6px] bg-amber-50 border border-amber-400 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 font-bold text-amber-950">
-            <span className="px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 font-mono tabular-nums">
+            <span className="px-2 py-0.5 rounded-[4px] bg-amber-500 text-slate-950 font-mono tabular-nums">
               86
             </span>
             <span>اضغط على أي صنف لإيقافه مؤقتاً (نفد اليوم) أو إعادة تفعيله فوراً</span>
@@ -352,7 +378,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           <button
             type="button"
             onClick={onToggle86ManageMode}
-            className="h-9 px-3.5 rounded-xl bg-[#0F172A] text-white font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
+            className="h-9 px-3.5 rounded-[6px] bg-[#0F172A] text-white font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
           >
             إنهاء وضع 86
           </button>
@@ -385,12 +411,132 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             ) : undefined
           }
         />
+      ) : layoutMode === 'tiles' ? (
+        <div
+          className={`grid ${
+            isTouchModeLarge
+              ? 'grid-cols-2 sm:grid-cols-3 gap-3'
+              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5'
+          } flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5`}
+        >
+          {products.map((product) => {
+            const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
+            const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
+            const isOutOfStock = product.stock <= 0 || isMarked86;
+            const isLowStock = !isOutOfStock && product.stock <= product.lowStockThreshold;
+            const priceSummary = getProductPriceSummary(product);
+            const tileTheme = getCategoryTileTheme(String(product.category || 'default'));
+
+            return (
+              <div
+                key={product.id}
+                onClick={() => {
+                  if (is86ManageMode) {
+                    onToggleProduct86(product);
+                    return;
+                  }
+                  if (!isOutOfStock) onActivateProduct(product);
+                }}
+                className={`pos-square-tile group relative flex flex-col justify-between overflow-hidden select-none ${
+                  isTouchModeLarge ? 'min-h-[144px]' : 'min-h-[126px]'
+                } ${
+                  is86ManageMode
+                    ? '!border-amber-500 ring-1 ring-amber-400/50 cursor-pointer'
+                    : isOutOfStock
+                    ? 'is-disabled !bg-[#F8FAFC] opacity-60 cursor-not-allowed'
+                    : inCartQty > 0
+                    ? '!border-2 !border-emerald-600 !bg-emerald-50/40 !shadow-[0_2px_0_#059669] cursor-pointer'
+                    : 'cursor-pointer'
+                }`}
+              >
+                <div className={`h-2.5 w-full shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.band}`} />
+
+                <div className={`p-3 flex-1 flex flex-col justify-between gap-2 ${!isOutOfStock && inCartQty === 0 ? tileTheme.tint : ''}`}>
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-[#475569] truncate tabular-nums">
+                      <span className={`h-2 w-2 rounded-[2px] shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.dot}`} />
+                      <span className="truncate">
+                        {priceSummary.hasVariants
+                          ? `${product.variants?.length} خيارات`
+                          : product.sku || product.unit || 'صنف'}
+                      </span>
+                    </span>
+
+                    {isMarked86 ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleProduct86(product);
+                        }}
+                        className="px-1.5 py-0.5 rounded-[4px] bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap cursor-pointer"
+                      >
+                        موقوف 86
+                      </button>
+                    ) : isOutOfStock ? (
+                      <span className="px-1.5 py-0.5 rounded-[4px] bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap">
+                        نفد
+                      </span>
+                    ) : inCartQty > 0 ? (
+                      <span className="px-2 py-0.5 rounded-[4px] bg-[#0F172A] text-emerald-400 font-mono font-extrabold text-xs tabular-nums whitespace-nowrap">
+                        {inCartQty}×
+                      </span>
+                    ) : isLowStock && canSeeStockAndProfits ? (
+                      <span className="text-[10px] font-mono font-bold text-amber-700 tabular-nums whitespace-nowrap">
+                        متبقي {product.stock}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <h4 className="text-sm font-extrabold text-[#0F172A] group-hover:text-emerald-700 leading-snug line-clamp-2">
+                    {product.nameEg}
+                  </h4>
+
+                  <div className="pt-2 border-t border-[#CBD5E1]/70 flex items-center justify-between gap-1.5">
+                    <span className="text-base font-extrabold font-mono tabular-nums text-[#0F172A]">
+                      {priceSummary.hasVariants
+                        ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
+                        : formatCurrency(product.price, currency, dialect)}
+                    </span>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {canManageProducts && onEditProductRequest && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEditProductRequest(product);
+                          }}
+                          title="تعديل الصنف"
+                          className="h-8 w-8 rounded-[4px] bg-white hover:bg-[#F1F5F9] text-[#475569] flex items-center justify-center border border-[#CBD5E1] cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <span
+                        className={`h-8 w-8 rounded-[4px] flex items-center justify-center transition-colors ${
+                          isOutOfStock
+                            ? 'bg-[#F1F5F9] text-[#94A3B8]'
+                            : inCartQty > 0
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-[#0F172A] text-white group-hover:bg-emerald-600'
+                        }`}
+                      >
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : layoutMode === 'grid' ? (
         <div
           className={`grid ${
             isTouchModeLarge
-              ? 'grid-cols-2 sm:grid-cols-3 gap-3.5'
-              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3'
+              ? 'grid-cols-2 sm:grid-cols-3 gap-3'
+              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'
           } flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5`}
         >
           {products.map((product) => {
@@ -410,14 +556,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   }
                   if (!isOutOfStock) onActivateProduct(product);
                 }}
-                className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-2xl border transition-all ${
+                className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-lg border transition-all ${
                   is86ManageMode
-                    ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white cursor-pointer'
+                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-white cursor-pointer'
                     : isOutOfStock
-                    ? 'border-[#E5E7EB] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
+                    ? 'border-[#E0E0E0] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
                     : inCartQty > 0
-                    ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white shadow-[0_6px_16px_-6px_rgba(5,150,105,0.16)] cursor-pointer'
-                    : 'border-[#E5E7EB] bg-white hover:border-[#CBD5E1] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)] cursor-pointer'
+                    ? 'border-emerald-600 ring-1 ring-emerald-600/30 bg-white cursor-pointer'
+                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A] cursor-pointer'
                 }`}
               >
                 {/* Tier 1: Clean Visual Media Header */}
@@ -602,14 +748,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   }
                   if (!isOutOfStock) onActivateProduct(product);
                 }}
-                className={`group relative flex flex-col justify-between p-3 rounded-2xl border transition-all select-none cursor-pointer ${
+                className={`group relative flex flex-col justify-between p-3 rounded-lg border transition-all select-none cursor-pointer min-h-[104px] ${
                   is86ManageMode
-                    ? 'border-amber-400 ring-1 ring-amber-400/40 bg-white'
+                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-white'
                     : isOutOfStock
-                    ? 'border-[#E5E7EB] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
+                    ? 'border-[#E0E0E0] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
                     : inCartQty > 0
-                    ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white'
-                    : 'border-[#E5E7EB] bg-white hover:border-[#CBD5E1] hover:shadow-xs'
+                    ? 'border-emerald-600 ring-1 ring-emerald-600/30 bg-white'
+                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -623,7 +769,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         target.src = fallbackImageUrl;
                       }
                     }}
-                    className="h-11 w-11 rounded-xl object-cover bg-[#F1F5F9] border border-[#E5E7EB] shrink-0"
+                    className="h-11 w-11 rounded-md object-cover bg-[#F1F5F9] border border-[#E0E0E0] shrink-0"
                   />
                   <div className="min-w-0 flex-1">
                     <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2">
@@ -644,15 +790,15 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       : formatCurrency(product.price, currency, dialect)}
                   </span>
                   {isOutOfStock ? (
-                    <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="px-2 py-0.5 rounded-[4px] text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                       نفد
                     </span>
                   ) : inCartQty > 0 ? (
-                    <span className="px-2 py-0.5 rounded-md bg-[#0F172A] text-emerald-400 font-mono text-xs font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#0F172A] text-emerald-400 font-mono text-xs font-bold tabular-nums">
                       {inCartQty}×
                     </span>
                   ) : (
-                    <span className="h-8 w-8 rounded-lg bg-[#F1F5F9] text-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white flex items-center justify-center transition-colors">
+                    <span className="h-9 w-9 rounded-md bg-[#F1F5F9] text-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white flex items-center justify-center transition-colors">
                       <Plus className="h-4 w-4" />
                     </span>
                   )}
@@ -662,7 +808,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           })}
         </div>
       ) : (
-        <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-4 pr-0.5">
+        <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isOutOfStock = product.stock <= 0;
@@ -671,12 +817,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               <div
                 key={product.id}
                 onClick={() => !isOutOfStock && onActivateProduct(product)}
-                className={`flex items-center justify-between p-3 rounded-2xl border transition-all min-h-[64px] ${
+                className={`flex items-center justify-between p-2.5 rounded-lg border transition-all min-h-[60px] ${
                   isOutOfStock
                     ? 'border-rose-200 bg-[#F8FAFC] opacity-65 cursor-not-allowed'
                     : inCartQty > 0
                     ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white cursor-pointer'
-                    : 'border-[#E5E7EB] bg-white hover:border-[#CBD5E1] cursor-pointer'
+                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A] cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
