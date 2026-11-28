@@ -134,7 +134,12 @@ export function createApi(project, token) {
   };
 }
 
-/** An `api` bound to the CLI session — or to the emulator, which needs no token. */
+/**
+ * An `api` bound to the CLI session — or to the emulator.
+ * The emulator treats `Bearer owner` as an admin caller: without it, metadata calls
+ * such as :listCollectionIds are rejected with "Metadata operations require admin
+ * authentication" and security rules are applied to every request.
+ */
 export async function connect(project) {
-  return createApi(project, EMULATOR_HOST ? null : await accessToken());
+  return createApi(project, EMULATOR_HOST ? "owner" : await accessToken());
 }
