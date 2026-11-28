@@ -104,4 +104,6 @@ jobs:
             firebase-emulators-${{ runner.os }}-
 
       - name: Encrypted backup → wipe → restore round trip
-        run: bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json "bun tests/backup-restore.emulator.mjs"
+        # No rules file here: the round trip seeds data through the REST API, and the
+        # emulator applies firestore.rules to REST calls like any other client.
+        run: bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.open.json "bun tests/backup-restore.emulator.mjs"

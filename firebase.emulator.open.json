@@ -1,0 +1,17 @@
+{
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "hub": {
+      "port": 4400
+    },
+    "logging": {
+      "port": 4401
+    }
+  }
+}

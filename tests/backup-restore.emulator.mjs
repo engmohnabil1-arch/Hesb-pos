@@ -7,9 +7,12 @@
  * restores it with --apply, and compares every field. It also asserts the dump holds no
  * plaintext customer data.
  *
- * Run through the emulator so FIRESTORE_EMULATOR_HOST is set:
+ * Run through the emulator so FIRESTORE_EMULATOR_HOST is set. The config has no rules
+ * file on purpose: the emulator applies firestore.rules to REST calls, and this test
+ * seeds data as an anonymous REST client (production uses the owner's CLI token, which
+ * bypasses rules):
  *   bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba \
- *     --config firebase.emulator.json "bun tests/backup-restore.emulator.mjs"
+ *     --config firebase.emulator.open.json "bun tests/backup-restore.emulator.mjs"
  */
 import { strict as assert } from "node:assert";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
