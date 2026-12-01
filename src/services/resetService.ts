@@ -91,6 +91,21 @@ const LEDGER_AND_OP_EXACT_KEYS = [
 const LEDGER_AND_OP_KEY_PREFIXES = [
   'hisba_invoice_seq_v1',
   'hisba_shift_seq_v1',
+  'hisba_exchange_credit_v1_',
+  'hisba_wholesale_ledger_v1_',
+  'hisba_b2b_quotations_v1_',
+  'hisba_treasury_vouchers_v1_',
+  'hisba_table_waiters_v1_',
+  'hisba_table_reservations_v1_',
+  'hisba_staff_adjustments_v1_',
+  'hisba_staff_paid_v1_',
+  'hisba_pos_86_items_v1_',
+  'hisba_salon_appointments_v2_',
+  'hisba_salon_appointments_hub_v1_',
+  'hisba_gym_members_v1_',
+  'hisba_perfume_formulas_v1_',
+  'hisba_perfume_oil_drums_v1_',
+  'hisba_produce_spoilage_v1_',
   'hisba_inventory_wastage_v2',
   'hisba_stock_transfers_v2',
   'hisba_supplier_grn_v2',
@@ -131,7 +146,7 @@ const FACTORY_ONLY_REMOVABLE_PREFIXES = [
 ];
 
 export function resolveSalonGenderFromStorage(
-  explicitGender?: 'men_barber' | 'women_salon' | 'both'
+  explicitGender?: string
 ): 'men_barber' | 'women_salon' {
   if (explicitGender === 'women_salon') return 'women_salon';
   if (explicitGender === 'men_barber') return 'men_barber';
@@ -152,7 +167,7 @@ export function resolveSalonGenderFromStorage(
 
 export function resolveStorageSuffix(
   mode: BusinessActivityMode = 'restaurant_cafe',
-  salonGender?: 'men_barber' | 'women_salon' | 'both'
+  salonGender?: string
 ): string {
   if (mode === 'beauty_salon') {
     return resolveSalonGenderFromStorage(salonGender) === 'women_salon'
@@ -164,7 +179,7 @@ export function resolveStorageSuffix(
 
 export function isBlankModeActiveFor(
   mode: BusinessActivityMode = 'restaurant_cafe',
-  salonGender?: 'men_barber' | 'women_salon' | 'both'
+  salonGender?: string
 ): boolean {
   try {
     if (typeof window !== 'undefined') {
@@ -186,7 +201,7 @@ export function isBlankModeActiveFor(
 
 export function isDemoTransactionsClearedFor(
   mode: BusinessActivityMode = 'restaurant_cafe',
-  salonGender?: 'men_barber' | 'women_salon' | 'both'
+  salonGender?: string
 ): boolean {
   if (isBlankModeActiveFor(mode, salonGender)) return true;
   try {
@@ -319,6 +334,25 @@ export async function executeDemoDataReset(
 
     const deviceSerial = localStorage.getItem('hisba_device_serial_v1') || '';
     const activeSuffix = resolveStorageSuffix(activeMode, activeGender);
+    localStorage.setItem(`hisba_treasury_vouchers_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_wholesale_ledger_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_b2b_quotations_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_table_waiters_v1_${activeSuffix}`, '{}');
+    localStorage.setItem(`hisba_table_reservations_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_staff_adjustments_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_staff_paid_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_pos_86_items_v1_${activeSuffix}`, '{}');
+    localStorage.setItem(`hisba_salon_appointments_v2_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_salon_appointments_hub_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_gym_members_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_perfume_formulas_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_perfume_oil_drums_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_produce_spoilage_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_inventory_wastage_v2_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_stock_transfers_v2_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_supplier_grn_v2_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_supplier_ledger_v2_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_aggregator_settlements_${activeSuffix}`, '[]');
     if (scope === 'factory_blank_store') {
       writeEncryptedJson(`hesba_products_v5_${activeSuffix}`, [], deviceSerial);
       writeEncryptedJson(`hisba_custom_categories_v1_${activeSuffix}`, [], deviceSerial);

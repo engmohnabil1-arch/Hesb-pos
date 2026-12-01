@@ -33,7 +33,7 @@ export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = [
 
 export function getSectorCategoryLabels(
   businessType: BusinessActivityMode = 'restaurant_cafe',
-  salonGenderMode: 'men_barber' | 'women_salon' | 'both' = 'men_barber'
+  salonGenderMode: string = 'men_barber'
 ): Record<CategorySlug, string> {
   switch (businessType) {
     case 'gym_fitness':
@@ -148,7 +148,7 @@ export function getSectorCategoryLabels(
 
 export function getSectorCategoryDefinitions(
   businessType: BusinessActivityMode = 'restaurant_cafe',
-  salonGenderMode: 'men_barber' | 'women_salon' | 'both' = 'men_barber'
+  salonGenderMode: string = 'men_barber'
 ): { id: CategorySlug; name: string }[] {
   const labels = getSectorCategoryLabels(businessType, salonGenderMode);
   return (

@@ -24,6 +24,7 @@ import {
   Camera,
 } from 'lucide-react';
 import {
+  AuditLogEntry,
   Product,
   Currency,
   Dialect,
@@ -31,9 +32,10 @@ import {
   BOMRecipe,
   BusinessActivityMode,
   DynamicMenuCategory,
+  UserRole,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
-import { multiplyMoney, roundQuantity, subtractMoney, sumMoney } from '../utils/money';
+import { addMoney, multiplyMoney, roundQuantity, subtractMoney, sumMoney } from '../utils/money';
 import {
   downloadMenuCsvTemplate,
   exportProductsToCsv,
@@ -55,8 +57,10 @@ import {
   resolveSalonGenderFromStorage,
 } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   PageHeader,
@@ -79,8 +83,11 @@ interface InventoryViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   storeName?: string;
-  onUpdateProductStock: (productId: string, newStock: number) => void;
+  userRole?: UserRole;
+  onRecordAuditLog?: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
+  onUpdateProductStock: (productId: string, newStock: number) => boolean | void;
   onAddProduct: (product: Product) => void;
   onEditProduct?: (product: Product) => void;
   onBulkUpdateProducts?: (updatedProducts: Product[]) => void;
@@ -105,7 +112,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   storeName = '',
+  userRole = 'admin',
+  onRecordAuditLog,
   onUpdateProductStock,
   onAddProduct,
   onEditProduct,
@@ -117,6 +127,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onOpenCloudModal,
   onNavigateToPos,
 }) => {
+  const isCashierRestricted = userRole === 'cashier';
   const [activeSubTab, setActiveSubTab] = useState<
     'products' | 'stocktake' | 'recipes' | 'transfer' | 'wastage'
   >('products');
@@ -134,6 +145,52 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [wasteReportedBy, setWasteReportedBy] = useState<string>('مسؤول الوردية / الشيف');
   const [wasteNotes, setWasteNotes] = useState<string>('');
   const [wasteSavedBanner, setWasteSavedBanner] = useState<string | null>(null);
+  const buildInitialWastageHistory = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ) => {
+    const saved = readSectorScopedHubState<
+      | {
+          id: string;
+          voucherNo: string;
+          date: string;
+          productName: string;
+          sku: string;
+          quantity: number;
+          unit: string;
+          unitCost: number;
+          totalLoss: number;
+          reason: string;
+          reportedBy: string;
+          notes: string;
+        }[]
+      | null
+    >('hisba_inventory_wastage_v2', targetBusinessType, null, targetSalonGender);
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
+    return [
+      {
+        id: 'wst-101',
+        voucherNo: 'WST-2026-01',
+        date: new Date().toLocaleDateString('ar-EG'),
+        productName: products[0]?.nameEg || 'صنف أساسي',
+        sku: products[0]?.sku || 'SKU-101',
+        quantity: 2,
+        unit: products[0]?.unit || 'قطعة',
+        unitCost: products[0]?.cost || 45,
+        totalLoss: (products[0]?.cost || 45) * 2,
+        reason:
+          targetBusinessType === 'produce_market'
+            ? 'فرز يومي واستبعاد ثمار تالفة'
+            : targetBusinessType === 'beauty_salon'
+            ? 'استهلاك داخلي بالمغسلة والصبغة'
+            : 'تلف أثناء التشغيل اليومي',
+        reportedBy: 'مسؤول الفرع والمخزن',
+        notes: 'تم استبعاده من البيع وخصمه من الرصيد الفعلي',
+      },
+    ];
+  };
+
   const [wastageHistory, setWastageHistory] = useState<
     {
       id: string;
@@ -149,33 +206,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       reportedBy: string;
       notes: string;
     }[]
-  >(() => {
-    try {
-      const saved = localStorage.getItem(`hisba_inventory_wastage_v2_${businessType}`);
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
-    return [
-      {
-        id: 'wst-101',
-        voucherNo: 'WST-2026-01',
-        date: new Date().toLocaleDateString('ar-EG'),
-        productName: products[0]?.nameEg || 'صنف أساسي',
-        sku: products[0]?.sku || 'SKU-101',
-        quantity: 2,
-        unit: products[0]?.unit || 'قطعة',
-        unitCost: products[0]?.cost || 45,
-        totalLoss: (products[0]?.cost || 45) * 2,
-        reason:
-          businessType === 'produce_market'
-            ? 'فرز يومي واستبعاد ثمار تالفة'
-            : businessType === 'beauty_salon'
-            ? 'استهلاك داخلي بالمغسلة والصبغة'
-            : 'تلف أثناء التشغيل اليومي',
-        reportedBy: 'مسؤول الفرع والمخزن',
-        notes: 'تم استبعاده من البيع وخصمه من الرصيد الفعلي',
-      },
-    ];
-  });
+  >(() => buildInitialWastageHistory(businessType, salonGenderMode));
 
   const handleRecordWastageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +214,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     if (!targetProd || wasteQty <= 0) return;
 
     const newStock = Math.max(0, subtractMoney(targetProd.stock, wasteQty));
-    onUpdateProductStock(targetProd.id, newStock);
+    const stockUpdated = onUpdateProductStock(targetProd.id, newStock);
+    if (stockUpdated === false) return;
 
     const lossAmount = multiplyMoney(wasteQty, targetProd.cost);
     const entry = {
@@ -206,11 +238,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
     const nextHistory = [entry, ...wastageHistory];
     setWastageHistory(nextHistory);
-    try {
-      const wasteKey = `hisba_inventory_wastage_v2_${businessType}`;
-      localStorage.setItem(wasteKey, JSON.stringify(nextHistory));
-      notifySectorHubChanged(wasteKey);
-    } catch (_e) {}
+    if (!isResetInProgress()) {
+      writeSectorScopedHubState(
+        'hisba_inventory_wastage_v2',
+        businessType,
+        nextHistory,
+        salonGenderMode
+      );
+    }
+    if (onRecordAuditLog) {
+      onRecordAuditLog({
+        actionType: 'stocktake_adjustment',
+        title: `إذن إعدام هالك وتالف (${entry.voucherNo}) — ${targetProd.nameEg}`,
+        description: `خصم ${wasteQty} ${targetProd.unit} (${wasteReason})`,
+        cashierName: wasteReportedBy || 'مسؤول المخزن',
+        approvedBy: userRole === 'admin' ? 'المالك' : 'مدير الفرع',
+        amountImpact: lossAmount,
+        isWaste: false,
+      });
+    }
 
     setWasteSavedBanner(
       `تم تسجيل إذن هالك (${entry.voucherNo}) لصنف (${targetProd.nameEg}) وخصم (${wasteQty} ${targetProd.unit}) من الرصيد الفعلي`
@@ -352,30 +398,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     date: string;
   } | null>(null);
 
-  const [transferHistory, setTransferHistory] = useState<
-    {
-      id: string;
-      slipNumber: string;
-      sourceWarehouse: string;
-      targetWarehouse: string;
-      productName: string;
-      sku: string;
-      quantity: number;
-      unit: string;
-      unitCost: number;
-      driverName: string;
-      notes: string;
-      date: string;
-    }[]
-  >(() => {
-    try {
-      const raw = localStorage.getItem(`hisba_stock_transfers_v2_${businessType}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const buildInitialTransferHistory = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ) => {
+    const parsed = readSectorScopedHubState<
+      | {
+          id: string;
+          slipNumber: string;
+          sourceWarehouse: string;
+          targetWarehouse: string;
+          productName: string;
+          sku: string;
+          quantity: number;
+          unit: string;
+          unitCost: number;
+          driverName: string;
+          notes: string;
+          date: string;
+        }[]
+      | null
+    >('hisba_stock_transfers_v2', targetBusinessType, null, targetSalonGender);
+    if (Array.isArray(parsed)) return parsed;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return [
       {
         id: 'trf-101',
@@ -392,11 +437,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         date: '2026-09-27 · 01:15 م',
       },
     ];
-  });
+  };
+
+  const [transferHistory, setTransferHistory] = useState<
+    {
+      id: string;
+      slipNumber: string;
+      sourceWarehouse: string;
+      targetWarehouse: string;
+      productName: string;
+      sku: string;
+      quantity: number;
+      unit: string;
+      unitCost: number;
+      driverName: string;
+      notes: string;
+      date: string;
+    }[]
+  >(() => buildInitialTransferHistory(businessType, salonGenderMode));
 
   const legacyCategoryLabelsMap: Record<string, string> = React.useMemo(
-    () => getSectorCategoryLabels(businessType, resolveSalonGenderFromStorage()),
-    [businessType]
+    () => getSectorCategoryLabels(businessType, salonGenderMode || resolveSalonGenderFromStorage()),
+    [businessType, salonGenderMode]
   );
 
   const dynamicFilterCategories = React.useMemo(
@@ -434,11 +496,39 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     e.preventDefault();
     setTransferError('');
     const prod = products.find((p) => p.id === transferProductId);
-    if (!prod || prod.stock < transferQty) {
+    if (!prod || transferQty <= 0) {
+      setTransferError('يرجى اختيار صنف وإدخال كمية صالحة أكبر من صفر');
+      return;
+    }
+
+    const isInboundFromCentral = transferSourceWarehouse === 'المخزن الرئيسي المركزي';
+    const isInboundToCurrentBranch =
+      isInboundFromCentral && transferTargetBranch === currentBranch.name;
+
+    if (
+      transferSourceWarehouse === `مخزن ${currentBranch.name}` &&
+      transferTargetBranch === currentBranch.name
+    ) {
+      setTransferError('لا يمكن التحويل من نفس الفرع إلى نفسه — اختر فرعاً أو مخزناً مختلفاً');
+      return;
+    }
+
+    if (!isInboundFromCentral && prod.stock + 0.0001 < transferQty) {
       setTransferError('الكمية المطلوبة غير متوفرة بالكامل في مخزن هذا الفرع حالياً');
       return;
     }
-    onUpdateProductStock(prod.id, Math.max(0, subtractMoney(prod.stock, transferQty)));
+
+    let stockOk: boolean | void = true;
+    if (isInboundToCurrentBranch) {
+      stockOk = onUpdateProductStock(prod.id, roundQuantity(addMoney(prod.stock, transferQty)));
+    } else if (!isInboundFromCentral) {
+      stockOk = onUpdateProductStock(
+        prod.id,
+        Math.max(0, roundQuantity(subtractMoney(prod.stock, transferQty)))
+      );
+    }
+    if (stockOk === false) return;
+
     const newSlip = {
       id: `trf-${Date.now()}`,
       slipNumber: `TRF-${new Date().getFullYear()}-${String(transferHistory.length + 1).padStart(4, '0')}`,
@@ -459,11 +549,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const updated = [newSlip, ...transferHistory];
     setTransferHistory(updated);
     if (!isResetInProgress()) {
-      try {
-        const transferKey = `hisba_stock_transfers_v2_${businessType}`;
-        localStorage.setItem(transferKey, JSON.stringify(updated));
-        notifySectorHubChanged(transferKey);
-      } catch (_e) {}
+      writeSectorScopedHubState(
+        'hisba_stock_transfers_v2',
+        businessType,
+        updated,
+        salonGenderMode
+      );
+    }
+    if (onRecordAuditLog) {
+      onRecordAuditLog({
+        actionType: 'stocktake_adjustment',
+        title: `إذن تحويل مخزني (${newSlip.slipNumber}) — ${prod.nameEg}`,
+        description: `تحويل ${transferQty} ${prod.unit} من (${transferSourceWarehouse}) إلى (${transferTargetBranch})`,
+        cashierName: transferDriverName || 'مسؤول المخزن',
+        approvedBy: userRole === 'admin' ? 'المالك' : 'مدير الفرع',
+        amountImpact: multiplyMoney(transferQty, prod.cost),
+      });
     }
     setTransferSuccess(true);
     setPrintableTransferSlip(newSlip);
@@ -471,21 +572,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   React.useEffect(() => {
+    setWastageHistory(buildInitialWastageHistory(businessType, salonGenderMode));
+    setTransferHistory(buildInitialTransferHistory(businessType, salonGenderMode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessType, salonGenderMode]);
+
+  React.useEffect(() => {
+    const wastageScopedKey = getSectorScopedHubStorageKey(
+      'hisba_inventory_wastage_v2',
+      businessType,
+      salonGenderMode
+    );
+    const transfersScopedKey = getSectorScopedHubStorageKey(
+      'hisba_stock_transfers_v2',
+      businessType,
+      salonGenderMode
+    );
     const onHubsUpdated = () => {
       const nextWastage = readEncryptedOrPlainHubState<typeof wastageHistory | null>(
-        `hisba_inventory_wastage_v2_${businessType}`,
+        wastageScopedKey,
         null
       );
       if (Array.isArray(nextWastage)) setWastageHistory(nextWastage);
       const nextTransfers = readEncryptedOrPlainHubState<typeof transferHistory | null>(
-        `hisba_stock_transfers_v2_${businessType}`,
+        transfersScopedKey,
         null
       );
       if (Array.isArray(nextTransfers)) setTransferHistory(nextTransfers);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, [businessType]);
+  }, [businessType, salonGenderMode]);
 
   return (
     <div className="space-y-5">
@@ -519,43 +636,47 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         meta={`${products.length} صنف مسجل`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => downloadMenuCsvTemplate(businessType)}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              title="تحميل نموذج إكسل فارغ مخصص لنشاطك لملء الأصناف والأسعار"
-            >
-              <Download className="h-3.5 w-3.5 text-[#64748B]" />
-              <span>قالب إكسل</span>
-            </button>
+            {!isCashierRestricted && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => downloadMenuCsvTemplate(businessType)}
+                  className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  title="تحميل نموذج إكسل فارغ مخصص لنشاطك لملء الأصناف والأسعار"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#64748B]" />
+                  <span>قالب إكسل</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => directCsvInputRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              title="رفع ملف إكسل (CSV) لإضافة أو تحديث الأصناف دفعة واحدة"
-            >
-              <Upload className="h-3.5 w-3.5 text-emerald-600" />
-              <span>استيراد Excel</span>
-            </button>
-            <input
-              ref={directCsvInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={handleDirectCsvImport}
-              className="hidden"
-            />
+                <button
+                  type="button"
+                  onClick={() => directCsvInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  title="رفع ملف إكسل (CSV) لإضافة أو تحديث الأصناف دفعة واحدة"
+                >
+                  <Upload className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>استيراد Excel</span>
+                </button>
+                <input
+                  ref={directCsvInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleDirectCsvImport}
+                  className="hidden"
+                />
 
-            {onImportMenuPackage && (
-              <button
-                type="button"
-                onClick={() => setIsMenuPhotoModalOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                title="ارفع صور منيو العميل (وش وظهر) لتحويله تلقائياً إلى أقسام وأصناف وأسعار في شاشة الكاشير"
-              >
-                <Camera className="h-3.5 w-3.5 text-emerald-400" />
-                <span>إدخال منيو من صور</span>
-              </button>
+                {onImportMenuPackage && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMenuPhotoModalOpen(true)}
+                    className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    title="ارفع صور منيو العميل (وش وظهر) لتحويله تلقائياً إلى أقسام وأصناف وأسعار في شاشة الكاشير"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>إدخال منيو من صور</span>
+                  </button>
+                )}
+              </>
             )}
 
             {activeSubTab === 'products' && (
@@ -571,41 +692,45 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => exportProductsToCsv(products, businessType)}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#64748B]" />
-              <span>تصدير جرد</span>
-            </button>
+            {!isCashierRestricted && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => exportProductsToCsv(products, businessType)}
+                  className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[#64748B]" />
+                  <span>تصدير جرد</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                downloadFullSystemBackup({
-                  businessType,
-                  branch: currentBranch.name,
-                });
-                setExcelImportBanner('تم تحميل ملف النسخة الاحتياطية الشاملة للنظام (.json) بنجاح');
-                setTimeout(() => setExcelImportBanner(null), 4000);
-              }}
-              className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              title="حفظ نسخة احتياطية كاملة لجميع بيانات النظام في ملف واحد"
-            >
-              <Database className="h-3.5 w-3.5 text-[#64748B]" />
-              <span>نسخة احتياطية</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadFullSystemBackup({
+                      businessType,
+                      branch: currentBranch.name,
+                    });
+                    setExcelImportBanner('تم تحميل ملف النسخة الاحتياطية الشاملة للنظام (.json) بنجاح');
+                    setTimeout(() => setExcelImportBanner(null), 4000);
+                  }}
+                  className="flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  title="حفظ نسخة احتياطية كاملة لجميع بيانات النظام في ملف واحد"
+                >
+                  <Database className="h-3.5 w-3.5 text-[#64748B]" />
+                  <span>نسخة احتياطية</span>
+                </button>
 
-            {onOpenCloudModal && (
-              <button
-                type="button"
-                onClick={onOpenCloudModal}
-                className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
-                <span>المزامنة والاستعادة</span>
-              </button>
+                {onOpenCloudModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenCloudModal}
+                    className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>المزامنة والاستعادة</span>
+                  </button>
+                )}
+              </>
             )}
 
             <button
@@ -623,7 +748,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <span>ستيكر باركود</span>
             </button>
 
-            {activeSubTab === 'products' && (
+            {activeSubTab === 'products' && !isCashierRestricted && (
               <button
                 type="button"
                 onClick={openNewProductModal}
@@ -690,57 +815,61 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('stocktake')}
-          className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-            activeSubTab === 'stocktake' ? 'is-active' : ''
-          }`}
-        >
-          <ClipboardCheck className="h-3.5 w-3.5" />
-          <span>الجرد الفعلي وكشف الفروقات</span>
-        </button>
+        {!isCashierRestricted && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('stocktake')}
+              className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'stocktake' ? 'is-active' : ''
+              }`}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              <span>الجرد الفعلي وكشف الفروقات</span>
+            </button>
 
-        {showRecipesTab && (
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('recipes')}
-            className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'recipes' ? 'is-active' : ''
-            }`}
-          >
-            <Scale className="h-3.5 w-3.5" />
-            <span className="tabular-nums">
-              {isPatisserie
-                ? `الريسبي وعيارات الصواني (${recipes.length})`
-                : `الريسبي وتكلفة الوجبات (${recipes.length})`}
-            </span>
-          </button>
+            {showRecipesTab && (
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('recipes')}
+                className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeSubTab === 'recipes' ? 'is-active' : ''
+                }`}
+              >
+                <Scale className="h-3.5 w-3.5" />
+                <span className="tabular-nums">
+                  {isPatisserie
+                    ? `الريسبي وعيارات الصواني (${recipes.length})`
+                    : `الريسبي وتكلفة الوجبات (${recipes.length})`}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('transfer')}
+              className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'transfer' ? 'is-active' : ''
+              }`}
+            >
+              <ArrowUpDown className="h-3.5 w-3.5" />
+              <span>تحويل بضاعة بين الفروع</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('wastage')}
+              className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'wastage'
+                  ? '!bg-rose-600 !text-white'
+                  : '!text-rose-700 hover:!bg-rose-50'
+              }`}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span className="tabular-nums">إذن الهالك والتالف ({wastageHistory.length})</span>
+            </button>
+          </>
         )}
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('transfer')}
-          className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-            activeSubTab === 'transfer' ? 'is-active' : ''
-          }`}
-        >
-          <ArrowUpDown className="h-3.5 w-3.5" />
-          <span>تحويل بضاعة بين الفروع</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('wastage')}
-          className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-            activeSubTab === 'wastage'
-              ? '!bg-rose-600 !text-white'
-              : '!text-rose-700 hover:!bg-rose-50'
-          }`}
-        >
-          <AlertTriangle className="h-3.5 w-3.5" />
-          <span className="tabular-nums">إذن الهالك والتالف ({wastageHistory.length})</span>
-        </button>
       </div>
 
       {excelImportBanner && (
@@ -1060,11 +1189,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         const netVarianceValue = subtractMoney(totalSurplusValue, totalShortageValue);
 
         const handleCommitStocktake = () => {
-          rows.forEach((r) => {
-            if (r.diffQty !== 0) {
-              onUpdateProductStock(r.product.id, Math.max(0, r.actualStock));
-            }
-          });
+          const changedRows = rows.filter((r) => r.diffQty !== 0);
+          if (changedRows.length === 0) return;
+          for (const r of changedRows) {
+            const ok = onUpdateProductStock(r.product.id, Math.max(0, r.actualStock));
+            if (ok === false) return;
+          }
+          if (onRecordAuditLog) {
+            onRecordAuditLog({
+              actionType: 'stocktake_adjustment',
+              title: `اعتماد تسوية جرد فعلي (${changedRows.length} صنف)`,
+              description: `قيمة العجز: ${totalShortageValue.toFixed(2)} ج.م · قيمة الزيادة: ${totalSurplusValue.toFixed(2)} ج.م · صافي الفرق: ${netVarianceValue.toFixed(2)} ج.م`,
+              cashierName: 'أمين المخزن / الجرد',
+              approvedBy: userRole === 'admin' ? 'المالك' : 'مدير الفرع',
+              amountImpact: Math.abs(netVarianceValue),
+            });
+          }
           setPhysicalCounts({});
           setStocktakeSavedBanner(true);
           setTimeout(() => setStocktakeSavedBanner(false), 4000);
@@ -1360,14 +1500,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     </label>
                     <select
                       value={transferSourceWarehouse}
-                      onChange={(e) => setTransferSourceWarehouse(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTransferSourceWarehouse(val);
+                        if (val === 'المخزن الرئيسي المركزي') {
+                          setTransferTargetBranch(currentBranch.name);
+                        } else {
+                          const firstOther = branches.find((b) => b.id !== currentBranch.id);
+                          setTransferTargetBranch(
+                            firstOther ? firstOther.name : 'المخزن الرئيسي المركزي (العبور)'
+                          );
+                        }
+                      }}
                       className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                     >
                       <option value={`مخزن ${currentBranch.name}`}>
-                        مخزن {currentBranch.name}
+                        مخزن {currentBranch.name} (صرف صادر)
                       </option>
                       <option value="المخزن الرئيسي المركزي">
-                        المخزن الرئيسي المركزي
+                        المخزن الرئيسي المركزي (توريد وارد للفرع)
                       </option>
                     </select>
                   </div>
@@ -1381,6 +1532,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       onChange={(e) => setTransferTargetBranch(e.target.value)}
                       className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
                     >
+                      {transferSourceWarehouse === 'المخزن الرئيسي المركزي' && (
+                        <option value={currentBranch.name}>
+                          {currentBranch.name} (استلام بالفرع الحالي — زيادة الرصيد)
+                        </option>
+                      )}
                       {branches
                         .filter((b) => b.id !== currentBranch.id)
                         .map((b) => (
@@ -1388,9 +1544,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             {b.name} ({b.city})
                           </option>
                         ))}
-                      <option value="صالة العرض الرئيسية — الفرع الأول">
-                        صالة العرض الرئيسية — الفرع الأول
-                      </option>
                       <option value="المخزن الرئيسي المركزي (العبور)">
                         المخزن الرئيسي المركزي (العبور)
                       </option>

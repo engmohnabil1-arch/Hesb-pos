@@ -48,13 +48,128 @@ export const SECTOR_SCOPED_HUB_PREFIXES = [
   'hisba_supplier_ledger_v2_',
   'hisba_inventory_wastage_v2_',
   'hisba_stock_transfers_v2_',
+  'hisba_wholesale_ledger_v1_',
+  'hisba_b2b_quotations_v1_',
+  'hisba_treasury_vouchers_v1_',
+  'hisba_table_waiters_v1_',
+  'hisba_table_reservations_v1_',
+  'hisba_staff_adjustments_v1_',
+  'hisba_staff_paid_v1_',
+  'hisba_pos_86_items_v1_',
+  'hisba_salon_appointments_v2_',
+  'hisba_salon_appointments_hub_v1_',
+  'hisba_gym_members_v1_',
+  'hisba_perfume_formulas_v1_',
+  'hisba_perfume_oil_drums_v1_',
+  'hisba_produce_spoilage_v1_',
   'hisba_aggregator_commissions',
   'hisba_aggregator_settlements',
   'hesba_payroll',
   'hesba_timed_promos',
 ] as const;
 
+export type SectorScopedBaseKey =
+  | 'hisba_wholesale_ledger_v1'
+  | 'hisba_b2b_quotations_v1'
+  | 'hisba_treasury_vouchers_v1'
+  | 'hisba_table_waiters_v1'
+  | 'hisba_table_reservations_v1'
+  | 'hisba_staff_adjustments_v1'
+  | 'hisba_staff_paid_v1'
+  | 'hisba_pos_86_items_v1'
+  | 'hisba_salon_appointments_v2'
+  | 'hisba_salon_appointments_hub_v1'
+  | 'hisba_gym_members_v1'
+  | 'hisba_perfume_formulas_v1'
+  | 'hisba_perfume_oil_drums_v1'
+  | 'hisba_produce_spoilage_v1'
+  | 'hisba_aggregator_commissions'
+  | 'hisba_aggregator_settlements'
+  | 'hisba_inventory_wastage_v2'
+  | 'hisba_stock_transfers_v2'
+  | 'hisba_supplier_grn_v2'
+  | 'hisba_supplier_ledger_v2';
+
 const SECTOR_HUB_KEY_SET = new Set<string>(SECTOR_HUB_KEYS);
+
+export function resolveHubSectorSuffix(
+  businessType?: BusinessActivityMode | string,
+  salonGenderMode?: string
+): string {
+  const mode = String(businessType || 'restaurant_cafe').trim() || 'restaurant_cafe';
+  if (mode === 'beauty_salon') {
+    const resolvedGender =
+      salonGenderMode === 'women_salon'
+        ? 'women_salon'
+        : salonGenderMode === 'men_barber'
+        ? 'men_barber'
+        : typeof localStorage !== 'undefined' &&
+          (localStorage.getItem('hisba_salon_gender_mode') === 'women_salon' ||
+            localStorage.getItem('hesba_salon_gender_mode') === 'women_salon')
+        ? 'women_salon'
+        : 'men_barber';
+    return resolvedGender === 'women_salon' ? 'beauty_salon_women' : 'beauty_salon_men';
+  }
+  return mode;
+}
+
+export function getSectorScopedHubStorageKey(
+  baseKey: SectorScopedBaseKey,
+  businessType?: BusinessActivityMode | string,
+  salonGenderMode?: string
+): string {
+  return `${baseKey}_${resolveHubSectorSuffix(businessType, salonGenderMode)}`;
+}
+
+export function readSectorScopedHubState<T>(
+  baseKey: SectorScopedBaseKey,
+  businessType: BusinessActivityMode | string | undefined,
+  fallback: T,
+  salonGenderMode?: string
+): T {
+  const scopedKey = getSectorScopedHubStorageKey(baseKey, businessType, salonGenderMode);
+  const scopedVal = readRawOrEncryptedHubValue(scopedKey);
+  if (scopedVal !== undefined && scopedVal !== null) {
+    return scopedVal as T;
+  }
+  const mode = String(businessType || '').trim();
+  if (mode && `${baseKey}_${mode}` !== scopedKey) {
+    const modeOnlyVal = readRawOrEncryptedHubValue(`${baseKey}_${mode}`);
+    if (modeOnlyVal !== undefined && modeOnlyVal !== null) {
+      return modeOnlyVal as T;
+    }
+  }
+  if (typeof localStorage !== 'undefined') {
+    const legacyVal = readRawOrEncryptedHubValue(baseKey);
+    if (legacyVal !== undefined && legacyVal !== null) {
+      try {
+        localStorage.setItem(scopedKey, JSON.stringify(legacyVal));
+        localStorage.removeItem(baseKey);
+      } catch {}
+      return legacyVal as T;
+    }
+  }
+  return fallback;
+}
+
+export function writeSectorScopedHubState(
+  baseKey: SectorScopedBaseKey,
+  businessType: BusinessActivityMode | string | undefined,
+  value: unknown,
+  salonGenderMode?: string
+): string {
+  const scopedKey = getSectorScopedHubStorageKey(baseKey, businessType, salonGenderMode);
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const serialized = JSON.stringify(value);
+      if (localStorage.getItem(scopedKey) !== serialized) {
+        localStorage.setItem(scopedKey, serialized);
+        notifySectorHubChanged(scopedKey);
+      }
+    } catch {}
+  }
+  return scopedKey;
+}
 
 export function isSectorHubStorageKey(key: string): boolean {
   if (!key) return false;
@@ -62,14 +177,38 @@ export function isSectorHubStorageKey(key: string): boolean {
   return SECTOR_SCOPED_HUB_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
-export function getSectorScopedHubKeys(businessType?: BusinessActivityMode | string): string[] {
+export function getSectorScopedHubKeys(
+  businessType?: BusinessActivityMode | string,
+  salonGenderMode?: string
+): string[] {
   const mode = String(businessType || '').trim();
   if (!mode) return [];
+  const suffix = resolveHubSectorSuffix(mode, salonGenderMode);
   return [
     `hisba_supplier_grn_v2_${mode}`,
     `hisba_supplier_ledger_v2_${mode}`,
     `hisba_inventory_wastage_v2_${mode}`,
     `hisba_stock_transfers_v2_${mode}`,
+    `hisba_supplier_grn_v2_${suffix}`,
+    `hisba_supplier_ledger_v2_${suffix}`,
+    `hisba_inventory_wastage_v2_${suffix}`,
+    `hisba_stock_transfers_v2_${suffix}`,
+    `hisba_wholesale_ledger_v1_${suffix}`,
+    `hisba_b2b_quotations_v1_${suffix}`,
+    `hisba_treasury_vouchers_v1_${suffix}`,
+    `hisba_table_waiters_v1_${suffix}`,
+    `hisba_table_reservations_v1_${suffix}`,
+    `hisba_staff_adjustments_v1_${suffix}`,
+    `hisba_staff_paid_v1_${suffix}`,
+    `hisba_pos_86_items_v1_${suffix}`,
+    `hisba_salon_appointments_v2_${suffix}`,
+    `hisba_salon_appointments_hub_v1_${suffix}`,
+    `hisba_gym_members_v1_${suffix}`,
+    `hisba_perfume_formulas_v1_${suffix}`,
+    `hisba_perfume_oil_drums_v1_${suffix}`,
+    `hisba_produce_spoilage_v1_${suffix}`,
+    `hisba_aggregator_commissions_${suffix}`,
+    `hisba_aggregator_settlements_${suffix}`,
   ];
 }
 

@@ -22,13 +22,27 @@ import {
   Printer,
   UserCheck,
 } from 'lucide-react';
-import { CafeTable, Currency, Dialect, CartItem, UserRole, getCartItemDisplayTitle, getCartItemUnitPrice } from '../types';
+import {
+  BusinessActivityMode,
+  CafeTable,
+  Currency,
+  Dialect,
+  CartItem,
+  Employee,
+  UserRole,
+  getCartItemDisplayTitle,
+  getCartItemUnitPrice,
+} from '../types';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import { CarbonKpiGrid, MetricCell, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import { formatCurrency } from '../utils/formatters';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
 import {
+  getSectorScopedHubStorageKey,
   notifySectorHubChanged,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   getSavedPrinterConfig,
@@ -64,8 +78,17 @@ interface TablesViewProps {
     targetTableId: string,
     partialItemIndices?: number[]
   ) => void;
+  onUpdateTableGuests?: (tableId: string, guestCount: number) => void;
   userRole?: UserRole;
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
+  employees?: Employee[];
   taxRatePercent?: number;
+  taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
+  serviceChargePercent?: number;
+  enableServiceCharge?: boolean;
+  tableActionError?: string | null;
+  onClearTableActionError?: () => void;
 }
 
 export const TablesView: React.FC<TablesViewProps> = ({
@@ -76,9 +99,23 @@ export const TablesView: React.FC<TablesViewProps> = ({
   onCloseTableTab,
   onAddTable,
   onMoveOrMergeTable,
+  onUpdateTableGuests,
   userRole = 'cashier',
+  businessType = 'restaurant_cafe',
+  salonGenderMode,
+  employees = [],
   taxRatePercent = 14,
+  taxPricingMode = 'tax_inclusive',
+  serviceChargePercent = 12,
+  enableServiceCharge = false,
+  tableActionError = null,
+  onClearTableActionError,
 }) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  React.useEffect(() => {
+    const ticker = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(ticker);
+  }, []);
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [isAddTableOpen, setIsAddTableOpen] = useState<boolean>(false);
   const [newTableNum, setNewTableNum] = useState<string>('');
@@ -87,24 +124,43 @@ export const TablesView: React.FC<TablesViewProps> = ({
   const [tableGuestCounts, setTableGuestCounts] = useState<Record<string, number>>({});
 
   // Waiter Assignment & Pre-Check (Guest Check / شيك مبدئي قبل الدفع) State
-  const WAITERS_LIST = ['كابتن حسام', 'كابتن محمود', 'كابتن عمر', 'كابتن سارة'];
-  const [tableWaiters, setTableWaiters] = useState<Record<string, string>>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_table_waiters_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
-    return {};
-  });
+  const dynamicWaiters = employees
+    .filter((e) => e.role === 'senior_barista' || e.role === 'branch_manager' || e.role === 'cashier')
+    .map((e) => e.name);
+  const WAITERS_LIST =
+    dynamicWaiters.length > 0
+      ? dynamicWaiters
+      : ['كابتن حسام', 'كابتن محمود', 'كابتن عمر', 'كابتن سارة'];
+  const [tableWaiters, setTableWaiters] = useState<Record<string, string>>(() =>
+    readSectorScopedHubState<Record<string, string>>(
+      'hisba_table_waiters_v1',
+      businessType,
+      {},
+      salonGenderMode
+    )
+  );
+  React.useEffect(() => {
+    setTableWaiters(
+      readSectorScopedHubState<Record<string, string>>(
+        'hisba_table_waiters_v1',
+        businessType,
+        {},
+        salonGenderMode
+      )
+    );
+  }, [businessType, salonGenderMode]);
   const [billRequestedTables, setBillRequestedTables] = useState<Record<string, boolean>>({});
   const [preCheckTable, setPreCheckTable] = useState<CafeTable | null>(null);
 
   const assignWaiterToTable = (tableId: string, waiter: string) => {
     setTableWaiters((prev) => {
       const next = { ...prev, [tableId]: waiter };
-      try {
-        localStorage.setItem('hisba_table_waiters_v1', JSON.stringify(next));
-        notifySectorHubChanged('hisba_table_waiters_v1');
-      } catch (_e) {}
+      writeSectorScopedHubState(
+        'hisba_table_waiters_v1',
+        businessType,
+        next,
+        salonGenderMode
+      );
       return next;
     });
   };
@@ -129,8 +185,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
     const current = getTableGuests(table);
     const next = Math.max(1, Math.min(12, current + delta));
     setTableGuestCounts((prev) => ({ ...prev, [table.id]: next }));
-    if (table.activeOrder) {
-      table.activeOrder.guestCount = next;
+    if (onUpdateTableGuests) {
+      onUpdateTableGuests(table.id, next);
     }
   };
 
@@ -150,6 +206,57 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
   // Table Reservations & Waitlist State (حجز الطاولات وقائمة الانتظار)
   const [showReservationsModal, setShowReservationsModal] = useState(false);
+  const buildInitialReservations = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ) => {
+    const saved = readSectorScopedHubState<
+      | {
+          id: string;
+          tableId: string;
+          tableNumber: string;
+          customerName: string;
+          phone: string;
+          guests: number;
+          time: string;
+          deposit: number;
+          notes: string;
+          status: 'confirmed' | 'waitlist' | 'seated';
+        }[]
+      | null
+    >('hisba_table_reservations_v1', targetBusinessType, null, targetSalonGender);
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) {
+      return [];
+    }
+    return [
+      {
+        id: 'res-1',
+        tableId: tables.find((t) => t.status === 'available')?.id || 'tbl-3',
+        tableNumber: tables.find((t) => t.status === 'available')?.tableNumber || 'T3',
+        customerName: 'د. مروان عبد العزيز',
+        phone: '01008823411',
+        guests: 4,
+        time: '08:30 م',
+        deposit: 200,
+        notes: 'حجز عشاء عائلي VIP — طاولة هادئة',
+        status: 'confirmed' as const,
+      },
+      {
+        id: 'res-2',
+        tableId: '',
+        tableNumber: 'انتظار',
+        customerName: 'أ/ سارة المنشاوي',
+        phone: '01229910442',
+        guests: 3,
+        time: 'خلال 15 د',
+        deposit: 0,
+        notes: 'قائمة انتظار أولوية (التراس الخارجي)',
+        status: 'waitlist' as const,
+      },
+    ];
+  };
+
   const [reservations, setReservations] = useState<
     {
       id: string;
@@ -163,67 +270,51 @@ export const TablesView: React.FC<TablesViewProps> = ({
       notes: string;
       status: 'confirmed' | 'waitlist' | 'seated';
     }[]
-  >(() => {
-    try {
-      const saved = localStorage.getItem('hisba_table_reservations_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
-    return [
-      {
-        id: 'res-1',
-        tableId: tables.find((t) => t.status === 'available')?.id || 'tbl-3',
-        tableNumber: tables.find((t) => t.status === 'available')?.tableNumber || 'T3',
-        customerName: 'د. مروان عبد العزيز',
-        phone: '01008823411',
-        guests: 4,
-        time: '08:30 م',
-        deposit: 200,
-        notes: 'حجز عشاء عائلي VIP — طاولة هادئة',
-        status: 'confirmed',
-      },
-      {
-        id: 'res-2',
-        tableId: '',
-        tableNumber: 'انتظار',
-        customerName: 'أ/ سارة المنشاوي',
-        phone: '01229910442',
-        guests: 3,
-        time: 'خلال 15 د',
-        deposit: 0,
-        notes: 'قائمة انتظار أولوية (التراس الخارجي)',
-        status: 'waitlist',
-      },
-    ];
-  });
+  >(() => buildInitialReservations(businessType, salonGenderMode));
 
   React.useEffect(() => {
-    try {
-      const serialized = JSON.stringify(reservations);
-      if (localStorage.getItem('hisba_table_reservations_v1') !== serialized) {
-        localStorage.setItem('hisba_table_reservations_v1', serialized);
-        notifySectorHubChanged('hisba_table_reservations_v1');
-      }
-    } catch (_e) {}
-  }, [reservations]);
+    setReservations(buildInitialReservations(businessType, salonGenderMode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessType, salonGenderMode]);
 
   React.useEffect(() => {
+    if (isResetInProgress()) return;
+    writeSectorScopedHubState(
+      'hisba_table_reservations_v1',
+      businessType,
+      reservations,
+      salonGenderMode
+    );
+  }, [reservations, businessType, salonGenderMode]);
+
+  React.useEffect(() => {
+    const waitersScopedKey = getSectorScopedHubStorageKey(
+      'hisba_table_waiters_v1',
+      businessType,
+      salonGenderMode
+    );
+    const reservationsScopedKey = getSectorScopedHubStorageKey(
+      'hisba_table_reservations_v1',
+      businessType,
+      salonGenderMode
+    );
     const onHubsUpdated = () => {
       const nextWaiters = readEncryptedOrPlainHubState<Record<string, string> | null>(
-        'hisba_table_waiters_v1',
+        waitersScopedKey,
         null
       );
       if (nextWaiters && typeof nextWaiters === 'object' && !Array.isArray(nextWaiters)) {
         setTableWaiters(nextWaiters);
       }
       const nextRes = readEncryptedOrPlainHubState<typeof reservations | null>(
-        'hisba_table_reservations_v1',
+        reservationsScopedKey,
         null
       );
       if (Array.isArray(nextRes)) setReservations(nextRes);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+  }, [businessType, salonGenderMode]);
 
   const [resCustomerName, setResCustomerName] = useState('');
   const [resPhone, setResPhone] = useState('');
@@ -326,7 +417,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
     subtotal: currentSubtotal,
     taxExemptSubtotal: currentTaxExemptSubtotal,
     taxRatePercent,
+    taxPricingMode,
+    serviceChargePercent,
+    enableServiceCharge,
   });
+  const currentServiceCharge = tableCheckoutTotals.serviceChargeAmount;
   const currentTax = tableCheckoutTotals.taxAmount;
   const currentTotal = tableCheckoutTotals.total;
 
@@ -365,6 +460,24 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {tableActionError && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-bold text-rose-900 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+            <span>{tableActionError}</span>
+          </div>
+          {onClearTableActionError && (
+            <button
+              type="button"
+              onClick={onClearTableActionError}
+              aria-label="إغلاق التنبيه"
+              className="p-1 text-rose-700 hover:text-rose-950 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      )}
       {/* Top Stats Hairline-Divided Carbon Strip */}
       <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
         <MetricCell
@@ -457,10 +570,13 @@ export const TablesView: React.FC<TablesViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {filteredTables.map((table, idx) => {
           const isOccupied = table.status === 'occupied';
-          const elapsedMins =
-            table.activeOrder?.elapsedMinutes ??
-            table.elapsedMinutes ??
-            (isOccupied ? (idx % 2 === 0 ? 68 : 25) : 0);
+          const openedAtIso = table.activeOrder?.openedAtIso;
+          const liveOpenedTs = openedAtIso ? Date.parse(openedAtIso) : NaN;
+          const elapsedMins = isOccupied
+            ? Number.isFinite(liveOpenedTs)
+              ? Math.max(1, Math.floor((nowMs - liveOpenedTs) / 60_000))
+              : table.activeOrder?.elapsedMinutes ?? table.elapsedMinutes ?? 1
+            : 0;
           const isIdleAlert = isOccupied && elapsedMins >= 60;
           const activeRes = !isOccupied
             ? reservations.find((r) => r.tableId === table.id && r.status === 'confirmed')
@@ -630,10 +746,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         {table.activeOrder.items.slice(0, 3).map((item, i) => (
                           <div key={i} className="flex justify-between py-1 text-[11px] text-[#0F172A]">
                             <span className="truncate max-w-[145px] font-medium">
-                              <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
+                              <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                             </span>
                             <span className="font-mono tabular-nums font-bold text-[#475569]">
-                              {(item.quantity * item.product.price).toFixed(0)} ج.م
+                              {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(0)} ج.م
                             </span>
                           </div>
                         ))}
@@ -899,11 +1015,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
                         </div>
                         <span className="font-bold">
-                          <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
+                          <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                         </span>
                       </div>
                       <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
-                        {(item.quantity * item.product.price).toFixed(2)} ج.م
+                        {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
                       </span>
                     </button>
                   );
@@ -1109,11 +1225,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           {selected && <Check className="h-3 w-3 stroke-[3]" />}
                         </div>
                         <span className="font-bold">
-                          <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
+                          <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                         </span>
                       </div>
                       <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
-                        {(item.quantity * item.product.price).toFixed(2)} ج.م
+                        {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
                       </span>
                     </button>
                   );
@@ -1123,12 +1239,24 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
             <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1.5 text-xs">
               <div className="flex justify-between text-[#64748B]">
-                <span>المجموع قبل الضريبة:</span>
+                <span>المجموع الفرعي للأصناف:</span>
                 <span className="font-mono tabular-nums font-semibold text-[#0F172A]">{currentSubtotal.toFixed(2)} ج.م</span>
               </div>
+              {currentServiceCharge > 0 && (
+                <div className="flex justify-between text-[#64748B]">
+                  <span>رسوم الخدمة ({serviceChargePercent}%):</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#0F172A]">+{currentServiceCharge.toFixed(2)} ج.م</span>
+                </div>
+              )}
               <div className="flex justify-between text-[#64748B]">
-                <span>ضريبة القيمة المضافة (<span className="font-mono tabular-nums">{taxRatePercent}%</span>):</span>
-                <span className="font-mono tabular-nums font-semibold text-[#0F172A]">+{currentTax.toFixed(2)} ج.م</span>
+                <span>
+                  ضريبة القيمة المضافة ({taxRatePercent}%{' '}
+                  {taxPricingMode === 'tax_inclusive' ? 'شاملة' : 'مضافة'}):
+                </span>
+                <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+                  {taxPricingMode === 'tax_inclusive' ? '' : '+'}
+                  {currentTax.toFixed(2)} ج.م
+                </span>
               </div>
               <div className="flex justify-between items-center pt-2 border-t border-[#E5E7EB]">
                 <span className="font-extrabold text-[#0F172A] text-sm">الإجمالي المطلوب تحصيله:</span>
@@ -1582,7 +1710,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
             subtotal: sub,
             taxExemptSubtotal: taxExemptSub,
             taxRatePercent,
+            taxPricingMode,
+            serviceChargePercent,
+            enableServiceCharge,
           });
+          const serviceCharge = preCheckTotals.serviceChargeAmount;
           const tax = preCheckTotals.taxAmount;
           const grand = preCheckTotals.total;
           const assignedWaiter = getTableWaiter(preCheckTable, 0);
@@ -1608,7 +1740,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   {ord.items.map((item, i) => (
                     <div key={i} className="flex items-center justify-between text-xs">
                       <span className="font-sans font-semibold text-[#0F172A]">
-                        <span className="font-mono tabular-nums">{item.quantity}×</span> {item.product.nameEg}
+                        <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                       </span>
                       <span className="font-mono tabular-nums font-bold">
                         {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
@@ -1622,8 +1754,17 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     <span>المجموع الفرعي للأصناف:</span>
                     <span className="font-mono tabular-nums font-bold">{sub.toFixed(2)} ج.م</span>
                   </div>
+                  {serviceCharge > 0 && (
+                    <div className="flex justify-between text-[#64748B] font-sans">
+                      <span>رسوم الخدمة ({serviceChargePercent}%):</span>
+                      <span className="font-mono tabular-nums font-bold">+{serviceCharge.toFixed(2)} ج.م</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-[#64748B] font-sans">
-                    <span>الضريبة والخدمة ({taxRatePercent}%):</span>
+                    <span>
+                      ضريبة القيمة المضافة ({taxRatePercent}%{' '}
+                      {taxPricingMode === 'tax_inclusive' ? 'شاملة' : 'مضافة'}):
+                    </span>
                     <span className="font-mono tabular-nums font-bold">{tax.toFixed(2)} ج.م</span>
                   </div>
                   <div className="flex justify-between font-sans font-bold text-sm text-[#0F172A] pt-1.5 border-t border-[#CBD5E1]">

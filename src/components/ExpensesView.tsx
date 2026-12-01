@@ -35,8 +35,10 @@ import {
 import { formatCurrency } from '../utils/formatters';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import { calculateShiftExpectedSummary } from '../services/posService';
 import {
@@ -69,6 +71,7 @@ export interface TreasuryVoucher {
   description: string;
   date: string;
   createdBy: string;
+  branch?: string;
 }
 
 interface ExpensesViewProps {
@@ -80,6 +83,7 @@ interface ExpensesViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   openingFloat?: number;
   onAddExpense: (expense: Expense) => void;
   onEditExpense?: (
@@ -148,15 +152,18 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   expenses,
   orders = [],
   zReports = [],
+  branches = [],
   currentBranch,
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   openingFloat = 1500,
   onAddExpense,
   onEditExpense,
   onDeleteExpense,
 }) => {
+  const [branchScope, setBranchScope] = useState<'current_branch' | 'all_branches'>('current_branch');
   const [activeFinanceTab, setActiveFinanceTab] = useState<'treasury' | 'expenses'>('treasury');
   const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -168,38 +175,59 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const [editExpAmount, setEditExpAmount] = useState<string>('');
   const [editExpReason, setEditExpReason] = useState<string>('تصحيح مبلغ المصروف بواسطة الإدارة');
 
-  // Treasury Vouchers State (Persisted in localStorage)
+  // Treasury Vouchers State (Sector-scoped & persisted in localStorage)
   const [vouchers, setVouchers] = useState<TreasuryVoucher[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_treasury_vouchers_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<TreasuryVoucher[] | null>(
+      'hisba_treasury_vouchers_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
     if (isDemoTransactionsClearedFor(businessType)) return [];
     return INITIAL_TREASURY_VOUCHERS;
   });
 
+  React.useEffect(() => {
+    const saved = readSectorScopedHubState<TreasuryVoucher[] | null>(
+      'hisba_treasury_vouchers_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) {
+      setVouchers(saved);
+    } else {
+      setVouchers(isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_TREASURY_VOUCHERS);
+    }
+  }, [businessType, salonGenderMode]);
+
   const saveVouchers = (updated: TreasuryVoucher[]) => {
     setVouchers(updated);
-    try {
-      localStorage.setItem('hisba_treasury_vouchers_v1', JSON.stringify(updated));
-      notifySectorHubChanged('hisba_treasury_vouchers_v1');
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      'hisba_treasury_vouchers_v1',
+      businessType,
+      updated,
+      salonGenderMode
+    );
   };
 
   React.useEffect(() => {
+    const vouchersKey = getSectorScopedHubStorageKey(
+      'hisba_treasury_vouchers_v1',
+      businessType,
+      salonGenderMode
+    );
     const onHubsUpdated = () => {
       const nextVouchers = readEncryptedOrPlainHubState<TreasuryVoucher[] | null>(
-        'hisba_treasury_vouchers_v1',
+        vouchersKey,
         null
       );
       if (Array.isArray(nextVouchers)) setVouchers(nextVouchers);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+  }, [businessType, salonGenderMode]);
 
   // Voucher Modal State
   const [voucherModalType, setVoucherModalType] = useState<'receipt' | 'payment' | 'transfer' | null>(null);
@@ -221,27 +249,60 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   );
   const [approvedBy] = useState('إدارة الفرع والمالك');
 
-  const totalExpenseAmount = sumMoney(expenses.map((e) => e.amount || 0));
+  const scopedExpenses = React.useMemo(
+    () =>
+      branchScope === 'all_branches'
+        ? expenses
+        : expenses.filter((e) => !e.branch || e.branch === currentBranch.name),
+    [expenses, branchScope, currentBranch.name]
+  );
+  const scopedOrders = React.useMemo(
+    () =>
+      branchScope === 'all_branches'
+        ? orders
+        : orders.filter((o) => !o.branch || o.branch === currentBranch.name),
+    [orders, branchScope, currentBranch.name]
+  );
+  const scopedZReports = React.useMemo(
+    () =>
+      branchScope === 'all_branches'
+        ? zReports
+        : zReports.filter((z) => !z.branch || z.branch === currentBranch.name),
+    [zReports, branchScope, currentBranch.name]
+  );
+  const scopedVouchers = React.useMemo(
+    () =>
+      branchScope === 'all_branches'
+        ? vouchers
+        : vouchers.filter((v) => !v.branch || v.branch === currentBranch.name),
+    [vouchers, branchScope, currentBranch.name]
+  );
+
+  const totalExpenseAmount = sumMoney(scopedExpenses.map((e) => e.amount || 0));
 
   // Live Vault Balance Calculations:
   // 1) Cashier Drawer = strictly scoped to current open shift + open-shift drawer vouchers
-  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, currentBranch.name);
+  const activeScopeBranchFilter = branchScope === 'all_branches' ? '' : currentBranch.name;
+  const lastClosedShiftMs = getLastClosedShiftTimestampMs(
+    scopedZReports,
+    activeScopeBranchFilter
+  );
   const openShiftDrawerExpenses = getOpenShiftDrawerExpenses(
-    expenses,
-    zReports,
-    currentBranch.name
+    scopedExpenses,
+    scopedZReports,
+    activeScopeBranchFilter
   );
   const openShiftDrawerExpensesSum = sumMoney(openShiftDrawerExpenses.map((e) => e.amount || 0));
   const openShiftSummary = calculateShiftExpectedSummary({
-    orders,
-    zReports,
-    branchName: currentBranch.name,
+    orders: scopedOrders,
+    zReports: scopedZReports,
+    branchName: activeScopeBranchFilter,
     openingFloat,
     totalExpensesAndPayouts: openShiftDrawerExpensesSum,
   });
 
   // 2) Cash, Bank & Digital Wallet = strictly excluding external delivery aggregators & refunded invoices
-  const validVaultOrders = orders.filter((o) => o.status !== 'refunded');
+  const validVaultOrders = scopedOrders.filter((o) => o.status !== 'refunded');
   const posCashSales = sumMoney(validVaultOrders.map((o) => getOrderCashCollection(o)));
   const posCardSales = sumMoney(validVaultOrders.map((o) => getOrderCardCollection(o)));
   const posWalletSales = sumMoney(validVaultOrders.map((o) => getOrderWalletCollection(o)));
@@ -261,9 +322,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     }, 0);
   };
   const calcVaultNetVouchers = (vId: TreasuryVoucher['vaultId']) =>
-    calcVaultNetVouchersFromList(vId, vouchers);
+    calcVaultNetVouchersFromList(vId, scopedVouchers);
 
-  const openShiftDrawerVouchers = vouchers.filter((v) => {
+  const openShiftDrawerVouchers = scopedVouchers.filter((v) => {
     if (v.vaultId !== 'cashier_drawer' && v.targetVaultId !== 'cashier_drawer') return false;
     if (lastClosedShiftMs <= 0) return true;
     const match = /^tv-(\d{10,})/.exec(v.id);
@@ -275,26 +336,23 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   // Legacy closed Z-reports that predate automatic tv-z-* treasury receipt vouchers still transfer net shift cash to main safe
   const legacyClosedShiftsCash = sumMoney(
-    zReports
-      .filter((z) => {
-        if (z.branch && z.branch !== currentBranch.name) return false;
-        return !vouchers.some((v) => v.id === `tv-z-${z.id}`);
-      })
+    scopedZReports
+      .filter((z) => !scopedVouchers.some((v) => v.id === `tv-z-${z.id}`))
       .map((z) => Math.max(0, subtractMoney(z.actualCashCounted || 0, z.openingCash || 0)))
   );
 
   const safeExpensesAmount = sumMoney(
-    expenses
+    scopedExpenses
       .filter((e) => getExpenseVaultId(e) === 'main_safe')
       .map((e) => e.amount || 0)
   );
   const bankExpensesAmount = sumMoney(
-    expenses
+    scopedExpenses
       .filter((e) => getExpenseVaultId(e) === 'bank_account')
       .map((e) => e.amount || 0)
   );
   const walletExpensesAmount = sumMoney(
-    expenses
+    scopedExpenses
       .filter((e) => getExpenseVaultId(e) === 'digital_wallet')
       .map((e) => e.amount || 0)
   );
@@ -363,7 +421,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const normalizeExpenseCategory = (cat: string) =>
     cat === 'green_beans' ? 'raw_materials' : cat;
 
-  const filteredExpenses = expenses.filter((e) =>
+  const filteredExpenses = scopedExpenses.filter((e) =>
     selectedCategoryFilter === 'all'
       ? true
       : normalizeExpenseCategory(e.category) === selectedCategoryFilter
@@ -373,7 +431,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     let csv = '\uFEFF';
     if (activeFinanceTab === 'treasury') {
       csv += 'رقم السند,نوع الحركة,الخزينة,الجهة / الطرف,البيان,المبلغ,التاريخ\n';
-      vouchers.forEach((v) => {
+      scopedVouchers.forEach((v) => {
         const typeAr =
           v.type === 'receipt'
             ? 'سند قبض'
@@ -385,7 +443,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       });
     } else {
       csv += 'رقم السند,بيان المصروف,البند,المبلغ,المستلم,الاعتماد,التاريخ\n';
-      expenses.forEach((ex) => {
+      scopedExpenses.forEach((ex) => {
         const catAr =
           categoryLabels[normalizeExpenseCategory(ex.category)]?.label || ex.category;
         csv += `"${ex.receiptNumber}","${ex.title}","${catAr}","${ex.amount}","${ex.paidTo}","${ex.approvedBy}","${ex.date}"\n`;
@@ -465,6 +523,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         ' · ' +
         new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
       createdBy: 'المدير العام (الإدارة)',
+      branch: currentBranch.name,
     };
 
     saveVouchers([newVoucher, ...vouchers]);
@@ -479,10 +538,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {/* Top Executive PageHeader & Switcher */}
       <PageHeader
         title="الخزينة المركزية والبنوك والمصروفات"
-        subtitle={`مراقبة السيولة الحية عبر الدرج، الخزينة الرئيسية، البنوك والمحافظ · ${currentBranch.name}`}
+        subtitle={`مراقبة السيولة الحية عبر الدرج، الخزينة الرئيسية، البنوك والمحافظ · ${
+          branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : currentBranch.name
+        }`}
         icon={<Landmark className="h-5 w-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {branches.length > 1 && (
+              <select
+                value={branchScope}
+                onChange={(e) => setBranchScope(e.target.value as 'current_branch' | 'all_branches')}
+                className="h-9 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-xs font-bold text-[#0F172A] focus:outline-none"
+              >
+                <option value="current_branch">الفرع الحالي ({currentBranch.name})</option>
+                <option value="all_branches">كل الفروع ({branches.length})</option>
+              </select>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -557,7 +628,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           className={activeFinanceTab === 'expenses' ? 'is-active' : ''}
         >
           <Receipt className="h-4 w-4" />
-          <span className="tabular-nums">سجل المصروفات التشغيلية ({expenses.length})</span>
+          <span className="tabular-nums">سجل المصروفات التشغيلية ({scopedExpenses.length})</span>
         </button>
       </div>
 
@@ -570,7 +641,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <div className="rounded-lg border border-[#1E293B] bg-[#0F172A] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
-                إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة · {currentBranch.name}
+                إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة ·{' '}
+                {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : currentBranch.name}
               </span>
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-400 mt-1">
                 {formatCurrency(totalCompanyLiquidity, currency, dialect)}
@@ -654,13 +726,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           {/* Unified Treasury Vouchers Ledger */}
           <CarbonDataTableShell
             title="دفتر سندات القبض والصرف والتحويلات المالية"
-            meta={`${vouchers.length} سند`}
+            meta={`${scopedVouchers.length} سند`}
             density={tableDensity}
             onToggleDensity={() =>
               setTableDensity((d) => (d === 'standard' ? 'compact' : 'standard'))
             }
           >
-            {vouchers.length === 0 ? (
+            {scopedVouchers.length === 0 ? (
               <div className="p-4">
                 <EmptyStateView
                   icon={<FileText className="h-5 w-5" />}
@@ -684,7 +756,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {vouchers.map((v) => {
+                  {scopedVouchers.map((v) => {
                     const sourceName = vaultLabels[v.vaultId]?.name || v.vaultId;
                     const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
                     return (
@@ -759,7 +831,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
               {Object.entries(categoryLabels).map(([key, cfg]) => {
-                const catSum = expenses
+                const catSum = scopedExpenses
                   .filter((e) => normalizeExpenseCategory(e.category) === key)
                   .reduce((s, e) => s + e.amount, 0);
                 const Icon = cfg.icon;

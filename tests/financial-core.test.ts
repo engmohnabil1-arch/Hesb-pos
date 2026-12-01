@@ -20,7 +20,14 @@ import {
 } from '../src/utils/money';
 import { calculateOrderTaxes } from '../src/utils/taxAndEInvoicingEngine';
 import { calculateShiftExpectedSummary } from '../src/services/posService';
-import type { CartItem, Invoice } from '../src/types';
+import {
+  getEffectiveOrderTotal,
+  getOrderCashCollection,
+  getOrderCreditReceivable,
+  isOrderCountableSale,
+} from '../src/utils/accountingEngine';
+import { buildCompletedInvoice } from '../src/services/invoiceService';
+import type { CartItem, Invoice, Product } from '../src/types';
 
 const suite = createSuite('financial core');
 const { test, assertMoney, assertEqual } = suite;
@@ -286,6 +293,122 @@ test('split invoices divide between cash and card', () => {
   assertMoney(r.cashSales, 40, 'cashSales');
   assertMoney(r.visaSales, 60, 'visaSales');
   assertMoney(r.totalExpectedAllMethods, 100, 'totalExpectedAllMethods');
+});
+
+// ---------------------------------------------------------------------------
+// Accounting engine & sector-scoped aggregator commissions
+// ---------------------------------------------------------------------------
+
+test('isOrderCountableSale excludes refunded orders and refund credit notes', () => {
+  assertEqual(isOrderCountableSale(invoice({ status: 'completed' })), true, 'completed order');
+  assertEqual(isOrderCountableSale(invoice({ status: 'refunded' })), false, 'refunded order');
+  assertEqual(
+    isOrderCountableSale(invoice({ status: 'completed', isRefundCreditNote: true })),
+    false,
+    'credit note'
+  );
+  assertEqual(isOrderCountableSale(invoice({ status: 'pending' })), false, 'pending order');
+});
+
+test('effective total, cash collection, and credit receivable reflect partial refunds & exchanges', () => {
+  const partialCash = invoice({
+    total: 200,
+    paymentMethod: 'cash',
+    partialRefundAmount: 50,
+    partialRefundCashOutflow: 50,
+    exchangeAdditionalCash: 20,
+  });
+  assertMoney(getEffectiveOrderTotal(partialCash), 170, 'effective total after partial refund + exchange');
+  assertMoney(getOrderCashCollection(partialCash), 170, 'cash collection after partial refund + exchange');
+
+  const refundedCash = invoice({ total: 200, paymentMethod: 'cash', status: 'refunded' });
+  assertMoney(getOrderCashCollection(refundedCash), 0, 'refunded cash collection');
+  assertMoney(getOrderCreditReceivable(refundedCash), 0, 'refunded credit receivable');
+
+  const partialCredit = invoice({
+    total: 300,
+    paymentMethod: 'credit',
+    paidAmount: 100,
+    creditDueAmount: 200,
+    partialRefundAmount: 75,
+  });
+  assertMoney(getOrderCreditReceivable(partialCredit), 125, 'credit receivable after partial refund');
+});
+
+test('buildCompletedInvoice reads sector and salon-gender scoped aggregator commissions', () => {
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.has(k) ? store.get(k)! : null;
+    },
+    key(idx: number) {
+      return Array.from(store.keys())[idx] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, String(v));
+    },
+  };
+
+  try {
+    store.set('hisba_aggregator_commissions_restaurant_cafe', JSON.stringify({ talabat: 18 }));
+    store.set('hisba_aggregator_commissions_beauty_salon_women', JSON.stringify({ talabat: 12 }));
+
+    const itemLine: CartItem = {
+      product: { id: 'p1', nameAr: 'وجبة', nameEg: 'وجبة', price: 100, cost: 40, unit: 'قطعة', category: 'main', stock: 10 } as unknown as Product,
+      quantity: 1,
+    };
+
+    const restInv = buildCompletedInvoice({
+      existingInvoices: [],
+      items: [itemLine],
+      branchName: 'الفرع الرئيسي',
+      taxNumber: '300000000000003',
+      cashierName: 'أحمد',
+      orderType: 'delivery',
+      paymentMethod: 'cash',
+      taxRatePercent: 0,
+      aggregatorPlatform: 'talabat',
+      businessType: 'restaurant_cafe',
+    });
+
+    assertEqual(restInv.aggregatorCommissionPercent, 18, 'restaurant talabat %');
+    assertMoney(restInv.aggregatorCommissionAmount ?? 0, 18, 'restaurant talabat fee');
+    assertMoney(restInv.netAfterAggregatorCommission ?? 0, 82, 'restaurant talabat net');
+
+    const salonWomenInv = buildCompletedInvoice({
+      existingInvoices: [],
+      items: [itemLine],
+      branchName: 'فرع السيدات',
+      taxNumber: '300000000000003',
+      cashierName: 'سارة',
+      orderType: 'delivery',
+      paymentMethod: 'cash',
+      taxRatePercent: 0,
+      aggregatorPlatform: 'talabat',
+      businessType: 'beauty_salon',
+      salonGenderMode: 'women_salon',
+    });
+
+    assertEqual(salonWomenInv.aggregatorCommissionPercent, 12, 'women salon talabat %');
+    assertMoney(salonWomenInv.aggregatorCommissionAmount ?? 0, 12, 'women salon talabat fee');
+    assertMoney(salonWomenInv.netAfterAggregatorCommission ?? 0, 88, 'women salon talabat net');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  }
 });
 
 suite.run();

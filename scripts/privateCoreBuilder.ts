@@ -134,11 +134,14 @@ export function getLatestCoreSourceState(rootDir: string): CoreSourceFreshness {
   const acc = { maxMtimeMs: 0, count: 0 };
 
   scanDirectoryMtimes(path.join(rootDir, 'src'), acc);
+  scanDirectoryMtimes(path.join(rootDir, 'public'), acc);
 
   const rootTrackedFiles = [
     path.join(rootDir, 'erp-core.html'),
     path.join(rootDir, 'vite.config.ts'),
     path.join(rootDir, 'package.json'),
+    path.join(rootDir, 'scripts', 'privateCoreBuilder.ts'),
+    path.join(rootDir, 'scripts', 'prepare-native-dist.ts'),
     path.join(rootDir, 'developer-vault', 'Hesba-Private-Authority.html'),
   ];
 

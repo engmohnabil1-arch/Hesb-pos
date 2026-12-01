@@ -9,6 +9,7 @@ import {
   ShiftZReport,
   getCartItemUnitPrice,
 } from '../types/Invoice';
+import { BusinessActivityMode } from '../types/Product';
 import { AppPermissions, UserRole } from '../types/User';
 import { DEFAULT_STORE_CONFIG } from '../config/storeConfig';
 import { generateInvoiceQrData } from '../utils/formatters';
@@ -22,7 +23,7 @@ import {
   sumMoney,
 } from '../utils/money';
 import { generateUuidV4, generateZatcaTlvBase64 } from '../utils/taxAndEInvoicingEngine';
-import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
+import { readSectorScopedHubState } from '../utils/sectorHubSync';
 
 const INVOICE_SEQ_STORAGE_PREFIX = 'hisba_invoice_seq_v1_';
 const SHIFT_SEQ_STORAGE_PREFIX = 'hisba_shift_seq_v1_';
@@ -137,6 +138,8 @@ export interface BuildInvoiceParams {
   aggregatorPlatform?: DeliveryAggregatorPlatform;
   aggregatorOrderReference?: string;
   virtualBrandId?: string;
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
 }
 
 export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
@@ -196,9 +199,11 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
   let customAggregatorPct: number | undefined;
   if (params.orderType === 'delivery' && params.aggregatorPlatform) {
     try {
-      const savedCommissions = readEncryptedOrPlainHubState<Record<string, number>>(
+      const savedCommissions = readSectorScopedHubState<Record<string, number>>(
         'hisba_aggregator_commissions',
-        {}
+        params.businessType,
+        {},
+        params.salonGenderMode
       );
       const override = savedCommissions?.[params.aggregatorPlatform];
       if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {

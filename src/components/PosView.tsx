@@ -30,11 +30,14 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   Product,
+  BOMRecipe,
   CartItem,
   Order,
   Currency,
@@ -131,11 +134,18 @@ interface HeldCartOrder {
   items: CartItem[];
   orderType: OrderType;
   customerName?: string;
+  customerPhone?: string;
+  customerAddress?: string;
+  discountPercent?: number;
+  redeemedCashbackEgp?: number;
+  activeComboBadge?: string;
+  paymentMethod?: PaymentMethod;
   total: number;
 }
 
 interface PosViewProps {
   products: Product[];
+  recipes?: BOMRecipe[];
   currentBranch: Branch;
   branches?: Branch[];
   currency: Currency;
@@ -164,7 +174,7 @@ interface PosViewProps {
   onUpdateOrderPaymentMethod?: (
     orderId: string,
     newPaymentMethod: 'cash' | 'card' | 'instapay'
-  ) => void;
+  ) => boolean | void;
   userRole?: UserRole;
   cashierName?: string;
   adminPin?: string;
@@ -210,24 +220,25 @@ interface PosViewProps {
   customCategories?: DynamicMenuCategory[];
   onApplyPartialRefundRestock?: (params: {
     order: Order;
-    returnedLines: { product: Product; quantity: number }[];
+    returnedLines: { product: Product; quantity: number; lineIndex?: number }[];
     restock: boolean;
     refundReason: string;
     totalRefundAmount: number;
     refundMode?: 'cash' | 'store_credit';
-  }) => void;
+  }) => { ok: boolean; errorMessage?: string } | void;
   onApplyInstantExchangeStock?: (params: {
     order: Order;
-    returnedLines: { product: Product; quantity: number }[];
+    returnedLines: { product: Product; quantity: number; lineIndex?: number }[];
     restockReturned: boolean;
     replacementProduct: Product;
     replacementQty: number;
     netPriceDiff: number;
-  }) => void;
+  }) => { ok: boolean; errorMessage?: string } | void;
 }
 
 export const PosView: React.FC<PosViewProps> = ({
   products,
+  recipes = [],
   currentBranch,
   branches = [],
   currency,
@@ -379,17 +390,77 @@ export const PosView: React.FC<PosViewProps> = ({
   // Track if Manager unlocked discount for this order
   const [isDiscountUnlockedByManager, setIsDiscountUnlockedByManager] = useState(false);
 
-  // Parked / Held Takeaway Orders
-  const [heldOrders, setHeldOrders] = useState<HeldCartOrder[]>([]);
+  const posSectorStorageKey = `${businessType || 'both'}_${propSalonGenderMode || 'men_barber'}`;
+  const heldOrdersStorageKey = `hisba_held_orders_v1_${posSectorStorageKey}`;
+  const loyaltyStorageKey = `hisba_loyalty_customers_v1_${posSectorStorageKey}`;
+
+  // Parked / Held Takeaway Orders (persisted across reloads/tab switches)
+  const [heldOrders, setHeldOrders] = useState<HeldCartOrder[]>(() => {
+    try {
+      const saved = localStorage.getItem(heldOrdersStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_e) {}
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(heldOrdersStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setHeldOrders(parsed);
+          return;
+        }
+      }
+    } catch (_e) {}
+    setHeldOrders([]);
+  }, [heldOrdersStorageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(heldOrdersStorageKey, JSON.stringify(heldOrders));
+    } catch (_e) {}
+  }, [heldOrders, heldOrdersStorageKey]);
 
   // Interactive Customer Display Screen (CDS) & Split Bill by Items Modal
   const [isCdsOpen, setIsCdsOpen] = useState(false);
   const [isSplitBillModalOpen, setIsSplitBillModalOpen] = useState(false);
 
-  // Smart Combos & Universal Loyalty Cashback Wallet
-  const [loyaltyCustomers, setLoyaltyCustomers] = useState<LoyaltyCustomerAccount[]>(
-    INITIAL_LOYALTY_CUSTOMERS
-  );
+  // Smart Combos & Universal Loyalty Cashback Wallet (persisted per sector)
+  const [loyaltyCustomers, setLoyaltyCustomers] = useState<LoyaltyCustomerAccount[]>(() => {
+    try {
+      const saved = localStorage.getItem(loyaltyStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_e) {}
+    return isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_LOYALTY_CUSTOMERS;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(loyaltyStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setLoyaltyCustomers(parsed);
+          return;
+        }
+      }
+    } catch (_e) {}
+    setLoyaltyCustomers(isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_LOYALTY_CUSTOMERS);
+  }, [loyaltyStorageKey, businessType]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(loyaltyStorageKey, JSON.stringify(loyaltyCustomers));
+    } catch (_e) {}
+  }, [loyaltyCustomers, loyaltyStorageKey]);
   const [isComboLoyaltyOpen, setIsComboLoyaltyOpen] = useState(false);
   const [comboLoyaltyInitialTab, setComboLoyaltyInitialTab] = useState<
     'combos' | 'timed_promos' | 'loyalty'
@@ -398,11 +469,59 @@ export const PosView: React.FC<PosViewProps> = ({
   const [activeComboBadge, setActiveComboBadge] = useState<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const exchangeCreditStorageKey = `hisba_exchange_credit_v1_${posSectorStorageKey}`;
+  const [exchangeCredit, setExchangeCredit] = useState<{
+    amount: number;
+    sourceOrderNumber: string;
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem(exchangeCreditStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.amount === 'number' && parsed.amount > 0) {
+          return {
+            amount: roundMoney(parsed.amount),
+            sourceOrderNumber: String(parsed.sourceOrderNumber || ''),
+          };
+        }
+      }
+    } catch (_e) {}
+    return null;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(exchangeCreditStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.amount === 'number' && parsed.amount > 0) {
+          setExchangeCredit({
+            amount: roundMoney(parsed.amount),
+            sourceOrderNumber: String(parsed.sourceOrderNumber || ''),
+          });
+          return;
+        }
+      }
+    } catch (_e) {}
+    setExchangeCredit(null);
+  }, [exchangeCreditStorageKey]);
+
+  useEffect(() => {
+    try {
+      if (exchangeCredit && exchangeCredit.amount > 0) {
+        localStorage.setItem(exchangeCreditStorageKey, JSON.stringify(exchangeCredit));
+      } else {
+        localStorage.removeItem(exchangeCreditStorageKey);
+      }
+    } catch (_e) {}
+  }, [exchangeCredit, exchangeCreditStorageKey]);
+
   // Partial Refund & Instant Exchange State (المرتجع الجزئي والاستبدال الفوري)
   const [isPartialRefundOpen, setIsPartialRefundOpen] = useState(false);
   const [refundQuantities, setRefundQuantities] = useState<Record<number, number>>({});
   const [refundCondition, setRefundCondition] = useState<'restock' | 'waste'>('restock');
   const [refundSuccessMsg, setRefundSuccessMsg] = useState<string>('');
+  const [refundErrorMsg, setRefundErrorMsg] = useState<string>('');
   const [refundOrderSearch, setRefundOrderSearch] = useState<string>('');
   const [refundPaymentFilter, setRefundPaymentFilter] = useState<string>('all');
   const [selectedRefundOrderId, setSelectedRefundOrderId] = useState<string>('');
@@ -483,14 +602,14 @@ export const PosView: React.FC<PosViewProps> = ({
   }
 
   const [salonAppointments, setSalonAppointments] = useState<SalonAppointmentRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_salon_appointments_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+    const saved = readSectorScopedHubState<SalonAppointmentRecord[] | null>(
+      'hisba_salon_appointments_v2',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
     return [
       {
         id: 'sal-bk-1',
@@ -545,10 +664,12 @@ export const PosView: React.FC<PosViewProps> = ({
 
   const saveSalonAppointments = (next: SalonAppointmentRecord[]) => {
     setSalonAppointments(next);
-    try {
-      localStorage.setItem('hisba_salon_appointments_v2', JSON.stringify(next));
-      notifySectorHubChanged('hisba_salon_appointments_v2');
-    } catch {}
+    writeSectorScopedHubState(
+      'hisba_salon_appointments_v2',
+      businessType,
+      next,
+      salonGenderMode
+    );
   };
 
   const [newBookingClient, setNewBookingClient] = useState('');
@@ -666,10 +787,13 @@ export const PosView: React.FC<PosViewProps> = ({
   // Quick 86 Item / Temporary Out-of-Stock Toggle State (إيقاف صنف نفد اليوم مؤقتاً بضغطة واحدة)
   const [is86ManageMode, setIs86ManageMode] = useState<boolean>(false);
   const [outOfStock86Map, setOutOfStock86Map] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_pos_86_items_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<Record<string, boolean> | null>(
+      'hisba_pos_86_items_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
     return {};
   });
 
@@ -677,10 +801,12 @@ export const PosView: React.FC<PosViewProps> = ({
     const nextVal = !(outOfStock86Map[prod.id] || prod.isOutOfStock86);
     setOutOfStock86Map((prev) => {
       const updated = { ...prev, [prod.id]: nextVal };
-      try {
-        localStorage.setItem('hisba_pos_86_items_v1', JSON.stringify(updated));
-        notifySectorHubChanged('hisba_pos_86_items_v1');
-      } catch (_e) {}
+      writeSectorScopedHubState(
+        'hisba_pos_86_items_v1',
+        businessType,
+        updated,
+        salonGenderMode
+      );
       return updated;
     });
     if (onEditProduct) {
@@ -689,23 +815,40 @@ export const PosView: React.FC<PosViewProps> = ({
   };
 
   useEffect(() => {
-    const onHubsUpdated = () => {
+    const aptsKey = getSectorScopedHubStorageKey(
+      'hisba_salon_appointments_v2',
+      businessType,
+      salonGenderMode
+    );
+    const items86Key = getSectorScopedHubStorageKey(
+      'hisba_pos_86_items_v1',
+      businessType,
+      salonGenderMode
+    );
+    const loadScopedPosHubs = () => {
       const nextApts = readEncryptedOrPlainHubState<SalonAppointmentRecord[] | null>(
-        'hisba_salon_appointments_v2',
+        aptsKey,
         null
       );
-      if (Array.isArray(nextApts)) setSalonAppointments(nextApts);
+      if (Array.isArray(nextApts)) {
+        setSalonAppointments(nextApts);
+      } else if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) {
+        setSalonAppointments([]);
+      }
       const next86 = readEncryptedOrPlainHubState<Record<string, boolean> | null>(
-        'hisba_pos_86_items_v1',
+        items86Key,
         null
       );
       if (next86 && typeof next86 === 'object' && !Array.isArray(next86)) {
         setOutOfStock86Map(next86);
+      } else {
+        setOutOfStock86Map({});
       }
     };
-    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
-    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+    loadScopedPosHubs();
+    window.addEventListener('hesba-hubs-updated', loadScopedPosHubs);
+    return () => window.removeEventListener('hesba-hubs-updated', loadScopedPosHubs);
+  }, [businessType, salonGenderMode]);
 
   // Quick Add / Edit Product Modal State (Owner Only)
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -743,12 +886,40 @@ export const PosView: React.FC<PosViewProps> = ({
       setCart(reopenedOrder.items);
       setOrderType(reopenedOrder.orderType);
       setCustomerName(reopenedOrder.customerName || '');
-      setCustomerPhone(reopenedOrder.customerPhone || '');
+      setCustomerPhone(
+        reopenedOrder.customerPhone || reopenedOrder.deliveryDetails?.customerPhone || ''
+      );
+      setCustomerAddress(reopenedOrder.deliveryDetails?.customerAddress || '');
+      if (reopenedOrder.orderType === 'delivery' && reopenedOrder.deliveryDetails) {
+        if (typeof reopenedOrder.deliveryDetails.deliveryFee === 'number') {
+          setDeliveryFee(reopenedOrder.deliveryDetails.deliveryFee);
+        }
+        if (reopenedOrder.deliveryDetails.driverId) {
+          setSelectedDriverId(reopenedOrder.deliveryDetails.driverId);
+        }
+        if (reopenedOrder.deliveryDetails.targetBranchName) {
+          setDeliveryTargetBranch(reopenedOrder.deliveryDetails.targetBranchName);
+        }
+      }
+      if (reopenedOrder.orderType === 'dine_in' && reopenedOrder.tableNumber) {
+        const matchedTbl = tables.find((t) => t.tableNumber === reopenedOrder.tableNumber);
+        if (matchedTbl) setSelectedTableId(matchedTbl.id);
+        if (reopenedOrder.guestCount) setGuestCount(reopenedOrder.guestCount);
+      }
+      setPaymentMethod(reopenedOrder.paymentMethod);
+      const computedPct =
+        reopenedOrder.subtotal > 0 && (reopenedOrder.discountAmount || 0) > 0
+          ? Math.min(100, Math.round((reopenedOrder.discountAmount / reopenedOrder.subtotal) * 100))
+          : 0;
+      setDiscountPercent(computedPct);
+      if (computedPct > 0) {
+        setIsDiscountUnlockedByManager(true);
+      }
       setIsEditingPrintedOrder(true);
       setEditingOrderNumber(reopenedOrder.orderNumber);
       if (onClearReopenedOrder) onClearReopenedOrder();
     }
-  }, [reopenedOrder, onClearReopenedOrder]);
+  }, [reopenedOrder, onClearReopenedOrder, tables]);
 
   // Automatically set Dine-in mode and Table ID when navigating from TablesView
   useEffect(() => {
@@ -1225,10 +1396,24 @@ export const PosView: React.FC<PosViewProps> = ({
   const selectedDriver = drivers.find((d) => d.id === selectedDriverId) || drivers[0];
   const selectedTable = tables.find((t) => t.id === selectedTableId) || tables[0];
 
-  const cartFinancials = calculateCartFinancials({
+  const rawExchangeCreditAmount = Math.max(0, roundMoney(exchangeCredit?.amount || 0));
+  const loyaltyOnlyFinancials = calculateCartFinancials({
     cart,
     discountPercent,
     redeemedCashbackEgp,
+    taxRatePercent,
+    taxPricingMode: receiptSettings?.taxPricingMode,
+    serviceChargePercent: receiptSettings?.serviceChargePercent,
+    enableServiceCharge: receiptSettings?.enableServiceCharge,
+    orderType,
+    deliveryFee,
+  });
+  const effectiveLoyaltyCashbackDiscount = loyaltyOnlyFinancials.cashbackDiscountAmount;
+
+  const cartFinancials = calculateCartFinancials({
+    cart,
+    discountPercent,
+    redeemedCashbackEgp: addMoney(effectiveLoyaltyCashbackDiscount, rawExchangeCreditAmount),
     taxRatePercent,
     taxPricingMode: receiptSettings?.taxPricingMode,
     serviceChargePercent: receiptSettings?.serviceChargePercent,
@@ -1240,12 +1425,17 @@ export const PosView: React.FC<PosViewProps> = ({
     subtotal,
     safeDiscountPercent,
     percentageDiscountAmount,
-    cashbackDiscountAmount: effectiveCashbackDiscount,
+    cashbackDiscountAmount: combinedCreditDiscount,
     discountAmount,
     taxAmount,
     deliveryAmount,
     total,
   } = cartFinancials;
+  const effectiveCashbackDiscount = effectiveLoyaltyCashbackDiscount;
+  const effectiveExchangeCreditDiscount = Math.max(
+    0,
+    subtractMoney(combinedCreditDiscount, effectiveLoyaltyCashbackDiscount)
+  );
 
   const matchedLoyaltyCustomer =
     loyaltyCustomers.find(
@@ -1294,7 +1484,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
   const canProceedToCheckout =
     cart.length > 0 &&
-    total > 0 &&
+    (total > 0 || (effectiveExchangeCreditDiscount > 0 && total === 0)) &&
     (paymentMethod === 'cash'
       ? !isCashUnderpaid
       : paymentMethod === 'split'
@@ -1373,18 +1563,37 @@ export const PosView: React.FC<PosViewProps> = ({
       items: [...cart],
       orderType,
       customerName: customerName || undefined,
+      customerPhone: customerPhone || undefined,
+      customerAddress: customerAddress || undefined,
+      discountPercent: discountPercent > 0 ? discountPercent : undefined,
+      redeemedCashbackEgp: redeemedCashbackEgp > 0 ? redeemedCashbackEgp : undefined,
+      activeComboBadge: activeComboBadge || undefined,
+      paymentMethod,
       total,
     };
     setHeldOrders((prev) => [held, ...prev]);
     setCart([]);
     setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+    setDiscountPercent(0);
+    setRedeemedCashbackEgp(0);
+    setActiveComboBadge('');
+    setIsDiscountUnlockedByManager(false);
     setCashTendered('');
   };
 
   const handleRestoreHeldOrder = (held: HeldCartOrder) => {
     setCart(held.items);
     setOrderType(held.orderType);
-    if (held.customerName) setCustomerName(held.customerName);
+    setCustomerName(held.customerName || '');
+    setCustomerPhone(held.customerPhone || '');
+    setCustomerAddress(held.customerAddress || '');
+    setDiscountPercent(held.discountPercent || 0);
+    setIsDiscountUnlockedByManager(Boolean(held.discountPercent && held.discountPercent > 0));
+    setRedeemedCashbackEgp(held.redeemedCashbackEgp || 0);
+    setActiveComboBadge(held.activeComboBadge || '');
+    if (held.paymentMethod) setPaymentMethod(held.paymentMethod);
     setHeldOrders((prev) => prev.filter((h) => h.id !== held.id));
     setShowHeldOrdersModal(false);
   };
@@ -1494,7 +1703,8 @@ export const PosView: React.FC<PosViewProps> = ({
               }
             : undefined,
         discountPercent: safeDiscountPercent,
-        cashbackDiscount: effectiveCashbackDiscount,
+        cashbackDiscount: combinedCreditDiscount,
+        exchangeCreditOffset: effectiveExchangeCreditDiscount,
         taxRatePercent,
         receiptSettings,
         cashTenderedRaw:
@@ -1511,6 +1721,9 @@ export const PosView: React.FC<PosViewProps> = ({
         maxDiscountPercent: maxDiscountAllowed,
         allowSellBelowCost:
           userRole === 'admin' || userRole === 'manager' || isDiscountUnlockedByManager,
+        recipes,
+        businessType,
+        salonGenderMode,
       });
 
       if (!saleResult.ok || !saleResult.invoice) {
@@ -1540,7 +1753,7 @@ export const PosView: React.FC<PosViewProps> = ({
         });
       }
 
-      const pointsRedeemed = Math.round(effectiveCashbackDiscount * 10);
+      const pointsRedeemed = Math.round(effectiveLoyaltyCashbackDiscount * 10);
       if (matchedLoyaltyCustomer) {
         setLoyaltyCustomers((prev) =>
           prev.map((customer) => {
@@ -1577,6 +1790,17 @@ export const PosView: React.FC<PosViewProps> = ({
       setCreditPaidNowInput('0');
       setDiscountPercent(0);
       setRedeemedCashbackEgp(0);
+      if (effectiveExchangeCreditDiscount > 0) {
+        const leftoverCredit = subtractMoney(rawExchangeCreditAmount, effectiveExchangeCreditDiscount);
+        if (leftoverCredit > 0.01 && exchangeCredit) {
+          setExchangeCredit({
+            amount: leftoverCredit,
+            sourceOrderNumber: exchangeCredit.sourceOrderNumber,
+          });
+        } else {
+          setExchangeCredit(null);
+        }
+      }
       setActiveComboBadge('');
       setPromoCode('');
       setCustomerName('');
@@ -1630,6 +1854,9 @@ export const PosView: React.FC<PosViewProps> = ({
       receiptSettings,
       paidAmount: splitPaidAmt,
       changeAmount: splitChangeAmt,
+      recipes,
+      businessType,
+      salonGenderMode,
     });
 
     if (!splitResult.ok || !splitResult.invoice) {
@@ -1697,7 +1924,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
   // Instant Fast Cash Payment (F2): One-Touch immediate cash receipt & drawer kick
   const handleFastCash = () => {
-    if (cart.length === 0 || total <= 0) return;
+    if (cart.length === 0 || (total <= 0 && effectiveExchangeCreditDiscount <= 0)) return;
     if (isCashUnderpaid) return;
     try {
       navigator.vibrate?.([20, 30]);
@@ -1708,7 +1935,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
   // Instant Fast Card Payment (F4): One-Touch immediate card/bank checkout
   const handleFastCard = () => {
-    if (cart.length === 0 || total <= 0) return;
+    if (cart.length === 0 || (total <= 0 && effectiveExchangeCreditDiscount <= 0)) return;
     try {
       navigator.vibrate?.([20, 30]);
     } catch {}
@@ -1999,21 +2226,19 @@ export const PosView: React.FC<PosViewProps> = ({
               <span>{isEn ? 'Drawer' : 'الدرج'}</span>
             </button>
 
-            {userRole === 'admin' && (
-              <button
-                type="button"
-                onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-                className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                  isMoreToolsOpen
-                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
-                }`}
-                title="أدوات وعمليات إضافية"
-              >
-                <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                <span>{isEn ? 'More' : 'العمليات'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsMoreToolsOpen((prev) => !prev)}
+              className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                isMoreToolsOpen
+                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+              }`}
+              title="أدوات وعمليات إضافية"
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" />
+              <span>{isEn ? 'More' : 'العمليات'}</span>
+            </button>
           </div>
         </div>
 
@@ -2404,7 +2629,15 @@ export const PosView: React.FC<PosViewProps> = ({
           onClearEntireCart={handleClearEntireCart}
           onUpdateItemDetails={updateItemDetails}
           onAppendNoteTag={appendNoteTag}
-          onAdjustSalonLinePrice={(lineKey, extraAmount) =>
+          onAdjustSalonLinePrice={(lineKey, extraAmount) => {
+            const canEditSalonPrice =
+              userRole === 'admin' ||
+              userRole === 'manager' ||
+              Boolean(permissions?.cashier?.canEditPrices);
+            if (!canEditSalonPrice) {
+              setCheckoutError('لا تملك صلاحية تعديل أسعار الخدمات — يتطلب صلاحية تعديل الأسعار أو اعتماد المدير.');
+              return;
+            }
             setCart((prev) =>
               prev.map((cartLine) =>
                 getCartItemLineKey(cartLine) === lineKey
@@ -2414,15 +2647,11 @@ export const PosView: React.FC<PosViewProps> = ({
                         0,
                         addMoney(getCartItemUnitPrice(cartLine), extraAmount)
                       ),
-                      product: {
-                        ...cartLine.product,
-                        price: Math.max(0, addMoney(cartLine.product.price, extraAmount)),
-                      },
                     }
                   : cartLine
               )
-            )
-          }
+            );
+          }}
           showCustomerPanel={showCustomerPanel}
           onToggleCustomerPanel={() => {
             setShowCustomerPanel((prev) => !prev);
@@ -2462,6 +2691,9 @@ export const PosView: React.FC<PosViewProps> = ({
           safeDiscountPercent={safeDiscountPercent}
           percentageDiscountAmount={percentageDiscountAmount}
           effectiveCashbackDiscount={effectiveCashbackDiscount}
+          exchangeCreditDiscount={effectiveExchangeCreditDiscount || rawExchangeCreditAmount}
+          exchangeCreditSourceOrder={exchangeCredit?.sourceOrderNumber}
+          onClearExchangeCredit={() => setExchangeCredit(null)}
           taxRatePercent={taxRatePercent}
           taxAmount={taxAmount}
           orderType={orderType}
@@ -2577,6 +2809,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   storeName={currentBranch.name}
                   products={products}
                   businessType={businessType}
+                  salonGenderMode={salonGenderMode}
                   userRole={userRole}
                   canViewCustomerDatabase={canCashierViewCustomerDb}
                   onAddQuickItemToCart={({
@@ -3546,10 +3779,24 @@ export const PosView: React.FC<PosViewProps> = ({
                 );
               }
 
+              const getMaxReturnableForLine = (idx: number) => {
+                if (targetRefundOrder.status === 'refunded') return 0;
+                const item = targetRefundOrder.items[idx];
+                if (!item) return 0;
+                const alreadyReturned = Math.max(
+                  0,
+                  targetRefundOrder.partialReturnedQuantities?.[String(idx)] || 0
+                );
+                return Math.max(0, roundQuantity(item.quantity - alreadyReturned));
+              };
+              const isOrderFullyReturned =
+                targetRefundOrder.status === 'refunded' ||
+                targetRefundOrder.items.every((_, idx) => getMaxReturnableForLine(idx) <= 0);
+
               const returnedRawVal = calculatePartialRefundTotals(
                 targetRefundOrder.items.map((cartItem, idx) => ({
                   unitPrice: getCartItemUnitPrice(cartItem),
-                  quantity: refundQuantities[idx] || 0,
+                  quantity: Math.min(getMaxReturnableForLine(idx), refundQuantities[idx] || 0),
                 }))
               );
               const totalRefundVal = calculateProportionalRefundAmount({
@@ -3566,7 +3813,7 @@ export const PosView: React.FC<PosViewProps> = ({
               const returnedLinesForPrint = targetRefundOrder.items
                 .map((cartItem, idx) => ({
                   name: getCartItemDisplayTitle(cartItem),
-                  qty: refundQuantities[idx] || 0,
+                  qty: Math.min(getMaxReturnableForLine(idx), refundQuantities[idx] || 0),
                   price: getCartItemUnitPrice(cartItem),
                 }))
                 .filter((line) => line.qty > 0);
@@ -3575,10 +3822,21 @@ export const PosView: React.FC<PosViewProps> = ({
                 <>
                   {/* Scrollable Modal Body */}
                   <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+                    {refundErrorMsg && (
+                      <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                        <span>{refundErrorMsg}</span>
+                      </div>
+                    )}
                     {refundSuccessMsg && (
                       <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                         <span>{refundSuccessMsg}</span>
+                      </div>
+                    )}
+                    {isOrderFullyReturned && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs">
+                        تم استرجاع هذه الفاتورة بالكامل مسبقاً — لا توجد كميات متبقية للمرتجع أو الاستبدال.
                       </div>
                     )}
 
@@ -3616,8 +3874,9 @@ export const PosView: React.FC<PosViewProps> = ({
                           value={targetRefundOrder.id}
                           onChange={(e) => {
                             setSelectedRefundOrderId(e.target.value);
-                            setRefundQuantities({ 0: 1 });
+                            setRefundQuantities({});
                             setRefundSuccessMsg('');
+                            setRefundErrorMsg('');
                           }}
                           className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
                         >
@@ -3631,7 +3890,8 @@ export const PosView: React.FC<PosViewProps> = ({
                                 : ord.paymentMethod === 'instapay'
                                 ? 'إنستا باي'
                                 : 'آجل'}
-                              ){ord.customerName ? ` - ${ord.customerName}` : ''}
+                              ){ord.status === 'refunded' ? ' [مرتجع بالكامل]' : ''}
+                              {ord.customerName ? ` - ${ord.customerName}` : ''}
                             </option>
                           ))}
                         </select>
@@ -3639,16 +3899,19 @@ export const PosView: React.FC<PosViewProps> = ({
                         {/* 1-Click Select Full Invoice for Complete Return */}
                         <button
                           type="button"
+                          disabled={isOrderFullyReturned}
                           onClick={() => {
                             const allMap: Record<number, number> = {};
-                            targetRefundOrder.items.forEach((it, idx) => {
-                              allMap[idx] = it.quantity;
+                            targetRefundOrder.items.forEach((_, idx) => {
+                              const rem = getMaxReturnableForLine(idx);
+                              if (rem > 0) allMap[idx] = rem;
                             });
                             setRefundQuantities(allMap);
+                            setRefundErrorMsg('');
                           }}
-                          className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] whitespace-nowrap transition cursor-pointer"
+                          className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-[11px] whitespace-nowrap transition cursor-pointer"
                         >
-                          تحديد الفاتورة بالكامل (مرتجع كلي)
+                          تحديد المتبقي بالكامل (مرتجع كلي)
                         </button>
                       </div>
                     </div>
@@ -3686,8 +3949,14 @@ export const PosView: React.FC<PosViewProps> = ({
                               type="button"
                               onClick={() => {
                                 if (isCurrentPm) return;
-                                if (onUpdateOrderPaymentMethod) {
-                                  onUpdateOrderPaymentMethod(targetRefundOrder.id, pm);
+                                const didUpdate = onUpdateOrderPaymentMethod
+                                  ? onUpdateOrderPaymentMethod(targetRefundOrder.id, pm) !== false
+                                  : false;
+                                if (!didUpdate) {
+                                  setRefundSuccessMsg(
+                                    '⚠️ غير مصرح لك بتعديل طريقة دفع الفاتورة — يتطلب صلاحية مدير الفرع أو المالك.'
+                                  );
+                                  return;
                                 }
                                 if (emitAuditLog) {
                                   emitAuditLog({
@@ -3696,7 +3965,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     details: `قيمة الفاتورة: ${targetRefundOrder.total.toFixed(2)} ج.م`,
                                     reason: 'تصحيح طريقة الدفع على الفاتورة',
                                     cashierName,
-                                    approvedBy: 'الكاشير / المدير',
+                                    approvedBy: userRole === 'admin' ? 'المالك' : 'مدير الفرع',
                                     orderNumber: targetRefundOrder.orderNumber,
                                   });
                                 }
@@ -3781,13 +4050,23 @@ export const PosView: React.FC<PosViewProps> = ({
                         </thead>
                         <tbody className="divide-y divide-slate-200 bg-white">
                           {targetRefundOrder.items.map((item, idx) => {
-                            const rQty = refundQuantities[idx] || 0;
+                            const maxReturnable = getMaxReturnableForLine(idx);
+                            const alreadyReturned = Math.max(
+                              0,
+                              targetRefundOrder.partialReturnedQuantities?.[String(idx)] || 0
+                            );
+                            const rQty = Math.min(maxReturnable, refundQuantities[idx] || 0);
                             const uPrice = getCartItemUnitPrice(item);
                             const dTitle = getCartItemDisplayTitle(item);
                             return (
                               <tr key={idx} className={rQty > 0 ? 'bg-rose-50/40' : ''}>
                                 <td className="p-2.5 font-bold text-slate-900">
-                                  {dTitle}
+                                  <div>{dTitle}</div>
+                                  {alreadyReturned > 0 && (
+                                    <div className="text-[10px] font-semibold text-amber-700">
+                                      مسترجع سابقاً: {alreadyReturned} · المتبقي: {maxReturnable}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="p-2.5 text-center font-mono font-bold tabular-nums">
                                   {item.quantity}
@@ -3799,6 +4078,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg p-1 border border-slate-200">
                                     <button
                                       type="button"
+                                      disabled={rQty <= 0}
                                       aria-label={`إنقاص الكمية المرتجعة لصنف ${dTitle}`}
                                       onClick={() =>
                                         setRefundQuantities((prev) => ({
@@ -3806,7 +4086,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                           [idx]: Math.max(0, (prev[idx] || 0) - 1),
                                         }))
                                       }
-                                      className="h-6 w-6 rounded-md bg-white hover:bg-slate-200 text-slate-900 font-bold cursor-pointer"
+                                      className="h-6 w-6 rounded-md bg-white hover:bg-slate-200 disabled:opacity-40 text-slate-900 font-bold cursor-pointer"
                                     >
                                       -
                                     </button>
@@ -3815,17 +4095,18 @@ export const PosView: React.FC<PosViewProps> = ({
                                     </span>
                                     <button
                                       type="button"
+                                      disabled={maxReturnable <= 0 || rQty >= maxReturnable}
                                       aria-label={`زيادة الكمية المرتجعة لصنف ${dTitle}`}
                                       onClick={() =>
                                         setRefundQuantities((prev) => ({
                                           ...prev,
                                           [idx]: Math.min(
-                                            item.quantity,
+                                            maxReturnable,
                                             (prev[idx] || 0) + 1
                                           ),
                                         }))
                                       }
-                                      className="h-6 w-6 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                                      className="h-6 w-6 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold cursor-pointer"
                                     >
                                       +
                                     </button>
@@ -3944,15 +4225,38 @@ export const PosView: React.FC<PosViewProps> = ({
 
                             <button
                               type="button"
+                              disabled={isOrderFullyReturned}
                               onClick={() => {
+                                setRefundErrorMsg('');
+                                const firstAvailableIdx = targetRefundOrder.items.findIndex(
+                                  (_, i) => getMaxReturnableForLine(i) > 0
+                                );
                                 const returnedLines = targetRefundOrder.items
-                                  .map((cartItem, idx) => ({
-                                    product: cartItem.product,
-                                    quantity:
-                                      refundQuantities[idx] || (idx === 0 && totalRefundVal <= 0 ? 1 : 0),
-                                  }))
+                                  .map((cartItem, idx) => {
+                                    const maxRem = getMaxReturnableForLine(idx);
+                                    const selectedQty = Math.min(
+                                      maxRem,
+                                      refundQuantities[idx] ||
+                                        (idx === firstAvailableIdx && totalRefundVal <= 0 ? Math.min(1, maxRem) : 0)
+                                    );
+                                    return {
+                                      product: cartItem.product,
+                                      quantity: selectedQty,
+                                      lineIndex: idx,
+                                    };
+                                  })
                                   .filter((line) => line.quantity > 0);
-                                onApplyInstantExchangeStock?.({
+                                if (returnedLines.length === 0) {
+                                  setRefundErrorMsg('لا توجد كمية متاحة للاستبدال في هذه الفاتورة.');
+                                  return;
+                                }
+                                if (replacementProd.stock < exchangeQty) {
+                                  setRefundErrorMsg(
+                                    `الرصيد المتاح للصنف البديل "${replacementProd.nameEg}" (${replacementProd.stock}) لا يكفي الكمية المطلوبة (${exchangeQty}).`
+                                  );
+                                  return;
+                                }
+                                const exchangeResult = onApplyInstantExchangeStock?.({
                                   order: targetRefundOrder,
                                   returnedLines,
                                   restockReturned: refundCondition === 'restock',
@@ -3960,6 +4264,12 @@ export const PosView: React.FC<PosViewProps> = ({
                                   replacementQty: exchangeQty,
                                   netPriceDiff: netDiff,
                                 });
+                                if (exchangeResult && exchangeResult.ok === false) {
+                                  setRefundErrorMsg(
+                                    exchangeResult.errorMessage || 'تعذر تنفيذ الاستبدال الفوري.'
+                                  );
+                                  return;
+                                }
                                 if (emitAuditLog) {
                                   emitAuditLog({
                                     actionType: 'refund_order',
@@ -3986,7 +4296,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   })`
                                 );
                               }}
-                              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 cursor-pointer"
+                              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs shrink-0 cursor-pointer"
                             >
                               إتمام الاستبدال الفوري
                             </button>
@@ -4011,7 +4321,16 @@ export const PosView: React.FC<PosViewProps> = ({
                         type="button"
                         onClick={() => {
                           if (totalRefundVal <= 0) {
-                            setRefundQuantities({ 0: 1 });
+                            const firstAvail = targetRefundOrder.items.findIndex(
+                              (_, i) => getMaxReturnableForLine(i) > 0
+                            );
+                            if (firstAvail >= 0) {
+                              setRefundQuantities({
+                                [firstAvail]: Math.min(1, getMaxReturnableForLine(firstAvail)),
+                              });
+                            } else {
+                              setRefundErrorMsg('لا توجد أصناف متبقية متاحة للطباعة.');
+                            }
                             return;
                           }
                           printReturnSlip80mm({
@@ -4036,18 +4355,34 @@ export const PosView: React.FC<PosViewProps> = ({
 
                       <button
                         type="button"
+                        disabled={isOrderFullyReturned}
                         onClick={() => {
+                          setRefundErrorMsg('');
                           if (totalRefundVal <= 0) {
-                            setRefundQuantities({ 0: 1 });
+                            const firstAvail = targetRefundOrder.items.findIndex(
+                              (_, i) => getMaxReturnableForLine(i) > 0
+                            );
+                            if (firstAvail >= 0) {
+                              setRefundQuantities({
+                                [firstAvail]: Math.min(1, getMaxReturnableForLine(firstAvail)),
+                              });
+                            } else {
+                              setRefundErrorMsg('لا توجد أصناف متبقية متاحة للاسترداد.');
+                            }
                             return;
                           }
                           const returnedLines = targetRefundOrder.items
                             .map((cartItem, idx) => ({
                               product: cartItem.product,
-                              quantity: refundQuantities[idx] || 0,
+                              quantity: Math.min(getMaxReturnableForLine(idx), refundQuantities[idx] || 0),
+                              lineIndex: idx,
                             }))
                             .filter((line) => line.quantity > 0);
-                          onApplyPartialRefundRestock?.({
+                          if (returnedLines.length === 0) {
+                            setRefundErrorMsg('حدد كمية صالحة للإرجاع أولاً.');
+                            return;
+                          }
+                          const refundResult = onApplyPartialRefundRestock?.({
                             order: targetRefundOrder,
                             returnedLines,
                             restock: refundCondition === 'restock',
@@ -4055,6 +4390,12 @@ export const PosView: React.FC<PosViewProps> = ({
                             totalRefundAmount: totalRefundVal,
                             refundMode: 'cash',
                           });
+                          if (refundResult && refundResult.ok === false) {
+                            setRefundErrorMsg(
+                              refundResult.errorMessage || 'تعذر تنفيذ الاسترداد النقدي.'
+                            );
+                            return;
+                          }
                           if (emitAuditLog) {
                             emitAuditLog({
                               actionType: 'refund_order',
@@ -4081,25 +4422,41 @@ export const PosView: React.FC<PosViewProps> = ({
                             )} ج.م وتحديث الرصيد المخزني بنجاح!`
                           );
                         }}
-                        className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer"
+                        className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
                       >
                         استرداد نقدي للعميل
                       </button>
 
                       <button
                         type="button"
+                        disabled={isOrderFullyReturned}
                         onClick={() => {
+                          setRefundErrorMsg('');
                           if (totalRefundVal <= 0) {
-                            setRefundQuantities({ 0: 1 });
+                            const firstAvail = targetRefundOrder.items.findIndex(
+                              (_, i) => getMaxReturnableForLine(i) > 0
+                            );
+                            if (firstAvail >= 0) {
+                              setRefundQuantities({
+                                [firstAvail]: Math.min(1, getMaxReturnableForLine(firstAvail)),
+                              });
+                            } else {
+                              setRefundErrorMsg('لا توجد أصناف متبقية متاحة لتحويلها لرصيد استبدال.');
+                            }
                             return;
                           }
                           const returnedLines = targetRefundOrder.items
                             .map((cartItem, idx) => ({
                               product: cartItem.product,
-                              quantity: refundQuantities[idx] || 0,
+                              quantity: Math.min(getMaxReturnableForLine(idx), refundQuantities[idx] || 0),
+                              lineIndex: idx,
                             }))
                             .filter((line) => line.quantity > 0);
-                          onApplyPartialRefundRestock?.({
+                          if (returnedLines.length === 0) {
+                            setRefundErrorMsg('حدد كمية صالحة للإرجاع أولاً.');
+                            return;
+                          }
+                          const creditResult = onApplyPartialRefundRestock?.({
                             order: targetRefundOrder,
                             returnedLines,
                             restock: refundCondition === 'restock',
@@ -4107,7 +4464,16 @@ export const PosView: React.FC<PosViewProps> = ({
                             totalRefundAmount: totalRefundVal,
                             refundMode: 'store_credit',
                           });
-                          setRedeemedCashbackEgp((prev) => addMoney(prev, totalRefundVal));
+                          if (creditResult && creditResult.ok === false) {
+                            setRefundErrorMsg(
+                              creditResult.errorMessage || 'تعذر تحويل المرتجع إلى رصيد استبدال.'
+                            );
+                            return;
+                          }
+                          setExchangeCredit((prev) => ({
+                            amount: addMoney(prev?.amount || 0, totalRefundVal),
+                            sourceOrderNumber: targetRefundOrder.orderNumber,
+                          }));
                           setActiveComboBadge(
                             `رصيد استبدال من فاتورة ${targetRefundOrder.orderNumber} (-${totalRefundVal.toFixed(
                               0
@@ -4116,7 +4482,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           setRefundQuantities({});
                           setIsPartialRefundOpen(false);
                         }}
-                        className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition cursor-pointer"
+                        className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
                       >
                         تحويل لرصيد استبدال بالفاتورة
                       </button>

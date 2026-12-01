@@ -1,5 +1,5 @@
 import { CartItem } from '../types/Invoice';
-import { Product } from '../types/Product';
+import { BOMRecipe, Product } from '../types/Product';
 import { roundQuantity } from '../utils/money';
 
 export interface StockCommitResult {
@@ -33,12 +33,63 @@ export function hasCommittedTransaction(transactionKey: string): boolean {
   return committedSaleTransactions.has(transactionKey);
 }
 
-export function aggregateOrderQuantities(items: readonly CartItem[]): Map<string, number> {
+function resolveBomUnitConversionFactor(ingredientUnit: string, rawProductUnit: string): number {
+  const ing = String(ingredientUnit || '').trim().toLowerCase();
+  const raw = String(rawProductUnit || '').trim().toLowerCase();
+  const ingIsGram = ing === 'جرام' || ing === 'جم' || ing === 'g' || ing === 'gm' || ing === 'gram';
+  const rawIsKg = raw.includes('كيلو') || raw.includes('كجم') || raw === 'kg' || raw === 'kilo';
+  if (ingIsGram && rawIsKg) return 0.001;
+
+  const ingIsMl = ing === 'مل' || ing === 'مللي' || ing === 'ml';
+  const rawIsLiter = raw.includes('لتر') || raw === 'l' || raw === 'ltr' || raw === 'liter';
+  if (ingIsMl && rawIsLiter) return 0.001;
+
+  return 1;
+}
+
+export function aggregateOrderQuantities(
+  items: readonly CartItem[],
+  products?: readonly Product[],
+  recipes?: readonly BOMRecipe[]
+): Map<string, number> {
   const quantitiesByProductId = new Map<string, number>();
   for (const cartItem of items) {
     const productId = cartItem.product.id;
+    const itemQty = Math.max(0, cartItem.quantity);
     const current = quantitiesByProductId.get(productId) ?? 0;
-    quantitiesByProductId.set(productId, roundQuantity(current + Math.max(0, cartItem.quantity)));
+    quantitiesByProductId.set(productId, roundQuantity(current + itemQty));
+
+    if (recipes && recipes.length > 0 && products && products.length > 0 && itemQty > 0) {
+      const itemNameLower = (cartItem.product.nameEg || cartItem.product.nameAr || '')
+        .trim()
+        .toLowerCase();
+      const matchedRecipe = recipes.find(
+        (r) =>
+          (r.productId && r.productId === productId) ||
+          (itemNameLower && r.productName.trim().toLowerCase() === itemNameLower)
+      );
+      if (matchedRecipe) {
+        for (const ingredient of matchedRecipe.ingredients) {
+          const ingNameLower = (ingredient.name || '').trim().toLowerCase();
+          const rawProduct = ingredient.inventoryProductId
+            ? products.find((p) => p.id === ingredient.inventoryProductId)
+            : products.find(
+                (p) =>
+                  p.id !== productId &&
+                  ((p.nameEg || '').trim().toLowerCase() === ingNameLower ||
+                    (p.nameAr || '').trim().toLowerCase() === ingNameLower)
+              );
+          if (rawProduct && rawProduct.id !== productId) {
+            const factor = resolveBomUnitConversionFactor(ingredient.unit, rawProduct.unit);
+            const rawDeduction = roundQuantity(Math.max(0, ingredient.amount) * factor * itemQty);
+            if (rawDeduction > 0) {
+              const prevRaw = quantitiesByProductId.get(rawProduct.id) ?? 0;
+              quantitiesByProductId.set(rawProduct.id, roundQuantity(prevRaw + rawDeduction));
+            }
+          }
+        }
+      }
+    }
   }
   return quantitiesByProductId;
 }
@@ -47,10 +98,11 @@ export function validateOrderStockAvailability(params: {
   products: readonly Product[];
   items: readonly CartItem[];
   existingOrder?: { items: readonly CartItem[] } | null;
+  recipes?: readonly BOMRecipe[];
 }): { ok: boolean; errorMessage?: string } {
-  const nextQtyMap = aggregateOrderQuantities(params.items);
+  const nextQtyMap = aggregateOrderQuantities(params.items, params.products, params.recipes);
   const oldQtyMap = params.existingOrder
-    ? aggregateOrderQuantities(params.existingOrder.items)
+    ? aggregateOrderQuantities(params.existingOrder.items, params.products, params.recipes)
     : new Map<string, number>();
 
   for (const product of params.products) {
@@ -74,6 +126,7 @@ export function commitOrderStockDeduction(params: {
   order: { orderNumber: string; items: readonly CartItem[] };
   existingOrder?: { orderNumber: string; items: readonly CartItem[] } | null;
   transactionKey?: string;
+  recipes?: readonly BOMRecipe[];
 }): StockCommitResult {
   const previousSnapshot = cloneInventorySnapshot(params.products);
   const txKey =
@@ -95,6 +148,7 @@ export function commitOrderStockDeduction(params: {
     products: params.products,
     items: params.order.items,
     existingOrder: params.existingOrder,
+    recipes: params.recipes,
   });
   if (!availability.ok) {
     return {
@@ -107,9 +161,9 @@ export function commitOrderStockDeduction(params: {
   }
 
   try {
-    const nextQtyMap = aggregateOrderQuantities(params.order.items);
+    const nextQtyMap = aggregateOrderQuantities(params.order.items, params.products, params.recipes);
     const oldQtyMap = params.existingOrder
-      ? aggregateOrderQuantities(params.existingOrder.items)
+      ? aggregateOrderQuantities(params.existingOrder.items, params.products, params.recipes)
       : new Map<string, number>();
 
     const nextProducts = params.products.map((product) => {
@@ -152,7 +206,8 @@ export function commitOrderStockDeduction(params: {
 export function applyCartItemsDeduction(
   products: readonly Product[],
   items: readonly CartItem[],
-  transactionKey?: string
+  transactionKey?: string,
+  recipes?: readonly BOMRecipe[]
 ): StockCommitResult {
   return commitOrderStockDeduction({
     products,
@@ -161,6 +216,7 @@ export function applyCartItemsDeduction(
       items,
     },
     transactionKey,
+    recipes,
   });
 }
 
@@ -169,6 +225,7 @@ export function restoreStockFromRefund(params: {
   items: readonly CartItem[];
   restockToInventory: boolean;
   refundTransactionKey?: string;
+  recipes?: readonly BOMRecipe[];
 }): StockCommitResult {
   const previousSnapshot = cloneInventorySnapshot(params.products);
   if (!params.restockToInventory) {
@@ -190,7 +247,7 @@ export function restoreStockFromRefund(params: {
   }
 
   try {
-    const qtyToRestore = aggregateOrderQuantities(params.items);
+    const qtyToRestore = aggregateOrderQuantities(params.items, params.products, params.recipes);
     const nextProducts = params.products.map((product) => {
       const restoreQty = qtyToRestore.get(product.id) ?? 0;
       if (restoreQty <= 0) return product;
@@ -316,18 +373,26 @@ export function setAbsoluteProductStock(
 
 export function applyPurchaseReceiptStock(
   products: readonly Product[],
-  receivedLines: readonly { productId: string; quantity: number; unitCost?: number }[]
+  receivedLines: readonly { productId: string; quantity: number; unitCost?: number; expiryDate?: string }[]
 ): Product[] {
-  const aggMap = new Map<string, { quantity: number; totalCostValue: number; pricedQty: number }>();
+  const aggMap = new Map<
+    string,
+    { quantity: number; totalCostValue: number; pricedQty: number; expiryDate?: string }
+  >();
   for (const line of receivedLines) {
     if (line.quantity <= 0) continue;
     const prev = aggMap.get(line.productId) || { quantity: 0, totalCostValue: 0, pricedQty: 0 };
     const safeQty = roundQuantity(line.quantity);
     const hasValidCost = typeof line.unitCost === 'number' && Number.isFinite(line.unitCost) && line.unitCost > 0;
+    const cleanExpiry =
+      typeof line.expiryDate === 'string' && line.expiryDate.trim().length > 0
+        ? line.expiryDate.trim()
+        : prev.expiryDate;
     aggMap.set(line.productId, {
       quantity: roundQuantity(prev.quantity + safeQty),
       totalCostValue: prev.totalCostValue + (hasValidCost ? safeQty * (line.unitCost as number) : 0),
       pricedQty: prev.pricedQty + (hasValidCost ? safeQty : 0),
+      expiryDate: cleanExpiry,
     });
   }
   return products.map((product) => {
@@ -349,6 +414,7 @@ export function applyPurchaseReceiptStock(
       ...product,
       stock: nextStock,
       cost: nextCost,
+      ...(matched.expiryDate ? { expiryDate: matched.expiryDate } : {}),
     };
   });
 }

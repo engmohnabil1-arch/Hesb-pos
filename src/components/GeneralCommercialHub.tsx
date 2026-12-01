@@ -62,8 +62,11 @@ import {
 import { DeterministicQrSvg } from './SmartQrMenuModal';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
+  getSectorScopedHubStorageKey,
   notifySectorHubChanged,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
@@ -338,6 +341,7 @@ function playGateTone(type: 'green' | 'yellow' | 'red') {
 interface GeneralCommercialHubProps {
   storeName: string;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   userRole?: UserRole;
   canViewCustomerDatabase?: boolean;
   onAddQuickItemToCart: (item: {
@@ -354,6 +358,7 @@ interface GeneralCommercialHubProps {
 export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   storeName,
   businessType = 'gym_fitness',
+  salonGenderMode,
   userRole = 'cashier',
   canViewCustomerDatabase = false,
   onAddQuickItemToCart,
@@ -373,25 +378,34 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       ? 'beauty_salon'
       : 'gym_fitness';
 
-  const [members, setMembers] = useState<GymMemberSubscription[]>(() => {
-    try {
-      const raw = localStorage.getItem(GYM_MEMBERS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const loadScopedMembers = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ): GymMemberSubscription[] => {
+    const saved = readSectorScopedHubState<GymMemberSubscription[] | null>(
+      GYM_MEMBERS_STORAGE_KEY,
+      targetBusinessType,
+      null,
+      targetSalonGender
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return INITIAL_GYM_MEMBERS;
-  });
+  };
+
+  const [members, setMembers] = useState<GymMemberSubscription[]>(() =>
+    loadScopedMembers(businessType, salonGenderMode)
+  );
 
   const saveMembers = (next: GymMemberSubscription[]) => {
     setMembers(next);
     if (isResetInProgress()) return;
-    try {
-      localStorage.setItem(GYM_MEMBERS_STORAGE_KEY, JSON.stringify(next));
-      notifySectorHubChanged(GYM_MEMBERS_STORAGE_KEY);
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      GYM_MEMBERS_STORAGE_KEY,
+      businessType,
+      next,
+      salonGenderMode
+    );
   };
 
   // Gym Modal & Gate States
@@ -461,44 +475,117 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [produceWeightGrams, setProduceWeightGrams] = useState<number>(1000);
   const [produceTargetAmount, setProduceTargetAmount] = useState<string>('');
   const [produceCuttingOption, setProduceCuttingOption] = useState<string>('بدون تجهيز (وزن صافي)');
-  const [produceSpoilageList, setProduceSpoilageList] = useState<
-    Array<{ id: string; item: string; weightKg: number; reason: string; time: string }>
-  >(() => {
-    try {
-      const raw = localStorage.getItem(PRODUCE_SPOILAGE_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const loadScopedSpoilage = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ) => {
+    const saved = readSectorScopedHubState<
+      Array<{ id: string; item: string; weightKg: number; reason: string; time: string }> | null
+    >(PRODUCE_SPOILAGE_STORAGE_KEY, targetBusinessType, null, targetSalonGender);
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return [
       { id: 'sp-1', item: 'طماطم بلدي فرز تاني', weightKg: 3.5, reason: 'فرز وتالف نهاية اليوم', time: '09:30 ص' },
       { id: 'sp-2', item: 'موز بلدي مستوي', weightKg: 2.0, reason: 'تحويل لعصير / خصم هالك', time: '11:15 ص' },
     ];
-  });
+  };
+
+  const [produceSpoilageList, setProduceSpoilageList] = useState<
+    Array<{ id: string; item: string; weightKg: number; reason: string; time: string }>
+  >(() => loadScopedSpoilage(businessType, salonGenderMode));
+
   React.useEffect(() => {
     if (isResetInProgress()) return;
-    try {
-      const serialized = JSON.stringify(produceSpoilageList);
-      if (localStorage.getItem(PRODUCE_SPOILAGE_STORAGE_KEY) !== serialized) {
-        localStorage.setItem(PRODUCE_SPOILAGE_STORAGE_KEY, serialized);
-        notifySectorHubChanged(PRODUCE_SPOILAGE_STORAGE_KEY);
-      }
-    } catch (_e) {}
-  }, [produceSpoilageList]);
+    writeSectorScopedHubState(
+      PRODUCE_SPOILAGE_STORAGE_KEY,
+      businessType,
+      produceSpoilageList,
+      salonGenderMode
+    );
+  }, [produceSpoilageList, businessType, salonGenderMode]);
   const [newSpoilageItem, setNewSpoilageItem] = useState('طماطم بلدي');
   const [newSpoilageKg, setNewSpoilageKg] = useState('2');
   const [newSpoilageReason, setNewSpoilageReason] = useState('فرز وتالف يومي');
 
   // Beauty Salon & Barbershop (الكوافير الحريمي والرجالي والبيوتي سنتر) States
-  const [salonStylistName, setSalonStylistName] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
-  const [salonChairNumber, setSalonChairNumber] = useState('كرسي 1 - رجالي');
-  const [salonServiceName, setSalonServiceName] = useState('قص وتدريج شعر وذقن VIP + غسيل واستشوار');
-  const [salonServicePrice, setSalonServicePrice] = useState<string>('180');
+  const isWomenSalon = salonGenderMode === 'women_salon';
+  const [salonStylistName, setSalonStylistName] = useState(
+    isWomenSalon ? 'مدام سارة (صبغة وبروتين وعرائس)' : 'كابتن إسلام (حلاقة وتدريج VIP)'
+  );
+  const [salonChairNumber, setSalonChairNumber] = useState(
+    isWomenSalon ? 'كرسي 3 - حريمي وتصفيف' : 'كرسي 1 - رجالي'
+  );
+  const [salonServiceName, setSalonServiceName] = useState(
+    isWomenSalon
+      ? 'سيشوار وبيبي ليس شعر حريمي + سيروم لمعان'
+      : 'قص وتدريج شعر وذقن VIP + غسيل واستشوار'
+  );
+  const [salonServicePrice, setSalonServicePrice] = useState<string>(isWomenSalon ? '200' : '180');
   const [salonCommissionPct, setSalonCommissionPct] = useState<number>(30);
   const [salonCustomerName, setSalonCustomerName] = useState('');
   const [salonCustomerPhone, setSalonCustomerPhone] = useState('');
+
+  const loadScopedSalonAppointments = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ) => {
+    const saved = readSectorScopedHubState<
+      Array<{
+        id: string;
+        customerName: string;
+        customerPhone: string;
+        serviceName: string;
+        stylistName: string;
+        timeSlot: string;
+        totalPrice: number;
+        depositPaid: number;
+        status: 'waiting' | 'in_chair' | 'completed';
+      }> | null
+    >(SALON_HUB_APPOINTMENTS_KEY, targetBusinessType, null, targetSalonGender);
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
+    const womenOnly = targetSalonGender === 'women_salon';
+    if (womenOnly) {
+      return [
+        {
+          id: 'apt-w-1',
+          customerName: 'مدام ياسمين عبد الرحمن',
+          customerPhone: '01123456789',
+          serviceName: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)',
+          stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+          timeSlot: '07:30 م',
+          totalPrice: 1800,
+          depositPaid: 400,
+          status: 'waiting' as const,
+        },
+        {
+          id: 'apt-w-2',
+          customerName: 'عروسة: آنسة مريم خالد',
+          customerPhone: '01234567890',
+          serviceName: 'باقة عروسة ملكية كاملة (ميك آب سينمائي + لفة طرحة + باديكير)',
+          stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
+          timeSlot: '08:30 م',
+          totalPrice: 3500,
+          depositPaid: 1000,
+          status: 'waiting' as const,
+        },
+      ];
+    }
+    return [
+      {
+        id: 'apt-m-1',
+        customerName: 'عريس: أ. مهند طارق الشاذلي',
+        customerPhone: '01012345678',
+        serviceName: 'باقة عريس ملكي شاملة (قص + تنظيف بشرة + ماسك + حمام مغربي)',
+        stylistName: 'كابتن إسلام (حلاقة وتدريج VIP)',
+        timeSlot: '06:00 م',
+        totalPrice: 1200,
+        depositPaid: 500,
+        status: 'in_chair' as const,
+      },
+    ];
+  };
+
   const [salonAppointments, setSalonAppointments] = useState<
     Array<{
       id: string;
@@ -511,89 +598,58 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       depositPaid: number;
       status: 'waiting' | 'in_chair' | 'completed';
     }>
-  >(() => {
-    try {
-      const raw = localStorage.getItem(SALON_HUB_APPOINTMENTS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
-    return [
-      {
-        id: 'apt-1',
-        customerName: 'عريس: أ. مهند طارق الشاذلي',
-        customerPhone: '01012345678',
-        serviceName: 'باقة عريس ملكي شاملة (قص + تنظيف بشرة + ماسك + حمام مغربي)',
-        stylistName: 'كابتن إسلام (حلاقة وتدريج VIP)',
-        timeSlot: '06:00 م',
-        totalPrice: 1200,
-        depositPaid: 500,
-        status: 'in_chair',
-      },
-      {
-        id: 'apt-2',
-        customerName: 'مدام ياسمين عبد الرحمن',
-        customerPhone: '01123456789',
-        serviceName: 'فرد شعر بروتين برازيلي معالج (شعر متوسط)',
-        stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
-        timeSlot: '07:30 م',
-        totalPrice: 1800,
-        depositPaid: 400,
-        status: 'waiting',
-      },
-      {
-        id: 'apt-3',
-        customerName: 'عروسة: آنسة مريم خالد',
-        customerPhone: '01234567890',
-        serviceName: 'باقة عروسة ملكية كاملة (ميك آب سينمائي + لفة طرحة + باديكير)',
-        stylistName: 'مدام سارة (صبغة وبروتين وعرائس)',
-        timeSlot: '08:30 م',
-        totalPrice: 3500,
-        depositPaid: 1000,
-        status: 'waiting',
-      },
-    ];
-  });
+  >(() => loadScopedSalonAppointments(businessType, salonGenderMode));
+
   React.useEffect(() => {
     if (isResetInProgress()) return;
-    try {
-      const serialized = JSON.stringify(salonAppointments);
-      if (localStorage.getItem(SALON_HUB_APPOINTMENTS_KEY) !== serialized) {
-        localStorage.setItem(SALON_HUB_APPOINTMENTS_KEY, serialized);
-        notifySectorHubChanged(SALON_HUB_APPOINTMENTS_KEY);
-      }
-    } catch (_e) {}
-  }, [salonAppointments]);
+    writeSectorScopedHubState(
+      SALON_HUB_APPOINTMENTS_KEY,
+      businessType,
+      salonAppointments,
+      salonGenderMode
+    );
+  }, [salonAppointments, businessType, salonGenderMode]);
   const [newAptCustomer, setNewAptCustomer] = useState('');
   const [newAptPhone, setNewAptPhone] = useState('');
-  const [newAptService, setNewAptService] = useState('باقة عريس ملكي شاملة');
-  const [newAptStylist] = useState('كابتن إسلام (حلاقة وتدريج VIP)');
+  const [newAptService, setNewAptService] = useState(
+    isWomenSalon ? 'باقة عروسة ملكية كاملة' : 'باقة عريس ملكي شاملة'
+  );
+  const [newAptStylist] = useState(
+    isWomenSalon ? 'مدام سارة (صبغة وبروتين وعرائس)' : 'كابتن إسلام (حلاقة وتدريج VIP)'
+  );
   const [newAptTime, setNewAptTime] = useState('09:00 م');
   const [newAptTotal, setNewAptTotal] = useState('1200');
   const [newAptDeposit, setNewAptDeposit] = useState('300');
 
-  // Perfumery & Custom Fragrance Mixing Lab States
-  const [oilDrums, setOilDrums] = useState<PerfumeRawOilDrum[]>(() => {
-    try {
-      const raw = localStorage.getItem(PERFUME_OIL_DRUMS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const loadScopedOilDrums = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ): PerfumeRawOilDrum[] => {
+    const saved = readSectorScopedHubState<PerfumeRawOilDrum[] | null>(
+      PERFUME_OIL_DRUMS_STORAGE_KEY,
+      targetBusinessType,
+      null,
+      targetSalonGender
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return INITIAL_PERFUME_OIL_DRUMS;
-  });
+  };
+
+  // Perfumery & Custom Fragrance Mixing Lab States
+  const [oilDrums, setOilDrums] = useState<PerfumeRawOilDrum[]>(() =>
+    loadScopedOilDrums(businessType, salonGenderMode)
+  );
 
   const saveOilDrums = (next: PerfumeRawOilDrum[]) => {
     setOilDrums(next);
     if (isResetInProgress()) return;
-    try {
-      localStorage.setItem(PERFUME_OIL_DRUMS_STORAGE_KEY, JSON.stringify(next));
-      notifySectorHubChanged(PERFUME_OIL_DRUMS_STORAGE_KEY);
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      PERFUME_OIL_DRUMS_STORAGE_KEY,
+      businessType,
+      next,
+      salonGenderMode
+    );
   };
 
   const [scentFamilyFilter, setScentFamilyFilter] = useState<string>('all');
@@ -618,15 +674,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [isOilDrumModalOpen, setIsOilDrumModalOpen] = useState(false);
   const [isCustomerArchiveModalOpen, setIsCustomerArchiveModalOpen] = useState(false);
   const [deductionToast, setDeductionToast] = useState<string | null>(null);
-  const [savedFormulas, setSavedFormulas] = useState<CustomPerfumeFormula[]>(() => {
-    try {
-      const raw = localStorage.getItem(PERFUME_FORMULAS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+
+  const loadScopedPerfumeFormulas = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ): CustomPerfumeFormula[] => {
+    const saved = readSectorScopedHubState<CustomPerfumeFormula[] | null>(
+      PERFUME_FORMULAS_STORAGE_KEY,
+      targetBusinessType,
+      null,
+      targetSalonGender
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return [
       {
         id: 'prf-1',
@@ -657,45 +717,85 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         createdAt: getRelativeDateIso(-5),
       },
     ];
-  });
+  };
+
+  const [savedFormulas, setSavedFormulas] = useState<CustomPerfumeFormula[]>(() =>
+    loadScopedPerfumeFormulas(businessType, salonGenderMode)
+  );
 
   const savePerfumeFormulas = (next: CustomPerfumeFormula[]) => {
     setSavedFormulas(next);
     if (isResetInProgress()) return;
-    try {
-      localStorage.setItem(PERFUME_FORMULAS_STORAGE_KEY, JSON.stringify(next));
-      notifySectorHubChanged(PERFUME_FORMULAS_STORAGE_KEY);
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      PERFUME_FORMULAS_STORAGE_KEY,
+      businessType,
+      next,
+      salonGenderMode
+    );
   };
+
+  React.useEffect(() => {
+    setMembers(loadScopedMembers(businessType, salonGenderMode));
+    setProduceSpoilageList(loadScopedSpoilage(businessType, salonGenderMode));
+    setSalonAppointments(loadScopedSalonAppointments(businessType, salonGenderMode));
+    setOilDrums(loadScopedOilDrums(businessType, salonGenderMode));
+    setSavedFormulas(loadScopedPerfumeFormulas(businessType, salonGenderMode));
+  }, [businessType, salonGenderMode]);
 
   // Reload all General Hub states when remote Cloud/Web Sync applies updated Hub records
   React.useEffect(() => {
+    const membersKey = getSectorScopedHubStorageKey(
+      GYM_MEMBERS_STORAGE_KEY,
+      businessType,
+      salonGenderMode
+    );
+    const spoilageKey = getSectorScopedHubStorageKey(
+      PRODUCE_SPOILAGE_STORAGE_KEY,
+      businessType,
+      salonGenderMode
+    );
+    const salonKey = getSectorScopedHubStorageKey(
+      SALON_HUB_APPOINTMENTS_KEY,
+      businessType,
+      salonGenderMode
+    );
+    const drumsKey = getSectorScopedHubStorageKey(
+      PERFUME_OIL_DRUMS_STORAGE_KEY,
+      businessType,
+      salonGenderMode
+    );
+    const formulasKey = getSectorScopedHubStorageKey(
+      PERFUME_FORMULAS_STORAGE_KEY,
+      businessType,
+      salonGenderMode
+    );
+
     const onHubsUpdated = () => {
       const nextMembers = readEncryptedOrPlainHubState<GymMemberSubscription[] | null>(
-        GYM_MEMBERS_STORAGE_KEY,
+        membersKey,
         null
       );
       if (Array.isArray(nextMembers)) setMembers(nextMembers);
 
       const nextSpoilage = readEncryptedOrPlainHubState<
         Array<{ id: string; item: string; weightKg: number; reason: string; time: string }> | null
-      >(PRODUCE_SPOILAGE_STORAGE_KEY, null);
+      >(spoilageKey, null);
       if (Array.isArray(nextSpoilage)) setProduceSpoilageList(nextSpoilage);
 
       const nextSalonApts = readEncryptedOrPlainHubState<typeof salonAppointments | null>(
-        SALON_HUB_APPOINTMENTS_KEY,
+        salonKey,
         null
       );
       if (Array.isArray(nextSalonApts)) setSalonAppointments(nextSalonApts);
 
       const nextDrums = readEncryptedOrPlainHubState<PerfumeRawOilDrum[] | null>(
-        PERFUME_OIL_DRUMS_STORAGE_KEY,
+        drumsKey,
         null
       );
       if (Array.isArray(nextDrums)) setOilDrums(nextDrums);
 
       const nextFormulas = readEncryptedOrPlainHubState<CustomPerfumeFormula[] | null>(
-        PERFUME_FORMULAS_STORAGE_KEY,
+        formulasKey,
         null
       );
       if (Array.isArray(nextFormulas)) setSavedFormulas(nextFormulas);
@@ -713,7 +813,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+  }, [businessType, salonGenderMode]);
 
   // Print 50mm x 30mm Custom Perfume Bottle Sticker
   const handlePrintPerfumeSticker = (formula: {

@@ -29,7 +29,11 @@ import {
   UserRole,
   Branch,
   AppPermissions,
+  BusinessActivityMode,
+  getCartItemDisplayTitle,
+  getCartItemUnitPrice,
 } from '../types';
+import { multiplyMoney } from '../utils/money';
 import { INITIAL_BRANCHES } from '../data/initialData';
 import { AggregatorsManagementView } from './AggregatorsManagementView';
 import {
@@ -51,6 +55,9 @@ interface DeliveryViewProps {
   currency: Currency;
   userRole?: UserRole;
   permissions?: AppPermissions;
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
+  onRequireActivatedLicense?: () => boolean;
   onAddDriver: (
     newDriver: Omit<
       DeliveryDriver,
@@ -67,6 +74,7 @@ interface DeliveryViewProps {
     orderId: string,
     status: 'assigned' | 'out_for_delivery' | 'delivered'
   ) => void;
+  onReassignOrderDriver?: (orderId: string, driverId: string) => void;
   onSaveDeliveryCustomer: (customer: DeliveryCustomer) => void;
   onImportDeliveryCustomers: (customers: DeliveryCustomer[]) => void;
   onStartOrderForCustomer: (
@@ -86,9 +94,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   currency,
   userRole = 'cashier',
   permissions,
+  businessType = 'restaurant_cafe',
+  salonGenderMode,
+  onRequireActivatedLicense,
   onAddDriver,
   onSettleDriver,
   onUpdateOrderStatus,
+  onReassignOrderDriver,
   onSaveDeliveryCustomer,
   onImportDeliveryCustomers,
   onStartOrderForCustomer,
@@ -853,11 +865,33 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                           <span>{ord.deliveryDetails?.customerAddress}</span>
                         </div>
-                        <div className="flex justify-between items-center text-[#475569] pt-1">
+                        <div className="flex justify-between items-center text-[#475569] pt-1 gap-2">
                           <span>الكابتن المسؤول:</span>
-                          <span className="font-bold text-[#0F172A]">
-                            {ord.deliveryDetails?.driverName || 'لم يعين'}
-                          </span>
+                          {onReassignOrderDriver && drivers.length > 0 ? (
+                            <select
+                              aria-label={`تغيير طيار طلب ${ord.orderNumber}`}
+                              value={ord.deliveryDetails?.driverId || ''}
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  onReassignOrderDriver(ord.id, e.target.value);
+                                }
+                              }}
+                              className="h-7 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-2 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A] cursor-pointer"
+                            >
+                              {!ord.deliveryDetails?.driverId && (
+                                <option value="">اختر طيار...</option>
+                              )}
+                              {drivers.map((drv) => (
+                                <option key={drv.id} value={drv.id}>
+                                  {drv.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="font-bold text-[#0F172A]">
+                              {ord.deliveryDetails?.driverName || 'لم يعين'}
+                            </span>
+                          )}
                         </div>
                         <div className="flex justify-between items-center text-[#475569]">
                           <span>خدمة التوصيل:</span>
@@ -875,14 +909,26 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
 
                     {onUpdateOrderStatus && (
-                      <button
-                        type="button"
-                        onClick={() => onUpdateOrderStatus(ord.id, 'delivered')}
-                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>تأكيد استلام الزبون وتحصيل الكاش</span>
-                      </button>
+                      <div className="flex flex-col gap-1.5">
+                        {ord.deliveryDetails?.status === 'assigned' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateOrderStatus(ord.id, 'out_for_delivery')}
+                            className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <Bike className="h-4 w-4" />
+                            <span>تحرك للتوصيل مع الطيار</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onUpdateOrderStatus(ord.id, 'delivered')}
+                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>تأكيد استلام الزبون وتحصيل الكاش</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -1342,15 +1388,16 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                                   className="flex items-center justify-between py-1.5 text-xs text-[#334155]"
                                 >
                                   <span>
-                                    <span className="font-mono tabular-nums font-bold text-[#0F172A]">{item.quantity}×</span> {item.product.nameEg}
+                                    <span className="font-mono tabular-nums font-bold text-[#0F172A]">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                                     {item.selectedGrind
                                       ? ` (${item.selectedGrind})`
                                       : ''}
                                   </span>
                                   <span className="font-mono tabular-nums font-bold text-[#0F172A]">
-                                    {(
-                                      item.product.price * item.quantity
-                                    ).toFixed(0)}{' '}
+                                    {multiplyMoney(
+                                      getCartItemUnitPrice(item),
+                                      item.quantity
+                                    ).toFixed(2)}{' '}
                                     {currency}
                                   </span>
                                 </div>
@@ -1441,6 +1488,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         <AggregatorsManagementView
           orders={orders}
           currency={currency}
+          businessType={businessType}
+          salonGenderMode={salonGenderMode}
+          onRequireActivatedLicense={onRequireActivatedLicense}
         />
       )}
 

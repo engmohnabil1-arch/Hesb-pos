@@ -27,6 +27,9 @@ export interface PaymentProps {
   safeDiscountPercent: number;
   percentageDiscountAmount: number;
   effectiveCashbackDiscount: number;
+  exchangeCreditDiscount?: number;
+  exchangeCreditSourceOrder?: string;
+  onClearExchangeCredit?: () => void;
   taxRatePercent: number;
   taxAmount: number;
   orderType: OrderType;
@@ -69,6 +72,9 @@ export const Payment: React.FC<PaymentProps> = ({
   safeDiscountPercent,
   percentageDiscountAmount,
   effectiveCashbackDiscount,
+  exchangeCreditDiscount = 0,
+  exchangeCreditSourceOrder,
+  onClearExchangeCredit,
   taxRatePercent,
   taxAmount,
   orderType,
@@ -104,6 +110,7 @@ export const Payment: React.FC<PaymentProps> = ({
   onCheckout,
 }) => {
   const isCashExactOrEmpty = !hasCashInput || Math.abs(parsedCashTendered - invoiceTotal) < 0.01;
+  const canSettleZeroTotalWithExchange = hasCartItems && invoiceTotal === 0 && exchangeCreditDiscount > 0;
   const isWalletOrOtherMethod =
     paymentMethod !== 'cash' &&
     paymentMethod !== 'card' &&
@@ -157,6 +164,32 @@ export const Payment: React.FC<PaymentProps> = ({
               <span>{isEnglish ? 'Loyalty Cashback' : 'خصم نقاط الولاء'}</span>
               <span className="font-mono tabular-nums">
                 -{formatCurrency(effectiveCashbackDiscount, currency, dialect)}
+              </span>
+            </div>
+          )}
+
+          {exchangeCreditDiscount > 0 && (
+            <div className="flex items-center justify-between gap-2 text-sky-900 text-xs font-bold bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate">
+                  {isEnglish
+                    ? 'Exchange Store Credit'
+                    : `رصيد استبدال${exchangeCreditSourceOrder ? ` (${exchangeCreditSourceOrder})` : ''}`}
+                </span>
+                {onClearExchangeCredit && (
+                  <button
+                    type="button"
+                    onClick={onClearExchangeCredit}
+                    className="text-sky-700 hover:text-rose-700 cursor-pointer shrink-0"
+                    title="إلغاء رصيد الاستبدال"
+                    aria-label="إلغاء رصيد الاستبدال"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="font-mono tabular-nums shrink-0">
+                -{formatCurrency(exchangeCreditDiscount, currency, dialect)}
               </span>
             </div>
           )}
@@ -537,10 +570,10 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={onFastCash}
-              disabled={!hasCartItems || invoiceTotal <= 0 || isCashUnderpaid}
+              disabled={!hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange) || isCashUnderpaid}
               title="تحصيل نقدي فوري وطباعة الفاتورة (F2)"
               className={`pos-touch-btn min-h-[56px] flex items-center justify-between px-3 transition-all cursor-pointer ${
-                !hasCartItems || invoiceTotal <= 0 || isCashUnderpaid
+                !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange) || isCashUnderpaid
                   ? 'bg-[#F4F5F7] border border-[#E0E0E0] text-[#94A3B8] cursor-not-allowed'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'
               }`}
@@ -548,7 +581,7 @@ export const Payment: React.FC<PaymentProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className={`h-9 w-9 rounded-md flex items-center justify-center shrink-0 ${
-                    !hasCartItems || invoiceTotal <= 0 || isCashUnderpaid
+                    !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange) || isCashUnderpaid
                       ? 'bg-[#E2E8F0] text-[#94A3B8]'
                       : 'bg-white/15 text-white'
                   }`}
@@ -557,10 +590,18 @@ export const Payment: React.FC<PaymentProps> = ({
                 </span>
                 <div className="text-right leading-tight min-w-0">
                   <div className="font-extrabold text-sm truncate">
-                    {isEnglish ? 'Cash (F2)' : 'كاش فوري (F2)'}
+                    {canSettleZeroTotalWithExchange
+                      ? isEnglish
+                        ? 'Complete Exchange (F2)'
+                        : 'إتمام الاستبدال (F2)'
+                      : isEnglish
+                      ? 'Cash (F2)'
+                      : 'كاش فوري (F2)'}
                   </div>
                   <div className="text-[11px] opacity-90 font-medium truncate">
-                    {hasCashInput && cashChange > 0
+                    {canSettleZeroTotalWithExchange
+                      ? 'رصيد الاستبدال يغطي الفاتورة'
+                      : hasCashInput && cashChange > 0
                       ? `باقي ${cashChange.toFixed(2)} ج`
                       : isEnglish
                       ? 'Pay & Print'
@@ -570,7 +611,7 @@ export const Payment: React.FC<PaymentProps> = ({
               </div>
               <div
                 className={`font-mono font-extrabold text-xs sm:text-sm tabular-nums px-2 py-1 rounded-[4px] shrink-0 ${
-                  !hasCartItems || invoiceTotal <= 0 || isCashUnderpaid
+                  !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange) || isCashUnderpaid
                     ? 'bg-[#E2E8F0] text-[#94A3B8]'
                     : 'bg-black/20 text-white'
                 }`}
@@ -582,10 +623,10 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={onFastCard}
-              disabled={!hasCartItems || invoiceTotal <= 0}
+              disabled={!hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange)}
               title="دفع إلكتروني بالبطاقة البنكية (F4)"
               className={`pos-touch-btn min-h-[56px] flex items-center justify-between px-3 transition-all cursor-pointer ${
-                !hasCartItems || invoiceTotal <= 0
+                !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange)
                   ? 'bg-[#F4F5F7] border border-[#E0E0E0] text-[#94A3B8] cursor-not-allowed'
                   : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
               }`}
@@ -593,7 +634,7 @@ export const Payment: React.FC<PaymentProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className={`h-9 w-9 rounded-md flex items-center justify-center shrink-0 ${
-                    !hasCartItems || invoiceTotal <= 0
+                    !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange)
                       ? 'bg-[#E2E8F0] text-[#94A3B8]'
                       : 'bg-white/15 text-white'
                   }`}
@@ -611,7 +652,7 @@ export const Payment: React.FC<PaymentProps> = ({
               </div>
               <div
                 className={`font-mono font-extrabold text-xs sm:text-sm tabular-nums px-2 py-1 rounded-[4px] shrink-0 ${
-                  !hasCartItems || invoiceTotal <= 0
+                  !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange)
                     ? 'bg-[#E2E8F0] text-[#94A3B8]'
                     : 'bg-white/15 text-white'
                 }`}

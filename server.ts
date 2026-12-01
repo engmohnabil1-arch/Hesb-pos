@@ -2000,7 +2000,7 @@ async function startServer() {
         const val = incomingData[key];
         if (!Array.isArray(val)) continue;
         hasDataMutation = true;
-        if (replaceKeys.has(key) || key === 'products' || key === 'customCategories' || key === 'tables' || key === 'kdsTickets' || key === 'pairedDevices') {
+        if (replaceKeys.has(key)) {
           nextData[key] = val.slice(0, limit);
         } else {
           nextData[key] = mergeByIdArray(nextData[key], val, limit);
@@ -2356,6 +2356,19 @@ async function startServer() {
     console.log(
       `[Hesba Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? 'production' : 'development'})`
     );
+    setTimeout(() => {
+      ensurePrivateCoreTemplateBuilt(__dirname, { rebuildIfStale: true })
+        .then((res) => {
+          if (res.rebuilt) {
+            console.log(
+              `[Hesba Vault] Rebuilt hesba-core-tpl.bin (${Math.round(res.sizeBytes / 1024)} KB, hash ${res.coreBundleHash})`
+            );
+          }
+        })
+        .catch((err) => {
+          console.warn('[Hesba Vault] Background core template warm-up skipped:', err);
+        });
+    }, 1500);
   });
 
   httpServer.on('error', (err) => {

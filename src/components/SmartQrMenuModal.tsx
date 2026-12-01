@@ -49,7 +49,7 @@ interface SmartQrMenuModalProps {
   openingFloat: number;
   currency: Currency;
   dialect: Dialect;
-  onSubmitCustomerQrOrder?: (order: Order) => void;
+  onSubmitCustomerQrOrder?: (order: Order) => { ok: boolean; errorMessage?: string } | void;
 }
 
 /**
@@ -176,6 +176,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   const [customerTableNum, setCustomerTableNum] = useState<string>('طاولة 3');
   const [customerName, setCustomerName] = useState<string>('');
   const [customerOrderSuccess, setCustomerOrderSuccess] = useState<string>('');
+  const [customerOrderError, setCustomerOrderError] = useState<string>('');
 
   // WhatsApp Owner Daily Summary State
   const [ownerPhone, setOwnerPhone] = useState<string>(() => {
@@ -413,8 +414,15 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
       ),
     };
 
+    setCustomerOrderError('');
     if (onSubmitCustomerQrOrder) {
-      onSubmitCustomerQrOrder(newQrOrder);
+      const submitRes = onSubmitCustomerQrOrder(newQrOrder);
+      if (submitRes && submitRes.ok === false) {
+        setCustomerOrderError(
+          submitRes.errorMessage || 'تعذر إرسال الطلب — تحقق من توفر الخامات بالمخزن أو تفعيل النظام.'
+        );
+        return;
+      }
     }
     setCustomerCart([]);
     setCustomerOrderSuccess(
@@ -901,6 +909,12 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                     {customerCart.reduce((s, i) => s + i.quantity, 0)} قطع
                   </span>
                 </div>
+
+                {customerOrderError && (
+                  <div className="rounded-lg bg-rose-50 border border-rose-300 p-3 text-xs font-semibold text-rose-900">
+                    {customerOrderError}
+                  </div>
+                )}
 
                 {customerOrderSuccess && (
                   <div className="rounded-lg bg-emerald-50 border border-emerald-300 p-3 text-xs font-semibold text-emerald-900 flex items-center gap-2">

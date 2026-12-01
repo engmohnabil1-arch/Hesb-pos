@@ -33,7 +33,21 @@ interface KdsViewProps {
   ) => void;
 }
 
-const classifyItemStation = (name: string): 'bar' | 'kitchen' | 'pastry' => {
+const classifyItemStation = (
+  name: string,
+  category?: string
+): 'bar' | 'kitchen' | 'pastry' => {
+  const cat = (category || '').toLowerCase();
+  if (cat === 'pastries' || cat.includes('sweet') || cat.includes('pastr') || cat.includes('dessert') || cat.includes('bakery')) {
+    return 'pastry';
+  }
+  if (cat.includes('grill') || cat.includes('kitchen') || cat.includes('meal') || cat.includes('food') || cat.includes('burger') || cat.includes('pizza')) {
+    return 'kitchen';
+  }
+  if (cat === 'espresso_drinks' || cat === 'cold_signature' || cat === 'specialty_beans') {
+    return 'bar';
+  }
+
   const n = name.toLowerCase();
   if (
     n.includes('كيك') ||
@@ -54,7 +68,14 @@ const classifyItemStation = (name: string): 'bar' | 'kitchen' | 'pastry' => {
     n.includes('أرز بلبن') ||
     n.includes('أم علي') ||
     n.includes('حلويات') ||
-    n.includes('مخبوزات')
+    n.includes('مخبوزات') ||
+    n.includes('cake') ||
+    n.includes('waffle') ||
+    n.includes('crepe') ||
+    n.includes('croissant') ||
+    n.includes('brownie') ||
+    n.includes('donut') ||
+    n.includes('pastry')
   ) {
     return 'pastry';
   }
@@ -79,7 +100,15 @@ const classifyItemStation = (name: string): 'bar' | 'kitchen' | 'pastry' => {
     n.includes('طاجن') ||
     n.includes('حواوشي') ||
     n.includes('فاهيتا') ||
-    n.includes('كرسبي')
+    n.includes('كرسبي') ||
+    n.includes('burger') ||
+    n.includes('pizza') ||
+    n.includes('pasta') ||
+    n.includes('sandwich') ||
+    n.includes('steak') ||
+    n.includes('chicken') ||
+    n.includes('fries') ||
+    n.includes('grill')
   ) {
     return 'kitchen';
   }
@@ -107,6 +136,22 @@ export const KdsView: React.FC<KdsViewProps> = ({
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [checkedItemsMap, setCheckedItemsMap] = useState<Record<string, boolean>>({});
   const [recalledBanner, setRecalledBanner] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const ticker = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(ticker);
+  }, []);
+
+  const getTicketElapsedMinutes = (ticket: KdsTicket): number => {
+    if (ticket.createdAtIso) {
+      const createdTs = Date.parse(ticket.createdAtIso);
+      if (Number.isFinite(createdTs)) {
+        return Math.max(0, Math.floor((nowMs - createdTs) / 60_000));
+      }
+    }
+    return Math.max(0, ticket.elapsedMinutes || 0);
+  };
 
   const playKitchenBell = () => {
     try {
@@ -139,7 +184,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
       return false;
     }
     if (stationFilter === 'all') return true;
-    return t.items.some((item) => classifyItemStation(item.name) === stationFilter);
+    return t.items.some((item) => classifyItemStation(item.name, item.category) === stationFilter);
   });
 
   const activeTickets = stationMatchingTickets.filter((t) => t.status !== 'delivered');
@@ -148,7 +193,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
   const readyTicketsCount = stationMatchingTickets.filter((t) => t.status === 'ready').length;
   const deliveredTickets = stationMatchingTickets.filter((t) => t.status === 'delivered');
   const deliveredTicketsCount = deliveredTickets.length;
-  const lateTicketsCount = activeTickets.filter((t) => t.elapsedMinutes >= 7).length;
+  const lateTicketsCount = activeTickets.filter((t) => getTicketElapsedMinutes(t) >= 7).length;
 
   const displayedTickets = stationMatchingTickets.filter((t) => {
     if (statusFilter === 'active') return t.status !== 'delivered';
@@ -156,9 +201,8 @@ export const KdsView: React.FC<KdsViewProps> = ({
   });
 
   const handleRecallLastCompleted = () => {
-    const allDelivered = tickets.filter((t) => t.status === 'delivered');
-    if (allDelivered.length === 0) return;
-    const lastCompleted = allDelivered[0];
+    if (deliveredTickets.length === 0) return;
+    const lastCompleted = deliveredTickets[0];
     onUpdateTicketStatus(lastCompleted.id, 'ready');
     if (soundEnabled) playKitchenBell();
     setRecalledBanner(`تم استرجاع الطلب (${lastCompleted.orderNumber}) إلى شاشة التحضير الفورية`);
@@ -221,7 +265,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <button
               type="button"
               onClick={handleRecallLastCompleted}
-              disabled={tickets.filter((t) => t.status === 'delivered').length === 0}
+              disabled={deliveredTickets.length === 0}
               className="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border border-white/15 bg-[#162032] hover:bg-[#1E293B] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="استرجاع آخر طلب تم تسليمه بالخطأ إلى الشاشة النشطة"
             >
@@ -372,10 +416,11 @@ export const KdsView: React.FC<KdsViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
           {displayedTickets.map((ticket) => {
-            const isLate = ticket.elapsedMinutes >= 7 && ticket.status !== 'delivered';
+            const liveElapsedMinutes = getTicketElapsedMinutes(ticket);
+            const isLate = liveElapsedMinutes >= 7 && ticket.status !== 'delivered';
             const isMedium =
-              ticket.elapsedMinutes >= 4 &&
-              ticket.elapsedMinutes < 7 &&
+              liveElapsedMinutes >= 4 &&
+              liveElapsedMinutes < 7 &&
               ticket.status !== 'delivered';
 
             const headerBarColor =
@@ -401,7 +446,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
               stationFilter === 'all'
                 ? ticket.items
                 : ticket.items.filter(
-                    (it) => classifyItemStation(it.name) === stationFilter
+                    (it) => classifyItemStation(it.name, it.category) === stationFilter
                   );
 
             const statusLabel =
@@ -470,7 +515,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                         }`}
                       >
                         <Clock className="h-3 w-3" />
-                        <span>{ticket.elapsedMinutes} د</span>
+                        <span>{liveElapsedMinutes} د</span>
                       </span>
 
                       {ticket.status === 'preparing' || ticket.status === 'ready' ? (
@@ -486,7 +531,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                   {/* Tier 2: Ticket Line Items (Interactive 48px touch check-off per item for chef/barista) */}
                   <div className="divide-y divide-[#E5E7EB]">
                     {visibleItems.map((item, idx) => {
-                      const itemStation = classifyItemStation(item.name);
+                      const itemStation = classifyItemStation(item.name, item.category);
                       const isItemDone = !!checkedItemsMap[`${ticket.id}_${idx}`];
                       return (
                         <button
@@ -537,6 +582,12 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           {item.grind && (
                             <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-[4px] font-medium mr-8">
                               الطحن / التحضير: {item.grind}
+                            </div>
+                          )}
+
+                          {item.modifiersText && (
+                            <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-[4px] font-semibold mr-8">
+                              الإضافات: {item.modifiersText}
                             </div>
                           )}
 

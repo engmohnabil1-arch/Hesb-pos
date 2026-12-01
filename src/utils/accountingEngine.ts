@@ -19,6 +19,10 @@ export function isExternalAggregatorOrder(order: Invoice): boolean {
   return Boolean(order.aggregatorPlatform && order.aggregatorPlatform !== 'direct');
 }
 
+export function isOrderCountableSale(order: Invoice): boolean {
+  return order.status === 'completed' && !order.isRefundCreditNote;
+}
+
 export function getOrderItemUnitCost(item: CartItem): number {
   const matchedVariant = item.selectedVariantId
     ? item.product.variants?.find((v) => v.id === item.selectedVariantId)

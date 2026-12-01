@@ -55,7 +55,8 @@ interface ShiftClosingModalProps {
   canPayoutDirectly?: boolean;
   blindShiftClosing?: boolean;
   zReports?: ShiftZReport[];
-  onConfirmCloseShift: (report: ShiftZReport) => void;
+  onRequireActivatedLicense?: () => boolean;
+  onConfirmCloseShift: (report: ShiftZReport) => boolean | void;
   onFinalCashierShiftLogout?: () => void;
 }
 
@@ -83,6 +84,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
   managerPin = '',
   canPayoutDirectly = false,
   zReports = [],
+  onRequireActivatedLicense,
   onConfirmCloseShift,
   onFinalCashierShiftLogout,
 }) => {
@@ -197,6 +199,10 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       return;
     }
 
+    if (onRequireActivatedLicense && !onRequireActivatedLicense()) {
+      return;
+    }
+
     const newReport = closeShiftSessionAndBuildZReport({
       orders,
       zReports,
@@ -211,8 +217,11 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       notes,
     });
 
+    const confirmed = onConfirmCloseShift(newReport);
+    if (confirmed === false) {
+      return;
+    }
     setClosedReport(newReport);
-    onConfirmCloseShift(newReport);
     setSubmitted(true);
   };
 

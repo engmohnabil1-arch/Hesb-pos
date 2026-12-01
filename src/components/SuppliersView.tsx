@@ -24,8 +24,10 @@ import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   getSavedPrinterConfig,
@@ -97,26 +99,31 @@ interface SuppliersViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   storeName?: string;
   onAddSupplier: (supplier: Supplier) => void;
-  onPaySupplier: (supplierId: string, amount: number, paymentMethodLabel?: string) => void;
+  onPaySupplier: (
+    supplierId: string,
+    amount: number,
+    paymentMethodLabel?: string
+  ) => { ok: boolean; errorMessage?: string } | void;
   onReturnSupplierPurchase?: (
     supplierId: string,
     returnAmount: number,
     productId?: string,
     quantity?: number
-  ) => void;
+  ) => { ok: boolean; errorMessage?: string } | void;
   onReceivePurchaseOrder?: (
     supplierId: string,
     totalAmount: number,
     paidAmount: number,
-    items: { productId: string; quantity: number; unitCost: number }[]
-  ) => void;
+    items: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[]
+  ) => { ok: boolean; errorMessage?: string } | void;
   onReturnPurchaseOrder?: (
     supplierId: string,
     returnAmount: number,
     items: { productId: string; quantity: number }[]
-  ) => void;
+  ) => { ok: boolean; errorMessage?: string } | void;
 }
 
 export const SuppliersView: React.FC<SuppliersViewProps> = ({
@@ -125,6 +132,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   storeName = 'حِسبة POS & ERP',
   onAddSupplier,
   onPaySupplier,
@@ -144,6 +152,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   const [supplierPaymentMethod, setSupplierPaymentMethod] = useState<string>('نقدي من الخزينة');
   const [printableSupplierVoucher, setPrintableSupplierVoucher] =
     useState<ThermalSupplierVoucherData | null>(null);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
 
   // New Supplier Form
   const [newName, setNewName] = useState('');
@@ -179,16 +188,18 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
   const [returnUnitCost, setReturnUnitCost] = useState<number>(products[0]?.cost || 120);
   const [returnReason, setReturnReason] = useState<string>('مرتجع بضاعة غير مطابقة للمواصفات / قريبة الصلاحية');
 
-  // Purchase Invoices / GRN History State (Persisted in localStorage per businessType)
-  const [grnList, setGrnList] = useState<PurchaseInvoiceGRN[]>(() => {
-    try {
-      const saved = localStorage.getItem(`hisba_supplier_grn_v2_${businessType}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const buildInitialGrnList = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ): PurchaseInvoiceGRN[] => {
+    const saved = readSectorScopedHubState<PurchaseInvoiceGRN[] | null>(
+      'hisba_supplier_grn_v2',
+      targetBusinessType,
+      null,
+      targetSalonGender
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     const firstProd = products[0];
     const defaultQty = 20;
     const defaultCost = firstProd?.cost || 50;
@@ -217,17 +228,20 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         notes: 'توريد مطابق للمواصفات القياسية — تم الفحص والاستلام بالمخزن الرئيسي',
       },
     ];
-  });
+  };
 
-  const [ledgerEntries, setLedgerEntries] = useState<SupplierLedgerEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem(`hisba_supplier_ledger_v2_${businessType}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+  const buildInitialLedgerEntries = (
+    targetBusinessType: BusinessActivityMode,
+    targetSalonGender?: string
+  ): SupplierLedgerEntry[] => {
+    const saved = readSectorScopedHubState<SupplierLedgerEntry[] | null>(
+      'hisba_supplier_ledger_v2',
+      targetBusinessType,
+      null,
+      targetSalonGender
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(targetBusinessType, targetSalonGender)) return [];
     return [
       {
         id: 'sled-1',
@@ -250,42 +264,59 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         credit: 0,
       },
     ];
-  });
+  };
+
+  // Purchase Invoices / GRN History State (Persisted per businessType & salonGenderMode)
+  const [grnList, setGrnList] = useState<PurchaseInvoiceGRN[]>(() =>
+    buildInitialGrnList(businessType, salonGenderMode)
+  );
+
+  const [ledgerEntries, setLedgerEntries] = useState<SupplierLedgerEntry[]>(() =>
+    buildInitialLedgerEntries(businessType, salonGenderMode)
+  );
+
+  React.useEffect(() => {
+    setGrnList(buildInitialGrnList(businessType, salonGenderMode));
+    setLedgerEntries(buildInitialLedgerEntries(businessType, salonGenderMode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessType, salonGenderMode]);
 
   React.useEffect(() => {
     if (isResetInProgress()) return;
-    try {
-      const grnKey = `hisba_supplier_grn_v2_${businessType}`;
-      const ledgerKey = `hisba_supplier_ledger_v2_${businessType}`;
-      const grnSerialized = JSON.stringify(grnList);
-      const ledgerSerialized = JSON.stringify(ledgerEntries);
-      if (localStorage.getItem(grnKey) !== grnSerialized) {
-        localStorage.setItem(grnKey, grnSerialized);
-        notifySectorHubChanged(grnKey);
-      }
-      if (localStorage.getItem(ledgerKey) !== ledgerSerialized) {
-        localStorage.setItem(ledgerKey, ledgerSerialized);
-        notifySectorHubChanged(ledgerKey);
-      }
-    } catch (_e) {}
-  }, [grnList, ledgerEntries, businessType]);
+    writeSectorScopedHubState(
+      'hisba_supplier_grn_v2',
+      businessType,
+      grnList,
+      salonGenderMode
+    );
+    writeSectorScopedHubState(
+      'hisba_supplier_ledger_v2',
+      businessType,
+      ledgerEntries,
+      salonGenderMode
+    );
+  }, [grnList, ledgerEntries, businessType, salonGenderMode]);
 
   React.useEffect(() => {
+    const grnKey = getSectorScopedHubStorageKey(
+      'hisba_supplier_grn_v2',
+      businessType,
+      salonGenderMode
+    );
+    const ledgerKey = getSectorScopedHubStorageKey(
+      'hisba_supplier_ledger_v2',
+      businessType,
+      salonGenderMode
+    );
     const onHubsUpdated = () => {
-      const nextGrns = readEncryptedOrPlainHubState<PurchaseInvoiceGRN[] | null>(
-        `hisba_supplier_grn_v2_${businessType}`,
-        null
-      );
+      const nextGrns = readEncryptedOrPlainHubState<PurchaseInvoiceGRN[] | null>(grnKey, null);
       if (Array.isArray(nextGrns)) setGrnList(nextGrns);
-      const nextLedger = readEncryptedOrPlainHubState<SupplierLedgerEntry[] | null>(
-        `hisba_supplier_ledger_v2_${businessType}`,
-        null
-      );
+      const nextLedger = readEncryptedOrPlainHubState<SupplierLedgerEntry[] | null>(ledgerKey, null);
       if (Array.isArray(nextLedger)) setLedgerEntries(nextLedger);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, [businessType]);
+  }, [businessType, salonGenderMode]);
 
   // New GRN Form State
   const [selectedGrnSupplierId, setSelectedGrnSupplierId] = useState<string>(
@@ -344,7 +375,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       minute: '2-digit',
     });
 
-    onPaySupplier(selectedSupplierForPayment.id, paid, supplierPaymentMethod);
+    const res = onPaySupplier(selectedSupplierForPayment.id, paid, supplierPaymentMethod);
+    if (res && res.ok === false) {
+      setSupplierError(res.errorMessage || 'تعذر تسجيل سداد المورد.');
+      return;
+    }
+    setSupplierError(null);
     setLedgerEntries((prev) => [
       {
         id: `sled-${Date.now()}`,
@@ -426,22 +462,47 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     const targetProd = products.find((p) => p.id === returnProductId) || products[0];
     if (!targetSup || !targetProd || returnQty <= 0) return;
 
+    if (returnQty > targetProd.stock) {
+      setSupplierError(
+        `الكمية المرتجعة (${returnQty}) تتجاوز الرصيد المتاح بالمخزن للصنف "${targetProd.nameEg}" (${targetProd.stock} ${targetProd.unit}).`
+      );
+      return;
+    }
+
     const totalReturnVal = Number((returnQty * returnUnitCost).toFixed(2));
 
+    let res: { ok: boolean; errorMessage?: string } | void = undefined;
     if (onReturnPurchaseOrder) {
-      onReturnPurchaseOrder(targetSup.id, totalReturnVal, [
+      res = onReturnPurchaseOrder(targetSup.id, totalReturnVal, [
         { productId: targetProd.id, quantity: returnQty },
       ]);
     } else if (onReturnSupplierPurchase) {
-      onReturnSupplierPurchase(targetSup.id, totalReturnVal, targetProd.id, returnQty);
+      res = onReturnSupplierPurchase(targetSup.id, totalReturnVal, targetProd.id, returnQty);
     }
+
+    if (res && res.ok === false) {
+      setSupplierError(res.errorMessage || 'تعذر اعتماد مرتجع المشتريات.');
+      return;
+    }
+
+    setSupplierError(null);
+    const year = new Date().getFullYear();
+    const retPrefix = `RET-${year}-`;
+    let maxRetSeq = 0;
+    for (const entry of ledgerEntries) {
+      if (typeof entry.refNumber === 'string' && entry.refNumber.startsWith(retPrefix)) {
+        const parsed = parseInt(entry.refNumber.slice(retPrefix.length), 10);
+        if (Number.isFinite(parsed) && parsed > maxRetSeq) maxRetSeq = parsed;
+      }
+    }
+    const nextRetNumber = `${retPrefix}${String(maxRetSeq + 1).padStart(3, '0')}`;
 
     setLedgerEntries((prev) => [
       {
         id: `sled-ret-${Date.now()}`,
         supplierId: targetSup.id,
         date: new Date().toISOString().split('T')[0],
-        refNumber: `RET-${Math.floor(1000 + Math.random() * 9000)}`,
+        refNumber: nextRetNumber,
         type: 'purchase_return',
         description: `مرتجع مشتريات: ${returnQty} ${targetProd.unit} × ${targetProd.nameEg} (${returnReason})`,
         debit: totalReturnVal,
@@ -503,9 +564,44 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       suppliers.find((s) => s.id === selectedGrnSupplierId) || suppliers[0];
     if (!targetSupplier || grnLines.length === 0) return;
 
+    if (grnPaidAmount > grnTotalAmount) {
+      setSupplierError('لا يمكن أن يتجاوز المبلغ المسدد نقداً إجمالي قيمة فاتورة المشتريات.');
+      return;
+    }
+
+    if (onReceivePurchaseOrder) {
+      const res = onReceivePurchaseOrder(
+        targetSupplier.id,
+        grnTotalAmount,
+        grnPaidAmount,
+        grnLines.map((l) => ({
+          productId: l.productId,
+          quantity: l.quantity,
+          unitCost: l.unitCost,
+          expiryDate: l.expiryDate || undefined,
+        }))
+      );
+      if (res && res.ok === false) {
+        setSupplierError(res.errorMessage || 'تعذر اعتماد إذن الاستلام وتحديث المخزون.');
+        return;
+      }
+    }
+
+    setSupplierError(null);
+    const year = new Date().getFullYear();
+    const grnPrefix = `GRN-${year}-`;
+    let maxGrnSeq = 99;
+    for (const g of grnList) {
+      if (typeof g.grnNumber === 'string' && g.grnNumber.startsWith(grnPrefix)) {
+        const parsed = parseInt(g.grnNumber.slice(grnPrefix.length), 10);
+        if (Number.isFinite(parsed) && parsed > maxGrnSeq) maxGrnSeq = parsed;
+      }
+    }
+    const nextGrnNumber = `${grnPrefix}${String(maxGrnSeq + 1).padStart(3, '0')}`;
+
     const newGrn: PurchaseInvoiceGRN = {
       id: `grn-${Date.now()}`,
-      grnNumber: `GRN-2026-${100 + grnList.length}`,
+      grnNumber: nextGrnNumber,
       supplierId: targetSupplier.id,
       supplierName: targetSupplier.name,
       date: new Date().toISOString().split('T')[0],
@@ -545,19 +641,6 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     }
     setLedgerEntries((prev) => [...newEntries, ...prev]);
 
-    if (onReceivePurchaseOrder) {
-      onReceivePurchaseOrder(
-        targetSupplier.id,
-        grnTotalAmount,
-        grnPaidAmount,
-        grnLines.map((l) => ({
-          productId: l.productId,
-          quantity: l.quantity,
-          unitCost: l.unitCost,
-        }))
-      );
-    }
-
     setShowGrnModal(false);
     setActiveTab('grn');
     setGrnNotes('');
@@ -583,6 +666,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                setSupplierError(null);
                 setSelectedGrnSupplierId(suppliers[0]?.id || '');
                 setGrnPaidAmount(0);
                 setShowGrnModal(true);
@@ -596,6 +680,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                setSupplierError(null);
                 setReturnSupplierId(suppliers[0]?.id || '');
                 setReturnProductId(products[0]?.id || '');
                 setReturnUnitCost(products[0]?.cost || 100);
@@ -618,6 +703,19 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           </div>
         }
       />
+
+      {supplierError && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs flex items-center justify-between gap-3">
+          <span>{supplierError}</span>
+          <button
+            type="button"
+            onClick={() => setSupplierError(null)}
+            className="text-rose-700 hover:text-rose-900 font-extrabold px-2 cursor-pointer"
+          >
+            إغلاق
+          </button>
+        </div>
+      )}
 
       {/* Sub-navigation Tabs */}
       <div className="md3-segmented overflow-x-auto no-scrollbar max-w-full">
@@ -895,6 +993,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         maxWidthClass="max-w-3xl"
       >
         <form onSubmit={handleConfirmGrnSubmit} className="space-y-4 text-xs">
+          {supplierError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+              {supplierError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[#334155] font-semibold mb-1">
@@ -1504,6 +1607,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleReturnSubmit} className="space-y-3 text-xs">
+          {supplierError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+              {supplierError}
+            </div>
+          )}
           <div>
             <label className="block text-[#334155] font-bold mb-1">المورد:</label>
             <select

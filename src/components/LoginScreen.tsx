@@ -334,11 +334,44 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // Modals
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
 
-  const triggerError = (msg: string) => {
+  const triggerError = useCallback((msg: string) => {
     setErrorMsg(msg);
     setIsPinShaking(true);
     setTimeout(() => setIsPinShaking(false), 500);
-  };
+  }, []);
+
+  const resetAuthThrottle = useCallback(() => {
+    try {
+      sessionStorage.removeItem('hisba_auth_fails');
+      sessionStorage.removeItem('hisba_auth_lockout_until');
+    } catch {}
+    setFailedAttempts(0);
+    setLockoutRemaining(0);
+  }, []);
+
+  const recordAuthFailure = useCallback(
+    (failurePrefix: string) => {
+      const nextFails = failedAttempts + 1;
+      setFailedAttempts(nextFails);
+      try {
+        sessionStorage.setItem('hisba_auth_fails', String(nextFails));
+      } catch {}
+
+      if (nextFails >= 5) {
+        const penaltySeconds = nextFails >= 10 ? 300 : nextFails >= 7 ? 60 : 30;
+        const unlockAt = Date.now() + penaltySeconds * 1000;
+        try {
+          sessionStorage.setItem('hisba_auth_lockout_until', String(unlockAt));
+        } catch {}
+        setLockoutRemaining(penaltySeconds);
+        triggerError(`تم تجميد لوحة الدخول مؤقتاً لمدة ${penaltySeconds} ثانية لمنع هجمات التخمين`);
+      } else {
+        const remainingAttempts = 5 - nextFails;
+        triggerError(`${failurePrefix} — يتبقى ${remainingAttempts} محاولات قبل الإيقاف المؤقت`);
+      }
+    },
+    [failedAttempts, triggerError]
+  );
 
   // Quick cash float adder
   const handleAddFloatAmount = (amount: number) => {
@@ -374,14 +407,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         ? lockedOpeningFloat
         : parsedFloat;
 
-    const onAuthSuccess = () => {
-      try {
-        sessionStorage.removeItem('hisba_auth_fails');
-        sessionStorage.removeItem('hisba_auth_lockout_until');
-      } catch {}
-      setFailedAttempts(0);
-      setLockoutRemaining(0);
-    };
+    const onAuthSuccess = resetAuthThrottle;
 
     const matchesAdminPass = verifyPinInput(cleanPin, adminPin, 'admin');
     const matchesManagerPass = verifyPinInput(cleanPin, managerPin, 'manager');
@@ -546,28 +572,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
 
     // Rate Limiting Failure Throttle
-    const nextFails = failedAttempts + 1;
-    setFailedAttempts(nextFails);
-    try {
-      sessionStorage.setItem('hisba_auth_fails', String(nextFails));
-    } catch {}
-
-    if (nextFails >= 5) {
-      const penaltySeconds = nextFails >= 10 ? 300 : nextFails >= 7 ? 60 : 30;
-      const unlockAt = Date.now() + penaltySeconds * 1000;
-      try {
-        sessionStorage.setItem('hisba_auth_lockout_until', String(unlockAt));
-      } catch {}
-      setLockoutRemaining(penaltySeconds);
-      triggerError(`تم تجميد لوحة الدخول مؤقتاً لمدة ${penaltySeconds} ثانية لمنع هجمات التخمين`);
-    } else {
-      const remainingAttempts = 5 - nextFails;
-      triggerError(`رمز PIN غير صحيح — يتبقى ${remainingAttempts} محاولات قبل الإيقاف المؤقت`);
-    }
+    recordAuthFailure('رمز PIN غير صحيح');
     setPinDigits('');
   }, [
     lockoutRemaining,
-    failedAttempts,
     isPosDeviceRemotelyDeactivated,
     openingFloatInput,
     isTemporaryBreakLock,
@@ -584,6 +592,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     activeBranch,
     lockedCashierName,
     loginMeta.defaultCashierDisplay,
+    resetAuthThrottle,
+    recordAuthFailure,
+    triggerError,
   ]);
 
   // Tactile PIN Pad Handler
@@ -642,34 +653,67 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [showTextLoginForm, handlePinDigitPress, pinDigits, verifyAndSubmitPin]);
 
-  // Handle Form Submit for Text-based credentials
+  // Handle Form Submit for Text-based credentials (protected by lockout + username verification)
   const handleAdminTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
+    if (lockoutRemaining > 0) {
+      triggerError(`تم تجميد لوحة الدخول مؤقتاً لحماية النظام (${lockoutRemaining} ثانية)`);
+      return;
+    }
+
+    if (isPosDeviceRemotelyDeactivated) {
+      triggerError('هذا الجهاز موقوف من الإدارة — أدخل كود التفعيل أولاً');
+      return;
+    }
+
+    const cleanUsername = adminUsername.trim().toLowerCase();
     const cleanPass = adminPassword.trim();
 
+    if (!cleanUsername) {
+      triggerError('يرجى إدخال اسم المستخدم');
+      return;
+    }
     if (!cleanPass) {
       triggerError('يرجى إدخال كلمة المرور');
       return;
     }
 
+    const parsedFloat = Math.max(0, parseFloat(openingFloatInput) || 0);
+    const resolvedFloat =
+      isTemporaryBreakLock && lockedOpeningFloat !== undefined
+        ? lockedOpeningFloat
+        : parsedFloat;
+
+    const isOwnerAlias =
+      cleanUsername === 'admin' ||
+      cleanUsername === 'owner' ||
+      cleanUsername === 'المالك' ||
+      cleanUsername === 'المدير العام';
+    const isManagerAlias =
+      cleanUsername === 'manager' ||
+      cleanUsername === 'المدير' ||
+      cleanUsername === 'مدير الفرع';
+
     const matchesAdminPass = verifyPinInput(cleanPass, adminPin, 'admin');
-    if (matchesAdminPass) {
+    if (isOwnerAlias && matchesAdminPass) {
+      resetAuthThrottle();
+      setAdminPassword('');
       if (dedicatedMode === 'pos') {
+        const finalCashierName =
+          isTemporaryBreakLock && lockedCashierName
+            ? lockedCashierName
+            : selectedCashier.name || 'مدير النظام (كاشير)';
         if (onLoginSuccess) {
           onLoginSuccess({
             role: 'admin',
-            cashierName: selectedCashier.name || 'مدير النظام (كاشير)',
-            openingFloat: Math.max(0, parseFloat(openingFloatInput) || 0),
+            cashierName: finalCashierName,
+            openingFloat: resolvedFloat,
             targetTab: 'pos',
           });
         } else if (onLoginAsCashier) {
-          onLoginAsCashier(
-            selectedCashier.name || 'مدير النظام (كاشير)',
-            Math.max(0, parseFloat(openingFloatInput) || 0),
-            activeBranch
-          );
+          onLoginAsCashier(finalCashierName, resolvedFloat, activeBranch);
         }
         return;
       }
@@ -699,7 +743,87 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    triggerError('بيانات الدخول غير صحيحة، يرجى مراجعة كلمة المرور');
+    const matchesManagerPass = verifyPinInput(cleanPass, managerPin, 'manager');
+    if (isManagerAlias && matchesManagerPass) {
+      resetAuthThrottle();
+      setAdminPassword('');
+      const finalManagerName =
+        isTemporaryBreakLock && lockedCashierName
+          ? lockedCashierName
+          : 'مدير الفرع المناوب';
+      if (onLoginSuccess) {
+        onLoginSuccess({
+          role: 'manager',
+          cashierName: finalManagerName,
+          openingFloat: resolvedFloat,
+          targetTab:
+            dedicatedMode === 'pos'
+              ? 'pos'
+              : dedicatedMode === 'kds'
+              ? 'kds'
+              : 'dashboard',
+        });
+      } else if (onLoginAsCashier) {
+        onLoginAsCashier(finalManagerName, resolvedFloat, activeBranch);
+      }
+      return;
+    }
+
+    const matchedEmployee = employees.find((emp) => {
+      const empUser = (emp.username || '').trim().toLowerCase();
+      const empName = emp.name.trim().toLowerCase();
+      return (empUser && empUser === cleanUsername) || empName === cleanUsername;
+    });
+
+    if (matchedEmployee) {
+      const hasCustomPass = Boolean(matchedEmployee.password && matchedEmployee.password.trim());
+      const matchesCashierDefault = verifyPinInput(cleanPass, cashierPin, 'cashier');
+      const isEmpValid = hasCustomPass
+        ? verifyPinInput(cleanPass, matchedEmployee.password, 'cashier')
+        : matchesCashierDefault;
+      if (isEmpValid) {
+        const resolvedRole: UserRole =
+          matchedEmployee.role === 'branch_manager'
+            ? 'manager'
+            : matchedEmployee.role === 'accountant'
+            ? 'accountant'
+            : 'cashier';
+
+        if (dedicatedMode === 'admin' && resolvedRole !== 'manager') {
+          recordAuthFailure('شاشة الإدارة مخصصة للمالك ومدير الفرع فقط');
+          setAdminPassword('');
+          return;
+        }
+
+        resetAuthThrottle();
+        setAdminPassword('');
+        if (onLoginSuccess) {
+          onLoginSuccess({
+            role: resolvedRole,
+            cashierName: matchedEmployee.name,
+            openingFloat: resolvedFloat,
+            targetTab:
+              dedicatedMode === 'kds'
+                ? 'kds'
+                : dedicatedMode === 'pos'
+                ? 'pos'
+                : dedicatedMode === 'admin'
+                ? 'dashboard'
+                : resolvedRole === 'accountant'
+                ? 'reports'
+                : resolvedRole === 'manager'
+                ? 'dashboard'
+                : 'pos',
+          });
+        } else if (onLoginAsCashier) {
+          onLoginAsCashier(matchedEmployee.name, resolvedFloat, activeBranch);
+        }
+        return;
+      }
+    }
+
+    recordAuthFailure('اسم المستخدم أو كلمة المرور غير صحيحة');
+    setAdminPassword('');
   };
 
   // Time formatting

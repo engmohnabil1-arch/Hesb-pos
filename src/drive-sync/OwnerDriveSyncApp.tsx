@@ -2079,9 +2079,27 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       فحص الخزنة...
                     </span>
                   ) : vaultStatus?.coreBundleReady ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 inline-flex items-center gap-1.5 font-mono tabular-nums">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      Core Ready ({Math.round(vaultStatus.coreBundleSizeBytes / 1024)} KB)
+                    <span
+                      className={`px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 font-mono tabular-nums ${
+                        vaultStatus.coreBundleStale
+                          ? 'bg-amber-50 border-amber-200 text-amber-800'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                      title={
+                        vaultStatus.coreBundleUpdatedAt
+                          ? `آخر بناء للنواة: ${new Date(vaultStatus.coreBundleUpdatedAt).toLocaleString('ar-EG')}`
+                          : undefined
+                      }
+                    >
+                      <ShieldCheck
+                        className={`h-3.5 w-3.5 ${
+                          vaultStatus.coreBundleStale ? 'text-amber-600' : 'text-emerald-600'
+                        }`}
+                      />
+                      <span>
+                        {vaultStatus.coreBundleStale ? 'Core Stale' : 'Core Fresh'} ({Math.round(vaultStatus.coreBundleSizeBytes / 1024)} KB
+                        {vaultStatus.coreBundleHash ? ` · ${vaultStatus.coreBundleHash.slice(0, 8)}` : ''})
+                      </span>
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 inline-flex items-center gap-1.5">

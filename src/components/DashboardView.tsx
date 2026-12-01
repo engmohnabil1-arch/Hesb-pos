@@ -44,6 +44,7 @@ import {
   Order,
   Product,
   Expense,
+  Branch,
   Currency,
   Dialect,
   ActiveTab,
@@ -89,6 +90,7 @@ interface DashboardViewProps {
   dialect: Dialect;
   cashierName?: string;
   branchName?: string;
+  branches?: Branch[];
   storeName?: string;
   onSaveStoreName?: (newName: string) => void;
   openingFloat?: number;
@@ -119,6 +121,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   currency,
   dialect,
   branchName = 'الفرع الرئيسي',
+  branches = [],
   storeName = '',
   cashierName,
   onSaveStoreName,
@@ -140,10 +143,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenCloudModal,
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
+  const [branchScope, setBranchScope] = useState<'current_branch' | 'all_branches'>('current_branch');
+  const scopedOrders = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !branchName
+        ? orders
+        : orders.filter((o) => !o.branch || o.branch === branchName),
+    [orders, branchScope, branchName]
+  );
+  const scopedExpenses = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !branchName
+        ? expenses
+        : expenses.filter((e) => !e.branch || e.branch === branchName),
+    [expenses, branchScope, branchName]
+  );
+  const scopedZReports = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !branchName
+        ? zReports
+        : zReports.filter((z) => !z.branch || z.branch === branchName),
+    [zReports, branchScope, branchName]
+  );
   const [dashTab, setDashTab] = useState<
     'zreports' | 'top_items' | 'menu_matrix' | 'orders' | 'hours' | 'advisor'
   >('zreports');
-  const advisorReport = analyzeBusinessAdvisor(products, orders);
+  const advisorReport = analyzeBusinessAdvisor(products, scopedOrders);
   const [selectedZReport, setSelectedZReport] = useState<ShiftZReport | null>(null);
   const [matrixFilter, setMatrixFilter] = useState<
     'all' | 'stars' | 'plowhorses' | 'puzzles' | 'dogs'
@@ -176,8 +201,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     businessType === 'cafe_only' ||
     businessType === 'both';
 
-  const completedOrders = orders.filter((o) => o.status === 'completed');
-  const refundedOrders = orders.filter((o) => o.status === 'refunded' && !o.isRefundCreditNote);
+  const completedOrders = scopedOrders.filter((o) => o.status === 'completed');
+  const refundedOrders = scopedOrders.filter((o) => o.status === 'refunded' && !o.isRefundCreditNote);
 
   const totalRevenue = completedOrders.reduce((sum, o) => sum + getEffectiveOrderTotal(o), 0);
   const totalTaxCollected = completedOrders.reduce((sum, o) => sum + getEffectiveOrderTax(o), 0);
@@ -190,7 +215,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     0
   );
   // Supplier purchase & inventory GRN payouts settle payables/inventory and must not double-count COGS in P&L
-  const totalExpenses = expenses
+  const totalExpenses = scopedExpenses
     .filter(isOperatingExpense)
     .reduce((sum, e) => sum + e.amount, 0);
 
@@ -217,17 +242,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const todayRevenue = todayOrders.reduce((s, o) => s + getEffectiveOrderTotal(o), 0);
   const todayTicketValue = todayOrders.length > 0 ? todayRevenue / todayOrders.length : 0;
 
-  const openShiftDrawerExpenses = getOpenShiftDrawerExpenses(expenses, zReports, branchName);
+  const activeScopeBranchFilter = branchScope === 'all_branches' ? '' : branchName;
+  const openShiftDrawerExpenses = getOpenShiftDrawerExpenses(
+    scopedExpenses,
+    scopedZReports,
+    activeScopeBranchFilter
+  );
   const openShiftDrawerExpensesSum = openShiftDrawerExpenses.reduce((s, e) => s + e.amount, 0);
   const openShiftSummary = calculateShiftExpectedSummary({
-    orders,
-    zReports,
-    branchName,
+    orders: scopedOrders,
+    zReports: scopedZReports,
+    branchName: activeScopeBranchFilter,
     openingFloat,
     totalExpensesAndPayouts: openShiftDrawerExpensesSum,
   });
   const expectedDrawerCash = openShiftSummary.expectedCashInDrawer;
-  const creditOutstanding = orders.reduce((s, o) => s + getOrderCreditReceivable(o), 0);
+  const creditOutstanding = scopedOrders.reduce((s, o) => s + getOrderCreditReceivable(o), 0);
   const outOfStockCount = products.filter((p) => p.stock <= 0).length;
   const nowHour = nowDate.getHours();
 
@@ -434,7 +464,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? menuMatrixItems
       : menuMatrixItems.filter((i) => i.quadrant === matrixFilter);
 
-  const filteredRecentOrders = orders.filter((o) => {
+  const filteredRecentOrders = scopedOrders.filter((o) => {
     if (!orderSearch.trim()) return true;
     const q = orderSearch.trim().toLowerCase();
     return (
@@ -563,12 +593,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         recentOrders={
           liveFeedState && liveFeedState.recentOrders.length > 0
             ? liveFeedState.recentOrders
-            : orders
+            : scopedOrders
         }
         recentZReports={
           liveFeedState && liveFeedState.recentZReports.length > 0
             ? liveFeedState.recentZReports
-            : zReports
+            : scopedZReports
         }
         recentAuditLogs={liveFeedState?.recentAuditLogs || []}
         feedTruncation={liveFeedState?.feedTruncation}
@@ -597,6 +627,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span className="font-semibold text-white">
                   {draftStoreName.trim() || storeName || branchName}
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="px-2 py-0.5 rounded bg-white/10 text-emerald-300 font-bold text-[11px]">
+                  {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span>
@@ -633,6 +667,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {branches.length > 1 && (
+                <div className="inline-flex rounded-[4px] bg-[#162032] border border-white/15 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setBranchScope('current_branch')}
+                    className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+                      branchScope === 'current_branch'
+                        ? 'bg-emerald-500 text-[#0F172A]'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    الفرع الحالي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBranchScope('all_branches')}
+                    className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+                      branchScope === 'all_branches'
+                        ? 'bg-emerald-500 text-[#0F172A]'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    كل الفروع ({branches.length})
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
@@ -993,8 +1053,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ROW 2: EXECUTIVE FINANCIAL CHARTS
          ===================================================================== */}
       <ExecutiveFinancialCharts
-        orders={orders}
-        expenses={expenses}
+        orders={scopedOrders}
+        expenses={scopedExpenses}
         products={products}
         currency={currency}
         dialect={dialect}
@@ -1096,7 +1156,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {[
                 {
                   id: 'zreports',
-                  label: `تقارير الورديات (${zReports.length})`,
+                  label: `تقارير الورديات (${scopedZReports.length})`,
                   icon: FileCheck2,
                 },
                 { id: 'top_items', label: isGym ? 'الأعلى اشتراكاً ومبيعاً' : 'الأعلى مبيعاً', icon: Award },
@@ -1121,7 +1181,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     : 'هندسة المنيو',
                   icon: TrendingUp,
                 },
-                { id: 'orders', label: isEn ? `Orders Log (${orders.length})` : `سجل الفواتير (${orders.length})`, icon: ShoppingBag },
+                { id: 'orders', label: isEn ? `Orders Log (${scopedOrders.length})` : `سجل الفواتير (${scopedOrders.length})`, icon: ShoppingBag },
                 { id: 'hours', label: isEn ? 'Peak Hours' : 'ساعات الذروة', icon: Clock },
                 { id: 'advisor', label: isEn ? 'Smart Advisor' : 'المستشار الذكي', icon: Lightbulb },
               ].map((t) => {
@@ -1170,7 +1230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 0: CLOSED SHIFT Z-REPORTS TABLE */}
           {dashTab === 'zreports' && (
             <div className="p-4 sm:p-5 space-y-3">
-              {zReports.length === 0 ? (
+              {scopedZReports.length === 0 ? (
                 <EmptyStateView
                   icon={<FileCheck2 className="h-5 w-5" />}
                   title="لا توجد ورديات مقفلة حتى الآن"
@@ -1179,7 +1239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ) : (
                 <CarbonDataTableShell
                   title="سجل تقارير تقفيل الورديات (Z-Reports)"
-                  meta={`${zReports.length} وردية`}
+                  meta={`${scopedZReports.length} وردية`}
                   density={tableDensity}
                   onToggleDensity={() =>
                     setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
@@ -1208,7 +1268,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="text-[#334155]">
-                      {zReports.map((zr) => {
+                      {scopedZReports.map((zr) => {
                         const totalExpected =
                           zr.totalExpectedAllMethods ??
                           zr.expectedCash + zr.visaTotal + zr.instapayTotal;

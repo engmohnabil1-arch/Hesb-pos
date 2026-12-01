@@ -20,8 +20,11 @@ import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  resolveHubSectorSuffix,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   getSavedPrinterConfig,
@@ -98,6 +101,9 @@ interface WholesaleViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
+  taxRatePercent?: number;
+  taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
   storeName?: string;
   onAddCustomer: (customer: WholesaleCustomer) => void;
   onRecordWholesaleSale: (
@@ -106,13 +112,14 @@ interface WholesaleViewProps {
     beanName: string,
     weightKg: number,
     productId?: string,
-    productQty?: number
-  ) => void;
+    productQty?: number,
+    taxMeta?: { includesVat?: boolean; vatPercent?: number }
+  ) => { ok: boolean; errorMessage?: string } | void;
   onCollectPayment: (
     customerId: string,
     amount: number,
     paymentMethodLabel?: string
-  ) => void;
+  ) => { ok: boolean; errorMessage?: string } | void;
 }
 
 const INITIAL_QUOTATIONS: B2BQuotation[] = [
@@ -156,6 +163,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
+  taxRatePercent = 14,
+  taxPricingMode = 'tax_exclusive',
   storeName = 'حِسبة POS & ERP',
   onAddCustomer,
   onRecordWholesaleSale,
@@ -179,23 +189,25 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const actTheme = getActivityThemeConfig(businessType);
 
   const [quotations, setQuotations] = useState<B2BQuotation[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_b2b_quotations_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<B2BQuotation[] | null>(
+      'hisba_b2b_quotations_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
     if (isDemoTransactionsClearedFor(businessType)) return [];
     return INITIAL_QUOTATIONS;
   });
 
   const saveQuotations = (updated: B2BQuotation[]) => {
     setQuotations(updated);
-    try {
-      localStorage.setItem('hisba_b2b_quotations_v1', JSON.stringify(updated));
-      notifySectorHubChanged('hisba_b2b_quotations_v1');
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      'hisba_b2b_quotations_v1',
+      businessType,
+      updated,
+      salonGenderMode
+    );
   };
 
   const [selectedCustomerForSale, setSelectedCustomerForSale] =
@@ -206,13 +218,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     useState<WholesaleCustomer | null>(null);
 
   const [customerLedger, setCustomerLedger] = useState<WholesaleLedgerEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_wholesale_ledger_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<WholesaleLedgerEntry[] | null>(
+      'hisba_wholesale_ledger_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
     if (isDemoTransactionsClearedFor(businessType)) return [];
     return [
       {
@@ -249,32 +261,66 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   });
 
   React.useEffect(() => {
-    if (isResetInProgress()) return;
-    try {
-      const serialized = JSON.stringify(customerLedger);
-      if (localStorage.getItem('hisba_wholesale_ledger_v1') !== serialized) {
-        localStorage.setItem('hisba_wholesale_ledger_v1', serialized);
-        notifySectorHubChanged('hisba_wholesale_ledger_v1');
-      }
-    } catch (_e) {}
-  }, [customerLedger]);
+    const nextQuotes = readSectorScopedHubState<B2BQuotation[] | null>(
+      'hisba_b2b_quotations_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(nextQuotes)) {
+      setQuotations(nextQuotes);
+    } else {
+      setQuotations(isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_QUOTATIONS);
+    }
+    const nextLedger = readSectorScopedHubState<WholesaleLedgerEntry[] | null>(
+      'hisba_wholesale_ledger_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(nextLedger)) {
+      setCustomerLedger(nextLedger);
+    } else {
+      setCustomerLedger([]);
+    }
+  }, [businessType, salonGenderMode]);
 
   React.useEffect(() => {
+    if (isResetInProgress()) return;
+    writeSectorScopedHubState(
+      'hisba_wholesale_ledger_v1',
+      businessType,
+      customerLedger,
+      salonGenderMode
+    );
+  }, [customerLedger, businessType, salonGenderMode]);
+
+  React.useEffect(() => {
+    const quotesKey = getSectorScopedHubStorageKey(
+      'hisba_b2b_quotations_v1',
+      businessType,
+      salonGenderMode
+    );
+    const ledgerKey = getSectorScopedHubStorageKey(
+      'hisba_wholesale_ledger_v1',
+      businessType,
+      salonGenderMode
+    );
     const onHubsUpdated = () => {
       const nextQuotes = readEncryptedOrPlainHubState<B2BQuotation[] | null>(
-        'hisba_b2b_quotations_v1',
+        quotesKey,
         null
       );
       if (Array.isArray(nextQuotes)) setQuotations(nextQuotes);
       const nextLedger = readEncryptedOrPlainHubState<WholesaleLedgerEntry[] | null>(
-        'hisba_wholesale_ledger_v1',
+        ledgerKey,
         null
       );
       if (Array.isArray(nextLedger)) setCustomerLedger(nextLedger);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+  }, [businessType, salonGenderMode]);
 
   const [bizName, setBizName] = useState('');
   const [contactName, setContactName] = useState('');
@@ -314,7 +360,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [quoteQty, setQuoteQty] = useState<number>(15);
   const [quoteUnitPrice, setQuoteUnitPrice] = useState<number>(850);
   const [quoteDiscountPct, setQuoteDiscountPct] = useState<number>(10);
-  const [quoteVatPct, setQuoteVatPct] = useState<number>(14);
+  const [quoteVatPct, setQuoteVatPct] = useState<number>(
+    taxPricingMode === 'tax_inclusive' ? 0 : taxRatePercent
+  );
   const [quoteValidUntil, setQuoteValidUntil] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
@@ -335,7 +383,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         if (Number.isFinite(parsed) && parsed > maxSeq) maxSeq = parsed;
       }
     }
-    const seqStorageKey = `hisba_ws_seq_${prefix}_${year}`;
+    const suffix = resolveHubSectorSuffix(businessType, salonGenderMode);
+    const seqStorageKey = `hisba_ws_seq_${suffix}_${prefix}_${year}`;
     let storedSeq = 0;
     try {
       storedSeq = parseInt(localStorage.getItem(seqStorageKey) || '0', 10) || 0;
@@ -400,10 +449,14 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       return;
     }
 
+    const effectiveTaxPct =
+      taxPricingMode === 'tax_inclusive' ? 0 : Math.max(0, Number(taxRatePercent) || 0);
     const rawTotal = multiplyMoney(pricePerKg, saleWeightKg);
     const discount = percentOfMoney(rawTotal, selectedCustomerForSale.discountRate);
     const netTotal = subtractMoney(rawTotal, discount);
-    const projectedBalance = addMoney(selectedCustomerForSale.balanceDue, netTotal);
+    const vatAmt = effectiveTaxPct > 0 ? percentOfMoney(netTotal, effectiveTaxPct) : 0;
+    const grossTotal = addMoney(netTotal, vatAmt);
+    const projectedBalance = addMoney(selectedCustomerForSale.balanceDue, grossTotal);
 
     if (
       selectedCustomerForSale.creditLimit > 0 &&
@@ -417,18 +470,24 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       return;
     }
 
-    setWholesaleError(null);
     const qtyToDeduct = selectedSaleProductId !== 'custom' ? saleWeightKg : undefined;
-    const invoiceRef = nextSequentialWholesaleRef('B2B');
-
-    onRecordWholesaleSale(
+    const res = onRecordWholesaleSale(
       selectedCustomerForSale.id,
-      netTotal,
+      grossTotal,
       saleBeanName,
       saleWeightKg,
       selectedSaleProductId !== 'custom' ? selectedSaleProductId : undefined,
-      qtyToDeduct
+      qtyToDeduct,
+      { includesVat: true, vatPercent: effectiveTaxPct }
     );
+    if (res && res.ok === false) {
+      setWholesaleError(res.errorMessage || 'تعذر تسجيل الفاتورة الآجلة.');
+      return;
+    }
+
+    setWholesaleError(null);
+    const invoiceRef = nextSequentialWholesaleRef('B2B');
+
     setCustomerLedger((prev) => [
       {
         id: `wled-${Date.now()}`,
@@ -436,8 +495,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         date: new Date().toISOString().split('T')[0],
         refNumber: invoiceRef,
         type: 'invoice',
-        description: `فاتورة آجل (${invoiceRef}): ${saleWeightKg} × ${saleBeanName} (خصم ${selectedCustomerForSale.discountRate}%)`,
-        debit: netTotal,
+        description: `فاتورة آجل (${invoiceRef}): ${saleWeightKg} × ${saleBeanName} (خصم ${selectedCustomerForSale.discountRate}%${
+          effectiveTaxPct > 0 ? ` + ضريبة ${effectiveTaxPct}%` : ''
+        })`,
+        debit: grossTotal,
         credit: 0,
       },
       ...prev,
@@ -451,6 +512,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
     const prevBal = selectedCustomerForPayment.balanceDue;
     const paid = Number(collectAmount);
+    const res = onCollectPayment(selectedCustomerForPayment.id, paid, collectPaymentMethod);
+    if (res && res.ok === false) {
+      setWholesaleError(res.errorMessage || 'تعذر تحصيل الدفعة من الحساب الآجل.');
+      return;
+    }
+
+    setWholesaleError(null);
     const remBal = subtractMoney(prevBal, paid);
     const voucherNo = nextSequentialWholesaleRef('RV');
     const todayStr = new Date().toISOString().split('T')[0];
@@ -459,7 +527,6 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       minute: '2-digit',
     });
 
-    onCollectPayment(selectedCustomerForPayment.id, paid, collectPaymentMethod);
     setCustomerLedger((prev) => [
       {
         id: `wled-pay-${Date.now()}`,
@@ -535,6 +602,16 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       return;
     }
 
+    const matchedProd = quote.productId
+      ? products.find((p) => p.id === quote.productId)
+      : undefined;
+    if (matchedProd && matchedProd.stock < quote.quantity) {
+      setWholesaleError(
+        `الرصيد بالمخزن غير كافٍ لتحويل عرض السعر (${quote.quoteNumber}) للصنف "${matchedProd.nameEg}" (المتاح: ${matchedProd.stock}، المطلوب: ${quote.quantity}).`
+      );
+      return;
+    }
+
     const targetCust = customers.find((c) => c.id === quote.customerId);
     if (
       targetCust &&
@@ -549,17 +626,22 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       return;
     }
 
-    setWholesaleError(null);
-    const invoiceRef = nextSequentialWholesaleRef('B2B');
-
-    onRecordWholesaleSale(
+    const res = onRecordWholesaleSale(
       quote.customerId,
       quote.netTotalWithVat,
       quote.itemsSummary,
       quote.quantity,
       quote.productId,
-      quote.productId ? quote.quantity : undefined
+      quote.productId ? quote.quantity : undefined,
+      { includesVat: true, vatPercent: quote.vatPercent }
     );
+    if (res && res.ok === false) {
+      setWholesaleError(res.errorMessage || 'تعذر تحويل عرض السعر إلى فاتورة آجل.');
+      return;
+    }
+
+    setWholesaleError(null);
+    const invoiceRef = nextSequentialWholesaleRef('B2B');
 
     setCustomerLedger((prev) => [
       {
@@ -1379,29 +1461,39 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB] space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#64748B]">
-                <span>الإجمالي قبل الخصم:</span>
-                <span className="font-mono tabular-nums">{saleWeightKg * pricePerKg} ج.م</span>
-              </div>
-              <div className="flex justify-between text-emerald-700 font-semibold">
-                <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
-                <span className="font-mono tabular-nums">
-                  -{(saleWeightKg * pricePerKg * selectedCustomerForSale.discountRate) / 100} ج.م
-                </span>
-              </div>
-              <div className="flex justify-between text-[#0F172A] font-extrabold text-sm pt-2 border-t border-[#E5E7EB]">
-                <span>الصافي المضاف لحساب العميل:</span>
-                <span className="font-mono tabular-nums text-[#0F172A]">
-                  {(
-                    saleWeightKg *
-                    pricePerKg *
-                    (1 - selectedCustomerForSale.discountRate / 100)
-                  ).toFixed(2)}{' '}
-                  ج.م
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const rawT = multiplyMoney(pricePerKg, saleWeightKg);
+              const discAmt = percentOfMoney(rawT, selectedCustomerForSale.discountRate);
+              const netAfterDisc = subtractMoney(rawT, discAmt);
+              const effectiveTaxPct =
+                taxPricingMode === 'tax_inclusive' ? 0 : Math.max(0, Number(taxRatePercent) || 0);
+              const vatAmt = effectiveTaxPct > 0 ? percentOfMoney(netAfterDisc, effectiveTaxPct) : 0;
+              const grandTotal = addMoney(netAfterDisc, vatAmt);
+              return (
+                <div className="bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB] space-y-1.5 text-xs">
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>الإجمالي قبل الخصم:</span>
+                    <span className="font-mono tabular-nums">{rawT.toFixed(2)} ج.م</span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
+                    <span className="font-mono tabular-nums">-{discAmt.toFixed(2)} ج.م</span>
+                  </div>
+                  {effectiveTaxPct > 0 && (
+                    <div className="flex justify-between text-[#475569] font-semibold">
+                      <span>ضريبة القيمة المضافة ({effectiveTaxPct}%):</span>
+                      <span className="font-mono tabular-nums">+{vatAmt.toFixed(2)} ج.م</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-[#0F172A] font-extrabold text-sm pt-2 border-t border-[#E5E7EB]">
+                    <span>الصافي المضاف لحساب العميل:</span>
+                    <span className="font-mono tabular-nums text-[#0F172A]">
+                      {grandTotal.toFixed(2)} ج.م
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
               <button
@@ -1437,6 +1529,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       >
         {selectedCustomerForPayment && (
           <div className="space-y-4 text-xs">
+            {wholesaleError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+                {wholesaleError}
+              </div>
+            )}
             <div className="bg-[#0F172A] text-white p-3.5 rounded-xl flex items-center justify-between">
               <span className="text-slate-300 font-medium">المديونية الحالية:</span>
               <span className="text-base font-extrabold text-amber-400 font-mono tabular-nums">

@@ -78,7 +78,7 @@ import {
   isDemoTransactionsClearedFor,
   resolveSalonGenderFromStorage,
 } from '../services/resetService';
-import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
+import { readSectorScopedHubState } from '../utils/sectorHubSync';
 import {
   CarbonDataTableShell,
   CarbonKpiGrid,
@@ -98,8 +98,10 @@ interface ReportsViewProps {
   auditLogs?: AuditLogEntry[];
   zReports?: ShiftZReport[];
   activeBranch?: Branch;
+  branches?: Branch[];
   ownerEmail?: string;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   userRole?: UserRole;
   cashierName?: string;
   onDeleteInvoice?: (invoiceId: string) => void;
@@ -120,8 +122,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   auditLogs = [],
   zReports = [],
   activeBranch,
+  branches = [],
   ownerEmail: initialOwnerEmail = 'engmohnabil1@gmail.com',
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   userRole = 'admin',
   cashierName = '',
   onDeleteInvoice,
@@ -166,12 +170,43 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   }, [userRole, activeReportSubTab]);
 
-  // Interactive Enterprise Filters (Period + Order Channel + Payment Method)
+  // Interactive Enterprise Filters (Branch + Period + Order Channel + Payment Method)
+  const [branchScope, setBranchScope] = useState<'current_branch' | 'all_branches'>('current_branch');
   const [periodFilter, setPeriodFilter] = useState<'today' | 'yesterday' | 'week' | 'month'>('today');
   const [channelFilter, setChannelFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'cash' | 'card' | 'instapay' | 'credit'>('all');
   const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [selectedInvoice, setSelectedInvoice] = useState<Order | null>(null);
+
+  const activeBranchName = activeBranch?.name || '';
+  const scopedOrders = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !activeBranchName
+        ? orders
+        : orders.filter((o) => !o.branch || o.branch === activeBranchName),
+    [orders, branchScope, activeBranchName]
+  );
+  const scopedExpenses = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !activeBranchName
+        ? expenses
+        : expenses.filter((e) => !e.branch || e.branch === activeBranchName),
+    [expenses, branchScope, activeBranchName]
+  );
+  const scopedZReports = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !activeBranchName
+        ? zReports
+        : zReports.filter((z) => !z.branch || z.branch === activeBranchName),
+    [zReports, branchScope, activeBranchName]
+  );
+  const scopedAuditLogs = React.useMemo(
+    () =>
+      branchScope === 'all_branches' || !activeBranchName
+        ? auditLogs
+        : auditLogs.filter((a) => !a.branch || a.branch === activeBranchName),
+    [auditLogs, branchScope, activeBranchName]
+  );
 
   const isDateInPeriod = (
     d: Date | null,
@@ -224,7 +259,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     localStorage.setItem('bunni_owner_alert_email', val);
   };
 
-  const roleVisibleOrders = getVisibleInvoicesForRole(orders, userRole, cashierName);
+  const roleVisibleOrders = getVisibleInvoicesForRole(scopedOrders, userRole, cashierName);
   const periodOrders = roleVisibleOrders.filter((invoice) =>
     isDateInPeriod(resolveCanonicalOrderDate(invoice), periodFilter)
   );
@@ -306,7 +341,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
 
   // 3. Voids, Cancellations & Waste Analytics
-  const voidAuditEntries = auditLogs.filter(
+  const voidAuditEntries = scopedAuditLogs.filter(
     (l) =>
       l.actionType === 'void_item' ||
       l.actionType === 'waste_item' ||
@@ -314,7 +349,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       l.actionType === 'refund_order'
   );
 
-  const wasteOnlyEntries = auditLogs.filter(
+  const wasteOnlyEntries = scopedAuditLogs.filter(
     (l) => l.actionType === 'waste_item' || Boolean(l.isWaste)
   );
   const returnToStockEntries = voidAuditEntries.filter(
@@ -352,7 +387,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // 4. Discounts Analytics
   const discountedOrders = completedOrders.filter((o) => o.discountAmount > 0);
-  const discountAuditEntries = auditLogs.filter(
+  const discountAuditEntries = scopedAuditLogs.filter(
     (l) => l.actionType === 'discount_applied'
   );
   const totalDiscountValue = Math.max(
@@ -383,8 +418,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   );
 
   // 6. Category Matrix (Reconciled Net Ex-VAT Sales, Variant-aware COGS, Cost %, Net Profit per Category)
+  const resolvedSalonGender = salonGenderMode || resolveSalonGenderFromStorage();
   const categoryDefinitions: { id: Product['category']; name: string }[] =
-    getSectorCategoryDefinitions(businessType, resolveSalonGenderFromStorage());
+    getSectorCategoryDefinitions(businessType, resolvedSalonGender);
 
   const categoryAnalytics = categoryDefinitions.map((catDef) => {
     let soldQty = 0;
@@ -426,9 +462,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // 7. Enterprise Inventory Variance Report (Computed dynamically from real sales + recorded wastage vouchers & waste audit logs)
   const inventoryVarianceItems = React.useMemo(() => {
-    if (isDemoTransactionsClearedFor(businessType)) {
-      return [];
-    }
+    const demoCleared = isDemoTransactionsClearedFor(businessType, resolvedSalonGender);
     const itemsMap = new Map<
       string,
       {
@@ -459,13 +493,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       unitCost?: number;
       reason?: string;
     }
-    const wastageList = readEncryptedOrPlainHubState<SavedWastageVoucher[]>(
-      `hisba_inventory_wastage_v2_${businessType}`,
-      []
+    const wastageList = readSectorScopedHubState<SavedWastageVoucher[]>(
+      'hisba_inventory_wastage_v2',
+      businessType,
+      [],
+      resolvedSalonGender
     );
     if (Array.isArray(wastageList)) {
       wastageList.forEach((w, idx) => {
-        if (!w || (w.id === 'wst-101' && completedOrders.length === 0)) return;
+        if (!w || (w.id === 'wst-101' && (demoCleared || completedOrders.length === 0))) return;
         const name = String(w.productName || '').trim();
         const wastedQty = Number(w.quantity || 0);
         if (!name || wastedQty <= 0) return;
@@ -509,7 +545,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
 
     return Array.from(itemsMap.values());
-  }, [businessType, completedOrders, products, wasteOnlyEntries]);
+  }, [businessType, resolvedSalonGender, completedOrders, products, wasteOnlyEntries]);
 
   // 8. Delivery Drivers Financial Settlement (Enterprise Drivers Report)
   const driverSettlements = React.useMemo(() => {
@@ -558,7 +594,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const cashierNames = Array.from(
     new Set([
       ...periodOrders.map((o) => o.cashierName),
-      ...auditLogs.map((a) => a.cashierName),
+      ...scopedAuditLogs.map((a) => a.cashierName),
     ])
   ).filter(Boolean);
 
@@ -566,7 +602,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const cOrders = completedOrders.filter((o) => o.cashierName === cName);
     const cSales = cOrders.reduce((s, o) => s + o.total, 0);
     const cDiscounts = cOrders.reduce((s, o) => s + o.discountAmount, 0);
-    const cVoids = auditLogs.filter(
+    const cVoids = scopedAuditLogs.filter(
       (a) =>
         a.cashierName === cName &&
         (a.actionType === 'void_item' ||
@@ -574,7 +610,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           a.actionType === 'clear_cart' ||
           a.actionType === 'refund_order')
     );
-    const cReprints = auditLogs.filter(
+    const cReprints = scopedAuditLogs.filter(
       (a) => a.cashierName === cName && a.actionType === 'reprint_receipt'
     );
     return {
@@ -590,7 +626,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // 10. COGS & P&L
   const estimatedCogs = sumMoney(completedOrders.map((o) => getOrderCOGS(o)));
-  const periodExpenses = expenses.filter((e) =>
+  const periodExpenses = scopedExpenses.filter((e) =>
     isDateInPeriod(resolveCanonicalExpenseDate(e), periodFilter)
   );
   // Supplier purchase & inventory GRN cash payouts (raw_materials / green_beans) are balance-sheet / treasury settlements,
@@ -913,6 +949,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <option value="instapay">إنستا باي ومحافظ</option>
             <option value="credit">مبيعات آجلة (ذمم)</option>
           </select>
+
+          {/* Branch Scope Selector */}
+          {branches.length > 1 && (
+            <select
+              value={branchScope}
+              onChange={(e) => setBranchScope(e.target.value as 'current_branch' | 'all_branches')}
+              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
+            >
+              <option value="current_branch">
+                الفرع الحالي ({activeBranchName || 'الرئيسي'})
+              </option>
+              <option value="all_branches">كل الفروع ({branches.length})</option>
+            </select>
+          )}
         </div>
 
         {/* Actions: Export Excel, Print */}
@@ -968,12 +1018,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           },
           {
             id: 'z_reports',
-            label: `إغلاق الورديات (${zReports.length})`,
+            label: `إغلاق الورديات (${scopedZReports.length})`,
             icon: Calculator,
           },
           {
             id: 'audit_log',
-            label: `السجل الرقابي (${auditLogs.length})`,
+            label: `السجل الرقابي (${scopedAuditLogs.length})`,
             icon: History,
           },
           {
@@ -2227,7 +2277,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          {zReports.length === 0 ? (
+          {scopedZReports.length === 0 ? (
             <EmptyStateView
               icon={<Clock className="h-5 w-5" />}
               title="لم يتم إقفال أي وردية اليوم بعد"
@@ -2235,7 +2285,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {zReports.map((rep) => {
+              {scopedZReports.map((rep) => {
                 const actualVisa = rep.actualVisaCounted ?? rep.visaTotal;
                 const actualInsta = rep.actualInstapayCounted ?? rep.instapayTotal;
                 const visaDiff = rep.visaDifference ?? actualVisa - rep.visaTotal;
@@ -2454,7 +2504,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 3: SECURITY AUDIT LOG */}
       {activeReportSubTab === 'audit_log' && (
         <div className="space-y-4">
-          {auditLogs.length === 0 ? (
+          {scopedAuditLogs.length === 0 ? (
             <EmptyStateView
               icon={<History className="h-5 w-5" />}
               title="سجل الرقابة نظيف تماماً"
@@ -2463,7 +2513,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ) : (
             <CarbonDataTableShell
               title="سجل الرقابة الأمني الكامل (Audit Log)"
-              meta={`${auditLogs.length} حركة`}
+              meta={`${scopedAuditLogs.length} حركة`}
               density={tableDensity}
               onToggleDensity={() =>
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
@@ -2481,7 +2531,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="text-[#334155]">
-                  {auditLogs.map((log) => (
+                  {scopedAuditLogs.map((log) => (
                     <tr key={log.id}>
                       <td className="font-mono text-[#64748B] tabular-nums">{log.timestamp}</td>
                       <td className="font-bold text-[#0F172A]">
@@ -2510,8 +2560,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {userRole !== 'cashier' && activeReportSubTab === 'pnl' && (
         <div className="space-y-5">
           <ExecutiveFinancialCharts
-            orders={orders}
-            expenses={expenses}
+            orders={scopedOrders}
+            expenses={scopedExpenses}
             products={products}
             currency={currency}
             dialect={dialect}

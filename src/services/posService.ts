@@ -11,7 +11,13 @@ import {
   getCartItemLineKey,
   getCartItemUnitPrice,
 } from '../types/Invoice';
-import { BusinessActivityMode, CartItemSelectedModifier, Product, ProductVariant } from '../types/Product';
+import {
+  BOMRecipe,
+  BusinessActivityMode,
+  CartItemSelectedModifier,
+  Product,
+  ProductVariant,
+} from '../types/Product';
 import { UserRole } from '../types/User';
 import {
   addMoney,
@@ -87,6 +93,10 @@ export interface AtomicSaleParams {
   userRole?: UserRole;
   maxDiscountPercent?: number;
   allowSellBelowCost?: boolean;
+  exchangeCreditOffset?: number;
+  recipes?: readonly BOMRecipe[];
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
 }
 
 export interface AtomicSplitSaleParams {
@@ -108,6 +118,9 @@ export interface AtomicSplitSaleParams {
   receiptSettings?: ReceiptSettings;
   paidAmount: number;
   changeAmount: number;
+  recipes?: readonly BOMRecipe[];
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
 }
 
 export interface AtomicSaleResult {
@@ -365,7 +378,10 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     deliveryFee: params.deliveryDetails?.deliveryFee ?? 0,
   });
 
-  if (financials.total <= 0) {
+  const hasExchangeCreditSettlement =
+    typeof params.exchangeCreditOffset === 'number' && params.exchangeCreditOffset > 0;
+
+  if (hasExchangeCreditSettlement ? financials.total < 0 : financials.total <= 0) {
     return { ok: false, errorMessage: 'إجمالي الفاتورة يجب أن يكون أكبر من صفر.' };
   }
 
@@ -385,11 +401,15 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     0,
     subtractMoney(financials.subtotal, financials.discountAmount)
   );
+  const settledExchangePortion = hasExchangeCreditSettlement
+    ? Math.min(financials.discountAmount, params.exchangeCreditOffset || 0)
+    : 0;
+  const effectiveRevenueAgainstCost = addMoney(netItemsRevenue, settledExchangePortion);
   if (
     !params.allowSellBelowCost &&
     params.userRole !== 'admin' &&
     totalCostFloor > 0 &&
-    netItemsRevenue + 0.01 < totalCostFloor
+    effectiveRevenueAgainstCost + 0.01 < totalCostFloor
   ) {
     return {
       ok: false,
@@ -441,6 +461,7 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     products: params.products,
     items: params.cart,
     existingOrder,
+    recipes: params.recipes,
   });
   if (!stockPrecheck.ok) {
     return {
@@ -484,12 +505,15 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     aggregatorPlatform: params.aggregatorPlatform,
     aggregatorOrderReference: params.aggregatorOrderReference,
     virtualBrandId: params.virtualBrandId,
+    businessType: params.businessType,
+    salonGenderMode: params.salonGenderMode,
   });
 
   const stockCommit = commitOrderStockDeduction({
     products: params.products,
     order: builtInvoice,
     existingOrder,
+    recipes: params.recipes,
     transactionKey: existingOrder
       ? `edit:${builtInvoice.orderNumber}:${nowMs}`
       : `sale:${builtInvoice.orderNumber}`,
@@ -545,6 +569,7 @@ export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSale
   const stockPrecheck = validateOrderStockAvailability({
     products: params.products,
     items: params.paidItems,
+    recipes: params.recipes,
   });
   if (!stockPrecheck.ok) {
     return {
@@ -570,11 +595,14 @@ export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSale
     receiptSettings: params.receiptSettings,
     paidAmount: params.paidAmount,
     changeAmount: params.changeAmount,
+    businessType: params.businessType,
+    salonGenderMode: params.salonGenderMode,
   });
 
   const stockCommit = commitOrderStockDeduction({
     products: params.products,
     order: partialOrder,
+    recipes: params.recipes,
     transactionKey: `sale:${partialOrder.orderNumber}`,
   });
 
@@ -950,13 +978,20 @@ export function closeShiftSessionAndBuildZReport(params: {
     expected.totalExpectedAllMethods
   );
 
+  const closedNowMs = Date.now();
+  const closedIso = new Date(closedNowMs).toISOString();
+  const openedMs = activeSession?.openedAtMs;
+  const shiftDurationHours =
+    openedMs && Number.isFinite(openedMs) && closedNowMs >= openedMs
+      ? Math.max(0.25, Math.round(((closedNowMs - openedMs) / 3_600_000) * 100) / 100)
+      : undefined;
+
   clearActiveShiftSession();
 
-  const closedIso = new Date().toISOString();
   return {
-    id: `z-${Date.now()}`,
+    id: `z-${closedNowMs}`,
     shiftNumber,
-    date: new Date().toLocaleString('ar-EG', {
+    date: new Date(closedNowMs).toLocaleString('ar-EG', {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -964,6 +999,8 @@ export function closeShiftSessionAndBuildZReport(params: {
       minute: '2-digit',
     }),
     createdAtIso: closedIso,
+    openedAtIso: activeSession?.openedAtIso,
+    shiftDurationHours,
     branch: params.branchName,
     cashierName: params.cashierName,
     openingCash: roundMoney(params.openingFloat),

@@ -130,10 +130,12 @@ export interface RecipeIngredient {
   amount: number;
   unit: 'جرام' | 'مل' | 'حبة' | 'قطعة' | string;
   cost: number;
+  inventoryProductId?: string;
 }
 
 export interface BOMRecipe {
   id: string;
+  productId?: string;
   productName: string;
   category: string;
   ingredients: RecipeIngredient[];

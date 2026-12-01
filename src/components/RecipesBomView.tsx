@@ -47,7 +47,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
   const [syncedBanner, setSyncedBanner] = useState<string | null>(null);
 
   const [ingredientsList, setIngredientsList] = useState<
-    { name: string; amount: string; unit: string; cost: string }[]
+    { name: string; amount: string; unit: string; cost: string; inventoryProductId?: string }[]
   >([
     { name: '', amount: '150', unit: 'جرام', cost: '45' },
     { name: '', amount: '1', unit: 'حصة', cost: '18' },
@@ -94,6 +94,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
         amount: parseFloat(ing.amount) || 1,
         unit: ing.unit || 'وحدة',
         cost: parseFloat(ing.cost) || 0,
+        ...(ing.inventoryProductId ? { inventoryProductId: ing.inventoryProductId } : {}),
       }));
 
     if (validIngredients.length === 0) return;
@@ -107,6 +108,9 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
 
     const newRecipe: BOMRecipe = {
       id: `rec-${Date.now()}`,
+      ...(selectedProductId && selectedProductId !== 'custom'
+        ? { productId: selectedProductId }
+        : {}),
       productName: drinkName.trim(),
       category: 'وجبات ومشروبات',
       sellingPrice: price,
@@ -392,77 +396,109 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
             {ingredientsList.map((ing, index) => (
               <div
                 key={index}
-                className="grid grid-cols-12 gap-1.5 items-center bg-[#F8FAFC] p-2 rounded-xl border border-[#E5E7EB]"
+                className="space-y-1.5 bg-[#F8FAFC] p-2 rounded-xl border border-[#E5E7EB]"
               >
-                <input
-                  type="text"
-                  required={index === 0}
-                  placeholder="اسم الخامة (مثال: صدور دجاج)"
-                  value={ing.name}
-                  onChange={(e) =>
-                    setIngredientsList((prev) =>
-                      prev.map((row, i) =>
-                        i === index ? { ...row, name: e.target.value } : row
+                {products.length > 0 && (
+                  <select
+                    value={ing.inventoryProductId || ''}
+                    onChange={(e) => {
+                      const invId = e.target.value;
+                      const invProd = products.find((p) => p.id === invId);
+                      setIngredientsList((prev) =>
+                        prev.map((row, i) =>
+                          i === index
+                            ? {
+                                ...row,
+                                inventoryProductId: invId || undefined,
+                                name: invProd ? invProd.nameEg : row.name,
+                              }
+                            : row
+                        )
+                      );
+                    }}
+                    className="w-full h-7 rounded-lg bg-white border border-[#E5E7EB] px-2 text-[11px] text-[#475569] font-medium focus:outline-none focus:border-[#0F172A]"
+                  >
+                    <option value="">-- ربط بصنف خام في المخزن (اختياري للخصم التلقائي عند البيع) --</option>
+                    {products
+                      .filter((p) => p.id !== selectedProductId)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          خامة: {p.nameEg} (متاح: {p.stock} {p.unit})
+                        </option>
+                      ))}
+                  </select>
+                )}
+                <div className="grid grid-cols-12 gap-1.5 items-center">
+                  <input
+                    type="text"
+                    required={index === 0}
+                    placeholder="اسم الخامة (مثال: صدور دجاج)"
+                    value={ing.name}
+                    onChange={(e) =>
+                      setIngredientsList((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, name: e.target.value } : row
+                        )
                       )
-                    )
-                  }
-                  className="col-span-5 h-8 rounded-lg bg-white border border-[#E5E7EB] px-2 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
-                />
-                <input
-                  type="number"
-                  step="any"
-                  placeholder="الكمية"
-                  value={ing.amount}
-                  onChange={(e) =>
-                    setIngredientsList((prev) =>
-                      prev.map((row, i) =>
-                        i === index ? { ...row, amount: e.target.value } : row
+                    }
+                    className="col-span-5 h-8 rounded-lg bg-white border border-[#E5E7EB] px-2 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="الكمية"
+                    value={ing.amount}
+                    onChange={(e) =>
+                      setIngredientsList((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, amount: e.target.value } : row
+                        )
                       )
-                    )
-                  }
-                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
-                />
-                <select
-                  value={ing.unit}
-                  onChange={(e) =>
-                    setIngredientsList((prev) =>
-                      prev.map((row, i) =>
-                        i === index ? { ...row, unit: e.target.value } : row
+                    }
+                    className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
+                  />
+                  <select
+                    value={ing.unit}
+                    onChange={(e) =>
+                      setIngredientsList((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, unit: e.target.value } : row
+                        )
                       )
-                    )
-                  }
-                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1 font-medium focus:outline-none focus:border-[#0F172A]"
-                >
-                  <option value="جرام">جرام</option>
-                  <option value="مل">مل</option>
-                  <option value="قطعة">قطعة</option>
-                  <option value="حصة">حصة</option>
-                </select>
-                <input
-                  type="number"
-                  step="any"
-                  placeholder="التكلفة (ج)"
-                  value={ing.cost}
-                  onChange={(e) =>
-                    setIngredientsList((prev) =>
-                      prev.map((row, i) =>
-                        i === index ? { ...row, cost: e.target.value } : row
+                    }
+                    className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1 font-medium focus:outline-none focus:border-[#0F172A]"
+                  >
+                    <option value="جرام">جرام</option>
+                    <option value="مل">مل</option>
+                    <option value="قطعة">قطعة</option>
+                    <option value="حصة">حصة</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="التكلفة (ج)"
+                    value={ing.cost}
+                    onChange={(e) =>
+                      setIngredientsList((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, cost: e.target.value } : row
+                        )
                       )
-                    )
-                  }
-                  className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums font-bold text-rose-700 text-center focus:outline-none focus:border-[#0F172A]"
-                />
-                <div className="col-span-1 text-center">
-                  {ingredientsList.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveIngredientRow(index)}
-                      aria-label="حذف الخامة"
-                      className="text-[#94A3B8] hover:text-rose-600 p-1 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                    }
+                    className="col-span-2 h-8 rounded-lg bg-white border border-[#E5E7EB] px-1.5 font-mono tabular-nums font-bold text-rose-700 text-center focus:outline-none focus:border-[#0F172A]"
+                  />
+                  <div className="col-span-1 text-center">
+                    {ingredientsList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveIngredientRow(index)}
+                        aria-label="حذف الخامة"
+                        className="text-[#94A3B8] hover:text-rose-600 p-1 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

@@ -39,6 +39,7 @@ import {
   PairedPosDevice,
   DynamicMenuCategory,
   StoreRealtimeFeedState,
+  getCartItemDisplayTitle,
   getCartItemUnitPrice,
 } from './types';
 import {
@@ -154,6 +155,7 @@ import {
   WebStoreSyncSession,
   WebSyncDevicePresence,
   WebStoreSyncStateResponse,
+  WebStoreSyncPayload,
   SyncVersionConflictError,
   getSavedWebStoreSyncSession,
   saveWebStoreSyncSession,
@@ -168,6 +170,8 @@ import {
   isSectorHubStorageKey,
   notifySectorHubChanged,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from './utils/sectorHubSync';
 import { generateOfficialCreditNote } from './utils/taxAndEInvoicingEngine';
 import {
@@ -187,7 +191,10 @@ import {
   deleteInvoiceIfAuthorized,
   getVisibleInvoicesForRole,
 } from './services/invoiceService';
-import { openShiftSession } from './services/posService';
+import {
+  calculateShiftExpectedSummary,
+  openShiftSession,
+} from './services/posService';
 import {
   getBaseCatalogForMode,
   getModeStorageKeySuffix,
@@ -211,6 +218,7 @@ import {
 } from './utils/money';
 import {
   getOpenShiftDrawerExpenses,
+  getOrderCashCollection,
   getOrderItemUnitCost,
   TreasuryVaultId,
 } from './utils/accountingEngine';
@@ -941,6 +949,92 @@ export default function App() {
   const [webConnectedDevices, setWebConnectedDevices] = useState<WebSyncDevicePresence[]>([]);
   const isApplyingRemoteUpdateRef = React.useRef<boolean>(false);
   const [hubsRevision, setHubsRevision] = useState<number>(0);
+
+  type SyncCollectionWithTombstone =
+    | 'orders'
+    | 'products'
+    | 'customCategories'
+    | 'recipes'
+    | 'expenses';
+  const deletedRecordIdsRef = React.useRef<Record<SyncCollectionWithTombstone, Set<string>>>({
+    orders: new Set<string>(),
+    products: new Set<string>(),
+    customCategories: new Set<string>(),
+    recipes: new Set<string>(),
+    expenses: new Set<string>(),
+  });
+  const pendingSyncReplaceKeysRef = React.useRef<Set<keyof WebStoreSyncPayload>>(new Set());
+
+  const getSyncTombstoneStorageKey = React.useCallback(
+    (mode?: BusinessActivityMode, gender?: 'men_barber' | 'women_salon' | 'both') => {
+      const suffix = getModeStorageKeySuffix(
+        mode || systemSetup.businessType || 'restaurant_cafe',
+        gender || systemSetup.salonGenderMode
+      );
+      return `hesba_sync_tombstones_v1_${suffix}`;
+    },
+    [systemSetup.businessType, systemSetup.salonGenderMode]
+  );
+
+  React.useEffect(() => {
+    const empty: Record<SyncCollectionWithTombstone, Set<string>> = {
+      orders: new Set<string>(),
+      products: new Set<string>(),
+      customCategories: new Set<string>(),
+      recipes: new Set<string>(),
+      expenses: new Set<string>(),
+    };
+    try {
+      const raw = localStorage.getItem(getSyncTombstoneStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Record<SyncCollectionWithTombstone, string[]>>;
+        (Object.keys(empty) as SyncCollectionWithTombstone[]).forEach((k) => {
+          if (Array.isArray(parsed[k])) {
+            parsed[k]!.forEach((id) => {
+              if (typeof id === 'string' && id) empty[k].add(id);
+            });
+          }
+        });
+      }
+    } catch {}
+    deletedRecordIdsRef.current = empty;
+  }, [getSyncTombstoneStorageKey]);
+
+  const persistSyncTombstones = React.useCallback(() => {
+    try {
+      const serialized: Record<string, string[]> = {};
+      (Object.keys(deletedRecordIdsRef.current) as SyncCollectionWithTombstone[]).forEach((k) => {
+        const arr = Array.from(deletedRecordIdsRef.current[k]);
+        serialized[k] = arr.slice(-500);
+      });
+      localStorage.setItem(getSyncTombstoneStorageKey(), JSON.stringify(serialized));
+    } catch {}
+  }, [getSyncTombstoneStorageKey]);
+
+  const recordSyncDeletion = React.useCallback(
+    (collectionKey: SyncCollectionWithTombstone, deletedIds: readonly string[]) => {
+      const cleanIds = deletedIds.filter((id) => typeof id === 'string' && id.trim().length > 0);
+      if (cleanIds.length > 0) {
+        const set = deletedRecordIdsRef.current[collectionKey];
+        cleanIds.forEach((id) => set.add(id));
+        persistSyncTombstones();
+      }
+      pendingSyncReplaceKeysRef.current.add(collectionKey);
+    },
+    [persistSyncTombstones]
+  );
+
+  const clearSyncTombstone = React.useCallback(
+    (collectionKey: SyncCollectionWithTombstone, ids: readonly string[]) => {
+      const set = deletedRecordIdsRef.current[collectionKey];
+      let changed = false;
+      ids.forEach((id) => {
+        if (id && set.delete(id)) changed = true;
+      });
+      if (changed) persistSyncTombstones();
+    },
+    [persistSyncTombstones]
+  );
 
   React.useEffect(() => {
     const onLocalHubMutated = () => {
@@ -1816,20 +1910,38 @@ export default function App() {
         return;
       }
       const d = res.data || {};
+      const tombstones = deletedRecordIdsRef.current;
+      const filterTombstoned = <T extends { id?: string }>(
+        arr: T[],
+        key: SyncCollectionWithTombstone
+      ): T[] => {
+        const dead = tombstones[key];
+        if (!dead || dead.size === 0) return arr;
+        return arr.filter((item) => !item || typeof item.id !== 'string' || !dead.has(item.id));
+      };
+
       isApplyingRemoteUpdateRef.current = true;
-      if (Array.isArray(d.orders) && d.orders.length > 0) {
-        const valid = d.orders.filter((o) => isOrderMatchingMode(o, currentMode, currentGender));
-        if (valid.length > 0) setOrders(valid);
+      if (Array.isArray(d.orders)) {
+        const valid = filterTombstoned(
+          d.orders.filter((o) => isOrderMatchingMode(o, currentMode, currentGender)),
+          'orders'
+        );
+        if (valid.length > 0 || d.orders.length === 0) setOrders(valid);
       }
-      if (Array.isArray(d.products) && d.products.length > 0) {
-        const valid = d.products.filter((p) => isProductMatchingMode(p, currentMode, currentGender));
-        if (valid.length > 0) setProducts(valid);
+      if (Array.isArray(d.products)) {
+        const valid = filterTombstoned(
+          d.products.filter((p) => isProductMatchingMode(p, currentMode, currentGender)),
+          'products'
+        );
+        if (valid.length > 0 || d.products.length === 0) setProducts(valid);
       }
-      if (Array.isArray(d.customCategories)) setCustomCategories(d.customCategories);
-      if (Array.isArray(d.recipes)) setRecipes(d.recipes);
+      if (Array.isArray(d.customCategories)) {
+        setCustomCategories(filterTombstoned(d.customCategories, 'customCategories'));
+      }
+      if (Array.isArray(d.recipes)) setRecipes(filterTombstoned(d.recipes, 'recipes'));
       if (Array.isArray(d.kdsTickets)) setKdsTickets(d.kdsTickets);
       if (Array.isArray(d.tables)) setTables(d.tables);
-      if (Array.isArray(d.expenses)) setExpenses(d.expenses);
+      if (Array.isArray(d.expenses)) setExpenses(filterTombstoned(d.expenses, 'expenses'));
       if (Array.isArray(d.zReports)) setZReports(d.zReports);
       if (Array.isArray(d.auditLogs)) setAuditLogs(d.auditLogs);
       if (Array.isArray(d.suppliers)) setSuppliers(d.suppliers);
@@ -1957,11 +2069,80 @@ export default function App() {
         cashierName,
         storeName: receiptSettings.cafeName || 'حِسبة POS',
       };
+      const mergeByIdPreferredLocal = <T extends { id?: string }>(
+        localArr: T[],
+        serverArr: unknown,
+        tombstoneKey?: SyncCollectionWithTombstone
+      ): T[] => {
+        if (!Array.isArray(serverArr) || serverArr.length === 0) return localArr;
+        const dead = tombstoneKey ? deletedRecordIdsRef.current[tombstoneKey] : undefined;
+        const byId = new Map<string, T>();
+        for (const item of localArr) {
+          if (item && typeof item === 'object' && typeof item.id === 'string') {
+            byId.set(item.id, item);
+          }
+        }
+        for (const item of serverArr as T[]) {
+          if (
+            item &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            !byId.has(item.id) &&
+            !(dead && dead.has(item.id))
+          ) {
+            byId.set(item.id, item);
+          }
+        }
+        return Array.from(byId.values());
+      };
+
+      const mergePayloadWithServerSnapshot = (
+        localData: ReturnType<typeof buildPayload>,
+        serverData: WebStoreSyncStateResponse['data'] | undefined
+      ) => {
+        if (!serverData || typeof serverData !== 'object') return localData;
+        return {
+          ...localData,
+          orders: mergeByIdPreferredLocal(localData.orders, serverData.orders, 'orders'),
+          products: mergeByIdPreferredLocal(localData.products, serverData.products, 'products'),
+          customCategories: mergeByIdPreferredLocal(
+            localData.customCategories,
+            serverData.customCategories,
+            'customCategories'
+          ),
+          recipes: mergeByIdPreferredLocal(localData.recipes, serverData.recipes, 'recipes'),
+          kdsTickets: mergeByIdPreferredLocal(localData.kdsTickets, serverData.kdsTickets),
+          tables: mergeByIdPreferredLocal(localData.tables, serverData.tables),
+          expenses: mergeByIdPreferredLocal(localData.expenses, serverData.expenses, 'expenses'),
+          zReports: mergeByIdPreferredLocal(localData.zReports, serverData.zReports),
+          auditLogs: mergeByIdPreferredLocal(localData.auditLogs, serverData.auditLogs),
+          suppliers: mergeByIdPreferredLocal(localData.suppliers, serverData.suppliers),
+          employees: mergeByIdPreferredLocal(localData.employees, serverData.employees),
+          wholesaleCustomers: mergeByIdPreferredLocal(
+            localData.wholesaleCustomers,
+            serverData.wholesaleCustomers
+          ),
+          drivers: mergeByIdPreferredLocal(localData.drivers, serverData.drivers),
+          deliveryCustomers: mergeByIdPreferredLocal(
+            localData.deliveryCustomers,
+            serverData.deliveryCustomers
+          ),
+          pairedDevices: mergeByIdPreferredLocal(localData.pairedDevices, serverData.pairedDevices),
+          hubs: {
+            ...(serverData.hubs && typeof serverData.hubs === 'object' ? serverData.hubs : {}),
+            ...(localData.hubs && typeof localData.hubs === 'object' ? localData.hubs : {}),
+          },
+        };
+      };
+
+      const queuedReplaceKeys = Array.from(pendingSyncReplaceKeysRef.current);
       try {
         const res = await pushWebStoreSyncDelta({
           ...pushParams,
+          replaceKeys: queuedReplaceKeys.length > 0 ? queuedReplaceKeys : undefined,
           data: buildPayload(),
         });
+        queuedReplaceKeys.forEach((rk) => pendingSyncReplaceKeysRef.current.delete(rk));
         setWebSyncConnected(true);
         if (Array.isArray(res.connectedDevices)) {
           setWebConnectedDevices(res.connectedDevices);
@@ -1969,6 +2150,7 @@ export default function App() {
         setLastCloudSyncIso(res.updatedAtIso);
       } catch (err) {
         if (err instanceof SyncVersionConflictError) {
+          const mergedRetryData = mergePayloadWithServerSnapshot(buildPayload(), err.serverData);
           applyRemoteWebSyncState({
             ok: true,
             storeCode: webSyncSession.storeCode,
@@ -1978,14 +2160,16 @@ export default function App() {
             syncVersion: err.serverVersion,
             updatedAtIso: err.updatedAtIso,
             connectedDevices: err.connectedDevices,
-            data: err.serverData,
+            data: mergedRetryData,
           });
           try {
             const retried = await pushWebStoreSyncDelta({
               ...pushParams,
               expectedVersion: err.serverVersion,
-              data: buildPayload(),
+              replaceKeys: queuedReplaceKeys.length > 0 ? queuedReplaceKeys : undefined,
+              data: mergedRetryData,
             });
+            queuedReplaceKeys.forEach((rk) => pendingSyncReplaceKeysRef.current.delete(rk));
             setWebSyncConnected(true);
             if (Array.isArray(retried.connectedDevices)) {
               setWebConnectedDevices(retried.connectedDevices);
@@ -2128,13 +2312,94 @@ export default function App() {
           updatedAtIso: string;
           connectedDevices: WebSyncDevicePresence[];
         } | null = null;
+        const queuedManualReplaceKeys = Array.from(pendingSyncReplaceKeysRef.current);
         try {
           pushed = await pushWebStoreSyncDelta({
             ...manualPushMeta,
+            replaceKeys: queuedManualReplaceKeys.length > 0 ? queuedManualReplaceKeys : undefined,
             data: buildManualPayload(),
           });
+          queuedManualReplaceKeys.forEach((rk) => pendingSyncReplaceKeysRef.current.delete(rk));
         } catch (err) {
           if (err instanceof SyncVersionConflictError) {
+            const localSnapshot = buildManualPayload();
+            const mergeLocalWithServer = <T extends { id?: string }>(
+              localArr: T[],
+              serverArr: unknown,
+              tombstoneKey?: SyncCollectionWithTombstone
+            ): T[] => {
+              if (!Array.isArray(serverArr) || serverArr.length === 0) return localArr;
+              const dead = tombstoneKey ? deletedRecordIdsRef.current[tombstoneKey] : undefined;
+              const byId = new Map<string, T>();
+              for (const item of localArr) {
+                if (item && typeof item === 'object' && typeof item.id === 'string') {
+                  byId.set(item.id, item);
+                }
+              }
+              for (const item of serverArr as T[]) {
+                if (
+                  item &&
+                  typeof item === 'object' &&
+                  typeof item.id === 'string' &&
+                  !byId.has(item.id) &&
+                  !(dead && dead.has(item.id))
+                ) {
+                  byId.set(item.id, item);
+                }
+              }
+              return Array.from(byId.values());
+            };
+            const mergedManualPayload = {
+              ...localSnapshot,
+              orders: mergeLocalWithServer(localSnapshot.orders, err.serverData?.orders, 'orders'),
+              products: mergeLocalWithServer(
+                localSnapshot.products,
+                err.serverData?.products,
+                'products'
+              ),
+              customCategories: mergeLocalWithServer(
+                localSnapshot.customCategories,
+                err.serverData?.customCategories,
+                'customCategories'
+              ),
+              recipes: mergeLocalWithServer(
+                localSnapshot.recipes,
+                err.serverData?.recipes,
+                'recipes'
+              ),
+              kdsTickets: mergeLocalWithServer(localSnapshot.kdsTickets, err.serverData?.kdsTickets),
+              tables: mergeLocalWithServer(localSnapshot.tables, err.serverData?.tables),
+              expenses: mergeLocalWithServer(
+                localSnapshot.expenses,
+                err.serverData?.expenses,
+                'expenses'
+              ),
+              zReports: mergeLocalWithServer(localSnapshot.zReports, err.serverData?.zReports),
+              auditLogs: mergeLocalWithServer(localSnapshot.auditLogs, err.serverData?.auditLogs),
+              suppliers: mergeLocalWithServer(localSnapshot.suppliers, err.serverData?.suppliers),
+              employees: mergeLocalWithServer(localSnapshot.employees, err.serverData?.employees),
+              wholesaleCustomers: mergeLocalWithServer(
+                localSnapshot.wholesaleCustomers,
+                err.serverData?.wholesaleCustomers
+              ),
+              drivers: mergeLocalWithServer(localSnapshot.drivers, err.serverData?.drivers),
+              deliveryCustomers: mergeLocalWithServer(
+                localSnapshot.deliveryCustomers,
+                err.serverData?.deliveryCustomers
+              ),
+              pairedDevices: mergeLocalWithServer(
+                localSnapshot.pairedDevices,
+                err.serverData?.pairedDevices
+              ),
+              hubs: {
+                ...(err.serverData?.hubs && typeof err.serverData.hubs === 'object'
+                  ? err.serverData.hubs
+                  : {}),
+                ...(localSnapshot.hubs && typeof localSnapshot.hubs === 'object'
+                  ? localSnapshot.hubs
+                  : {}),
+              },
+            };
             applyRemoteWebSyncState({
               ok: true,
               storeCode: webSyncSession.storeCode,
@@ -2144,13 +2409,17 @@ export default function App() {
               syncVersion: err.serverVersion,
               updatedAtIso: err.updatedAtIso,
               connectedDevices: err.connectedDevices,
-              data: err.serverData,
+              data: mergedManualPayload,
             });
             pushed = await pushWebStoreSyncDelta({
               ...manualPushMeta,
               expectedVersion: err.serverVersion,
-              data: buildManualPayload(),
+              replaceKeys: queuedManualReplaceKeys.length > 0 ? queuedManualReplaceKeys : undefined,
+              data: mergedManualPayload,
             }).catch(() => null);
+            if (pushed) {
+              queuedManualReplaceKeys.forEach((rk) => pendingSyncReplaceKeysRef.current.delete(rk));
+            }
           }
         }
         if (pushed) {
@@ -2239,6 +2508,7 @@ export default function App() {
   const handleAddAuditLog = (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
     const newEntry: AuditLogEntry = {
       ...entry,
+      branch: entry.branch || activeBranch.name,
       title: entry.title || entry.description || 'حركة رقابية',
       description: entry.description || entry.title || 'حركة رقابية',
       id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -2293,6 +2563,7 @@ export default function App() {
     editReason?: string,
     approvedByLabel?: string
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     const targetExp = expenses.find((e) => e.id === expenseId);
     if (!targetExp || isNaN(newAmount) || newAmount <= 0) return;
 
@@ -2356,6 +2627,7 @@ export default function App() {
     cancelReason?: string,
     approvedByLabel?: string
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     const targetExp = expenses.find((e) => e.id === expenseId);
     if (!targetExp) return;
 
@@ -2371,6 +2643,7 @@ export default function App() {
     const resolvedApprover = approvedByLabel || (userRole === 'admin' ? 'مالك النشاط (الأونر)' : 'مدير الفرع (PIN)');
 
     setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
+    recordSyncDeletion('expenses', [expenseId]);
 
     handleAddAuditLog({
       actionType: 'drawer_payout',
@@ -2705,6 +2978,7 @@ export default function App() {
     } else {
       const stockCommit = commitOrderStockDeduction({
         products,
+        recipes,
         order: orderWithPrintCount,
         existingOrder: existingOrder || null,
         transactionKey: existingOrder
@@ -2772,9 +3046,11 @@ export default function App() {
 
       if (debtDelta > 0) {
         try {
-          const existingLedger = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+          const existingLedger = readSectorScopedHubState<Array<Record<string, unknown>>>(
             'hisba_wholesale_ledger_v1',
-            []
+            systemSetup.businessType,
+            [],
+            systemSetup.salonGenderMode
           );
           const ledgerEntry = {
             id: `wled-pos-${Date.now()}`,
@@ -2786,11 +3062,12 @@ export default function App() {
             debit: debtDelta,
             credit: 0,
           };
-          localStorage.setItem(
+          writeSectorScopedHubState(
             'hisba_wholesale_ledger_v1',
-            JSON.stringify([ledgerEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])])
+            systemSetup.businessType,
+            [ledgerEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])],
+            systemSetup.salonGenderMode
           );
-          notifySectorHubChanged('hisba_wholesale_ledger_v1');
         } catch {}
       }
     }
@@ -2904,30 +3181,48 @@ export default function App() {
       );
     }
 
-    // Automatically send ticket to live KDS Screen (if not already dispatched when holding table order)
+    // Automatically send or update ticket on live KDS Screen
+    const kdsNowIso = new Date().toISOString();
+    const mappedKdsItems = newOrder.items.map((i) => ({
+      name: getCartItemDisplayTitle(i),
+      quantity: i.quantity,
+      category: i.product.category,
+      grind: i.selectedGrind,
+      modifiersText: i.selectedModifiers?.map((m) => m.optionName).join('، ') || undefined,
+      notes: i.notes,
+    }));
+    const resolvedKdsCustomerName =
+      newOrder.orderType === 'dine_in' && newOrder.tableNumber
+        ? `طاولة ${newOrder.tableNumber}${newOrder.customerName ? ` (${newOrder.customerName})` : ''}`
+        : newOrder.customerName;
+    const resolvedKdsBranch =
+      newOrder.deliveryDetails?.targetBranchName || newOrder.branch || activeBranch.name;
+
     setKdsTickets((prev) => {
-      const alreadySent = prev.some((tk) => tk.orderNumber === newOrder.orderNumber);
-      if (alreadySent) return prev;
+      const existingTicketIdx = prev.findIndex((tk) => tk.orderNumber === newOrder.orderNumber);
+      if (existingTicketIdx > -1) {
+        if (!existingOrder) return prev;
+        return prev.map((tk, idx) =>
+          idx === existingTicketIdx
+            ? {
+                ...tk,
+                branch: resolvedKdsBranch,
+                customerName: resolvedKdsCustomerName,
+                items: mappedKdsItems,
+              }
+            : tk
+        );
+      }
       const newKdsTicket: KdsTicket = {
         id: `kds-${Date.now()}`,
         orderNumber: newOrder.orderNumber,
-        branch:
-          newOrder.deliveryDetails?.targetBranchName ||
-          newOrder.branch ||
-          activeBranch.name,
-        customerName:
-          newOrder.orderType === 'dine_in' && newOrder.tableNumber
-            ? `طاولة ${newOrder.tableNumber}${newOrder.customerName ? ` (${newOrder.customerName})` : ''}`
-            : newOrder.customerName,
+        branch: resolvedKdsBranch,
+        customerName: resolvedKdsCustomerName,
         timestamp: 'الآن',
+        createdAtIso: kdsNowIso,
         elapsedMinutes: 0,
         status: 'new',
-        items: newOrder.items.map((i) => ({
-          name: i.product.nameEg,
-          quantity: i.quantity,
-          grind: i.selectedGrind,
-          notes: i.notes,
-        })),
+        items: mappedKdsItems,
       };
       return [newKdsTicket, ...prev];
     });
@@ -3091,6 +3386,7 @@ export default function App() {
     targetBranchName?: string;
   } | null>(null);
   const [kdsReadyBannerTicket, setKdsReadyBannerTicket] = useState<KdsTicket | null>(null);
+  const [tableActionError, setTableActionError] = useState<string | null>(null);
 
   const handleSaveDeliveryCustomer = (customer: DeliveryCustomer) => {
     setDeliveryCustomers((prev) => {
@@ -3139,56 +3435,136 @@ export default function App() {
     });
   };
 
+  const computeBomUnitCogs = (targetProduct: Product): number => {
+    const itemNameLower = (targetProduct.nameEg || targetProduct.nameAr || '').trim().toLowerCase();
+    const matchedRecipe = recipes.find(
+      (r) =>
+        (r.productId && r.productId === targetProduct.id) ||
+        (itemNameLower && r.productName.trim().toLowerCase() === itemNameLower)
+    );
+    if (!matchedRecipe) return 0;
+
+    let bomCost = 0;
+    for (const ingredient of matchedRecipe.ingredients) {
+      const ingNameLower = (ingredient.name || '').trim().toLowerCase();
+      const rawProduct = ingredient.inventoryProductId
+        ? products.find((p) => p.id === ingredient.inventoryProductId)
+        : products.find(
+            (p) =>
+              p.id !== targetProduct.id &&
+              ((p.nameEg || '').trim().toLowerCase() === ingNameLower ||
+                (p.nameAr || '').trim().toLowerCase() === ingNameLower)
+          );
+      if (rawProduct && rawProduct.cost > 0) {
+        const ingU = String(ingredient.unit || '').trim().toLowerCase();
+        const rawU = String(rawProduct.unit || '').trim().toLowerCase();
+        const factor =
+          (ingU === 'جرام' || ingU === 'جم' || ingU === 'g' || ingU === 'gm' || ingU === 'gram') &&
+          (rawU.includes('كيلو') || rawU.includes('كجم') || rawU === 'kg' || rawU === 'kilo')
+            ? 0.001
+            : (ingU === 'مل' || ingU === 'مللي' || ingU === 'ml') &&
+              (rawU.includes('لتر') || rawU === 'l' || rawU === 'ltr' || rawU === 'liter')
+            ? 0.001
+            : 1;
+        bomCost = addMoney(bomCost, multiplyMoney(rawProduct.cost, Math.max(0, ingredient.amount) * factor));
+      }
+    }
+    return bomCost > 0 ? bomCost : Math.max(0, matchedRecipe.totalCost || 0);
+  };
+
+  const resolveOrderLineUnitCost = (
+    order: Order,
+    lineProduct: Product,
+    lineIndex?: number
+  ): number => {
+    const matchedItem =
+      lineIndex !== undefined && order.items[lineIndex]
+        ? order.items[lineIndex]
+        : order.items.find((item) => item.product.id === lineProduct.id);
+    const directCost = getOrderItemUnitCost({
+      product: lineProduct,
+      quantity: 1,
+      selectedVariantId: matchedItem?.selectedVariantId,
+    });
+    if (directCost > 0) return directCost;
+    return computeBomUnitCogs(lineProduct);
+  };
+
   const handleApplyPartialRefundRestock = (params: {
     order: Order;
-    returnedLines: { product: Product; quantity: number }[];
+    returnedLines: { product: Product; quantity: number; lineIndex?: number }[];
     restock: boolean;
     refundReason: string;
     totalRefundAmount: number;
     refundMode?: 'cash' | 'store_credit';
-  }) => {
-    if (!requireActivatedLicenseForOperation()) return;
+  }): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    const latestOrder = orders.find((o) => o.id === params.order.id) || params.order;
+    const prevReturnedMap = latestOrder.partialReturnedQuantities || {};
+    const nextReturnedMap: Record<string, number> = { ...prevReturnedMap };
+
+    for (const line of params.returnedLines) {
+      if (line.quantity <= 0) continue;
+      const resolvedIdx =
+        line.lineIndex !== undefined
+          ? line.lineIndex
+          : latestOrder.items.findIndex((it) => it.product.id === line.product.id);
+      if (resolvedIdx < 0 || !latestOrder.items[resolvedIdx]) {
+        return { ok: false, errorMessage: 'تعذر مطابقة الصنف المرتجع مع بنود الفاتورة الأصلية.' };
+      }
+      const key = String(resolvedIdx);
+      const alreadyReturned = Math.max(0, prevReturnedMap[key] || 0);
+      const maxAllowed = Math.max(0, latestOrder.items[resolvedIdx].quantity - alreadyReturned);
+      if (line.quantity > maxAllowed + 0.0001) {
+        return {
+          ok: false,
+          errorMessage: `الكمية المطلوب استرجاعها للصنف "${line.product.nameEg}" (${line.quantity}) تتجاوز المتبقي المتاح (${maxAllowed}).`,
+        };
+      }
+      nextReturnedMap[key] = roundQuantity(alreadyReturned + line.quantity);
+    }
+
     if (params.restock) {
       const refundItems: CartItem[] = params.returnedLines.map((line) => ({
         product: line.product,
         quantity: line.quantity,
       }));
-      setProducts((prev) => {
-        const result = restoreStockFromRefund({
-          products: prev,
-          items: refundItems,
-          restockToInventory: true,
-        });
-        persistProductsSafely(result.nextProducts);
-        return result.nextProducts;
+      const stockRes = restoreStockFromRefund({
+        products,
+        recipes,
+        items: refundItems,
+        restockToInventory: true,
       });
+      if (!stockRes.ok) {
+        return { ok: false, errorMessage: stockRes.errorMessage || 'تعذر استرداد المخزون.' };
+      }
+      setProducts(stockRes.nextProducts);
+      persistProductsSafely(stockRes.nextProducts);
     }
     // Note: when params.restock === false (waste), stock was already deducted on original sale; never deduct a second time, and COGS stays expensed.
     const nowIso = new Date().toISOString();
     const returnedCogs = params.restock
       ? sumMoney(
-          params.returnedLines.map((line) => {
-            const matchedItem = params.order.items.find(
-              (item) => item.product.id === line.product.id
-            );
-            const unitCost = getOrderItemUnitCost({
-              product: line.product,
-              quantity: line.quantity,
-              selectedVariantId: matchedItem?.selectedVariantId,
-            });
-            return multiplyMoney(unitCost, line.quantity);
-          })
+          params.returnedLines.map((line) =>
+            multiplyMoney(
+              resolveOrderLineUnitCost(latestOrder, line.product, line.lineIndex),
+              line.quantity
+            )
+          )
         )
       : 0;
 
     if (params.refundMode === 'store_credit') {
-      // Store credit immediately reduces the replacement cart/order via redeemedCashbackEgp,
-      // so we only reverse recovered COGS here to prevent double-deducting revenue & cash.
+      // Store credit settles against the replacement order via exchangeCreditDiscount,
+      // so we record reversed COGS and partialReturnedQuantities without double-deducting revenue/cash.
       setOrders((prev) =>
         prev.map((o) =>
-          o.id === params.order.id
+          o.id === latestOrder.id
             ? {
                 ...o,
+                partialReturnedQuantities: nextReturnedMap,
                 partialRefundCogsReversed: addMoney(
                   o.partialRefundCogsReversed || 0,
                   returnedCogs
@@ -3198,36 +3574,36 @@ export default function App() {
             : o
         )
       );
-      return;
+      return { ok: true };
     }
 
-    const deliveryFee = Math.max(0, params.order.deliveryDetails?.deliveryFee || 0);
-    const refundableOrderTotal = Math.max(0, subtractMoney(params.order.total || 0, deliveryFee));
+    const deliveryFee = Math.max(0, latestOrder.deliveryDetails?.deliveryFee || 0);
+    const refundableOrderTotal = Math.max(0, subtractMoney(latestOrder.total || 0, deliveryFee));
     const ratio =
       refundableOrderTotal > 0
         ? Math.min(1, params.totalRefundAmount / refundableOrderTotal)
         : 0;
     const refundTax =
-      (params.order.taxAmount || 0) > 0
-        ? roundMoney((params.order.taxAmount || 0) * ratio)
+      (latestOrder.taxAmount || 0) > 0
+        ? roundMoney((latestOrder.taxAmount || 0) * ratio)
         : 0;
 
     let creditReduction = 0;
     let cashOutflow = params.totalRefundAmount;
-    if (params.order.paymentMethod === 'credit') {
+    if (latestOrder.paymentMethod === 'credit') {
       const remainingCreditDue = Math.max(
         0,
         subtractMoney(
-          params.order.creditDueAmount ??
-            subtractMoney(params.order.total || 0, params.order.paidAmount ?? 0),
-          params.order.partialRefundAmount || 0
+          latestOrder.creditDueAmount ??
+            subtractMoney(latestOrder.total || 0, latestOrder.paidAmount ?? 0),
+          latestOrder.partialRefundAmount || 0
         )
       );
       creditReduction = Math.min(remainingCreditDue, params.totalRefundAmount);
       cashOutflow = Math.max(0, subtractMoney(params.totalRefundAmount, creditReduction));
       if (creditReduction > 0) {
-        const targetPhone = (params.order.customerPhone || '').trim();
-        const targetName = (params.order.customerName || '').trim().toLowerCase();
+        const targetPhone = (latestOrder.customerPhone || '').trim();
+        const targetName = (latestOrder.customerName || '').trim().toLowerCase();
         setWholesaleCustomers((prev) =>
           prev.map((c) => {
             const matchesPhone = Boolean(
@@ -3250,9 +3626,10 @@ export default function App() {
 
     setOrders((prev) =>
       prev.map((o) =>
-        o.id === params.order.id
+        o.id === latestOrder.id
           ? {
               ...o,
+              partialReturnedQuantities: nextReturnedMap,
               partialRefundAmount: addMoney(
                 o.partialRefundAmount || 0,
                 params.totalRefundAmount
@@ -3271,73 +3648,102 @@ export default function App() {
           : o
       )
     );
+    return { ok: true };
   };
 
   const handleApplyInstantExchangeStock = (params: {
     order: Order;
-    returnedLines: { product: Product; quantity: number }[];
+    returnedLines: { product: Product; quantity: number; lineIndex?: number }[];
     restockReturned: boolean;
     replacementProduct: Product;
     replacementQty: number;
     netPriceDiff: number;
-  }) => {
-    if (!requireActivatedLicenseForOperation()) return;
-    setProducts((prev) => {
-      const result = applyExchangeInventoryDelta({
-        products: prev,
-        returnedLines: params.returnedLines,
-        restockReturned: params.restockReturned,
-        replacementProduct: params.replacementProduct,
-        replacementQty: params.replacementQty,
-      });
-      persistProductsSafely(result.nextProducts);
-      return result.nextProducts;
+  }): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    const latestOrder = orders.find((o) => o.id === params.order.id) || params.order;
+    const prevReturnedMap = latestOrder.partialReturnedQuantities || {};
+    const nextReturnedMap: Record<string, number> = { ...prevReturnedMap };
+
+    for (const line of params.returnedLines) {
+      if (line.quantity <= 0) continue;
+      const resolvedIdx =
+        line.lineIndex !== undefined
+          ? line.lineIndex
+          : latestOrder.items.findIndex((it) => it.product.id === line.product.id);
+      if (resolvedIdx < 0 || !latestOrder.items[resolvedIdx]) {
+        return { ok: false, errorMessage: 'تعذر مطابقة الصنف المستبدل مع بنود الفاتورة الأصلية.' };
+      }
+      const key = String(resolvedIdx);
+      const alreadyReturned = Math.max(0, prevReturnedMap[key] || 0);
+      const maxAllowed = Math.max(0, latestOrder.items[resolvedIdx].quantity - alreadyReturned);
+      if (line.quantity > maxAllowed + 0.0001) {
+        return {
+          ok: false,
+          errorMessage: `الكمية المطلوب استبدالها للصنف "${line.product.nameEg}" (${line.quantity}) تتجاوز المتبقي المتاح (${maxAllowed}).`,
+        };
+      }
+      nextReturnedMap[key] = roundQuantity(alreadyReturned + line.quantity);
+    }
+
+    const stockResult = applyExchangeInventoryDelta({
+      products,
+      returnedLines: params.returnedLines,
+      restockReturned: params.restockReturned,
+      replacementProduct: params.replacementProduct,
+      replacementQty: params.replacementQty,
     });
+    if (!stockResult.ok) {
+      return {
+        ok: false,
+        errorMessage: stockResult.errorMessage || 'تعذر تحديث مخزون الاستبدال.',
+      };
+    }
+
+    setProducts(stockResult.nextProducts);
+    persistProductsSafely(stockResult.nextProducts);
 
     const nowIso = new Date().toISOString();
     const returnedCogs = params.restockReturned
       ? sumMoney(
-          params.returnedLines.map((line) => {
-            const matchedItem = params.order.items.find(
-              (item) => item.product.id === line.product.id
-            );
-            const unitCost = getOrderItemUnitCost({
-              product: line.product,
-              quantity: line.quantity,
-              selectedVariantId: matchedItem?.selectedVariantId,
-            });
-            return multiplyMoney(unitCost, line.quantity);
-          })
+          params.returnedLines.map((line) =>
+            multiplyMoney(
+              resolveOrderLineUnitCost(latestOrder, line.product, line.lineIndex),
+              line.quantity
+            )
+          )
         )
       : 0;
-    const replacementCogs = multiplyMoney(
-      params.replacementProduct.cost || 0,
-      params.replacementQty
-    );
+    const repUnitCost =
+      (params.replacementProduct.cost || 0) > 0
+        ? params.replacementProduct.cost
+        : computeBomUnitCogs(params.replacementProduct);
+    const replacementCogs = multiplyMoney(repUnitCost, params.replacementQty);
 
-    const deliveryFee = Math.max(0, params.order.deliveryDetails?.deliveryFee || 0);
-    const refundableOrderTotal = Math.max(0, subtractMoney(params.order.total || 0, deliveryFee));
+    const deliveryFee = Math.max(0, latestOrder.deliveryDetails?.deliveryFee || 0);
+    const refundableOrderTotal = Math.max(0, subtractMoney(latestOrder.total || 0, deliveryFee));
     const effectiveTaxRatio =
-      refundableOrderTotal > 0 && (params.order.taxAmount || 0) > 0
-        ? Math.min(1, (params.order.taxAmount || 0) / refundableOrderTotal)
+      refundableOrderTotal > 0 && (latestOrder.taxAmount || 0) > 0
+        ? Math.min(1, (latestOrder.taxAmount || 0) / refundableOrderTotal)
         : 0;
     const taxDelta = roundMoney(Math.abs(params.netPriceDiff) * effectiveTaxRatio);
 
     let creditReduction = 0;
-    if (params.netPriceDiff < 0 && params.order.paymentMethod === 'credit') {
+    if (params.netPriceDiff < 0 && latestOrder.paymentMethod === 'credit') {
       const refundAbs = Math.abs(params.netPriceDiff);
       const remainingCreditDue = Math.max(
         0,
         subtractMoney(
-          params.order.creditDueAmount ??
-            subtractMoney(params.order.total || 0, params.order.paidAmount ?? 0),
-          params.order.partialRefundAmount || 0
+          latestOrder.creditDueAmount ??
+            subtractMoney(latestOrder.total || 0, latestOrder.paidAmount ?? 0),
+          latestOrder.partialRefundAmount || 0
         )
       );
       creditReduction = Math.min(remainingCreditDue, refundAbs);
       if (creditReduction > 0) {
-        const targetPhone = (params.order.customerPhone || '').trim();
-        const targetName = (params.order.customerName || '').trim().toLowerCase();
+        const targetPhone = (latestOrder.customerPhone || '').trim();
+        const targetName = (latestOrder.customerName || '').trim().toLowerCase();
         setWholesaleCustomers((prev) =>
           prev.map((c) => {
             const matchesPhone = Boolean(
@@ -3360,10 +3766,11 @@ export default function App() {
 
     setOrders((prev) =>
       prev.map((o) => {
-        if (o.id !== params.order.id) return o;
+        if (o.id !== latestOrder.id) return o;
         if (params.netPriceDiff > 0) {
           return {
             ...o,
+            partialReturnedQuantities: nextReturnedMap,
             exchangeAdditionalCash: addMoney(o.exchangeAdditionalCash || 0, params.netPriceDiff),
             exchangeAdditionalTax: addMoney(o.exchangeAdditionalTax || 0, taxDelta),
             partialRefundCogsReversed: addMoney(o.partialRefundCogsReversed || 0, returnedCogs),
@@ -3376,6 +3783,7 @@ export default function App() {
           const cashOutflow = Math.max(0, subtractMoney(refundAbs, creditReduction));
           return {
             ...o,
+            partialReturnedQuantities: nextReturnedMap,
             partialRefundAmount: addMoney(o.partialRefundAmount || 0, refundAbs),
             partialRefundTaxAmount: addMoney(o.partialRefundTaxAmount || 0, taxDelta),
             partialRefundCashOutflow: addMoney(o.partialRefundCashOutflow || 0, cashOutflow),
@@ -3386,9 +3794,122 @@ export default function App() {
         }
         return {
           ...o,
+          partialReturnedQuantities: nextReturnedMap,
           partialRefundCogsReversed: addMoney(o.partialRefundCogsReversed || 0, returnedCogs),
           exchangeAdditionalCogs: addMoney(o.exchangeAdditionalCogs || 0, replacementCogs),
           partialRefundAtIso: nowIso,
+        };
+      })
+    );
+    return { ok: true };
+  };
+
+  const getUnreturnedOrderItems = (targetOrder: Order): CartItem[] => {
+    const prevReturnedMap = targetOrder.partialReturnedQuantities || {};
+    return targetOrder.items
+      .map((item, idx) => {
+        const alreadyReturned = Math.max(0, prevReturnedMap[String(idx)] || 0);
+        const remainingQty = Math.max(0, roundQuantity(item.quantity - alreadyReturned));
+        return remainingQty > 0 ? { ...item, quantity: remainingQty } : null;
+      })
+      .filter((it): it is CartItem => it !== null);
+  };
+
+  const reverseWholesaleCreditReceivable = (
+    targetOrder: Order,
+    creditNoteRef: string,
+    ledgerPrefix: string
+  ) => {
+    if (targetOrder.paymentMethod !== 'credit') return;
+    const remainingCreditDue = Math.max(
+      0,
+      subtractMoney(
+        targetOrder.creditDueAmount ??
+          subtractMoney(targetOrder.total || 0, targetOrder.paidAmount ?? 0),
+        targetOrder.partialRefundAmount || 0
+      )
+    );
+    if (remainingCreditDue <= 0) return;
+
+    const targetPhone = (targetOrder.customerPhone || '').trim();
+    const targetName = (targetOrder.customerName || '').trim().toLowerCase();
+    let reversedCustomerId = '';
+
+    setWholesaleCustomers((prev) =>
+      prev.map((c) => {
+        const matchesPhone = Boolean(
+          targetPhone && targetPhone !== 'بدون هاتف' && c.phone === targetPhone
+        );
+        const matchesName = Boolean(targetName && c.businessName.toLowerCase() === targetName);
+        if (matchesPhone || matchesName) {
+          reversedCustomerId = c.id;
+          return {
+            ...c,
+            balanceDue: Math.max(0, subtractMoney(c.balanceDue, remainingCreditDue)),
+          };
+        }
+        return c;
+      })
+    );
+
+    try {
+      const existingLedger = readSectorScopedHubState<Array<Record<string, unknown>>>(
+        'hisba_wholesale_ledger_v1',
+        systemSetup.businessType,
+        [],
+        systemSetup.salonGenderMode
+      );
+      const reversalEntry = {
+        id: `${ledgerPrefix}-${Date.now()}`,
+        customerId: reversedCustomerId || targetPhone || targetOrder.customerName || 'credit-refund',
+        date: new Date().toISOString().split('T')[0],
+        refNumber: creditNoteRef,
+        type: 'collection',
+        description: `تسوية عكس فاتورة آجل (${creditNoteRef} / أصل ${targetOrder.orderNumber})`,
+        debit: 0,
+        credit: remainingCreditDue,
+      };
+      writeSectorScopedHubState(
+        'hisba_wholesale_ledger_v1',
+        systemSetup.businessType,
+        [reversalEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])],
+        systemSetup.salonGenderMode
+      );
+    } catch {}
+  };
+
+  const reverseInternalDeliveryDriverStats = (targetOrder: Order) => {
+    const isExternalAggregator = Boolean(
+      targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
+    );
+    if (
+      targetOrder.orderType !== 'delivery' ||
+      !targetOrder.deliveryDetails?.driverId ||
+      isExternalAggregator
+    ) {
+      return;
+    }
+    const driverId = targetOrder.deliveryDetails.driverId;
+    const commission = roundMoney(Math.max(0, targetOrder.deliveryDetails.driverCommission || 0));
+    const orderCashCollected = Math.max(0, getOrderCashCollection(targetOrder));
+
+    setDrivers((prev) =>
+      prev.map((d) => {
+        if (d.id !== driverId) return d;
+        const nextCollected = Math.max(
+          0,
+          subtractMoney(d.totalCollectedCashToday, orderCashCollected)
+        );
+        const nextCommission = Math.max(
+          0,
+          subtractMoney(d.earnedCommissionToday, commission)
+        );
+        return {
+          ...d,
+          completedOrdersToday: Math.max(0, d.completedOrdersToday - 1),
+          totalCollectedCashToday: nextCollected,
+          earnedCommissionToday: nextCommission,
+          storeDueAmountToday: Math.max(0, subtractMoney(nextCollected, nextCommission)),
         };
       })
     );
@@ -3402,11 +3923,48 @@ export default function App() {
       return;
     }
     setOrders(result.nextInvoices);
+    recordSyncDeletion('orders', [invoiceId]);
     if (targetInvoice) {
+      const wasActiveSale =
+        targetInvoice.status !== 'refunded' && !targetInvoice.isRefundCreditNote;
+      if (wasActiveSale) {
+        if (!targetInvoice.isWasteRefund) {
+          const unreturnedItems = getUnreturnedOrderItems(targetInvoice);
+          if (unreturnedItems.length > 0) {
+            setProducts((prev) => {
+              const stockRes = restoreStockFromRefund({
+                products: prev,
+                recipes,
+                items: unreturnedItems,
+                restockToInventory: true,
+                refundTransactionKey: `delete:${targetInvoice.id}`,
+              });
+              persistProductsSafely(stockRes.nextProducts);
+              return stockRes.nextProducts;
+            });
+          }
+        }
+        reverseWholesaleCreditReceivable(
+          targetInvoice,
+          `DEL-${targetInvoice.orderNumber}`,
+          'wled-del'
+        );
+        reverseInternalDeliveryDriverStats(targetInvoice);
+      }
+
+      setKdsTickets((prev) =>
+        prev.map((tk) =>
+          tk.orderNumber === targetInvoice.orderNumber && tk.status !== 'delivered'
+            ? { ...tk, status: 'delivered' }
+            : tk
+        )
+      );
       handleAddAuditLog({
         actionType: 'refund_order',
         title: `حذف الفاتورة (${targetInvoice.orderNumber}) بواسطة الأدمن`,
-        description: `تم حذف الفاتورة بقيمة ${targetInvoice.total.toFixed(2)} ج.م`,
+        description: `تم حذف الفاتورة بقيمة ${targetInvoice.total.toFixed(2)} ج.م${
+          wasActiveSale ? ' مع عكس أرصدة المخزون والذمم والطيار آلياً' : ''
+        }`,
         cashierName,
         approvedBy: 'الأدمن',
         reason: 'حذف إداري من سجل الفواتير',
@@ -3421,8 +3979,10 @@ export default function App() {
     isWaste?: boolean,
     approvedByLabel?: string
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     if (!orderPendingManagerRefund) return;
-    const targetOrder = orderPendingManagerRefund;
+    const targetOrder =
+      orders.find((o) => o.id === orderPendingManagerRefund.id) || orderPendingManagerRefund;
     const resolvedApprover = approvedByLabel || 'مدير الفرع / الأونر (PIN)';
 
     if (reason && reason.includes('إعادة فتح الفاتورة في الكاشير')) {
@@ -3444,6 +4004,12 @@ export default function App() {
       return;
     }
 
+    if (targetOrder.status === 'refunded') {
+      setOrderPendingManagerRefund(null);
+      setReceiptOrder(null);
+      return;
+    }
+
     const refundReasonText = reason || 'استرجاع فاتورة بعد الطباعة';
     const creditNote = generateOfficialCreditNote(targetOrder, resolvedApprover, refundReasonText);
     const updatedOrder: Order = {
@@ -3461,49 +4027,8 @@ export default function App() {
       ...prev.map((o) => (o.id === targetOrder.id ? updatedOrder : o)),
     ]);
 
-    if (targetOrder.paymentMethod === 'credit' && (targetOrder.creditDueAmount || 0) > 0) {
-      const creditReversal = targetOrder.creditDueAmount || 0;
-      const targetPhone = (targetOrder.customerPhone || '').trim();
-      const targetName = (targetOrder.customerName || '').trim().toLowerCase();
-      let reversedCustomerId = '';
-
-      setWholesaleCustomers((prev) =>
-        prev.map((c) => {
-          const matchesPhone = Boolean(targetPhone && targetPhone !== 'بدون هاتف' && c.phone === targetPhone);
-          const matchesName = Boolean(targetName && c.businessName.toLowerCase() === targetName);
-          if (matchesPhone || matchesName) {
-            reversedCustomerId = c.id;
-            return {
-              ...c,
-              balanceDue: subtractMoney(c.balanceDue, creditReversal),
-            };
-          }
-          return c;
-        })
-      );
-
-      try {
-        const existingLedger = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
-          'hisba_wholesale_ledger_v1',
-          []
-        );
-        const reversalEntry = {
-          id: `wled-cn-${Date.now()}`,
-          customerId: reversedCustomerId || targetPhone || targetOrder.customerName || 'credit-refund',
-          date: new Date().toISOString().split('T')[0],
-          refNumber: creditNote.orderNumber,
-          type: 'collection',
-          description: `إشعار دائن مرتجع آجل (${creditNote.orderNumber} / أصل ${targetOrder.orderNumber})`,
-          debit: 0,
-          credit: creditReversal,
-        };
-        localStorage.setItem(
-          'hisba_wholesale_ledger_v1',
-          JSON.stringify([reversalEntry, ...(Array.isArray(existingLedger) ? existingLedger : [])])
-        );
-        notifySectorHubChanged('hisba_wholesale_ledger_v1');
-      } catch {}
-    }
+    reverseWholesaleCreditReceivable(targetOrder, creditNote.orderNumber, 'wled-cn');
+    reverseInternalDeliveryDriverStats(targetOrder);
 
     pushStoreOrderRealtime({
       user: cloudUser,
@@ -3513,17 +4038,29 @@ export default function App() {
       isRefundTransition: true,
     }).catch(() => {});
 
+    setKdsTickets((prev) =>
+      prev.map((tk) =>
+        tk.orderNumber === targetOrder.orderNumber && tk.status !== 'delivered'
+          ? { ...tk, status: 'delivered' }
+          : tk
+      )
+    );
+
     if (!isWaste) {
-      setProducts((prev) => {
-        const result = restoreStockFromRefund({
-          products: prev,
-          items: targetOrder.items,
-          restockToInventory: true,
-          refundTransactionKey: `refund:${targetOrder.id}`,
+      const unreturnedItems = getUnreturnedOrderItems(targetOrder);
+      if (unreturnedItems.length > 0) {
+        setProducts((prev) => {
+          const result = restoreStockFromRefund({
+            products: prev,
+            recipes,
+            items: unreturnedItems,
+            restockToInventory: true,
+            refundTransactionKey: `refund:${targetOrder.id}`,
+          });
+          persistProductsSafely(result.nextProducts);
+          return result.nextProducts;
         });
-        persistProductsSafely(result.nextProducts);
-        return result.nextProducts;
-      });
+      }
     }
 
     handleAddAuditLog({
@@ -3543,6 +4080,7 @@ export default function App() {
   };
 
   const handleAddTable = (newTableData: Omit<CafeTable, 'id'>) => {
+    if (!requireActivatedLicenseForOperation()) return;
     const newTable: CafeTable = {
       ...newTableData,
       id: `tbl-${Date.now()}`,
@@ -3565,6 +4103,7 @@ export default function App() {
       partialItemIndices?: number[];
     }
   ) => {
+    setTableActionError(null);
     if (!requireActivatedLicenseForOperation()) return;
     if (!table.activeOrder) return;
     const allTableItems = table.activeOrder.items;
@@ -3600,9 +4139,14 @@ export default function App() {
 
     const precheck = validateOrderStockAvailability({
       products,
+      recipes,
       items: paidItems,
     });
     if (!precheck.ok) {
+      setTableActionError(
+        precheck.errorMessage ||
+          'الكمية المتاحة في المخزن أو الخامات غير كافية لتقفيل حساب الطاولة.'
+      );
       return;
     }
 
@@ -3621,15 +4165,21 @@ export default function App() {
       receiptSettings,
       paidAmount: paymentInfo?.paidAmount ?? totals.total,
       changeAmount: paymentInfo?.changeAmount ?? 0,
+      businessType: systemSetup.businessType,
+      salonGenderMode: systemSetup.salonGenderMode,
     });
 
     const stockCommit = commitOrderStockDeduction({
       products,
+      recipes,
       order: completedOrder,
       transactionKey: `sale:${completedOrder.orderNumber}`,
     });
     if (!stockCommit.ok) {
       setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+      setTableActionError(
+        stockCommit.errorMessage || 'تعذر خصم المخزون والخامات — لم يتم إغلاق حساب الطاولة.'
+      );
       return;
     }
 
@@ -3684,6 +4234,7 @@ export default function App() {
       targetTable?.activeOrder?.orderNumber ||
       `TBL-${Math.floor(10000 + Math.random() * 90000)}`;
 
+    const nowIso = new Date().toISOString();
     setTables((prev) =>
       prev.map((t) => {
         if (t.id === tableId) {
@@ -3701,6 +4252,7 @@ export default function App() {
               customerName: customerName || t.activeOrder?.customerName,
               guestCount,
               openedAt: t.activeOrder?.openedAt || 'الآن',
+              openedAtIso: t.activeOrder?.openedAtIso || nowIso,
               items: combinedItems,
               subtotal: newSubtotal,
             },
@@ -3716,14 +4268,18 @@ export default function App() {
       const newKdsTicket: KdsTicket = {
         id: `kds-tbl-${Date.now()}`,
         orderNumber: resolvedOrderNumber,
+        branch: activeBranch.name,
         customerName: customerName ? `${tableLabel} (${customerName})` : tableLabel,
         timestamp: 'الآن',
+        createdAtIso: nowIso,
         elapsedMinutes: 0,
         status: 'new',
         items: items.map((i) => ({
-          name: i.product.nameEg,
+          name: getCartItemDisplayTitle(i),
           quantity: i.quantity,
+          category: i.product.category,
           grind: i.selectedGrind,
+          modifiersText: i.selectedModifiers?.map((m) => m.optionName).join('، ') || undefined,
           notes: i.notes,
         })),
       };
@@ -3737,6 +4293,22 @@ export default function App() {
     targetTableId: string,
     partialItemIndices?: number[]
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const snapSource = tables.find((t) => t.id === sourceTableId);
+    const snapTarget = tables.find((t) => t.id === targetTableId);
+    if (!snapSource || !snapSource.activeOrder || !snapTarget || sourceTableId === targetTableId) {
+      return;
+    }
+
+    const isPartialTransfer =
+      Array.isArray(partialItemIndices) &&
+      partialItemIndices.length > 0 &&
+      partialItemIndices.length < snapSource.activeOrder.items.length;
+    const movedOrderNum =
+      snapTarget.activeOrder?.orderNumber ||
+      snapSource.activeOrder.orderNumber ||
+      `TBL-${Math.floor(10000 + Math.random() * 90000)}`;
+
     setTables((prev) => {
       const sourceTable = prev.find((t) => t.id === sourceTableId);
       const targetTable = prev.find((t) => t.id === targetTableId);
@@ -3829,11 +4401,13 @@ export default function App() {
               orderNumber:
                 t.activeOrder?.orderNumber ||
                 sourceTable.activeOrder!.orderNumber ||
-                `TBL-${Math.floor(10000 + Math.random() * 90000)}`,
+                movedOrderNum,
               customerName:
                 t.activeOrder?.customerName || sourceTable.activeOrder!.customerName,
               guestCount: combinedGuests,
               openedAt: t.activeOrder?.openedAt || sourceTable.activeOrder!.openedAt || 'الآن',
+              openedAtIso:
+                t.activeOrder?.openedAtIso || sourceTable.activeOrder!.openedAtIso,
               items: mergedTargetItems,
               subtotal: newTargetSubtotal,
               elapsedMinutes:
@@ -3844,6 +4418,38 @@ export default function App() {
 
         return t;
       });
+    });
+
+    if (!isPartialTransfer && snapSource.activeOrder?.orderNumber) {
+      const oldOrderNo = snapSource.activeOrder.orderNumber;
+      const oldLabel = `طاولة ${snapSource.tableNumber}`;
+      const newLabel = `طاولة ${snapTarget.tableNumber}`;
+      setKdsTickets((prev) =>
+        prev.map((tk) => {
+          if (tk.orderNumber !== oldOrderNo) return tk;
+          return {
+            ...tk,
+            orderNumber: movedOrderNum,
+            customerName: tk.customerName
+              ? tk.customerName.includes(oldLabel)
+                ? tk.customerName.replace(oldLabel, newLabel)
+                : `${newLabel} (${tk.customerName})`
+              : newLabel,
+          };
+        })
+      );
+    }
+
+    handleAddAuditLog({
+      actionType: 'post_print_edit',
+      title: isPartialTransfer
+        ? `نقل أصناف محددة من طاولة ${snapSource.tableNumber} إلى طاولة ${snapTarget.tableNumber}`
+        : `نقل / دمج شيك طاولة ${snapSource.tableNumber} إلى طاولة ${snapTarget.tableNumber}`,
+      description: `رقم الشيك: ${movedOrderNum}`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : cashierName,
+      orderNumber: movedOrderNum,
+      amountImpact: snapSource.activeOrder.subtotal,
     });
   };
 
@@ -3859,6 +4465,7 @@ export default function App() {
       | 'storeDueAmountToday'
     >
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     const newDriver: DeliveryDriver = {
       ...newDriverData,
       id: `drv-${Date.now()}`,
@@ -3872,6 +4479,112 @@ export default function App() {
   };
 
   const handleSettleDriver = (driverId: string) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const driver = drivers.find((d) => d.id === driverId);
+    if (!driver) return;
+
+    const collected = roundMoney(Math.max(0, driver.totalCollectedCashToday || 0));
+    const commission = roundMoney(Math.max(0, driver.earnedCommissionToday || 0));
+    const storeDue = roundMoney(
+      Math.max(0, driver.storeDueAmountToday ?? subtractMoney(collected, commission))
+    );
+
+    if (collected > 0 || commission > 0 || storeDue > 0) {
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const todayDate = nowIso.split('T')[0];
+      const openShiftSummary = calculateShiftExpectedSummary({
+        orders,
+        zReports,
+        branchName: activeBranch.name,
+        openingFloat,
+        totalExpensesAndPayouts: effectiveDrawerPayoutsTotal,
+      });
+      const isFundedFromOpenShiftDrawer =
+        collected > 0 && openShiftSummary.cashSales + 0.01 >= collected;
+
+      if (commission > 0) {
+        const commExpense: Expense = {
+          id: isFundedFromOpenShiftDrawer
+            ? `exp-drawer-drv-${nowMs}`
+            : `exp-drv-${nowMs}`,
+          title: `عمولة توصيل الطيار: ${driver.name}`,
+          category: 'delivery_commissions',
+          amount: commission,
+          date: todayDate,
+          createdAtIso: nowIso,
+          branch: activeBranch.name,
+          paidTo: driver.name,
+          paymentMethod: isFundedFromOpenShiftDrawer ? 'كاش من الدرج' : 'الخزينة الرئيسية',
+          vaultId: isFundedFromOpenShiftDrawer ? 'cashier_drawer' : 'main_safe',
+          approvedBy:
+            userRole === 'admin'
+              ? 'الأونر (المدير العام)'
+              : `${cashierName || 'إدارة الفرع'}`,
+        };
+        if (isFundedFromOpenShiftDrawer) {
+          setDrawerPayoutsTotal((prev) => addMoney(prev, commission));
+        }
+        setExpenses((prev) => [commExpense, ...prev]);
+        pushStoreExpenseRealtime({
+          user: cloudUser,
+          brandName: receiptSettings.cafeName || 'حِسبة POS',
+          businessType: systemSetup.businessType || 'restaurant_cafe',
+          expense: commExpense,
+        }).catch(() => {});
+      }
+
+      if (storeDue > 0) {
+        try {
+          const existingVouchers = readSectorScopedHubState<Array<Record<string, unknown>>>(
+            'hisba_treasury_vouchers_v1',
+            systemSetup.businessType,
+            [],
+            systemSetup.salonGenderMode
+          );
+          const voucher = isFundedFromOpenShiftDrawer
+            ? {
+                id: `tv-${nowMs}-drv`,
+                type: 'transfer',
+                vaultId: 'cashier_drawer',
+                targetVaultId: 'main_safe',
+                amount: storeDue,
+                branch: activeBranch.name,
+                description: `تصفية عهدة الطيار (${driver.name}) وترحيل الصافي للخزينة الرئيسية`,
+                date: todayDate,
+                createdAtIso: nowIso,
+                reference: `DRV-STL-${String(nowMs).slice(-4)}`,
+              }
+            : {
+                id: `tv-${nowMs}-drv`,
+                type: 'receipt',
+                vaultId: 'main_safe',
+                amount: storeDue,
+                branch: activeBranch.name,
+                description: `توريد صافي عهدة الطيار (${driver.name}) للخزينة الرئيسية`,
+                date: todayDate,
+                createdAtIso: nowIso,
+                reference: `DRV-STL-${String(nowMs).slice(-4)}`,
+              };
+          writeSectorScopedHubState(
+            'hisba_treasury_vouchers_v1',
+            systemSetup.businessType,
+            [voucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])],
+            systemSetup.salonGenderMode
+          );
+        } catch (_e) {}
+      }
+
+      handleAddAuditLog({
+        actionType: 'drawer_payout',
+        title: `تصفية ومحاسبة الطيار (${driver.name})`,
+        description: `تحصيل: ${collected.toFixed(2)} ج.م | عمولة الطيار: ${commission.toFixed(2)} ج.م | توريد الخزينة: ${storeDue.toFixed(2)} ج.م`,
+        cashierName,
+        approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : cashierName,
+        amountImpact: storeDue,
+      });
+    }
+
     setDrivers((prev) =>
       prev.map((d) => {
         if (d.id === driverId) {
@@ -3892,20 +4605,125 @@ export default function App() {
     orderId: string,
     newStatus: 'assigned' | 'out_for_delivery' | 'delivered'
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    let updatedOrderSnapshot: Order | null = null;
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId && ord.deliveryDetails) {
-          return {
+          const nextOrd: Order = {
             ...ord,
             deliveryDetails: {
               ...ord.deliveryDetails,
               status: newStatus,
             },
           };
+          updatedOrderSnapshot = nextOrd;
+          return nextOrd;
         }
         return ord;
       })
     );
+    if (updatedOrderSnapshot) {
+      pushStoreOrderRealtime({
+        user: cloudUser,
+        brandName: receiptSettings.cafeName || 'حِسبة POS',
+        businessType: systemSetup.businessType || 'restaurant_cafe',
+        order: updatedOrderSnapshot,
+      }).catch(() => {});
+    }
+  };
+
+  const handleReassignOrderDriver = (orderId: string, newDriverId: string) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    const targetOrder = orders.find((o) => o.id === orderId);
+    if (!targetOrder || !targetOrder.deliveryDetails) return;
+    const oldDriverId = targetOrder.deliveryDetails.driverId;
+    if (oldDriverId === newDriverId) return;
+
+    const newDriver = drivers.find((d) => d.id === newDriverId);
+    if (!newDriver) return;
+
+    const deliveryFee = targetOrder.deliveryDetails.deliveryFee || 0;
+    const oldCommission = roundMoney(Math.max(0, targetOrder.deliveryDetails.driverCommission || 0));
+    const newCommission =
+      newDriver.commissionType === 'fixed_per_order'
+        ? roundMoney(Math.max(0, newDriver.commissionValue || 0))
+        : newDriver.commissionType === 'percent_of_fee'
+        ? roundMoney(Math.max(0, (deliveryFee * (newDriver.commissionValue || 0)) / 100))
+        : 0;
+
+    const isExternalAggregator = Boolean(
+      targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
+    );
+    const orderCashCollected =
+      targetOrder.paymentMethod === 'cash'
+        ? targetOrder.total
+        : targetOrder.paymentMethod === 'split'
+        ? targetOrder.splitCashAmount || 0
+        : targetOrder.paymentMethod === 'credit'
+        ? targetOrder.paidAmount || 0
+        : 0;
+
+    setOrders((prev) =>
+      prev.map((ord) =>
+        ord.id === orderId && ord.deliveryDetails
+          ? {
+              ...ord,
+              deliveryDetails: {
+                ...ord.deliveryDetails,
+                driverId: newDriver.id,
+                driverName: newDriver.name,
+                driverCommission: newCommission,
+              },
+            }
+          : ord
+      )
+    );
+
+    if (!isExternalAggregator) {
+      setDrivers((prev) =>
+        prev.map((d) => {
+          if (d.id === oldDriverId) {
+            const nextCollected = Math.max(
+              0,
+              subtractMoney(d.totalCollectedCashToday, orderCashCollected)
+            );
+            const nextCommission = Math.max(
+              0,
+              subtractMoney(d.earnedCommissionToday, oldCommission)
+            );
+            return {
+              ...d,
+              completedOrdersToday: Math.max(0, d.completedOrdersToday - 1),
+              totalCollectedCashToday: nextCollected,
+              earnedCommissionToday: nextCommission,
+              storeDueAmountToday: Math.max(0, subtractMoney(nextCollected, nextCommission)),
+            };
+          }
+          if (d.id === newDriver.id) {
+            const nextCollected = addMoney(d.totalCollectedCashToday, orderCashCollected);
+            const nextCommission = addMoney(d.earnedCommissionToday, newCommission);
+            return {
+              ...d,
+              completedOrdersToday: d.completedOrdersToday + 1,
+              totalCollectedCashToday: nextCollected,
+              earnedCommissionToday: nextCommission,
+              storeDueAmountToday: subtractMoney(nextCollected, nextCommission),
+            };
+          }
+          return d;
+        })
+      );
+    }
+
+    handleAddAuditLog({
+      actionType: 'post_print_edit',
+      title: `إعادة تعيين طيار التوصيل للفاتورة (${targetOrder.orderNumber})`,
+      description: `تم تحويل الطلب إلى الطيار: ${newDriver.name}`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : cashierName,
+      orderNumber: targetOrder.orderNumber,
+    });
   };
 
   const handleUpdateKdsStatus = (
@@ -3926,6 +4744,7 @@ export default function App() {
   };
 
   const handleAddWholesaleCustomer = (newCust: WholesaleCustomer) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setWholesaleCustomers((prev) => [newCust, ...prev]);
   };
 
@@ -3935,11 +4754,45 @@ export default function App() {
     beanName: string,
     weightKg: number,
     productId?: string,
-    productQty?: number
-  ) => {
-    if (!requireActivatedLicenseForOperation()) return;
+    productQty?: number,
+    taxMeta?: { includesVat?: boolean; vatPercent?: number }
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, errorMessage: 'إجمالي فاتورة الجملة يجب أن يكون أكبر من صفر.' };
+    }
+
     const targetCust = wholesaleCustomers.find((c) => c.id === customerId);
+    if (!targetCust) {
+      return { ok: false, errorMessage: 'يرجى اختيار عميل جملة مسجل قبل اعتماد الفاتورة.' };
+    }
+    if (
+      targetCust.creditLimit > 0 &&
+      addMoney(targetCust.balanceDue, amount) > targetCust.creditLimit
+    ) {
+      return {
+        ok: false,
+        errorMessage: `تجاوز الحد الائتماني المسموح للعميل (${targetCust.creditLimit.toFixed(2)} ج.م).`,
+      };
+    }
+
     const qtyToBill = Math.max(0.01, Number(productQty ?? weightKg) || 1);
+    const matchedProd = productId ? products.find((p) => p.id === productId) : undefined;
+    if (productId && productQty && productQty > 0 && matchedProd) {
+      if (matchedProd.stock + 0.0001 < productQty) {
+        return {
+          ok: false,
+          errorMessage: `الرصيد المتاح بالمخزن للصنف "${matchedProd.nameEg}" هو ${matchedProd.stock} فقط ولا يكفي لخصم ${productQty}.`,
+        };
+      }
+      setProducts((prev) => {
+        const next = deductProductStock(prev, productId, productQty);
+        persistProductsSafely(next);
+        return next;
+      });
+    }
 
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
@@ -3953,15 +4806,6 @@ export default function App() {
           : c
       )
     );
-
-    const matchedProd = productId ? products.find((p) => p.id === productId) : undefined;
-    if (productId && productQty && productQty > 0) {
-      setProducts((prev) => {
-        const next = deductProductStock(prev, productId, productQty);
-        persistProductsSafely(next);
-        return next;
-      });
-    }
 
     const lineUnitPrice = qtyToBill > 0 ? amount / qtyToBill : amount;
     const b2bCartItem: CartItem = {
@@ -3985,6 +4829,15 @@ export default function App() {
       quantity: qtyToBill,
     };
 
+    const storeDefaultVat = systemSetup.taxRatePercent ?? 14;
+    const effectiveTaxRate = taxMeta?.includesVat
+      ? taxMeta.vatPercent && taxMeta.vatPercent > 0
+        ? taxMeta.vatPercent
+        : receiptSettings.taxPricingMode === 'tax_inclusive'
+        ? storeDefaultVat
+        : 0
+      : storeDefaultVat;
+
     const b2bOrder = buildCompletedInvoice({
       existingInvoices: orders,
       items: [b2bCartItem],
@@ -3993,25 +4846,57 @@ export default function App() {
       cashierName: `${cashierName} (B2B)`,
       orderType: 'takeaway',
       paymentMethod: 'credit',
-      customerName: targetCust?.businessName,
-      customerPhone: targetCust?.phone,
-      taxRatePercent: systemSetup.taxRatePercent ?? 14,
+      customerName: targetCust.businessName,
+      customerPhone: targetCust.phone,
+      taxRatePercent: effectiveTaxRate,
       receiptSettings: {
         ...receiptSettings,
-        taxPricingMode: receiptSettings.taxPricingMode ?? 'tax_exclusive',
+        taxPricingMode: taxMeta?.includesVat
+          ? 'tax_inclusive'
+          : receiptSettings.taxPricingMode ?? 'tax_exclusive',
+        serviceChargePercent: 0,
+        enableServiceCharge: false,
       },
       paidAmount: 0,
       creditDueAmount: amount,
     });
     setOrders((prev) => [b2bOrder, ...prev]);
+
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `فاتورة مبيعات جملة B2B (${targetCust.businessName})`,
+      description: `${qtyToBill} × ${beanName} — الإجمالي: ${amount.toFixed(2)} ج.م`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : cashierName,
+      orderNumber: b2bOrder.orderNumber,
+      amountImpact: amount,
+    });
+
+    return { ok: true };
   };
 
   const handleCollectWholesalePayment = (
     customerId: string,
     amount: number,
     paymentMethodLabel?: string
-  ) => {
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, errorMessage: 'مبلغ التحصيل يجب أن يكون أكبر من صفر.' };
+    }
     const targetCust = wholesaleCustomers.find((c) => c.id === customerId);
+    if (!targetCust) {
+      return { ok: false, errorMessage: 'تعذر العثور على حساب العميل المطلوب تحصيله.' };
+    }
+    if (amount > targetCust.balanceDue + 0.01) {
+      return {
+        ok: false,
+        errorMessage: `مبلغ التحصيل (${amount.toFixed(2)} ج.م) يتجاوز المديونية القائمة على العميل (${targetCust.balanceDue.toFixed(2)} ج.م).`,
+      };
+    }
+
     setWholesaleCustomers((prev) =>
       prev.map((c) =>
         c.id === customerId
@@ -4028,9 +4913,11 @@ export default function App() {
           ? 'digital_wallet'
           : 'main_safe';
       try {
-        const existingVouchers = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+        const existingVouchers = readSectorScopedHubState<Array<Record<string, unknown>>>(
           'hisba_treasury_vouchers_v1',
-          []
+          systemSetup.businessType,
+          [],
+          systemSetup.salonGenderMode
         );
         const now = new Date();
         const voucher = {
@@ -4038,28 +4925,45 @@ export default function App() {
           type: 'receipt',
           vaultId,
           amount,
-          description: `تحصيل آجل جملة B2B (${targetCust?.businessName || 'عميل جملة'})${
+          branch: activeBranch.name,
+          description: `تحصيل آجل جملة B2B (${targetCust.businessName})${
             paymentMethodLabel ? ` — ${paymentMethodLabel}` : ''
           }`,
           date: now.toISOString().split('T')[0],
           createdAtIso: now.toISOString(),
           reference: `WS-COL-${Math.floor(1000 + Math.random() * 9000)}`,
         };
-        localStorage.setItem(
+        writeSectorScopedHubState(
           'hisba_treasury_vouchers_v1',
-          JSON.stringify([voucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])])
+          systemSetup.businessType,
+          [voucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])],
+          systemSetup.salonGenderMode
         );
-        notifySectorHubChanged('hisba_treasury_vouchers_v1');
       } catch (_e) {}
     }
+
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `تحصيل دفعة جملة B2B (${targetCust.businessName})`,
+      description: `تم تحصيل ${amount.toFixed(2)} ج.م (${paymentMethodLabel || 'الخزينة الرئيسية'})`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : cashierName,
+      amountImpact: amount,
+    });
+
+    return { ok: true };
   };
 
   const handleAddRecipe = (newRec: BOMRecipe) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    clearSyncTombstone('recipes', [newRec.id]);
     setRecipes((prev) => [newRec, ...prev]);
   };
 
   const handleDeleteRecipe = (recipeId: string) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setRecipes((prev) => prev.filter((r) => r.id !== recipeId));
+    recordSyncDeletion('recipes', [recipeId]);
   };
 
   const handleSyncRecipeCostToProduct = (
@@ -4067,6 +4971,7 @@ export default function App() {
     newCost: number,
     newPrice?: number
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setProducts((prev) => {
       const next = prev.map((p) =>
         p.id === productId
@@ -4082,8 +4987,8 @@ export default function App() {
     });
   };
 
-  const handleConfirmCloseShift = (report: ShiftZReport) => {
-    if (!requireActivatedLicenseForOperation()) return;
+  const handleConfirmCloseShift = (report: ShiftZReport): boolean => {
+    if (!requireActivatedLicenseForOperation()) return false;
     const nowOutTime = new Date().toLocaleTimeString('ar-EG', {
       hour: '2-digit',
       minute: '2-digit',
@@ -4091,6 +4996,10 @@ export default function App() {
     });
 
     // Auto Clock-Out Employee when Shift is Closed (Foodics / Loyverse Attendance Sync)
+    const resolvedShiftHours =
+      report.shiftDurationHours && report.shiftDurationHours > 0
+        ? report.shiftDurationHours
+        : 8;
     setEmployees((prev) =>
       prev.map((emp) => {
         if (
@@ -4100,8 +5009,8 @@ export default function App() {
           return {
             ...emp,
             checkOutTime: nowOutTime,
-            lastShiftHours: 8,
-            totalHoursThisMonth: (emp.totalHoursThisMonth || 160) + 8,
+            lastShiftHours: resolvedShiftHours,
+            totalHoursThisMonth: roundQuantity((emp.totalHoursThisMonth || 0) + resolvedShiftHours),
           };
         }
         return emp;
@@ -4171,9 +5080,11 @@ export default function App() {
     );
     if (netCashToSafe > 0) {
       try {
-        const existingVouchers = readEncryptedOrPlainHubState<Array<Record<string, unknown>>>(
+        const existingVouchers = readSectorScopedHubState<Array<Record<string, unknown>>>(
           'hisba_treasury_vouchers_v1',
-          []
+          systemSetup.businessType,
+          [],
+          systemSetup.salonGenderMode
         );
         const alreadyRecorded = (Array.isArray(existingVouchers) ? existingVouchers : []).some(
           (v) => v && v.id === `tv-z-${report.id}`
@@ -4185,19 +5096,18 @@ export default function App() {
             type: 'receipt',
             vaultId: 'main_safe',
             amount: netCashToSafe,
+            branch: report.branch || activeBranch.name,
             description: `توريد نقدية تقفيل وردية (${report.shiftNumber}) للخزينة الرئيسية — ${report.cashierName}`,
             date: nowIso.split('T')[0],
             createdAtIso: nowIso,
             reference: report.shiftNumber,
           };
-          localStorage.setItem(
+          writeSectorScopedHubState(
             'hisba_treasury_vouchers_v1',
-            JSON.stringify([
-              sweepVoucher,
-              ...(Array.isArray(existingVouchers) ? existingVouchers : []),
-            ])
+            systemSetup.businessType,
+            [sweepVoucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])],
+            systemSetup.salonGenderMode
           );
-          notifySectorHubChanged('hisba_treasury_vouchers_v1');
         }
       } catch (_e) {}
     }
@@ -4240,6 +5150,7 @@ export default function App() {
         console.warn('Auto backup download skipped:', _downloadErr);
       }
     }
+    return true;
   };
 
   const persistProductsSafely = (
@@ -4273,13 +5184,14 @@ export default function App() {
     }
   };
 
-  const handleUpdateProductStock = (productId: string, newStock: number) => {
-    if (!requireActivatedLicenseForOperation()) return;
+  const handleUpdateProductStock = (productId: string, newStock: number): boolean => {
+    if (!requireActivatedLicenseForOperation()) return false;
     setProducts((prev) => {
       const next = setAbsoluteProductStock(prev, productId, newStock);
       persistProductsSafely(next);
       return next;
     });
+    return true;
   };
 
   const handleAddProduct = (prod: Product) => {
@@ -4288,6 +5200,7 @@ export default function App() {
       ...prod,
       activityMode: prod.activityMode || systemSetup.businessType || 'restaurant_cafe',
     };
+    clearSyncTombstone('products', [stamped.id]);
     setProducts((prev) => {
       const next = [stamped, ...prev];
       persistProductsSafely(next);
@@ -4318,9 +5231,29 @@ export default function App() {
       ...p,
       activityMode: p.activityMode || mode,
     }));
+    const nextProductIds = new Set(stampedList.map((p) => p.id));
+    const removedProductIds = products.filter((p) => !nextProductIds.has(p.id)).map((p) => p.id);
+    if (removedProductIds.length > 0) {
+      recordSyncDeletion('products', removedProductIds);
+    }
+    clearSyncTombstone(
+      'products',
+      stampedList.map((p) => p.id)
+    );
     setProducts(stampedList);
     persistProductsSafely(stampedList);
     if (extraCustomCategories) {
+      const nextCatIds = new Set(extraCustomCategories.map((c) => c.id));
+      const removedCatIds = customCategories
+        .filter((c) => !nextCatIds.has(c.id))
+        .map((c) => c.id);
+      if (removedCatIds.length > 0) {
+        recordSyncDeletion('customCategories', removedCatIds);
+      }
+      clearSyncTombstone(
+        'customCategories',
+        extraCustomCategories.map((c) => c.id)
+      );
       setCustomCategories(extraCustomCategories);
       persistCustomCategoriesSafely(extraCustomCategories);
     }
@@ -4346,10 +5279,26 @@ export default function App() {
       try {
         localStorage.setItem(`hisba_preloaded_menu_only_v1_${suffix}`, '1');
       } catch (_e) {}
+      const incomingProdIds = new Set(normalizedIncomingProducts.map((p) => p.id));
+      const removedProdIds = products.filter((p) => !incomingProdIds.has(p.id)).map((p) => p.id);
+      recordSyncDeletion('products', removedProdIds);
+      clearSyncTombstone(
+        'products',
+        normalizedIncomingProducts.map((p) => p.id)
+      );
       setProducts(normalizedIncomingProducts);
       persistProductsSafely(normalizedIncomingProducts, activeMode, activeGender);
 
       const nextCats = Array.isArray(pkg.categories) ? pkg.categories : [];
+      const incomingCatIds = new Set(nextCats.map((c) => c.id));
+      const removedCatIds = customCategories
+        .filter((c) => !incomingCatIds.has(c.id))
+        .map((c) => c.id);
+      recordSyncDeletion('customCategories', removedCatIds);
+      clearSyncTombstone(
+        'customCategories',
+        nextCats.map((c) => c.id)
+      );
       setCustomCategories(nextCats);
       persistCustomCategoriesSafely(nextCats, activeMode, activeGender);
     } else {
@@ -4410,9 +5359,24 @@ export default function App() {
     supplierId: string,
     amount: number,
     paymentMethodLabel?: string
-  ) => {
-    if (!requireActivatedLicenseForOperation()) return;
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, errorMessage: 'مبلغ السداد يجب أن يكون أكبر من صفر.' };
+    }
     const targetSup = suppliers.find((s) => s.id === supplierId);
+    if (!targetSup) {
+      return { ok: false, errorMessage: 'تعذر العثور على بيانات المورد المطلوب.' };
+    }
+    if (amount > targetSup.balanceDue + 0.01) {
+      return {
+        ok: false,
+        errorMessage: `مبلغ السداد (${amount.toFixed(2)} ج.م) يتجاوز رصيد المديونية المستحق للمورد (${targetSup.balanceDue.toFixed(2)} ج.م).`,
+      };
+    }
+
     setSuppliers((prev) =>
       prev.map((s) =>
         s.id === supplierId
@@ -4423,37 +5387,118 @@ export default function App() {
           : s
       )
     );
-    if (amount > 0) {
-      const pmLower = (paymentMethodLabel || '').toLowerCase();
-      const vaultId: TreasuryVaultId =
-        pmLower.includes('بنك') || pmLower.includes('فيزا') || pmLower.includes('شيك')
-          ? 'bank_account'
-          : pmLower.includes('محفظ') || pmLower.includes('انستا') || pmLower.includes('فودافون')
-          ? 'digital_wallet'
-          : 'main_safe';
-      const nowIso = new Date().toISOString();
-      const supExpense: Expense = {
-        id: `exp-sup-${Date.now()}`,
-        title: `دفعة سداد مورد: ${targetSup ? (targetSup.companyName || targetSup.name) : 'مورد'}`,
-        category: 'raw_materials',
-        amount,
-        date: nowIso.split('T')[0],
-        createdAtIso: nowIso,
-        branch: activeBranch.name,
-        paymentMethod: paymentMethodLabel || 'الخزينة الرئيسية',
-        vaultId,
-        approvedBy: 'الأونر (المدير العام)',
-      };
-      setExpenses((prev) => [supExpense, ...prev]);
-    }
+    const pmLower = (paymentMethodLabel || '').toLowerCase();
+    const vaultId: TreasuryVaultId =
+      pmLower.includes('بنك') || pmLower.includes('فيزا') || pmLower.includes('شيك')
+        ? 'bank_account'
+        : pmLower.includes('محفظ') || pmLower.includes('انستا') || pmLower.includes('فودافون')
+        ? 'digital_wallet'
+        : 'main_safe';
+    const nowIso = new Date().toISOString();
+    const supExpense: Expense = {
+      id: `exp-sup-${Date.now()}`,
+      title: `دفعة سداد مورد: ${targetSup.companyName || targetSup.name}`,
+      category: 'raw_materials',
+      amount,
+      date: nowIso.split('T')[0],
+      createdAtIso: nowIso,
+      branch: activeBranch.name,
+      paymentMethod: paymentMethodLabel || 'الخزينة الرئيسية',
+      vaultId,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+    };
+    setExpenses((prev) => [supExpense, ...prev]);
+
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `سداد دفعة لمورد (${targetSup.companyName || targetSup.name})`,
+      description: `تم سداد ${amount.toFixed(2)} ج.م (${paymentMethodLabel || 'الخزينة الرئيسية'})`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+      amountImpact: amount,
+    });
+
+    return { ok: true };
   };
 
-  const handleReturnSupplierPurchase = (
+  const recordSupplierCashRefundToSafe = (
+    supplierName: string,
+    cashRefundToSafe: number
+  ) => {
+    if (cashRefundToSafe <= 0) return;
+    try {
+      const existingVouchers = readSectorScopedHubState<Array<Record<string, unknown>>>(
+        'hisba_treasury_vouchers_v1',
+        systemSetup.businessType,
+        [],
+        systemSetup.salonGenderMode
+      );
+      const now = new Date();
+      const refundVoucher = {
+        id: `tv-sup-ret-${Date.now()}`,
+        type: 'receipt',
+        vaultId: 'main_safe',
+        amount: cashRefundToSafe,
+        branch: activeBranch.name,
+        description: `استرداد نقدي من المورد (${supplierName}) — فائض مرتجع مشتريات`,
+        date: now.toISOString().split('T')[0],
+        createdAtIso: now.toISOString(),
+        reference: `SUP-RET-${Math.floor(1000 + Math.random() * 9000)}`,
+      };
+      writeSectorScopedHubState(
+        'hisba_treasury_vouchers_v1',
+        systemSetup.businessType,
+        [refundVoucher, ...(Array.isArray(existingVouchers) ? existingVouchers : [])],
+        systemSetup.salonGenderMode
+      );
+    } catch (_e) {}
+  };
+
+  const handleReturnPurchaseOrder = (
     supplierId: string,
     returnAmount: number,
-    productId?: string,
-    quantity?: number
-  ) => {
+    items: { productId: string; quantity: number }[]
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    if (!Number.isFinite(returnAmount) || returnAmount <= 0) {
+      return { ok: false, errorMessage: 'قيمة مرتجع المشتريات يجب أن تكون أكبر من صفر.' };
+    }
+    const targetSup = suppliers.find((s) => s.id === supplierId);
+    if (!targetSup) {
+      return { ok: false, errorMessage: 'تعذر العثور على المورد المحدد.' };
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return { ok: false, errorMessage: 'يجب اختيار صنف واحد على الأقل لمرتجع المشتريات.' };
+    }
+
+    let nextProducts = [...products];
+    const totalQty = items.reduce((sum, it) => sum + Math.max(0, it.quantity || 0), 0);
+    for (const item of items) {
+      if (!item.productId || !Number.isFinite(item.quantity) || item.quantity <= 0) {
+        return { ok: false, errorMessage: 'الكمية المرتجعة للمورد غير صالحة.' };
+      }
+      const matchedProd = nextProducts.find((p) => p.id === item.productId);
+      if (!matchedProd) {
+        return { ok: false, errorMessage: 'الصنف المراد إرجاعه غير موجود بالمخزن.' };
+      }
+      if (matchedProd.stock + 0.0001 < item.quantity) {
+        return {
+          ok: false,
+          errorMessage: `الرصيد المتاح للصنف "${matchedProd.nameEg}" (${matchedProd.stock}) لا يكفي لإرجاع ${item.quantity}.`,
+        };
+      }
+      const itemReturnShare =
+        totalQty > 0 ? roundMoney((returnAmount * item.quantity) / totalQty) : returnAmount;
+      nextProducts = applyPurchaseReturnStock(nextProducts, {
+        productId: item.productId,
+        quantity: item.quantity,
+        returnTotalValue: itemReturnShare,
+      });
+    }
+
+    const cashRefundToSafe = Math.max(0, subtractMoney(returnAmount, targetSup.balanceDue));
     setSuppliers((prev) =>
       prev.map((s) =>
         s.id === supplierId
@@ -4465,17 +5510,152 @@ export default function App() {
           : s
       )
     );
-    if (productId && quantity && quantity > 0) {
-      setProducts((prev) => {
-        const next = applyPurchaseReturnStock(prev, {
-          productId,
-          quantity,
-          returnTotalValue: returnAmount,
-        });
-        persistProductsSafely(next);
-        return next;
-      });
+    setProducts(nextProducts);
+    persistProductsSafely(nextProducts);
+
+    const supDisplayName = targetSup.companyName || targetSup.name;
+    recordSupplierCashRefundToSafe(supDisplayName, cashRefundToSafe);
+
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `اعتماد مرتجع مشتريات للمورد (${supDisplayName})`,
+      description: `إجمالي المرتجع: ${returnAmount.toFixed(2)} ج.م${
+        cashRefundToSafe > 0
+          ? ` | استرداد نقدي للخزينة الرئيسية: ${cashRefundToSafe.toFixed(2)} ج.م`
+          : ''
+      }`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+      amountImpact: returnAmount,
+    });
+
+    return { ok: true };
+  };
+
+  const handleReturnSupplierPurchase = (
+    supplierId: string,
+    returnAmount: number,
+    productId?: string,
+    quantity?: number
+  ): { ok: boolean; errorMessage?: string } => {
+    if (productId && quantity !== undefined) {
+      return handleReturnPurchaseOrder(supplierId, returnAmount, [{ productId, quantity }]);
     }
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    if (!Number.isFinite(returnAmount) || returnAmount <= 0) {
+      return { ok: false, errorMessage: 'قيمة مرتجع المشتريات يجب أن تكون أكبر من صفر.' };
+    }
+    const targetSup = suppliers.find((s) => s.id === supplierId);
+    if (!targetSup) {
+      return { ok: false, errorMessage: 'تعذر العثور على المورد المحدد.' };
+    }
+    const cashRefundToSafe = Math.max(0, subtractMoney(returnAmount, targetSup.balanceDue));
+    setSuppliers((prev) =>
+      prev.map((s) =>
+        s.id === supplierId
+          ? {
+              ...s,
+              balanceDue: Math.max(0, subtractMoney(s.balanceDue, returnAmount)),
+              totalPurchases: Math.max(0, subtractMoney(s.totalPurchases, returnAmount)),
+            }
+          : s
+      )
+    );
+    const supDisplayName = targetSup.companyName || targetSup.name;
+    recordSupplierCashRefundToSafe(supDisplayName, cashRefundToSafe);
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `إشعار مرتجع مالي لمورد (${supDisplayName})`,
+      description: `قيمة المرتجع: ${returnAmount.toFixed(2)} ج.م`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+      amountImpact: returnAmount,
+    });
+    return { ok: true };
+  };
+
+  const handleReceivePurchaseOrder = (
+    supplierId: string,
+    totalAmount: number,
+    paidAmount: number,
+    grnItems: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[]
+  ): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    const targetSup = suppliers.find((s) => s.id === supplierId);
+    if (!targetSup) {
+      return { ok: false, errorMessage: 'تعذر العثور على المورد المحدد.' };
+    }
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      return { ok: false, errorMessage: 'إجمالي إذن الاستلام يجب أن يكون أكبر من صفر.' };
+    }
+    if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > totalAmount + 0.01) {
+      return {
+        ok: false,
+        errorMessage: 'المبلغ المسدد نقداً يجب ألا يقل عن صفر وألا يتجاوز إجمالي فاتورة المشتريات.',
+      };
+    }
+    if (!Array.isArray(grnItems) || grnItems.length === 0) {
+      return { ok: false, errorMessage: 'يجب إضافة صنف واحد على الأقل لإذن الاستلام.' };
+    }
+    for (const line of grnItems) {
+      if (!line.productId || !Number.isFinite(line.quantity) || line.quantity <= 0) {
+        return { ok: false, errorMessage: 'تأكد من تحديد الصنف وكمية صالحة أكبر من صفر.' };
+      }
+      if (!Number.isFinite(line.unitCost) || line.unitCost < 0) {
+        return { ok: false, errorMessage: 'تكلفة الوحدة لا يمكن أن تكون قيمة سالبة.' };
+      }
+    }
+
+    const creditPart = Math.max(0, subtractMoney(totalAmount, paidAmount));
+    setSuppliers((prev) =>
+      prev.map((sup) =>
+        sup.id === supplierId
+          ? {
+              ...sup,
+              totalPurchases: addMoney(sup.totalPurchases, totalAmount),
+              balanceDue: addMoney(sup.balanceDue, creditPart),
+              lastDelivery: new Date().toISOString().split('T')[0],
+            }
+          : sup
+      )
+    );
+    setProducts((prev) => {
+      const next = applyPurchaseReceiptStock(prev, grnItems);
+      persistProductsSafely(next);
+      return next;
+    });
+    const supName = targetSup.companyName || targetSup.name;
+    if (paidAmount > 0) {
+      const nowIso = new Date().toISOString();
+      const grnExpense: Expense = {
+        id: `exp-grn-${Date.now()}`,
+        title: `سداد فاتورة توريد بضاعة وخامات (${supName})`,
+        category: 'raw_materials',
+        amount: paidAmount,
+        date: nowIso.split('T')[0],
+        createdAtIso: nowIso,
+        branch: activeBranch.name,
+        paymentMethod: 'الخزينة الرئيسية',
+        vaultId: 'main_safe',
+        approvedBy:
+          userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+      };
+      setExpenses((prev) => [grnExpense, ...prev]);
+    }
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `اعتماد إذن استلام بضاعة GRN (${supName})`,
+      description: `الإجمالي: ${totalAmount.toFixed(2)} ج.م | المدفوع: ${paidAmount.toFixed(2)} ج.م | الآجل: ${creditPart.toFixed(2)} ج.م`,
+      cashierName,
+      approvedBy:
+        userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+      amountImpact: totalAmount,
+    });
+    return { ok: true };
   };
 
   const handleAddExpense = (exp: Expense) => {
@@ -4496,6 +5676,7 @@ export default function App() {
     shiftDrawerExpenses.length > 0 ? computedDrawerExpensesSum : drawerPayoutsTotal;
 
   const handleToggleAttendance = (employeeId: string) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setEmployees((prev) =>
       prev.map((emp) => {
         if (emp.id === employeeId) {
@@ -4518,6 +5699,7 @@ export default function App() {
   };
 
   const handleAddEmployee = (emp: Employee) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setEmployees((prev) => [emp, ...prev]);
   };
 
@@ -4967,6 +6149,7 @@ export default function App() {
             <PosView
               key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
               products={products}
+              recipes={recipes}
               customCategories={customCategories}
             currentBranch={activeBranch}
             branches={branches}
@@ -5001,12 +6184,69 @@ export default function App() {
             onReprintOrder={handleReprintOrder}
             onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
             onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
-              if (!canUserEditInvoice(userRole)) return;
+              if (!requireActivatedLicenseForOperation()) return false;
+              if (!canUserEditInvoice(userRole)) return false;
+              const targetOrder = orders.find((o) => o.id === orderId);
+              if (
+                !targetOrder ||
+                targetOrder.status === 'refunded' ||
+                targetOrder.isRefundCreditNote ||
+                targetOrder.paymentMethod === 'credit'
+              ) {
+                return false;
+              }
+              if (targetOrder.paymentMethod === newPaymentMethod) return true;
+
+              const updatedOrder: Order = {
+                ...targetOrder,
+                paymentMethod: newPaymentMethod,
+                splitCashAmount: undefined,
+                splitCardAmount: undefined,
+              };
+              const oldCash = getOrderCashCollection(targetOrder);
+              const newCash = getOrderCashCollection(updatedOrder);
+              const cashDelta = subtractMoney(newCash, oldCash);
+
               setOrders((prev) =>
-                prev.map((o) =>
-                  o.id === orderId ? { ...o, paymentMethod: newPaymentMethod } : o
-                )
+                prev.map((o) => (o.id === orderId ? updatedOrder : o))
               );
+
+              const isExternalAggregator = Boolean(
+                targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
+              );
+              if (
+                cashDelta !== 0 &&
+                targetOrder.orderType === 'delivery' &&
+                targetOrder.deliveryDetails?.driverId &&
+                !isExternalAggregator
+              ) {
+                const drvId = targetOrder.deliveryDetails.driverId;
+                setDrivers((prev) =>
+                  prev.map((d) => {
+                    if (d.id !== drvId) return d;
+                    const nextCollected = Math.max(
+                      0,
+                      addMoney(d.totalCollectedCashToday, cashDelta)
+                    );
+                    return {
+                      ...d,
+                      totalCollectedCashToday: nextCollected,
+                      storeDueAmountToday: Math.max(
+                        0,
+                        subtractMoney(nextCollected, d.earnedCommissionToday)
+                      ),
+                    };
+                  })
+                );
+              }
+
+              pushStoreOrderRealtime({
+                user: cloudUser,
+                brandName: receiptSettings.cafeName || 'حِسبة POS',
+                businessType: systemSetup.businessType || 'restaurant_cafe',
+                order: updatedOrder,
+              }).catch(() => {});
+              return true;
             }}
             onRecordAuditLog={handleAddAuditLog}
             onAddAuditLog={handleAddAuditLog}
@@ -5039,11 +6279,28 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             userRole={userRole}
+            businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            employees={employees}
             taxRatePercent={systemSetup.taxRatePercent ?? 14}
+            taxPricingMode={receiptSettings.taxPricingMode}
+            serviceChargePercent={receiptSettings.serviceChargePercent}
+            enableServiceCharge={receiptSettings.enableServiceCharge}
+            tableActionError={tableActionError}
+            onClearTableActionError={() => setTableActionError(null)}
             onSelectTableForOrder={handleSelectTableForOrder}
             onCloseTableTab={handleCloseTableTab}
             onAddTable={handleAddTable}
             onMoveOrMergeTable={handleMoveOrMergeTable}
+            onUpdateTableGuests={(tableId, guestCount) =>
+              setTables((prev) =>
+                prev.map((t) =>
+                  t.id === tableId && t.activeOrder
+                    ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
+                    : t
+                )
+              )
+            }
           />
         )}
 
@@ -5058,9 +6315,13 @@ export default function App() {
             currency={currency}
             userRole={userRole}
             permissions={permissions}
+            businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
             onAddDriver={handleAddDriver}
             onSettleDriver={handleSettleDriver}
             onUpdateOrderStatus={handleUpdateDeliveryOrderStatus}
+            onReassignOrderDriver={handleReassignOrderDriver}
             onSaveDeliveryCustomer={handleSaveDeliveryCustomer}
             onImportDeliveryCustomers={handleImportDeliveryCustomers}
             onStartOrderForCustomer={handleStartOrderForDeliveryCustomer}
@@ -5088,6 +6349,7 @@ export default function App() {
             products={products}
             expenses={expenses}
             zReports={zReports}
+            branches={branches}
             currency={currency}
             dialect={dialect}
             cashierName={cashierName}
@@ -5138,7 +6400,10 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            userRole={userRole}
             storeName={receiptSettings.cafeName}
+            onRecordAuditLog={handleAddAuditLog}
             onUpdateProductStock={handleUpdateProductStock}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
@@ -5162,6 +6427,9 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            taxRatePercent={systemSetup.taxRatePercent ?? 14}
+            taxPricingMode={receiptSettings.taxPricingMode}
             storeName={receiptSettings.cafeName}
             onAddCustomer={handleAddWholesaleCustomer}
             onRecordWholesaleSale={handleRecordWholesaleSale}
@@ -5179,50 +6447,13 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
             storeName={receiptSettings.cafeName}
             onAddSupplier={handleAddSupplier}
             onPaySupplier={handlePaySupplier}
             onReturnSupplierPurchase={handleReturnSupplierPurchase}
-            onReceivePurchaseOrder={(supplierId, totalAmount, paidAmount, grnItems) => {
-              const targetSup = suppliers.find((s) => s.id === supplierId);
-              const creditPart = Math.max(0, subtractMoney(totalAmount, paidAmount));
-              setSuppliers((prev) =>
-                prev.map((sup) =>
-                  sup.id === supplierId
-                    ? {
-                        ...sup,
-                        totalPurchases: addMoney(sup.totalPurchases, totalAmount),
-                        balanceDue: addMoney(sup.balanceDue, creditPart),
-                        lastDelivery: new Date().toISOString().split('T')[0],
-                      }
-                    : sup
-                )
-              );
-              setProducts((prev) => {
-                const next = applyPurchaseReceiptStock(prev, grnItems);
-                persistProductsSafely(next);
-                return next;
-              });
-              if (paidAmount > 0) {
-                const nowIso = new Date().toISOString();
-                const grnExpense: Expense = {
-                  id: `exp-grn-${Date.now()}`,
-                  title: `سداد فاتورة توريد بضاعة وخامات (${targetSup ? (targetSup.companyName || targetSup.name) : 'مورد'})`,
-                  category: 'raw_materials',
-                  amount: paidAmount,
-                  date: nowIso.split('T')[0],
-                  createdAtIso: nowIso,
-                  branch: activeBranch.name,
-                  paymentMethod: 'الخزينة الرئيسية',
-                  vaultId: 'main_safe',
-                  approvedBy:
-                    userRole === 'admin'
-                      ? 'الأونر (المدير العام)'
-                      : `مدير الفرع (${cashierName})`,
-                };
-                setExpenses((prev) => [grnExpense, ...prev]);
-              }
-            }}
+            onReturnPurchaseOrder={handleReturnPurchaseOrder}
+            onReceivePurchaseOrder={handleReceivePurchaseOrder}
           />
         )}
 
@@ -5238,6 +6469,7 @@ export default function App() {
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
             openingFloat={openingFloat}
             onAddExpense={handleAddExpense}
             onEditExpense={handleEditExpense}
@@ -5249,18 +6481,23 @@ export default function App() {
           (userRole === 'manager' && permissions.manager.canReceiveSupplies !== false)) &&
           activeTab === 'staff' && (
           <StaffView
+            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
             employees={employees}
             currency={currency}
             dialect={dialect}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
             onToggleAttendance={handleToggleAttendance}
             onAddEmployee={handleAddEmployee}
-            onEditEmployee={(updatedEmp) =>
+            onEditEmployee={(updatedEmp) => {
+              if (!requireActivatedLicenseForOperation()) return;
               setEmployees((prev) =>
                 prev.map((e) => (e.id === updatedEmp.id ? updatedEmp : e))
-              )
-            }
+              );
+            }}
             onRecordPayrollExpense={(title, amount) => {
+              if (!requireActivatedLicenseForOperation()) return false;
+              if (!Number.isFinite(amount) || amount <= 0) return false;
               const nowIso = new Date().toISOString();
               const payrollExp: Expense = {
                 id: `exp-pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -5278,6 +6515,24 @@ export default function App() {
                     : `مدير الفرع (${cashierName})`,
               };
               setExpenses((prev) => [payrollExp, ...prev]);
+              pushStoreExpenseRealtime({
+                user: cloudUser,
+                brandName: receiptSettings.cafeName || 'حِسبة POS',
+                businessType: systemSetup.businessType || 'restaurant_cafe',
+                expense: payrollExp,
+              }).catch(() => {});
+              handleAddAuditLog({
+                actionType: 'drawer_payout',
+                title,
+                description: `صرف رواتب ومستحقات موظفين بقيمة ${amount.toFixed(2)} ج.م`,
+                cashierName,
+                approvedBy:
+                  userRole === 'admin'
+                    ? 'الأونر (المدير العام)'
+                    : `مدير الفرع (${cashierName})`,
+                amountImpact: amount,
+              });
+              return true;
             }}
           />
         )}
@@ -5293,8 +6548,10 @@ export default function App() {
             auditLogs={auditLogs}
             currency={currency}
             dialect={dialect}
+            branches={branches}
             activeBranch={activeBranch}
             businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
             userRole={userRole}
             cashierName={cashierName}
             onDeleteInvoice={userRole === 'admin' ? handleDeleteInvoice : undefined}
@@ -5328,10 +6585,61 @@ export default function App() {
             onSelectBranch={setActiveBranch}
             onUpdateBranches={(nextBranches) => {
               if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
-              setBranches(nextBranches);
+              const sanitizedBranches = nextBranches
+                .map((br) => ({
+                  ...br,
+                  name: (br.name || '').trim(),
+                }))
+                .filter((br) => br.name.length > 0);
+              if (sanitizedBranches.length === 0) return;
+
+              const renameMap = new Map<string, string>();
+              for (const nextBr of sanitizedBranches) {
+                const prevBr = branches.find((b) => b.id === nextBr.id);
+                if (prevBr && prevBr.name !== nextBr.name) {
+                  renameMap.set(prevBr.name, nextBr.name);
+                }
+              }
+              setBranches(sanitizedBranches);
               try {
-                localStorage.setItem('hesba_branches_v3', JSON.stringify(nextBranches));
+                localStorage.setItem('hesba_branches_v3', JSON.stringify(sanitizedBranches));
               } catch (_e) {}
+
+              const matchedActive = sanitizedBranches.find((b) => b.id === activeBranch.id);
+              if (matchedActive) {
+                setActiveBranch(matchedActive);
+              }
+
+              if (renameMap.size > 0) {
+                setOrders((prev) =>
+                  prev.map((o) =>
+                    o.branch && renameMap.has(o.branch)
+                      ? { ...o, branch: renameMap.get(o.branch)! }
+                      : o
+                  )
+                );
+                setExpenses((prev) =>
+                  prev.map((ex) =>
+                    ex.branch && renameMap.has(ex.branch)
+                      ? { ...ex, branch: renameMap.get(ex.branch)! }
+                      : ex
+                  )
+                );
+                setZReports((prev) =>
+                  prev.map((z) =>
+                    z.branch && renameMap.has(z.branch)
+                      ? { ...z, branch: renameMap.get(z.branch)! }
+                      : z
+                  )
+                );
+                setKdsTickets((prev) =>
+                  prev.map((tk) =>
+                    tk.branch && renameMap.has(tk.branch)
+                      ? { ...tk, branch: renameMap.get(tk.branch)! }
+                      : tk
+                  )
+                );
+              }
             }}
           />
         )}
@@ -5467,6 +6775,7 @@ export default function App() {
           (userRole === 'cashier' && Boolean(permissions?.cashier?.allowManualDrawerOpen))
         }
         blindShiftClosing={systemSetup.blindShiftClosing !== false}
+        onRequireActivatedLicense={requireActivatedLicenseForOperation}
         onConfirmCloseShift={handleConfirmCloseShift}
         onFinalCashierShiftLogout={handleFinalCashierShiftLogout}
       />
@@ -5586,9 +6895,12 @@ export default function App() {
         onSubmitCustomerQrOrder={(qrOrder) => {
           const precheck = validateOrderStockAvailability({
             products,
+            recipes,
             items: qrOrder.items,
           });
-          if (!precheck.ok) return;
+          if (!precheck.ok) {
+            return { ok: false, errorMessage: precheck.errorMessage };
+          }
           const sequentialQrOrder = buildCompletedInvoice({
             existingInvoices: orders,
             items: qrOrder.items,
@@ -5603,7 +6915,7 @@ export default function App() {
             taxRatePercent: systemSetup.taxRatePercent ?? 14,
             receiptSettings,
           });
-          handleOrderCompleted(sequentialQrOrder);
+          return handleOrderCompleted(sequentialQrOrder);
         }}
       />
 

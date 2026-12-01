@@ -97,6 +97,51 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   onUpdateBranches,
 }) => {
   const [newBranchNameInput, setNewBranchNameInput] = useState<string>('');
+  const [branchDraftNames, setBranchDraftNames] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const b of branches) {
+      initial[b.id] = b.name;
+    }
+    return initial;
+  });
+
+  React.useEffect(() => {
+    setBranchDraftNames((prev) => {
+      const next: Record<string, string> = {};
+      for (const b of branches) {
+        next[b.id] = b.name;
+      }
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(next);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === next[k])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [branches]);
+
+  const commitBranchRename = (branch: Branch) => {
+    if (!onUpdateBranches) return;
+    const rawDraft = branchDraftNames[branch.id] ?? branch.name;
+    const trimmed = rawDraft.trim();
+    if (!trimmed) {
+      setBranchDraftNames((prev) => ({ ...prev, [branch.id]: branch.name }));
+      return;
+    }
+    if (trimmed === branch.name) return;
+    const updated = branches.map((item) =>
+      item.id === branch.id ? { ...item, name: trimmed } : item
+    );
+    onUpdateBranches(updated);
+    if (activeBranch?.id === branch.id && onSelectBranch) {
+      onSelectBranch({ ...branch, name: trimmed });
+    }
+    triggerSavedBanner();
+  };
+
   const [activeSettingsTab, setActiveSettingsTab] = useState<
     | 'branding_printers'
     | 'financial_rules'
@@ -744,51 +789,68 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       الافتراضي هو <strong>فرع رئيسي واحد فقط</strong>. إذا كان لديك أكثر من فرع يمكنك إضافتها هنا:
                     </p>
                     <div className="space-y-1.5">
-                      {branches.map((b, idx) => (
-                        <div
-                          key={b.id}
-                          className="flex items-center gap-2 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] px-2.5 py-1.5"
-                        >
-                          <span className="text-[11px] font-mono tabular-nums font-bold text-[#64748B] shrink-0">
-                            فرع #{idx + 1}:
-                          </span>
-                          <input
-                            type="text"
-                            value={b.name}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const updated = branches.map((item) =>
-                                item.id === b.id ? { ...item, name: val } : item
-                              );
-                              onUpdateBranches(updated);
-                              if (activeBranch?.id === b.id && onSelectBranch) {
-                                onSelectBranch({ ...b, name: val });
-                              }
-                            }}
-                            className="flex-1 text-xs font-bold text-[#0F172A] bg-transparent focus:outline-none"
-                          />
-                          {branches.length > 1 && (
-                            <button
-                              type="button"
-                              aria-label="حذف هذا الفرع"
-                              onClick={() => {
-                                const filtered = branches.filter((item) => item.id !== b.id);
-                                if (filtered.length > 0) {
-                                  onUpdateBranches(filtered);
-                                  if (activeBranch?.id === b.id && onSelectBranch) {
-                                    onSelectBranch(filtered[0]);
-                                  }
-                                  triggerSavedBanner();
+                      {branches.map((b, idx) => {
+                        const draftVal = branchDraftNames[b.id] ?? b.name;
+                        const isDirty = draftVal.trim().length > 0 && draftVal.trim() !== b.name;
+                        return (
+                          <div
+                            key={b.id}
+                            className="flex items-center gap-2 bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] px-2.5 py-1.5"
+                          >
+                            <span className="text-[11px] font-mono tabular-nums font-bold text-[#64748B] shrink-0">
+                              فرع #{idx + 1}:
+                            </span>
+                            <input
+                              type="text"
+                              value={draftVal}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setBranchDraftNames((prev) => ({ ...prev, [b.id]: val }));
+                              }}
+                              onBlur={() => commitBranchRename(b)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  commitBranchRename(b);
                                 }
                               }}
-                              className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"
-                              title="حذف هذا الفرع"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                              className="flex-1 text-xs font-bold text-[#0F172A] bg-transparent focus:outline-none"
+                            />
+                            {isDirty && (
+                              <button
+                                type="button"
+                                aria-label="حفظ اسم الفرع"
+                                onClick={() => commitBranchRename(b)}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                                title="حفظ اسم الفرع"
+                              >
+                                <Check className="h-3 w-3" />
+                                <span>حفظ</span>
+                              </button>
+                            )}
+                            {branches.length > 1 && (
+                              <button
+                                type="button"
+                                aria-label="حذف هذا الفرع"
+                                onClick={() => {
+                                  const filtered = branches.filter((item) => item.id !== b.id);
+                                  if (filtered.length > 0) {
+                                    onUpdateBranches(filtered);
+                                    if (activeBranch?.id === b.id && onSelectBranch) {
+                                      onSelectBranch(filtered[0]);
+                                    }
+                                    triggerSavedBanner();
+                                  }
+                                }}
+                                className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"
+                                title="حذف هذا الفرع"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                     <div className="flex items-center gap-2">
                       <input

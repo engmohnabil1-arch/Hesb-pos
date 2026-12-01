@@ -12,6 +12,19 @@ import {
   parseScaleBarcodeEan13Fast,
 } from '../src/utils/barcode';
 import { calculateExpiryDateFromDays, inspectSignedLicenseToken, verifyCustomerLicenseKey } from '../src/utils/licenseManager';
+import {
+  getSectorScopedHubKeys,
+  getSectorScopedHubStorageKey,
+  isSectorHubStorageKey,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
+  type SectorScopedBaseKey,
+} from '../src/utils/sectorHubSync';
+import {
+  executeDemoDataReset,
+  isDemoTransactionsClearedFor,
+  setResetInProgressGuard,
+} from '../src/services/resetService';
 import type { Product } from '../src/types';
 
 const suite = createSuite('utility core');
@@ -136,4 +149,137 @@ test('malformed license tokens are rejected without throwing', () => {
   assertEqual(check.activityMode, null, 'activityMode null on invalid key');
 });
 
+// ---------------------------------------------------------------------------
+// Sector & salon gender storage isolation
+// ---------------------------------------------------------------------------
+
+function installMemoryLocalStorage() {
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.has(k) ? store.get(k)! : null;
+    },
+    key(idx: number) {
+      return Array.from(store.keys())[idx] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, String(v));
+    },
+  };
+  return {
+    store,
+    restore() {
+      if (prevStorage === undefined) {
+        delete (globalThis as { localStorage?: Storage }).localStorage;
+      } else {
+        (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+      }
+    },
+  };
+}
+
+test('sectorHubSync isolates operational keys across sectors and men/women salons', () => {
+  const mem = installMemoryLocalStorage();
+  try {
+    const scopedKeys: SectorScopedBaseKey[] = [
+      'hisba_pos_86_items_v1',
+      'hisba_table_reservations_v1',
+      'hisba_staff_adjustments_v1',
+      'hisba_staff_paid_v1',
+      'hisba_aggregator_commissions',
+      'hisba_aggregator_settlements',
+      'hisba_salon_appointments_v2',
+      'hisba_inventory_wastage_v2',
+    ];
+
+    for (const baseKey of scopedKeys) {
+      const restKey = getSectorScopedHubStorageKey(baseKey, 'restaurant_cafe');
+      const menKey = getSectorScopedHubStorageKey(baseKey, 'beauty_salon', 'men_barber');
+      const womenKey = getSectorScopedHubStorageKey(baseKey, 'beauty_salon', 'women_salon');
+
+      assertEqual(restKey !== menKey, true, `${baseKey} restaurant != men`);
+      assertEqual(menKey !== womenKey, true, `${baseKey} men != women`);
+      assertEqual(isSectorHubStorageKey(restKey), true, `${restKey} recognized`);
+      assertEqual(isSectorHubStorageKey(womenKey), true, `${womenKey} recognized`);
+
+      writeSectorScopedHubState(baseKey, 'beauty_salon', { tag: 'men' }, 'men_barber');
+      writeSectorScopedHubState(baseKey, 'beauty_salon', { tag: 'women' }, 'women_salon');
+
+      assertEqual(
+        readSectorScopedHubState<{ tag: string } | null>(baseKey, 'beauty_salon', null, 'men_barber')?.tag,
+        'men',
+        `${baseKey} men read`
+      );
+      assertEqual(
+        readSectorScopedHubState<{ tag: string } | null>(baseKey, 'beauty_salon', null, 'women_salon')?.tag,
+        'women',
+        `${baseKey} women read`
+      );
+    }
+
+    const womenList = getSectorScopedHubKeys('beauty_salon', 'women_salon');
+    assertEqual(womenList.includes('hisba_pos_86_items_v1_beauty_salon_women'), true, 'women 86 key listed');
+    assertEqual(womenList.includes('hisba_inventory_wastage_v2_beauty_salon_women'), true, 'women wastage key listed');
+  } finally {
+    mem.restore();
+  }
+});
+
 suite.run();
+
+// Async check for executeDemoDataReset wiping newly scoped sector/gender keys
+const resetMem = installMemoryLocalStorage();
+try {
+  resetMem.store.set('hisba_pos_86_items_v1_beauty_salon_women', JSON.stringify({ p1: true }));
+  resetMem.store.set('hisba_table_reservations_v1_beauty_salon_women', JSON.stringify([{ id: 'r1' }]));
+  resetMem.store.set('hisba_staff_adjustments_v1_beauty_salon_women', JSON.stringify([{ id: 'adj1' }]));
+  resetMem.store.set('hisba_staff_paid_v1_beauty_salon_women', JSON.stringify(['emp1']));
+  resetMem.store.set('hisba_aggregator_commissions_beauty_salon_women', JSON.stringify({ talabat: 14 }));
+  resetMem.store.set('hisba_aggregator_settlements_beauty_salon_women', JSON.stringify([{ id: 's1' }]));
+  resetMem.store.set('hisba_salon_appointments_v2_beauty_salon_women', JSON.stringify([{ id: 'apt1' }]));
+  resetMem.store.set('hisba_inventory_wastage_v2_beauty_salon_women', JSON.stringify([{ id: 'w1' }]));
+
+  await executeDemoDataReset({
+    businessType: 'beauty_salon',
+    salonGender: 'women_salon',
+    resetScope: 'factory_blank_store',
+    reloadPage: false,
+  });
+
+  if (!isDemoTransactionsClearedFor('beauty_salon', 'women_salon')) {
+    throw new Error('Expected isDemoTransactionsClearedFor(beauty_salon, women_salon) to be true');
+  }
+  if (resetMem.store.get('hisba_pos_86_items_v1_beauty_salon_women') !== '{}') {
+    throw new Error('Expected scoped 86 items to reset to {}');
+  }
+  if (resetMem.store.has('hisba_aggregator_commissions_beauty_salon_women')) {
+    throw new Error('Expected scoped aggregator commissions to be removed');
+  }
+  const emptyArrayKeys = [
+    'hisba_table_reservations_v1_beauty_salon_women',
+    'hisba_staff_adjustments_v1_beauty_salon_women',
+    'hisba_staff_paid_v1_beauty_salon_women',
+    'hisba_aggregator_settlements_beauty_salon_women',
+    'hisba_salon_appointments_v2_beauty_salon_women',
+    'hisba_inventory_wastage_v2_beauty_salon_women',
+  ];
+  for (const k of emptyArrayKeys) {
+    if (resetMem.store.get(k) !== '[]') {
+      throw new Error(`Expected ${k} to reset to [], got ${resetMem.store.get(k)}`);
+    }
+  }
+  console.log('  ok   executeDemoDataReset wipes and resets all scoped salon-gender & sector keys');
+} finally {
+  setResetInProgressGuard(false);
+  resetMem.restore();
+}

@@ -42,7 +42,8 @@ export type AuditActionType =
   | 'post_print_edit'
   | 'drawer_payout'
   | 'credit_sale'
-  | 'shift_closed';
+  | 'shift_closed'
+  | 'stocktake_adjustment';
 
 export interface AuditLogEntry {
   id: string;
@@ -58,6 +59,7 @@ export interface AuditLogEntry {
   orderNumber?: string;
   amountImpact?: number;
   isWaste?: boolean;
+  branch?: string;
 }
 
 export type OrderType = 'takeaway' | 'dine_in' | 'delivery';
@@ -109,6 +111,7 @@ export interface CafeTable {
     items: CartItem[];
     subtotal: number;
     openedAt: string;
+    openedAtIso?: string;
     elapsedMinutes?: number;
     customerName?: string;
     waiterName?: string;
@@ -268,6 +271,7 @@ export interface Invoice {
   partialRefundCogsReversed?: number;
   partialRefundCashOutflow?: number;
   partialRefundAtIso?: string;
+  partialReturnedQuantities?: Record<string, number>;
   exchangeAdditionalCash?: number;
   exchangeAdditionalTax?: number;
   exchangeAdditionalCogs?: number;
@@ -335,6 +339,8 @@ export interface ShiftZReport {
   shiftNumber: string;
   date: string;
   createdAtIso?: string;
+  openedAtIso?: string;
+  shiftDurationHours?: number;
   branch: string;
   cashierName: string;
   openingCash: number;
@@ -415,12 +421,15 @@ export interface KdsTicket {
   branch?: string;
   customerName?: string;
   timestamp: string;
+  createdAtIso?: string;
   elapsedMinutes: number;
   status: 'new' | 'preparing' | 'ready' | 'delivered';
   items: {
     name: string;
     quantity: number;
+    category?: string;
     grind?: string;
+    modifiersText?: string;
     notes?: string;
   }[];
 }

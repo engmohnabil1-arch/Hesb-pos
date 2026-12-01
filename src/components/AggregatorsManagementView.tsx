@@ -11,12 +11,16 @@ import {
   Check,
   CreditCard,
 } from 'lucide-react';
-import { Order, Currency, DeliveryAggregatorPlatform } from '../types';
+import { Order, Currency, DeliveryAggregatorPlatform, BusinessActivityMode } from '../types';
 import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 import { formatCurrency } from '../utils/formatters';
+import { getEffectiveOrderTotal, isOrderCountableSale } from '../utils/accountingEngine';
+import { roundMoney, subtractMoney, sumMoney } from '../utils/money';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   PageHeader,
@@ -29,6 +33,9 @@ import {
 interface AggregatorsManagementViewProps {
   orders: Order[];
   currency: Currency;
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
+  onRequireActivatedLicense?: () => boolean;
 }
 
 interface PlatformSettlementRecord {
@@ -43,14 +50,20 @@ interface PlatformSettlementRecord {
 export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps> = ({
   orders,
   currency,
+  businessType = 'restaurant_cafe',
+  salonGenderMode,
+  onRequireActivatedLicense,
 }) => {
   const [selectedPlatformFilter, setSelectedPlatformFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [customCommissions, setCustomCommissions] = useState<Record<string, number>>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_aggregator_commissions');
-      if (saved) return JSON.parse(saved);
-    } catch {}
+    const saved = readSectorScopedHubState<Record<string, number> | null>(
+      'hisba_aggregator_commissions',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
     const init: Record<string, number> = {};
     DEFAULT_DELIVERY_AGGREGATORS.forEach((a) => {
       init[a.id] = a.defaultCommissionPercent;
@@ -59,10 +72,13 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   });
 
   const [settlements, setSettlements] = useState<PlatformSettlementRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_aggregator_settlements');
-      if (saved) return JSON.parse(saved);
-    } catch {}
+    const saved = readSectorScopedHubState<PlatformSettlementRecord[] | null>(
+      'hisba_aggregator_settlements',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
     return [];
   });
 
@@ -73,41 +89,67 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false);
   const [savedFeedback, setSavedFeedback] = useState<string>('');
 
-  // Save commissions to local storage
+  // Save commissions to sector-scoped local storage
   const handleSaveCommission = (platformId: string, pct: number) => {
+    if (onRequireActivatedLicense && !onRequireActivatedLicense()) return;
     const updated = { ...customCommissions, [platformId]: Math.max(0, Math.min(100, pct)) };
     setCustomCommissions(updated);
-    try {
-      localStorage.setItem('hisba_aggregator_commissions', JSON.stringify(updated));
-      notifySectorHubChanged('hisba_aggregator_commissions');
-    } catch {}
+    writeSectorScopedHubState(
+      'hisba_aggregator_commissions',
+      businessType,
+      updated,
+      salonGenderMode
+    );
     setSavedFeedback('تم حفظ نسبة العمولة بنجاح');
     setTimeout(() => setSavedFeedback(''), 2500);
   };
 
   React.useEffect(() => {
-    const onHubsUpdated = () => {
+    const commKey = getSectorScopedHubStorageKey(
+      'hisba_aggregator_commissions',
+      businessType,
+      salonGenderMode
+    );
+    const settleKey = getSectorScopedHubStorageKey(
+      'hisba_aggregator_settlements',
+      businessType,
+      salonGenderMode
+    );
+    const loadScopedAggregators = () => {
       const nextComm = readEncryptedOrPlainHubState<Record<string, number> | null>(
-        'hisba_aggregator_commissions',
+        commKey,
         null
       );
       if (nextComm && typeof nextComm === 'object' && !Array.isArray(nextComm)) {
         setCustomCommissions(nextComm);
+      } else {
+        const init: Record<string, number> = {};
+        DEFAULT_DELIVERY_AGGREGATORS.forEach((a) => {
+          init[a.id] = a.defaultCommissionPercent;
+        });
+        setCustomCommissions(init);
       }
       const nextSettle = readEncryptedOrPlainHubState<PlatformSettlementRecord[] | null>(
-        'hisba_aggregator_settlements',
+        settleKey,
         null
       );
-      if (Array.isArray(nextSettle)) setSettlements(nextSettle);
+      setSettlements(Array.isArray(nextSettle) ? nextSettle : []);
     };
-    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
-    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+    loadScopedAggregators();
+    window.addEventListener('hesba-hubs-updated', loadScopedAggregators);
+    return () => window.removeEventListener('hesba-hubs-updated', loadScopedAggregators);
+  }, [businessType, salonGenderMode]);
 
-  // Filter only orders that belong to third-party aggregators
-  const aggregatorOrders = orders.filter((o) => {
-    if (o.orderType !== 'delivery') return false;
-    if (!o.aggregatorPlatform || o.aggregatorPlatform === 'direct') return false;
+  // Filter only valid (non-refunded, non-credit-note) orders belonging to third-party aggregators
+  const allPlatformOrders = orders.filter(
+    (o) =>
+      isOrderCountableSale(o) &&
+      o.orderType === 'delivery' &&
+      o.aggregatorPlatform &&
+      o.aggregatorPlatform !== 'direct'
+  );
+
+  const aggregatorOrders = allPlatformOrders.filter((o) => {
     if (selectedPlatformFilter !== 'all' && o.aggregatorPlatform !== selectedPlatformFilter) {
       return false;
     }
@@ -121,38 +163,39 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     return true;
   });
 
-  // Calculate platform totals
-  const allPlatformOrders = orders.filter(
-    (o) => o.orderType === 'delivery' && o.aggregatorPlatform && o.aggregatorPlatform !== 'direct'
+  // Calculate platform totals using effective post-partial-refund totals
+  const totalGrossSales = sumMoney(
+    allPlatformOrders.map((o) => getEffectiveOrderTotal(o))
   );
 
-  const totalGrossSales = allPlatformOrders.reduce((sum, o) => sum + o.total, 0);
+  const totalCommissionsDeducted = sumMoney(
+    allPlatformOrders.map((o) => {
+      const effectiveTotal = getEffectiveOrderTotal(o);
+      const commPct =
+        customCommissions[o.aggregatorPlatform || ''] ??
+        o.aggregatorCommissionPercent ??
+        15;
+      return roundMoney((effectiveTotal * commPct) / 100);
+    })
+  );
 
-  const totalCommissionsDeducted = allPlatformOrders.reduce((sum, o) => {
-    const commPct =
-      customCommissions[o.aggregatorPlatform || ''] ??
-      o.aggregatorCommissionPercent ??
-      15;
-    return sum + (o.total * commPct) / 100;
-  }, 0);
+  const totalNetDue = Math.max(0, subtractMoney(totalGrossSales, totalCommissionsDeducted));
 
-  const totalNetDue = Math.max(0, totalGrossSales - totalCommissionsDeducted);
-
-  const totalSettledInBank = settlements.reduce((sum, s) => sum + s.amount, 0);
-  const pendingCollection = Math.max(0, totalNetDue - totalSettledInBank);
+  const totalSettledInBank = sumMoney(settlements.map((s) => s.amount));
+  const pendingCollection = Math.max(0, subtractMoney(totalNetDue, totalSettledInBank));
 
   // Group by platform
   const platformBreakdown = DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map(
     (p) => {
       const pOrders = allPlatformOrders.filter((o) => o.aggregatorPlatform === p.id);
-      const gross = pOrders.reduce((s, o) => s + o.total, 0);
+      const gross = sumMoney(pOrders.map((o) => getEffectiveOrderTotal(o)));
       const commPct = customCommissions[p.id] ?? p.defaultCommissionPercent;
-      const commAmt = (gross * commPct) / 100;
-      const net = Math.max(0, gross - commAmt);
-      const settled = settlements
-        .filter((s) => s.platform === p.id)
-        .reduce((sum, s) => sum + s.amount, 0);
-      const pending = Math.max(0, net - settled);
+      const commAmt = roundMoney((gross * commPct) / 100);
+      const net = Math.max(0, subtractMoney(gross, commAmt));
+      const settled = sumMoney(
+        settlements.filter((s) => s.platform === p.id).map((s) => s.amount)
+      );
+      const pending = Math.max(0, subtractMoney(net, settled));
 
       return {
         ...p,
@@ -168,6 +211,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   );
 
   const handleRecordSettlement = () => {
+    if (onRequireActivatedLicense && !onRequireActivatedLicense()) return;
     if (!settleModalPlatform) return;
     const amt = parseFloat(settleAmount) || 0;
     if (amt <= 0) return;
@@ -182,10 +226,12 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
     const updated = [newRecord, ...settlements];
     setSettlements(updated);
-    try {
-      localStorage.setItem('hisba_aggregator_settlements', JSON.stringify(updated));
-      notifySectorHubChanged('hisba_aggregator_settlements');
-    } catch {}
+    writeSectorScopedHubState(
+      'hisba_aggregator_settlements',
+      businessType,
+      updated,
+      salonGenderMode
+    );
 
     setSettleModalPlatform(null);
     setSettleAmount('');

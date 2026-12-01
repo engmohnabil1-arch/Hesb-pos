@@ -26,9 +26,12 @@ import {
   playBiometricSuccessBeep,
   testBiometricDeviceConnection,
 } from '../utils/biometricAndGateController';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 import {
   PageHeader,
@@ -55,10 +58,11 @@ interface StaffViewProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   onToggleAttendance: (employeeId: string) => void;
   onAddEmployee: (emp: Employee) => void;
   onEditEmployee?: (emp: Employee) => void;
-  onRecordPayrollExpense?: (title: string, amount: number, paidTo: string) => void;
+  onRecordPayrollExpense?: (title: string, amount: number, paidTo: string) => boolean | void;
 }
 
 export const StaffView: React.FC<StaffViewProps> = ({
@@ -66,6 +70,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   onToggleAttendance,
   onAddEmployee,
   onEditEmployee,
@@ -92,12 +97,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [bioSyncStatusMsg, setBioSyncStatusMsg] = useState<string>('');
   const [appliedBioToday, setAppliedBioToday] = useState<boolean>(false);
 
-  // Staff Advances, Bonuses, and Penalties State (Persisted in localStorage)
+  // Staff Advances, Bonuses, and Penalties State (Persisted in localStorage per sector/gender)
   const [adjustments, setAdjustments] = useState<StaffFinancialAdjustment[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_staff_adjustments_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<StaffFinancialAdjustment[] | null>(
+      'hisba_staff_adjustments_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
     return [
       {
         id: 'adj-1',
@@ -125,45 +134,76 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [adjType, setAdjType] = useState<'advance' | 'bonus' | 'penalty'>('advance');
   const [adjAmount, setAdjAmount] = useState<number>(500);
   const [adjReason, setAdjReason] = useState<string>('');
+  const currentPayrollMonthKey = new Date().toISOString().slice(0, 7);
   const [paidEmployeeIds, setPaidEmployeeIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_staff_paid_v1');
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
+    const saved = readSectorScopedHubState<
+      string[] | { month?: string; ids?: string[] } | null
+    >('hisba_staff_paid_v1', businessType, null, salonGenderMode);
+    if (Array.isArray(saved)) return saved;
+    if (saved && typeof saved === 'object') {
+      return saved.month === currentPayrollMonthKey && Array.isArray(saved.ids)
+        ? saved.ids
+        : [];
+    }
     return [];
   });
 
   React.useEffect(() => {
-    try {
-      const adjSerialized = JSON.stringify(adjustments);
-      const paidSerialized = JSON.stringify(paidEmployeeIds);
-      if (localStorage.getItem('hisba_staff_adjustments_v1') !== adjSerialized) {
-        localStorage.setItem('hisba_staff_adjustments_v1', adjSerialized);
-        notifySectorHubChanged('hisba_staff_adjustments_v1');
-      }
-      if (localStorage.getItem('hisba_staff_paid_v1') !== paidSerialized) {
-        localStorage.setItem('hisba_staff_paid_v1', paidSerialized);
-        notifySectorHubChanged('hisba_staff_paid_v1');
-      }
-    } catch (_e) {}
-  }, [adjustments, paidEmployeeIds]);
+    if (isResetInProgress()) return;
+    writeSectorScopedHubState(
+      'hisba_staff_adjustments_v1',
+      businessType,
+      adjustments,
+      salonGenderMode
+    );
+    writeSectorScopedHubState(
+      'hisba_staff_paid_v1',
+      businessType,
+      { month: currentPayrollMonthKey, ids: paidEmployeeIds },
+      salonGenderMode
+    );
+  }, [adjustments, paidEmployeeIds, currentPayrollMonthKey, businessType, salonGenderMode]);
 
   React.useEffect(() => {
-    const onHubsUpdated = () => {
+    const adjScopedKey = getSectorScopedHubStorageKey(
+      'hisba_staff_adjustments_v1',
+      businessType,
+      salonGenderMode
+    );
+    const paidScopedKey = getSectorScopedHubStorageKey(
+      'hisba_staff_paid_v1',
+      businessType,
+      salonGenderMode
+    );
+    const loadScopedStaffHubs = () => {
       const nextAdj = readEncryptedOrPlainHubState<StaffFinancialAdjustment[] | null>(
-        'hisba_staff_adjustments_v1',
+        adjScopedKey,
         null
       );
-      if (Array.isArray(nextAdj)) setAdjustments(nextAdj);
-      const nextPaid = readEncryptedOrPlainHubState<string[] | null>(
-        'hisba_staff_paid_v1',
-        null
-      );
-      if (Array.isArray(nextPaid)) setPaidEmployeeIds(nextPaid);
+      if (Array.isArray(nextAdj)) {
+        setAdjustments(nextAdj);
+      } else if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) {
+        setAdjustments([]);
+      }
+      const nextPaid = readEncryptedOrPlainHubState<
+        string[] | { month?: string; ids?: string[] } | null
+      >(paidScopedKey, null);
+      if (Array.isArray(nextPaid)) {
+        setPaidEmployeeIds(nextPaid);
+      } else if (nextPaid && typeof nextPaid === 'object') {
+        setPaidEmployeeIds(
+          nextPaid.month === currentPayrollMonthKey && Array.isArray(nextPaid.ids)
+            ? nextPaid.ids
+            : []
+        );
+      } else {
+        setPaidEmployeeIds([]);
+      }
     };
-    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
-    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+    loadScopedStaffHubs();
+    window.addEventListener('hesba-hubs-updated', loadScopedStaffHubs);
+    return () => window.removeEventListener('hesba-hubs-updated', loadScopedStaffHubs);
+  }, [currentPayrollMonthKey, businessType, salonGenderMode]);
 
   // New Employee Form
   const [name, setName] = useState('');
@@ -306,14 +346,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
       date: new Date().toISOString().split('T')[0],
     };
 
-    setAdjustments((prev) => [newAdj, ...prev]);
     if (adjType === 'advance' && onRecordPayrollExpense) {
-      onRecordPayrollExpense(
+      const recorded = onRecordPayrollExpense(
         `صرف سلفة نقدية على الراتب — ${emp.name}`,
         adjAmount,
         emp.name
       );
+      if (recorded === false) return;
     }
+    setAdjustments((prev) => [newAdj, ...prev]);
     setShowAdjustmentModal(false);
     setAdjReason('');
     setActiveSubTab('payroll');
@@ -993,28 +1034,35 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </div>
               <button
                 type="button"
+                disabled={employees.every((e) => paidEmployeeIds.includes(e.id))}
                 onClick={() => {
                   const unpaidEmps = employees.filter(
                     (e) => !paidEmployeeIds.includes(e.id)
                   );
-                  if (unpaidEmps.length > 0 && onRecordPayrollExpense) {
+                  if (unpaidEmps.length === 0) return;
+                  if (onRecordPayrollExpense) {
                     const totalUnpaidAmount = unpaidEmps.reduce(
                       (s, e) => s + getEmployeePayroll(e).netPayable,
                       0
                     );
                     if (totalUnpaidAmount > 0) {
-                      onRecordPayrollExpense(
-                        `صرف مسير الرواتب الشهري لعدد (${unpaidEmps.length}) موظف`,
+                      const recorded = onRecordPayrollExpense(
+                        `صرف مسير الرواتب الشهري (${currentPayrollMonthKey}) لعدد (${unpaidEmps.length}) موظف`,
                         totalUnpaidAmount,
                         'مسير رواتب العاملين بالفرع'
                       );
+                      if (recorded === false) return;
                     }
                   }
-                  setPaidEmployeeIds(employees.map((e) => e.id));
+                  setPaidEmployeeIds((prev) =>
+                    Array.from(new Set([...prev, ...unpaidEmps.map((e) => e.id)]))
+                  );
                 }}
-                className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                اعتماد وصرف الكل
+                {employees.every((e) => paidEmployeeIds.includes(e.id))
+                  ? 'تم صرف جميع الرواتب لهذا الشهر'
+                  : 'اعتماد وصرف الكل'}
               </button>
             </div>
           </CarbonKpiGrid>
@@ -1084,16 +1132,20 @@ export const StaffView: React.FC<StaffViewProps> = ({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (onRecordPayrollExpense && p.netPayable > 0) {
-                                  onRecordPayrollExpense(
-                                    `صرف صافي راتب شهر — ${emp.name}`,
-                                    p.netPayable,
-                                    emp.name
+                                onClick={() => {
+                                  if (paidEmployeeIds.includes(emp.id)) return;
+                                  if (onRecordPayrollExpense && p.netPayable > 0) {
+                                    const recorded = onRecordPayrollExpense(
+                                      `صرف صافي راتب شهر — ${emp.name}`,
+                                      p.netPayable,
+                                      emp.name
+                                    );
+                                    if (recorded === false) return;
+                                  }
+                                  setPaidEmployeeIds((prev) =>
+                                    prev.includes(emp.id) ? prev : [...prev, emp.id]
                                   );
-                                }
-                                setPaidEmployeeIds((prev) => [...prev, emp.id]);
-                              }}
+                                }}
                               className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               صرف الراتب

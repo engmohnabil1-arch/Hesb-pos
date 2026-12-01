@@ -56,6 +56,7 @@ import {
 import { AppLogo, BUSINESS_ACTIVITY_MODES, SOFTWARE_BRANDS } from './AppLogo';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
+import { readSectorScopedHubState } from '../utils/sectorHubSync';
 
 interface HeaderProps {
   branches: Branch[];
@@ -256,17 +257,18 @@ export const Header: React.FC<HeaderProps> = ({
   if (!isCashier && businessType === 'gym_fitness') {
     let gymRenewalsCount = 0;
     try {
-      const rawMembers = localStorage.getItem('hisba_gym_members_v1');
-      if (rawMembers) {
-        const parsedMembers = JSON.parse(rawMembers);
-        if (Array.isArray(parsedMembers)) {
-          const nowMs = Date.now();
-          gymRenewalsCount = parsedMembers.filter((m: { endDate?: string }) => {
-            if (!m?.endDate) return false;
-            const diffDays = Math.ceil((new Date(m.endDate).getTime() - nowMs) / 86400000);
-            return diffDays <= 3;
-          }).length;
-        }
+      const parsedMembers = readSectorScopedHubState<Array<{ endDate?: string }> | null>(
+        'hisba_gym_members_v1',
+        'gym_fitness',
+        null
+      );
+      if (Array.isArray(parsedMembers)) {
+        const nowMs = Date.now();
+        gymRenewalsCount = parsedMembers.filter((m) => {
+          if (!m?.endDate) return false;
+          const diffDays = Math.ceil((new Date(m.endDate).getTime() - nowMs) / 86400000);
+          return diffDays <= 3;
+        }).length;
       } else if (!isDemoTransactionsClearedFor('gym_fitness')) {
         gymRenewalsCount = 3;
       }
