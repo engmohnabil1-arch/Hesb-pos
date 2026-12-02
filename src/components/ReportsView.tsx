@@ -45,6 +45,7 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { downloadCsvFile } from '../utils/csv';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 import {
   addMoney,
@@ -80,8 +81,8 @@ import {
 } from '../services/resetService';
 import { readSectorScopedHubState } from '../utils/sectorHubSync';
 import {
-  CarbonDataTableShell,
-  CarbonKpiGrid,
+  Md3DataTableShell,
+  Md3KpiGrid,
   MetricCell,
   SideDrawer,
   StatusIndicator,
@@ -633,8 +634,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // not operating expenses, because sold inventory is already expensed via COGS.
   const operatingPeriodExpenses = periodExpenses.filter(isOperatingExpense);
   const totalExpenses = sumMoney(operatingPeriodExpenses.map((e) => e.amount));
+  const wastageLossCost = sumMoney(
+    inventoryVarianceItems.map((v) =>
+      multiplyMoney(Math.max(0, subtractMoney(v.actualQty, v.theoreticalQty)), v.unitCost)
+    )
+  );
   const grossProfit = subtractMoney(netSales, estimatedCogs);
   const netOperatingProfit = subtractMoney(grossProfit, totalExpenses);
+  const netProfitAfterWastage = subtractMoney(netOperatingProfit, wastageLossCost);
 
   // 11. Menu Engineering
   const productPerformance = products.map((prod) => {
@@ -786,37 +793,51 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Export Comprehensive CSV / Excel (Enterprise Standard)
   const exportToExcel = () => {
-    let csvContent = '\uFEFF';
-    csvContent +=
-      'رقم البون,نوع الطلب (القناة),الحالة,الوقت والتاريخ,الفرع,الكاشير,طريقة الدفع,المجموع قبل الضريبة,ضريبة القيمة المضافة 14%,رسوم التوصيل,الخصم,الإجمالي الصافي بالجنيه\n';
+    const headers = [
+      'رقم البون',
+      'نوع الطلب (القناة)',
+      'الحالة',
+      'الوقت والتاريخ',
+      'الفرع',
+      'الكاشير',
+      'طريقة الدفع',
+      'المجموع قبل الضريبة',
+      'ضريبة القيمة المضافة 14%',
+      'رسوم التوصيل',
+      'الخصم',
+      'الإجمالي الصافي بالجنيه',
+    ];
 
-    filteredOrders.forEach((o) => {
+    const rows = filteredOrders.map((o) => {
       const channelName =
         o.orderType === 'dine_in'
           ? 'صالة (Dine-In)'
           : o.orderType === 'delivery'
           ? 'دليفري (Delivery)'
           : 'تيك أواي (Takeaway)';
-      csvContent += `"${o.orderNumber}","${channelName}","${
-        o.status === 'refunded' ? 'ملغي/مسترجع' : 'مكتمل'
-      }","${o.timestamp}","${o.branch}","${o.cashierName}","${
-        o.paymentMethod
-      }","${o.subtotal.toFixed(2)}","${o.taxAmount.toFixed(2)}","${(
-        o.deliveryDetails?.deliveryFee || 0
-      ).toFixed(2)}","${o.discountAmount.toFixed(2)}","${o.total.toFixed(2)}"\n`;
+      const effectiveTotal =
+        o.status === 'refunded' ? o.total : getEffectiveOrderTotal(o);
+      return [
+        o.orderNumber,
+        channelName,
+        o.status === 'refunded' ? 'ملغي/مسترجع' : 'مكتمل',
+        o.timestamp,
+        o.branch,
+        o.cashierName,
+        o.paymentMethod,
+        o.subtotal.toFixed(2),
+        getEffectiveOrderTax(o).toFixed(2),
+        (o.deliveryDetails?.deliveryFee || 0).toFixed(2),
+        o.discountAmount.toFixed(2),
+        effectiveTotal.toFixed(2),
+      ];
     });
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute(
-      'download',
-      `royal_pos_report_${new Date().toISOString().split('T')[0]}.csv`
+    downloadCsvFile(
+      `royal_pos_report_${new Date().toISOString().split('T')[0]}.csv`,
+      headers,
+      rows
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   return (
@@ -1064,7 +1085,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* ROW 2.5: EXECUTIVE CARBON KPI LEDGER STRIP FOR REPORTS */}
-      <CarbonKpiGrid columnsClass="grid-cols-2 md:grid-cols-5">
+      <Md3KpiGrid columnsClass="grid-cols-2 md:grid-cols-5">
         <MetricCell
           label="صافي المبيعات"
           value={formatCurrency(netSales, currency, dialect)}
@@ -1075,7 +1096,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         {userRole !== 'cashier' && (
           <MetricCell
-            label="تكلفة البضاعة (COGS)"
+            label="تكلفة البضاعة المباعة"
             value={formatCurrency(estimatedCogs, currency, dialect)}
             tone="danger"
             footnote={
@@ -1113,7 +1134,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             footnote="ضريبة محصلة فعلياً من الفواتير"
           />
         </div>
-      </CarbonKpiGrid>
+      </Md3KpiGrid>
 
       {/* Email Dispatched Toast */}
       {emailSentToast && (
@@ -1354,12 +1375,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          {/* 2. Sales & Cost % by Category Table (Carbon Data Table) */}
-          <CarbonDataTableShell
+          {/* 2. Sales & Cost % by Category Table (MD3 Data Table) */}
+          <Md3DataTableShell
             title={
               !isGym && !isElectrical && !isBookstore && !isFashion && !isPerfumery
                 ? 'أداء الأقسام ونسبة تكلفة الخامات'
-                : 'أداء الأقسام ونسبة التكلفة المباشرة (COGS)'
+                : 'أداء الأقسام ونسبة التكلفة المباشرة'
             }
             meta={`${categoryAnalytics.length} أقسام`}
             density={tableDensity}
@@ -1367,13 +1388,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
             }
           >
-            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+            <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
               <thead>
                 <tr>
                   <th>القسم الرئيسي</th>
                   <th>الكمية المباعة</th>
                   <th>إجمالي المبيعات</th>
-                  <th>تكلفة الخامات (COGS)</th>
+                  <th>تكلفة الخامات</th>
                   <th>نسبة التكلفة</th>
                   <th>مجمل الربح الصافي</th>
                 </tr>
@@ -1407,7 +1428,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 ))}
               </tbody>
             </table>
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
 
           {/* 3. Official VAT Tax & Payment Methods Reconciliation Table */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1542,7 +1563,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="لا توجد فواتير مطابقة للفلتر الحالي."
             />
           ) : (
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title={`سجل الفواتير الصادرة (${filteredOrders.length})`}
               meta={
                 canUserDeleteInvoice(userRole)
@@ -1554,7 +1575,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>رقم الفاتورة</th>
@@ -1613,7 +1634,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
         </div>
       )}
@@ -1631,7 +1652,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="يتم احتساب الانحراف تلقائياً بعد تسجيل فواتير بيع وجرد مخزون."
             />
           ) : (
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="تقرير الانحراف المعياري للمخزون والريسبي"
               meta={`انحراف الخامات: -${inventoryVarianceItems
                 .reduce(
@@ -1644,7 +1665,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>الخامة / المكون الأساسي</th>
@@ -1692,7 +1713,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
 
           {/* 2. Waste vs Return to Stock + Delivery Drivers Settlement */}
@@ -1708,7 +1729,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </p>
               </div>
 
-              <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2">
+              <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2">
                 <MetricCell
                   label="هالك بعد التحضير"
                   value={formatCurrency(totalWasteCostValue, currency, dialect)}
@@ -1723,7 +1744,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   tone="success"
                   icon={<RefreshCw className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
                 />
-              </CarbonKpiGrid>
+              </Md3KpiGrid>
             </div>
 
             {/* Delivery Drivers Financial Settlement OR PT Trainers Commission Settlement */}
@@ -1736,7 +1757,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 />
               </div>
             ) : (
-              <CarbonDataTableShell
+              <Md3DataTableShell
                 title={
                   isGym
                     ? 'تقرير عمولات كباتن التدريب الشخصي (PT)'
@@ -1748,7 +1769,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                 }
               >
-                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                   <thead>
                     <tr>
                       <th>{isGym ? 'اسم الكابتن المدرب' : 'اسم الطيار (الكابتن)'}</th>
@@ -1796,7 +1817,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     ))}
                   </tbody>
                 </table>
-              </CarbonDataTableShell>
+              </Md3DataTableShell>
             )}
           </div>
         </div>
@@ -1982,8 +2003,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 1: FORENSIC SALES, VOIDS & DISCOUNTS BREAKDOWN */}
       {activeReportSubTab === 'forensic_rates' && (
         <div className="space-y-5">
-          {/* 4 Key Rate Unified Carbon Ledger Strip */}
-          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 4 Key Rate Unified MD3 Ledger Strip */}
+          <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCell
               label="معدل وصافي المبيعات"
               value={formatCurrency(netSales, currency, dialect)}
@@ -2031,7 +2052,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
               </div>
             </div>
-          </CarbonKpiGrid>
+          </Md3KpiGrid>
 
           {/* SECTION A: DETAILED CANCELLED / VOIDED / REFUNDED ORDERS TABLE */}
           {refundedOrders.length === 0 && voidAuditEntries.length === 0 ? (
@@ -2041,7 +2062,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="السجل التشغيلي لم يسجل أي عمليات حذف أو استرجاع حتى الآن."
             />
           ) : (
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="كشف الأوردرات والأصناف الملغاة والمرتجعة بالتفصيل"
               meta={`${totalCancellationEventsCount} حركات · ${totalCancelledMoneyValue.toFixed(2)} ج.م`}
               density={tableDensity}
@@ -2049,7 +2070,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>رقم الأوردر / الحركة</th>
@@ -2138,7 +2159,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
 
           {/* SECTION B: DETAILED DISCOUNTS TABLE */}
@@ -2149,7 +2170,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="لم يتم منح أي خصومات على الفواتير اليوم حتى الآن."
             />
           ) : (
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="كشف الخصومات التفصيلي (الأوردرات المخصومة، نسبة الخصم، الكاشير، والتوقيت)"
               meta={`${totalDiscountValue.toFixed(2)} ج.م (${discountRatePct.toFixed(1)}%)`}
               density={tableDensity}
@@ -2157,7 +2178,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>رقم الفاتورة</th>
@@ -2203,11 +2224,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
 
           {/* SECTION C: CASHIER PERFORMANCE & RISK MATRIX */}
-          <CarbonDataTableShell
+          <Md3DataTableShell
             title="تقييم أداء ورقابة موظفي الكاشير (المبيعات مقابل الإلغاءات والخصومات)"
             meta={`${cashierStats.length} كاشير`}
             density={tableDensity}
@@ -2215,7 +2236,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
             }
           >
-            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+            <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
               <thead>
                 <tr>
                   <th>اسم الكاشير</th>
@@ -2259,7 +2280,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 ))}
               </tbody>
             </table>
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
         </div>
       )}
 
@@ -2358,8 +2379,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="carbon-table-wrap">
-                      <table className="carbon-table is-compact text-[11px]">
+                    <div className="md3-table-wrap">
+                      <table className="md3-table is-compact text-[11px]">
                         <thead>
                           <tr>
                             <th>طريقة الدفع</th>
@@ -2511,15 +2532,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               description="لا توجد أي عمليات استثنائية أو حذف أو خصومات مسجلة حتى الآن."
             />
           ) : (
-            <CarbonDataTableShell
-              title="سجل الرقابة الأمني الكامل (Audit Log)"
+            <Md3DataTableShell
+              title="سجل الرقابة الأمني الكامل"
               meta={`${scopedAuditLogs.length} حركة`}
               density={tableDensity}
               onToggleDensity={() =>
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>التوقيت</th>
@@ -2551,7 +2572,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
         </div>
       )}
@@ -2567,7 +2588,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             dialect={dialect}
           />
 
-          <CarbonKpiGrid columnsClass="grid-cols-1 md:grid-cols-3">
+          <Md3KpiGrid columnsClass="grid-cols-1 md:grid-cols-3">
             <MetricCell
               label="صافي إيرادات المبيعات (بعد الخصم)"
               value={formatCurrency(netSales, currency, dialect)}
@@ -2588,7 +2609,41 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               tone="obsidian"
               icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
             />
-          </CarbonKpiGrid>
+          </Md3KpiGrid>
+
+          {wastageLossCost > 0 && (
+            <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                <div>
+                  <div className="font-extrabold text-[var(--md-sys-color-on-surface)]">
+                    تسوية الهالك والتالف المسجل في قائمة الدخل (P&amp;L)
+                  </div>
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    تكلفة الإعدام والهالك المخزني غير النقدية لا تخصم من رصيد الخزينة النقدي ولكنها تؤثر على الربحية الصافية
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <div>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">
+                    خسائر الهالك والتالف:
+                  </span>
+                  <strong className="font-mono tabular-nums text-rose-700 dark:text-rose-400 text-sm">
+                    -{formatCurrency(wastageLossCost, currency, dialect)}
+                  </strong>
+                </div>
+                <div className="border-r border-amber-200 dark:border-amber-800/60 pr-4">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">
+                    صافي الربح المعدّل بعد الهالك:
+                  </span>
+                  <strong className="font-mono tabular-nums text-emerald-800 dark:text-emerald-300 text-sm">
+                    {formatCurrency(netProfitAfterWastage, currency, dialect)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2873,8 +2928,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             </div>
 
-            <div className="carbon-table-wrap bg-[var(--md-sys-color-surface-container-lowest)]">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap bg-[var(--md-sys-color-surface-container-lowest)]">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>الصنف</th>

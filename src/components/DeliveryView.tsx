@@ -34,6 +34,7 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { multiplyMoney } from '../utils/money';
+import { downloadCsvFile } from '../utils/csv';
 import { INITIAL_BRANCHES } from '../data/initialData';
 import { AggregatorsManagementView } from './AggregatorsManagementView';
 import {
@@ -376,39 +377,23 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       'ملاحظات العميل',
     ];
 
-    const escapeCsv = (val: string | number | undefined) => {
-      const str = String(val ?? '').replace(/"/g, '""');
-      return `"${str}"`;
-    };
+    const rows = deliveryCustomers.map((c) => [
+      c.name,
+      c.phone,
+      c.altPhone || '',
+      c.zone || '',
+      c.address,
+      c.buildingFloor || '',
+      c.landmark || '',
+      c.defaultDeliveryFee,
+      c.ordersCount,
+      c.totalSpent.toFixed(2),
+      c.lastOrderDate,
+      c.notes || '',
+    ]);
 
-    const rows = deliveryCustomers.map((c) =>
-      [
-        escapeCsv(c.name),
-        escapeCsv(c.phone),
-        escapeCsv(c.altPhone || ''),
-        escapeCsv(c.zone || ''),
-        escapeCsv(c.address),
-        escapeCsv(c.buildingFloor || ''),
-        escapeCsv(c.landmark || ''),
-        escapeCsv(c.defaultDeliveryFee),
-        escapeCsv(c.ordersCount),
-        escapeCsv(c.totalSpent.toFixed(2)),
-        escapeCsv(c.lastOrderDate),
-        escapeCsv(c.notes || ''),
-      ].join(',')
-    );
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
     const dateStr = new Date().toISOString().split('T')[0];
-    link.href = url;
-    link.setAttribute('download', `delivery-customers-${dateStr}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsvFile(`delivery-customers-${dateStr}.csv`, headers, rows);
 
     setBackupBannerMessage(
       `تم تحميل شيت إكسيل عملاء الدليفري (${deliveryCustomers.length} عميل) على جهازك بنجاح`
@@ -1490,6 +1475,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           currency={currency}
           businessType={businessType}
           salonGenderMode={salonGenderMode}
+          currentBranchName={activeBranch?.name}
           onRequireActivatedLicense={onRequireActivatedLicense}
         />
       )}

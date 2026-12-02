@@ -89,7 +89,7 @@ export async function connectUsbRelayGate(): Promise<{
       return {
         connected: false,
         message:
-          'متصفحك الحالي لا يدعم WebSerial المباشر — استخدم Chrome أو Edge على الكمبيوتر لتوصيل USB Relay، أو استخدم وضع بوابة الشبكة (IP Webhook).',
+          'متصفحك الحالي لا يدعم توصيل كابل البوابة المباشر — استخدم Chrome أو Edge على الكمبيوتر، أو استخدم وضع بوابة الشبكة.',
       };
     }
 
@@ -99,14 +99,14 @@ export async function connectUsbRelayGate(): Promise<{
 
     return {
       connected: true,
-      message: 'تم الاتصال بمتحكم بوابة الجيم (USB Relay 9600 Baud) بنجاح ✓',
+      message: 'تم الاتصال بوحدة فتح البوابة بنجاح ✓',
     };
   } catch (err: any) {
     return {
       connected: false,
       message:
         err?.name === 'NotFoundError'
-          ? 'لم يتم اختيار منفذ USB Relay — تأكد من توصيل كابل البوابة بالكمبيوتر.'
+          ? 'لم يتم اختيار منفذ البوابة — تأكد من توصيل كابل البوابة بالكمبيوتر.'
           : `تعذر فتح منفذ البوابة: ${err?.message || 'خطأ غير معروف'}`,
     };
   }
@@ -264,7 +264,7 @@ export async function triggerTurnstileRelayPulse(
         opened: true,
         modeUsed: 'usb_serial',
         durationSec,
-        hardwareDetail: 'USB Serial Relay (9600 Baud - 0xA0 0x01 0x01 0xA2)',
+        hardwareDetail: 'كابل البوابة المباشر (USB)',
       };
     } catch (_serialErr) {
       // Fall through to Windows Hardware Bridge
@@ -359,7 +359,7 @@ export async function triggerTurnstileRelayPulse(
     modeUsed: 'none',
     durationSec: 0,
     hardwareDetail: 'غير متصل',
-    error: `❌ فشل فتح البوابة: لا يوجد جهاز Access Control متصل على الشبكة (${cfg.networkGateIp || '192.168.1.205'}) ولا يوجد كابل USB Relay مقترن بالكمبيوتر! قم بتوصيل البوابة أولاً ثم اضغط «اقتران USB Relay» أو تأكد من توصيل متحكم البوابة بالراوتر.`,
+    error: `❌ فشل فتح البوابة: لا يوجد جهاز بوابة دخول متصل على الشبكة (${cfg.networkGateIp || '192.168.1.205'}) ولا يوجد كابل توصيل مقترن بالكمبيوتر! قم بتوصيل البوابة أولاً ثم اضغط «إقران كابل البوابة» أو تأكد من توصيل البوابة بالراوتر.`,
   };
 }
 
@@ -388,7 +388,7 @@ export async function testNetworkGateConnection(
         playGateGrantedSound();
         return {
           connected: true,
-          message: `✅ متصل فعلياً بمتحكم بوابة الأكسس كنترول (${cleanIp} — ${data.method || 'Hardware Bridge'})`,
+          message: `✅ متصل فعلياً ببوابة الدخول (${cleanIp})`,
         };
       }
     }
@@ -411,7 +411,7 @@ export async function testNetworkGateConnection(
         playGateGrantedSound();
         return {
           connected: true,
-          message: `✅ متصل فعلياً بمتحكم بوابة الأكسس كنترول على الشبكة (${cleanIp})`,
+          message: `✅ متصل فعلياً ببوابة الدخول على الشبكة (${cleanIp})`,
         };
       }
     }
@@ -420,7 +420,7 @@ export async function testNetworkGateConnection(
   playGateDeniedAlarm();
   return {
     connected: false,
-    message: `❌ لا يوجد جهاز Access Control متصل على العنوان (${cleanIp}) حالياً! تأكد من توصيل البوابة بالكهرباء والراوتر أو توصيل كابل USB Relay.`,
+    message: `❌ لا توجد بوابة دخول متصلة على العنوان (${cleanIp}) حالياً! تأكد من توصيل البوابة بالكهرباء والراوتر أو توصيل كابل البوابة المباشر.`,
   };
 }
 
@@ -813,7 +813,7 @@ export async function connectUsbBiometricReader(): Promise<{
       playGateDeniedAlarm();
       return {
         connected: false,
-        message: '❌ متصفحك الحالي لا يدعم WebUSB — استخدم متصفح Chrome أو Edge على الكمبيوتر.',
+        message: '❌ متصفحك الحالي لا يدعم توصيل جهاز البصمة المباشر — استخدم متصفح Chrome أو Edge على الكمبيوتر.',
       };
     }
     const device = await nav.usb.requestDevice({ filters: [] });

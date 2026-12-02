@@ -17,10 +17,10 @@ export type CategorySlug =
   | 'gear';
 
 export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = [
-  { id: 'restaurant_cafe', code: 'RST', labelAr: 'مطعم ومشويات', emoji: '🔥', hasKds: true, kdsLabelAr: 'شاشة المطبخ (KDS)' },
-  { id: 'cafe_only', code: 'CAF', labelAr: 'كافيه ومحمصة بن', emoji: '☕', hasKds: true, kdsLabelAr: 'شاشة البار والتحضير (KDS)' },
-  { id: 'patisserie_sweets', code: 'SWT', labelAr: 'حلواني وباتيسري وتورت', emoji: '🎂', hasKds: true, kdsLabelAr: 'شاشة المعمل والحلواني (KDS)' },
-  { id: 'coffee_mill_only', code: 'MIL', labelAr: 'مخبوزات وبيكري وفرن', emoji: '🥖', hasKds: true, kdsLabelAr: 'شاشة الفرن والبيكري (KDS)' },
+  { id: 'restaurant_cafe', code: 'RST', labelAr: 'مطعم ومشويات', emoji: '🔥', hasKds: true, kdsLabelAr: 'شاشة المطبخ' },
+  { id: 'cafe_only', code: 'CAF', labelAr: 'كافيه ومحمصة بن', emoji: '☕', hasKds: true, kdsLabelAr: 'شاشة البار والتحضير' },
+  { id: 'patisserie_sweets', code: 'SWT', labelAr: 'حلواني وباتيسري وتورت', emoji: '🎂', hasKds: true, kdsLabelAr: 'شاشة المعمل والحلواني' },
+  { id: 'coffee_mill_only', code: 'MIL', labelAr: 'مخبوزات وبيكري وفرن', emoji: '🥖', hasKds: true, kdsLabelAr: 'شاشة الفرن والبيكري' },
   { id: 'supermarket', code: 'MKT', labelAr: 'سوبر ماركت وبقالة', emoji: '🛒', hasKds: false },
   { id: 'retail_fashion', code: 'FAS', labelAr: 'ملابس وأزياء', emoji: '👗', hasKds: false },
   { id: 'gym_fitness', code: 'GYM', labelAr: 'جيم ونادي صحي', emoji: '💪', hasKds: false },

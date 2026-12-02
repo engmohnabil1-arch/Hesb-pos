@@ -25,16 +25,14 @@ import {
   printHtmlDocumentViaIframe,
   getSavedPrinterConfig,
   savePrinterConfig,
-  downloadWindowsPrinterBridgeInstaller,
   pairWebUsbPrinter,
   pairWebSerialPrinter,
   checkLocalBridgeAlive,
   hasActiveDirectHardware,
   shouldIncludeKitchenSlip,
   resolveOrderIsoTimestamp,
-  getOrCreateLocalBridgeToken,
-  setLocalBridgeToken,
-  isBridgeAuthErrorDetected,
+  sendToNetworkIpPrinter,
+  buildTestPageEscPosRasterBytes,
 } from '../utils/directPrinter';
 import { multiplyMoney, roundQuantity } from '../utils/money';
 import { AppLogo } from './AppLogo';
@@ -196,10 +194,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       a.download = `ZATCA-UBL2.1-${order.orderNumber}.xml`;
       a.click();
       URL.revokeObjectURL(url);
-      setSharedFeedback('تم تصدير ملف فاتورة زاتكا بصيغة XML UBL 2.1 بنجاح!');
+      setSharedFeedback('تم تصدير ملف الفاتورة الضريبية المعتمد (الزكاة والدخل) بنجاح!');
       setTimeout(() => setSharedFeedback(''), 4000);
     } catch (_e) {
-      setSharedFeedback('حدث خطأ أثناء تصدير XML');
+      setSharedFeedback('حدث خطأ أثناء تصدير ملف الفاتورة الضريبية');
     }
   };
 
@@ -216,10 +214,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       a.download = `ETA-Receipt-${order.orderNumber}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setSharedFeedback('تم تصدير هيكل JSON القياسي لمنظومة الإيصال الإلكتروني المصري ETA!');
+      setSharedFeedback('تم تصدير ملف الفاتورة الإلكترونية لمصلحة الضرائب بنجاح!');
       setTimeout(() => setSharedFeedback(''), 4000);
     } catch (_e) {
-      setSharedFeedback('حدث خطأ أثناء تصدير JSON');
+      setSharedFeedback('حدث خطأ أثناء تصدير ملف الفاتورة الإلكترونية');
     }
   };
 
@@ -502,12 +500,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <StatusIndicator
                 tone={bridgeStatus.online ? 'success' : 'neutral'}
-                label={bridgeStatus.online ? 'موصل الطباعة الصامتة متصل' : 'طباعة المتصفح'}
+                label={bridgeStatus.online ? 'الطابعة المباشرة متصلة' : 'طباعة المتصفح'}
               />
               <span className="text-[var(--md-sys-color-on-surface-variant)]">
                 {bridgeStatus.online
                   ? `${bridgeStatus.printer ? `الطابعة (${bridgeStatus.printer}) — ` : ''}قص ورقي تلقائي بين الفاتورة والمطبخ`
-                  : 'فصل فاتورة العميل عن المطبخ تلقائياً — وللطباعة الصامتة شغّل موصل الويندوز.'}
+                  : 'فصل فاتورة العميل عن المطبخ تلقائياً عند الطباعة.'}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
@@ -632,28 +630,28 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     saveQuickPrinterSettings('network_ip', quickPrinterIp, quickPrinterPort);
-                    downloadWindowsPrinterBridgeInstaller(
-                      quickPrinterIp,
-                      parseInt(quickPrinterPort || '9100', 10) || 9100,
-                      '80mm',
-                      'network_ip'
-                    );
-                    setSharedFeedback(
-                      `تم تحميل موصل طابعة الشبكة (${quickPrinterIp}) — افتح الملف الذي نزل الآن ضغطة واحدة ليطبع فوراً ويفعل الطباعة التلقائية.`
-                    );
+                    const portNum = parseInt(quickPrinterPort || '9100', 10) || 9100;
+                    const testBytes = buildTestPageEscPosRasterBytes(`${quickPrinterIp}:${portNum}`, activePaperWidth, true, true);
+                    const res = await sendToNetworkIpPrinter(quickPrinterIp.trim(), portNum, testBytes);
+                    if (res.ok) {
+                      setSharedFeedback(`تم الاتصال وطباعة صفحة اختبار على (${res.discoveredIp || quickPrinterIp}:${portNum}) بنجاح.`);
+                    } else {
+                      setSharedFeedback(`تعذر الوصول لطابعة الشبكة (${quickPrinterIp}:${portNum}) — جاري فتح نافذة طباعة النظام.`);
+                      handlePrint('both');
+                    }
                   }}
                   className="w-full h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Printer className="h-4 w-4" />
                   <span>
-                    تحميل وتشغيل موصل طابعة الشبكة (<span className="font-mono tabular-nums">{quickPrinterIp}:{quickPrinterPort}</span>)
+                    اختبار والطباعة عبر الشبكة (<span className="font-mono tabular-nums">{quickPrinterIp}:{quickPrinterPort}</span>)
                   </span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5">
                 <button
                   type="button"
                   onClick={async () => {
@@ -665,7 +663,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     } catch {}
                     try {
                       await pairWebSerialPrinter(9600);
-                      setSharedFeedback('تم ربط طابعة كابل USB/Serial مباشرة.');
+                      setSharedFeedback('تم ربط طابعة كابل USB مباشرة.');
                       return;
                     } catch {}
                     printOrderViaCleanIframe(
@@ -680,67 +678,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 >
                   <span>ربط وطباعة عبر كابل USB (المتصفح)</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveQuickPrinterSettings('usb_otg', quickPrinterIp, quickPrinterPort);
-                    downloadWindowsPrinterBridgeInstaller(
-                      quickPrinterIp,
-                      9100,
-                      '80mm',
-                      'usb'
-                    );
-                    setSharedFeedback(
-                      'تم تحميل موصل كابل USB المباشر للويندوز — افتح الملف الذي نزل الآن ليطبع فوراً بدون نافذة.'
-                    );
-                  }}
-                  className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  <span>تشغيل موصل كابل USB الصامت للويندوز</span>
-                </button>
               </div>
             )}
-
-            {/* Local Bridge Security Token Pairing */}
-            <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface)] font-semibold">
-                <Lock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                <span>رمز أمان موصل الطباعة المحلي (Bridge Token):</span>
-                {isBridgeAuthErrorDetected() && (
-                  <span className="text-rose-700 dark:text-rose-400 font-bold">
-                    — يلزم مطابقة الرمز من ملف hesba-bridge.token
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                <input
-                  type="text"
-                  dir="ltr"
-                  defaultValue={getOrCreateLocalBridgeToken()}
-                  onBlur={(e) => {
-                    const updated = setLocalBridgeToken(e.target.value);
-                    if (updated) {
-                      setSharedFeedback('تم تحديث رمز أمان موصل الطباعة المحلي بنجاح.');
-                    }
-                  }}
-                  placeholder="64-hex bridge token"
-                  className="flex-1 sm:w-52 h-8 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 font-mono text-[10px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const tok = getOrCreateLocalBridgeToken();
-                    if (tok && typeof navigator !== 'undefined' && navigator.clipboard) {
-                      navigator.clipboard.writeText(tok).catch(() => {});
-                      setSharedFeedback('تم نسخ رمز أمان موصل الطباعة.');
-                    }
-                  }}
-                  className="h-8 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-[10px] cursor-pointer whitespace-nowrap"
-                >
-                  نسخ الرمز
-                </button>
-              </div>
-            </div>
           </div>
         )}
 
@@ -1298,10 +1237,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 type="button"
                 onClick={handleExportZatcaXml}
                 className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="تصدير الفاتورة بصيغة XML UBL 2.1 المعتمدة لهيئة الزكاة والضريبة والجمارك"
+                title="تصدير ملف الفاتورة الإلكترونية المعتمد لهيئة الزكاة والضريبة والجمارك"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                <span>تحميل XML (زاتكا)</span>
+                <span>تصدير الفاتورة الضريبية (السعودية)</span>
               </button>
             )}
 
@@ -1310,10 +1249,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 type="button"
                 onClick={handleExportEtaJson}
                 className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="تصدير وثيقة الإيصال الإلكتروني بصيغة JSON المعتمدة لمصلحة الضرائب المصرية"
+                title="تصدير وثيقة الإيصال الإلكتروني المعتمدة لمصلحة الضرائب المصرية"
               >
                 <FileCode className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-                <span>تحميل JSON (الضرائب ETA)</span>
+                <span>تصدير الإيصال الإلكتروني (مصر)</span>
               </button>
             )}
 
@@ -1331,7 +1270,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               type="button"
               onClick={handleAndroidRawBtPrint}
               className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="طباعة بلوتوث مباشرة على الأندرويد عبر RawBT"
+              title="طباعة بلوتوث مباشرة على أجهزة أندرويد"
             >
               <Bluetooth className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>بلوتوث أندرويد</span>

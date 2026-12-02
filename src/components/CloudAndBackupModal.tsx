@@ -76,13 +76,9 @@ import {
   buildTestPageEscPosRasterBytes,
   sendToNetworkIpPrinter,
   sendToUsbPrinterViaBridge,
-  downloadWindowsPrinterBridgeInstaller,
   printTestReceiptViaCleanIframe,
   hasActiveDirectHardware,
   DirectPrinterStatus,
-  getOrCreateLocalBridgeToken,
-  setLocalBridgeToken,
-  isBridgeAuthErrorDetected,
 } from '../utils/directPrinter';
 import {
   connectUsbRelayGate,
@@ -209,7 +205,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   const [autoBackupBeforeReset, setAutoBackupBeforeReset] = useState<boolean>(true);
   const [confirmResetStep, setConfirmResetStep] = useState<boolean>(false);
 
-  // Offline Storage Resilience & IndexedDB Vault State
+  // Offline Storage Resilience & Local Vault State
   const [storageHealth, setStorageHealth] = useState<StorageHealthInfo | null>(null);
   const [vaultSnapshots, setVaultSnapshots] = useState<VaultSnapshotMeta[]>([]);
   const [autoBackupEnabled, setAutoBackupEnabledState] = useState<boolean>(() =>
@@ -275,7 +271,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     setStatusMessage({
       type: 'info',
       text: enabled
-        ? 'تم تفعيل التنزيل والنسخ الاحتياطي التلقائي لملف على جهازك عند كل تقفيل وردية (Z-Report).'
+        ? 'تم تفعيل التنزيل والنسخ الاحتياطي التلقائي لملف على جهازك عند كل تقفيل وردية.'
         : 'تم إيقاف التنزيل التلقائي عند تقفيل الوردية.',
     });
   };
@@ -290,7 +286,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     setVaultSnapshots(snaps);
     setStatusMessage({
       type: 'success',
-      text: 'تم حفظ لقطة فورية مؤمنة داخل الخزنة المحلية للجهاز (IndexedDB) بنجاح!',
+      text: 'تم حفظ لقطة فورية مؤمنة داخل الخزنة المحلية للجهاز بنجاح!',
     });
   };
 
@@ -500,12 +496,12 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
       setPrinterStatus(st);
       setStatusMessage({
         type: 'success',
-        text: `تم ربط ${st.deviceName} عبر WebUSB بنجاح!`,
+        text: `تم ربط الطابعة ${st.deviceName} بنجاح!`,
       });
     } catch (err) {
       setStatusMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'لم يتم اختيار طابعة WebUSB',
+        text: err instanceof Error ? err.message : 'لم يتم اختيار طابعة USB',
       });
     }
   };
@@ -568,7 +564,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
             }`}
           >
             <FileSpreadsheet className="h-4 w-4 shrink-0" />
-            <span>Excel / CSV</span>
+            <span>ملفات Excel</span>
           </button>
           <button
             type="button"
@@ -1005,7 +1001,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                 </div>
               </div>
 
-              {/* Offline Full JSON Backup & Restore */}
+              {/* Offline Full Backup & Restore */}
               <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 space-y-4">
                 <div className="flex items-center gap-2.5">
                   <Database className="h-5 w-5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
@@ -1036,9 +1032,9 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     className="p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[#0F172A] hover:text-white hover:border-[#0F172A] text-[var(--md-sys-color-on-surface)] transition-colors flex items-center justify-between group cursor-pointer"
                   >
                     <div className="text-right">
-                      <div className="font-bold text-xs">تحميل نسخة احتياطية كاملة (.json)</div>
+                      <div className="font-bold text-xs">تحميل نسخة احتياطية كاملة</div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-slate-300 mt-0.5">
-                        ملف JSON يشمل كل الأصناف والفواتير وحسابات الآجل والموردين
+                        ملف نسخة احتياطية يشمل كل الأصناف والفواتير وحسابات الآجل والموردين
                       </div>
                     </div>
                     <Download className="h-5 w-5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-white shrink-0" />
@@ -1052,7 +1048,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <div className="text-right">
                       <div className="font-bold text-xs">استعادة نسخة احتياطية سابقة</div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-emerald-100 mt-0.5">
-                        رفع ملف JSON لاسترجاع كل البيانات فوراً
+                        رفع ملف النسخة الاحتياطية لاسترجاع كل البيانات فوراً
                       </div>
                     </div>
                     <Upload className="h-5 w-5 text-emerald-600 dark:text-emerald-400 group-hover:text-white shrink-0" />
@@ -1067,7 +1063,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                 </div>
               </div>
 
-              {/* Offline Storage Resilience & IndexedDB Vault */}
+              {/* Offline Storage Resilience & Local Vault */}
               <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/30 dark:bg-emerald-950/20 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -1162,10 +1158,10 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <div>
                       <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                        النسخ الاحتياطي التلقائي على الكمبيوتر عند تقفيل الوردية (Z-Report)
+                        النسخ الاحتياطي التلقائي على الجهاز عند تقفيل الوردية
                       </div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                        يقوم النظام تلقائياً بتنزيل ملف نسخة احتياطية (.json) على جهازك فور إغلاق الوردية، لحفظ كافة المعاملات أوفلاين.
+                        يقوم النظام تلقائياً بتنزيل ملف نسخة احتياطية على جهازك فور إغلاق الوردية، لحفظ كافة المعاملات أوفلاين.
                       </div>
                     </div>
                   </div>
@@ -1181,7 +1177,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   </label>
                 </div>
 
-                {/* Local IndexedDB Vault Snapshots History */}
+                {/* Local Vault Snapshots History */}
                 {vaultSnapshots.length > 0 && (
                   <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]">
@@ -1189,7 +1185,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         <RotateCcw className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>لقطات الخزنة المحلية المحفوظة على هذا الجهاز ({vaultSnapshots.length}):</span>
                       </span>
-                      <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">محفوظة في IndexedDB الداخلي للجهاز</span>
+                      <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">محفوظة في الخزنة الداخلية للجهاز</span>
                     </div>
 
                     <div className="max-h-40 overflow-y-auto space-y-1.5 divide-y divide-[var(--md-sys-color-outline-variant)]/60">
@@ -1248,7 +1244,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
               <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 space-y-4">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                    إدارة الأصناف السريعة عبر Microsoft Excel (CSV) — مخصص لنشاطك
+                    إدارة الأصناف السريعة عبر Microsoft Excel — مخصص لنشاطك
                   </h3>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium mt-1">
                     بدل إدخال الأصناف صنفاً بصنف، يمكنك تحميل قالب Excel الجاهز لنشاطك، ملء الأصناف والأسعار والأرصدة، ثم رفعه بضغطة زر واحدة. (العدد الحالي: <span className="tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">{products.length}</span> صنف).
@@ -1308,7 +1304,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     <Upload className="h-6 w-6 text-[var(--md-sys-color-on-primary)]" />
                     <div>
                       <div className="font-bold text-xs text-[var(--md-sys-color-on-primary)]">
-                        3. استيراد ملف Excel (CSV)
+                        3. استيراد ملف Excel جاهز
                       </div>
                       <div className="text-[11px] opacity-90 mt-0.5">
                         إضافة وتحديث الأصناف دفعة واحدة
@@ -1396,7 +1392,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2.5">
                     <button
                       type="button"
                       onClick={async () => {
@@ -1431,7 +1427,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           setPrinterStatus(getDirectPrinterStatus());
                           setStatusMessage({
                             type: 'error',
-                            text: `فشل الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — لا توجد طابعة متصلة بهذا العنوان حالياً أو أن موصل الطباعة المحلي غير مشغل. تأكد من توصيل الطابعة بالراوتر، أو قم بتحميل وتشغيل «موصل طابعة الشبكة للويندوز» بالزر المجاور.`,
+                            text: `تعذر الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — تأكد من توصيل الطابعة بالراوتر وعلى نفس الشبكة المحلية، أو اطبع عبر نافذة النظام بالأسفل.`,
                           });
                         }
                       }}
@@ -1439,28 +1435,6 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     >
                       <Printer className="h-4 w-4" />
                       <span>فحص واختبار طابعة الشبكة (<span className="tabular-nums font-mono">{modalPrinterIp}</span>)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const cleanIp = modalPrinterIp.trim();
-                        const cleanPort = parseInt(modalPrinterPort || '9100', 10) || 9100;
-                        try {
-                          localStorage.setItem('hisba_printer_mode', 'network_ip');
-                          localStorage.setItem('hisba_printer_ip', cleanIp);
-                          localStorage.setItem('hisba_printer_port', String(cleanPort));
-                        } catch {}
-                        downloadWindowsPrinterBridgeInstaller(cleanIp, cleanPort, '80mm', 'network_ip');
-                        setStatusMessage({
-                          type: 'info',
-                          text: `تم تنزيل ملف موصل طابعة الشبكة (Hesba-Printer-Bridge-${cleanIp.replace(/\./g, '_')}.bat) — افتح الملف الذي نزل الآن لتشغيل خدمة الطباعة الصامتة على الويندوز.`,
-                        });
-                      }}
-                      className="py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-opacity"
-                    >
-                      <Download className="h-4 w-4" />
-                      <span>تحميل موصل طابعة الشبكة للويندوز (.bat)</span>
                     </button>
                   </div>
                 </div>
@@ -1470,7 +1444,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     ثانياً: ربط طابعة الكاشير عبر كابل (USB Cable المباشر أو طابعة النظام)
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={async () => {
@@ -1481,7 +1455,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           printTestReceiptViaCleanIframe('كابل USB / طابعة النظام', 'Windows / System Printer', '80mm');
                           setStatusMessage({
                             type: 'info',
-                            text: 'تم فتح نافذة طباعة النظام فوراً — اختر طابعتك المتصلة واضغط Print. (أو للطباعة الصامتة بدون نافذة، حمّل موصل كابل USB بالزر المجاور).',
+                            text: 'تم فتح نافذة طباعة النظام فوراً — اختر طابعتك المتصلة واضغط طباعة.',
                           });
                           return;
                         }
@@ -1501,7 +1475,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         printTestReceiptViaCleanIframe('كابل USB / طابعة النظام', 'Windows / System Printer', '80mm');
                         setStatusMessage({
                           type: 'info',
-                          text: 'تم فتح نافذة طباعة النظام — اختر طابعتك المتصلة واضغط Print. (أو للطباعة الصامتة بدون نافذة، حمّل موصل كابل USB بالأسفل).',
+                          text: 'تم فتح نافذة طباعة النظام — اختر طابعتك المتصلة واضغط طباعة.',
                         });
                       }}
                       className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 hover:border-emerald-500 text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
@@ -1509,7 +1483,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       <Printer className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                       <div>
                         <div className="font-bold text-xs text-emerald-950 dark:text-emerald-200">
-                          طباعة اختبار عبر نافذة الويندوز / النظام
+                          طباعة اختبار عبر نافذة النظام
                         </div>
                         <div className="text-[11px] text-emerald-800 dark:text-emerald-300 mt-0.5">
                           يطبع على أي طابعة USB أو شبكة معرفة على الجهاز
@@ -1525,32 +1499,10 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       <Usb className="h-5 w-5 text-sky-600 dark:text-sky-400" />
                       <div>
                         <div className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">
-                          إقران مباشر بطابعة كابل (WebUSB)
+                          إقران مباشر بطابعة كابل USB
                         </div>
                         <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          بحث فعلي عن طابعة كابل USB متصلة بالكمبيوتر
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        downloadWindowsPrinterBridgeInstaller(modalPrinterIp, 9100, '80mm', 'usb');
-                        setStatusMessage({
-                          type: 'info',
-                          text: 'تم تنزيل موصل طابعة الكابل للويندوز (Hesba-USB-Printer-Bridge.bat) — افتح الملف الذي تم تحميله لتشغيل الطباعة الصامتة المباشرة عبر كابل USB.',
-                        });
-                      }}
-                      className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)] text-right transition-all flex flex-col justify-between gap-1.5 cursor-pointer"
-                    >
-                      <Download className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
-                      <div>
-                        <div className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">
-                          تحميل موصل كابل USB الصامت (.bat)
-                        </div>
-                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          أداة الربط الصامت لطابعات الكابل على الويندوز
+                          بحث فعلي عن طابعة كابل USB متصلة بالجهاز
                         </div>
                       </div>
                     </button>
@@ -1563,7 +1515,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       className="w-full py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-opacity"
                     >
                       <LockOpen className="h-4 w-4" />
-                      <span>فحص وفتح درج النقدية الفعلي (RJ11)</span>
+                      <span>فحص وفتح درج النقدية الفعلي</span>
                     </button>
                   </div>
                 </div>
@@ -1677,64 +1629,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   </label>
 
                   <div className="p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                    للطباعة الفورية الصامتة بدون نافذة المتصفح، شغّل موصل الويندوز أعلاه أو أضف{' '}
-                    <code dir="ltr" className="font-mono bg-[var(--md-sys-color-surface-container-lowest)] px-1.5 py-0.5 rounded-lg border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]">
-                      --kiosk-printing
-                    </code>{' '}
-                    في اختصار Chrome / Edge.
-                  </div>
-
-                  {/* Bridge Auth Token Sync Box */}
-                  <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-bold text-[var(--md-sys-color-on-surface)] text-xs">
-                        <KeyRound className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                        <span>رمز أمان موصل الطباعة المحلي (Bridge Auth Token)</span>
-                      </div>
-                      {isBridgeAuthErrorDetected() && (
-                        <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400">
-                          تم رفض الاتصال بالموصل (401/403) — الصق الرمز من ملف hesba-bridge.token
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                      يعمل موصل الطباعة والأجهزة (127.0.0.1:19100) بتوكن مصادقة خاص لمنع أي موقع آخر من الوصول للطابعات أو البوابات. يتم تضمينه تلقائياً عند تحميل الموصل، ويمكنك نسخه أو مطابقته يدوياً هنا:
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        dir="ltr"
-                        defaultValue={getOrCreateLocalBridgeToken()}
-                        onBlur={(e) => {
-                          const savedTok = setLocalBridgeToken(e.target.value);
-                          if (savedTok) {
-                            setStatusMessage({
-                              type: 'success',
-                              text: 'تم حفظ ومزامنة رمز أمان موصل الطباعة المحلي بنجاح.',
-                            });
-                          }
-                        }}
-                        placeholder="أدخل رمز hesba-bridge.token عند تغييره يدوياً"
-                        className="flex-1 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 font-mono text-[11px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const tok = getOrCreateLocalBridgeToken();
-                          if (tok && typeof navigator !== 'undefined' && navigator.clipboard) {
-                            navigator.clipboard.writeText(tok).catch(() => {});
-                            setStatusMessage({
-                              type: 'success',
-                              text: 'تم نسخ رمز أمان موصل الطباعة إلى الحافظة.',
-                            });
-                          }
-                        }}
-                        className="px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>نسخ الرمز</span>
-                      </button>
-                    </div>
+                    عند تفعيل طابعة المطبخ المستقلة، يُرسل كل بون لوجهته المحددة مع قص الورق تلقائياً بين فاتورة العميل وبون المطبخ.
                   </div>
                 </div>
 
@@ -1743,10 +1638,10 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                        ثالثاً: توصيل وفحص جهاز البصمة والحضور والانصراف (ZKTeco / Hikvision — Port 4370)
+                        ثالثاً: توصيل وفحص جهاز البصمة والحضور والانصراف
                       </div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                        يتحقق فعلياً من وجود جهاز البصمة على الشبكة المحلية (TCP Port 4370) أو عبر كابل USB المباشر.
+                        يتحقق فعلياً من وجود جهاز البصمة على الشبكة المحلية أو عبر كابل USB المباشر.
                       </div>
                     </div>
                     <span
@@ -1767,7 +1662,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="sm:col-span-2">
                       <label htmlFor="bio-ip-input" className="block text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                        عنوان IP لجهاز البصمة (LAN IP):
+                        عنوان الشبكة (IP) لجهاز البصمة:
                       </label>
                       <input
                         id="bio-ip-input"
@@ -1784,7 +1679,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     </div>
                     <div>
                       <label htmlFor="bio-port-input" className="block text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                        المنفذ (Port):
+                        المنفذ:
                       </label>
                       <input
                         id="bio-port-input"
@@ -1829,7 +1724,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       }}
                       className="py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-opacity"
                     >
-                      <span>فحص الاتصال الفعلي بجهاز البصمة (TCP <span className="font-mono tabular-nums">{modalBioPort}</span>)</span>
+                      <span>فحص الاتصال الفعلي بجهاز البصمة</span>
                     </button>
 
                     <button
@@ -1863,15 +1758,15 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   )}
                 </div>
 
-                {/* 4. Access Control & Turnstile Gate (USB Relay 9600 + LAN IP) */}
+                {/* 4. Electronic Entry Gate & Turnstile */}
                 <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                        رابعاً: توصيل وفحص بوابة الأكسس كنترول والترنستايل (Access Control & Turnstile Gate)
+                        رابعاً: توصيل وفحص بوابة الدخول الإلكترونية للأعضاء
                       </div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                        يتحقق فعلياً من وجود متحكم بوابة الدخول عبر كابل USB Relay (9600 Baud) أو متحكم شبكة IP قبل إرسال نبضة الفتح.
+                        يتحقق فعلياً من وجود بوابة الدخول عبر كابل التوصيل المباشر أو بوابة الشبكة قبل إرسال أمر الفتح.
                       </div>
                     </div>
                     <span
@@ -1886,15 +1781,15 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       {modalGateOpenState === 'open_granted'
                         ? 'البوابة مفتوحة فعلياً الآن'
                         : gateVerifiedConnected
-                        ? 'متحكم البوابة متصل وجاهز'
-                        : 'غير متصل ببوابة Access Control حالياً'}
+                        ? 'البوابة متصلة وجاهزة'
+                        : 'غير متصل ببوابة دخول حالياً'}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="sm:col-span-2">
                       <label htmlFor="gate-ip-input" className="block text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                        عنوان IP لمتحكم بوابة الأكسس كنترول (ZKTeco InBio / C3 / Relay):
+                        عنوان الشبكة (IP) لوحدة تحكم البوابة:
                       </label>
                       <input
                         id="gate-ip-input"
@@ -1928,7 +1823,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         className="w-full py-2 px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Usb className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                        <span>إقران كابل USB Relay</span>
+                        <span>إقران كابل البوابة (USB)</span>
                       </button>
                     </div>
                   </div>
@@ -1939,7 +1834,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       onClick={async () => {
                         setStatusMessage({
                           type: 'info',
-                          text: `جاري الفحص الفعلي لاتصال متحكم بوابة الأكسس كنترول على (${modalGateIp})...`,
+                          text: `جاري الفحص الفعلي لاتصال بوابة الدخول على (${modalGateIp})...`,
                         });
                         const res = await testNetworkGateConnection(modalGateIp);
                         setGateVerifiedConnected(res.connected);
@@ -1961,7 +1856,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         if (res.opened) {
                           setGateVerifiedConnected(true);
                           setModalGateOpenState('open_granted');
-                          const msg = `تم إرسال نبضة فتح بوابة الأكسس كنترول الفعلية (${res.hardwareDetail}) — البوابة مفتوحة لمدة ${res.durationSec} ثوانٍ.`;
+                          const msg = `تم إرسال أمر فتح البوابة الفعلية بنجاح — البوابة مفتوحة لمدة ${res.durationSec} ثوانٍ.`;
                           setModalGateMessage(msg);
                           setStatusMessage({ type: 'success', text: msg });
                           appendGateAccessLog({
@@ -1969,7 +1864,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                             memberName: 'فتح بوابة الدخول من الإدارة',
                             memberCode: 'ADMIN-OPEN',
                             triggeredByRole: 'owner',
-                            notes: 'فتح فعلي لبوابة الأكسس كنترول من إعدادات التوصيل',
+                            notes: 'فتح فعلي لبوابة الدخول من إعدادات التوصيل',
                             relayOpened: true,
                           });
                           setTimeout(() => setModalGateOpenState('closed'), 3200);
@@ -1978,7 +1873,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           setModalGateOpenState('closed');
                           const errMsg =
                             res.error ||
-                            'فشل فتح البوابة: لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً.';
+                            'فشل فتح البوابة: لا يوجد جهاز بوابة دخول متصل حالياً.';
                           setModalGateMessage(errMsg);
                           setStatusMessage({ type: 'error', text: errMsg });
                         }
@@ -2003,10 +1898,10 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   )}
                 </div>
 
-                {/* 5. Digital Scale & Barcode Scanner Test (RS232 / USB HID) */}
+                {/* 5. Digital Scale & Barcode Scanner Test */}
                 <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-4 space-y-3">
                   <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                    خامساً: فحص الميزان الإلكتروني (RS232 / USB Scale) وقارئ الباركود الفعلي (USB HID)
+                    خامساً: فحص الميزان الإلكتروني وقارئ الباركود الفعلي
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
@@ -2016,7 +1911,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           const nav = navigator as any;
                           if (!nav.serial) {
                             const msg =
-                              'متصفحك الحالي لا يدعم WebSerial — استخدم متصفح Chrome أو Edge على الكمبيوتر لتوصيل كابل الميزان.';
+                              'متصفحك الحالي لا يدعم التوصيل المباشر للميزان — استخدم متصفح Chrome أو Edge على الكمبيوتر.';
                             setModalScaleReading({ ok: false, text: msg });
                             setStatusMessage({ type: 'error', text: msg });
                             return;
@@ -2025,13 +1920,13 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           await port.open({ baudRate: 9600 });
                           playBiometricSuccessBeep();
                           const okMsg =
-                            'تم الاتصال الفعلي بمنفذ الميزان الإلكتروني (RS232 / USB Serial 9600 Baud) بنجاح.';
+                            'تم الاتصال الفعلي بمنفذ الميزان الإلكتروني بنجاح.';
                           setModalScaleReading({ ok: true, text: okMsg });
                           setStatusMessage({ type: 'success', text: okMsg });
                         } catch (err: any) {
                           const errMsg =
                             err?.name === 'NotFoundError'
-                              ? 'فشل الاتصال بالميزان: لا يوجد ميزان إلكتروني متصل بمنفذ USB / Serial حالياً.'
+                              ? 'فشل الاتصال بالميزان: لا يوجد ميزان إلكتروني متصل بالكمبيوتر حالياً.'
                               : `تعذر فتح منفذ الميزان: ${err?.message || 'غير متصل'}`;
                           setModalScaleReading({ ok: false, text: errMsg });
                           setStatusMessage({ type: 'error', text: errMsg });
@@ -2040,7 +1935,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       className="py-2.5 px-3 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-opacity"
                     >
                       <Usb className="h-4 w-4 text-emerald-400" />
-                      <span>إقران وفحص الميزان الإلكتروني (RS232 / USB)</span>
+                      <span>إقران وفحص الميزان الإلكتروني (USB)</span>
                     </button>
 
                     <div className="flex items-center gap-1.5">
@@ -2216,7 +2111,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     className="h-4 w-4 rounded border-[var(--md-sys-color-outline-variant)] text-emerald-600 focus:ring-emerald-500"
                   />
                   <span>
-                    تنزيل نسخة احتياطية تلقائية (JSON Backup) على الجهاز قبل التصفير للأمان
+                    تنزيل نسخة احتياطية كاملة على الجهاز قبل التصفير للأمان
                   </span>
                 </label>
 

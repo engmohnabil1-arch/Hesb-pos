@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
   Ban,
   Camera,
   CheckCircle2,
@@ -19,7 +18,6 @@ import {
   Loader2,
   Lock,
   LogOut,
-  Monitor,
   PackageCheck,
   Paperclip,
   Play,
@@ -30,7 +28,6 @@ import {
   ShieldCheck,
   Smartphone,
   Square,
-  Terminal,
   Upload,
   X,
 } from 'lucide-react';
@@ -73,20 +70,15 @@ import {
 } from '../utils/licenseManager';
 import { DeterministicQrSvg } from '../components/SmartQrMenuModal';
 import {
-  buildDynamicApkPackageZipBlob,
   buildStandaloneBundleHtmlString,
   buildStandaloneDeliveryAggregatorBridgeHtml,
   buildStandaloneSalesPlaybookHtml,
-  buildWindowsDesktopAppInstallerPayload,
-  downloadDirectDesktopLauncher,
-  downloadDynamicApkPackageZip,
   downloadExternalPcTestKitZip,
   downloadOwnerPrivateKeyJson,
   downloadPrivateAuthorityConsole,
   downloadStandaloneAppBundle,
   downloadStandaloneDeliveryAggregatorBridge,
   downloadStandaloneSalesPlaybook,
-  downloadWindowsDesktopAppInstaller,
   fetchOwnerVaultStatus,
   fetchPrivateAuthorityConsoleBytes,
   fetchProtectedCoreHtml,
@@ -172,25 +164,18 @@ function withUtf8Bom(text: string): Uint8Array {
 function buildSectorDriveReadme(variant: SectorUploadVariant): string {
   return [
     '====================================================================',
-    `  منظومة حِسبة الذكية (Hesba POS & ERP) — ${variant.labelAr} (${variant.code})`,
+    `  منظومة حِسبة الذكية — ${variant.labelAr} (${variant.code})`,
     '====================================================================',
     '',
-    '1) التشغيل المباشر على أي كمبيوتر أوفلاين 100%:',
-    `   - افتح ملف Hesba-Full-System-${variant.activityId}...html في Chrome أو Edge (للنظام الكامل).`,
-    `   - أو افتح ملف Hesba-Cashier-POS-${variant.activityId}...html لشاشة الكاشير فقط.`,
-    `   - أو شغّل Hesba-Owner-Admin-${variant.activityId}...html لشاشة الإدارة والمالك فقط.`,
+    '1) التشغيل المباشر على أي كمبيوتر بدون إنترنت:',
+    `   - افتح ملف ${variant.activityId} للنظام الكامل في المتصفح.`,
+    '   - أو افتح نسخة الكاشير فقط لتسليمها للموظفين دون صلاحيات الإدارة.',
+    '   - أو افتح نسخة الإدارة والمالك لمتابعة التقارير والمخزن.',
     '',
-    '2) التشغيل المحلي عبر سكربت الاختصار (.bat):',
-    '   - شغّل ملف Hesba-EXE-Setup-Wizard-*.bat (ينشئ مجلد C:\\Users\\Public\\HesbaPOS',
-    '     واختصارات سطح المكتب لتشغيل نسخة الويب الأوفلاين محلياً — وليس مُثبّت Electron .exe).',
-    '   - لإصدار مُثبّت Electron (.EXE) أو تطبيق Android (.APK) الرسمي، استخدم خط البناء',
-    '     في GitHub Actions (.github/workflows/build-native-apps.yml) أو جهاز التطوير المحلي.',
-    '',
-    '3) التفعيل والترخيص (حماية Ed25519 بدون إنترنت):',
-    '   - عند التشغيل على كمبيوتر جديد سيظهر سيريال فريد للكمبيوتر (HSB-XXXX-XXXX).',
-    '   - استخدم برنامج التفعيل المعزول الخاص بالمالك (Hesba-Private-Authority.html)',
-    '     مع ملف المفتاح الخاص بك لإصدار كود التفعيل للعميل.',
-    '   - تحذير: لا ترسل أداة التفعيل أو ملف المفتاح الخاص لأي عميل مطلقاً.',
+    '2) التفعيل والترخيص الآمن بدون إنترنت:',
+    '   - عند التشغيل على جهاز جديد سيظهر سيريال فريد للجهاز.',
+    '   - استخدم برنامج التفعيل الخاص بالمالك لإصدار كود التفعيل للعميل.',
+    '   - تحذير: لا ترسل أداة التفعيل أو ملف المفتاح السري لأي عميل مطلقاً.',
     '====================================================================',
   ].join('\r\n');
 }
@@ -215,14 +200,12 @@ function buildAuthorityFolderReadme(shortPublicKey: string): string {
     '====================================================================',
     '  برنامج تفعيل التراخيص المعزول للمالك فقط — م. محمد نبيل',
     '====================================================================',
-    '• ملف (برنامج-تفعيل-البرنامج-للمالك (Hesba-Private-Authority).html)',
-    '  هو نفسه برنامج التفعيل المعزول (والنسخة الإنجليزية Hesba-Private-Authority.html مطابقة له).',
-    '• لتوليد كود تفعيل HSB2 أو ملف .hesbalic:',
-    '  1) افتح برنامج التفعيل على جهازك.',
-    '  2) ارفع له ملف مفتاحك الشخصي (hesba-private-key.local.json) المحفوظ في حاسوبك',
-    '     أو فلاشتك (تنزيله يتم من استوديو التطوير فقط ولا يُرفع إلى Google Drive لأمانك).',
-    '  3) أدخل سيريال جهاز العميل (HSB-XXXX-XXXX) واختر قطاعه واضغط توليد.',
-    `• المفتاح العام المعتمد في هذه الحزمة: ${shortPublicKey}`,
+    '• ملف (برنامج-تفعيل-البرنامج-للمالك) مخصص لاستخدامك الشخصي لإصدار تراخيص العملاء.',
+    '• لتوليد كود تفعيل أو ملف ترخيص لجهاز عميل:',
+    '  1) افتح برنامج التفعيل على جهازك الشخصي.',
+    '  2) أرفق ملف مفتاحك الشخصي المحفوظ لديك (تنزيله من استوديو المالك ولا يُرفع للسحابة لأمانك).',
+    '  3) أدخل سيريال جهاز العميل واختر قطاعه واضغط إصدار.',
+    `• معرّف المفتاح المعتمد في هذه الحزمة: ${shortPublicKey}`,
     '• تحذير: لا تشارك هذا المجلد ولا ترسل محتوياته لأي عميل نهائياً.',
     '====================================================================',
   ].join('\r\n');
@@ -274,35 +257,34 @@ function buildDriveStartHereGuideHtml(shortPublicKey: string): string {
     '<body>',
     '  <div class="hero">',
     '    <div class="hero-inner">',
-    `      <div class="badge">خزنة الإصدارات الرسمية — م. محمد نبيل (Ed25519 Key: ${shortPublicKey})</div>`,
+    `      <div class="badge">خزنة الإصدارات الرسمية — م. محمد نبيل (معرّف الاعتماد: ${shortPublicKey})</div>`,
     '      <h1>ابدأ من هنا: دليل استخدام وتشغيل وتفعيل منظومة حِسبة على أي جهاز</h1>',
-    '      <p>هذا الملف يشرح لك ببساطة معنى كل مجلد وكل ملف داخل Google Drive وكيف تشغّل البرنامج وتفعّله على كمبيوتر خارجي أو جهاز عميل في دقيقتين.</p>',
+    '      <p>هذا الدليل يشرح ببساطة محتوى كل مجلد داخل Google Drive وكيفية تشغيل البرنامج وتفعيله على جهاز العميل في دقيقتين.</p>',
     '    </div>',
     '  </div>',
     '  <div class="wrap">',
     '    <div class="alert">',
-    '      ⚠️ قاعدة الأمان رقم ١: مجلد (00 - أداة التفعيل المعزولة للمالك) يحتوي برنامج التفعيل نفسه، وهو مخصص لك وحدك فقط! لا ترسله ولا تشاركه مع أي عميل نهائياً. العميل يستلم فقط مجلد قطاعه (مثلاً 01 أو 02 ... 13).',
+    '      ⚠️ قاعدة الأمان رقم ١: مجلد (00 - أداة التفعيل المعزولة للمالك) يحتوي برنامج التفعيل نفسه، وهو مخصص لك وحدك فقط! لا ترسله ولا تشاركه مع أي عميل نهائياً. العميل يستلم فقط مجلد قطاعه.',
     '    </div>',
     '    <div class="card">',
-    '      <h2>أولاً: ماذا يوجد داخل كل مجلد قطاع؟ (مثال: 01 - مطاعم وكافيهات)</h2>',
+    '      <h2>أولاً: ماذا يوجد داخل كل مجلد قطاع؟</h2>',
     '      <div class="grid2">',
-    '        <div class="box"><strong>1. ملف Hesba-Full-System-*.html</strong>البرنامج الكامل (كاشير + إدارة + مخزن). افتحه في Google Chrome أو Edge لتشغيل فوري أوفلاين بدون تثبيت.</div>',
-    '        <div class="box"><strong>2. ملف Hesba-Cashier-POS-*.html</strong>نسخة مقفولة على شاشة الكاشير والبيع فقط (لتسليمها للكاشير بدون الوصول لحسابات الإدارة).</div>',
-    '        <div class="box"><strong>3. ملف Hesba-Owner-Admin-*.html</strong>شاشة الإدارة والمالك والتقارير وجرد المخزن وإعدادات التفعيل فقط.</div>',
-    '        <div class="box"><strong>4. ملف Hesba-Kitchen-KDS-*.html</strong>شاشة المطبخ/الباريستا (متوفرة في المطاعم والكافيهات والحلواني والمحامص).</div>',
-    '        <div class="box"><strong>5. ملف Hesba-EXE-Setup-Wizard-*.bat</strong>مُسطّب الويندوز الرسمي! شغّله بضغطة مزدوجة على جهاز العميل ليثبت النظام داخل C:\\Users\\Public\\HesbaPOS ويصنع أيقونات .EXE على سطح المكتب.</div>',
+    '        <div class="box"><strong>1. ملف النظام الكامل</strong>البرنامج الكامل (كاشير + إدارة + مخزن). افتحه في المتصفح لتشغيل فوري بدون إنترنت.</div>',
+    '        <div class="box"><strong>2. ملف شاشة الكاشير</strong>نسخة مقفولة على شاشة الكاشير والبيع فقط (لتسليمها للكاشير بدون الوصول لحسابات الإدارة).</div>',
+    '        <div class="box"><strong>3. ملف الإدارة والمالك</strong>شاشة الإدارة والمالك والتقارير وجرد المخزن وإعدادات التفعيل فقط.</div>',
+    '        <div class="box"><strong>4. ملف شاشة المطبخ</strong>شاشة المطبخ/الباريستا (متوفرة في المطاعم والكافيهات والحلواني والمحامص).</div>',
     '      </div>',
     '    </div>',
     '    <div class="card">',
-    '      <h2>ثانياً: خطوات التجربة والتفعيل على كمبيوتر خارجي (من الألف للياء)</h2>',
+    '      <h2>ثانياً: خطوات التجربة والتفعيل على كمبيوتر خارجي</h2>',
     '      <div class="steps">',
-    '        <div class="step"><b>الخطوة ١ (نسخ المفتاح الخاص على جهازك الشخصي فقط):</b> من صفحة رفع Drive في بيئة التطوير، نزّل ملف <span class="mono">hesba-private-key.local.json</span> واحفظه في كمبيوترك الشخصي أو فلاشتك السرية (هذا الملف غير مرفوع على Drive لأمانك).</div>',
-    '        <div class="step"><b>الخطوة ٢ (تنزيل نسخة القطاع على الكمبيوتر الخارجي):</b> حمّل مجلد القطاع المطلوب فقط من Google Drive إلى الكمبيوتر الخارجي، ثم افتح <span class="mono">Hesba-Full-System-*.html</span> أو شغّل <span class="mono">Hesba-EXE-Setup-Wizard-*.bat</span>.</div>',
-    '        <div class="step"><b>الخطوة ٣ (قراءة سيريال الجهاز):</b> عند أول تشغيل على الكمبيوتر الخارجي ستظهر شاشة تطلب التفعيل وفيها سيريال الجهاز الفريد بصيغة <span class="mono">HSB-XXXX-XXXX</span>.</div>',
-    '        <div class="step"><b>الخطوة ٤ (إصدار كود التفعيل من جهازك أنت):</b> افتح مجلد <span class="mono">00 - أداة التفعيل المعزولة للمالك</span> على Drive وشغّل ملف <span class="mono">برنامج-تفعيل-البرنامج-للمالك (Hesba-Private-Authority).html</span> (أو <span class="mono">Hesba-Private-Authority.html</span>) على جهازك أنت، ارفع له ملف <span class="mono">hesba-private-key.local.json</span>، ثم اكتب سيريال العميل واختر القطاع والمدة واضغط «توليد التوكن الموقّع HSB2».</div>',
-    '        <div class="step"><b>الخطوة ٥ (إدخال الكود وتشغيل العميل):</b> انسخ كود <span class="mono">HSB2...</span> (أو ملف <span class="mono">.hesbalic</span>) وأدخله في الكمبيوتر الخارجي — سيتفعّل البرنامج فوراً وأوفلاين 100% ومقيد بذلك الجهاز والقطاع فقط.</div>',
+    '        <div class="step"><b>الخطوة ١ (حفظ المفتاح الخاص على جهازك فقط):</b> من استوديو المالك نزّل ملف المفتاح السري واحفظه على جهازك الشخصي أو فلاشتك (هذا الملف غير مرفوع على Drive لأمانك).</div>',
+    '        <div class="step"><b>الخطوة ٢ (تنزيل نسخة القطاع للعميل):</b> حمّل مجلد القطاع المطلوب من Google Drive إلى جهاز العميل، ثم افتح ملف النظام الكامل في المتصفح.</div>',
+    '        <div class="step"><b>الخطوة ٣ (قراءة سيريال الجهاز):</b> عند أول تشغيل على جهاز العميل ستظهر شاشة تطلب التفعيل وفيها سيريال الجهاز الفريد.</div>',
+    '        <div class="step"><b>الخطوة ٤ (إصدار كود التفعيل من جهازك):</b> افتح برنامج التفعيل الخاص بالمالك على جهازك، أرفق مفتاحك الخاص، ثم أدخل سيريال العميل واختر القطاع والمدة واضغط توليد كود التفعيل.</div>',
+    '        <div class="step"><b>الخطوة ٥ (إدخال الكود وتشغيل العميل):</b> انسخ كود التفعيل أو ملف الترخيص وأدخله في جهاز العميل — سيتفعّل البرنامج فوراً بدون إنترنت ومقيد بذلك الجهاز والقطاع فقط.</div>',
     '      </div>',
-    '      <div class="tip">💡 لإيقاف جهاز عميل عن بُعد لاحقاً: افتح التبويب الثالث (التراخيص السحابية Kill Switch) في استوديو المالك والصق توكن HSB2 لنشره في السحابة والتحكم به في أي وقت.</div>',
+    '      <div class="tip">💡 لإيقاف جهاز عميل عن بُعد لاحقاً: افتح تبويب التراخيص السحابية في استوديو المالك والصق كود التفعيل لنشره والتحكم به في أي وقت.</div>',
     '    </div>',
     '    <div class="card">',
     '      <h2>ثالثاً: خريطة القطاعات الـ 13 المفصولة</h2>',
@@ -342,8 +324,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
   );
   const [driveCleanStart, setDriveCleanStart] = useState<boolean>(false);
   const [includeHtmlBundles, setIncludeHtmlBundles] = useState<boolean>(true);
-  const [includeExeWizard, setIncludeExeWizard] = useState<boolean>(true);
-  const [includeApkZip, setIncludeApkZip] = useState<boolean>(false);
   const [includeAuthorityConsole, setIncludeAuthorityConsole] = useState<boolean>(true);
   const [includeSalesTools, setIncludeSalesTools] = useState<boolean>(true);
 
@@ -536,7 +516,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
             authorityFolderUrl,
             hasAuthorityInDrive,
             message:
-              'المجلد موجود على Drive من إصدار سابق (بدون بيان التحديث ودليل البدء السريع والمفتاح الجديد Ed25519). اضغط «تحديث Google Drive الآن» لرفع كل الملفات.',
+              'المجلد موجود على Drive من إصدار سابق ويحتاج تحديثاً لمطابقة أحدث إصدار ومفتاح التفعيل المعتمد. اضغط «تحديث Google Drive الآن» لرفع كل الملفات.',
           });
           return;
         }
@@ -620,8 +600,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
             message: !hasAuthorityInDrive
               ? 'مجلد أداة التفعيل غير مكتمل على Drive — اضغط «تحديث Google Drive الآن» لرفع برنامج التفعيل المعزول.'
               : keyMismatch
-                ? 'يوجد مفتاح تشفير Ed25519 محدّث محلياً — النسخ المرفوعة على Drive تحتاج تحديثاً فورياً لتطابق المفتاح الجديد.'
-                : 'تم تعديل الكود البرمجي أو بناء نواة جديدة محلياً بعد آخر رفع إلى Google Drive — اضغط لتحديث Drive الآن.',
+                ? 'تم تحديث مفتاح التفعيل المعتمد — النسخ المرفوعة على Drive تحتاج تحديثاً فورياً لتطابقه.'
+                : 'تم تحديث النظام محلياً بعد آخر رفع إلى Google Drive — اضغط لتحديث Drive الآن.',
           });
         } else {
           setDriveSyncCheck({
@@ -712,12 +692,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
       if (includeHtmlBundles) {
         totalFiles += v.hasKds ? 4 : 3;
       }
-      if (includeExeWizard) {
-        totalFiles += 1;
-      }
-      if (includeApkZip) {
-        totalFiles += 1;
-      }
       totalFiles += 1; // README-External-PC.txt
     }
 
@@ -727,8 +701,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
     includeAuthorityConsole,
     includeSalesTools,
     includeHtmlBundles,
-    includeExeWizard,
-    includeApkZip,
   ]);
 
   const toggleVariantKey = (key: string) => {
@@ -995,46 +967,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
           }
         }
 
-        if (includeExeWizard && !abortUploadRef.current) {
-          const exePayload = await buildWindowsDesktopAppInstallerPayload(
-            variant.activityId,
-            undefined,
-            driveCleanStart,
-            variant.salonGender,
-            'all',
-            variantBuildOptions.customStoreName,
-            variantBuildOptions
-          );
-          await uploadWithMap({
-            folderId: secFolder.id,
-            existingMap,
-            fileName: exePayload.fileName,
-            mimeType: 'text/plain; charset=utf-8',
-            data: exePayload.batContent,
-            sectorCode: variant.code,
-          });
-        }
-
-        if (includeApkZip && !abortUploadRef.current) {
-          const zipPayload = await buildDynamicApkPackageZipBlob(
-            variant.activityId,
-            driveCleanStart,
-            variant.salonGender,
-            variantBuildOptions
-          );
-          const zipName =
-            variant.activityId === 'beauty_salon'
-              ? `Hesba-POS-APK-Package-${variant.code}.zip`
-              : zipPayload.fileName;
-          await uploadWithMap({
-            folderId: secFolder.id,
-            existingMap,
-            fileName: zipName,
-            mimeType: 'application/zip',
-            data: zipPayload.blob,
-            sectorCode: variant.code,
-          });
-        }
 
         if (!abortUploadRef.current) {
           await uploadWithMap({
@@ -1165,44 +1097,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
     [showToast]
   );
 
-  const handleDownloadElectronClientConfig = useCallback(() => {
-    const roleMode =
-      selectedRole === 'pos_only'
-        ? 'pos'
-        : selectedRole === 'admin_only'
-          ? 'admin'
-          : selectedRole === 'kds_only'
-            ? 'kds'
-            : 'full';
-    const payload = {
-      app: 'Hesba POS',
-      mode: roleMode,
-      activity: selectedSector,
-      lock: true,
-      clean: cleanStart,
-      storeName: customStoreName.trim() || undefined,
-      store: pairingStoreCode.trim() || undefined,
-      salonGender: selectedSector === 'beauty_salon' ? salonGender : undefined,
-      generatedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'hesba-client-config.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 1000);
-    showToast(
-      'ok',
-      'تم تنزيل hesba-client-config.json — ضعه بجوار Hesba-POS-Portable-2026.exe لتشغيل النسخة المخصصة.'
-    );
-  }, [selectedRole, selectedSector, cleanStart, customStoreName, pairingStoreCode, salonGender, showToast]);
 
   const runPackagerAction = async (
     key: string,
@@ -1260,7 +1154,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
     }
     const keyText = (explicitInput ?? importPrivKeyInput).trim();
     if (mode === 'import' && !keyText) {
-      showToast('err', 'يرجى لصق المفتاح الخاص (64 حرفاً Hex) أو اختيار ملف hesba-private-key.local.json.');
+      showToast('err', 'يرجى لصق رمز المفتاح الخاص أو اختيار ملف المفتاح المحفوظ.');
       return;
     }
     setIsInitializingSigningKey(true);
@@ -1281,12 +1175,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
       await refreshVaultBackendStatus();
       showToast(
         'ok',
-        'تم تهيئة وحفظ مفتاح التوقيع Ed25519 على السيرفر بنجاح! يمكنك الآن إصدار الأكواد وتنزيل ملف المفتاح الخاص فوراً.'
+        'تم تهيئة وحفظ مفتاح التفعيل بنجاح! يمكنك الآن إصدار الأكواد وتنزيل ملف المفتاح الخاص فوراً.'
       );
     } catch (err) {
       showToast(
         'err',
-        err instanceof Error ? err.message : 'تعذر تهيئة مفتاح التوقيع على الخادم.'
+        err instanceof Error ? err.message : 'تعذر تهيئة مفتاح التفعيل على الخادم.'
       );
     } finally {
       setIsInitializingSigningKey(false);
@@ -1315,15 +1209,15 @@ export const OwnerDriveSyncApp: React.FC = () => {
             if (parsed.publicKeyHex || parsed.sectorsCount !== undefined) {
               showToast(
                 'err',
-                'ملف hesba-release-manifest.json لا يحتوي على المفتاح السري — اختر ملف hesba-private-key.local.json أو اضغط توليد مفتاح جديد.'
+                'ملف التحديث المرفوع لا يحتوي على المفتاح السري — اختر ملف المفتاح الخاص الصحيح أو أنشئ مفتاحاً جديداً.'
               );
             } else {
-              showToast('err', 'ملف JSON لا يحتوي على privateKeyHex.');
+              showToast('err', 'الملف المختار لا يحتوي على بيانات مفتاح خاص صالحة.');
             }
             return;
           }
         } catch {
-          showToast('err', 'ملف JSON غير صالح.');
+          showToast('err', 'صيغة الملف غير صالحة.');
           return;
         }
       }
@@ -1387,7 +1281,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               'انتهت صلاحية جلسة المالك — أعد تسجيل الدخول بحساب المالك ثم حاول مجدداً.'
           );
         }
-        throw new Error(data.error || `تعذر إصدار الترخيص (HTTP ${resp.status})`);
+        throw new Error(data.error || 'تعذر إصدار الترخيص حالياً، يرجى المحاولة مجدداً.');
       }
       if (data.publicKeyHex) {
         setActiveLicensePublicKeyHex(data.publicKeyHex);
@@ -1403,8 +1297,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
       showToast(
         'ok',
         data.autoInitializedKey
-          ? `تم توليد مفتاح التوقيع Ed25519 على الخادم وإصدار ترخيص (${cleanSerial}) بنجاح!`
-          : `تم توقيع وإصدار ترخيص (${cleanSerial}) بنجاح من خزنة السيرفر!`
+          ? `تم توليد مفتاح التفعيل المعتمد وإصدار ترخيص (${cleanSerial}) بنجاح!`
+          : `تم توقيع وإصدار ترخيص (${cleanSerial}) بنجاح!`
       );
     } catch (err) {
       showToast(
@@ -1438,7 +1332,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
     }
     setVaultGenCopied(true);
     setTimeout(() => setVaultGenCopied(false), 2200);
-    showToast('ok', 'تم نسخ كود التفعيل (HSB2) بنجاح.');
+    showToast('ok', 'تم نسخ كود التفعيل بنجاح.');
   };
 
   const handleDownloadVaultHesbalic = () => {
@@ -1511,7 +1405,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
       !inspectedToken.activityCode ||
       !inspectedToken.token
     ) {
-      showToast('err', inspectedToken.errorMessage || 'يرجى إدخال توكن HSB2 صحيح وموقّع أولاً.');
+      showToast('err', inspectedToken.errorMessage || 'يرجى إدخال كود تفعيل صحيح وموقّع أولاً.');
       return;
     }
     setIsPublishing(true);
@@ -1535,7 +1429,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
       setCustomerPhone('');
       await refreshCloudLedger();
     } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'فشل نشر التفعيل في Firestore');
+      showToast('err', err instanceof Error ? err.message : 'فشل نشر التفعيل السحابي');
     } finally {
       setIsPublishing(false);
     }
@@ -1616,7 +1510,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 </h1>
               </div>
               <p className="text-xs text-emerald-200/75 mt-0.5">
-                متاح في بيئة التطوير فقط لإدارة التراخيص والتوزيع للمالك
+                إدارة التراخيص وتجهيز نسخ القطاعات والمزامنة السحابية للمالك
               </p>
             </div>
           </div>
@@ -1624,10 +1518,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
           <div className="rounded-xl bg-black/35 border border-white/10 p-4 text-xs leading-6 text-slate-300 space-y-2">
             <div className="flex items-center gap-2 text-emerald-300 font-bold">
               <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span>خزنة التطوير والتوزيع للمالك + صلاحية Google Drive في الذاكرة فقط</span>
+              <span>خزنة المالك المحمية وصلاحية Google Drive الآمنة</span>
             </div>
             <p>
-              سجّل الدخول بحسابك الرسمي لربط Google Drive وتجهيز نسخ القطاعات الـ ١٢ + أدوات التفعيل المعزولة مباشرة إلى حسابك الشخصي:
+              سجّل الدخول بحسابك الرسمي لربط Google Drive وتجهيز نسخ القطاعات الـ ١٢ وأدوات التفعيل مباشرة إلى حسابك الشخصي:
             </p>
             <div
               dir="ltr"
@@ -1687,7 +1581,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <span className="gsi-material-button-contents font-extrabold">
                   {isSigningIn
                     ? 'جاري المصادقة وربط Google Drive...'
-                    : 'Sign in with Google — دخول المالك وربط Google Drive'}
+                    : 'دخول المالك وربط Google Drive'}
                 </span>
               </div>
             </button>
@@ -1697,7 +1591,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               className="w-full h-10 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-1.5"
             >
               <Play className="h-3.5 w-3.5" />
-              <span>فتح برنامج الكاشير والإدارة (POS &amp; ERP)</span>
+              <span>فتح برنامج الكاشير والإدارة</span>
             </a>
           </div>
         </div>
@@ -1716,13 +1610,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
             </div>
             <div>
               <div className="text-sm sm:text-base font-extrabold text-white flex flex-wrap items-center gap-2">
-                <span>استوديو Google Drive وتوزيع المالك — حِسبة</span>
-                <span className="font-mono text-[10px] font-bold text-amber-300 border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 rounded">
-                  DEV STUDIO ONLY
+                <span>استوديو المالك وتوزيع حِسبة على Google Drive</span>
+                <span className="text-[10px] font-bold text-emerald-300 border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 rounded">
+                  لوحة المالك
                 </span>
               </div>
-              <div className="text-[11px] text-emerald-200/80 font-mono" dir="ltr">
-                {authUser.email} · Drive Connected
+              <div className="text-[11px] text-emerald-200/80" dir="ltr">
+                {authUser.email} · متصل
               </div>
             </div>
           </div>
@@ -1733,7 +1627,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               className="h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#050C0A] text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>فتح البرنامج (POS &amp; ERP)</span>
+              <span>فتح البرنامج</span>
             </a>
             <button
               type="button"
@@ -1750,8 +1644,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
           {[
             { id: 'drive_sync' as StudioTab, label: '١. رفع المنظومة كاملة إلى Google Drive', icon: FolderUp },
             { id: 'single_packager' as StudioTab, label: '٢. بناء وتنزيل نسخة مخصصة لعميل واحد', icon: Layers },
-            { id: 'cloud_licenses' as StudioTab, label: '٣. نشر وإدارة التراخيص السحابية (Kill Switch)', icon: CloudUpload },
-            { id: 'menu_vision' as StudioTab, label: '٤. مصوّر المنيو الذكي (AI Vision)', icon: Camera },
+            { id: 'cloud_licenses' as StudioTab, label: '٣. نشر وإدارة التراخيص السحابية', icon: CloudUpload },
+            { id: 'menu_vision' as StudioTab, label: '٤. تحويل المنيو الورقي بالذكاء الاصطناعي', icon: Camera },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -1836,11 +1730,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       </div>
                       <p className="text-xs mt-1 opacity-90 leading-5">
                         {driveSyncCheck.message ||
-                          'يفحص هذا المؤشر تلقائياً تطابق آخر بناء في الخزنة المحلية مع بيان الإصدار (hesba-release-manifest.json) على Drive.'}
+                          'يفحص هذا المؤشر تلقائياً تطابق آخر نسخة مجهزة مع الإصدار المرفوع على Google Drive.'}
                       </p>
                       {driveSyncCheck.lastUploadedIso && (
-                        <div className="text-[11px] font-mono mt-1.5 opacity-80" dir="ltr">
-                          Last Drive Sync: {new Date(driveSyncCheck.lastUploadedIso).toLocaleString('en-GB')}
+                        <div className="text-[11px] mt-1.5 opacity-80">
+                          آخر مزامنة مع Drive: {new Date(driveSyncCheck.lastUploadedIso).toLocaleString('ar-EG')}
                         </div>
                       )}
                     </div>
@@ -1909,12 +1803,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         {vaultStatus?.signingKeyConfigured ? 'المفتاح مفعّل ✓' : 'غير مهيأ'}
                       </span>
                       <span className="font-mono text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                        PK: {shortPublicKey}
+                        معرّف التفعيل: {shortPublicKey}
                       </span>
                     </div>
                   </div>
                   <p className="text-[11.5px] text-slate-300 leading-5">
-                    ١) <strong className="text-white">برنامج التفعيل</strong> يوجد على Drive داخل مجلد <code className="font-mono text-emerald-300">00 - أداة التفعيل المعزولة للمالك</code> باسم <code className="font-mono">Hesba-Private-Authority.html</code> ويمكنك تنزيله هنا فوراً. ٢) <strong className="text-amber-300">ملف المفتاح الخاص</strong> (<code className="font-mono text-amber-300">hesba-private-key.local.json</code>) لا يُرفع لـ Drive أبداً — هيّئه على السيرفر بضغطة زر ثم نزّله لجهازك لرفعه داخل برنامج التفعيل عند الحاجة.
+                    ١) <strong className="text-white">برنامج التفعيل</strong> يوجد على Drive داخل مجلد أداة التفعيل الخاصة بالمالك ويمكنك تنزيله هنا فوراً. ٢) <strong className="text-amber-300">ملف المفتاح الخاص</strong> لا يُرفع إلى Google Drive أبداً لأمانك — نزّله لجهازك الشخصي لرفعه داخل برنامج التفعيل عند إصدار التراخيص للعملاء.
                   </p>
                 </div>
 
@@ -1931,7 +1825,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       ) : (
                         <KeyRound className="h-4 w-4" />
                       )}
-                      <span>تهيئة وتوليد مفتاح التوقيع الآن</span>
+                      <span>تهيئة وتوليد مفتاح التفعيل الآن</span>
                     </button>
                   )}
 
@@ -1941,7 +1835,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     onClick={() =>
                       runPackagerAction(
                         'owner_private_key',
-                        'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
+                        'تم تنزيل ملف المفتاح الخاص — احفظه على جهازك الشخصي فقط',
                         async (idToken) => {
                           await downloadOwnerPrivateKeyJson(idToken);
                           setOwnerKeyDownloaded(true);
@@ -1957,8 +1851,8 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     )}
                     <span>
                       {ownerKeyDownloaded
-                        ? 'إعادة تحميل المفتاح الخاص (.json)'
-                        : '١. تحميل المفتاح الخاص (.json)'}
+                        ? 'إعادة تحميل المفتاح الخاص'
+                        : '١. تحميل المفتاح الخاص'}
                     </span>
                   </button>
 
@@ -1968,7 +1862,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     onClick={() =>
                       runPackagerAction(
                         'authority_tab1',
-                        'تم تنزيل برنامج التفعيل المعزول (Hesba-Private-Authority.html)',
+                        'تم تنزيل برنامج التفعيل المعزول للمالك',
                         (idToken) => downloadPrivateAuthorityConsole(idToken)
                       )
                     }
@@ -1979,7 +1873,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     ) : (
                       <KeyRound className="h-4 w-4" />
                     )}
-                    <span>٢. تحميل برنامج التفعيل (.html)</span>
+                    <span>٢. تحميل برنامج التفعيل</span>
                   </button>
 
                   {driveSyncCheck.authorityFolderUrl && (
@@ -2015,52 +1909,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
               </div>
             )}
 
-            {/* Official 3-Platform Native Distribution Architecture Banner */}
-            <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <PackageCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>قنوات البناء والتوزيع (توضيح معماري صريح)</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('single_packager')}
-                  className="px-3 py-1.5 rounded-lg bg-[#050C0A] hover:bg-slate-800 text-emerald-300 text-[11px] font-bold cursor-pointer"
-                >
-                  فتح استوديو التسليم والإعداد (التبويب ٢)
-                </button>
-              </div>
-              <div className="grid md:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
-                  <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <Monitor className="h-3.5 w-3.5 text-emerald-700" />
-                    <span>١. مُثبّت ويندوز الرسمي (Electron .EXE)</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-5">
-                    يُبنى من مجلد <code className="font-mono">electron/</code> عبر GitHub Actions (Windows runner) أو على جهاز Windows (<code className="font-mono">npm run electron:build</code>) لإخراج ملف <code className="font-mono">.exe</code> فعلي.
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
-                  <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <Smartphone className="h-3.5 w-3.5 text-emerald-700" />
-                    <span>٢. تطبيق أندرويد الرسمي (Capacitor .APK)</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-5">
-                    مشروع <code className="font-mono">android/</code> (<code className="font-mono">com.hesba.pos</code>) يُجمّع إلى ملف <code className="font-mono">.apk</code> فعلي عبر GitHub Actions (Java 21 + Android SDK) أو Android Studio.
-                  </p>
-                </div>
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1">
-                  <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-emerald-700" />
-                    <span>٣. رابط المتابعة السحابية للمالك (/app)</span>
-                  </div>
-                  <p className="text-[11px] text-emerald-900 leading-5">
-                    نقطة <code className="font-mono">/app</code> معزولة للمالك وتعرض تقارير المبيعات والمراقبة اللحظية على الهاتف والآيباد.
-                  </p>
-                </div>
-              </div>
-            </div>
-
             <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
               <div className="border-b border-slate-200 pb-4 flex flex-wrap items-start justify-between gap-3">
@@ -2069,25 +1917,25 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     رفع حزم القطاعات الـ ١٢ + أداة التفعيل إلى Google Drive
                   </h2>
                   <p className="text-xs text-slate-600 mt-1 leading-5">
-                    يُنشئ مجلداً منظماً داخل حسابك في Google Drive ويرفع جميع نسخ التشغيل الأوفلاين والملفات المجهزة. إعادة التشغيل تُحدّث الملفات دون تكرار.
+                    يُنشئ مجلداً منظماً داخل حسابك في Google Drive ويرفع جميع نسخ التشغيل بدون إنترنت والملفات المجهزة. إعادة التشغيل تُحدّث الملفات دون تكرار.
                   </p>
                 </div>
                 <div className="text-[11px] font-bold">
                   {isLoadingVaultStatus ? (
                     <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 inline-flex items-center gap-1.5">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      فحص الخزنة...
+                      فحص الحالة...
                     </span>
                   ) : vaultStatus?.coreBundleReady ? (
                     <span
-                      className={`px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 font-mono tabular-nums ${
+                      className={`px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 tabular-nums ${
                         vaultStatus.coreBundleStale
                           ? 'bg-amber-50 border-amber-200 text-amber-800'
                           : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       }`}
                       title={
                         vaultStatus.coreBundleUpdatedAt
-                          ? `آخر بناء للنواة: ${new Date(vaultStatus.coreBundleUpdatedAt).toLocaleString('ar-EG')}`
+                          ? `آخر تحديث للنسخة: ${new Date(vaultStatus.coreBundleUpdatedAt).toLocaleString('ar-EG')}`
                           : undefined
                       }
                     >
@@ -2097,8 +1945,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         }`}
                       />
                       <span>
-                        {vaultStatus.coreBundleStale ? 'Core Stale' : 'Core Fresh'} ({Math.round(vaultStatus.coreBundleSizeBytes / 1024)} KB
-                        {vaultStatus.coreBundleHash ? ` · ${vaultStatus.coreBundleHash.slice(0, 8)}` : ''})
+                        {vaultStatus.coreBundleStale ? 'النسخة تحتاج تحديث' : 'النسخة محدثة ✓'}
                       </span>
                     </span>
                   ) : (
@@ -2212,17 +2059,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onChange={(e) => setIncludeHtmlBundles(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>ملفات التشغيل الأوفلاين (Full + POS + Admin + KDS)</span>
-                  </label>
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
-                    <input
-                      type="checkbox"
-                      disabled={isUploadingToDrive}
-                      checked={includeExeWizard}
-                      onChange={(e) => setIncludeExeWizard(e.target.checked)}
-                      className="h-4 w-4 accent-emerald-600"
-                    />
-                    <span>سكربت إعداد واختصارات محلي للويندوز (.BAT — مؤقت)</span>
+                    <span>نسخ التشغيل المباشر بدون إنترنت (النظام الكامل + الكاشير + الإدارة + المطبخ)</span>
                   </label>
                   <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
                     <input
@@ -2232,7 +2069,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onChange={(e) => setIncludeAuthorityConsole(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>أداة التفعيل المعزولة للمالك (Hesba-Private-Authority.html)</span>
+                    <span>أداة التفعيل المعزولة للمالك</span>
                   </label>
                   <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
                     <input
@@ -2248,21 +2085,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     <input
                       type="checkbox"
                       disabled={isUploadingToDrive}
-                      checked={includeApkZip}
-                      onChange={(e) => setIncludeApkZip(e.target.checked)}
-                      className="h-4 w-4 accent-emerald-600"
-                    />
-                    <span>أرشيف ويب أوفلاين مجمّع (.ZIP — ملفات HTML وليست .APK)</span>
-                  </label>
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold text-slate-800">
-                    <input
-                      type="checkbox"
-                      disabled={isUploadingToDrive}
                       checked={driveCleanStart}
                       onChange={(e) => setDriveCleanStart(e.target.checked)}
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    <span>بدء فارغ بدون الأصناف الافتراضية (Clean-Start — اتركه غير محدد لتظهر أصناف القطاع الجاهزة للعميل)</span>
+                    <span>بدء فارغ بدون الأصناف الافتراضية (اتركه غير محدد لتظهر أصناف القطاع الجاهزة)</span>
                   </label>
                 </div>
               </div>
@@ -2315,7 +2142,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     سجل حالة الرفع المباشر لـ Google Drive
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    يُحفظ المفتاح الخاص <code className="font-mono">hesba-private-key.local.json</code> على جهازك فقط ولا يُرفع مطلقاً.
+                    يُحفظ ملف المفتاح السري على جهازك فقط ولا يُرفع لـ Drive مطلقاً.
                   </p>
                 </div>
                 <span className="font-mono text-xs font-extrabold text-emerald-700 tabular-nums">
@@ -2415,7 +2242,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   تجهيز وتصدير نسخة مخصصة لعميل واحد باسم محله
                 </h2>
                 <p className="text-xs text-slate-600 mt-1">
-                  هذه الأدوات تعمل فقط من داخل استوديو المطور في بيئة التطوير ومحمية بتوكن المالك الرسمي.
+                  جهّز نسخة مخصصة باسم منشأة العميل وبصلاحية محددة للتشغيل الفوري أو المتابعة السحابية.
                 </p>
               </div>
               <button
@@ -2424,7 +2251,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 className="h-9 px-3.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Camera className="h-3.5 w-3.5 text-emerald-700" />
-                <span>{activePreloadedMenu ? 'تعديل المنيو المدمج' : 'تصوير وربط منيو عميل (AI)'}</span>
+                <span>{activePreloadedMenu ? 'تعديل المنيو المدمج' : 'تصوير وربط منيو العميل'}</span>
               </button>
             </div>
 
@@ -2433,7 +2260,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <div className="flex items-center gap-2 font-bold">
                   <Paperclip className="h-4 w-4 text-emerald-700 shrink-0" />
                   <span>
-                    سيتم دمج منيو «{activePreloadedMenu.storeName || 'العميل'}» ({activePreloadedMenu.categories.length} أقسام · {activePreloadedMenu.products.length} صنفاً) تلقائياً داخل كل حزمة HTML / .EXE / ZIP تصدّرها الآن.
+                    سيتم دمج منيو «{activePreloadedMenu.storeName || 'العميل'}» ({activePreloadedMenu.categories.length} أقسام · {activePreloadedMenu.products.length} صنفاً) تلقائياً داخل كل حزمة تصدّرها الآن.
                   </span>
                 </div>
                 <button
@@ -2519,11 +2346,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900"
                 >
                   <option value="all">المنظومة الكاملة (كاشير + إدارة)</option>
-                  <option value="pos_only">شاشة الكاشير فقط (POS Locked)</option>
-                  <option value="admin_only">شاشة الإدارة والمالك فقط (Admin)</option>
+                  <option value="pos_only">شاشة الكاشير فقط</option>
+                  <option value="admin_only">شاشة الإدارة والمالك فقط</option>
                   {selectedSectorMeta.hasKds && (
                     <option value="kds_only">
-                      {selectedSectorMeta.kdsLabelAr || 'شاشة المطبخ (KDS)'}
+                      {selectedSectorMeta.kdsLabelAr || 'شاشة المطبخ'}
                     </option>
                   )}
                 </select>
@@ -2560,7 +2387,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 spellCheck={false}
                 value={pairingStoreCode}
                 onChange={(e) => setPairingStoreCode(e.target.value)}
-                placeholder="اختياري: كود ربط المتجر السحابي (Store Code) للمزامنة اللحظية"
+                placeholder="اختياري: كود ربط المتجر السحابي للمزامنة اللحظية"
                 className="h-11 rounded-xl border border-slate-300 bg-white px-3 font-mono text-[11px] text-slate-900 focus:border-emerald-600 focus:outline-none"
               />
             </div>
@@ -2571,7 +2398,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               spellCheck={false}
               value={embeddedHsb2Input}
               onChange={(e) => setEmbeddedHsb2Input(e.target.value)}
-              placeholder="اختياري: الصق توكن HSB2 لتضمينه في النسخة الأوفلاين"
+              placeholder="اختياري: الصق كود التفعيل لتضمينه في النسخة المستقلة"
               className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 font-mono text-[11px] text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
 
@@ -2585,50 +2412,36 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 }`}
               >
                 {!inspectedEmbeddedToken.valid
-                  ? inspectedEmbeddedToken.errorMessage || 'توكن HSB2 غير صحيح'
+                  ? inspectedEmbeddedToken.errorMessage || 'كود التفعيل غير صحيح'
                   : inspectedEmbeddedToken.activityMode !== selectedSector
-                    ? `هذا التوكن لقطاع (${inspectedEmbeddedToken.activityCode}) ولا يطابق القطاع المختار`
+                    ? `هذا الكود مخصص لقطاع (${inspectedEmbeddedToken.activityCode}) ولا يطابق القطاع المختار`
                     : `سيتم تضمين تفعيل جهاز (${inspectedEmbeddedToken.deviceSerial}) — ${inspectedEmbeddedToken.durationLabelAr}`}
               </div>
             )}
 
-            {/* HONEST BUILD ENVIRONMENT NOTICE */}
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-amber-950">
-                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
-                <span>توضيح بيئة البناء: لماذا لا يتم تنزيل ملف .EXE أو .APK مُجمّع من المتصفح مباشرة؟</span>
-              </div>
-              <p className="text-[11.5px] text-amber-900 leading-6">
-                هذا الاستوديو يعمل على خادم سحابي بنظام Linux (Node.js فقط) ولا يحتوي على Windows/NSIS أو Java JDK و Android SDK. تم تجهيز مشروع <code className="font-mono font-bold">electron/</code> و<code className="font-mono font-bold">android/</code> (<code className="font-mono font-bold">com.hesba.pos</code>) وملف البناء التلقائي <code className="font-mono font-bold">.github/workflows/build-native-apps.yml</code>. لإخراج ملفات <code className="font-mono font-bold">.exe</code> و<code className="font-mono font-bold">.apk</code> الفعلية القابلة للتثبيت، ادفع الكود إلى GitHub وشغّل Workflow البناء السحابي لتنزيل الحزم النهائية، أو شغّل أوامر البناء على جهازك.
-              </p>
-            </div>
-
-            {/* OFFICIAL 3-CHANNEL CLIENT DELIVERY CARDS */}
+            {/* CLOUD MONITOR LINK & OFFLINE PACKAGE DELIVERY */}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">
-                    إعداد وبناء قنوات التشغيل الرسمية ({selectedSectorMeta.labelAr})
+                    تسليم نسخة العميل ورابط المتابعة ({selectedSectorMeta.labelAr})
                   </h3>
                   <p className="text-[11px] text-slate-600">
-                    بناء نسخ .EXE للكمبيوتر و .APK للأندرويد + رابط المتابعة السحابية الفورية للمالك (/app)
+                    انسخ رابط المتابعة السحابية أو نزّل النسخة المستقلة للعمل بدون إنترنت على جهاز العميل
                   </p>
                 </div>
-                <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded bg-[#050C0A] text-emerald-300">
-                  NATIVE BUILD &amp; CLOUD SYNC
-                </span>
               </div>
 
-              <div className="grid lg:grid-cols-3 gap-4">
-                {/* Channel 1: Owner & Branch Cloud Monitor (/app) */}
+              <div className="grid lg:grid-cols-2 gap-4 items-start">
+                {/* Owner & Branch Cloud Monitor */}
                 <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
                       <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>١. رابط المتابعة السحابية الفورية للمالك والإدارة (/app)</span>
+                      <span>رابط المتابعة والتشغيل السحابي الفوري للمالك والإدارة</span>
                     </div>
                     <p className="text-[11px] text-slate-600 leading-5">
-                      نقطة تشغيل سحابية سريعة لمتابعة تقارير الكاشير والفروع لحظياً من الموبايل أو الآيباد (مكمّلة للـ .APK وليس بديلاً عنه).
+                      رابط مباشر لمتابعة تقارير الكاشير والفروع لحظياً من الموبايل أو الكمبيوتر.
                     </p>
                   </div>
                   <div className="flex items-center justify-center p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -2644,7 +2457,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleCopyText(officialClientPwaUrl, 'رابط المتابعة السحابية /app')}
+                        onClick={() => handleCopyText(officialClientPwaUrl, 'رابط المتابعة السحابية')}
                         className="flex-1 h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -2663,267 +2476,114 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Channel 2: Windows Desktop Electron .EXE */}
-                <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                      <Monitor className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>٢. نسخة الكمبيوتر الرسمية (Electron .EXE)</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-5">
-                      يبني ملفات <code className="font-mono">Hesba-POS-Setup.exe</code> و<code className="font-mono">Portable.exe</code> الفعلية (يتطلب Windows أو GitHub Actions CI). نزّل ملف التخصيص التالي وضعه بجانب الـ <code className="font-mono">.exe</code> لضبط القطاع والدور تلقائياً:
-                    </p>
-                    <div className="rounded-lg bg-[#050C0A] text-emerald-300 p-2.5 font-mono text-[10.5px] space-y-1" dir="ltr">
-                      <div>npm run electron:build</div>
-                      <div className="text-slate-400"># Outputs in dist-electron/*.exe</div>
-                    </div>
+                {/* Offline Delivery Packages */}
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3">
+                  <div className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+                    <PackageCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>حزم التشغيل بدون إنترنت وأدوات التفعيل للمالك</span>
                   </div>
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadElectronClientConfig}
-                      className="w-full h-10 px-3 rounded-lg bg-[#050C0A] hover:bg-slate-900 text-white text-[11.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Download className="h-4 w-4 text-emerald-400" />
-                      <span>تنزيل ملف الإعداد hesba-client-config.json</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText('npm run electron:build', 'أمر بناء Electron .EXE')}
-                      className="w-full h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Terminal className="h-3.5 w-3.5" />
-                      <span>نسخ أمر بناء .EXE</span>
-                    </button>
-                  </div>
-                </div>
 
-                {/* Channel 3: Android Capacitor Official APK */}
-                <div className="rounded-xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                      <PackageCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>٣. تطبيق الأندرويد الرسمي (Capacitor .APK)</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-5">
-                      حزمة أندرويد أصلية (<code className="font-mono">com.hesba.pos</code>) داخل <code className="font-mono">android/</code> متزامنة مع نواة النظام. يُبنى ملف <code className="font-mono">.apk</code> الفعلي عبر Android Studio أو عبر سحابة GitHub Actions مجاناً بدون إعداد محلي:
-                    </p>
-                    <div className="rounded-lg bg-[#050C0A] text-emerald-300 p-2.5 font-mono text-[10.5px] space-y-1" dir="ltr">
-                      <div>npm run cap:sync</div>
-                      <div>cd android &amp;&amp; ./gradlew assembleRelease</div>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
+                  <div className="grid sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
+                      disabled={busyAction !== null}
                       onClick={() =>
-                        handleCopyText(
-                          'npm run cap:sync && cd android && ./gradlew assembleDebug',
-                          'أمر توليد Android APK'
+                        runPackagerAction(
+                          'external_kit',
+                          `تم تنزيل حزمة التشغيل بدون إنترنت لقطاع «${selectedSectorMeta.labelAr}»`,
+                          (idToken) =>
+                            downloadExternalPcTestKitZip(
+                              selectedSector,
+                              selectedRole,
+                              cleanStart,
+                              salonGender,
+                              {
+                                explicitIdToken: idToken,
+                                customStoreName,
+                                embeddedLicenseToken: embeddedHsb2Input,
+                                preloadedMenu: activePreloadedMenu,
+                              }
+                            )
                         )
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-11 px-3.5 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                     >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>نسخ أوامر بناء الـ .APK</span>
+                      <PackageCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <span>حزمة التشغيل الكاملة المضغوطة</span>
                     </button>
-                    <div className="text-[10.5px] text-slate-500 font-bold text-center">
-                      خط البناء السحابي: <span className="font-mono">.github/workflows/build-native-apps.yml</span>
-                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        runPackagerAction(
+                          'html',
+                          `تم تنزيل ملف التشغيل المستقل لقطاع «${selectedSectorMeta.labelAr}»`,
+                          (idToken) =>
+                            downloadStandaloneAppBundle(
+                              selectedRole === 'pos_only'
+                                ? 'pos'
+                                : selectedRole === 'admin_only'
+                                  ? 'admin'
+                                  : selectedRole === 'kds_only'
+                                    ? 'kds'
+                                    : 'full',
+                              selectedSector,
+                              cleanStart,
+                              salonGender,
+                              {
+                                explicitIdToken: idToken,
+                                customStoreName,
+                                embeddedLicenseToken: embeddedHsb2Input,
+                                preloadedMenu: activePreloadedMenu,
+                              }
+                            )
+                        )
+                      }
+                      className="h-11 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      <FileCode className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <span>ملف التشغيل المستقل للعميل</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        runPackagerAction(
+                          'authority',
+                          'تم تنزيل أداة التفعيل المعزولة للمالك',
+                          (idToken) => downloadPrivateAuthorityConsole(idToken)
+                        )
+                      }
+                      className="h-11 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      <KeyRound className="h-4 w-4 shrink-0" />
+                      <span>أداة التفعيل المعزولة للمالك</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        runPackagerAction(
+                          'owner_private_key_tab2',
+                          'تم تنزيل ملف المفتاح الخاص — احفظه على جهازك الشخصي فقط',
+                          async (idToken) => {
+                            await downloadOwnerPrivateKeyJson(idToken);
+                            setOwnerKeyDownloaded(true);
+                          }
+                        )
+                      }
+                      className="h-11 px-3.5 rounded-xl bg-[#050C0A] hover:bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      <Download className="h-4 w-4 shrink-0" />
+                      <span>ملف المفتاح الخاص للمالك</span>
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
-
-            <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-4">
-              <summary className="cursor-pointer text-xs font-extrabold text-slate-700 select-none">
-                أدوات التشغيل السريع الأوفلاين والاختصارات المؤقتة (HTML / BAT / ZIP — ملفات تشغيل محلية وليست .EXE أو .APK مُجمّع)
-              </summary>
-
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'external_kit',
-                      `تم تنزيل أرشيف التشغيل الأوفلاين لقطاع «${selectedSectorMeta.labelAr}» (.ZIP)`,
-                      (idToken) =>
-                        downloadExternalPcTestKitZip(
-                          selectedSector,
-                          selectedRole,
-                          cleanStart,
-                          salonGender,
-                          {
-                            explicitIdToken: idToken,
-                            customStoreName,
-                            embeddedLicenseToken: embeddedHsb2Input,
-                            preloadedMenu: activePreloadedMenu,
-                          }
-                        )
-                    )
-                  }
-                  className="h-12 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <PackageCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <span>أرشيف التشغيل الأوفلاين الكامل (.ZIP)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'exe',
-                      `تم تنزيل سكربت الاختصار المحلي للويندوز (.BAT) لقطاع «${selectedSectorMeta.labelAr}»`,
-                      (idToken) =>
-                        downloadWindowsDesktopAppInstaller(
-                          selectedSector,
-                          undefined,
-                          cleanStart,
-                          salonGender,
-                          selectedRole,
-                          customStoreName,
-                          {
-                            explicitIdToken: idToken,
-                            customStoreName,
-                            embeddedLicenseToken: embeddedHsb2Input,
-                            preloadedMenu: activePreloadedMenu,
-                          }
-                        )
-                    )
-                  }
-                  className="h-12 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <Monitor className="h-4 w-4 shrink-0" />
-                  <span>سكربت اختصار ويب للويندوز (.BAT)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'html',
-                      `تم تنزيل ملف التشغيل الأوفلاين (.HTML) لقطاع «${selectedSectorMeta.labelAr}»`,
-                      (idToken) =>
-                        downloadStandaloneAppBundle(
-                          selectedRole === 'pos_only'
-                            ? 'pos'
-                            : selectedRole === 'admin_only'
-                              ? 'admin'
-                              : selectedRole === 'kds_only'
-                                ? 'kds'
-                                : 'full',
-                          selectedSector,
-                          cleanStart,
-                          salonGender,
-                          {
-                            explicitIdToken: idToken,
-                            customStoreName,
-                            embeddedLicenseToken: embeddedHsb2Input,
-                            preloadedMenu: activePreloadedMenu,
-                          }
-                        )
-                    )
-                  }
-                  className="h-12 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <FileCode className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <span>نسخة أوفلاين مستقلة (.HTML)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'zip',
-                      `تم تنزيل أرشيف الويب الأوفلاين لقطاع «${selectedSectorMeta.labelAr}»`,
-                      (idToken) =>
-                        downloadDynamicApkPackageZip(
-                          selectedSector,
-                          cleanStart,
-                          salonGender,
-                          {
-                            explicitIdToken: idToken,
-                            customStoreName,
-                            embeddedLicenseToken: embeddedHsb2Input,
-                            preloadedMenu: activePreloadedMenu,
-                          }
-                        )
-                    )
-                  }
-                  className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <Archive className="h-4 w-4 text-emerald-700 shrink-0" />
-                  <span>أرشيف ويب أوفلاين (.ZIP — ليس .APK)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'authority',
-                      'تم تنزيل أداة التفعيل المعزولة للمالك (Hesba-Private-Authority.html)',
-                      (idToken) => downloadPrivateAuthorityConsole(idToken)
-                    )
-                  }
-                  className="h-11 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <KeyRound className="h-4 w-4 shrink-0" />
-                  <span>أداة التفعيل المعزولة (.HTML)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'owner_private_key_tab2',
-                      'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
-                      async (idToken) => {
-                        await downloadOwnerPrivateKeyJson(idToken);
-                        setOwnerKeyDownloaded(true);
-                      }
-                    )
-                  }
-                  className="h-11 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  <span>ملف المفتاح الخاص للمالك (.JSON)</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    runPackagerAction(
-                      'shortcut',
-                      'تم تنزيل سكربت إصلاح الاختصارات المحلية',
-                      () =>
-                        downloadDirectDesktopLauncher(
-                          selectedSector,
-                          customStoreName,
-                          salonGender,
-                          selectedRole === 'admin_only'
-                            ? 'admin'
-                            : selectedRole === 'kds_only'
-                              ? 'kds'
-                              : selectedRole === 'pos_only'
-                                ? 'pos'
-                                : 'all'
-                        )
-                    )
-                  }
-                  className="h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  <Download className="h-4 w-4 text-slate-700 shrink-0" />
-                  <span>سكربت إصلاح الاختصارات (.BAT)</span>
-                </button>
-              </div>
-            </details>
 
             <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-2">
               <button
@@ -2967,22 +2627,18 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   <div>
                     <div className="text-sm font-extrabold">
                       {vaultStatus?.signingKeyConfigured
-                        ? 'مفتاح التوقيع الرقمي Ed25519 مفعّل وجاهز على خزنة السيرفر ✓'
-                        : 'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم بعد'}
+                        ? 'مفتاح التفعيل المعتمد جاهز على خزنة المالك ✓'
+                        : 'مفتاح التفعيل الخاص غير مهيأ بعد'}
                     </div>
                     <p className="text-xs mt-1 leading-5 opacity-90">
                       {vaultStatus?.signingKeyConfigured
-                        ? `المصدر: ${
-                            vaultStatus.signingKeySource === 'env'
-                              ? 'متغير البيئة الآمن (HESBA_LICENSE_PRIVATE_KEY_HEX)'
-                              : 'ملف الخزنة المحلي المحمي (hesba-private-key.local.json)'
-                          }. يُنصح بتنزيل نسخة احتياطية للمفتاح الخاص وأداة التفعيل لجهازك، وفي حال إنشاء مفتاح جديد أعد رفع Drive أو تنزيل الحزم الأوفلاين لتطابقه.`
-                        : 'لأمانك، السيرفر لا يخزن مفتاحاً سرياً افتراضياً داخل الكود. اضغط الزر التالي لتهيئة وتوليد مفتاح التوقيع الآن بضغطة واحدة، أو استورد مفتاحك السابق (Hex / hesba-private-key.local.json).'}
+                        ? 'مفتاح المالك محمي ومفعّل. يُنصح بتنزيل نسخة احتياطية للمفتاح الخاص وأداة التفعيل لجهازك الشخصي.'
+                        : 'لأمانك، يتم توليد مفتاح التفعيل الخاص بك عند الطلب. اضغط الزر التالي لتوليد المفتاح أو استورد مفتاحك السابق.'}
                     </p>
                   </div>
                 </div>
                 <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#050C0A] text-emerald-300 shrink-0">
-                  PK: {shortPublicKey}
+                  معرّف التفعيل: {shortPublicKey}
                 </span>
               </div>
 
@@ -2999,7 +2655,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     ) : (
                       <KeyRound className="h-4 w-4" />
                     )}
-                    <span>تهيئة وتوليد مفتاح توقيع Ed25519 الآن على السيرفر</span>
+                    <span>تهيئة وتوليد مفتاح التفعيل الآن</span>
                   </button>
                 )}
 
@@ -3011,7 +2667,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onClick={() =>
                         runPackagerAction(
                           'owner_private_key_tab3',
-                          'تم تنزيل ملف المفتاح الخاص (hesba-private-key.local.json) — احفظه على جهازك الشخصي فقط',
+                          'تم تنزيل ملف المفتاح الخاص — احفظه على جهازك الشخصي فقط',
                           async (idToken) => {
                             await downloadOwnerPrivateKeyJson(idToken);
                             setOwnerKeyDownloaded(true);
@@ -3021,7 +2677,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       className="h-9 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050C0A] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>تنزيل ملف المفتاح الخاص (.json)</span>
+                      <span>تنزيل ملف المفتاح الخاص</span>
                     </button>
 
                     <button
@@ -3030,14 +2686,14 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       onClick={() =>
                         runPackagerAction(
                           'authority_tab3',
-                          'تم تنزيل برنامج التفعيل المعزول (Hesba-Private-Authority.html)',
+                          'تم تنزيل برنامج التفعيل المعزول للمالك',
                           (idToken) => downloadPrivateAuthorityConsole(idToken)
                         )
                       }
                       className="h-9 px-3.5 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      <span>تنزيل أداة التفعيل المعزولة (.html)</span>
+                      <span>تنزيل أداة التفعيل المعزولة</span>
                     </button>
                   </>
                 )}
@@ -3052,7 +2708,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     <span>
                       {vaultStatus?.signingKeyConfigured
                         ? 'استبدال / استيراد مفتاح خاص آخر'
-                        : 'لديّ مفتاح خاص سابق (استيراد Hex أو JSON)'}
+                        : 'لديّ مفتاح خاص سابق (استيراد)'}
                     </span>
                   </button>
                 )}
@@ -3062,7 +2718,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 text-slate-900">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold">
-                      استيراد مفتاح Ed25519 خاص موجود (hesba-private-key.local.json أو 64 حرف Hex):
+                      استيراد مفتاح تفعيل خاص محفوظ مسبقاً:
                     </span>
                     <button
                       type="button"
@@ -3070,7 +2726,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      <span>اختيار ملف hesba-private-key.local.json</span>
+                      <span>اختيار ملف المفتاح الخاص</span>
                     </button>
                     <input
                       ref={importPrivKeyFileRef}
@@ -3087,7 +2743,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                       spellCheck={false}
                       value={importPrivKeyInput}
                       onChange={(e) => setImportPrivKeyInput(e.target.value)}
-                      placeholder="64 hex chars or JSON with privateKeyHex..."
+                      placeholder="الصق رمز المفتاح الخاص هنا..."
                       className="flex-1 min-w-[220px] h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-900"
                     />
                     <button
@@ -3108,7 +2764,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         className="h-4 w-4 accent-rose-600"
                       />
                       <span>
-                        أوافق على استبدال المفتاح المحفوظ حالياً على السيرفر (تذكّر إعادة رفع Drive بعد التغيير)
+                        أوافق على استبدال المفتاح المحفوظ حالياً (تذكّر إعادة رفع Drive بعد التغيير)
                       </span>
                     </label>
                   )}
@@ -3116,7 +2772,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               )}
             </div>
 
-            {/* 1-Click Direct Server-Signed License & .hesbalic Generator */}
+            {/* 1-Click Direct License Generator */}
             <form
               onSubmit={handleIssueLicenseFromVault}
               className="bg-white rounded-2xl border border-emerald-300 p-5 sm:p-6 space-y-4 shadow-sm"
@@ -3125,14 +2781,14 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <div>
                   <h2 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
                     <KeyRound className="h-5 w-5 text-emerald-600 shrink-0" />
-                    <span>توليد ترخيص رقمي وملف (.hesbalic) مباشرة من خزنة السيرفر (بضغطة واحدة)</span>
+                    <span>إصدار كود وملف تفعيل لعميل مباشرة (بضغطة واحدة)</span>
                   </h2>
                   <p className="text-xs text-slate-600 mt-1">
-                    أصدر كود التفعيل الموقّع (Ed25519) أو نزّل ملف <code className="font-mono">.hesbalic</code> فوراً دون الحاجة لفتح الأداة الخارجية أو رفع المفتاح الخاص يدوياً.
+                    أصدر كود التفعيل المعتمد أو نزّل ملف الترخيص فوراً دون الحاجة لفتح أداة خارجية.
                   </p>
                 </div>
                 <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-emerald-300">
-                  PK: {shortPublicKey}
+                  معرّف التفعيل: {shortPublicKey}
                 </span>
               </div>
 
@@ -3233,7 +2889,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   ) : (
                     <KeyRound className="h-4 w-4" />
                   )}
-                  <span>توليد كود التفعيل وملف (.hesbalic) الآن</span>
+                  <span>توليد كود وملف التفعيل الآن</span>
                 </button>
               </div>
 
@@ -3241,7 +2897,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <div className="rounded-xl bg-slate-950 text-slate-100 p-4 space-y-3 border border-emerald-500/40">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-emerald-400">
-                      الكود الموقّع (HSB2) جاهز للتسليم والنشر:
+                      كود التفعيل المعتمد جاهز للتسليم والنشر:
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -3258,7 +2914,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        <span>تنزيل ملف (.hesbalic)</span>
+                        <span>تنزيل ملف الترخيص</span>
                       </button>
                       <button
                         type="button"
@@ -3286,10 +2942,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">
-                    نشر ترخيص موقّع رقمياً على السحابة (Firestore)
+                    نشر ترخيص العميل على السحابة
                   </h2>
                   <p className="text-xs text-slate-600 mt-1">
-                    الصق توكن <code className="font-mono">HSB2</code> المولّد من أداتك المعزولة لتفعيل جهاز العميل سحابياً أو إيقافه عن بُعد.
+                    الصق كود التفعيل الصادر لتفعيل جهاز العميل سحابياً أو التحكم بإيقافه عن بُعد.
                   </p>
                 </div>
                 <button
@@ -3298,7 +2954,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                   className="h-9 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>استيراد ملف (.hesbalic)</span>
+                  <span>استيراد ملف الترخيص</span>
                 </button>
                 <input
                   ref={licFileRef}
@@ -3315,7 +2971,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 spellCheck={false}
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="HSB2.<payload_b64u>.<ed25519_sig_b64u>"
+                placeholder="الصق كود التفعيل المعتمد هنا..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none"
               />
 
@@ -3351,10 +3007,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         </span>
                       </div>
                       <div>
-                        <span className="text-[11px] text-emerald-700 block">التوقيع</span>
+                        <span className="text-[11px] text-emerald-700 block">التحقق</span>
                         <span className="inline-flex items-center gap-1 text-emerald-800">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Ed25519 موثق
+                          ترخيص معتمد
                         </span>
                       </div>
                     </div>
@@ -3405,7 +3061,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     سجل الأجهزة والتراخيص المصدرة ({licenses.length})
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Remote Kill Switch — إيقاف أو إعادة تفعيل أي جهاز
+                    التحكم الفوري في إيقاف أو إعادة تفعيل أي جهاز عميل عن بُعد
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -3433,7 +3089,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
               {isLoadingLedger ? (
                 <div className="py-10 text-center text-xs font-bold text-slate-500">
-                  جاري جلب سجل التراخيص من Firestore...
+                  جاري تحميل سجل التراخيص السحابي...
                 </div>
               ) : filteredLicenses.length === 0 ? (
                 <div className="py-10 text-center text-xs font-semibold text-slate-500 border border-dashed border-slate-200 rounded-xl">
@@ -3588,7 +3244,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               </div>
 
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] font-bold text-amber-900">
-                ملاحظة أمان: ملف المفتاح الخاص للتوقيع (hesba-private-key.local.json) غير موجود على الخادم ولن يتم رفعه مطلقاً. في حال وجود ملفات بنفس الاسم داخل المجلد سيتم تحديثها بأحدث إصدار.
+                ملاحظة أمان: ملف المفتاح الخاص للتفعيل محفوظ لديك وحدك ولن يتم رفعه مطلقاً. في حال وجود ملفات بنفس الاسم داخل المجلد سيتم تحديثها بأحدث إصدار.
               </div>
             </div>
 

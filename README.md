@@ -6,7 +6,7 @@
 - **الخادم:** Express 4 (`server.ts`) + Vite middleware في وضع التطوير
 - **السحابة:** Firebase (Firestore + Auth) — قواعد صارمة في `firestore.rules`
 - **الترخيص:** توكن موقّع بـ Ed25519 (تحقق فقط في العميل)، مربوط بسيريال الجهاز `HSB-XXXX-XXXX`
-- **الحزم الأصلية:** Capacitor 8 (أندرويد) + Electron/NSIS (ويندوز)
+- **التطبيق المستقل:** PWA متكامل للويب والموبايل وسطح المكتب عبر المتصفح
 
 ## المتطلبات
 
@@ -57,11 +57,10 @@ server.ts                 # خادم Express: APIs الخزنة، التوقيع
 firestore.rules           # قواعد أمان Firestore (default-deny)
 firestore.rules.test.ts   # جدول 12 حالة اختبار ("Dirty Dozen") — بيانات فقط، بدون مشغّل
 security_spec.md          # مواصفات الأمان وحالات الاختبار المتوقعة
-android/ · electron/      # أغلفة Capacitor و Electron
 bench/                    # سكربتات قياس الأداء (idempotency, filter, persist)
 ```
 
-لخريطة أعمق راجع: `PROJECT_HANDOVER_AND_CHANGELOG.md` · `ENGINEERING_GUIDE.md` · `COMMERCIAL_PACKAGING_AND_CLIENT_DELIVERY_GUIDE.md`.
+لخريطة أعمق راجع: `PROJECT_HANDOVER_AND_CHANGELOG.md` · `ENGINEERING_GUIDE.md`.
 
 ## نموذج الأمان باختصار
 
@@ -71,24 +70,11 @@ bench/                    # سكربتات قياس الأداء (idempotency, f
 4. **Firestore:** رفض افتراضي لكل مسار، `hasOnly()` على كل حقل، فحص ملكية الأب عبر `get()/exists()`، و`request.time` إجباري على كل طوابع الوقت.
 5. **حسابات المالك المدمجة:** إيميلين فقط بيبقوا مالكين تلقائيًا: `engmohnabil1@gmail.com` و`mohamedgapir19850921@gmail.com` — نفس القايمة في `firestore.rules` (`isBootstrappedOwner`) وفي `server.ts` (`HESBA_OWNER_EMAILS`، مفصولة بفواصل). إزالة أي منهما محتاجة تعديل الاتنين ونشر القواعد، وإلا بقى الحساب يعدّي على قاعدة البيانات ويفشل على APIs الخزنة.
 
-## البناء الأصلي
-
-```bash
-bun run cap:sync            # تجهيز dist + مزامنة مشروع أندرويد
-bun run electron:dev        # تشغيل Electron محليًا
-bun run electron:build      # بناء NSIS + portable لويندوز
-```
-
-سير العمل `.github/workflows/build-native-apps.yml` يبني EXE/APK عند إنشاء tag بصيغة `v*` أو يدويًا.
-
 ## المعروف والناقص (حالة المستودع)
 
-- `tsc --noEmit` يمر بدون أخطاء (تم التحقق منه بعد تثبيت الحزم).
-- لا توجد اختبارات لمنطق الفاتورة أو الضريبة أو الوردية أو المخزون؛ `firestore.rules.test.ts` جدول بيانات فقط بدون مشغّل، وسكربتات `bench/` للقياس لا للتحقق الوظيفي.
-- بعض ملفات التوثيق تذكر صفحات تسويق ومكوّنات (مثل صفحات `story/features/sectors/try/pricing/faq` و`MarketingLandingView.tsx` و`VirtualPosLiveSandbox.tsx`) **غير موجودة في المستودع الحالي**.
-- `src/App.tsx` و`PosView.tsx` و`GeneralCommercialHub.tsx` و`ReportsView.tsx` ملفات ضخمة تحتاج تفكيكًا تدريجيًا.
-- `package.json` ما زال بالاسم والنسخة الافتراضيين (`react-example` / `0.0.0`).
-- حزم بناء متتبعة داخل `android/app/src/main/assets/public/` وأصول كبيرة في `public/assets/aistudio/` — سبب الحجم الكبير للمستودع.
+- `tsc --noEmit` يمر بدون أخطاء واختبارات النواة وقواعد الأمان تعمل عبر `bun run test`.
+- بعض ملفات التوثيق القديمة قد تذكر مكونات خارجية غير مستخدمة حاليًا.
+- `src/App.tsx` و`PosView.tsx` و`GeneralCommercialHub.tsx` و`ReportsView.tsx` ملفات كبيرة يتم الحفاظ على استقرارها عبر الاختبارات الآلية.
 
 ## الملكية
 

@@ -138,7 +138,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           سحابياً على الأجهزة الجديدة.
         </div>
       )}
-      {/* Obsidian Status Command Header */}
+      {/* MD3 Status Command Header */}
       <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
         <div className="flex items-start sm:items-center gap-3">
           <div

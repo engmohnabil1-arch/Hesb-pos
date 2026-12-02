@@ -40,8 +40,8 @@ import {
 } from '../utils/money';
 import {
   PageHeader,
-  CarbonKpiGrid,
-  CarbonDataTableShell,
+  Md3KpiGrid,
+  Md3DataTableShell,
   SideDrawer,
   MetricCell,
   StatusIndicator,
@@ -219,6 +219,39 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   const [statementCustomer, setStatementCustomer] =
     useState<WholesaleCustomer | null>(null);
 
+  const INITIAL_WHOLESALE_LEDGER: WholesaleLedgerEntry[] = [
+    {
+      id: 'wled-1',
+      customerId: 'ws-1',
+      date: '2026-09-20',
+      refNumber: 'B2B-2026-501',
+      type: 'invoice',
+      description: 'فاتورة توريد وجبات وبوكسات ضيافة شركات (آجل)',
+      debit: 20000,
+      credit: 0,
+    },
+    {
+      id: 'wled-2',
+      customerId: 'ws-1',
+      date: '2026-09-22',
+      refNumber: 'RV-2026-711',
+      type: 'collection',
+      description: 'تحصيل دفعة نقدية بموجب إيصال استلام',
+      debit: 0,
+      credit: 5500,
+    },
+    {
+      id: 'wled-3',
+      customerId: 'ws-3',
+      date: '2026-09-24',
+      refNumber: 'B2B-2026-504',
+      type: 'invoice',
+      description: 'توريد أغذية ومشروبات شهرية للأكاديمية',
+      debit: 28000,
+      credit: 0,
+    },
+  ];
+
   const [customerLedger, setCustomerLedger] = useState<WholesaleLedgerEntry[]>(() => {
     const saved = readSectorScopedHubState<WholesaleLedgerEntry[] | null>(
       'hisba_wholesale_ledger_v1',
@@ -228,38 +261,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     );
     if (Array.isArray(saved)) return saved;
     if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
-    return [
-      {
-        id: 'wled-1',
-        customerId: 'ws-1',
-        date: '2026-09-20',
-        refNumber: 'B2B-2026-501',
-        type: 'invoice',
-        description: 'فاتورة توريد وجبات وبوكسات ضيافة شركات (آجل)',
-        debit: 20000,
-        credit: 0,
-      },
-      {
-        id: 'wled-2',
-        customerId: 'ws-1',
-        date: '2026-09-22',
-        refNumber: 'RV-2026-711',
-        type: 'collection',
-        description: 'تحصيل دفعة نقدية بموجب إيصال استلام',
-        debit: 0,
-        credit: 5500,
-      },
-      {
-        id: 'wled-3',
-        customerId: 'ws-3',
-        date: '2026-09-24',
-        refNumber: 'B2B-2026-504',
-        type: 'invoice',
-        description: 'توريد أغذية ومشروبات شهرية للأكاديمية',
-        debit: 28000,
-        credit: 0,
-      },
-    ];
+    return INITIAL_WHOLESALE_LEDGER;
   });
 
   React.useEffect(() => {
@@ -285,7 +287,9 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
     if (Array.isArray(nextLedger)) {
       setCustomerLedger(nextLedger);
     } else {
-      setCustomerLedger([]);
+      setCustomerLedger(
+        isDemoTransactionsClearedFor(businessType, salonGenderMode) ? [] : INITIAL_WHOLESALE_LEDGER
+      );
     }
   }, [businessType, salonGenderMode]);
 
@@ -713,7 +717,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       `  <div class="row"><span>البيان:</span><span>${esc(v.notes)}</span></div>`,
       `  <div class="row" style="margin-top:10px;"><span>توقيع المستلم (الخزينة):</span><span>..................</span></div>`,
       `  <div class="hr"></div>`,
-      `  <div class="center sub">إيصال رسمي معتمد من منظومة حِسبة POS &amp; ERP</div>`,
+      `  <div class="center sub">إيصال رسمي معتمد من منظومة حِسبة للإدارة والمبيعات</div>`,
       `  <div class="cutter-feed-space" aria-hidden="true"></div>`,
       `</div>`,
     ].join('\n');
@@ -773,7 +777,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       />
 
       {/* KPI Strip & Segmented Tabs */}
-      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+      <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
         <MetricCell
           label="إجمالي المديونيات الآجلة المستحقة"
           value={formatCurrency(totalWholesaleBalance, currency, dialect)}
@@ -794,7 +798,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
           tone="success"
           icon={<FileCheck2 className="h-4 w-4" />}
         />
-      </CarbonKpiGrid>
+      </Md3KpiGrid>
 
       <div className="md3-segmented overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap">
         <button
@@ -988,15 +992,15 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             }
           />
         ) : (
-          <CarbonDataTableShell
-            title="سجل عروض الأسعار والفواتير الضريبية للشركات (B2B Quotations)"
+          <Md3DataTableShell
+            title="سجل عروض الأسعار والفواتير الضريبية للشركات"
             meta={`${quotations.length} مستند`}
             density={tableDensity}
             onToggleDensity={() =>
               setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
             }
           >
-            <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+            <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
               <thead>
                 <tr>
                   <th>رقم العرض</th>
@@ -1063,7 +1067,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 ))}
               </tbody>
             </table>
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
         )
       )}
 
@@ -1769,7 +1773,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
       >
         {statementCustomer && (
           <div className="space-y-4 text-xs">
-            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+            <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
               <MetricCell
                 label="الحد الائتماني المسموح"
                 value={formatCurrency(statementCustomer.creditLimit, currency, dialect)}
@@ -1783,10 +1787,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 value={formatCurrency(statementCustomer.balanceDue, currency, dialect)}
                 tone="obsidian"
               />
-            </CarbonKpiGrid>
+            </Md3KpiGrid>
 
-            <div className="carbon-table-wrap bg-[var(--md-sys-color-surface-container-lowest)] max-h-[60vh] overflow-y-auto">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap bg-[var(--md-sys-color-surface-container-lowest)] max-h-[60vh] overflow-y-auto">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ</th>

@@ -82,7 +82,7 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
         className="w-full max-w-5xl rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] shadow-2xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top CDS Frame Bar (Obsidian Command Header) */}
+        {/* Top CDS Frame Bar */}
         <div className="bg-[#0F172A] dark:bg-[#0D131D] px-5 py-3.5 flex items-center justify-between border-b border-white/10">
           <div className="flex items-center gap-3">
             <AppLogo size="sm" theme="obsidian" />

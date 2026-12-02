@@ -401,7 +401,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] shadow-2xl overflow-hidden text-xs"
       >
-        {/* Obsidian Carbon Header */}
+        {/* MD3 Header */}
         <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">

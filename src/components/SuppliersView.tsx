@@ -37,8 +37,8 @@ import {
 import {
   PageHeader,
   MetricCell,
-  CarbonKpiGrid,
-  CarbonDataTableShell,
+  Md3KpiGrid,
+  Md3DataTableShell,
   StatusIndicator,
   EmptyStateView,
   ModalShell,
@@ -117,7 +117,8 @@ interface SuppliersViewProps {
     supplierId: string,
     totalAmount: number,
     paidAmount: number,
-    items: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[]
+    items: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[],
+    paymentMethodLabel?: string
   ) => { ok: boolean; errorMessage?: string } | void;
   onReturnPurchaseOrder?: (
     supplierId: string,
@@ -336,6 +337,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     },
   ]);
   const [grnPaidAmount, setGrnPaidAmount] = useState<number>(0);
+  const [grnPaymentMethod, setGrnPaymentMethod] = useState<string>('الخزينة الرئيسية');
   const [grnNotes, setGrnNotes] = useState<string>('');
   const [previewGrn, setPreviewGrn] = useState<PurchaseInvoiceGRN | null>(null);
 
@@ -579,7 +581,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
           quantity: l.quantity,
           unitCost: l.unitCost,
           expiryDate: l.expiryDate || undefined,
-        }))
+        })),
+        grnPaidAmount > 0 ? grnPaymentMethod : undefined
       );
       if (res && res.ok === false) {
         setSupplierError(res.errorMessage || 'تعذر اعتماد إذن الاستلام وتحديث المخزون.');
@@ -658,7 +661,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     <div className="space-y-5">
       {/* Top Executive PageHeader & Actions */}
       <PageHeader
-        title="إدارة الموردين وفواتير المشتريات وأذون الإضافة (GRN)"
+        title="إدارة الموردين وفواتير المشتريات وأذون الإضافة المخزنية"
         subtitle="دورة المشتريات الكاملة: استلام البضائع بالمخزن، تحديث متوسط التكلفة، ومتابعة حسابات الموردين الآجلة"
         icon={<Truck className="h-5 w-5" />}
         actions={
@@ -738,7 +741,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       </div>
 
       {/* Unified Supplier KPI Strip */}
-      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+      <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
         <MetricCell
           label="إجمالي مسحوبات المشتريات"
           value={formatCurrency(totalSupplierPurchases, currency, dialect)}
@@ -755,13 +758,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         />
 
         <MetricCell
-          label="أذون الإضافة المخزنية المعتمدة (GRN)"
+          label="أذون الإضافة المخزنية المعتمدة"
           value={`${grnList.length} إذن استلام`}
           footnote="أذون مراجعة ومطابقة للمخزن"
           tone="success"
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
-      </CarbonKpiGrid>
+      </Md3KpiGrid>
 
       {activeTab === 'suppliers' ? (
         /* Suppliers Grid */
@@ -901,8 +904,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         )
       ) : (
         /* GRN / Purchase Invoices Table */
-        <CarbonDataTableShell
-          title="دفتر فواتير المشتريات وأذون الإضافة المخزنية (GRN)"
+        <Md3DataTableShell
+          title="دفتر فواتير المشتريات وأذون الإضافة المخزنية"
           meta={`${grnList.length} إذن`}
           density={tableDensity}
           onToggleDensity={() =>
@@ -919,7 +922,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </div>
           ) : (
             <table
-              className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+              className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
             >
               <thead>
                 <tr>
@@ -980,14 +983,14 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </tbody>
             </table>
           )}
-        </CarbonDataTableShell>
+        </Md3DataTableShell>
       )}
 
-      {/* Modal: New Purchase Order / GRN */}
+      {/* Modal: New Purchase Order */}
       <ModalShell
         isOpen={showGrnModal}
         onClose={() => setShowGrnModal(false)}
-        title="تسجيل فاتورة مشتريات وإذن إضافة مخزني (GRN)"
+        title="تسجيل فاتورة مشتريات وإذن إضافة مخزني"
         subtitle="يتم تغذية أرصدة المخزن وتحديث كشف حساب المورد المالي فور الحفظ"
         icon={<PackagePlus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
         maxWidthClass="max-w-3xl"
@@ -1018,7 +1021,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
             <div>
               <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
-                رقم فاتورة المورد الورقية (Reference):
+                رقم فاتورة المورد الورقية:
               </label>
               <input
                 type="text"
@@ -1047,8 +1050,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </button>
             </div>
 
-            <div className="carbon-table-wrap">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>الصنف</th>
@@ -1186,6 +1189,24 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </div>
           </div>
 
+          {grnPaidAmount > 0 && (
+            <div>
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
+                جهة صرف الدفعة المقدمة ({formatCurrency(grnPaidAmount, currency, dialect)}):
+              </label>
+              <select
+                value={grnPaymentMethod}
+                onChange={(e) => setGrnPaymentMethod(e.target.value)}
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+              >
+                <option value="الخزينة الرئيسية">الخزينة الرئيسية (كاش)</option>
+                <option value="تحويل بنكي / شيك">تحويل بنكي / شيك</option>
+                <option value="تحويل إنستا باي (InstaPay)">تحويل إنستا باي (InstaPay)</option>
+                <option value="محفظة فودافون كاش">محفظة فودافون كاش</option>
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
               ملاحظات الفحص والاستلام:
@@ -1222,7 +1243,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       <ModalShell
         isOpen={Boolean(previewGrn)}
         onClose={() => setPreviewGrn(null)}
-        title={previewGrn ? `إذن إضافة مخزني معتمد (GRN) — ${previewGrn.grnNumber}` : ''}
+        title={previewGrn ? `إذن إضافة مخزني معتمد — ${previewGrn.grnNumber}` : ''}
         subtitle={previewGrn ? `المورد: ${previewGrn.supplierName} · مرجع: ${previewGrn.invoiceRef}` : ''}
         icon={<Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
         maxWidthClass="max-w-lg"
@@ -1255,8 +1276,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
               </div>
             </div>
 
-            <div className="carbon-table-wrap">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>الصنف</th>
@@ -1743,7 +1764,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       >
         {statementSupplier && (
           <div className="space-y-4 text-xs">
-            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+            <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
               <MetricCell
                 label="إجمالي التوريدات"
                 value={formatCurrency(statementSupplier.totalPurchases, currency, dialect)}
@@ -1762,10 +1783,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 value={formatCurrency(statementSupplier.balanceDue, currency, dialect)}
                 tone={statementSupplier.balanceDue > 0 ? 'warning' : 'default'}
               />
-            </CarbonKpiGrid>
+            </Md3KpiGrid>
 
-            <div className="carbon-table-wrap max-h-[55vh] overflow-y-auto">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap max-h-[55vh] overflow-y-auto">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ</th>

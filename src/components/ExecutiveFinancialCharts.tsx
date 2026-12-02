@@ -785,7 +785,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     style={{
                       width: `${(periodTotals.cogs / periodTotals.revenue) * 100}%`,
                     }}
-                    title="تكلفة البضاعة (COGS)"
+                    title="تكلفة البضاعة المباعة"
                   >
                     خامات {((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)}%
                   </div>
@@ -794,7 +794,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     style={{
                       width: `${(periodTotals.expenses / periodTotals.revenue) * 100}%`,
                     }}
-                    title="المصروفات التشغيلية (OPEX)"
+                    title="المصروفات التشغيلية"
                   >
                     مصاريف {((periodTotals.expenses / periodTotals.revenue) * 100).toFixed(0)}%
                   </div>

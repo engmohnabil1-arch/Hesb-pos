@@ -548,7 +548,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                   <div className="font-bold">ماذا يشمل التقرير التلقائي؟</div>
                   <div>1. إجمالي المبيعات وعدد الفواتير وصافي الربح</div>
                   <div>2. تفصيل الكاش، الفيزا، وإنستا باي والمحافظ</div>
-                  <div>3. نتيجة مطابقة آخر وردية مقفلة (Z-Report)</div>
+                  <div>3. نتيجة مطابقة آخر وردية مقفلة</div>
                   <div>4. أعلى 3 أصناف مبيعاً اليوم في المحل</div>
                 </div>
               </div>

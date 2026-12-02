@@ -25,6 +25,15 @@ import {
   isDemoTransactionsClearedFor,
   setResetInProgressGuard,
 } from '../src/services/resetService';
+import {
+  partitionAuditLogsForHotStorage,
+  partitionOrdersForHotStorage,
+} from '../src/utils/offlineStorageProtection';
+import {
+  buildCsvContent,
+  formatCsvCell,
+  sanitizeCsvCellValue,
+} from '../src/utils/csv';
 import type { Product } from '../src/types';
 
 const suite = createSuite('utility core');
@@ -200,6 +209,8 @@ test('sectorHubSync isolates operational keys across sectors and men/women salon
       'hisba_aggregator_settlements',
       'hisba_salon_appointments_v2',
       'hisba_inventory_wastage_v2',
+      'hisba_patisserie_cake_orders_v1',
+      'hisba_gym_alert_days_v1',
     ];
 
     for (const baseKey of scopedKeys) {
@@ -237,6 +248,77 @@ test('sectorHubSync isolates operational keys across sectors and men/women salon
   }
 });
 
+test('partitionOrdersForHotStorage retains recent window, pending orders, and unpaid credit receivables', () => {
+  const nowMs = Date.parse('2026-12-01T12:00:00.000Z');
+  const oldSettledIso = '2026-01-01T12:00:00.000Z';
+  const recentIso = '2026-11-25T12:00:00.000Z';
+
+  const oldCreditDue = {
+    id: 'ord-old-credit',
+    createdAtIso: oldSettledIso,
+    status: 'completed',
+    paymentMethod: 'credit',
+    total: 500,
+    paidAmount: 100,
+    creditDueAmount: 400,
+  };
+  const oldPending = {
+    id: 'ord-old-pending',
+    createdAtIso: oldSettledIso,
+    status: 'pending',
+    paymentMethod: 'cash',
+    total: 100,
+  };
+  const recentOrders = Array.from({ length: 22 }, (_, i) => ({
+    id: `ord-recent-${i}`,
+    createdAtIso: recentIso,
+    status: 'completed',
+    paymentMethod: 'cash',
+    total: 50,
+  }));
+  const oldSettled = Array.from({ length: 10 }, (_, i) => ({
+    id: `ord-old-settled-${i}`,
+    createdAtIso: oldSettledIso,
+    status: 'completed',
+    paymentMethod: 'cash',
+    total: 50,
+  }));
+
+  const { hotOrders, archivedOrders } = partitionOrdersForHotStorage(
+    [...recentOrders, oldCreditDue, oldPending, ...oldSettled],
+    { maxHotCount: 20, hotWindowDays: 60, nowMs }
+  );
+
+  const hotIds = new Set(hotOrders.map((o) => o.id));
+  const archivedIds = new Set(archivedOrders.map((o) => o.id));
+
+  assertEqual(hotIds.has('ord-old-credit'), true, 'old unpaid credit receivable stays hot');
+  assertEqual(hotIds.has('ord-old-pending'), true, 'old pending order stays hot');
+  assertEqual(hotIds.has('ord-recent-0'), true, 'recent order stays hot');
+  assertEqual(archivedIds.has('ord-old-settled-0'), true, 'old settled order beyond window archives cleanly');
+  assertEqual(hotOrders.length + archivedOrders.length, 34, 'partition is lossless');
+
+  const logs = Array.from({ length: 80 }, (_, i) => ({ id: `log-${i}` }));
+  const logPart = partitionAuditLogsForHotStorage(logs, 50);
+  assertEqual(logPart.hotLogs.length, 50, 'hot logs capped cleanly');
+  assertEqual(logPart.archivedLogs.length, 30, 'older logs sent to archive');
+});
+
+test('CSV serialization enforces RFC-4180 quoting and neutralizes spreadsheet formula injection', () => {
+  assertEqual(sanitizeCsvCellValue('=1+1'), "'=1+1", 'leading = neutralized');
+  assertEqual(sanitizeCsvCellValue('+cmd|calc'), "'+cmd|calc", 'leading + neutralized');
+  assertEqual(sanitizeCsvCellValue('@SUM(A1:A2)'), "'@SUM(A1:A2)", 'leading @ neutralized');
+  assertEqual(sanitizeCsvCellValue('\t=HYPERLINK()'), "'\t=HYPERLINK()", 'leading tab neutralized');
+  assertEqual(sanitizeCsvCellValue("-cmd|'/C calc'!A0"), "'-cmd|'/C calc'!A0", 'non-numeric minus neutralized');
+  assertEqual(sanitizeCsvCellValue('-125.50'), '-125.50', 'negative numeric value stays unprefixed');
+  assertEqual(formatCsvCell('شاي "أبو عوف"، 250جم'), '"شاي ""أبو عوف""، 250جم"', 'embedded quotes escaped');
+
+  const csv = buildCsvContent(['البيان', 'المبلغ'], [['=cmd()', -45.5]]);
+  assertEqual(csv.startsWith('\uFEFF'), true, 'UTF-8 BOM preserved');
+  assertEqual(csv.includes('"\'=cmd()"'), true, 'formula payload escaped inside cell');
+  assertEqual(csv.includes('"-45.5"'), true, 'negative number intact inside cell');
+});
+
 suite.run();
 
 // Async check for executeDemoDataReset wiping newly scoped sector/gender keys
@@ -250,6 +332,8 @@ try {
   resetMem.store.set('hisba_aggregator_settlements_beauty_salon_women', JSON.stringify([{ id: 's1' }]));
   resetMem.store.set('hisba_salon_appointments_v2_beauty_salon_women', JSON.stringify([{ id: 'apt1' }]));
   resetMem.store.set('hisba_inventory_wastage_v2_beauty_salon_women', JSON.stringify([{ id: 'w1' }]));
+  resetMem.store.set('hisba_patisserie_cake_orders_v1_beauty_salon_women', JSON.stringify([{ id: 'ck1' }]));
+  resetMem.store.set('hisba_gym_alert_days_v1_beauty_salon_women', '5');
   resetMem.store.set('hisba_loyalty_customers_v1_beauty_salon_women_salon', JSON.stringify([{ id: 'loy1' }]));
   resetMem.store.set('hisba_held_orders_v1_beauty_salon_women_salon', JSON.stringify([{ id: 'held1' }]));
   resetMem.store.set('hisba_ws_seq_beauty_salon_women_B2B_2026', '12');
@@ -270,6 +354,9 @@ try {
   if (resetMem.store.has('hisba_aggregator_commissions_beauty_salon_women')) {
     throw new Error('Expected scoped aggregator commissions to be removed');
   }
+  if (resetMem.store.has('hisba_gym_alert_days_v1_beauty_salon_women')) {
+    throw new Error('Expected scoped gym alert days setting to be removed');
+  }
   if (resetMem.store.has('hisba_ws_seq_beauty_salon_women_B2B_2026')) {
     throw new Error('Expected scoped wholesale sequence counter to be removed');
   }
@@ -280,6 +367,7 @@ try {
     'hisba_aggregator_settlements_beauty_salon_women',
     'hisba_salon_appointments_v2_beauty_salon_women',
     'hisba_inventory_wastage_v2_beauty_salon_women',
+    'hisba_patisserie_cake_orders_v1_beauty_salon_women',
     'hisba_loyalty_customers_v1_beauty_salon_women_salon',
     'hisba_held_orders_v1_beauty_salon_women_salon',
   ];

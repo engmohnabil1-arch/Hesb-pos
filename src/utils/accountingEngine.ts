@@ -124,8 +124,12 @@ export function getOrderCashCollection(order: Invoice): number {
 export function getOrderCardCollection(order: Invoice): number {
   if (isExternalAggregatorOrder(order) || order.status === 'refunded') return 0;
   const pm = order.paymentMethod;
+  const totalRefund = Math.max(0, order.partialRefundAmount || 0);
+  const cashRefundOutflow = Math.max(0, order.partialRefundCashOutflow || 0);
+  const nonCashRefund = Math.max(0, subtractMoney(totalRefund, cashRefundOutflow));
+
   if (pm === 'card' || pm === 'mada' || pm === 'apple_pay' || pm === 'fawry') {
-    return Math.max(0, order.total || 0);
+    return Math.max(0, subtractMoney(order.total || 0, nonCashRefund));
   }
   if (pm === 'split') {
     const splitCash = Math.min(
@@ -136,7 +140,7 @@ export function getOrderCardCollection(order: Invoice): number {
       order.splitCardAmount !== undefined
         ? Math.max(0, order.splitCardAmount)
         : Math.max(0, subtractMoney(order.total || 0, splitCash));
-    return splitCard;
+    return Math.max(0, subtractMoney(splitCard, nonCashRefund));
   }
   return 0;
 }
@@ -151,7 +155,10 @@ export function getOrderWalletCollection(order: Invoice): number {
     pm === 'stc_pay' ||
     pm === 'aman'
   ) {
-    return Math.max(0, order.total || 0);
+    const totalRefund = Math.max(0, order.partialRefundAmount || 0);
+    const cashRefundOutflow = Math.max(0, order.partialRefundCashOutflow || 0);
+    const nonCashRefund = Math.max(0, subtractMoney(totalRefund, cashRefundOutflow));
+    return Math.max(0, subtractMoney(order.total || 0, nonCashRefund));
   }
   return 0;
 }

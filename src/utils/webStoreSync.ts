@@ -70,6 +70,13 @@ export class SyncVersionConflictError extends Error {
   }
 }
 
+export class SyncRoomNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SyncRoomNotFoundError';
+  }
+}
+
 export interface WebStoreSyncSession {
   storeCode: string;
   sectorKey: string;
@@ -290,7 +297,14 @@ export async function fetchWebStoreSyncState(
       },
       signal: controller.signal,
     });
-    const data = (await resp.json().catch(() => ({}))) as WebStoreSyncStateResponse;
+    const data = (await resp.json().catch(() => ({}))) as WebStoreSyncStateResponse & {
+      code?: string;
+    };
+    if (resp.status === 404 || data.code === 'SYNC_ROOM_NOT_FOUND') {
+      throw new SyncRoomNotFoundError(
+        data.error || 'غرفة المزامنة غير موجودة على الخادم حالياً.'
+      );
+    }
     if (!resp.ok || !data.ok) {
       throw new Error(data.error || `فشل جلب المزامنة أونلاين (HTTP ${resp.status})`);
     }
@@ -369,6 +383,11 @@ export async function pushWebStoreSyncDelta(params: {
         updatedAtIso: res.updatedAtIso,
         connectedDevices: res.connectedDevices,
       });
+    }
+    if (resp.status === 404 || res.code === 'SYNC_ROOM_NOT_FOUND') {
+      throw new SyncRoomNotFoundError(
+        res.error || 'غرفة المزامنة غير موجودة على الخادم حالياً.'
+      );
     }
     if (!resp.ok || !res.ok) {
       throw new Error(res.error || `فشل إرسال المزامنة أونلاين (HTTP ${resp.status})`);

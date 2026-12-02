@@ -17,7 +17,7 @@ import {
   setAbsoluteProductStock,
   validateOrderStockAvailability,
 } from '../src/services/inventoryService';
-import type { CartItem, Product } from '../src/types';
+import type { BOMRecipe, CartItem, Product } from '../src/types';
 
 const suite = createSuite('inventory core');
 const { test, assertEqual, assertMoney } = suite;
@@ -223,6 +223,44 @@ test('direct deduction and absolute set never produce negative stock', () => {
   assertMoney(stockOf(deductProductStock([a], 'a', 0), 'a') ?? 0, 3, 'non-positive deduction is a no-op');
   assertMoney(stockOf(setAbsoluteProductStock([a], 'a', -8), 'a') ?? 0, 0, 'absolute set clamps');
   assertMoney(stockOf(setAbsoluteProductStock([a], 'a', 6), 'a') ?? 0, 6, 'absolute set applies');
+});
+
+test('BOM inventory deductions convert gram<->kg and ml<->liter bidirectionally', () => {
+  resetCommittedTransactionLog();
+  const drink = product('menu-latte', 50, 20, 'لاتيه');
+  const coffeeBeansKg = { ...product('raw-beans', 10, 400, 'بن مختص'), unit: 'كيلو' } as Product;
+  const syrupGrams = { ...product('raw-syrup', 2000, 0.5, 'كراميل'), unit: 'جرام' } as Product;
+  const milkLiters = { ...product('raw-milk', 20, 40, 'لبن'), unit: 'لتر' } as Product;
+  const sauceMl = { ...product('raw-sauce', 1500, 0.2, 'صوص'), unit: 'مل' } as Product;
+
+  const recipes: BOMRecipe[] = [
+    {
+      id: 'rec-latte',
+      productId: 'menu-latte',
+      productName: 'لاتيه',
+      category: 'espresso_drinks',
+      sellingPrice: 80,
+      totalCost: 20,
+      profitMargin: 75,
+      ingredients: [
+        { name: 'بن مختص', inventoryProductId: 'raw-beans', amount: 250, unit: 'جرام', cost: 10 },
+        { name: 'كراميل', inventoryProductId: 'raw-syrup', amount: 0.5, unit: 'كيلو', cost: 4 },
+        { name: 'لبن', inventoryProductId: 'raw-milk', amount: 250, unit: 'مل', cost: 4 },
+        { name: 'صوص', inventoryProductId: 'raw-sauce', amount: 0.25, unit: 'لتر', cost: 2 },
+      ],
+    },
+  ];
+
+  const aggregated = aggregateOrderQuantities(
+    [item(drink, 2)],
+    [drink, coffeeBeansKg, syrupGrams, milkLiters, sauceMl],
+    recipes
+  );
+  assertMoney(aggregated.get('menu-latte') ?? 0, 2, 'finished dish qty');
+  assertMoney(aggregated.get('raw-beans') ?? 0, 0.5, '500g -> 0.5 kg');
+  assertMoney(aggregated.get('raw-syrup') ?? 0, 1000, '1kg -> 1000 g');
+  assertMoney(aggregated.get('raw-milk') ?? 0, 0.5, '500ml -> 0.5 liter');
+  assertMoney(aggregated.get('raw-sauce') ?? 0, 500, '0.5L -> 500 ml');
 });
 
 suite.run();

@@ -192,25 +192,25 @@ export const MetricCell: React.FC<MetricCellProps> = ({
   return content;
 };
 
-export interface CarbonKpiGridProps {
+export interface Md3KpiGridProps {
   columnsClass?: string;
   children: React.ReactNode;
   className?: string;
 }
 
-export const CarbonKpiGrid: React.FC<CarbonKpiGridProps> = ({
+export const Md3KpiGrid: React.FC<Md3KpiGridProps> = ({
   columnsClass = 'grid-cols-2 lg:grid-cols-4',
   children,
   className = '',
 }) => (
   <div
-    className={`carbon-kpi-grid grid ${columnsClass} divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)] ${className}`}
+    className={`md3-kpi-grid grid ${columnsClass} divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)] ${className}`}
   >
     {children}
   </div>
 );
 
-export interface CarbonDataTableShellProps {
+export interface Md3DataTableShellProps {
   title?: string;
   meta?: string;
   toolbar?: React.ReactNode;
@@ -221,7 +221,7 @@ export interface CarbonDataTableShellProps {
   className?: string;
 }
 
-export const CarbonDataTableShell: React.FC<CarbonDataTableShellProps> = ({
+export const Md3DataTableShell: React.FC<Md3DataTableShellProps> = ({
   title,
   meta,
   toolbar,

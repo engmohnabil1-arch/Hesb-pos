@@ -549,7 +549,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       }
     }
 
-    // 4. Fallback standard Cashier PIN match (Blocked from entering Dedicated Admin Console)
+    // 4. Fallback standard Cashier PIN match (Blocked from entering Dedicated Admin View)
     if (matchesCashierPass) {
       if (dedicatedMode === 'admin') {
         triggerError('شاشة الإدارة مخصصة للمالك والمدير فقط — أدخل رمز الإدارة (PIN) أو افتح شاشة الكاشير');

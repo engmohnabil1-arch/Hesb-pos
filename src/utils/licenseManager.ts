@@ -589,7 +589,7 @@ export function verifyCustomerLicenseKey(
       expiresAt: null,
       daysLeft: null,
       durationLabelAr: '',
-      errorMessage: 'يرجى إدخال كود التفعيل الموقّع (HSB2....) أو رفع ملف الترخيص (.hesbalic).',
+      errorMessage: 'يرجى إدخال كود التفعيل الصادر من الدعم أو رفع ملف الترخيص.',
     };
   }
 
@@ -602,7 +602,7 @@ export function verifyCustomerLicenseKey(
       daysLeft: null,
       durationLabelAr: '',
       errorMessage:
-        'صيغة كود التفعيل غير مدعومة. يجب استخدام كود موقّع رقمياً (HSB2....) أو ملف (.hesbalic) صادر من المطور.',
+        'صيغة كود التفعيل غير مدعومة. يرجى استخدام كود تفعيل أو ملف ترخيص صحيح صادر من الدعم.',
     };
   }
 
@@ -616,7 +616,7 @@ export function verifyCustomerLicenseKey(
         expiresAt: null,
         daysLeft: null,
         durationLabelAr: '',
-        errorMessage: 'التوقيع الرقمي للترخيص غير مكتمل أو تالف.',
+        errorMessage: 'كود التفعيل غير مكتمل أو تالف.',
       };
     }
 
@@ -628,7 +628,7 @@ export function verifyCustomerLicenseKey(
         expiresAt: null,
         daysLeft: null,
         durationLabelAr: '',
-        errorMessage: 'فشل التحقق التشفيري (Ed25519): التوقيع الرقمي غير صحيح أو تم التلاعب بالكود.',
+        errorMessage: 'تعذر التحقق من كود التفعيل: الكود غير صحيح أو غير مكتمل.',
       };
     }
 
@@ -695,7 +695,7 @@ export function verifyCustomerLicenseKey(
         daysLeft: 0,
         durationLabelAr: expiryEval.durationLabelAr,
         errorMessage: expiryEval.clockTampered
-          ? 'تم اكتشاف تلاعب في تاريخ وساعة الجهاز! يرجى ضبط التاريخ الصحيح أو طلب توكن فك قفل موقّع من المطور.'
+          ? 'تم اكتشاف عدم تطابق في تاريخ وساعة الجهاز! يرجى ضبط التاريخ الصحيح أو طلب كود فك القفل من الدعم.'
           : `انتهت صلاحية هذا الترخيص في تاريخ ${expiryEval.expiresAtIso} — يرجى التواصل مع م. محمد نبيل لتجديد الاشتراك.`,
       };
     }
@@ -753,14 +753,14 @@ export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLice
   if (!token) {
     return {
       valid: false,
-      errorMessage: 'يرجى لصق كود التفعيل الموقّع (HSB2....) أو رفع ملف الترخيص (.hesbalic).',
+      errorMessage: 'يرجى لصق كود التفعيل أو رفع ملف الترخيص.',
     };
   }
   const parts = token.split('.');
   if (parts.length !== 3 || parts[0] !== 'HSB2') {
     return {
       valid: false,
-      errorMessage: 'صيغة التوكن غير صحيحة — يجب أن يبدأ بـ HSB2.',
+      errorMessage: 'صيغة كود التفعيل غير صحيحة.',
     };
   }
   try {
@@ -769,7 +769,7 @@ export function inspectSignedLicenseToken(rawInput: string): InspectedSignedLice
     if (sigBytes.length !== 64 || !verifyEd25519WithKnownKeys(sigBytes, msgBytes)) {
       return {
         valid: false,
-        errorMessage: 'التوقيع الرقمي (Ed25519) غير صحيح أو تم تعديل التوكن.',
+        errorMessage: 'كود التفعيل غير صحيح أو غير مكتمل.',
       };
     }
 
@@ -831,7 +831,7 @@ export function verifySignedUnlockToken(
   if (parts.length !== 3 || parts[0] !== 'HSB2U') {
     return {
       valid: false,
-      errorMessage: 'صيغة توكن فك القفل غير صحيحة (يجب أن يبدأ بـ HSB2U.).',
+      errorMessage: 'صيغة كود فك القفل غير صحيحة.',
     };
   }
 
@@ -839,7 +839,7 @@ export function verifySignedUnlockToken(
     const msgBytes = new TextEncoder().encode(`HESBA_UNLOCK_V2|${parts[1]}`);
     const sigBytes = fromBase64Url(parts[2]);
     if (sigBytes.length !== 64 || !verifyEd25519WithKnownKeys(sigBytes, msgBytes)) {
-      return { valid: false, errorMessage: 'التوقيع الرقمي لتوكن فك القفل غير صحيح.' };
+      return { valid: false, errorMessage: 'كود فك القفل غير صحيح.' };
     }
     const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[1]))) as {
       v: number;
@@ -848,12 +848,12 @@ export function verifySignedUnlockToken(
       exp: string | null;
     };
     if (payload.v !== 2 || payload.type !== 'unlock') {
-      return { valid: false, errorMessage: 'نوع التوكن غير صالح لفك القفل.' };
+      return { valid: false, errorMessage: 'الكود المدخل غير مخصص لفك القفل.' };
     }
     if ((payload.ser || '').trim().toUpperCase() !== cleanSerial) {
       return {
         valid: false,
-        errorMessage: `توكن فك القفل صادر لجهاز آخر (${payload.ser}) ولا يطابق هذا الجهاز.`,
+        errorMessage: `كود فك القفل صادر لجهاز آخر (${payload.ser}) ولا يطابق هذا الجهاز.`,
       };
     }
     if (payload.exp) {

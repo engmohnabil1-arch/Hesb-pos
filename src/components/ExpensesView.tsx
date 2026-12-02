@@ -33,7 +33,7 @@ import {
   ShiftZReport,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
-import { isDemoTransactionsClearedFor } from '../services/resetService';
+import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
   getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
@@ -49,12 +49,14 @@ import {
   getOrderCardCollection,
   getOrderCashCollection,
   getOrderWalletCollection,
+  isOrderCountableSale,
 } from '../utils/accountingEngine';
 import { addMoney, subtractMoney, sumMoney } from '../utils/money';
+import { downloadCsvFile } from '../utils/csv';
 import {
   PageHeader,
-  CarbonKpiGrid,
-  CarbonDataTableShell,
+  Md3KpiGrid,
+  Md3DataTableShell,
   StatusIndicator,
   EmptyStateView,
   ModalShell,
@@ -70,6 +72,7 @@ export interface TreasuryVoucher {
   partyName: string;
   description: string;
   date: string;
+  createdAtIso?: string;
   createdBy: string;
   branch?: string;
 }
@@ -210,6 +213,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   const saveVouchers = (updated: TreasuryVoucher[]) => {
     setVouchers(updated);
+    if (isResetInProgress()) return;
     writeSectorScopedHubState(
       'hisba_treasury_vouchers_v1',
       businessType,
@@ -307,8 +311,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     totalExpensesAndPayouts: openShiftDrawerExpensesSum,
   });
 
-  // 2) Cash, Bank & Digital Wallet = strictly excluding external delivery aggregators & refunded invoices
-  const validVaultOrders = scopedOrders.filter((o) => o.status !== 'refunded');
+  // 2) Cash, Bank & Digital Wallet = strictly excluding external delivery aggregators, refunded invoices & refund credit notes
+  const validVaultOrders = scopedOrders.filter(isOrderCountableSale);
   const posCashSales = sumMoney(validVaultOrders.map((o) => getOrderCashCollection(o)));
   const posCardSales = sumMoney(validVaultOrders.map((o) => getOrderCardCollection(o)));
   const posWalletSales = sumMoney(validVaultOrders.map((o) => getOrderWalletCollection(o)));
@@ -333,7 +337,11 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const openShiftDrawerVouchers = scopedVouchers.filter((v) => {
     if (v.vaultId !== 'cashier_drawer' && v.targetVaultId !== 'cashier_drawer') return false;
     if (lastClosedShiftMs <= 0) return true;
-    const match = /^tv-(\d{10,})/.exec(v.id);
+    if (v.createdAtIso) {
+      const isoTs = Date.parse(v.createdAtIso);
+      if (Number.isFinite(isoTs)) return isoTs > lastClosedShiftMs;
+    }
+    const match = /^tv-(?:[a-z]+-)?(\d{10,})/i.exec(String(v.id || ''));
     if (match) {
       return Number(match[1]) > lastClosedShiftMs;
     }
@@ -434,10 +442,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   );
 
   const handleExportFinanceCsv = () => {
-    let csv = '\uFEFF';
+    const todayIso = new Date().toISOString().split('T')[0];
     if (activeFinanceTab === 'treasury') {
-      csv += 'رقم السند,نوع الحركة,الخزينة,الجهة / الطرف,البيان,المبلغ,التاريخ\n';
-      scopedVouchers.forEach((v) => {
+      const headers = ['رقم السند', 'نوع الحركة', 'الخزينة', 'الجهة / الطرف', 'البيان', 'المبلغ', 'التاريخ'];
+      const rows = scopedVouchers.map((v) => {
         const typeAr =
           v.type === 'receipt'
             ? 'سند قبض'
@@ -445,27 +453,26 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             ? 'سند صرف'
             : 'تحويل داخلي';
         const vaultAr = vaultLabels[v.vaultId]?.name || v.vaultId;
-        csv += `"${v.voucherNumber}","${typeAr}","${vaultAr}","${v.partyName}","${v.description}","${v.amount}","${v.date}"\n`;
+        return [v.voucherNumber, typeAr, vaultAr, v.partyName, v.description, v.amount, v.date];
       });
+      downloadCsvFile(`hesba_${activeFinanceTab}_${todayIso}.csv`, headers, rows);
     } else {
-      csv += 'رقم السند,بيان المصروف,البند,المبلغ,المستلم,الاعتماد,التاريخ\n';
-      scopedExpenses.forEach((ex) => {
+      const headers = ['رقم السند', 'بيان المصروف', 'البند', 'المبلغ', 'المستلم', 'الاعتماد', 'التاريخ'];
+      const rows = scopedExpenses.map((ex) => {
         const catAr =
           categoryLabels[normalizeExpenseCategory(ex.category)]?.label || ex.category;
-        csv += `"${ex.receiptNumber}","${ex.title}","${catAr}","${ex.amount}","${ex.paidTo}","${ex.approvedBy}","${ex.date}"\n`;
+        return [
+          ex.receiptNumber,
+          ex.title,
+          catAr,
+          ex.amount,
+          ex.paidTo,
+          ex.approvedBy,
+          ex.date,
+        ];
       });
+      downloadCsvFile(`hesba_${activeFinanceTab}_${todayIso}.csv`, headers, rows);
     }
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute(
-      'download',
-      `hesba_${activeFinanceTab}_${new Date().toISOString().split('T')[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   const handleSubmitExpense = (e: React.FormEvent) => {
@@ -512,6 +519,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         ? 'PV'
         : 'TRF';
 
+    const now = new Date();
     const newVoucher: TreasuryVoucher = {
       id: `tv-${Date.now()}`,
       voucherNumber: `${prefix}-2026-${Math.floor(100 + Math.random() * 900)}`,
@@ -526,9 +534,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           : 'حركة خزينة معتمدة'),
       description: voucherDesc.trim() || 'قيد مالي معتمد في دفتر الخزينة والبنوك',
       date:
-        new Date().toLocaleDateString('ar-EG') +
+        now.toLocaleDateString('ar-EG') +
         ' · ' +
-        new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      createdAtIso: now.toISOString(),
       createdBy: 'المدير العام (الإدارة)',
       branch: currentBranch.name,
     };
@@ -644,7 +653,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       ===================================================================== */}
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
-          {/* Obsidian Carbon Liquidity Cockpit */}
+          {/* MD3 Liquidity Summary Card */}
           <div className="rounded-2xl border border-[#1E293B] bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
@@ -677,7 +686,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* 4 Live Financial Vault Cells (M3 KPI Strip) */}
-          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 id: 'cashier_drawer' as const,
@@ -728,10 +737,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 </div>
               );
             })}
-          </CarbonKpiGrid>
+          </Md3KpiGrid>
 
           {/* Unified Treasury Vouchers Ledger */}
-          <CarbonDataTableShell
+          <Md3DataTableShell
             title="دفتر سندات القبض والصرف والتحويلات المالية"
             meta={`${scopedVouchers.length} سند`}
             density={tableDensity}
@@ -749,7 +758,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </div>
             ) : (
               <table
-                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+                className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
               >
                 <thead>
                   <tr>
@@ -822,7 +831,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 </tbody>
               </table>
             )}
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
         </div>
       )}
 
@@ -870,7 +879,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </div>
 
           {/* Expenses Table */}
-          <CarbonDataTableShell
+          <Md3DataTableShell
             title="سجل المصروفات التشغيلية"
             meta={`${filteredExpenses.length} مصروف`}
             density={tableDensity}
@@ -888,7 +897,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </div>
             ) : (
               <table
-                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+                className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
               >
                 <thead>
                   <tr>
@@ -996,7 +1005,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 </tbody>
               </table>
             )}
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
 
           {/* Modal: Edit / Correct Expense Amount */}
           <ModalShell

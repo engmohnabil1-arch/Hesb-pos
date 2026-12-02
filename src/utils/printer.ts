@@ -144,7 +144,7 @@ export function buildZReport80mmHtml(
   const bodyHtml = [
     `<div class="receipt-page">`,
     `  <div class="center">`,
-    `    <div class="title">تقرير إقفال الوردية (Z-Report)</div>`,
+    `    <div class="title">تقرير إقفال الوردية</div>`,
     `    <div class="badge-outline" dir="ltr">${escapeHtml(report.shiftNumber)}</div>`,
     `    <div class="sub">${escapeHtml(report.branch)} — ${escapeHtml(report.date)}</div>`,
     `  </div>`,

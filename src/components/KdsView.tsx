@@ -233,7 +233,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
         </div>
       )}
 
-      {/* Top Obsidian Command Bar for Kitchen / Barista */}
+      {/* Top MD3 Command Bar for Kitchen / Barista */}
       <div className="md3-card overflow-hidden">
         <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -243,7 +243,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
-                  شاشة المطبخ والبار الفورية (KDS Kitchen Display)
+                  شاشة المطبخ والبار الفورية
                 </h2>
                 <span className="text-xs font-bold text-emerald-400">
                   · مباشر من الكاشير والصالة

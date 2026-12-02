@@ -26,28 +26,101 @@ import { generateUuidV4, generateZatcaTlvBase64 } from '../utils/taxAndEInvoicin
 import { readSectorScopedHubState } from '../utils/sectorHubSync';
 
 const INVOICE_SEQ_STORAGE_PREFIX = 'hisba_invoice_seq_v1_';
+const INVOICE_SEQ_TERM_PREFIX = 'hisba_invoice_seq_v2_';
+const TERMINAL_CODE_STORAGE_KEY = 'hisba_terminal_code_v1';
 const SHIFT_SEQ_STORAGE_PREFIX = 'hisba_shift_seq_v1_';
 
-function parseInvoiceSequence(orderNumber: string, year: number): number {
-  const formattedMatch = new RegExp(`^${DEFAULT_STORE_CONFIG.invoicePrefix}-${year}-(\\d+)$`).exec(
-    orderNumber.trim()
-  );
-  if (formattedMatch) {
-    return parseInt(formattedMatch[1], 10) || 0;
+export function sanitizeTerminalCode(raw: string | undefined | null): string {
+  const cleaned = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 6);
+  return cleaned;
+}
+
+function deriveShortTerminalHash(seed: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const code = (h >>> 0).toString(36).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return `T${code.padStart(3, '0').slice(0, 3)}`;
+}
+
+export function getOrCreateTerminalPrefix(): string {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return 'T1';
+    }
+    const existing = sanitizeTerminalCode(localStorage.getItem(TERMINAL_CODE_STORAGE_KEY));
+    if (existing.length >= 2) {
+      return existing;
+    }
+    const syncDeviceId = (localStorage.getItem('hisba_web_sync_device_id_v1') || '').trim();
+    const deviceSerial = (localStorage.getItem('hisba_device_serial_v1') || '').trim();
+    const seed =
+      syncDeviceId ||
+      deviceSerial ||
+      `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const generated = syncDeviceId || deviceSerial ? deriveShortTerminalHash(seed) : 'T1';
+    localStorage.setItem(TERMINAL_CODE_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return 'T1';
+  }
+}
+
+export function setTerminalPrefix(rawCode: string): string {
+  const normalized = sanitizeTerminalCode(rawCode);
+  if (normalized.length < 2) {
+    throw new Error('كود الجهاز يجب أن يتكون من حرفين أو أرقام إنجليزية على الأقل (مثال: T1 أو POS2).');
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TERMINAL_CODE_STORAGE_KEY, normalized);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return normalized;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseInvoiceSequence(orderNumber: string, year: number, terminalCode: string): number {
+  const trimmed = orderNumber.trim();
+  const prefix = escapeRegExp(DEFAULT_STORE_CONFIG.invoicePrefix);
+  const term = escapeRegExp(terminalCode);
+  const terminalMatch = new RegExp(`^${prefix}-${term}-${year}-(\\d+)$`).exec(trimmed);
+  if (terminalMatch) {
+    return parseInt(terminalMatch[1], 10) || 0;
+  }
+  const legacyMatch = new RegExp(`^${prefix}-${year}-(\\d+)$`).exec(trimmed);
+  if (legacyMatch) {
+    return parseInt(legacyMatch[1], 10) || 0;
   }
   return 0;
 }
 
 export function getNextSequentialInvoiceNumber(
   existingInvoices: readonly Invoice[],
-  targetYear: number = new Date().getFullYear()
+  targetYear: number = new Date().getFullYear(),
+  terminalCodeOverride?: string
 ): string {
-  const storageKey = `${INVOICE_SEQ_STORAGE_PREFIX}${targetYear}`;
+  const terminalCode = sanitizeTerminalCode(terminalCodeOverride) || getOrCreateTerminalPrefix();
+  const storageKey = `${INVOICE_SEQ_TERM_PREFIX}${targetYear}_${terminalCode}`;
+  const legacyStorageKey = `${INVOICE_SEQ_STORAGE_PREFIX}${targetYear}`;
   let storedSequence = 0;
 
   try {
     if (typeof localStorage !== 'undefined') {
-      storedSequence = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+      const termStored = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+      const legacyStored = parseInt(localStorage.getItem(legacyStorageKey) || '0', 10) || 0;
+      storedSequence = Math.max(termStored, legacyStored);
     }
   } catch {
     storedSequence = 0;
@@ -55,7 +128,7 @@ export function getNextSequentialInvoiceNumber(
 
   let maxObservedSequence = 0;
   for (const invoice of existingInvoices) {
-    const seq = parseInvoiceSequence(invoice.orderNumber || '', targetYear);
+    const seq = parseInvoiceSequence(invoice.orderNumber || '', targetYear, terminalCode);
     if (seq > maxObservedSequence) {
       maxObservedSequence = seq;
     }
@@ -71,7 +144,7 @@ export function getNextSequentialInvoiceNumber(
     // ignore storage quota failure
   }
 
-  return `${DEFAULT_STORE_CONFIG.invoicePrefix}-${targetYear}-${String(nextSequence).padStart(5, '0')}`;
+  return `${DEFAULT_STORE_CONFIG.invoicePrefix}-${terminalCode}-${targetYear}-${String(nextSequence).padStart(5, '0')}`;
 }
 
 export function getNextSequentialShiftNumber(
@@ -140,13 +213,19 @@ export interface BuildInvoiceParams {
   virtualBrandId?: string;
   businessType?: BusinessActivityMode;
   salonGenderMode?: string;
+  terminalCode?: string;
 }
 
 export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
   const now = new Date();
   const createdAtIso = now.toISOString();
   const invoiceNumber =
-    params.editingOrderNumber || getNextSequentialInvoiceNumber(params.existingInvoices);
+    params.editingOrderNumber ||
+    getNextSequentialInvoiceNumber(
+      params.existingInvoices,
+      now.getFullYear(),
+      params.terminalCode
+    );
 
   const rawSubtotal = sumMoney(
     params.items.map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))

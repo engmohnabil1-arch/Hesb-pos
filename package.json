@@ -21,16 +21,9 @@
     "backup:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-backup-task.ps1",
     "backup:health": "bun scripts/check-backup-health.mjs",
     "prune:audit-logs": "bun scripts/prune-audit-logs.mjs",
-    "verify:rules": "bun scripts/verify-rules-live.mjs",
-    "prepare:native": "tsx scripts/prepare-native-dist.ts",
-    "cap:sync": "npm run prepare:native && npx cap sync android",
-    "electron:dev": "npm run prepare:native && electron electron/main.cjs",
-    "electron:build": "npm run prepare:native && electron-builder --win nsis portable --config electron-builder.json"
+    "verify:rules": "bun scripts/verify-rules-live.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.3",
-    "@capacitor/cli": "8.6.3",
-    "@capacitor/core": "8.6.3",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^3.6.1",
     "@noble/ed25519": "^3.2.0",

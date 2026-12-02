@@ -64,8 +64,8 @@ import {
 } from '../utils/sectorHubSync';
 import {
   PageHeader,
-  CarbonKpiGrid,
-  CarbonDataTableShell,
+  Md3KpiGrid,
+  Md3DataTableShell,
   SideDrawer,
   MetricCell,
   StatusIndicator,
@@ -652,7 +652,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   type="button"
                   onClick={() => directCsvInputRef.current?.click()}
                   className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                  title="رفع ملف إكسل (CSV) لإضافة أو تحديث الأصناف دفعة واحدة"
+                  title="رفع ملف إكسل لإضافة أو تحديث الأصناف دفعة واحدة"
                 >
                   <Upload className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>استيراد Excel</span>
@@ -955,7 +955,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               }
             />
           ) : (
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="دفتر الأصناف والأرصدة المخزنية"
               meta={`${filteredProducts.length} صنف`}
               density={tableDensity}
@@ -979,7 +979,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 ) : undefined
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>الصورة واسم الصنف</th>
@@ -1160,7 +1160,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           )}
         </div>
       )}
@@ -1215,7 +1215,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         return (
           <div className="space-y-4">
             {/* Top Summary & Action Bar */}
-            <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               <MetricCell
                 label="إجمالي الأصناف الخاضعة للجرد"
                 value={`${rows.length} صنف`}
@@ -1274,7 +1274,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </button>
                 </div>
               </div>
-            </CarbonKpiGrid>
+            </Md3KpiGrid>
 
             {stocktakeSavedBanner && (
               <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
@@ -1286,7 +1286,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             )}
 
             {/* Stocktake Audit Table */}
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="جدول الجرد الفعلي ومقارنة الأرصدة الدفترية"
               meta={`${rows.length} صنف`}
               density={tableDensity}
@@ -1294,7 +1294,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
               }
             >
-              <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+              <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                 <thead>
                   <tr>
                     <th>الصنف والكود</th>
@@ -1416,7 +1416,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   })}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
           </div>
         );
       })()}
@@ -1438,7 +1438,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeSubTab === 'transfer' && (
         <div className="space-y-5">
           {/* Multi-Warehouse Overview Strip */}
-          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+          <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
             <MetricCell
               label="المخزن الرئيسي المركزي (التموين)"
               value="الإمداد والتوريدات"
@@ -1461,7 +1461,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               tone="obsidian"
               icon={<ArrowUpDown className="h-4 w-4" />}
             />
-          </CarbonKpiGrid>
+          </Md3KpiGrid>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Transfer Form (5 Cols) */}
@@ -1628,7 +1628,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   description="استخدم نموذج التحويل لإصدار أول إذن صرف وتحويل بضاعة بين الفروع."
                 />
               ) : (
-                <CarbonDataTableShell
+                <Md3DataTableShell
                   title="سجل أذون التحويل والصرف المخزني بين الفروع"
                   meta={`${transferHistory.length} إذن`}
                   density={tableDensity}
@@ -1636,7 +1636,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                   }
                 >
-                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                  <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                     <thead>
                       <tr>
                         <th>رقم الإذن</th>
@@ -1685,7 +1685,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ))}
                     </tbody>
                   </table>
-                </CarbonDataTableShell>
+                </Md3DataTableShell>
               )}
             </div>
           </div>
@@ -1961,7 +1961,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   description="عند تسجيل أي إذن هالك سيتم خصم الكمية من المخزون وتوثيق الخسارة هنا."
                 />
               ) : (
-                <CarbonDataTableShell
+                <Md3DataTableShell
                   title="سجل أذونات الهالك والتالف المعتمدة"
                   meta={`${wastageHistory.length} إذن · إجمالي الخسارة ${formatCurrency(
                     wastageHistory.reduce((s, w) => s + w.totalLoss, 0),
@@ -1973,7 +1973,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                   }
                 >
-                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
+                  <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}>
                     <thead>
                       <tr>
                         <th>رقم الإذن</th>
@@ -2012,7 +2012,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ))}
                     </tbody>
                   </table>
-                </CarbonDataTableShell>
+                </Md3DataTableShell>
               )}
             </div>
           </div>
@@ -2058,14 +2058,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         {binCardProduct && (
           <div className="space-y-4 text-xs">
             {/* Bin Card Summary KPIs */}
-            <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
+            <Md3KpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
               <MetricCell
                 label="الرصيد الدفتري الحالي"
                 value={`${binCardProduct.stock} ${binCardProduct.unit}`}
                 tone="obsidian"
               />
               <MetricCell
-                label="متوسط التكلفة (WAC)"
+                label="متوسط التكلفة المرجح"
                 value={formatCurrency(binCardProduct.cost, currency, dialect)}
               />
               <MetricCell
@@ -2074,16 +2074,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 tone="success"
               />
               <MetricCell
-                label="صلاحية الدفعة (FEFO)"
+                label="تاريخ انتهاء الصلاحية"
                 value="2027-03-30"
                 footnote="صالحة للتداول"
                 tone="success"
               />
-            </CarbonKpiGrid>
+            </Md3KpiGrid>
 
             {/* Chronological Ledger Table */}
-            <div className="carbon-table-wrap bg-[var(--md-sys-color-surface-container-lowest)]">
-              <table className="carbon-table is-compact">
+            <div className="md3-table-wrap bg-[var(--md-sys-color-surface-container-lowest)]">
+              <table className="md3-table is-compact">
                 <thead>
                   <tr>
                     <th>التاريخ والوقت</th>
@@ -2111,7 +2111,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </tr>
                   <tr>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">2026-09-18 14:20</td>
-                    <td className="font-semibold text-emerald-700 dark:text-emerald-400">إذن إضافة مشتريات (GRN)</td>
+                    <td className="font-semibold text-emerald-700 dark:text-emerald-400">إذن إضافة مشتريات</td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] font-semibold">GRN-2026-089</td>
                     <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">+15</td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">0</td>
@@ -2642,8 +2642,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </select>
           </div>
 
-          <div className="carbon-table-wrap">
-            <table className="carbon-table is-compact">
+          <div className="md3-table-wrap">
+            <table className="md3-table is-compact">
               <thead>
                 <tr>
                   <th>الصنف والقسم</th>

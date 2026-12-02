@@ -34,7 +34,6 @@ import {
   buildTestPageEscPosRasterBytes,
   sendToNetworkIpPrinter,
   sendToUsbPrinterViaBridge,
-  downloadWindowsPrinterBridgeInstaller,
   pairWebUsbPrinter,
   pairWebSerialPrinter,
   printTestReceiptViaCleanIframe,
@@ -51,6 +50,10 @@ import {
   executeDemoDataReset,
   executeFullFactoryReset,
 } from '../services/resetService';
+import {
+  getOrCreateTerminalPrefix,
+  setTerminalPrefix,
+} from '../services/invoiceService';
 import {
   PageHeader,
   StatusIndicator,
@@ -97,6 +100,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   onUpdateBranches,
 }) => {
   const [newBranchNameInput, setNewBranchNameInput] = useState<string>('');
+  const [terminalCodeInput, setTerminalCodeInput] = useState<string>(() =>
+    getOrCreateTerminalPrefix()
+  );
+  const [terminalCodeError, setTerminalCodeError] = useState<string>('');
   const [branchDraftNames, setBranchDraftNames] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     for (const b of branches) {
@@ -147,7 +154,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     | 'financial_rules'
     | 'permissions'
     | 'security_themes'
-    | 'android_google_play'
+    | 'printers_privacy'
   >('branding_printers');
 
   const [draftReceipt, setDraftReceipt] = useState<ReceiptSettings>(() => {
@@ -157,7 +164,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         showLogo: true,
         logoWidth: 120,
         monochromeFilter: true,
-        cafeName: 'حِسبة POS — لإدارة المطاعم والأنشطة التجارية',
+        cafeName: 'منظومة حِسبة — لإدارة المطاعم والأنشطة التجارية',
         cafeSubName: 'الفرع الرئيسي',
         taxNumber: '310-894-221',
         commercialRecord: 'ت.س 99421 القاهرة',
@@ -282,7 +289,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       const res = await sendToNetworkIpPrinter(cleanIp, cleanPort, testBytes);
       if (res.ok) {
         const finalIp = res.discoveredIp || cleanIp;
-        const netName = `Network ESC/POS (${finalIp}:${cleanPort})`;
+        const netName = `طابعة شبكة (${finalIp}:${cleanPort})`;
         setBtPrinterName(netName);
         setBtPrinterConnected(true);
         localStorage.setItem('hisba_bt_printer_name', netName);
@@ -298,7 +305,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         setBtPrinterConnected(false);
         localStorage.setItem('hisba_printer_verified_ok', 'false');
         setBtStatusMessage(
-          `فشل الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — لا توجد طابعة متصلة بهذا العنوان حالياً أو أن موصل الطباعة للويندوز غير مشغل! تأكد من توصيل الطابعة بالراوتر، أو حمّل موصل الشبكة من الزر بالأسفل.`
+          `تعذر الاتصال بطابعة الشبكة على (${cleanIp}:${cleanPort}) — تأكد من توصيل الطابعة بالراوتر وعلى نفس الشبكة المحلية، أو استخدم طباعة النظام الفورية.`
         );
       }
       return;
@@ -337,7 +344,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         setBtPrinterConnected(true);
         localStorage.setItem('hisba_bt_printer_name', serRes.deviceName);
         localStorage.setItem('hisba_printer_verified_ok', 'true');
-        setBtStatusMessage('تم توصيل طابعة كابل USB/Serial المباشر بنجاح.');
+        setBtStatusMessage('تم توصيل طابعة الكابل المباشر بنجاح.');
         return;
       } catch {}
       setBtPrinterConnected(false);
@@ -597,7 +604,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             icon: Key,
           },
           {
-            id: 'android_google_play',
+            id: 'printers_privacy',
             label: '5. الطابعات والأمان',
             sub: 'طابعات البلوتوث والشبكة والخصوصية',
             icon: Bluetooth,
@@ -742,6 +749,58 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     onChange={(e) => updateDraftReceiptField('footerNote', e.target.value)}
                     className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-medium focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
                   />
+                </div>
+
+                <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold">
+                      كود نقطة البيع لهذا الجهاز (بادئة ترقيم الفواتير):
+                    </label>
+                    <span dir="ltr" className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      INV-{terminalCodeInput || 'T1'}-2026-00001
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      maxLength={6}
+                      value={terminalCodeInput}
+                      onChange={(e) => {
+                        setTerminalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                        setTerminalCodeError('');
+                      }}
+                      placeholder="POS1"
+                      className="flex-1 h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          const saved = setTerminalPrefix(terminalCodeInput);
+                          setTerminalCodeInput(saved);
+                          setTerminalCodeError('');
+                          triggerSavedBanner();
+                        } catch (err) {
+                          setTerminalCodeError(
+                            err instanceof Error ? err.message : 'كود غير صالح'
+                          );
+                        }
+                      }}
+                      className="rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs px-4 h-9 whitespace-nowrap shrink-0 cursor-pointer transition-all"
+                    >
+                      تثبيت كود الجهاز
+                    </button>
+                  </div>
+                  {terminalCodeError ? (
+                    <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                      {terminalCodeError}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                      يضمن عدم تضارب أرقام الفواتير عند عمل أكثر من كاشير أوفلاين في نفس الوقت.
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -985,14 +1044,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 },
                 {
                   id: 'printer_plus_kds' as KitchenWorkflowMode,
-                  title: 'طابعة للعميل فقط + شاشة مسؤول تحضير تفاعلية (KDS)',
-                  desc: 'يطبع فاتورة العميل ورقياً، ويرسل تفاصيل التحضير لشاشة المطبخ (KDS) داخل البار.',
+                  title: 'طابعة للعميل فقط + شاشة مسؤول تحضير تفاعلية',
+                  desc: 'يطبع فاتورة العميل ورقياً، ويرسل تفاصيل التحضير لشاشة المطبخ داخل البار.',
                   icon: Monitor,
                 },
                 {
                   id: 'hybrid_printers_kds' as KitchenWorkflowMode,
                   title: 'النظام المزدوج (طابعتين + شاشة مسؤول تحضير معاً)',
-                  desc: 'يطبع بون العميل وبون المطبخ ورقياً، ويعرض الطلب على شاشة المطبخ (KDS) في نفس الوقت.',
+                  desc: 'يطبع بون العميل وبون المطبخ ورقياً، ويعرض الطلب على شاشة المطبخ في نفس الوقت.',
                   icon: CheckCircle2,
                 },
                 {
@@ -1790,8 +1849,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         </div>
       )}
 
-      {/* TAB 5: UNIVERSAL PRINTER ENGINE & GOOGLE PLAY STORE COMPLIANCE */}
-      {activeSettingsTab === 'android_google_play' && (() => {
+      {/* TAB 5: UNIVERSAL PRINTER ENGINE & PRIVACY */}
+      {activeSettingsTab === 'printers_privacy' && (() => {
         const isPrinterMsgError =
           btStatusMessage.startsWith('فشل') ||
           btStatusMessage.startsWith('لم يتم') ||
@@ -1906,23 +1965,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          persistPrinterConfig();
-                          downloadWindowsPrinterBridgeInstaller(
-                            networkPrinterIp,
-                            parseInt(networkPrinterPort || '9100', 10) || 9100,
-                            btPaperWidth,
-                            'network_ip'
-                          );
-                          setBtStatusMessage(
-                            `تم تنزيل موصل طابعة الشبكة (${networkPrinterIp}:${networkPrinterPort}) — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً ويفعل الطباعة الصامتة.`
-                          );
-                        }}
+                        onClick={handlePairBluetoothPrinter}
                         className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
                         <span>
-                          تحميل وتشغيل موصل طابعة الشبكة الفوري ({networkPrinterIp}:{networkPrinterPort})
+                          فحص وطباعة صفحة اختبار عبر الشبكة ({networkPrinterIp}:{networkPrinterPort})
                         </span>
                       </button>
                     </div>
@@ -1932,23 +1980,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     <div className="pt-1">
                       <button
                         type="button"
-                        onClick={() => {
-                          persistPrinterConfig();
-                          downloadWindowsPrinterBridgeInstaller(
-                            networkPrinterIp,
-                            9100,
-                            btPaperWidth,
-                            'usb'
-                          );
-                          setBtStatusMessage(
-                            'تم تنزيل موصل طابعة الكابل — افتح الملف الذي تم تحميله ضغطة واحدة ليطبع فوراً على طابعة الكابل ويفعل الطباعة الصامتة.'
-                          );
-                        }}
+                        onClick={handlePairBluetoothPrinter}
                         className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
                         <span>
-                          تحميل وتشغيل موصل طابعة الكابل المباشر للويندوز
+                          ربط وفحص طابعة كابل USB مباشرة
                         </span>
                       </button>
                     </div>
@@ -2164,12 +2201,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     </label>
 
                     <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                      <strong className="text-[var(--md-sys-color-on-surface)]">لطباعة فورية صامتة بدون شاشة المتصفح:</strong>{' '}
-                      استخدم نسخة سطح المكتب أو شغّل «موصل الويندوز» أعلاه، أو أضف{' '}
-                      <code dir="ltr" className="font-mono bg-[var(--md-sys-color-surface-container)] px-1.5 py-0.5 rounded text-[var(--md-sys-color-on-surface)]">
-                        --kiosk-printing
-                      </code>{' '}
-                      لاختصار Chrome / Edge ليطبع مباشرة دون أي نافذة معاينة.
+                      <strong className="text-[var(--md-sys-color-on-surface)]">توجيه البونات تلقائياً:</strong>{' '}
+                      عند تفعيل طابعة المطبخ المستقلة، يُرسل كل بون لوجهته المحددة مع قص الورق تلقائياً بعد انتهاء الطباعة.
                     </div>
                   </div>
                 </div>
@@ -2318,13 +2351,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </p>
                 <ul className="list-disc pr-5 space-y-1">
                   <li>
-                    <strong className="text-[var(--md-sys-color-on-surface)]">الكاميرا (CAMERA):</strong> تُستخدم حصرياً لقراءة الباركود (Barcode / QR Scanner) للأصناف والفواتير.
+                    <strong className="text-[var(--md-sys-color-on-surface)]">الكاميرا:</strong> تُستخدم حصرياً لقراءة الباركود ورموز الاستجابة السريعة للأصناف والفواتير.
                   </li>
                   <li>
-                    <strong className="text-[var(--md-sys-color-on-surface)]">البلوتوث والشبكة (BLUETOOTH / USB / LAN):</strong> تُستخدم حصرياً للاقتران بالطابعات الحرارية (ESC/POS Thermal Printers) لطباعة الفواتير وفتح درج النقدية.
+                    <strong className="text-[var(--md-sys-color-on-surface)]">الطابعات والبلوتوث والشبكة:</strong> تُستخدم حصرياً للاقتران بالطابعات الحرارية لطباعة الفواتير وفتح درج النقدية.
                   </li>
                   <li>
-                    <strong className="text-[var(--md-sys-color-on-surface)]">التخزين المحلي والسحابي:</strong> لحفظ قواعد البيانات المحلية ومزامنتها بين أجهزة الكاشير ولوحة تحكم الإدارة.
+                    <strong className="text-[var(--md-sys-color-on-surface)]">التخزين المحلي والسحابي:</strong> لحفظ البيانات محلياً ومزامنتها بين أجهزة الكاشير ولوحة تحكم الإدارة.
                   </li>
                 </ul>
                 <p className="font-bold text-[var(--md-sys-color-on-surface)]">

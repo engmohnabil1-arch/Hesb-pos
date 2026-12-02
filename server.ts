@@ -67,7 +67,10 @@ const PORT =
         ? envPort
         : defaultAppPort;
 const HOST = parseCliFlag('--host') || (process.env.HOST || '').trim() || '0.0.0.0';
-const HESBA_SYNC_DIR = path.resolve(__dirname, '.hesba-store-sync');
+const RAW_HESBA_SYNC_DIR = (process.env.HESBA_SYNC_DIR || '').trim();
+const HESBA_SYNC_DIR = RAW_HESBA_SYNC_DIR
+  ? path.resolve(RAW_HESBA_SYNC_DIR)
+  : path.resolve(__dirname, '.hesba-store-sync');
 
 const AUTHORITY_CONSOLE_PATH = path.resolve(
   __dirname,
@@ -1696,19 +1699,50 @@ async function startServer() {
 
   const readSyncRoom = (storeCode: string, sectorKey: string): StoredSyncRoom | null => {
     const p = getRoomFilePath(storeCode, sectorKey);
-    if (!fs.existsSync(p)) return null;
-    try {
-      return JSON.parse(fs.readFileSync(p, 'utf8')) as StoredSyncRoom;
-    } catch {
-      return null;
+    const bak = `${p}.bak`;
+    for (const candidate of [p, bak]) {
+      if (!fs.existsSync(candidate)) continue;
+      try {
+        const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as StoredSyncRoom;
+        if (parsed && typeof parsed.storeCode === 'string' && typeof parsed.sectorKey === 'string') {
+          return parsed;
+        }
+      } catch {
+        // Fallback to .bak if primary room file was truncated/corrupted
+      }
+    }
+    return null;
+  };
+
+  const pruneStaleRoomDevices = (room: StoredSyncRoom, maxAgeMs = 1000 * 60 * 60 * 24 * 7): void => {
+    if (!room.connectedDevices || typeof room.connectedDevices !== 'object') {
+      room.connectedDevices = {};
+      return;
+    }
+    const cutoffMs = Date.now() - maxAgeMs;
+    for (const [devId, dev] of Object.entries(room.connectedDevices)) {
+      const seenMs = new Date(dev?.lastSeenIso || 0).getTime();
+      if (!Number.isFinite(seenMs) || seenMs < cutoffMs) {
+        delete room.connectedDevices[devId];
+      }
     }
   };
 
   const writeSyncRoomAtomic = (room: StoredSyncRoom): void => {
+    pruneStaleRoomDevices(room);
     fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
     const target = getRoomFilePath(room.storeCode, room.sectorKey);
+    const bak = `${target}.bak`;
     const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(room), 'utf8');
+    const serialized = JSON.stringify(room);
+    fs.writeFileSync(tmp, serialized, 'utf8');
+    if (fs.existsSync(target)) {
+      try {
+        fs.copyFileSync(target, bak);
+      } catch {
+        // Best-effort backup before atomic swap
+      }
+    }
     fs.renameSync(tmp, target);
   };
 
@@ -1918,15 +1952,43 @@ async function startServer() {
     }
     const room = readSyncRoom(storeCode, sectorKey);
     if (!room) {
-      res.status(404).json({ ok: false, error: 'غرفة المزامنة غير موجودة.' });
+      res.status(404).json({
+        ok: false,
+        code: 'SYNC_ROOM_NOT_FOUND',
+        error: 'غرفة المزامنة غير موجودة أو أعيد تشغيل الخادم بدون قرص دائم.',
+      });
       return null;
     }
     if (!verifySessionToken(token, room.sessionTokenHashes || [])) {
-      res.status(403).json({ ok: false, error: 'جلسة المزامنة منتهية أو غير مصرح بها.' });
+      res.status(403).json({
+        ok: false,
+        code: 'SYNC_TOKEN_INVALID',
+        error: 'جلسة المزامنة منتهية أو غير مصرح بها.',
+      });
       return null;
     }
     return room;
   };
+
+  app.get('/api/store-sync/health', (_req: Request, res: Response) => {
+    let activeRooms = 0;
+    let writable = false;
+    try {
+      fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
+      fs.accessSync(HESBA_SYNC_DIR, fs.constants.W_OK);
+      writable = true;
+      activeRooms = fs
+        .readdirSync(HESBA_SYNC_DIR)
+        .filter((f) => f.endsWith('.json') && !f.endsWith('.tmp')).length;
+    } catch {
+      writable = false;
+    }
+    res.json({
+      ok: writable,
+      persistentDirConfigured: Boolean(RAW_HESBA_SYNC_DIR),
+      activeRooms,
+    });
+  });
 
   app.get('/api/store-sync/state', (req: Request, res: Response) => {
     const room = authenticateStoreRequest(req, res, { allowQueryToken: false });

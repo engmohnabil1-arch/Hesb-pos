@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { StatusIndicator, EmptyStateView } from './ui/SaasPrimitives';
-import { Product } from '../types';
+import { BusinessActivityMode, Product } from '../types';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
   getSavedPrinterConfig,
@@ -23,8 +23,10 @@ import {
   wrapThermalDocumentHtml,
 } from '../utils/directPrinter';
 import {
-  notifySectorHubChanged,
+  getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 
 export interface PatisserieCustomOrderItem {
@@ -39,6 +41,8 @@ export interface PatisserieCustomOrderItem {
 interface PatisserieStudioHubProps {
   storeName: string;
   products: Product[];
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   canViewProfits?: boolean;
   onAddQuickItemToCart: (item: PatisserieCustomOrderItem) => void;
   onApplyBakeryHappyHourDiscount?: (discountPct: number) => void;
@@ -179,6 +183,8 @@ const UPCYCLING_RECIPES = [
 
 export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   storeName,
+  businessType = 'patisserie_sweets',
+  salonGenderMode,
   canViewProfits = false,
   onAddQuickItemToCart,
   onApplyBakeryHappyHourDiscount,
@@ -298,79 +304,92 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const [selectedStandId, setSelectedStandId] = useState<string>('NONE');
   const [customCakeDepositInput, setCustomCakeDepositInput] = useState<string>('300');
 
+  const getInitialDemoCakes = (): CakeReservationRecord[] => [
+    {
+      id: 'ck-101',
+      orderCode: 'CAKE-901',
+      customerName: 'د. طارق المنشاوي',
+      customerPhone: '01002233445',
+      deliveryDateTime: 'اليوم 08:00 مساءً',
+      cakeSizeLabel: 'تورتة خطوبة دورين ملكي (30 فرد)',
+      cakeFlavorLabel: 'فورسيزون ملكي (نوتيلا + لوتس + بستاشيو + كراميل)',
+      inscriptionText: 'Congratulations Omar & Farida 💍',
+      hasPhotoSheet: false,
+      partyAddons: ['شموع شرار ذهبية (25 ج)', 'سكين تورتة أكريليك (20 ج)'],
+      totalCakePrice: 1695,
+      depositPaid: 700,
+      remainingBalance: 995,
+      standId: 'STD-ACR-3',
+      standName: 'استاند أفراح أكريليك 3 أدوار مضيء (كود STD-01)',
+      standDepositAmount: 600,
+      standReturned: false,
+      status: 'ready',
+    },
+    {
+      id: 'ck-102',
+      orderCode: 'CAKE-902',
+      customerName: 'مدام نرمين سامي',
+      customerPhone: '01115566778',
+      deliveryDateTime: 'غداً 06:30 مساءً',
+      cakeSizeLabel: 'مقاس 28 سم عائلي (14 - 16 فرد)',
+      cakeFlavorLabel: 'نصف شوكولاتة فادج نوتيلا + نصف فانيليا ومانجو وفراولة',
+      inscriptionText: 'Happy Birthday Youssef 7 Years 🎂',
+      hasPhotoSheet: true,
+      partyAddons: ['شمعة رقم ذهبي (20 ج)'],
+      totalCakePrice: 785,
+      depositPaid: 300,
+      remainingBalance: 485,
+      standId: 'NONE',
+      standName: 'بدون استاند خارجي',
+      standDepositAmount: 0,
+      standReturned: true,
+      status: 'in_production',
+    },
+  ];
+
   const [cakeReservations, setCakeReservations] = useState<CakeReservationRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem('hisba_patisserie_cake_orders_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (_e) {}
-    if (isDemoTransactionsClearedFor('patisserie_sweets')) return [];
-    return [
-      {
-        id: 'ck-101',
-        orderCode: 'CAKE-901',
-        customerName: 'د. طارق المنشاوي',
-        customerPhone: '01002233445',
-        deliveryDateTime: 'اليوم 08:00 مساءً',
-        cakeSizeLabel: 'تورتة خطوبة دورين ملكي (30 فرد)',
-        cakeFlavorLabel: 'فورسيزون ملكي (نوتيلا + لوتس + بستاشيو + كراميل)',
-        inscriptionText: 'Congratulations Omar & Farida 💍',
-        hasPhotoSheet: false,
-        partyAddons: ['شموع شرار ذهبية (25 ج)', 'سكين تورتة أكريليك (20 ج)'],
-        totalCakePrice: 1695,
-        depositPaid: 700,
-        remainingBalance: 995,
-        standId: 'STD-ACR-3',
-        standName: 'استاند أفراح أكريليك 3 أدوار مضيء (كود STD-01)',
-        standDepositAmount: 600,
-        standReturned: false,
-        status: 'ready',
-      },
-      {
-        id: 'ck-102',
-        orderCode: 'CAKE-902',
-        customerName: 'مدام نرمين سامي',
-        customerPhone: '01115566778',
-        deliveryDateTime: 'غداً 06:30 مساءً',
-        cakeSizeLabel: 'مقاس 28 سم عائلي (14 - 16 فرد)',
-        cakeFlavorLabel: 'نصف شوكولاتة فادج نوتيلا + نصف فانيليا ومانجو وفراولة',
-        inscriptionText: 'Happy Birthday Youssef 7 Years 🎂',
-        hasPhotoSheet: true,
-        partyAddons: ['شمعة رقم ذهبي (20 ج)'],
-        totalCakePrice: 785,
-        depositPaid: 300,
-        remainingBalance: 485,
-        standId: 'NONE',
-        standName: 'بدون استاند خارجي',
-        standDepositAmount: 0,
-        standReturned: true,
-        status: 'in_production',
-      },
-    ];
+    const saved = readSectorScopedHubState<CakeReservationRecord[] | null>(
+      'hisba_patisserie_cake_orders_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
+    return getInitialDemoCakes();
   });
 
   const saveCakeReservations = (next: CakeReservationRecord[]) => {
     setCakeReservations(next);
     if (isResetInProgress()) return;
-    try {
-      localStorage.setItem('hisba_patisserie_cake_orders_v1', JSON.stringify(next));
-      notifySectorHubChanged('hisba_patisserie_cake_orders_v1');
-    } catch (_e) {}
+    writeSectorScopedHubState(
+      'hisba_patisserie_cake_orders_v1',
+      businessType,
+      next,
+      salonGenderMode
+    );
   };
 
   React.useEffect(() => {
-    const onHubsUpdated = () => {
-      const next = readEncryptedOrPlainHubState<CakeReservationRecord[] | null>(
-        'hisba_patisserie_cake_orders_v1',
-        null
-      );
-      if (Array.isArray(next)) setCakeReservations(next);
+    const cakeKey = getSectorScopedHubStorageKey(
+      'hisba_patisserie_cake_orders_v1',
+      businessType,
+      salonGenderMode
+    );
+    const loadCakes = () => {
+      const next = readEncryptedOrPlainHubState<CakeReservationRecord[] | null>(cakeKey, null);
+      if (Array.isArray(next)) {
+        setCakeReservations(next);
+      } else {
+        setCakeReservations(
+          isDemoTransactionsClearedFor(businessType, salonGenderMode) ? [] : getInitialDemoCakes()
+        );
+      }
     };
-    window.addEventListener('hesba-hubs-updated', onHubsUpdated);
-    return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, []);
+    loadCakes();
+    window.addEventListener('hesba-hubs-updated', loadCakes);
+    return () => window.removeEventListener('hesba-hubs-updated', loadCakes);
+  }, [businessType, salonGenderMode]);
 
   const currentCakeSizeObj =
     CAKE_SIZES.find((s) => s.id === selectedCakeSizeId) || CAKE_SIZES[1];

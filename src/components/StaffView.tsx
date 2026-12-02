@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Employee, Currency, Dialect, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { downloadCsvFile } from '../utils/csv';
 import {
   BiometricParsedRecord,
   generateSampleZktecoDatContent,
@@ -36,8 +37,8 @@ import {
 import {
   PageHeader,
   MetricCell,
-  CarbonKpiGrid,
-  CarbonDataTableShell,
+  Md3KpiGrid,
+  Md3DataTableShell,
   StatusIndicator,
   ModalShell,
   SideDrawer,
@@ -361,24 +362,39 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   const handleExportPayrollCsv = () => {
-    let csv = '\uFEFF';
-    csv += 'اسم الموظف,الوظيفة,الوردية,الراتب الأساسي,عمولة الطلبات,المكافآت,السلف المسحوبة,الخصومات والتأمين,صافي المستحق للصرف,حالة الصرف\n';
-    employees.forEach((emp) => {
+    const headers = [
+      'اسم الموظف',
+      'الوظيفة',
+      'الوردية',
+      'الراتب الأساسي',
+      'عمولة الطلبات',
+      'المكافآت',
+      'السلف المسحوبة',
+      'الخصومات والتأمين',
+      'صافي المستحق للصرف',
+      'حالة الصرف',
+    ];
+    const rows = employees.map((emp) => {
       const p = getEmployeePayroll(emp);
       const isPaid = paidEmployeeIds.includes(emp.id) ? 'تم الصرف' : 'قيد الانتظار';
-      csv += `"${emp.name}","${roleTitles[emp.role] || emp.role}","${emp.shift}","${emp.baseSalary}","${p.ordersCommission}","${p.totalBonuses}","${p.totalAdvances}","${p.totalPenalties + p.socialInsurance}","${p.netPayable}","${isPaid}"\n`;
+      return [
+        emp.name,
+        roleTitles[emp.role] || emp.role,
+        emp.shift,
+        emp.baseSalary,
+        p.ordersCommission,
+        p.totalBonuses,
+        p.totalAdvances,
+        p.totalPenalties + p.socialInsurance,
+        p.netPayable,
+        isPaid,
+      ];
     });
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute(
-      'download',
-      `hesba_payroll_${new Date().toISOString().split('T')[0]}.csv`
+    downloadCsvFile(
+      `hesba_payroll_${new Date().toISOString().split('T')[0]}.csv`,
+      headers,
+      rows
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   // Helper to compute exact payroll breakdown per employee
@@ -674,7 +690,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     منظومة الربط بأجهزة البصمة (ZKTeco / Hikvision Biometric Sync)
                   </h3>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                    استيراد ملف البصمة (attlog.dat / CSV) أو السحب الشبكي لحساب التأخيرات والأوفر تايم وترحيلها لمسير الرواتب تلقائياً
+                    استيراد ملف جهاز البصمة أو السحب الشبكي لحساب التأخيرات والأوفر تايم وترحيلها لمسير الرواتب تلقائياً
                   </p>
                 </div>
               </div>
@@ -682,7 +698,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <label className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
                   <Upload className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
-                  <span>رفع ملف البصمة (.dat / .csv)</span>
+                  <span>رفع ملف جهاز البصمة</span>
                   <input
                     type="file"
                     accept=".dat,.txt,.csv"
@@ -730,7 +746,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  <span className="tabular-nums">فحص وسحب من جهاز البصمة (TCP {biometricDevicePort})</span>
+                  <span className="tabular-nums">فحص وسحب من جهاز البصمة (منفذ {biometricDevicePort})</span>
                 </button>
 
                 <button
@@ -809,7 +825,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               <div className="lg:col-span-2 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                    بيانات ملف البصمة الخام (ZKTeco attlog.dat أو CSV)
+                    سجلات الحضور المستخرجة من جهاز البصمة (ملف البصمة أو جدول إكسل)
                   </span>
                   <button
                     type="button"
@@ -837,7 +853,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       parseBiometricAttendanceData(e.target.value, employees)
                     );
                   }}
-                  className="w-full rounded-2xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none hesba-obsidian-input"
+                  className="w-full rounded-2xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none md3-dark-input"
                 />
               </div>
             </div>
@@ -860,7 +876,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             )}
 
             {/* Parsed Biometric Attendance Table */}
-            <CarbonDataTableShell
+            <Md3DataTableShell
               title="سجل قراءات جهاز البصمة المحلل"
               meta={`${parsedBioRecords.length} سجل`}
               density={tableDensity}
@@ -869,7 +885,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               }
             >
               <table
-                className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+                className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
               >
                 <thead>
                   <tr>
@@ -939,7 +955,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </CarbonDataTableShell>
+            </Md3DataTableShell>
 
             {/* Apply Biometric Data to Employees & Payroll Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -1012,7 +1028,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
         /* Automated Payroll & Staff Advances Sheet */
         <div className="space-y-4">
           {/* Unified 3-Column Payroll Summary Strip */}
-          <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
+          <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-3">
             <MetricCell
               label="إجمالي صافي مسير الرواتب المستحق"
               value={formatCurrency(totalMonthlyPayroll, currency, dialect)}
@@ -1065,10 +1081,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   : 'اعتماد وصرف الكل'}
               </button>
             </div>
-          </CarbonKpiGrid>
+          </Md3KpiGrid>
 
           {/* Payroll Table */}
-          <CarbonDataTableShell
+          <Md3DataTableShell
             title="كشف مسير الرواتب الشهري المجمع"
             meta={`${employees.length} موظف`}
             density={tableDensity}
@@ -1077,7 +1093,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             }
           >
             <table
-              className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
+              className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''}`}
             >
               <thead>
                 <tr>
@@ -1165,7 +1181,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 })}
               </tbody>
             </table>
-          </CarbonDataTableShell>
+          </Md3DataTableShell>
 
           {/* Recent Advances & Adjustments Log */}
           <div className="md3-card p-4 sm:p-5 space-y-3">

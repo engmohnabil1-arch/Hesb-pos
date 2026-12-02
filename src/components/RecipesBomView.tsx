@@ -145,7 +145,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="تكاليف الريسبي والتصنيع المعياري (BOM Costing)"
+        title="تكاليف الريسبي والتصنيع المعياري"
         subtitle="حساب تكلفة مكونات كل وجبة أو مشروب بدقة ومزامنة التكلفة المعيارية مع أصناف المنيو"
         icon={<ChefHat className="h-5 w-5" />}
         actions={
@@ -204,12 +204,14 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {recipes.map((rec) => {
-            const matchedProduct = products.find(
-              (p) =>
-                p.nameEg === rec.productName ||
-                p.nameAr === rec.productName ||
-                p.nameEg.includes(rec.productName)
-            );
+            const matchedProduct =
+              (rec.productId ? products.find((p) => p.id === rec.productId) : undefined) ||
+              products.find(
+                (p) =>
+                  p.nameEg === rec.productName ||
+                  p.nameAr === rec.productName ||
+                  p.nameEg.includes(rec.productName)
+              );
             const marginTone =
               rec.profitMargin >= 50
                 ? 'success'
@@ -315,7 +317,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
       <ModalShell
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="تسجيل ريسبي ومكونات صنف معياري (BOM)"
+        title="تسجيل ريسبي ومكونات صنف معياري"
         subtitle="اربط المكونات المعيارية بالصنف لحساب التكلفة وهامش الربح تلقائياً"
         icon={<ChefHat className="h-4 w-4" />}
         maxWidthClass="max-w-lg"

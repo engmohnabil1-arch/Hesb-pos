@@ -135,7 +135,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
     setStoreCloudCodeState(cleaned || 'STR-84920');
 
     if (syncPinInput.trim().length > 0 && syncPinInput.trim().length < 4) {
-      setPairingError('رمز المزامنة السري (Sync PIN) يجب أن لا يقل عن 4 أرقام أو أحرف.');
+      setPairingError('رمز المزامنة السري يجب أن لا يقل عن 4 أرقام أو أحرف.');
       return;
     }
 
@@ -156,19 +156,19 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               : dedicatedMode === 'admin'
               ? 'جهاز الإدارة والمالك'
               : dedicatedMode === 'kds'
-              ? 'شاشة المطبخ KDS'
+              ? 'شاشة المطبخ'
               : `جهاز موحد (${activeBranch.name})`,
           branchName: activeBranch.name,
         });
         setSyncPinInput('');
         onWebSyncSessionChange?.(session);
         setCloudCodeSavedMsg(
-          `تم تفعيل الربط الأونلاين على غرفة (${session.storeCode})! جميع الأجهزة التي تدخل نفس الكود والرمز السري ستتزامن لحظياً.`
+          `تم تفعيل الربط السحابي على غرفة (${session.storeCode})! جميع الأجهزة التي تدخل نفس الكود والرمز السري ستتزامن لحظياً.`
         );
         if (onForceSyncNow) onForceSyncNow();
       } catch (err) {
         setPairingError(
-          err instanceof Error ? err.message : 'تعذر الربط أونلاين بالخادم، تأكد من الإنترنت وحاول مجدداً.'
+          err instanceof Error ? err.message : 'تعذر الربط السحابي بالخادم، تأكد من الإنترنت وحاول مجدداً.'
         );
       } finally {
         setIsPairingOnline(false);
@@ -178,8 +178,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
     setCloudCodeSavedMsg(
       webSyncSession
-        ? 'تم تحديث كود المتجر وروابط التشغيل الأونلاين.'
-        : 'تم حفظ كود الغرفة — أدخل رمز المزامنة السري (4+ أرقام) واضغط «ربط وتشغيل أونلاين» لتفعيل الاتصال بين الأجهزة.'
+        ? 'تم تحديث كود المتجر وروابط التشغيل السحابية.'
+        : 'تم حفظ كود الغرفة — أدخل الرمز السري (4+ أرقام) واضغط «تفعيل الربط السحابي» للاتصال بين الأجهزة.'
     );
     if (onForceSyncNow) onForceSyncNow();
     setTimeout(() => setCloudCodeSavedMsg(''), 4000);
@@ -234,7 +234,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
       (newDeviceType === 'cashier_pos'
         ? `كاشير ${activeBranch.name} #${pairedDevices.length + 1}`
         : newDeviceType === 'kitchen_kds'
-        ? `شاشة مطبخ KDS #${pairedDevices.length + 1}`
+        ? `شاشة مطبخ #${pairedDevices.length + 1}`
         : `جهاز إدارة #${pairedDevices.length + 1}`);
 
     const selectedBranchObj =
@@ -292,8 +292,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
       <ModalShell
         isOpen={isOpen}
         onClose={onClose}
-        title="تطبيق الكاشير المستقل · ويب أبلكيشن الإدارة · والموقع الرسمي"
-        subtitle="فصل تام بين أبلكيشن الكاشير وويب أبلكيشن الإدارة والمالك مع ربط سحابي لحظي يعمل على أي جهاز"
+        title="شاشة الكاشير المستقلة · لوحة الإدارة عن بُعد · والموقع الرسمي"
+        subtitle="فصل تام بين شاشة الكاشير ولوحة الإدارة والمالك مع مزامنة سحابية لحظية تعمل على أي جهاز"
         icon={<Smartphone className="h-5 w-5" />}
         maxWidthClass="max-w-4xl"
       >
@@ -350,21 +350,21 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Wifi className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <label htmlFor="store-cloud-pairing-id" className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
-                    ربط الأجهزة أونلاين كـ Web Application (بدون إيميل Google)
+                    ربط الأجهزة عبر الإنترنت مباشرة (بدون الحاجة لحساب بريد)
                   </label>
                   {webSyncSession ? (
                     <StatusIndicator
                       tone={webSyncConnected ? 'success' : 'warning'}
                       label={
                         webSyncConnected
-                          ? `متصل أونلاين (${webConnectedDevices.length || 1} جهاز)`
+                          ? `متصل بالشبكة (${webConnectedDevices.length || 1} جهاز)`
                           : 'جاري المزامنة...'
                       }
                     />
                   ) : null}
                 </div>
                 <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                  أدخل نفس كود المتجر + رمز المزامنة السري (PIN) على جهاز الكاشير وجهاز الإدارة لربطهما فوراً أونلاين عبر الويب.
+                  أدخل نفس كود المتجر والرمز السري على جهاز الكاشير وجهاز الإدارة لربطهما ومزامنتهما فوراً.
                 </p>
               </div>
               {webSyncSession && (
@@ -411,8 +411,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   dir="ltr"
                   value={syncPinInput}
                   onChange={(e) => setSyncPinInput(e.target.value)}
-                  placeholder="Sync PIN (4+)"
-                  aria-label="رمز المزامنة السري Sync PIN"
+                  placeholder="الرمز السري (4+)"
+                  aria-label="رمز المزامنة السري"
                   className="w-36 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] pr-3 pl-8 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
@@ -431,7 +431,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <KeyRound className="h-3.5 w-3.5 shrink-0" />
-                <span>{isPairingOnline ? 'جاري الربط...' : 'ربط وتشغيل أونلاين'}</span>
+                <span>{isPairingOnline ? 'جاري الربط...' : 'تفعيل الربط السحابي'}</span>
               </button>
               <button
                 type="button"
@@ -478,11 +478,11 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     وضع تشغيل هذا الجهاز الحالي:{' '}
                     <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                       {dedicatedMode === 'pos'
-                        ? 'تطبيق الكاشير فقط (Cashier POS App)'
+                        ? 'شاشة الكاشير فقط'
                         : dedicatedMode === 'admin'
-                        ? 'تطبيق الإدارة فقط (Admin Console App)'
+                        ? 'شاشة الإدارة والمالك فقط'
                         : dedicatedMode === 'kds'
-                        ? 'شاشة المطبخ فقط (Kitchen KDS App)'
+                        ? 'شاشة المطبخ فقط'
                         : 'الوضع الموحد (الكاشير + الإدارة معاً للتجربة)'}
                     </span>
                   </div>
@@ -522,31 +522,25 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                      1. أبلكيشن كاشير {actTheme.shortTitleAr} (POS App)
+                      1. شاشة كاشير {actTheme.shortTitleAr}
                     </h3>
                     <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       {businessType === 'gym_fitness'
-                        ? 'أبلكيشن مخصص لكاشير الجيم فقط (تفعيل العضويات، رادار الواتساب، بوابة الحضور، البروتين بار، وإغلاق الوردية). معزول تماماً عن لوحة الإدارة.'
+                        ? 'تطبيق مخصص لكاشير الجيم فقط (تفعيل العضويات، رادار الواتساب، بوابة الحضور، البروتين بار، وإغلاق الوردية). معزول تماماً عن لوحة الإدارة.'
                         : businessType === 'electrical_hardware'
-                        ? 'أبلكيشن مخصص لكاشير معرض الكهرباء (البيع بالمتر واللفة، شهادة الضمان، الباركود، وإغلاق الوردية). معزول تماماً عن الإدارة.'
+                        ? 'تطبيق مخصص لكاشير معرض الكهرباء (البيع بالمتر واللفة، شهادة الضمان، الباركود، وإغلاق الوردية). معزول تماماً عن الإدارة.'
                         : businessType === 'bookstore_stationary'
-                        ? 'أبلكيشن مخصص لكاشير المكتبة (حاسبة التصوير والطباعة، باركود الكتب والقرطاسية، وإغلاق الوردية). معزول تماماً عن الإدارة.'
+                        ? 'تطبيق مخصص لكاشير المكتبة (حاسبة التصوير والطباعة، باركود الكتب والقرطاسية، وإغلاق الوردية). معزول تماماً عن الإدارة.'
                         : businessType === 'perfumery'
-                        ? 'أبلكيشن مخصص لكاشير العطور (معمل تركيب الزجاجات بالجرام والتركيز، أرشيف خلطات العملاء، واستيكر الزجاجة). معزول تماماً عن الإدارة.'
+                        ? 'تطبيق مخصص لكاشير العطور (معمل تركيب الزجاجات بالجرام والتركيز، أرشيف خلطات العملاء، واستيكر الزجاجة). معزول تماماً عن الإدارة.'
                         : businessType === 'produce_market'
-                        ? 'أبلكيشن مخصص لكاشير الخضار والفاكهة (باركود الميزان، البيع بالوزن أو بمبلغ، وبوكسات العائلة). معزول تماماً عن الإدارة.'
+                        ? 'تطبيق مخصص لكاشير الخضار والفاكهة (باركود الميزان، البيع بالوزن أو بمبلغ، وبوكسات العائلة). معزول تماماً عن الإدارة.'
                         : businessType === 'beauty_salon'
-                        ? 'أبلكيشن مخصص لريسبشن وكاشير الصالون (حجز المواعيد، ربط الخدمة بالمتخصص/المصفف، وباكيدجات العروسة والعريس). معزول تماماً عن الإدارة.'
+                        ? 'تطبيق مخصص لريسبشن وكاشير الصالون (حجز المواعيد، ربط الخدمة بالمتخصص/المصفف، وباكيدجات العروسة والعريس). معزول تماماً عن الإدارة.'
                         : businessType === 'patisserie_sweets'
-                        ? 'أبلكيشن مخصص لكاشير الحلواني والباتيسري (الميزان وخصم وزن العلبة الفارغة، علب التشكيل، حجز التورت وتأمين الاستاند، وتحويل الصاج). معزول تماماً عن الإدارة.'
-                        : 'أبلكيشن مخصص للكاشير فقط (البيع، الفواتير، وإغلاق الوردية). معزول تماماً عن لوحة الإدارة والأرباح.'}
+                        ? 'تطبيق مخصص لكاشير الحلواني والباتيسري (الميزان وخصم وزن العلبة الفارغة، علب التشكيل، حجز التورت وتأمين الاستاند، وتحويل الصاج). معزول تماماً عن الإدارة.'
+                        : 'تطبيق مخصص للكاشير فقط (البيع، الفواتير، وإغلاق الوردية). معزول تماماً عن لوحة الإدارة والأرباح.'}
                     </p>
-                    <div
-                      dir="ltr"
-                      className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
-                    >
-                      ?app=pos&activity={businessType}
-                    </div>
                   </div>
 
                   <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -602,7 +596,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Admin Console App */}
+                {/* 2. Management App */}
                 <div
                   className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
                     dedicatedMode === 'admin'
@@ -620,17 +614,11 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                      2. ويب أبلكيشن إدارة {actTheme.shortTitleAr}
+                      2. لوحة إدارة {actTheme.shortTitleAr} للمالك
                     </h3>
                     <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                      ويب أبلكيشن سحابي يفتح من أي متصفح على موبايل أو لابتوب المالك لمتابعة مبيعات وأرباح وتقارير {actTheme.shortTitleAr} لحظياً.
+                      لوحة متابعة سحابية تفتح من أي متصفح على موبايل أو لابتوب المالك لمتابعة مبيعات وأرباح وتقارير {actTheme.shortTitleAr} لحظياً.
                     </p>
-                    <div
-                      dir="ltr"
-                      className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
-                    >
-                      ?app=admin&activity={businessType}
-                    </div>
                   </div>
 
                   <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -704,17 +692,11 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                      3. تطبيق المطبخ (KDS App)
+                      3. شاشة المطبخ وتحضير الطلبات
                     </h3>
                     <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       شاشة تحضير الطلبات الفورية للمطبخ والبار بملء الشاشة، تستقبل الطلبات من الكاشير لحظياً مع تنبيهات صوتية.
                     </p>
-                    <div
-                      dir="ltr"
-                      className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
-                    >
-                      ?app=kds
-                    </div>
                   </div>
 
                   <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -737,7 +719,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleCopyUrl(kdsAppUrl, 'تطبيق شاشة المطبخ KDS')}
+                        onClick={() => handleCopyUrl(kdsAppUrl, 'شاشة المطبخ وتحضير الطلبات')}
                         className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -747,7 +729,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         type="button"
                         onClick={() =>
                           setShowQrFor({
-                            label: 'تطبيق شاشة المطبخ (Kitchen KDS)',
+                            label: 'شاشة المطبخ وتحضير الطلبات',
                             url: kdsAppUrl,
                           })
                         }
@@ -862,9 +844,9 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     }
                     className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   >
-                    <option value="cashier_pos">جهاز كاشير (POS)</option>
-                    <option value="kitchen_kds">شاشة مطبخ (KDS)</option>
-                    <option value="admin_console">جهاز إدارة (Console)</option>
+                    <option value="cashier_pos">جهاز كاشير</option>
+                    <option value="kitchen_kds">شاشة مطبخ</option>
+                    <option value="admin_console">جهاز إدارة ومالك</option>
                   </select>
                 </div>
 

@@ -22,8 +22,10 @@ import { calculateOrderTaxes } from '../src/utils/taxAndEInvoicingEngine';
 import { calculateShiftExpectedSummary } from '../src/services/posService';
 import {
   getEffectiveOrderTotal,
+  getOrderCardCollection,
   getOrderCashCollection,
   getOrderCreditReceivable,
+  getOrderWalletCollection,
   isOrderCountableSale,
 } from '../src/utils/accountingEngine';
 import { buildCompletedInvoice } from '../src/services/invoiceService';
@@ -409,6 +411,69 @@ test('buildCompletedInvoice reads sector and salon-gender scoped aggregator comm
       (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
     }
   }
+});
+
+test('terminal-prefixed invoice numbers prevent offline cross-terminal collisions & keep Credit Notes unique', async () => {
+  const { getNextSequentialInvoiceNumber } = await import('../src/services/invoiceService');
+  const { generateOfficialCreditNote } = await import('../src/utils/taxAndEInvoicingEngine');
+
+  const invPos1 = getNextSequentialInvoiceNumber([], 2026, 'POS1');
+  const invPos2 = getNextSequentialInvoiceNumber([], 2026, 'POS2');
+
+  assertEqual(invPos1, 'INV-POS1-2026-00001', 'POS1 first sequential number');
+  assertEqual(invPos2, 'INV-POS2-2026-00001', 'POS2 first sequential number');
+  assertEqual(invPos1 !== invPos2, true, 'concurrent offline terminals do not collide');
+
+  const invPos1Next = getNextSequentialInvoiceNumber([invoice({ orderNumber: invPos1 })], 2026, 'POS1');
+  assertEqual(invPos1Next, 'INV-POS1-2026-00002', 'POS1 increments independently of POS2');
+
+  const cn1 = generateOfficialCreditNote(invoice({ orderNumber: invPos1 }), 'Admin', 'Refund');
+  const cn2 = generateOfficialCreditNote(invoice({ orderNumber: invPos2 }), 'Admin', 'Refund');
+  assertEqual(cn1.orderNumber, 'CN-POS1-2026-00001', 'CN preserves POS1 terminal tag');
+  assertEqual(cn2.orderNumber, 'CN-POS2-2026-00001', 'CN preserves POS2 terminal tag');
+  assertEqual(cn1.orderNumber !== cn2.orderNumber, true, 'credit notes across terminals stay distinct');
+});
+
+test('card, wallet, and split collections reconcile both cash-outflow and non-cash partial refunds', () => {
+  const cardNonCashRefund = invoice({
+    total: 300,
+    paymentMethod: 'card',
+    partialRefundAmount: 80,
+    partialRefundCashOutflow: 0,
+  });
+  assertMoney(getOrderCardCollection(cardNonCashRefund), 220, 'card non-cash partial refund');
+  assertMoney(getOrderCashCollection(cardNonCashRefund), 0, 'card non-cash refund cash collection');
+
+  const cardCashDrawerRefund = invoice({
+    total: 300,
+    paymentMethod: 'mada',
+    partialRefundAmount: 80,
+    partialRefundCashOutflow: 80,
+  });
+  assertMoney(getOrderCardCollection(cardCashDrawerRefund), 300, 'card keeps full charge when refunded from drawer');
+  assertMoney(getOrderCashCollection(cardCashDrawerRefund), -80, 'drawer reflects 80 cash payout');
+
+  const walletNonCashRefund = invoice({
+    total: 250,
+    paymentMethod: 'instapay',
+    partialRefundAmount: 50,
+    partialRefundCashOutflow: 0,
+  });
+  assertMoney(getOrderWalletCollection(walletNonCashRefund), 200, 'instapay non-cash partial refund');
+
+  const splitCashRefund = invoice({
+    total: 100,
+    paymentMethod: 'split',
+    splitCashAmount: 40,
+    splitCardAmount: 60,
+    partialRefundAmount: 50,
+    partialRefundCashOutflow: 50,
+  });
+  assertMoney(
+    getOrderCashCollection(splitCashRefund) + getOrderCardCollection(splitCashRefund),
+    getEffectiveOrderTotal(splitCashRefund),
+    'split cash+card reconciles to effective total'
+  );
 });
 
 suite.run();

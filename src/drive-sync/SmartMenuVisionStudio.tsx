@@ -310,7 +310,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     if (!file) return;
     setAnalyzeError('');
     try {
-      const label = slot === 'front' ? 'صورة الوجه (Front)' : 'صورة الظهر (Back)';
+      const label = slot === 'front' ? 'صورة الوجه (الأمامي)' : 'صورة الظهر (الخلفي)';
       const page = await readFileAsPagePayload(file, slot, label);
       if (slot === 'front') {
         setFrontPage(page);
@@ -716,7 +716,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
               className="h-9 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>فتح ملف (.hesbamenu)</span>
+              <span>فتح ملف منيو جاهز</span>
             </button>
             <input
               ref={importMenuFileRef}
@@ -833,7 +833,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-slate-900">
-                ١. صورة الوجه (Front)
+                ١. صورة الوجه (الأمامي)
               </span>
               {frontPage && (
                 <button
@@ -865,7 +865,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
                   </div>
                 )}
                 <div className="text-[11px] text-slate-600 font-mono tabular-nums truncate">
-                  {frontPage.fileName} · {frontPage.sizeKb} KB
+                  {frontPage.fileName} · {frontPage.sizeKb} ك.ب
                 </div>
               </div>
             ) : (
@@ -894,7 +894,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-slate-900">
-                ٢. صورة الظهر (Back)
+                ٢. صورة الظهر (الخلفي)
               </span>
               {backPage && (
                 <button
@@ -926,7 +926,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
                   </div>
                 )}
                 <div className="text-[11px] text-slate-600 font-mono tabular-nums truncate">
-                  {backPage.fileName} · {backPage.sizeKb} KB
+                  {backPage.fileName} · {backPage.sizeKb} ك.ب
                 </div>
               </div>
             ) : (
@@ -1117,7 +1117,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
                 className="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5 text-slate-700" />
-                <span>تحميل باقة منيو (.hesbamenu)</span>
+                <span>تحميل ملف المنيو الجاهز</span>
               </button>
 
               {activePreloadedMenu ? (

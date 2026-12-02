@@ -147,6 +147,12 @@ import {
   saveSnapshotToVault,
   triggerLocalFileBackupDownload,
   isAutoBackupOnZReportEnabled,
+  partitionOrdersForHotStorage,
+  partitionAuditLogsForHotStorage,
+  loadArchivedRecords,
+  replaceArchivedRecords,
+  mergeArchivedRecords,
+  removeArchivedRecordById,
 } from './utils/offlineStorageProtection';
 import {
   HesbaMenuCatalogPackage,
@@ -157,6 +163,7 @@ import {
   WebStoreSyncStateResponse,
   WebStoreSyncPayload,
   SyncVersionConflictError,
+  SyncRoomNotFoundError,
   getSavedWebStoreSyncSession,
   saveWebStoreSyncSession,
   fetchWebStoreSyncState,
@@ -217,9 +224,12 @@ import {
   sumMoney,
 } from './utils/money';
 import {
+  getExpenseTimestampMs,
+  getLastClosedShiftTimestampMs,
   getOpenShiftDrawerExpenses,
   getOrderCashCollection,
   getOrderItemUnitCost,
+  isDrawerFundedExpense,
   TreasuryVaultId,
 } from './utils/accountingEngine';
 import {
@@ -367,7 +377,7 @@ export default function App() {
       },
       {
         id: 'dev-kds-main',
-        name: 'شاشة المطبخ والبار (KDS)',
+        name: 'شاشة المطبخ والبار',
         deviceType: 'kitchen_kds',
         branchId: INITIAL_BRANCHES[0].id,
         branchName: INITIAL_BRANCHES[0].name,
@@ -378,7 +388,7 @@ export default function App() {
       },
       {
         id: 'dev-admin-owner',
-        name: 'تطبيق الإدارة والمالك (Console)',
+        name: 'تطبيق الإدارة والمالك',
         deviceType: 'admin_console',
         branchId: INITIAL_BRANCHES[0].id,
         branchName: INITIAL_BRANCHES[0].name,
@@ -759,11 +769,29 @@ export default function App() {
         persistCustomCategoriesSafely(customCategories, activeMode, activeSalonGender);
       } catch (_e) {}
       try {
-        writeEncryptedJson(
-          `hesba_orders_v5_${suffix}`,
-          orders.filter((o) => isOrderMatchingMode(o, activeMode, activeSalonGender)),
-          serial
+        const scopedOrders = orders.filter((o) =>
+          isOrderMatchingMode(o, activeMode, activeSalonGender)
         );
+        let { hotOrders, archivedOrders } = partitionOrdersForHotStorage(scopedOrders, {
+          hotWindowDays: 60,
+          maxHotCount: 250,
+        });
+        try {
+          writeEncryptedJson(`hesba_orders_v5_${suffix}`, hotOrders, serial);
+        } catch (_quotaErr) {
+          const tight = partitionOrdersForHotStorage(scopedOrders, {
+            hotWindowDays: 14,
+            maxHotCount: 60,
+          });
+          hotOrders = tight.hotOrders;
+          archivedOrders = tight.archivedOrders;
+          writeEncryptedJson(`hesba_orders_v5_${suffix}`, hotOrders, serial);
+        }
+        if (hydratedArchiveScopesRef.current.has(suffix)) {
+          void replaceArchivedRecords(suffix, 'orders', archivedOrders);
+        } else if (archivedOrders.length > 0) {
+          void mergeArchivedRecords(suffix, 'orders', archivedOrders);
+        }
       } catch (_e) {}
       writeEncryptedJson(`hesba_suppliers_v5_${suffix}`, suppliers, serial);
       writeEncryptedJson(`hesba_expenses_v5_${suffix}`, expenses, serial);
@@ -775,7 +803,22 @@ export default function App() {
       writeEncryptedJson(`hesba_tables_v5_${suffix}`, tables, serial);
       writeEncryptedJson(`hesba_drivers_v5_${suffix}`, drivers, serial);
       writeEncryptedJson(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, serial);
-      writeEncryptedJson(`hesba_auditlogs_v5_${suffix}`, auditLogs, serial);
+      try {
+        let { hotLogs, archivedLogs } = partitionAuditLogsForHotStorage(auditLogs, 300);
+        try {
+          writeEncryptedJson(`hesba_auditlogs_v5_${suffix}`, hotLogs, serial);
+        } catch (_quotaErr) {
+          const tightLogs = partitionAuditLogsForHotStorage(auditLogs, 100);
+          hotLogs = tightLogs.hotLogs;
+          archivedLogs = tightLogs.archivedLogs;
+          writeEncryptedJson(`hesba_auditlogs_v5_${suffix}`, hotLogs, serial);
+        }
+        if (hydratedArchiveScopesRef.current.has(suffix)) {
+          void replaceArchivedRecords(suffix, 'auditlogs', archivedLogs);
+        } else if (archivedLogs.length > 0) {
+          void mergeArchivedRecords(suffix, 'auditlogs', archivedLogs);
+        }
+      } catch (_e) {}
       setRolePinHash('admin', adminPin);
       setRolePinHash('manager', managerPin);
       setRolePinHash('cashier', cashierPin);
@@ -987,6 +1030,7 @@ export default function App() {
   const [webSyncConnected, setWebSyncConnected] = useState<boolean>(false);
   const [webConnectedDevices, setWebConnectedDevices] = useState<WebSyncDevicePresence[]>([]);
   const isApplyingRemoteUpdateRef = React.useRef<boolean>(false);
+  const hydratedArchiveScopesRef = React.useRef<Set<string>>(new Set());
   const [hubsRevision, setHubsRevision] = useState<number>(0);
 
   type SyncCollectionWithTombstone =
@@ -1038,6 +1082,57 @@ export default function App() {
     } catch {}
     deletedRecordIdsRef.current = empty;
   }, [getSyncTombstoneStorageKey]);
+
+  // Hydrate cold-archived historical orders & audit logs from IndexedDB so reports stay 100% complete
+  React.useEffect(() => {
+    const activeMode = systemSetup.businessType || 'restaurant_cafe';
+    const activeGender =
+      systemSetup.salonGenderMode === 'women_salon' ? 'women_salon' : 'men_barber';
+    const suffix = getModeStorageKeySuffix(activeMode, activeGender);
+    let cancelled = false;
+
+    Promise.all([
+      loadArchivedRecords<Order>(suffix, 'orders'),
+      loadArchivedRecords<AuditLogEntry>(suffix, 'auditlogs'),
+    ])
+      .then(([archivedOrders, archivedLogs]) => {
+        if (cancelled) return;
+        hydratedArchiveScopesRef.current.add(suffix);
+        if (archivedOrders.length > 0) {
+          const deadOrders = deletedRecordIdsRef.current.orders;
+          const matchingArchived = archivedOrders.filter(
+            (o) =>
+              o &&
+              typeof o.id === 'string' &&
+              !deadOrders.has(o.id) &&
+              isOrderMatchingMode(o, activeMode, activeGender)
+          );
+          if (matchingArchived.length > 0) {
+            setOrders((prev) => {
+              const seen = new Set(prev.map((o) => o.id));
+              const extras = matchingArchived.filter((o) => !seen.has(o.id));
+              return extras.length > 0 ? [...prev, ...extras] : prev;
+            });
+          }
+        }
+        if (archivedLogs.length > 0) {
+          setAuditLogs((prev) => {
+            const seen = new Set(prev.map((l) => l.id));
+            const extras = archivedLogs.filter(
+              (l) => l && typeof l.id === 'string' && !seen.has(l.id)
+            );
+            return extras.length > 0 ? [...prev, ...extras] : prev;
+          });
+        }
+      })
+      .catch(() => {
+        hydratedArchiveScopesRef.current.add(suffix);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [systemSetup.businessType, systemSetup.salonGenderMode]);
 
   const persistSyncTombstones = React.useCallback(() => {
     try {
@@ -2029,8 +2124,13 @@ export default function App() {
           applyRemoteWebSyncState(res);
         }
       })
-      .catch(() => {
-        if (!cancelled) setWebSyncConnected(false);
+      .catch((err) => {
+        if (!cancelled) {
+          setWebSyncConnected(false);
+          if (err instanceof SyncRoomNotFoundError) {
+            setWebConnectedDevices([]);
+          }
+        }
       });
 
     const localDevId = getOrCreateWebSyncDeviceId();
@@ -2217,6 +2317,9 @@ export default function App() {
           } catch {
             // Will sync on next cycle if another concurrent conflict occurred
           }
+        } else if (err instanceof SyncRoomNotFoundError) {
+          setWebSyncConnected(false);
+          setWebConnectedDevices([]);
         }
       }
     }, 800);
@@ -2608,12 +2711,15 @@ export default function App() {
 
     const oldAmount = targetExp.amount;
     const diff = subtractMoney(newAmount, oldAmount);
-    const isDrawerExp =
-      targetExp.id.startsWith('exp-drawer-') ||
-      targetExp.id.startsWith('exp-close-') ||
-      targetExp.paymentMethod === 'كاش من الدرج';
+    const isDrawerExp = isDrawerFundedExpense(targetExp);
+    const targetBranch = targetExp.branch || activeBranch.name;
+    const lastClosedMs = getLastClosedShiftTimestampMs(zReports, targetBranch);
+    const expTs = getExpenseTimestampMs(targetExp);
+    const isOpenShiftExpense =
+      (!targetExp.branch || targetExp.branch === activeBranch.name) &&
+      (lastClosedMs <= 0 || (Number.isFinite(expTs) && expTs > lastClosedMs));
 
-    if (isDrawerExp && diff !== 0) {
+    if (isDrawerExp && isOpenShiftExpense && diff !== 0) {
       setDrawerPayoutsTotal((prev) => Math.max(0, addMoney(prev, diff)));
     }
 
@@ -2670,12 +2776,15 @@ export default function App() {
     const targetExp = expenses.find((e) => e.id === expenseId);
     if (!targetExp) return;
 
-    const isDrawerExp =
-      targetExp.id.startsWith('exp-drawer-') ||
-      targetExp.id.startsWith('exp-close-') ||
-      targetExp.paymentMethod === 'كاش من الدرج';
+    const isDrawerExp = isDrawerFundedExpense(targetExp);
+    const targetBranch = targetExp.branch || activeBranch.name;
+    const lastClosedMs = getLastClosedShiftTimestampMs(zReports, targetBranch);
+    const expTs = getExpenseTimestampMs(targetExp);
+    const isOpenShiftExpense =
+      (!targetExp.branch || targetExp.branch === activeBranch.name) &&
+      (lastClosedMs <= 0 || (Number.isFinite(expTs) && expTs > lastClosedMs));
 
-    if (isDrawerExp) {
+    if (isDrawerExp && isOpenShiftExpense) {
       setDrawerPayoutsTotal((prev) => Math.max(0, subtractMoney(prev, targetExp.amount)));
     }
 
@@ -3963,6 +4072,14 @@ export default function App() {
     }
     setOrders(result.nextInvoices);
     recordSyncDeletion('orders', [invoiceId]);
+    void removeArchivedRecordById(
+      getModeStorageKeySuffix(
+        systemSetup.businessType || 'restaurant_cafe',
+        systemSetup.salonGenderMode
+      ),
+      'orders',
+      invoiceId
+    );
     if (targetInvoice) {
       const wasActiveSale =
         targetInvoice.status !== 'refunded' && !targetInvoice.isRefundCreditNote;
@@ -5620,7 +5737,8 @@ export default function App() {
     supplierId: string,
     totalAmount: number,
     paidAmount: number,
-    grnItems: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[]
+    grnItems: { productId: string; quantity: number; unitCost: number; expiryDate?: string }[],
+    paymentMethodLabel?: string
   ): { ok: boolean; errorMessage?: string } => {
     if (!requireActivatedLicenseForOperation()) {
       return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
@@ -5669,6 +5787,21 @@ export default function App() {
       return next;
     });
     const supName = targetSup.companyName || targetSup.name;
+    const resolvedMethod = (paymentMethodLabel || '').trim() || 'الخزينة الرئيسية';
+    const pmLower = resolvedMethod.toLowerCase();
+    const resolvedVaultId: TreasuryVaultId =
+      pmLower.includes('بنك') || pmLower.includes('فيزا') || pmLower.includes('شيك')
+        ? 'bank_account'
+        : pmLower.includes('محفظ') ||
+          pmLower.includes('انستا') ||
+          pmLower.includes('إنستا') ||
+          pmLower.includes('instapay') ||
+          pmLower.includes('فودافون')
+        ? 'digital_wallet'
+        : pmLower.includes('درج')
+        ? 'cashier_drawer'
+        : 'main_safe';
+
     if (paidAmount > 0) {
       const nowIso = new Date().toISOString();
       const grnExpense: Expense = {
@@ -5679,8 +5812,8 @@ export default function App() {
         date: nowIso.split('T')[0],
         createdAtIso: nowIso,
         branch: activeBranch.name,
-        paymentMethod: 'الخزينة الرئيسية',
-        vaultId: 'main_safe',
+        paymentMethod: resolvedMethod,
+        vaultId: resolvedVaultId,
         approvedBy:
           userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
       };
@@ -5990,7 +6123,7 @@ export default function App() {
         {!licenseState.isActivated && (
           <div className="bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200 dark:border-amber-800/60">
             <div className="flex items-center gap-2">
-              <span className="hisba-status-pip pending shrink-0" />
+              <span className="md3-status-pip pending shrink-0" />
               <span>
                 وضع العرض والمعاينة فقط: يمكنك استكشاف الواجهات بحرية، ولكن إصدار الفواتير وتقفيل الورديات والحفظ الفعلي يتطلب كود تفعيل رسمي من المطور (م. محمد نبيل: 01151586158).
               </span>
@@ -6178,7 +6311,7 @@ export default function App() {
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
               <div className="mb-1.5 shrink-0 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold shadow-2xs">
                 <div className="flex items-center gap-2">
-                  <span className="hisba-status-pip online" />
+                  <span className="md3-status-pip online" />
                   <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
                 </div>
                 <button
@@ -7023,7 +7156,7 @@ export default function App() {
                 ? 'طباعة مباشرة وقص ورقي تلقائي بين فاتورة العميل والمطبخ'
                 : lastPrintToast.pendingKitchenHtml
                 ? 'تم فصل فاتورة العميل عن بون المطبخ — أتمم الطباعة أو اطبع المطبخ بضغطة'
-                : 'للطباعة الصامتة دون نافذة المتصفح، شغّل موصل الطباعة من الإعدادات'}
+                : 'يمكنك توصيل طابعة الشبكة أو USB من إعدادات الطابعة للطباعة الفورية'}
             </div>
           </div>
           {lastPrintToast.pendingKitchenHtml && (

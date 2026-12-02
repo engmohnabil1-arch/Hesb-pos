@@ -1,6 +1,7 @@
 import { BusinessActivityMode, Product } from '../types';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
+import { downloadCsvFile } from './csv';
 import {
   applySectorHubsSnapshot,
   collectSectorHubsSnapshot,
@@ -27,41 +28,24 @@ export function exportProductsToCsv(
     'حد النواقص (LowStock)',
   ];
 
-  const escapeCsvCell = (val: string | number | boolean | undefined): string => {
-    const str = val === undefined || val === null ? '' : String(val);
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
+  const rows = products.map((p) => [
+    p.id,
+    p.sku,
+    p.nameEg || p.nameAr,
+    p.category,
+    p.price,
+    p.cost,
+    p.stock,
+    p.unit,
+    p.barcode || '',
+    p.lowStockThreshold || 5,
+  ]);
 
-  const rows = products.map((p) =>
-    [
-      p.id,
-      p.sku,
-      p.nameEg || p.nameAr,
-      p.category,
-      p.price,
-      p.cost,
-      p.stock,
-      p.unit,
-      p.barcode || '',
-      p.lowStockThreshold || 5,
-    ]
-      .map(escapeCsvCell)
-      .join(',')
+  downloadCsvFile(
+    `hesba-${businessType}-catalog-${new Date().toISOString().slice(0, 10)}.csv`,
+    headers,
+    rows
   );
-
-  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `hesba-${businessType}-catalog-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }
 
 /**

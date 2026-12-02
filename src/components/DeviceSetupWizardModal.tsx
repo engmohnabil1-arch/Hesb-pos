@@ -204,7 +204,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     const rawToken = licenseKeyInput.trim();
     if (!rawToken) {
       setErrorMsg(
-        'يرجى إدخال كود التفعيل الموقّع (HSB2....) أو رفع ملف الترخيص (.hesbalic) أو جلبه سحابياً.'
+        'يرجى إدخال كود التفعيل المعتمد أو رفع ملف الترخيص أو جلبه سحابياً.'
       );
       return;
     }
@@ -275,7 +275,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
       setErrorMsg('');
     };
     reader.onerror = () => {
-      setErrorMsg('تعذر قراءة ملف الترخيص المحدد (.hesbalic).');
+      setErrorMsg('تعذر قراءة ملف الترخيص المحدد.');
     };
     reader.readAsText(file, 'UTF-8');
   };
@@ -287,7 +287,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     if (!check.valid) {
       setErrorMsg(
         check.errorMessage ||
-          'توكن فك القفل الموقّع (HSB2U....) غير صحيح أو غير مخصص لهذا الجهاز.'
+          'رمز فك القفل المعتمد غير صحيح أو غير مخصص لهذا الجهاز.'
       );
       return;
     }
@@ -295,7 +295,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     setShowUnlockPanel(false);
     setUnlockTokenInput('');
     setSuccessMsg(
-      'تم التحقق من التوقيع الرقمي وفك قفل القطاع — يمكنك الآن تفعيل وتثبيت قطاع جديد.'
+      'تم التحقق من الرمز المعتمد وفك قفل القطاع — يمكنك الآن تفعيل وتثبيت قطاع جديد.'
     );
   };
 
@@ -303,8 +303,8 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     <ModalShell
       isOpen={isOpen}
       onClose={onClose}
-      title="معالج تأسيس وقفل القطاع للجهاز (Setup Wizard)"
-      subtitle="اربط الجهاز بترخيص موقّع رقمياً وحدد وظيفة الشاشة ليتم قفل المنظومة عليه بدون رجوع لأي نشاط آخر"
+      title="معالج تأسيس وتجهيز الجهاز"
+      subtitle="اربط الجهاز برخصة معتمدة وحدد وظيفة الشاشة لتثبيت المنظومة على نشاطك التجاري"
       icon={<ShieldCheck className="h-4 w-4" />}
       maxWidthClass="max-w-4xl"
       footer={
@@ -342,7 +342,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               </div>
               <div>
                 <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                  سيريال هذا الجهاز (بصمة الهاردوير للترخيص):
+                  سيريال هذا الجهاز (الرقم التعريفي للترخيص):
                 </div>
                 <div
                   dir="ltr"
@@ -380,10 +380,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setErrorMsg('');
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                  title="فك قفل القطاع يتطلب توكن فك قفل موقّع (HSB2U) صادر من المطور"
+                  title="فك قفل القطاع يتطلب رمز فك قفل معتمد صادر من الإدارة"
                 >
                   <Unlock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>فك القفل بتوكن موقّع</span>
+                  <span>فك القفل برمز معتمد</span>
                 </button>
               )}
             </div>
@@ -395,7 +395,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 htmlFor="wizard-unlock-token"
                 className="block text-xs font-bold text-amber-900 dark:text-amber-200"
               >
-                أدخل توكن فك القفل الموقّع (HSB2U....) لإلغاء ربط القطاع وإعادة التأسيس:
+                أدخل رمز فك القفل المعتمد لإلغاء ربط القطاع وإعادة التأسيس:
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -409,7 +409,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setUnlockTokenInput(e.target.value);
                     setErrorMsg('');
                   }}
-                  placeholder="HSB2U.<payload>.<signature>"
+                  placeholder="الصق رمز فك القفل المعتمد هنا..."
                   className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-amber-300 dark:border-amber-700 px-3 text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-amber-600"
                 />
                 <button
@@ -432,7 +432,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 1
               </span>
               <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
-                القطاع التجاري للجهاز (يُعتمد تلقائياً من شهادة الترخيص الموقّعة):
+                القطاع التجاري للجهاز (يُعتمد تلقائياً من شهادة الترخيص):
               </h3>
             </div>
             <StatusIndicator
@@ -567,7 +567,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               >
                 <ShoppingCart className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
                 <div>
-                  <div className="text-xs font-bold">شاشة الكاشير فقط (POS Only)</div>
+                  <div className="text-xs font-bold">شاشة الكاشير فقط</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
                       selectedRole === 'pos' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
@@ -614,7 +614,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               >
                 <ChefHat className="h-5 w-5 shrink-0 mt-0.5 text-orange-500" />
                 <div>
-                  <div className="text-xs font-bold">شاشة المطبخ والبار (KDS)</div>
+                  <div className="text-xs font-bold">شاشة المطبخ والبار</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
                       selectedRole === 'kds' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
@@ -689,7 +689,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   htmlFor="setup-admin-pin"
                   className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                 >
-                  تعيين PIN جديد للمالك/المدير عند التأسيس (اختياري - يُخزن كبصمة مشفرة فقط):
+                  تعيين كلمة سر جديدة للمالك/المدير عند التأسيس (اختياري):
                 </label>
                 <input
                   id="setup-admin-pin"
@@ -698,7 +698,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   maxLength={8}
                   value={newAdminPinInput}
                   onChange={(e) => setNewAdminPinInput(e.target.value.replace(/\D/g, ''))}
-                  placeholder="اتركه فارغاً للإبقاء على البصمة الحالية"
+                  placeholder="اتركه فارغاً للإبقاء على كلمة السر الحالية"
                   className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
@@ -707,7 +707,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   htmlFor="setup-cashier-pin"
                   className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                 >
-                  تعيين PIN جديد للكاشير عند التأسيس (اختياري - يُخزن كبصمة مشفرة فقط):
+                  تعيين كلمة سر جديدة للكاشير عند التأسيس (اختياري):
                 </label>
                 <input
                   id="setup-cashier-pin"
@@ -716,14 +716,13 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   maxLength={8}
                   value={newCashierPinInput}
                   onChange={(e) => setNewCashierPinInput(e.target.value.replace(/\D/g, ''))}
-                  placeholder="اتركه فارغاً للإبقاء على البصمة الحالية"
+                  placeholder="اتركه فارغاً للإبقاء على كلمة السر الحالية"
                   className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
           </div>
 
-          {/* STEP 4: ED25519 SIGNED ACTIVATION & LOCK */}
           <div className="md3-card border-emerald-600/40 dark:border-emerald-500/40 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -731,7 +730,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   3
                 </span>
                 <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
-                  التفعيل الرقمي الموقّع (Ed25519) وقفل الجهاز:
+                  التفعيل المعتمد وتثبيت الجهاز:
                 </h3>
               </div>
 
@@ -756,7 +755,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5 shrink-0" />
-                  <span>رفع ملف (.hesbalic)</span>
+                  <span>رفع ملف الترخيص</span>
                 </button>
                 <input
                   ref={fileInputRef}
@@ -773,7 +772,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 htmlFor="setup-license-key"
                 className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
               >
-                كود التفعيل الموقّع من سلطة التراخيص (يتعرف تلقائياً على القطاع ويقفله):
+                كود التفعيل المعتمد (يتعرف تلقائياً على النشاط ويثبّته):
               </label>
               <div className="relative">
                 <Key className="absolute right-3 top-3 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -789,7 +788,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setLicenseKeyInput(e.target.value);
                     setErrorMsg('');
                   }}
-                  placeholder="HSB2.<payload>.<signature>"
+                  placeholder="الصق كود التفعيل المعتمد هنا..."
                   className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] pr-9 pl-4 py-2.5 text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)] break-all focus:outline-none focus:border-[var(--md-sys-color-primary)] resize-none"
                 />
               </div>

@@ -391,7 +391,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                   <a
                     href={`https://wa.me/${ownerWaPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
                       [
-                        `🔒 *تقرير تقفيل الوردية (Z-Report) — ${currentBranch.name}*`,
+                        `🔒 *تقرير تقفيل الوردية — ${currentBranch.name}*`,
                         `👤 الكاشير: ${cashierName}`,
                         `📅 التوقيت: ${new Date().toLocaleString('ar-EG')}`,
                         `━━━━━━━━━━━━━━━━`,
@@ -427,7 +427,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     type="button"
                     onClick={() => {
                       const msg = [
-                        `🔒 *تقرير تقفيل الوردية (Z-Report) — ${currentBranch.name}*`,
+                        `🔒 *تقرير تقفيل الوردية — ${currentBranch.name}*`,
                         `👤 الكاشير: ${cashierName}`,
                         `💵 الكاش المسلَّم: ${formatCurrency(actualCash, currency, dialect)}`,
                         `💳 الفيزا: ${formatCurrency(actualVisa, currency, dialect)}`,
@@ -920,7 +920,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                 </div>
               </div>
 
-              {/* STEP 3: Automatic Summary of Entered Amounts + Notes (Obsidian Command Card Preserved) */}
+              {/* STEP 3: Automatic Summary of Entered Amounts + Notes */}
               <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 space-y-3 border border-white/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -988,7 +988,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="ملاحظات إضافية عند تسليم الوردية (اختياري)..."
-                    className="hesba-obsidian-input w-full h-10 rounded-2xl bg-[#162032] border border-white/15 px-3.5 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+                    className="md3-dark-input w-full h-10 rounded-2xl bg-[#162032] border border-white/15 px-3.5 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
               </div>

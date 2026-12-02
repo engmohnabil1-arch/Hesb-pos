@@ -34,7 +34,7 @@ import {
   getCartItemUnitPrice,
 } from '../types';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
-import { CarbonKpiGrid, MetricCell, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
+import { Md3KpiGrid, MetricCell, ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import { formatCurrency } from '../utils/formatters';
 import { DiningTableGraphic, RealTableIcon } from './DiningTableGraphic';
 import {
@@ -478,8 +478,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
           )}
         </div>
       )}
-      {/* Top Stats Hairline-Divided Carbon Strip */}
-      <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
+      {/* Top Stats Hairline-Divided M3 Strip */}
+      <Md3KpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
         <MetricCell
           label="إجمالي الطاولات"
           value={totalTables}
@@ -508,7 +508,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
           tone="obsidian"
           icon={<Receipt className="h-4 w-4" />}
         />
-      </CarbonKpiGrid>
+      </Md3KpiGrid>
 
       {/* Filter and Table Management Bar */}
       <div className="md3-card p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">

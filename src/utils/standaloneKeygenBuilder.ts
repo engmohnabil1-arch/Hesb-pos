@@ -62,7 +62,7 @@ export function buildStandaloneSalesPlaybookHtml(): string {
       title: '1️⃣ قطاع المطاعم والمشويات والتيك أواي (RST)',
       pain: 'أوردر سقط في المطبخ، لحمة وفراخ بتستهلك من غير حساب دقيق، وطيارين الدليفري آخر اليوم حسابهم بيتلخبط.',
       pitch:
-        '«يا حاج، وجع دماغ أي مطعم في 3 حاجات: أوردر سقط في المطبخ، لحمة وفراخ بتستهلك من غير ما تعرف راحت فين، وطيارين الدليفري آخر اليوم حسابهم بيتلخبط.\nفي سيستم (حِسبة للمطاعم):\n• أول ما الكاشير يضرب الأوردر بيسمع في نفس اللحظة على شاشة المطبخ بصوت جرس وتايمر.\n• كل ساندوتش أو وجبة مربوطة بالريسبي (BOM) بتخصم اللحمة والعيش والصوص بالجرام تلقائياً من المخزن.\n• ممنوع الكاشير يلغي صنف بعد ما اتطبع للمطبخ إلا بباسوردك إنت شخصياً مع تحديد (مرتجع للمخزن ولا هالك).\n• شاشة طاولات تفاعلية وتقسيم شيك ودليفري بيحسب عهدة كل طيار بالمليم.»',
+        '«يا حاج، وجع دماغ أي مطعم في 3 حاجات: أوردر سقط في المطبخ، لحمة وفراخ بتستهلك من غير ما تعرف راحت فين، وطيارين الدليفري آخر اليوم حسابهم بيتلخبط.\nفي سيستم (حِسبة للمطاعم):\n• أول ما الكاشير يضرب الأوردر بيسمع في نفس اللحظة على شاشة المطبخ بصوت جرس وتايمر.\n• كل ساندوتش أو وجبة مربوطة بوصفة المكونات بتخصم اللحمة والعيش والصوص بالجرام تلقائياً من المخزن.\n• ممنوع الكاشير يلغي صنف بعد ما اتطبع للمطبخ إلا بباسوردك إنت شخصياً مع تحديد (مرتجع للمخزن ولا هالك).\n• شاشة طاولات تفاعلية وتقسيم شيك ودليفري بيحسب عهدة كل طيار بالمليم.»',
     },
     {
       code: 'CAF',
@@ -317,19 +317,19 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '      <div class="highlight-box">ربط مباشر يستقبل أوردر منصة التوصيل فور اعتماده، فيتم إدراجه كفاتورة كاشير معتمدة أوتوماتيكياً، وبث بون التحضير فوراً لشاشة المطبخ KDS وطابعة البون، وخصم مكونات المخزن والريسبي لحظياً دون لمس لوحة المفاتيح.</div>',
     '      <div class="step-grid">',
     '        <div class="step-card">',
-    '          <div class="step-num">الطريقة 01 · السحابية</div>',
-    '          <div class="step-title">ربط API السحابي (Webhooks)</div>',
-    '          <div class="step-desc">استقبال إشعار الأوردر فورياً عبر Webhooks من بوابة المنصة مباشرة لكاشير وإدارة حِسبة، ليدخل في ثانية واحدة للمطبخ وحسابات اليومية.</div>',
+    '          <div class="step-num">الطريقة 01 · الربط السحابي</div>',
+    '          <div class="step-title">استقبال تلقائي من منصات التوصيل</div>',
+    '          <div class="step-desc">استقبال إشعار الأوردر فورياً من بوابة المنصة مباشرة إلى كاشير حِسبة، ليدخل في ثانية واحدة للمطبخ وحسابات اليومية.</div>',
     '        </div>',
     '        <div class="step-card">',
     '          <div class="step-num">الطريقة 02 · المسح الفوري</div>',
     '          <div class="step-title">مسح باركود إيصال الماكينة</div>',
-    '          <div class="step-desc">مسح الـ QR أو الباركود المطبوع على إيصال ماكينة التوصيل بكاميرا الكاشير أو قارئ 2D، فيقوم النظام بتفكيك الأصناف والأسعار وفتح الفاتورة بلمسة واحدة.</div>',
+    '          <div class="step-desc">مسح الـ QR أو الباركود المطبوع على إيصال ماكينة التوصيل بكاميرا الكاشير أو قارئ الباركود، فيقوم النظام بتفكيك الأصناف والأسعار وفتح الفاتورة بلمسة واحدة.</div>',
     '        </div>',
     '        <div class="step-card">',
-    '          <div class="step-num">الطريقة 03 · الجسر المحلي</div>',
-    '          <div class="step-title">جسر إشعارات تابلت الأندرويد</div>',
-    '          <div class="step-desc">تطبيق جسر مصغر على تابلت التوصيل يلتقط إشعار الأوردر فور وصوله ويرسله تلقائياً لكاشير وإدارة حِسبة عبر الشبكة المحلية (LAN) حتى بدون نت خارجي.</div>',
+    '          <div class="step-num">الطريقة 03 · الربط الداخلي</div>',
+    '          <div class="step-title">ربط إشعارات تابلت التوصيل</div>',
+    '          <div class="step-desc">استقبال إشعارات الأوردرات من تابلت التوصيل وإرسالها تلقائياً إلى كاشير حِسبة عبر شبكة المحل الداخلية حتى بدون إنترنت.</div>',
     '        </div>',
     '      </div>',
     '    </div>',
@@ -351,8 +351,8 @@ export function buildStandaloneDeliveryAggregatorBridgeHtml(): string {
     '  </div>',
     '  <div id="tab-setup" class="tab-content" style="display:none;">',
     '    <div class="card">',
-    '      <div class="card-title">مواصفات الـ Webhook المحلي لكاشير حِسبة</div>',
-    '      <div class="code-block">POST http://127.0.0.1:19100/delivery-order\nHeaders: Content-Type: application/json, X-Hesba-Auth: HSB-DELIVERY-2026\nPayload Example:\n{\n  "aggregator": "talabat",\n  "externalOrderId": "TB-89421",\n  "customerName": "أحمد إبراهيم",\n  "customerPhone": "01001234567",\n  "items": [\n    { "name": "ساندوتش زنجر سوبريم", "qty": 2, "price": 140, "notes": "بدون مايونيز" },\n    { "name": "بيبسي كانز 330 مل", "qty": 2, "price": 25 }\n  ],\n  "total": 330,\n  "deliveryFee": 20,\n  "aggregatorCommission": 45,\n  "paymentType": "aggregator_online_wallet"\n}</div>',
+    '      <div class="card-title">خطوات ربط جهاز التوصيل بكاشير حِسبة</div>',
+    '      <div class="highlight-box">١. تأكد أن تابلت التوصيل وجهاز الكاشير متصلان على نفس شبكة المحل (Wi-Fi).<br />٢. فعّل استقبال أوردرات التوصيل من إعدادات أجهزة الكاشير داخل البرنامج.<br />٣. امسح باركود الربط السريع أو أدخل رمز المتجر ليتم ترحيل الأوردرات والعمولات للمطبخ واليومية تلقائياً.</div>',
     '    </div>',
     '  </div>',
     '</div>',
@@ -885,8 +885,8 @@ export async function buildStandaloneBundleHtmlString(
     dedicatedModeVal = 'admin';
     sessionRoleVal = 'admin';
   } else if (target === 'kds') {
-    fileName = `Hesba-Kitchen-KDS-${actMeta.code}.html`;
-    pageTitle = `شاشة المطبخ والبار (KDS) — ${actMeta.labelAr}`;
+    fileName = `Hesba-Kitchen-${actMeta.code}.html`;
+    pageTitle = `شاشة المطبخ والبار — ${actMeta.labelAr}`;
     dedicatedModeVal = 'kds';
     sessionRoleVal = 'cashier';
   } else if (target === 'full') {

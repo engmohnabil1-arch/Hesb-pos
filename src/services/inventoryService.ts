@@ -36,13 +36,16 @@ export function hasCommittedTransaction(transactionKey: string): boolean {
 function resolveBomUnitConversionFactor(ingredientUnit: string, rawProductUnit: string): number {
   const ing = String(ingredientUnit || '').trim().toLowerCase();
   const raw = String(rawProductUnit || '').trim().toLowerCase();
-  const ingIsGram = ing === 'جرام' || ing === 'جم' || ing === 'g' || ing === 'gm' || ing === 'gram';
-  const rawIsKg = raw.includes('كيلو') || raw.includes('كجم') || raw === 'kg' || raw === 'kilo';
-  if (ingIsGram && rawIsKg) return 0.001;
 
-  const ingIsMl = ing === 'مل' || ing === 'مللي' || ing === 'ml';
-  const rawIsLiter = raw.includes('لتر') || raw === 'l' || raw === 'ltr' || raw === 'liter';
-  if (ingIsMl && rawIsLiter) return 0.001;
+  const isGram = (u: string) => u === 'جرام' || u === 'جم' || u === 'g' || u === 'gm' || u === 'gram';
+  const isKg = (u: string) => u.includes('كيلو') || u.includes('كجم') || u === 'kg' || u === 'kilo';
+  if (isGram(ing) && isKg(raw)) return 0.001;
+  if (isKg(ing) && isGram(raw)) return 1000;
+
+  const isMl = (u: string) => u === 'مل' || u === 'مللي' || u === 'ml';
+  const isLiter = (u: string) => u.includes('لتر') || u === 'l' || u === 'ltr' || u === 'liter';
+  if (isMl(ing) && isLiter(raw)) return 0.001;
+  if (isLiter(ing) && isMl(raw)) return 1000;
 
   return 1;
 }

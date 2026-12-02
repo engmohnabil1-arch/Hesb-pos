@@ -25,7 +25,7 @@ interface AboutSoftwareViewProps {
 
 const OFFICIAL_COMPANY_INFO = {
   companyName: 'حِسبة للأنظمة الذكية والحلول البرمجية',
-  companyTagline: 'نظام نقاط البيع والإدارة المحاسبية والمخزنية المتكاملة (POS & ERP)',
+  companyTagline: 'نظام نقاط البيع والإدارة المحاسبية والمخزنية المتكاملة',
   developerName: 'م. محمد نبيل',
   developerTitle: 'المؤسس والمدير التنفيذي — هندسة الأنظمة المحاسبية ونقاط البيع',
   addressAr: 'جمهورية مصر العربية — القاهرة',
@@ -45,9 +45,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
     SOFTWARE_BRANDS.find((b) => b.id === softwareBrandId) || SOFTWARE_BRANDS[0];
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [playStoreModalTab, setPlayStoreModalTab] = useState<
-    'privacy' | 'playstore' | null
-  >(null);
+  const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
 
   const handleCopy = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -336,7 +334,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
           </a>
           <button
             type="button"
-            onClick={() => setPlayStoreModalTab('privacy')}
+            onClick={() => setShowPrivacyModal(true)}
             className="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] py-2 px-4 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <FileText className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
@@ -346,10 +344,8 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
       </div>
 
       <PrivacyAndPlayStoreModal
-        isOpen={playStoreModalTab !== null}
-        onClose={() => setPlayStoreModalTab(null)}
-        initialTab="privacy"
-        showPlayStoreGuideTab={false}
+        isOpen={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
       />
     </div>
   );

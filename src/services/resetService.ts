@@ -90,6 +90,7 @@ const LEDGER_AND_OP_EXACT_KEYS = [
 
 const LEDGER_AND_OP_KEY_PREFIXES = [
   'hisba_invoice_seq_v1',
+  'hisba_invoice_seq_v2_',
   'hisba_shift_seq_v1',
   'hisba_exchange_credit_v1_',
   'hisba_wholesale_ledger_v1_',
@@ -103,6 +104,8 @@ const LEDGER_AND_OP_KEY_PREFIXES = [
   'hisba_salon_appointments_v2_',
   'hisba_salon_appointments_hub_v1_',
   'hisba_gym_members_v1_',
+  'hisba_gym_alert_days_v1_',
+  'hisba_patisserie_cake_orders_v1_',
   'hisba_perfume_formulas_v1_',
   'hisba_perfume_oil_drums_v1_',
   'hisba_produce_spoilage_v1_',
@@ -141,6 +144,7 @@ const FACTORY_ONLY_REMOVABLE_EXACT_KEYS = [
   'bunni_cashier_pin_v1',
   'hisba_web_sync_session_v1',
   'hisba_cloud_store_code_v1',
+  'hisba_terminal_code_v1',
 ];
 
 const FACTORY_ONLY_REMOVABLE_PREFIXES = [
@@ -348,6 +352,7 @@ export async function executeDemoDataReset(
     localStorage.setItem(`hisba_salon_appointments_v2_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_salon_appointments_hub_v1_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_gym_members_v1_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_patisserie_cake_orders_v1_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_perfume_formulas_v1_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_perfume_oil_drums_v1_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_produce_spoilage_v1_${activeSuffix}`, '[]');

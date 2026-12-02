@@ -141,7 +141,6 @@ export function getLatestCoreSourceState(rootDir: string): CoreSourceFreshness {
     path.join(rootDir, 'vite.config.ts'),
     path.join(rootDir, 'package.json'),
     path.join(rootDir, 'scripts', 'privateCoreBuilder.ts'),
-    path.join(rootDir, 'scripts', 'prepare-native-dist.ts'),
     path.join(rootDir, 'developer-vault', 'Hesba-Private-Authority.html'),
   ];
 
@@ -314,7 +313,7 @@ export async function buildPrivateCoreTemplateBin(
 
   const activePublicKeyHex = resolveActiveLicensePublicKeyHex(rootDir);
 
-  // Inject public verification key and duplicate erp-core.html -> index.html for Capacitor/Electron
+  // Inject public verification key and duplicate erp-core.html -> index.html for standalone bundles
   const builtErpHtmlPath = path.join(erpDistDir, 'erp-core.html');
   const nativeIndexHtmlPath = path.join(erpDistDir, 'index.html');
   if (fs.existsSync(builtErpHtmlPath)) {
@@ -329,7 +328,7 @@ export async function buildPrivateCoreTemplateBin(
     fs.copyFileSync(builtErpHtmlPath, nativeIndexHtmlPath);
   }
 
-  // Mirror static PWA/brand icons into erp-dist so native Android/Windows shells always have icons
+  // Mirror static PWA/brand icons into erp-dist for standalone PWA bundles
   for (const iconName of [
     'favicon.ico',
     'pwa-192x192.png',

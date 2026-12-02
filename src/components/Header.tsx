@@ -157,6 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [, setHubSyncRevision] = useState(0);
   const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   const notifMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,8 +170,15 @@ export const Header: React.FC<HeaderProps> = ({
         setIsNotifOpen(false);
       }
     };
+    const handleHubChanged = () => setHubSyncRevision((prev) => prev + 1);
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('hesba-hubs-updated', handleHubChanged);
+    window.addEventListener('hesba-hub-local-mutated', handleHubChanged);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('hesba-hubs-updated', handleHubChanged);
+      window.removeEventListener('hesba-hub-local-mutated', handleHubChanged);
+    };
   }, []);
 
   const isCashier = userRole === 'cashier';
@@ -260,18 +268,33 @@ export const Header: React.FC<HeaderProps> = ({
 
   if (!isCashier && businessType === 'gym_fitness') {
     let gymRenewalsCount = 0;
+    let resolvedAlertDays = 3;
     try {
-      const parsedMembers = readSectorScopedHubState<Array<{ endDate?: string }> | null>(
-        'hisba_gym_members_v1',
+      const savedDaysRaw = readSectorScopedHubState<number | string | null>(
+        'hisba_gym_alert_days_v1',
         'gym_fitness',
         null
       );
+      const parsedDays =
+        typeof savedDaysRaw === 'number'
+          ? savedDaysRaw
+          : parseInt(String(savedDaysRaw ?? ''), 10);
+      if (Number.isFinite(parsedDays) && parsedDays > 0) {
+        resolvedAlertDays = parsedDays;
+      }
+
+      const parsedMembers = readSectorScopedHubState<
+        Array<{ endDate?: string; isFrozen?: boolean }> | null
+      >('hisba_gym_members_v1', 'gym_fitness', null);
       if (Array.isArray(parsedMembers)) {
         const nowMs = Date.now();
         gymRenewalsCount = parsedMembers.filter((m) => {
-          if (!m?.endDate) return false;
-          const diffDays = Math.ceil((new Date(m.endDate).getTime() - nowMs) / 86400000);
-          return diffDays <= 3;
+          if (!m?.endDate || m.isFrozen) return false;
+          const endStr = m.endDate.includes('T') ? m.endDate : `${m.endDate}T23:59:59`;
+          const endMs = new Date(endStr).getTime();
+          if (!Number.isFinite(endMs)) return false;
+          const diffDays = Math.ceil((endMs - nowMs) / 86400000);
+          return diffDays <= resolvedAlertDays;
         }).length;
       } else if (!isDemoTransactionsClearedFor('gym_fitness')) {
         gymRenewalsCount = 3;
@@ -282,7 +305,9 @@ export const Header: React.FC<HeaderProps> = ({
       notifications.push({
         id: 'gym-renewals',
         title: `تنبيهات تجديد اشتراكات الأعضاء (${gymRenewalsCount} عضو)`,
-        subtitle: 'اشتراكات تنتهي خلال 72 ساعة — أرسل تذكير واتساب',
+        subtitle: `اشتراكات منتهية أو تنتهي خلال ${resolvedAlertDays} ${
+          resolvedAlertDays === 1 ? 'يوم' : 'أيام'
+        } — أرسل تذكير واتساب`,
         badge: `${gymRenewalsCount}`,
         tone: 'amber',
         targetTab: 'pos',
@@ -494,7 +519,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="text-[var(--md-sys-color-on-surface)] font-semibold">{hijriStr}</span>
           </div>
 
-          {/* M3 Segmented POS / Console Switcher */}
+          {/* M3 Segmented POS / Management Switcher */}
           {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
             <div className="md3-segmented">
               <button
@@ -532,7 +557,7 @@ export const Header: React.FC<HeaderProps> = ({
                     activeTab !== 'pos' ? 'text-[var(--md-sys-color-primary)]' : ''
                   }`}
                 />
-                <span className="hidden sm:inline">{isEn ? 'Console' : 'الإدارة'}</span>
+                <span className="hidden sm:inline">{isEn ? 'Management' : 'الإدارة'}</span>
               </button>
             </div>
           )}
@@ -906,7 +931,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
-          {/* Close Shift (Z-Report) */}
+          {/* Close Shift */}
           <button
             type="button"
             onClick={onOpenShiftClosing}
@@ -1053,7 +1078,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <div className="flex items-center gap-2.5">
                   <Lock className="h-4 w-4 shrink-0" />
-                  <span>{isEn ? 'Close Shift (Z-Report)' : 'إغلاق الوردية وجرد الدرج'}</span>
+                  <span>{isEn ? 'Close Shift' : 'إغلاق الوردية وجرد الدرج'}</span>
                 </div>
               </button>
 

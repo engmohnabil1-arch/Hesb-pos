@@ -2300,8 +2300,8 @@ export const PosView: React.FC<PosViewProps> = ({
               <Coins className="h-4 w-4" />
               <span>{drawerKickToast}</span>
             </div>
-            <span className="font-mono text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
-              ESC/POS
+            <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
+              الدرج
             </span>
           </div>
         )}
@@ -2566,7 +2566,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* RIGHT SIDE (RTL Col 1): M3 Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 pos-polaris-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -2762,6 +2762,8 @@ export const PosView: React.FC<PosViewProps> = ({
                 <PatisserieStudioHub
                   storeName={currentBranch.name}
                   products={products}
+                  businessType={businessType}
+                  salonGenderMode={salonGenderMode}
                   canViewProfits={
                     userRole !== 'cashier' || Boolean(permissions?.cashier?.canViewProfits)
                   }

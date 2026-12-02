@@ -208,7 +208,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             }`}
           >
             <Percent className="h-4 w-4 shrink-0" />
-            <span>الضرائب والفوترة الإلكترونية (ETA / ZATCA)</span>
+            <span>الضرائب والفاتورة الإلكترونية</span>
           </button>
 
           <button
@@ -415,7 +415,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       }`}
                     >
                       <Building2 className="h-4 w-4 shrink-0" />
-                      <span className="text-[11px]">مصر (ETA E-Receipt)</span>
+                      <span className="text-[11px]">مصر (الإيصال الإلكتروني)</span>
                       <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'eta_egypt' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         مصلحة الضرائب المصرية
                       </span>
@@ -431,7 +431,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       }`}
                     >
                       <QrCode className="h-4 w-4 shrink-0" />
-                      <span className="text-[11px]">السعودية (ZATCA Phase 1 & 2)</span>
+                      <span className="text-[11px]">السعودية (الفاتورة الضريبية)</span>
                       <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'zatca_sa' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         هيئة الزكاة والضريبة
                       </span>
@@ -551,7 +551,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                   <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
                     <div className="font-bold text-emerald-950 dark:text-emerald-200 text-xs flex items-center gap-1.5">
                       <QrCode className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>بيانات هيئة الزكاة والضريبة والجمارك (ZATCA TLV Base64 & Hash)</span>
+                      <span>بيانات هيئة الزكاة والضريبة والجمارك (الفاتورة الإلكترونية)</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
@@ -575,7 +575,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       </div>
                     </div>
                     <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                      يتم توليد باركود TLV Base64 مشفر بالحقول الـ 5 المعتمدة + تشفير SHA-256 Invoice Hash بصيغة UBL 2.1.
+                      يتم توليد رمز الاستجابة السريعة (QR) المعتمد والتوقيع الضريبي تلقائياً وفق اشتراطات هيئة الزكاة والضريبة والجمارك.
                     </p>
                   </div>
                 )}
@@ -584,11 +584,11 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                   <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2">
                     <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs flex items-center gap-1.5">
                       <Building2 className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
-                      <span>بيانات منظومة الإيصال الإلكتروني المصري (ETA E-Receipt)</span>
+                      <span>بيانات منظومة الإيصال الإلكتروني المصري</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">كود الفرع في منظومة الضرائب (Branch Code):</label>
+                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">كود الفرع في منظومة الضرائب:</label>
                         <input
                           type="text"
                           value={localSettings.etaBranchCode || '0'}
@@ -597,7 +597,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الرقم التسلسلي لجهاز POS المعتمد:</label>
+                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الرقم التسلسلي لجهاز نقطة البيع:</label>
                         <input
                           type="text"
                           dir="ltr"
@@ -608,7 +608,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       </div>
                     </div>
                     <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                      يتم توليد معرّف فريد UUID v4 لكل فاتورة وهيكل JSON المعتمد لمصلحة الضرائب المصرية.
+                      يتم توليد معرّف فريد لكل فاتورة وملف الإيصال المعتمد لمصلحة الضرائب المصرية تلقائياً.
                     </p>
                   </div>
                 )}
@@ -715,7 +715,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Smartphone className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <label htmlFor="owner-whatsapp-phone" className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">
-                      رقم واتساب المالك لاستلام تقفيل الورديات (Z-Report)
+                      رقم واتساب المالك لاستلام تقفيل الورديات اليومي
                     </label>
                   </div>
                   <input
@@ -743,7 +743,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 <span>معاينة الإيصال ({localSettings.paperWidth === '58mm' ? '58 مم' : '80 مم'})</span>
               </span>
               <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums whitespace-nowrap">
-                {localSettings.paperWidth === '58mm' ? '58mm' : '80mm'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
+                {localSettings.paperWidth === '58mm' ? '58mm' : '80mm'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'السعودية' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'مصر' : 'قياسي'}
               </span>
             </div>
 
@@ -797,7 +797,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
               {/* Meta tags */}
               <div className="flex justify-between text-[8px] text-stone-500 border-b border-dashed border-stone-200 pb-1">
                 <span>فاتورة: ORD-10241</span>
-                <span>UUID: {localSettings.eInvoiceSystem === 'eta_egypt' ? 'eta-8f2a...9b' : 'zatca-ubl'}</span>
+                <span>الرقم الضريبي الرقمي: {localSettings.eInvoiceSystem === 'eta_egypt' ? 'إيصال-8f2a...9b' : 'فاتورة-ضريبية'}</span>
               </div>
 
               {/* Items */}
@@ -837,7 +837,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
               {/* QR Code Placeholder */}
               <div className="text-center pt-2 border-t border-dashed border-stone-300">
                 <div className="w-16 h-16 mx-auto bg-stone-900/10 border border-stone-400 rounded flex items-center justify-center text-[8px] text-stone-700">
-                  {localSettings.eInvoiceSystem === 'zatca_sa' ? 'QR ZATCA' : 'QR ETA'}
+                  رمز QR الضريبي
                 </div>
                 <div className="text-[8px] text-stone-500 mt-1">{localSettings.footerNote}</div>
               </div>

@@ -61,44 +61,11 @@ html, body {
     --pos-tile-radius: 16px;
     --pos-touch-min: 48px;
 
-    /* Compatibility Aliases synced to M3 */
-    --hesba-canvas: var(--md-sys-color-surface);
-    --hesba-surface: var(--md-sys-color-surface-container-lowest);
-    --hesba-surface-subtle: var(--md-sys-color-surface-container-low);
-    --hesba-surface-container: var(--md-sys-color-surface-container);
-    --hesba-surface-container-high: var(--md-sys-color-surface-container-high);
-    --hesba-border: var(--md-sys-color-outline-variant);
-    --hesba-border-strong: var(--md-sys-color-outline);
-    --hesba-primary: var(--md-sys-color-primary);
-    --hesba-secondary: var(--md-sys-color-primary);
+    /* Brand & Shadow Tokens synced to M3 */
     --hesba-accent: var(--md-sys-color-primary);
     --hesba-accent-hover: #00553B;
     --hesba-accent-on-dark: #6DD58C;
-    --hesba-bg: var(--md-sys-color-surface);
-    --hesba-card: var(--md-sys-color-surface-container-lowest);
-    --hesba-text: var(--md-sys-color-on-surface);
-    --hesba-text-muted: var(--md-sys-color-on-surface-variant);
-    --hesba-tint: var(--md-sys-color-primary-container);
-    --hesba-tint-border: var(--md-sys-color-outline-variant);
     --hesba-shadow-rgb: 15, 23, 42;
-    --hesba-success: #006C4C;
-    --hesba-warning: #B45309;
-    --hesba-danger: #BA1A1A;
-
-    --carbon-canvas: var(--md-sys-color-surface);
-    --carbon-layer-01: var(--md-sys-color-surface-container-lowest);
-    --carbon-layer-02: var(--md-sys-color-surface-container-low);
-    --carbon-border-subtle: var(--md-sys-color-outline-variant);
-    --carbon-border-strong: var(--md-sys-color-outline);
-    --carbon-radius-sm: 10px;
-    --carbon-radius-md: 16px;
-    --carbon-radius-lg: 20px;
-    --pos-canvas: var(--md-sys-color-surface-container);
-
-    --hesba-obsidian: #131922;
-    --hesba-obsidian-2: #1B2330;
-    --hesba-obsidian-3: #242E3E;
-    --hesba-obsidian-border: rgba(255, 255, 255, 0.1);
   }
 
   /* Dark Mode M3 Tonal Surface Hierarchy */
@@ -454,10 +421,7 @@ html, body {
 }
 
 /* Material Design 3 Tonal Surface Cards (Single-Elevation Depth, 16px Radius) */
-.md3-card,
-.hesba-surface,
-.hisba-card,
-.carbon-panel {
+.md3-card {
   background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -481,16 +445,8 @@ html, body {
   background-color: var(--md-sys-color-surface-container-low);
 }
 
-.hisba-card-elevated {
-  background-color: var(--md-sys-color-surface-container-lowest);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-xl, 24px);
-  box-shadow: 0 8px 28px -8px rgba(var(--hesba-shadow-rgb), 0.16);
-}
-
 /* Material Design 3 Connected KPI Strip Grid */
-.carbon-kpi-grid {
+.md3-kpi-grid {
   background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -542,16 +498,14 @@ html, body {
 }
 
 /* Material Design 3 Data Table Primitives (Clean Horizontal Hairlines + Tonal Header) */
-.md3-table-wrap,
-.carbon-table-wrap {
+.md3-table-wrap {
   overflow-x: auto;
   border-radius: var(--md-sys-shape-lg, 16px);
   border: 1px solid var(--md-sys-color-outline-variant);
   background-color: var(--md-sys-color-surface-container-lowest);
 }
 
-.md3-table,
-.carbon-table {
+.md3-table {
   width: 100%;
   text-align: right;
   font-size: 0.75rem;
@@ -559,8 +513,7 @@ html, body {
   color: var(--md-sys-color-on-surface);
 }
 
-.md3-table thead th,
-.carbon-table thead th {
+.md3-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -572,63 +525,41 @@ html, body {
   white-space: nowrap;
 }
 
-.md3-table tbody tr,
-.carbon-table tbody tr {
+.md3-table tbody tr {
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   transition: background-color 0.12s ease;
 }
 
-.md3-table tbody tr:nth-child(even),
-.carbon-table tbody tr:nth-child(even) {
+.md3-table tbody tr:nth-child(even) {
   background-color: var(--md-sys-color-surface-container-low);
 }
 
-.md3-table tbody tr:last-child,
-.carbon-table tbody tr:last-child {
+.md3-table tbody tr:last-child {
   border-bottom: none;
 }
 
-.md3-table tbody tr:hover,
-.carbon-table tbody tr:hover {
+.md3-table tbody tr:hover {
   background-color: var(--md-sys-color-surface-container);
 }
 
-.md3-table tbody td,
-.carbon-table tbody td {
+.md3-table tbody td {
   padding: 0.7rem 0.875rem;
   vertical-align: middle;
 }
 
-.carbon-table.is-compact thead th {
+.md3-table.is-compact thead th {
   padding: 0.5rem 0.7rem;
 }
 
-.carbon-table.is-compact tbody td {
+.md3-table.is-compact tbody td {
   padding: 0.45rem 0.7rem;
 }
 
-/* M3 Command & Keypad Panels */
-.hesba-obsidian-panel {
-  background-color: var(--hesba-obsidian);
-  color: #F8FAFC;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.hesba-obsidian-card {
-  background-color: var(--hesba-obsidian-2);
+/* M3 Dark Contrast Card (Kiosk & Gate Screens) */
+.md3-dark-card {
+  background-color: #1B2330;
   color: #F8FAFC;
   border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.hesba-obsidian-key {
-  background-color: var(--md-sys-color-surface-container);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-}
-.hesba-obsidian-key:hover:not(:disabled) {
-  background-color: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  border-color: var(--md-sys-color-primary);
 }
 
 /* M3 Touch-First POS Tiles (>=48px Touch Ergonomics, 16px Radius) */
@@ -654,7 +585,7 @@ html, body {
   transform: scale(0.98);
 }
 
-.pos-polaris-dock {
+.md3-pos-cart-dock {
   background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -668,54 +599,18 @@ html, body {
   font-weight: 700;
 }
 
-/* Reusable Interactive M3 Tile */
-.titan-card {
-  background-color: var(--md-sys-color-surface-container-lowest);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-lg, 16px);
-  transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.titan-card:hover {
-  border-color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-surface-container-low);
-}
-.titan-card-dark {
-  background-color: var(--hesba-obsidian);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--md-sys-shape-lg, 16px);
-  color: #F8FAFC;
-}
-.titan-btn-action {
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  border-radius: 12px;
-  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  cursor: pointer;
-}
-.titan-btn-action:active {
-  transform: scale(0.98);
-}
-
-/* Status Indicator Pip (Strictly Telemetry) */
-.hisba-status-pip {
+/* Status Indicator Pip */
+.md3-status-pip {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 9999px;
   flex-shrink: 0;
 }
-.hisba-status-pip.online { background-color: #10B981; }
-.hisba-status-pip.pending { background-color: #F59E0B; }
-.hisba-status-pip.offline { background-color: #94A3B8; }
-.hisba-status-pip.danger { background-color: #EF4444; }
+.md3-status-pip.online { background-color: #10B981; }
+.md3-status-pip.pending { background-color: #F59E0B; }
+.md3-status-pip.offline { background-color: #94A3B8; }
+.md3-status-pip.danger { background-color: #EF4444; }
 
 /* Sleek M3 Scrollbars */
 ::-webkit-scrollbar {
@@ -735,9 +630,9 @@ html, body {
 
 /* M3 Form Inputs (Daylight & Dark Tonal Harmony) */
 @layer base {
-  input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input),
-  select:not(.hisba-luxury-input):not(.hesba-obsidian-input),
-  textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input) {
+  input:not([type="checkbox"]):not([type="radio"]):not(.md3-dark-input),
+  select:not(.md3-dark-input),
+  textarea:not(.md3-dark-input) {
     background-color: var(--md-sys-color-surface-container-low);
     color: var(--md-sys-color-on-surface);
     border-color: var(--md-sys-color-outline-variant);
@@ -745,16 +640,16 @@ html, body {
   }
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not(.hisba-luxury-input):not(.hesba-obsidian-input):focus,
-select:not(.hisba-luxury-input):not(.hesba-obsidian-input):focus,
-textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input):focus {
+input:not([type="checkbox"]):not([type="radio"]):not(.md3-dark-input):focus,
+select:not(.md3-dark-input):focus,
+textarea:not(.md3-dark-input):focus {
   border-color: var(--md-sys-color-primary) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent) !important;
   outline: none !important;
 }
 
-input:not(.hisba-luxury-input):not(.hesba-obsidian-input)::placeholder,
-textarea:not(.hisba-luxury-input):not(.hesba-obsidian-input)::placeholder {
+input:not(.md3-dark-input)::placeholder,
+textarea:not(.md3-dark-input)::placeholder {
   color: var(--md-sys-color-on-surface-variant) !important;
   opacity: 0.72;
 }

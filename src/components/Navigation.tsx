@@ -107,14 +107,14 @@ export const Navigation: React.FC<NavigationProps> = ({
   const isEn = normalizeLang(dialect) === 'en';
 
   const kdsLabel = isEn
-    ? 'Kitchen (KDS)'
+    ? 'Kitchen Screen'
     : businessType === 'cafe_only'
     ? 'شاشة البار'
     : businessType === 'patisserie_sweets'
-    ? 'شاشة المعمل والتورت (KDS)'
+    ? 'شاشة المعمل والتورت'
     : businessType === 'coffee_mill_only'
-    ? 'شاشة الفرن والبيكري (KDS)'
-    : 'شاشة المطبخ (KDS)';
+    ? 'شاشة الفرن والبيكري'
+    : 'شاشة المطبخ';
 
   const showDelivery =
     businessType !== 'gym_fitness' &&
@@ -492,7 +492,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           {!isSidebarCollapsed && (
             <div className="min-w-0">
               <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                {isEn ? 'Workspace Console' : 'مساحة العمل الإدارية'}
+                {isEn ? 'Management Workspace' : 'مساحة العمل الإدارية'}
               </div>
               <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] truncate mt-0.5">
                 {userRole === 'accountant'

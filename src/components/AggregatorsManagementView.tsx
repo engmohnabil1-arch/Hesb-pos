@@ -16,6 +16,8 @@ import { DEFAULT_DELIVERY_AGGREGATORS } from '../utils/i18n';
 import { formatCurrency } from '../utils/formatters';
 import { getEffectiveOrderTotal, isOrderCountableSale } from '../utils/accountingEngine';
 import { roundMoney, subtractMoney, sumMoney } from '../utils/money';
+import { downloadCsvFile } from '../utils/csv';
+import { isResetInProgress } from '../services/resetService';
 import {
   getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
@@ -35,6 +37,7 @@ interface AggregatorsManagementViewProps {
   currency: Currency;
   businessType?: BusinessActivityMode;
   salonGenderMode?: string;
+  currentBranchName?: string;
   onRequireActivatedLicense?: () => boolean;
 }
 
@@ -52,6 +55,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
   currency,
   businessType = 'restaurant_cafe',
   salonGenderMode,
+  currentBranchName,
   onRequireActivatedLicense,
 }) => {
   const [selectedPlatformFilter, setSelectedPlatformFilter] = useState<string>('all');
@@ -216,27 +220,70 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
     const amt = parseFloat(settleAmount) || 0;
     if (amt <= 0) return;
 
+    const nowIso = new Date().toISOString();
+    const bankRef =
+      settleBankRef.trim() || `TRX-${Math.floor(10000 + Math.random() * 90000)}`;
+
     const newRecord: PlatformSettlementRecord = {
       id: `set-${Date.now()}`,
       platform: settleModalPlatform,
-      amount: amt,
-      bankReference: settleBankRef.trim() || `TRX-${Math.floor(10000 + Math.random() * 90000)}`,
-      settledAt: new Date().toISOString(),
+      amount: roundMoney(amt),
+      bankReference: bankRef,
+      settledAt: nowIso,
     };
 
     const updated = [newRecord, ...settlements];
     setSettlements(updated);
-    writeSectorScopedHubState(
-      'hisba_aggregator_settlements',
-      businessType,
-      updated,
-      salonGenderMode
-    );
+    if (!isResetInProgress()) {
+      writeSectorScopedHubState(
+        'hisba_aggregator_settlements',
+        businessType,
+        updated,
+        salonGenderMode
+      );
+
+      // Sync bank deposit directly into Treasury bank_account so bank liquidity matches settled platforms
+      try {
+        const existingVouchers = readSectorScopedHubState<Array<Record<string, unknown>>>(
+          'hisba_treasury_vouchers_v1',
+          businessType,
+          [],
+          salonGenderMode
+        );
+        const voucherId = `tv-agg-${newRecord.id}`;
+        const list = Array.isArray(existingVouchers) ? existingVouchers : [];
+        if (!list.some((v) => v && v.id === voucherId)) {
+          const platformInfo = DEFAULT_DELIVERY_AGGREGATORS.find(
+            (a) => a.id === settleModalPlatform
+          );
+          const platformLabel = platformInfo?.nameAr || settleModalPlatform;
+          const bankVoucher = {
+            id: voucherId,
+            voucherNumber: `AGG-${nowIso.slice(2, 4)}${Math.floor(1000 + Math.random() * 9000)}`,
+            type: 'receipt',
+            vaultId: 'bank_account',
+            amount: newRecord.amount,
+            partyName: `تحويل تسوية منصة ${platformLabel}`,
+            description: `إيداع بنكي تسوية مبيعات تطبيق ${platformLabel} — مرجع ${bankRef}`,
+            date: nowIso.split('T')[0],
+            createdAtIso: nowIso,
+            createdBy: 'إدارة تسويات المنصات',
+            branch: currentBranchName || '',
+          };
+          writeSectorScopedHubState(
+            'hisba_treasury_vouchers_v1',
+            businessType,
+            [bankVoucher, ...list],
+            salonGenderMode
+          );
+        }
+      } catch (_e) {}
+    }
 
     setSettleModalPlatform(null);
     setSettleAmount('');
     setSettleBankRef('');
-    setSavedFeedback('تم تسجيل استلام التحويل البنكي وتحديث الحساب بنجاح');
+    setSavedFeedback('تم تسجيل التحويل البنكي وتحديث رصيد البنك بالخزينة بنجاح');
     setTimeout(() => setSavedFeedback(''), 3000);
   };
 
@@ -248,39 +295,37 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
         'كود الأوردر بالمنصة',
         'التاريخ',
         'العميل',
-        'الإجمالي',
+        'الإجمالي الصافي',
         'نسبة العمولة %',
         'مبلغ العمولة',
-        'صافي المطعم',
+        'صافي المستحق للمتجر',
       ];
       const rows = aggregatorOrders.map((o) => {
+        const effectiveTotal = getEffectiveOrderTotal(o);
         const commPct =
           customCommissions[o.aggregatorPlatform || ''] ??
           o.aggregatorCommissionPercent ??
           15;
-        const commAmt = ((o.total * commPct) / 100).toFixed(2);
-        const net = (o.total - (o.total * commPct) / 100).toFixed(2);
+        const commAmt = roundMoney((effectiveTotal * commPct) / 100);
+        const net = Math.max(0, subtractMoney(effectiveTotal, commAmt));
         return [
           o.orderNumber,
-          o.aggregatorPlatform,
+          o.aggregatorPlatform || '',
           o.aggregatorOrderReference || '',
           o.timestamp,
           o.customerName || '',
-          o.total.toFixed(2),
+          effectiveTotal.toFixed(2),
           commPct,
-          commAmt,
-          net,
-        ].join(',');
+          commAmt.toFixed(2),
+          net.toFixed(2),
+        ];
       });
 
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Hesba-Aggregators-Settlement-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadCsvFile(
+        `Hesba-Aggregators-Settlement-${new Date().toISOString().slice(0, 10)}.csv`,
+        headers,
+        rows
+      );
     } catch (_e) {}
   };
 
@@ -307,7 +352,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-4 w-4" />
-              <span>تصدير إكسيل (CSV)</span>
+              <span>تصدير ملف إكسيل</span>
             </button>
           </>
         }
@@ -606,7 +651,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
           <div>
             <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
-              رقم الإشعار / المرجع البنكي (Reference ID):
+              رقم الإشعار / المرجع البنكي:
             </label>
             <input
               type="text"

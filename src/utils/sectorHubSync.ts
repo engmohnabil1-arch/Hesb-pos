@@ -59,6 +59,8 @@ export const SECTOR_SCOPED_HUB_PREFIXES = [
   'hisba_salon_appointments_v2_',
   'hisba_salon_appointments_hub_v1_',
   'hisba_gym_members_v1_',
+  'hisba_gym_alert_days_v1_',
+  'hisba_patisserie_cake_orders_v1_',
   'hisba_perfume_formulas_v1_',
   'hisba_perfume_oil_drums_v1_',
   'hisba_produce_spoilage_v1_',
@@ -82,6 +84,8 @@ export type SectorScopedBaseKey =
   | 'hisba_salon_appointments_v2'
   | 'hisba_salon_appointments_hub_v1'
   | 'hisba_gym_members_v1'
+  | 'hisba_gym_alert_days_v1'
+  | 'hisba_patisserie_cake_orders_v1'
   | 'hisba_perfume_formulas_v1'
   | 'hisba_perfume_oil_drums_v1'
   | 'hisba_produce_spoilage_v1'
@@ -206,6 +210,8 @@ export function getSectorScopedHubKeys(
     `hisba_salon_appointments_v2_${suffix}`,
     `hisba_salon_appointments_hub_v1_${suffix}`,
     `hisba_gym_members_v1_${suffix}`,
+    `hisba_gym_alert_days_v1_${suffix}`,
+    `hisba_patisserie_cake_orders_v1_${suffix}`,
     `hisba_perfume_formulas_v1_${suffix}`,
     `hisba_perfume_oil_drums_v1_${suffix}`,
     `hisba_produce_spoilage_v1_${suffix}`,

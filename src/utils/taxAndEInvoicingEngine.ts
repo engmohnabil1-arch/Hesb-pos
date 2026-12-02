@@ -999,7 +999,11 @@ export function buildShiftReportSnapshot(params: {
  */
 export function generateOfficialCreditNote(originalOrder: Order, cashierName: string, reason: string): Order {
   const nowIso = new Date().toISOString();
-  const cnNumber = `CN-${originalOrder.orderNumber.replace(/\D/g, '') || Date.now().toString().slice(-5)}`;
+  const stripped = (originalOrder.orderNumber || '')
+    .trim()
+    .replace(/[^A-Za-z0-9-]/g, '')
+    .replace(/^INV-/i, '');
+  const cnNumber = `CN-${stripped || Date.now().toString().slice(-6)}`;
   const uuid = generateUuidV4();
 
   return {

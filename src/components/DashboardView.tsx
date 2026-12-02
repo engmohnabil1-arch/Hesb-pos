@@ -74,8 +74,8 @@ import {
 } from '../utils/accountingEngine';
 import { calculateShiftExpectedSummary } from '../services/posService';
 import {
-  CarbonDataTableShell,
-  CarbonKpiGrid,
+  Md3DataTableShell,
+  Md3KpiGrid,
   EmptyStateView,
   SideDrawer,
   StatusIndicator,
@@ -517,7 +517,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const erpModulesList = [
     {
       id: 'pos' as ActiveTab,
-      title: 'نقطة البيع المباشرة (POS)',
+      title: 'نقطة البيع المباشرة',
       sub: 'إصدار الفواتير والباركود والمرتجعات',
       icon: ShoppingCart,
       stat: `${completedOrders.length} فاتورة`,
@@ -610,10 +610,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
 
       {/* =====================================================================
-          ROW 0: OBSIDIAN EXECUTIVE HERO COCKPIT + DAYLIGHT PACE BAR
+          ROW 0: MD3 EXECUTIVE HERO COCKPIT + DAYLIGHT PACE BAR
          ===================================================================== */}
       <div className="md3-card overflow-hidden">
-        {/* Dominant Obsidian Executive Hero Strip */}
+        {/* Dominant MD3 Executive Hero Strip */}
         <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-5 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
@@ -702,7 +702,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="h-4 w-4 shrink-0"
                   style={{ color: 'var(--hesba-accent, #059669)' }}
                 />
-                <span>فتح نقطة البيع (POS)</span>
+                <span>فتح نقطة البيع</span>
               </button>
               {onOpenShiftClosing && (
                 <button
@@ -711,7 +711,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="inline-flex items-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileCheck2 className="h-4 w-4 shrink-0" />
-                  <span>تقفيل الوردية وتقرير Z</span>
+                  <span>إغلاق الوردية والملخص</span>
                 </button>
               )}
               {onOpenQrMenuModal && (
@@ -728,7 +728,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* 5-Metric Executive Ledger inside Obsidian Surface (Hairline Dividers) */}
+          {/* 5-Metric Executive Ledger inside Hero Surface (Hairline Dividers) */}
           <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
@@ -943,7 +943,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* =====================================================================
           ROW 1: UNIFIED 4-COLUMN M3 EXECUTIVE LEDGER STRIP
          ===================================================================== */}
-      <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
@@ -985,7 +985,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {formatCurrency(netProfit, currency, dialect)}
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
-            <span>تكلفة البضاعة (COGS):</span>
+            <span>تكلفة البضاعة المباعة:</span>
             <span className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
               {formatCurrency(totalCOGS, currency, dialect)}
             </span>
@@ -1045,7 +1045,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
         </button>
-      </CarbonKpiGrid>
+      </Md3KpiGrid>
 
       <ExecutiveFinancialCharts
         orders={scopedOrders}
@@ -1091,7 +1091,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
             <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-              <span>٢. تكلفة البضاعة (COGS)</span>
+              <span>٢. تكلفة البضاعة المباعة</span>
               <span className="text-rose-700 dark:text-rose-300 font-mono font-bold tabular-nums">
                 {totalRevenue > 0 ? ((totalCOGS / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
@@ -1227,8 +1227,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   description="سيتم توثيق كل وردية تلقائياً هنا فور تقفيلها من شاشة الكاشير."
                 />
               ) : (
-                <CarbonDataTableShell
-                  title="سجل تقارير تقفيل الورديات (Z-Reports)"
+                <Md3DataTableShell
+                  title="سجل تقارير تقفيل الورديات"
                   meta={`${scopedZReports.length} وردية`}
                   density={tableDensity}
                   onToggleDensity={() =>
@@ -1245,7 +1245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </button>
                   }
                 >
-                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
+                  <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                     <thead>
                       <tr>
                         <th>رقم الوردية والتاريخ</th>
@@ -1343,7 +1343,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       })}
                     </tbody>
                   </table>
-                </CarbonDataTableShell>
+                </Md3DataTableShell>
               )}
             </div>
           )}
@@ -1351,7 +1351,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 1: TOP SELLING PRODUCTS TABLE */}
           {dashTab === 'top_items' && (
             <div className="p-4 sm:p-5">
-              <CarbonDataTableShell
+              <Md3DataTableShell
                 title="الأصناف الأعلى مبيعاً وربحية"
                 meta={`${topSellingItems.length} صنف`}
                 density={tableDensity}
@@ -1359,7 +1359,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                 }
               >
-                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
+                <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -1436,7 +1436,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </tbody>
                 </table>
-              </CarbonDataTableShell>
+              </Md3DataTableShell>
             </div>
           )}
 
@@ -1482,8 +1482,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ))}
               </div>
 
-              <div className="carbon-table-wrap">
-                <table className="carbon-table is-compact text-right">
+              <div className="md3-table-wrap">
+                <table className="md3-table is-compact text-right">
                   <thead>
                     <tr>
                       <th>الصنف</th>
@@ -1554,7 +1554,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 3: RECENT INVOICES TABLE */}
           {dashTab === 'orders' && (
             <div className="p-4 sm:p-5">
-              <CarbonDataTableShell
+              <Md3DataTableShell
                 title={isEn ? 'Recent Invoices Ledger' : 'دفتر الفواتير الصادرة'}
                 meta={`${filteredRecentOrders.length} فاتورة`}
                 density={tableDensity}
@@ -1562,7 +1562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                 }
               >
-                <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
+                <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                   <thead>
                     <tr>
                       <th>رقم الفاتورة</th>
@@ -1683,7 +1683,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </tbody>
                 </table>
-              </CarbonDataTableShell>
+              </Md3DataTableShell>
             </div>
           )}
 
@@ -1754,7 +1754,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               {/* 4 Quick Stat KPIs (M3 Hairline Strip) */}
-              <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
+              <Md3KpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
                 <div className="p-4">
                   <div className="flex items-center justify-between text-xs font-semibold text-rose-700 dark:text-rose-300">
                     <span>{isEn ? 'Critical Stockouts' : 'خطر نفاد وشيك'}</span>
@@ -1806,7 +1806,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {isEn ? 'Requires liquidation promo' : 'يوصى بتصريفه في كومبو'}
                   </div>
                 </div>
-              </CarbonKpiGrid>
+              </Md3KpiGrid>
 
               {/* Actionable Insights List */}
               <div className="space-y-3">
@@ -1898,7 +1898,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               {/* Comprehensive Product Velocity Table */}
               <div className="pt-2">
-                <CarbonDataTableShell
+                <Md3DataTableShell
                   title={
                     isEn
                       ? 'Inventory Velocity & Stockout Risk Table'
@@ -1909,7 +1909,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     setTableDensity((prev) => (prev === 'compact' ? 'standard' : 'compact'))
                   }
                 >
-                  <table className={`carbon-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
+                  <table className={`md3-table ${tableDensity === 'compact' ? 'is-compact' : ''} text-right`}>
                     <thead>
                       <tr>
                         <th>{isEn ? 'Product' : 'الصنف'}</th>
@@ -1964,7 +1964,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         ))}
                     </tbody>
                   </table>
-                </CarbonDataTableShell>
+                </Md3DataTableShell>
               </div>
             </div>
           )}
@@ -2175,7 +2175,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Detailed Printable Shift Z-Report Carbon SideDrawer Inspector */}
+      {/* Detailed Printable Shift Report MD3 SideDrawer Inspector */}
       <SideDrawer
         isOpen={Boolean(selectedZReport)}
         onClose={() => setSelectedZReport(null)}
@@ -2246,8 +2246,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="carbon-table-wrap">
-              <table className="carbon-table is-compact text-right">
+            <div className="md3-table-wrap">
+              <table className="md3-table is-compact text-right">
                 <thead>
                   <tr>
                     <th>وسيلة الدفع</th>

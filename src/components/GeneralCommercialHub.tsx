@@ -427,11 +427,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   const [relayStatusMsg, setRelayStatusMsg] = useState<string>('');
   const [manualOpenReason] = useState<string>('دخول زائر / طوارئ');
   const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('hisba_gym_alert_days_v1');
-      if (saved) return parseInt(saved, 10) || 3;
-    } catch (_e) {}
-    return 3;
+    const saved = readSectorScopedHubState<number | string | null>(
+      'hisba_gym_alert_days_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    const parsed = typeof saved === 'number' ? saved : parseInt(String(saved ?? ''), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 3;
   });
   const [selectedPassMember, setSelectedPassMember] =
     useState<GymMemberSubscription | null>(null);
@@ -740,6 +743,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     setSalonAppointments(loadScopedSalonAppointments(businessType, salonGenderMode));
     setOilDrums(loadScopedOilDrums(businessType, salonGenderMode));
     setSavedFormulas(loadScopedPerfumeFormulas(businessType, salonGenderMode));
+    const savedAlertDays = readSectorScopedHubState<number | string | null>(
+      'hisba_gym_alert_days_v1',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    const parsedAlert =
+      typeof savedAlertDays === 'number'
+        ? savedAlertDays
+        : parseInt(String(savedAlertDays ?? ''), 10);
+    setAlertDaysThreshold(Number.isFinite(parsedAlert) && parsedAlert > 0 ? parsedAlert : 3);
   }, [businessType, salonGenderMode]);
 
   // Reload all General Hub states when remote Cloud/Web Sync applies updated Hub records
@@ -766,6 +780,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     );
     const formulasKey = getSectorScopedHubStorageKey(
       PERFUME_FORMULAS_STORAGE_KEY,
+      businessType,
+      salonGenderMode
+    );
+    const alertDaysKey = getSectorScopedHubStorageKey(
+      'hisba_gym_alert_days_v1',
       businessType,
       salonGenderMode
     );
@@ -800,13 +819,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       );
       if (Array.isArray(nextFormulas)) setSavedFormulas(nextFormulas);
 
-      try {
-        const savedAlertDays = localStorage.getItem('hisba_gym_alert_days_v1');
-        if (savedAlertDays) {
-          const parsedDays = parseInt(savedAlertDays, 10);
-          if (Number.isFinite(parsedDays) && parsedDays > 0) setAlertDaysThreshold(parsedDays);
-        }
-      } catch (_e) {}
+      const savedAlertDays = readEncryptedOrPlainHubState<number | string | null>(
+        alertDaysKey,
+        null
+      );
+      if (savedAlertDays !== null) {
+        const parsedDays =
+          typeof savedAlertDays === 'number'
+            ? savedAlertDays
+            : parseInt(String(savedAlertDays), 10);
+        if (Number.isFinite(parsedDays) && parsedDays > 0) setAlertDaysThreshold(parsedDays);
+      }
 
       setGateConfig(getGateHardwareConfig());
       setGateLogs(getGateAccessLogs());
@@ -1025,7 +1048,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       setGateRelayActivePulse(false);
       setDeductionToast(
         res.error ||
-          'لا يوجد جهاز Access Control أو متحكم USB Relay متصل حالياً بفتح البوابة'
+          'لا يوجد جهاز بوابة دخول متصل حالياً بالكمبيوتر أو الشبكة'
       );
       setTimeout(() => setDeductionToast(null), 4500);
       return;
@@ -1438,10 +1461,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10) || 3;
                     setAlertDaysThreshold(val);
-                    try {
-                      localStorage.setItem('hisba_gym_alert_days_v1', String(val));
-                      notifySectorHubChanged('hisba_gym_alert_days_v1');
-                    } catch (_err) {}
+                    if (!isResetInProgress()) {
+                      writeSectorScopedHubState(
+                        'hisba_gym_alert_days_v1',
+                        businessType,
+                        val,
+                        salonGenderMode
+                      );
+                    }
                   }}
                   className="h-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
@@ -4115,7 +4142,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             {/* Live Turnstile Gate Status Visual */}
             <div
-              className={`hesba-obsidian-card rounded-3xl p-6 text-center transition-colors ${
+              className={`md3-dark-card rounded-3xl p-6 text-center transition-colors ${
                 gateRelayActivePulse ? 'border-emerald-500/70 bg-emerald-950/60' : ''
               }`}
             >
@@ -4167,7 +4194,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={kioskInputCode}
                   onChange={(e) => setKioskInputCode(e.target.value)}
                   placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
-                  className="hesba-obsidian-input flex-1 h-12 rounded-full px-5 text-center font-mono tabular-nums text-base font-extrabold text-white"
+                  className="md3-dark-input flex-1 h-12 rounded-full px-5 text-center font-mono tabular-nums text-base font-extrabold text-white"
                 />
                 <button
                   type="submit"
@@ -4230,8 +4257,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       <ModalShell
         isOpen={isGateAuditModalOpen}
         onClose={() => setIsGateAuditModalOpen(false)}
-        title="طريقة ربط البوابة الإلكترونية (Turnstile) وقارئ الكروت والـ QR"
-        subtitle="توصيل USB Relay أو بوابة الشبكة + خطوات إضافة كارت المشترك أو الـ QR وسجل الرقابة"
+        title="طريقة ربط البوابة الإلكترونية وقارئ الكروت ورموز المرور"
+        subtitle="توصيل كابل البوابة أو بوابة الشبكة + خطوات إضافة كارت المشترك أو رمز الدخول وسجل الرقابة"
         icon={<Fingerprint className="h-4 w-4" />}
         maxWidthClass="max-w-3xl"
       >
@@ -4240,19 +4267,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
               <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
-                01. توصيل قارئ الـ QR / الكروت
+                01. توصيل قارئ الكروت والباركود
               </div>
               <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
+                وصّل قارئ الباركود أو قارئ كروت العضوية بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
               </p>
             </div>
 
             <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
               <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
-                02. توصيل ذراع البوابة (Relay)
+                02. توصيل وحدة فتح البوابة
               </div>
               <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة USB Relay في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
+                وصّل كابل وحدة التحكم في البوابة بالكمبيوتر ثم اضغط زر «توصيل كابل البوابة بالكمبيوتر» بالأسفل.
               </p>
             </div>
 
@@ -4261,7 +4288,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 03. إضافة المشترك للبوابة
               </div>
               <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
+                اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة كارت الدخول أو تمرير كارت بلاستيك لربطه باسمه.
               </p>
             </div>
           </div>
@@ -4271,7 +4298,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
                 <Usb className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
-                <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
+                <span>إعدادات توصيل بوابة الدخول وقفل الباب</span>
               </div>
 
               <button
@@ -4290,8 +4317,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <Usb className="h-3.5 w-3.5" />
                 <span>
                   {usbRelayConnectedState
-                    ? 'متصل بـ USB Relay'
-                    : 'توصيل قطعة USB Relay بالكمبيوتر'}
+                    ? 'متصل بكابل البوابة'
+                    : 'توصيل كابل البوابة بالكمبيوتر'}
                 </span>
               </button>
             </div>
@@ -4319,8 +4346,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }}
                   className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
-                  <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
-                  <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
+                  <option value="usb_serial_relay">كابل توصيل مباشر (USB)</option>
+                  <option value="network_ip_webhook">بوابة شبكة محلية (IP)</option>
                 </select>
               </div>
 
