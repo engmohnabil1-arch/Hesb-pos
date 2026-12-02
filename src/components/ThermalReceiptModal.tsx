@@ -399,7 +399,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -408,13 +408,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         aria-label="معاينة وطباعة الفاتورة الحرارية"
         className={`relative w-full ${
           printMode === 'both_printers' ? 'max-w-2xl' : 'max-w-md'
-        } rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5 shadow-2xl space-y-4 my-auto transition-all`}
+        } rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5 shadow-2xl space-y-4 my-auto transition-all`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-          <div className="flex items-center gap-2 text-xs text-[#0F172A] font-bold flex-wrap">
-            <div className="h-8 w-8 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+          <div className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface)] font-bold flex-wrap">
+            <div className="h-8 w-8 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Printer className="h-4 w-4" />
             </div>
             <span>
@@ -433,10 +433,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={() => togglePaperWidth('80mm')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-mono tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activePaperWidth === '80mm'
-                    ? 'bg-[#0F172A] text-white shadow-xs'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                className={`px-2.5 py-1 text-[11px] font-bold font-mono tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePaperWidth === '80mm' ? 'is-active' : ''
                 }`}
                 title="مقاس 80 مم القياسي العريض للمطاعم ومحلات التجزئة"
               >
@@ -445,10 +443,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={() => togglePaperWidth('58mm')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-mono tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activePaperWidth === '58mm'
-                    ? 'bg-[#0F172A] text-white shadow-xs'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                className={`px-2.5 py-1 text-[11px] font-bold font-mono tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePaperWidth === '58mm' ? 'is-active' : ''
                 }`}
                 title="مقاس 58 مم المدمج للأكشاك وطابعات البلوتوث المحمولة"
               >
@@ -459,10 +455,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={() => setShowQuickPrinterSetup((prev) => !prev)}
-              className={`h-8 flex items-center gap-1.5 px-2.5 rounded-xl text-[11px] font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-8 flex items-center gap-1.5 px-3 rounded-full text-[11px] font-bold transition-all border whitespace-nowrap shrink-0 cursor-pointer ${
                 showQuickPrinterSetup
-                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                  : 'bg-white hover:bg-[#F8FAFC] text-[#0F172A] border-[#E5E7EB]'
+                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                  : 'bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
               }`}
               title="توصيل طابعة الكاشير على هذا الجهاز (كابل USB أو شبكة IP)"
             >
@@ -475,10 +471,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenReceiptSettings}
-                className="h-8 flex items-center gap-1.5 px-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-[11px] font-bold transition-colors border border-[#E5E7EB] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-8 flex items-center gap-1.5 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition-colors border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer"
                 title="تغيير لوجو الكافيه وبيانات الفاتورة (للمالك فقط)"
               >
-                <Settings2 className="h-3.5 w-3.5 text-[#475569]" />
+                <Settings2 className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                 <span>تعديل اللوجو (للمالك)</span>
               </button>
             )}
@@ -487,7 +483,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               type="button"
               aria-label="إغلاق"
               onClick={onClose}
-              className="h-8 w-8 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -498,8 +494,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         <div
           className={`rounded-2xl px-3.5 py-2.5 text-[11px] font-semibold flex flex-wrap items-center justify-between gap-2.5 border ${
             bridgeStatus.online
-              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-              : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A]'
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-950 dark:text-emerald-200'
+              : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
           }`}
         >
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -508,13 +504,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 tone={bridgeStatus.online ? 'success' : 'neutral'}
                 label={bridgeStatus.online ? 'موصل الطباعة الصامتة متصل' : 'طباعة المتصفح'}
               />
-              <span className="text-[#475569]">
+              <span className="text-[var(--md-sys-color-on-surface-variant)]">
                 {bridgeStatus.online
                   ? `${bridgeStatus.printer ? `الطابعة (${bridgeStatus.printer}) — ` : ''}قص ورقي تلقائي بين الفاتورة والمطبخ`
                   : 'فصل فاتورة العميل عن المطبخ تلقائياً — وللطباعة الصامتة شغّل موصل الويندوز.'}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#475569]">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
               {isDualPrinterActive && (
                 <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -525,7 +521,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       setSeparateBrowserSlips(next);
                       savePrinterConfig({ separateBrowserSlips: next });
                     }}
-                    className="rounded border-slate-300"
+                    className="rounded border-[var(--md-sys-color-outline-variant)] accent-[var(--md-sys-color-primary)]"
                   />
                   <span>فصل العميل والمطبخ في مهمتي طباعة منفصلتين</span>
                 </label>
@@ -536,7 +532,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     type="checkbox"
                     checked={instantPrintSkipPreview}
                     onChange={(e) => onToggleSkipPreview(e.target.checked)}
-                    className="rounded border-slate-300"
+                    className="rounded border-[var(--md-sys-color-outline-variant)] accent-[var(--md-sys-color-primary)]"
                   />
                   <span>الطباعة الفورية مباشرة عند الدفع بدون فتح المعاينة</span>
                 </label>
@@ -547,7 +543,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={() => setShowQuickPrinterSetup(true)}
-              className="h-8 px-3 rounded-xl bg-[#0F172A] text-white text-[11px] font-bold hover:bg-[#1E293B] cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="h-8 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0 whitespace-nowrap transition-all"
             >
               تفعيل الطباعة الصامتة
             </button>
@@ -556,10 +552,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
         {/* Quick Inline Network IP / USB Cable Printer Bar (Available on Cashier PC to pair hardware printer) */}
         {showQuickPrinterSetup && (
-          <div className="md3-card bg-[#F8FAFC] p-4 space-y-3 text-xs">
+          <div className="md3-card p-4 space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-[#0F172A] inline-flex items-center gap-1.5">
-                <Printer className="h-4 w-4 text-emerald-600" />
+              <span className="font-bold text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1.5">
+                <Printer className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <span>اختر طريقة توصيل طابعة الكاشير:</span>
               </span>
               <div className="md3-segmented">
@@ -569,10 +565,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     setQuickPrinterMode('network_ip');
                     saveQuickPrinterSettings('network_ip', quickPrinterIp, quickPrinterPort);
                   }}
-                  className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    quickPrinterMode === 'network_ip'
-                      ? 'bg-[#0F172A] text-white shadow-xs'
-                      : 'text-[#475569] hover:text-[#0F172A]'
+                  className={`px-3 py-1 font-bold text-[11px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    quickPrinterMode === 'network_ip' ? 'is-active' : ''
                   }`}
                 >
                   طابعة شبكة (IP / LAN)
@@ -583,10 +577,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     setQuickPrinterMode('usb_otg');
                     saveQuickPrinterSettings('usb_otg', quickPrinterIp, quickPrinterPort);
                   }}
-                  className={`px-3 py-1 rounded-lg font-bold text-[11px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    quickPrinterMode === 'usb_otg'
-                      ? 'bg-[#0F172A] text-white shadow-xs'
-                      : 'text-[#475569] hover:text-[#0F172A]'
+                  className={`px-3 py-1 font-bold text-[11px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    quickPrinterMode === 'usb_otg' ? 'is-active' : ''
                   }`}
                 >
                   طابعة كابل (USB مباشر)
@@ -600,7 +592,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   <div className="col-span-2">
                     <label
                       htmlFor="thermal-printer-ip"
-                      className="block text-[11px] font-bold text-[#0F172A] mb-1"
+                      className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                     >
                       عنوان IP الطابعة (المطبوع في ورقة التست):
                     </label>
@@ -614,13 +606,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                         saveQuickPrinterSettings('network_ip', e.target.value, quickPrinterPort);
                       }}
                       placeholder="192.168.1.200"
-                      className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="thermal-printer-port"
-                      className="block text-[11px] font-bold text-[#0F172A] mb-1"
+                      className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                     >
                       المنفذ (Port):
                     </label>
@@ -634,7 +626,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                         saveQuickPrinterSettings('network_ip', quickPrinterIp, e.target.value);
                       }}
                       placeholder="9100"
-                      className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
@@ -652,7 +644,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       `تم تحميل موصل طابعة الشبكة (${quickPrinterIp}) — افتح الملف الذي نزل الآن ضغطة واحدة ليطبع فوراً ويفعل الطباعة التلقائية.`
                     );
                   }}
-                  className="w-full h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="w-full h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Printer className="h-4 w-4" />
                   <span>
@@ -684,7 +676,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       isDualPrinterActive
                     );
                   }}
-                  className="h-10 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 >
                   <span>ربط وطباعة عبر كابل USB (المتصفح)</span>
                 </button>
@@ -702,7 +694,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       'تم تحميل موصل كابل USB المباشر للويندوز — افتح الملف الذي نزل الآن ليطبع فوراً بدون نافذة.'
                     );
                   }}
-                  className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <span>تشغيل موصل كابل USB الصامت للويندوز</span>
                 </button>
@@ -710,12 +702,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             )}
 
             {/* Local Bridge Security Token Pairing */}
-            <div className="pt-2.5 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold">
-                <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+            <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface)] font-semibold">
+                <Lock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <span>رمز أمان موصل الطباعة المحلي (Bridge Token):</span>
                 {isBridgeAuthErrorDetected() && (
-                  <span className="text-rose-700 font-bold">
+                  <span className="text-rose-700 dark:text-rose-400 font-bold">
                     — يلزم مطابقة الرمز من ملف hesba-bridge.token
                   </span>
                 )}
@@ -732,7 +724,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     }
                   }}
                   placeholder="64-hex bridge token"
-                  className="flex-1 sm:w-52 h-8 rounded-xl bg-white border border-[#E5E7EB] px-2.5 font-mono text-[10px] text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="flex-1 sm:w-52 h-8 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 font-mono text-[10px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="button"
@@ -743,7 +735,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                       setSharedFeedback('تم نسخ رمز أمان موصل الطباعة.');
                     }
                   }}
-                  className="h-8 px-3 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-[10px] cursor-pointer whitespace-nowrap"
+                  className="h-8 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-[10px] cursor-pointer whitespace-nowrap"
                 >
                   نسخ الرمز
                 </button>
@@ -1228,9 +1220,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         </div>
 
         {(sharedFeedback || pendingKitchenHtml) && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+              <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{sharedFeedback || 'بون المطبخ جاهز للطباعة المنفصلة'}</span>
             </div>
             {pendingKitchenHtml && (
@@ -1240,7 +1232,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   printHtmlDocumentViaIframe(pendingKitchenHtml, { paperWidth: activePaperWidth });
                   setPendingKitchenHtml(null);
                 }}
-                className="h-8 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-8 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
               >
                 طباعة بون المطبخ الآن
               </button>
@@ -1249,9 +1241,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         )}
 
         {/* Direct WhatsApp Digital Receipt Bar */}
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <div className="flex-1 h-10 flex items-center gap-2 bg-white rounded-xl border border-emerald-300 px-3">
-            <span className="text-[11px] font-bold text-emerald-900 whitespace-nowrap shrink-0">
+        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex-1 h-10 flex items-center gap-2 bg-[var(--md-sys-color-surface-container-lowest)] rounded-2xl border border-emerald-300 dark:border-emerald-700 px-3">
+            <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 whitespace-nowrap shrink-0">
               موبايل العميل (واتساب):
             </span>
             <input
@@ -1261,7 +1253,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               value={whatsappPhone}
               onChange={(e) => setWhatsappPhone(e.target.value)}
               placeholder="01012345678"
-              className="w-full text-xs font-mono tabular-nums font-bold text-[#0F172A] placeholder-slate-400 focus:outline-none text-left bg-transparent border-0"
+              className="w-full text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none text-left bg-transparent border-0"
             />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1269,7 +1261,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               href={whatsappDirectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-initial h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>إرسال واتساب مباشر</span>
@@ -1277,7 +1269,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={handleShareOrWhatsappReceipt}
-              className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="نسخ نص الفاتورة أو مشاركة عبر الهاتف"
             >
               نسخ النص
@@ -1286,15 +1278,15 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         </div>
 
         {/* Action Buttons (Touch-friendly Android Actions) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-[#E5E7EB]">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
           {onEditPrintedOrder && (
             <button
               type="button"
               onClick={() => onEditPrintedOrder(order)}
-              className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 flex items-center justify-center gap-1.5 px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="فتح الفاتورة للتعديل أو الإلغاء (يتطلب باسورد المدير)"
             >
-              <Lock className="h-3.5 w-3.5 text-rose-700" />
+              <Lock className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
               <RotateCcw className="h-3.5 w-3.5" />
               <span>تعديل / مرتجع</span>
             </button>
@@ -1305,10 +1297,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportZatcaXml}
-                className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="تصدير الفاتورة بصيغة XML UBL 2.1 المعتمدة لهيئة الزكاة والضريبة والجمارك"
               >
-                <Download className="h-3.5 w-3.5 text-emerald-700" />
+                <Download className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span>تحميل XML (زاتكا)</span>
               </button>
             )}
@@ -1317,10 +1309,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportEtaJson}
-                className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="تصدير وثيقة الإيصال الإلكتروني بصيغة JSON المعتمدة لمصلحة الضرائب المصرية"
               >
-                <FileCode className="h-3.5 w-3.5 text-amber-700" />
+                <FileCode className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                 <span>تحميل JSON (الضرائب ETA)</span>
               </button>
             )}
@@ -1328,20 +1320,20 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={handleShareOrWhatsappReceipt}
-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="مشاركة الفاتورة عبر أندرويد أو واتساب العميل"
             >
-              <Share2 className="h-3.5 w-3.5 text-emerald-700" />
+              <Share2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>مشاركة / واتساب</span>
             </button>
 
             <button
               type="button"
               onClick={handleAndroidRawBtPrint}
-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 flex items-center justify-center gap-1.5 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="طباعة بلوتوث مباشرة على الأندرويد عبر RawBT"
             >
-              <Bluetooth className="h-3.5 w-3.5 text-[#475569]" />
+              <Bluetooth className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>بلوتوث أندرويد</span>
             </button>
 
@@ -1350,19 +1342,19 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handlePrint('customer')}
-                  className="h-10 flex items-center justify-center gap-1 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-10 flex items-center justify-center gap-1 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="طباعة فاتورة العميل فقط لتقطع قبل بون المطبخ"
                 >
-                  <Printer className="h-3.5 w-3.5 text-[#475569]" />
+                  <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>عميل فقط</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePrint('kitchen')}
-                  className="h-10 flex items-center justify-center gap-1 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-10 flex items-center justify-center gap-1 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="طباعة بون تحضير المطبخ منفصل"
                 >
-                  <Printer className="h-3.5 w-3.5 text-[#475569]" />
+                  <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>مطبخ فقط</span>
                 </button>
               </>
@@ -1371,9 +1363,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={() => handlePrint('both')}
-              className="flex-1 sm:flex-initial h-10 flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 sm:flex-initial h-10 flex items-center justify-center gap-1.5 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Printer className="h-4 w-4 text-emerald-400" />
+              <Printer className="h-4 w-4" />
               <span>
                 {isDualPrinterActive
                   ? 'طباعة البونين'
@@ -1384,7 +1376,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إغلاق
             </button>

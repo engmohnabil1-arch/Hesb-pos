@@ -242,7 +242,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto"
       dir="rtl"
       onClick={() => {
         if (!submitted) resetAndClose();
@@ -252,20 +252,20 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="تقفيل الوردية وتسليم الإيراد"
-        className="w-full max-w-2xl rounded-2xl bg-white border border-[#E5E7EB] shadow-2xl overflow-hidden text-[#0F172A] my-auto max-h-[92vh] flex flex-col"
+        className="w-full max-w-2xl rounded-3xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] shadow-2xl overflow-hidden text-[var(--md-sys-color-on-surface)] my-auto max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-[#F8FAFC] px-5 py-4 flex items-center justify-between border-b border-[#E5E7EB] shrink-0">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] px-5 py-4 flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-[#0F172A] dark:bg-[#1E293B] text-emerald-400 flex items-center justify-center shrink-0">
               <Calculator className="h-4.5 w-4.5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-extrabold text-sm sm:text-base text-[#0F172A] truncate">
+              <h3 className="font-extrabold text-sm sm:text-base text-[var(--md-sys-color-on-surface)] truncate">
                 تقفيل الوردية وتسليم الإيراد
               </h3>
-              <p className="text-[11px] text-[#64748B] truncate mt-0.5">
-                الكاشير: <span className="text-[#0F172A] font-bold">{cashierName}</span> ·{' '}
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                الكاشير: <span className="text-[var(--md-sys-color-on-surface)] font-bold">{cashierName}</span> ·{' '}
                 {currentBranch.name}
               </p>
             </div>
@@ -275,7 +275,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               type="button"
               aria-label="إغلاق"
               onClick={resetAndClose}
-              className="h-8 w-8 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0 cursor-pointer"
+              className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -285,67 +285,67 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto">
           {submitted ? (
             <div className="py-5 text-center space-y-4">
-              <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto">
+              <div className="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h4 className="text-lg font-extrabold text-[#0F172A]">
+              <h4 className="text-lg font-extrabold text-[var(--md-sys-color-on-surface)]">
                 تم تسجيل تقفيل الوردية بنجاح
               </h4>
 
               {/* Summary of what the cashier entered */}
               <div className="max-w-md mx-auto md3-card p-4 text-right space-y-2 text-xs">
-                <div className="font-extrabold text-[#0F172A] border-b border-[#E5E7EB] pb-2">
+                <div className="font-extrabold text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)] pb-2">
                   بيان المبالغ التي تم تسليمها في الوردية:
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-600 inline-flex items-center gap-1.5">
-                    <Banknote className="h-3.5 w-3.5 text-emerald-700" />
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] inline-flex items-center gap-1.5">
+                    <Banknote className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                     <span>المبلغ الكاش المسلَّم:</span>
                   </span>
-                  <strong className="font-mono tabular-nums text-slate-900">
+                  <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                     {formatCurrency(actualCash, currency, dialect)}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-600 inline-flex items-center gap-1.5">
-                    <CreditCard className="h-3.5 w-3.5 text-sky-700" />
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] inline-flex items-center gap-1.5">
+                    <CreditCard className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
                     <span>إجمالي إيصالات الفيزا:</span>
                   </span>
-                  <strong className="font-mono tabular-nums text-sky-800">
+                  <strong className="font-mono tabular-nums text-sky-800 dark:text-sky-300">
                     {formatCurrency(actualVisa, currency, dialect)}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-600 inline-flex items-center gap-1.5">
-                    <Smartphone className="h-3.5 w-3.5 text-violet-700" />
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] inline-flex items-center gap-1.5">
+                    <Smartphone className="h-3.5 w-3.5 text-violet-700 dark:text-violet-400" />
                     <span>إجمالي إنستا باي والمحافظ:</span>
                   </span>
-                  <strong className="font-mono tabular-nums text-violet-700">
+                  <strong className="font-mono tabular-nums text-violet-700 dark:text-violet-400">
                     {formatCurrency(actualInstapay, currency, dialect)}
                   </strong>
                 </div>
                 {totalExpensesAndPayouts > 0 && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-600 inline-flex items-center gap-1.5">
-                      <Receipt className="h-3.5 w-3.5 text-rose-700" />
+                    <span className="text-[var(--md-sys-color-on-surface-variant)] inline-flex items-center gap-1.5">
+                      <Receipt className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
                       <span>إجمالي المصاريف والنثرية:</span>
                     </span>
-                    <strong className="font-mono tabular-nums text-rose-700">
+                    <strong className="font-mono tabular-nums text-rose-700 dark:text-rose-400">
                       {formatCurrency(totalExpensesAndPayouts, currency, dialect)}
                     </strong>
                   </div>
                 )}
-                <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold">
-                  <span className="text-emerald-800">إجمالي المسلَّم (كاش + فيزا + محافظ):</span>
-                  <span className="font-mono tabular-nums text-emerald-800">
+                <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex justify-between text-sm font-bold">
+                  <span className="text-emerald-800 dark:text-emerald-300">إجمالي المسلَّم (كاش + فيزا + محافظ):</span>
+                  <span className="font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
                     {formatCurrency(totalEnteredByCashier, currency, dialect)}
                   </span>
                 </div>
               </div>
 
               {/* Local Offline Backup Reassurance */}
-              <div className="max-w-md mx-auto rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-right flex items-center gap-2.5 text-xs text-emerald-900">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div className="max-w-md mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 p-3 text-right flex items-center gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div>
                   <strong>تم تأمين البيانات محلياً:</strong> تم حفظ لقطة مؤمنة داخل الخزنة المحلية وتنزيل نسخة احتياطية (.json) على جهازك للأمان التام بدون نت.
                 </div>
@@ -353,23 +353,23 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
 
               {/* Owner Instant Preview if Admin is the one closing */}
               {!isCashier && (
-                <div className="max-w-md mx-auto p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                  <div className="font-semibold text-slate-600">
+                <div className="max-w-md mx-auto p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-xs space-y-1.5">
+                  <div className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                     نتيجة المطابقة الفورية (تظهر للمدير فقط):
                   </div>
                   {Math.abs(totalDiffAll) < 0.01 ? (
-                    <div className="text-emerald-800 font-bold text-sm">
+                    <div className="text-emerald-800 dark:text-emerald-300 font-bold text-sm">
                       الوردية مطابقة ومظبوطة 100%
                     </div>
                   ) : totalDiffAll < 0 ? (
-                    <div className="text-rose-700 font-bold text-sm">
+                    <div className="text-rose-700 dark:text-rose-400 font-bold text-sm">
                       يوجد عجز إجمالي قدره:{' '}
                       <span className="font-mono tabular-nums">
                         {formatCurrency(Math.abs(totalDiffAll), currency, dialect)}
                       </span>
                     </div>
                   ) : (
-                    <div className="text-slate-900 font-bold text-sm">
+                    <div className="text-[var(--md-sys-color-on-surface)] font-bold text-sm">
                       توجد زيادة إجمالية قدرها:{' '}
                       <span className="font-mono tabular-nums">
                         {formatCurrency(totalDiffAll, currency, dialect)}
@@ -380,10 +380,10 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               )}
 
               {/* 1-Click Send Z-Report to Owner's WhatsApp */}
-              <div className="max-w-md mx-auto rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5 text-right space-y-2.5 text-xs">
+              <div className="max-w-md mx-auto rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 p-3.5 text-right space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                    <MessageCircle className="h-4 w-4 text-emerald-700" />
+                  <span className="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                    <MessageCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                     <span>إرسال ملخص تقفيل الوردية لواتساب المالك:</span>
                   </span>
                 </div>
@@ -417,7 +417,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <MessageCircle className="h-4 w-4" />
                     <span>إرسال لواتساب المالك</span>
@@ -439,11 +439,11 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       setCopiedZWhatsapp(true);
                       setTimeout(() => setCopiedZWhatsapp(false), 2500);
                     }}
-                    className="py-2.5 px-3 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="py-2.5 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {copiedZWhatsapp ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>تم نسخ التقرير</span>
                       </>
                     ) : (
@@ -464,9 +464,9 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       printZReport80mm(closedReport);
                     }
                   }}
-                  className="px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-900 font-semibold text-xs flex items-center gap-2 border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-5 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-semibold text-xs flex items-center gap-2 border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Printer className="h-4 w-4 text-slate-700" />
+                  <Printer className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>طباعة إيصال التسليم</span>
                 </button>
                 <button
@@ -477,7 +477,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       onFinalCashierShiftLogout();
                     }
                   }}
-                  className="px-6 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-6 py-2.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{isCashier ? 'إنهاء الوردية والخروج' : 'تم وإغلاق'}</span>
@@ -487,11 +487,11 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
           ) : (
             <>
               {/* STEP 1: Expenses & Petty Cash Before Closing */}
-              <div className="md3-card bg-[#F8FAFC] p-4 space-y-3">
+              <div className="md3-card bg-[var(--md-sys-color-surface-container-lowest)] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-rose-700" />
-                    <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                    <Wallet className="h-4 w-4 text-rose-700 dark:text-rose-400" />
+                    <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                       1. سجل المصاريف الخارجة من الدرج (إجباري قبل التقفيل)
                     </h4>
                   </div>
@@ -508,10 +508,10 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                           setNoExpensesConfirmed(!noExpensesConfirmed);
                           setValidationError('');
                         }}
-                        className={`h-9 rounded-xl px-3 text-[11px] font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`h-9 rounded-full px-3.5 text-[11px] font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                           noExpensesConfirmed
-                            ? 'bg-emerald-600 text-white border-emerald-700'
-                            : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F1F5F9]'
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                         }`}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -529,7 +529,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                   <div className="sm:col-span-4">
                     <label
                       htmlFor="shift-draft-expense-amount"
-                      className="block text-[11px] font-bold text-[#334155] mb-1"
+                      className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1"
                     >
                       مبلغ المصروف (ج.م):
                     </label>
@@ -541,13 +541,13 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       value={draftExpenseAmount}
                       onChange={(e) => setDraftExpenseAmount(e.target.value)}
                       placeholder="مثال: 150"
-                      className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-sm font-mono tabular-nums font-bold text-rose-700 focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-sm font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400 focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div className="sm:col-span-6">
                     <label
                       htmlFor="shift-draft-expense-reason"
-                      className="block text-[11px] font-bold text-[#334155] mb-1"
+                      className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1"
                     >
                       بيان المصاريف (لبن، ثلج، أكياس، صيانة...):
                     </label>
@@ -563,14 +563,14 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                         }
                       }}
                       placeholder="اكتب سبب الصرف..."
-                      className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <button
                       type="button"
                       onClick={handleAddExpenseItem}
-                      className="w-full h-10 flex items-center justify-center gap-1 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] px-3 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full h-10 flex items-center justify-center gap-1 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 px-3 text-xs font-bold text-white transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>إضافة</span>
@@ -580,12 +580,12 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
 
                 {/* Previously Recorded & Synced Shift Drawer Expenses (with Instant Correction) */}
                 {shiftDrawerExpenses.length > 0 && (
-                  <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-slate-800 border-b border-slate-100 pb-1.5">
+                  <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)] pb-1.5">
                       <span>
                         مصاريف مسجلة مسبقاً من الدرج ومسمّعة في الإدارة (<span className="font-mono tabular-nums">{shiftDrawerExpenses.length}</span>):
                       </span>
-                      <span className="text-[10px] text-amber-800 font-semibold">
+                      <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold">
                         لو غلطت في رقم اضغط «تصحيح المبلغ» لتعديله قبل التقفيل
                       </span>
                     </div>
@@ -595,19 +595,19 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                         return (
                           <div
                             key={exp.id}
-                            className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs space-y-2"
+                            className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-2.5 text-xs space-y-2"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                              <div className="font-semibold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5 flex-wrap">
                                 <span>{exp.title}</span>
                                 {exp.isEdited && exp.originalAmount !== undefined && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-[10px] font-semibold">
                                     مصحح (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج)
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono tabular-nums font-bold text-rose-700 bg-white px-2 py-0.5 rounded-md border border-rose-200">
+                                <span className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400 bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/60">
                                   {exp.amount} ج.م
                                 </span>
                                 {onEditDrawerPayout && (
@@ -625,7 +625,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                       setSyncedExpPin('');
                                       setSyncedExpError('');
                                     }}
-                                    className="px-2 py-1 rounded-md bg-amber-100 hover:bg-amber-600 text-amber-900 hover:text-white font-semibold text-[10px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/50 hover:bg-amber-600 text-amber-900 dark:text-amber-200 hover:text-white font-semibold text-[10px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                                   >
                                     <Edit3 className="h-3 w-3" />
                                     <span>تصحيح المبلغ</span>
@@ -645,7 +645,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                       setSyncedExpPin('');
                                       setSyncedExpError('');
                                     }}
-                                    className="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white font-semibold text-[10px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white font-semibold text-[10px] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                                   >
                                     <Trash2 className="h-3 w-3" />
                                     <span>إلغاء</span>
@@ -655,11 +655,11 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                             </div>
 
                             {isEditingThis && (
-                              <div className="pt-2 border-t border-slate-200 bg-white rounded-lg p-2.5 space-y-2">
+                              <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] rounded-xl p-2.5 space-y-2">
                                 {syncedExpAction === 'edit' ? (
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <div>
-                                      <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
+                                      <label className="block text-[10px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-0.5">
                                         المبلغ الصحيح (بدلاً من <span className="font-mono tabular-nums">{exp.amount}</span> ج):
                                       </label>
                                       <input
@@ -669,11 +669,11 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                         aria-label="المبلغ الصحيح"
                                         value={syncedExpNewAmount}
                                         onChange={(e) => setSyncedExpNewAmount(e.target.value)}
-                                        className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-mono tabular-nums font-bold text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                                        className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1 font-mono tabular-nums font-bold text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                       />
                                     </div>
                                     <div>
-                                      <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
+                                      <label className="block text-[10px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-0.5">
                                         سبب التصحيح:
                                       </label>
                                       <input
@@ -681,13 +681,13 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                         aria-label="سبب التصحيح"
                                         value={syncedExpReason}
                                         onChange={(e) => setSyncedExpReason(e.target.value)}
-                                        className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                                        className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                       />
                                     </div>
                                   </div>
                                 ) : (
                                   <div>
-                                    <label className="block text-[10px] font-semibold text-rose-800 mb-0.5">
+                                    <label className="block text-[10px] font-semibold text-rose-800 dark:text-rose-300 mb-0.5">
                                       سبب إلغاء المصروف واسترداده للدرج:
                                     </label>
                                     <input
@@ -695,14 +695,14 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                       aria-label="سبب إلغاء المصروف"
                                       value={syncedExpReason}
                                       onChange={(e) => setSyncedExpReason(e.target.value)}
-                                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                     />
                                   </div>
                                 )}
 
                                 {!canPayoutDirectly && (
                                   <div>
-                                    <label className="block text-[10px] font-semibold text-slate-900 mb-0.5">
+                                    <label className="block text-[10px] font-semibold text-[var(--md-sys-color-on-surface)] mb-0.5">
                                       باسورد مدير الفرع أو المالك لاعتماد التصحيح:
                                     </label>
                                     <input
@@ -714,13 +714,13 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                       onChange={(e) =>
                                         setSyncedExpPin(e.target.value.replace(/\D/g, ''))
                                       }
-                                      className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-center font-mono text-xs tracking-widest focus:outline-none focus:border-slate-900"
+                                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1 text-center font-mono text-xs tracking-widest text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                     />
                                   </div>
                                 )}
 
                                 {syncedExpError && (
-                                  <div className="text-[10px] font-semibold text-rose-700">
+                                  <div className="text-[10px] font-semibold text-rose-700 dark:text-rose-400">
                                     {syncedExpError}
                                   </div>
                                 )}
@@ -729,7 +729,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setEditingSyncedExpId(null)}
-                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[10px] cursor-pointer transition-colors"
+                                    className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] font-semibold text-[10px] cursor-pointer transition-colors"
                                   >
                                     تراجع
                                   </button>
@@ -771,7 +771,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                                       }
                                       setEditingSyncedExpId(null);
                                     }}
-                                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                    className="px-3 py-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-[10px] whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
                                   >
                                     اعتماد وتحديث الدرج والإدارة
                                   </button>
@@ -791,10 +791,10 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     {expenseItems.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center gap-2 rounded-lg bg-white border border-rose-200 px-2.5 py-1 text-xs"
+                        className="flex items-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-rose-200 dark:border-rose-800/60 px-3 py-1 text-xs"
                       >
-                        <span className="font-semibold text-slate-800">{item.reason}:</span>
-                        <span className="font-mono tabular-nums font-bold text-rose-700">
+                        <span className="font-semibold text-[var(--md-sys-color-on-surface)]">{item.reason}:</span>
+                        <span className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
                           {item.amount} ج
                         </span>
                         <button
@@ -805,7 +805,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                             setDraftExpenseReason(item.reason);
                             handleRemoveExpenseItem(item.id);
                           }}
-                          className="text-amber-700 hover:text-amber-900 cursor-pointer"
+                          className="text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 cursor-pointer"
                           title="تعديل هذا المصروف"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
@@ -814,7 +814,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                           type="button"
                           aria-label="حذف هذا المصروف"
                           onClick={() => handleRemoveExpenseItem(item.id)}
-                          className="text-slate-500 hover:text-rose-700 cursor-pointer"
+                          className="text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-700 dark:hover:text-rose-400 cursor-pointer"
                           title="حذف هذا المصروف"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -826,17 +826,17 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               </div>
 
               {/* STEP 2: Breakdown of Delivered Money by Payment Method */}
-              <div className="md3-card bg-[#F8FAFC] p-4 space-y-3.5">
+              <div className="md3-card bg-[var(--md-sys-color-surface-container-lowest)] p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Receipt className="h-4 w-4 text-[#0F172A]" />
-                    <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                    <Receipt className="h-4 w-4 text-[var(--md-sys-color-on-surface)]" />
+                    <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                       2. اكتب المبالغ الموجودة معك حسب وسيلة الدفع
                     </h4>
                   </div>
-                  <span className="text-[11px] text-[#64748B] font-semibold">
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-semibold">
                     عهدة بداية الوردية:{' '}
-                    <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                    <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                       {formatCurrency(openingFloat, currency, dialect)}
                     </span>
                   </span>
@@ -844,15 +844,15 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {/* Cash in Drawer */}
-                  <div className="md3-card p-3.5 space-y-1.5 border-emerald-200">
+                  <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5 border-emerald-300 dark:border-emerald-800/60">
                     <label
                       htmlFor="shift-actual-cash-input"
-                      className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800"
+                      className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800 dark:text-emerald-300"
                     >
                       <Banknote className="h-4 w-4 shrink-0" />
                       <span>المبلغ الكاش (في الدرج)</span>
                     </label>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                       اكتب إجمالي النقدية الكاش الموجودة معك الآن
                     </p>
                     <input
@@ -866,20 +866,20 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                         setValidationError('');
                       }}
                       placeholder="الكاش الفعلي (إجباري)"
-                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-emerald-400 px-3 text-base font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-emerald-700"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-emerald-400 dark:border-emerald-700 px-3 text-base font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
 
                   {/* Visa / Card Machine Total */}
-                  <div className="md3-card p-3.5 space-y-1.5">
+                  <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
                     <label
                       htmlFor="shift-actual-visa-input"
-                      className="flex items-center gap-1.5 text-xs font-extrabold text-sky-800"
+                      className="flex items-center gap-1.5 text-xs font-extrabold text-sky-800 dark:text-sky-400"
                     >
                       <CreditCard className="h-4 w-4 shrink-0" />
                       <span>إجمالي الفيزا (الكارت)</span>
                     </label>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                       إجمالي إيصالات ماكينة الفيزا / فوري
                     </p>
                     <input
@@ -890,20 +890,20 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       value={visaEntered}
                       onChange={(e) => setVisaEntered(e.target.value)}
                       placeholder="مثال: 1500"
-                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-base font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-base font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
 
                   {/* InstaPay & E-Wallets Total */}
-                  <div className="md3-card p-3.5 space-y-1.5">
+                  <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
                     <label
                       htmlFor="shift-actual-instapay-input"
-                      className="flex items-center gap-1.5 text-xs font-extrabold text-violet-700"
+                      className="flex items-center gap-1.5 text-xs font-extrabold text-violet-700 dark:text-violet-400"
                     >
                       <Smartphone className="h-4 w-4 shrink-0" />
                       <span>إنستا باي / المحافظ</span>
                     </label>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                       إجمالي تحويلات إنستا باي وفودافون كاش
                     </p>
                     <input
@@ -914,14 +914,14 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       value={instapayEntered}
                       onChange={(e) => setInstapayEntered(e.target.value)}
                       placeholder="مثال: 1000"
-                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-base font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-base font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* STEP 3: Automatic Summary of Entered Amounts + Notes */}
-              <div className="rounded-2xl bg-[#0F172A] text-white p-4 sm:p-5 space-y-3 border border-white/10">
+              {/* STEP 3: Automatic Summary of Entered Amounts + Notes (Obsidian Command Card Preserved) */}
+              <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 space-y-3 border border-white/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-slate-300">
@@ -988,31 +988,31 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="ملاحظات إضافية عند تسليم الوردية (اختياري)..."
-                    className="hesba-obsidian-input w-full h-10 rounded-xl bg-[#162032] border border-white/15 px-3.5 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+                    className="hesba-obsidian-input w-full h-10 rounded-2xl bg-[#162032] border border-white/15 px-3.5 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
               </div>
 
               {validationError && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs font-bold text-rose-800 flex items-center gap-2.5">
-                  <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-3.5 text-xs font-bold text-rose-800 dark:text-rose-200 flex items-center gap-2.5">
+                  <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0" />
                   <span>{validationError}</span>
                 </div>
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E5E7EB]">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
                 <button
                   type="button"
                   onClick={resetAndClose}
-                  className="h-10 px-5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="button"
                   onClick={handleCloseShift}
-                  className="h-10 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>تأكيد المبالغ وتقفيل الوردية</span>

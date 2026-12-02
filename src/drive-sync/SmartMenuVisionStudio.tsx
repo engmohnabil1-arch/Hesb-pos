@@ -692,7 +692,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     onAttachPreloadedMenu(pkg);
     onShowToast?.(
       'ok',
-      `تم تثبيت منيو «${pkg.storeName || 'العميل'}» (${pkg.products.length} صنف) — سيُدمج تلقائياً في حزم HTML و .EXE و Drive.`
+      `تم تثبيت منيو «${pkg.storeName || 'العميل'}» (${pkg.products.length} صنف) — سيُدمج تلقائياً في حزم التشغيل الأوفلاين و Google Drive.`
     );
   };
 
@@ -706,7 +706,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
               استوديو تحويل المنيو الورقي بالذكاء الاصطناعي إلى كتالوج حِسبة
             </h2>
             <p className="text-xs text-slate-600 mt-1 leading-5">
-              ارفع صورة وجه المنيو وصورة الظهر (أو ملف PDF) ليستخرج الخادم الأقسام والأصناف والأحجام والأسعار تلقائياً، ثم راجعها وصدّرها كملف <code className="font-mono text-slate-800">.hesbamenu</code> أو أدمجها في نسخة العميل الأوفلاين.
+              ارفع صورة وجه المنيو وصورة الظهر (أو ملف PDF) ليستخرج الخادم الأقسام والأصناف والأحجام والأسعار تلقائياً، ثم راجعها وصدّرها كملف منيو جاهز أو أدمجها في نسخة العميل الأوفلاين.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -733,7 +733,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
               <span>
-                مفتاح <code className="font-mono">GEMINI_API_KEY</code> غير مضبوط على الخادم حالياً — أضفه في <code className="font-mono">Settings &gt; Secrets</code> حتى يعمل التحليل البصري (gemini-2.5-flash).
+                خدمة التحليل البصري الذكي غير مفعّلة على الخادم حالياً.
               </span>
             </div>
             <button

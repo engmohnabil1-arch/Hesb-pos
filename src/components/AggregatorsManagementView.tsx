@@ -296,15 +296,15 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
             <button
               type="button"
               onClick={() => setShowConfigModal(true)}
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Settings className="h-4 w-4 text-[#64748B]" />
+              <Settings className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>ضبط العمولات</span>
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-4 w-4" />
               <span>تصدير إكسيل (CSV)</span>
@@ -314,7 +314,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       />
 
       {/* Unified 4-Col KPI Ledger Strip */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className="md3-card overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)]">
         <MetricCell
           label="إجمالي مبيعات المنصات"
           value={formatCurrency(totalGrossSales, currency, 'egyptian')}
@@ -338,14 +338,14 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               %
             </span>
           }
-          icon={<Percent className="h-4 w-4 text-rose-600" />}
+          icon={<Percent className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
         />
         <MetricCell
           label="صافي أرباح المطعم المستحقة"
           value={formatCurrency(totalNetDue, currency, 'egyptian')}
           tone="success"
           footnote="المستحق بعد خصم عمولات المنصات"
-          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
         />
         <MetricCell
           label="المبالغ المعلقة طرف المنصات"
@@ -356,18 +356,18 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               تم تحويل {formatCurrency(totalSettledInBank, currency, 'egyptian')} للبنك
             </span>
           }
-          icon={<Clock className="h-4 w-4 text-amber-600" />}
+          icon={<Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />}
         />
       </div>
 
       {/* Platform Breakdown Matrix Table */}
       <div className="md3-card p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+            <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
               مطابقة أداء المنصات وموقف التحصيل البنكي
             </h3>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
               تفصيل مبيعات كل منصة، العمولة المستقطعة، والمبالغ الجاري تحصيلها
             </p>
           </div>
@@ -392,7 +392,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               {platformBreakdown.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    <div className="flex items-center gap-2 font-bold text-[#0F172A]">
+                    <div className="flex items-center gap-2 font-bold text-[var(--md-sys-color-on-surface)]">
                       <span
                         className="h-2.5 w-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: row.color }}
@@ -401,22 +401,22 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                       <span>{row.nameAr}</span>
                     </div>
                   </td>
-                  <td className="text-center font-mono tabular-nums font-bold text-[#334155]">
+                  <td className="text-center font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface-variant)]">
                     {row.ordersCount}
                   </td>
-                  <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                  <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                     {formatCurrency(row.grossSales, currency, 'egyptian')}
                   </td>
-                  <td className="text-center font-mono tabular-nums font-bold text-amber-700">
+                  <td className="text-center font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
                     {row.commissionPercent}%
                   </td>
-                  <td className="font-mono tabular-nums font-bold text-rose-700">
+                  <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
                     {formatCurrency(row.commissionAmount, currency, 'egyptian')}
                   </td>
-                  <td className="font-mono tabular-nums font-bold text-emerald-700">
+                  <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                     {formatCurrency(row.netDue, currency, 'egyptian')}
                   </td>
-                  <td className="font-mono tabular-nums font-bold text-amber-700">
+                  <td className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
                     {formatCurrency(row.pendingAmount, currency, 'egyptian')}
                   </td>
                   <td className="text-center">
@@ -426,7 +426,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                         setSettleModalPlatform(row.id);
                         setSettleAmount(row.pendingAmount > 0 ? String(row.pendingAmount) : '');
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-[11px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CreditCard className="h-3.5 w-3.5" />
                       <span>تسجيل تحويل بنكي</span>
@@ -442,7 +442,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       {/* Orders Filter & Ledger */}
       <div className="md3-card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
             <span>
               سجل أوردرات المنصات الخارجية (
               <span className="font-mono tabular-nums">{aggregatorOrders.length}</span> طلب)
@@ -454,7 +454,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               aria-label="تصفية حسب المنصة"
               value={selectedPlatformFilter}
               onChange={(e) => setSelectedPlatformFilter(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
+              className="h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
             >
               <option value="all">جميع المنصات</option>
               {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => (
@@ -465,14 +465,14 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
             </select>
 
             <div className="relative flex-1 sm:w-64">
-              <Search className="h-4 w-4 text-[#64748B] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 aria-label="بحث برقم البون أو المنصة"
                 placeholder="بحث برقم البون أو المنصة..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-10 pr-9 pl-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none"
+                className="w-full h-10 pr-9 pl-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
               />
             </div>
           </div>
@@ -513,11 +513,11 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
 
                   return (
                     <tr key={order.id}>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {order.orderNumber}
                       </td>
                       <td>
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--md-sys-color-on-surface)]">
                           {platConf?.color ? (
                             <span
                               className="h-2 w-2 rounded-full shrink-0"
@@ -525,27 +525,27 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                               aria-hidden="true"
                             />
                           ) : (
-                            <Bike className="h-3.5 w-3.5 text-[#64748B]" />
+                            <Bike className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                           )}
                           <span>{platConf?.nameAr || order.aggregatorPlatform}</span>
                         </span>
                       </td>
-                      <td className="font-mono tabular-nums font-bold text-amber-700">
+                      <td className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
                         {order.aggregatorOrderReference || '—'}
                       </td>
-                      <td className="text-[#64748B] font-mono tabular-nums text-[11px]" dir="ltr">
+                      <td className="text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums text-[11px]" dir="ltr">
                         {order.timestamp}
                       </td>
-                      <td className="font-medium text-[#334155]">
+                      <td className="font-medium text-[var(--md-sys-color-on-surface-variant)]">
                         {order.customerName || 'عميل المنصة'}
                       </td>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {formatCurrency(order.total, currency, 'egyptian')}
                       </td>
-                      <td className="font-mono tabular-nums font-bold text-rose-700">
+                      <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
                         -{formatCurrency(commAmt, currency, 'egyptian')}
                       </td>
-                      <td className="font-mono tabular-nums font-bold text-emerald-700">
+                      <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(net, currency, 'egyptian')}
                       </td>
                     </tr>
@@ -574,14 +574,14 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
             <button
               type="button"
               onClick={() => setSettleModalPlatform(null)}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#334155] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="button"
               onClick={handleRecordSettlement}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Check className="h-4 w-4" />
               <span>تأكيد وقيد التحويل</span>
@@ -591,7 +591,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
       >
         <div className="space-y-3 text-xs">
           <div>
-            <label className="block font-bold text-[#334155] mb-1">
+            <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
               المبلغ المحوّل للبنك ({currency}):
             </label>
             <input
@@ -600,12 +600,12 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               value={settleAmount}
               onChange={(e) => setSettleAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-sm focus:bg-white focus:outline-none"
+              className="w-full h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-sm focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-[#334155] mb-1">
+            <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
               رقم الإشعار / المرجع البنكي (Reference ID):
             </label>
             <input
@@ -614,7 +614,7 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
               value={settleBankRef}
               onChange={(e) => setSettleBankRef(e.target.value)}
               placeholder="TRX-948210"
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 font-mono tabular-nums font-bold text-[#0F172A] text-xs focus:bg-white focus:outline-none"
+              className="w-full h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-xs focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
             />
           </div>
         </div>
@@ -632,20 +632,20 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
           <button
             type="button"
             onClick={() => setShowConfigModal(false)}
-            className="px-5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Check className="h-4 w-4" />
             <span>حفظ وإغلاق</span>
           </button>
         }
       >
-        <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl overflow-hidden">
+        <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl overflow-hidden">
           {DEFAULT_DELIVERY_AGGREGATORS.filter((a) => a.id !== 'direct').map((p) => {
             const currentVal = customCommissions[p.id] ?? p.defaultCommissionPercent;
             return (
               <div
                 key={p.id}
-                className="p-3.5 bg-white flex items-center justify-between gap-3 text-xs"
+                className="p-3.5 bg-[var(--md-sys-color-surface-container-lowest)] flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span
@@ -654,13 +654,13 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                     aria-hidden="true"
                   />
                   <div>
-                    <div className="font-bold text-[#0F172A]">{p.nameAr}</div>
-                    <div className="text-[11px] text-[#64748B] font-mono">{p.nameEn}</div>
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)]">{p.nameAr}</div>
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono">{p.nameEn}</div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-[#475569]">نسبة العمولة:</span>
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">نسبة العمولة:</span>
                   <input
                     type="number"
                     min="0"
@@ -670,9 +670,9 @@ export const AggregatorsManagementView: React.FC<AggregatorsManagementViewProps>
                     onChange={(e) =>
                       handleSaveCommission(p.id, parseFloat(e.target.value) || 0)
                     }
-                    className="w-16 h-9 text-center font-mono tabular-nums font-bold text-sm rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-[#0F172A] focus:bg-white focus:outline-none"
+                    className="w-16 h-9 text-center font-mono tabular-nums font-bold text-sm rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
                   />
-                  <span className="font-bold text-[#475569]">%</span>
+                  <span className="font-bold text-[var(--md-sys-color-on-surface-variant)]">%</span>
                 </div>
               </div>
             );

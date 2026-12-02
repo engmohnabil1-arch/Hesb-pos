@@ -260,9 +260,9 @@ export const Cart: React.FC<CartProps> = ({
         <button
           type="button"
           onClick={onReturnToCatalogMobile}
-          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold transition-colors cursor-pointer"
+          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
         >
-          <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[#475569]" />
+          <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[var(--md-sys-color-on-surface-variant)]" />
           <span>
             {isEnglish ? 'Back to Products & Add Items' : 'العودة لقائمة الأصناف (إضافة المزيد)'}
           </span>
@@ -270,19 +270,19 @@ export const Cart: React.FC<CartProps> = ({
       )}
 
       <div className="flex flex-col flex-1 min-h-0 gap-2">
-        {/* Clean Enterprise Ticket Header */}
-        <div className="shrink-0 pb-2.5 border-b border-[#CBD5E1] flex items-center justify-between gap-2">
+        {/* Clean M3 Ticket Header */}
+        <div className="shrink-0 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-9 w-9 rounded-[6px] bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Receipt className="h-4 w-4" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold text-[#0F172A] truncate">
+                <span className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
                   {isEnglish ? 'Current Order' : 'فاتورة البيع الحالية'}
                 </span>
               </div>
-              <div className="text-[11px] text-[#64748B] font-medium truncate">
+              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium truncate">
                 {cashierName} · {branchName}
                 {cart.length > 0 ? ` · ${totalItemsCount} ${isEnglish ? 'items' : 'قطعة'}` : ''}
               </div>
@@ -294,7 +294,7 @@ export const Cart: React.FC<CartProps> = ({
               <button
                 type="button"
                 onClick={onClearEntireCart}
-                className="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-8 px-3 rounded-full bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                 title={userRole === 'cashier' ? 'يتطلب باسورد المدير لإلغاء الفاتورة' : 'تفريغ السلة'}
               >
                 {userRole === 'cashier' && <Lock className="h-3 w-3" />}
@@ -306,48 +306,48 @@ export const Cart: React.FC<CartProps> = ({
         </div>
 
         {isEditingPrintedOrder && (
-          <div className="shrink-0 p-2.5 rounded-[6px] bg-amber-50 border border-amber-400 flex items-center justify-between text-xs text-amber-950 font-bold">
+          <div className="shrink-0 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 flex items-center justify-between text-xs text-amber-950 dark:text-amber-200 font-bold">
             <span>تعديل فاتورة مطبوعة ({editingOrderNumber}) بموافقة المدير</span>
-            <span className="text-[11px] font-mono text-amber-700">تحت المراجعة</span>
+            <span className="text-[11px] font-mono text-amber-700 dark:text-amber-300">تحت المراجعة</span>
           </div>
         )}
 
         {/* Order Type Selector (MD3 Segmented) */}
         {businessType === 'gym_fitness' ? (
-          <div className="p-3 bg-[#F8FAFC] rounded-[6px] border border-[#CBD5E1] flex items-center justify-between gap-2">
+          <div className="p-3 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span className="text-xs font-bold text-[#0F172A] truncate">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
                 كاشير الجيم المباشر (تفعيل اشتراكات · PT · البروتين بار)
               </span>
             </div>
-            <span className="text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
               استقبال النادي
             </span>
           </div>
         ) : businessType === 'beauty_salon' ? (
-          <div className="p-3 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] flex items-center justify-between gap-2">
+          <div className="p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Scissors
                 className={`h-4 w-4 shrink-0 ${
-                  salonGenderMode === 'women_salon' ? 'text-rose-600' : 'text-[#334155]'
+                  salonGenderMode === 'women_salon' ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--md-sys-color-primary)]'
                 }`}
               />
               <span className="text-xs font-bold truncate">الكرسي / المختص: {activeSalonStylist}</span>
             </div>
-            <span className="text-[11px] font-bold text-[#64748B] whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap shrink-0">
               خدمة بالصالون
             </span>
           </div>
         ) : isDirectTwoChannelBusiness ? (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#E2E8F0] rounded-[6px] border border-[#CBD5E1]">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--md-sys-color-surface-container)] rounded-full border border-[var(--md-sys-color-outline-variant)]">
             <button
               type="button"
               onClick={() => onChangeOrderType('takeaway')}
-              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
+              className={`h-9 flex items-center justify-center gap-2 px-3 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 orderType === 'takeaway'
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#334155] hover:text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <ShoppingBag className="h-4 w-4 shrink-0" />
@@ -373,10 +373,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('delivery')}
-              className={`h-10 flex items-center justify-center gap-2 px-3 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
+              className={`h-9 flex items-center justify-center gap-2 px-3 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 orderType === 'delivery'
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#334155] hover:text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <Bike className="h-4 w-4 shrink-0" />
@@ -390,14 +390,14 @@ export const Cart: React.FC<CartProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1 p-1 bg-[#E2E8F0] rounded-[6px] border border-[#CBD5E1]">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-[var(--md-sys-color-surface-container)] rounded-full border border-[var(--md-sys-color-outline-variant)]">
             <button
               type="button"
               onClick={() => onChangeOrderType('takeaway')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-9 flex items-center justify-center gap-1.5 px-2 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'takeaway'
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#334155] hover:text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <ShoppingBag className="h-4 w-4 shrink-0" />
@@ -407,10 +407,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('dine_in')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-9 flex items-center justify-center gap-1.5 px-2 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'dine_in'
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#334155] hover:text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <RealTableIcon className="h-4 w-4 shrink-0" />
@@ -420,10 +420,10 @@ export const Cart: React.FC<CartProps> = ({
             <button
               type="button"
               onClick={() => onChangeOrderType('delivery')}
-              className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-9 flex items-center justify-center gap-1.5 px-2 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 orderType === 'delivery'
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#334155] hover:text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
               <Bike className="h-4 w-4 shrink-0" />
@@ -433,9 +433,9 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {orderType === 'dine_in' && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-slate-50 border border-[#CBD5E1] space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2 text-xs">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-white rounded-[6px] border border-[#CBD5E1] px-3 py-2">
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl border border-[var(--md-sys-color-outline-variant)] px-3 py-2">
                 <DiningTableGraphic
                   tableNumber={selectedTable?.tableNumber || 'T1'}
                   guestCount={guestCount}
@@ -444,7 +444,7 @@ export const Cart: React.FC<CartProps> = ({
                   size="sm"
                 />
                 <div className="space-y-1 text-right">
-                  <label htmlFor="pos-table-select" className="block text-[11px] font-bold text-slate-600">
+                  <label htmlFor="pos-table-select" className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                     اختيار الطاولة:
                   </label>
                   <select
@@ -458,7 +458,7 @@ export const Cart: React.FC<CartProps> = ({
                         onChangeGuestCount(foundTable.activeOrder.guestCount);
                       }
                     }}
-                    className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-900 text-xs font-bold focus:outline-none focus:border-emerald-600 cursor-pointer"
+                    className="rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none cursor-pointer"
                   >
                     {tables.map((table) => (
                       <option key={table.id} value={table.id}>
@@ -472,24 +472,24 @@ export const Cart: React.FC<CartProps> = ({
 
               <div className="w-full sm:w-auto flex flex-col items-stretch sm:items-end gap-1.5">
                 <div className="flex items-center justify-between sm:justify-end gap-2">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" />
                     <span>الضيوف:</span>
                   </span>
 
-                  <div className="inline-flex items-center gap-1.5 bg-white rounded-xl border border-slate-200 p-1">
+                  <div className="inline-flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-lowest)] rounded-full border border-[var(--md-sys-color-outline-variant)] p-1">
                     <button
                       type="button"
                       aria-label="تقليل عدد الأفراد"
                       onClick={() => onChangeGuestCount((prev) => Math.max(1, prev - 1))}
                       disabled={guestCount <= 1}
-                      className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 text-slate-800 flex items-center justify-center font-bold transition cursor-pointer"
+                      className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 disabled:opacity-40 text-[var(--md-sys-color-on-surface)] flex items-center justify-center font-bold transition cursor-pointer"
                     >
                       <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
                     </button>
 
-                    <div className="min-w-[54px] text-center px-1">
-                      <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                    <div className="min-w-[44px] text-center px-1">
+                      <span className="font-mono text-sm font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                         {guestCount}
                       </span>
                     </div>
@@ -498,7 +498,7 @@ export const Cart: React.FC<CartProps> = ({
                       type="button"
                       aria-label="زيادة عدد الأفراد"
                       onClick={() => onChangeGuestCount((prev) => Math.min(12, prev + 1))}
-                      className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center font-bold transition cursor-pointer"
+                      className="h-8 w-8 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center font-bold transition cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                     </button>
@@ -510,9 +510,9 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {orderType === 'delivery' && (
-          <div className="shrink-0 max-h-[155px] overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+          <div className="shrink-0 max-h-[155px] overflow-y-auto p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2 text-xs">
             {canCashierViewCustomerDb && (
-              <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-200">
+              <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-[var(--md-sys-color-outline-variant)]">
                 <select
                   aria-label="اختيار عميل دليفري محفوظ"
                   value={matchedDeliveryCustomer?.id || ''}
@@ -520,7 +520,7 @@ export const Cart: React.FC<CartProps> = ({
                     const found = deliveryCustomers.find((cust) => cust.id === event.target.value);
                     if (found) onSelectDeliveryCustomer(found);
                   }}
-                  className="flex-1 rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-slate-900 font-bold text-xs focus:outline-none focus:border-emerald-600"
+                  className="flex-1 rounded-xl px-2.5 py-2 font-bold text-xs focus:outline-none"
                 >
                   <option value="">
                     اختر عميل دليفري محفوظ ({deliveryCustomers.length} عميل)...
@@ -537,7 +537,7 @@ export const Cart: React.FC<CartProps> = ({
                   <button
                     type="button"
                     onClick={onOpenDeliveryCrm}
-                    className="shrink-0 h-9 px-3 rounded-lg bg-white hover:bg-slate-900 hover:text-white border border-slate-200 text-slate-800 font-bold text-xs transition-all cursor-pointer whitespace-nowrap"
+                    className="shrink-0 h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-secondary-container)] hover:text-[var(--md-sys-color-on-secondary-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs transition-all cursor-pointer whitespace-nowrap"
                   >
                     سجل العملاء
                   </button>
@@ -563,7 +563,7 @@ export const Cart: React.FC<CartProps> = ({
                     onChangeDeliveryFee(exactMatch.defaultDeliveryFee || defaultDeliveryFee);
                   }
                 }}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 font-mono tabular-nums text-xs focus:outline-none focus:border-emerald-600"
+                className="w-full rounded-xl px-3 py-2 font-mono tabular-nums text-xs focus:outline-none"
               />
               <input
                 type="text"
@@ -571,13 +571,13 @@ export const Cart: React.FC<CartProps> = ({
                 placeholder="اسم العميل..."
                 value={customerName}
                 onChange={(event) => onChangeCustomerName(event.target.value)}
-                className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-emerald-600"
+                className="w-full rounded-xl px-3 py-2 text-xs focus:outline-none"
               />
             </div>
 
             {deliveryCustomerSuggestions.length > 0 && (
-              <div className="rounded-lg bg-white border border-slate-200 p-2 space-y-1">
-                <div className="text-[11px] text-sky-700 font-bold px-1">
+              <div className="rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-2 space-y-1">
+                <div className="text-[11px] text-[var(--md-sys-color-primary)] font-bold px-1">
                   عملاء مسجلين (اضغط للتعبئة):
                 </div>
                 {deliveryCustomerSuggestions.map((customer) => (
@@ -585,18 +585,18 @@ export const Cart: React.FC<CartProps> = ({
                     key={customer.id}
                     type="button"
                     onClick={() => onSelectDeliveryCustomer(customer)}
-                    className="w-full text-right p-2 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    className="w-full text-right p-2 rounded-xl hover:bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 text-xs truncate">
+                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs truncate">
                         {customer.name}{' '}
-                        <span className="font-mono tabular-nums text-sky-700">
+                        <span className="font-mono tabular-nums text-[var(--md-sys-color-primary)]">
                           ({customer.phone})
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">{customer.address}</div>
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">{customer.address}</div>
                     </div>
-                    <span className="shrink-0 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 text-[11px] font-bold">
+                    <span className="shrink-0 px-2.5 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-[11px] font-bold">
                       اختر
                     </span>
                   </button>
@@ -605,9 +605,9 @@ export const Cart: React.FC<CartProps> = ({
             )}
 
             {matchedDeliveryCustomer && (
-              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                     <Check className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
                       عميل مسجل (<span className="tabular-nums">{matchedDeliveryCustomer.ordersCount}</span>{' '}
@@ -615,7 +615,7 @@ export const Cart: React.FC<CartProps> = ({
                     </span>
                   </div>
                   {matchedDeliveryCustomer.notes && (
-                    <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                       ملاحظة: {matchedDeliveryCustomer.notes}
                     </div>
                   )}
@@ -627,7 +627,7 @@ export const Cart: React.FC<CartProps> = ({
                       onClick={() =>
                         onRepeatCustomerOrder(matchedDeliveryCustomer.lastOrderItems || [])
                       }
-                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                      className="shrink-0 px-2.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>تكرار آخر أوردر</span>
@@ -642,19 +642,19 @@ export const Cart: React.FC<CartProps> = ({
               placeholder="العنوان التفصيلي (الشارع، العمارة، الدور)..."
               value={customerAddress}
               onChange={(event) => onChangeCustomerAddress(event.target.value)}
-              className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-emerald-600"
+              className="w-full rounded-xl px-3 py-2 text-xs focus:outline-none"
             />
 
             {canCashierAccessCallCenter && branches.length > 0 && (
-              <div className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200">
-                <label htmlFor="pos-delivery-branch" className="text-xs font-bold text-emerald-800 shrink-0">
+              <div className="flex items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60">
+                <label htmlFor="pos-delivery-branch" className="text-xs font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                   فرع التنفيذ:
                 </label>
                 <select
                   id="pos-delivery-branch"
                   value={deliveryTargetBranch}
                   onChange={(event) => onChangeDeliveryTargetBranch(event.target.value)}
-                  className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-slate-900 font-bold text-xs focus:outline-none"
+                  className="flex-1 rounded-xl px-2 py-1 font-bold text-xs focus:outline-none"
                 >
                   {branches.map((branch) => (
                     <option key={branch.id} value={branch.name}>
@@ -670,7 +670,7 @@ export const Cart: React.FC<CartProps> = ({
                 aria-label="اختيار المندوب"
                 value={selectedDriverId}
                 onChange={(event) => onSelectDriverId(event.target.value)}
-                className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-slate-900 text-xs focus:outline-none"
+                className="flex-1 rounded-xl px-2.5 py-2 text-xs focus:outline-none"
               >
                 {drivers.map((driver) => (
                   <option key={driver.id} value={driver.id}>
@@ -684,10 +684,10 @@ export const Cart: React.FC<CartProps> = ({
                     key={feeOption}
                     type="button"
                     onClick={() => onChangeDeliveryFee(feeOption)}
-                    className={`h-9 px-2.5 rounded-lg text-xs font-mono font-bold tabular-nums cursor-pointer ${
+                    className={`h-9 px-2.5 rounded-full text-xs font-mono font-bold tabular-nums cursor-pointer ${
                       deliveryFee === feeOption
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}
                   >
                     {feeOption}ج
@@ -699,16 +699,16 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {/* Cart Items List — Flex-1 so it ALWAYS scrolls independently without pushing Pay buttons off screen */}
-        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[#CBD5E1]/70 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] p-1.5">
+        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[var(--md-sys-color-outline-variant)]/70 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-1.5">
           {cart.length === 0 ? (
-            <div className="py-8 text-center text-[#64748B]">
-              <div className="mx-auto h-10 w-10 rounded-[6px] bg-white border border-[#CBD5E1] flex items-center justify-center text-[#94A3B8] mb-2">
+            <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)]">
+              <div className="mx-auto h-11 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-primary)] mb-2">
                 <ShoppingBag className="h-5 w-5" />
               </div>
-              <p className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+              <p className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                 {isEnglish ? 'Cart is empty' : 'السلة فارغة حالياً'}
               </p>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                 {isEnglish
                   ? 'Tap any product on the left or scan a barcode'
                   : 'اضغط على أي صنف من القائمة أو امسح الباركود مباشرة'}
@@ -728,42 +728,42 @@ export const Cart: React.FC<CartProps> = ({
               const isPastry = cartItem.product.category === 'pastries';
 
               return (
-                <div key={lineKey} className="py-2 px-1.5 space-y-1.5 hover:bg-white rounded-md transition-colors">
+                <div key={lineKey} className="py-2 px-1.5 space-y-1.5 hover:bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-start gap-2 flex-1 min-w-0">
-                      <span className="h-6 w-6 rounded-[4px] bg-white border border-[#CBD5E1] text-[#334155] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      <span className="h-6 w-6 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                         {lineIndex + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <h5 className="font-extrabold text-sm text-[#0F172A] truncate">{displayTitle}</h5>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-[#64748B]">
-                          <span className="font-mono font-bold text-[#334155] tabular-nums">
+                        <h5 className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)] truncate">{displayTitle}</h5>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                          <span className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {unitPrice} ج
                           </span>
                           {cartItem.selectedModifiers && cartItem.selectedModifiers.length > 0 && (
-                            <span className="text-emerald-700 font-semibold">
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                               · +{cartItem.selectedModifiers.map((mod) => mod.optionName).join('، ')}
                             </span>
                           )}
                           {cartItem.selectedSize && (
-                            <span className="text-amber-700 font-semibold">
+                            <span className="text-amber-700 dark:text-amber-300 font-semibold">
                               · مقاس: {cartItem.selectedSize}
                             </span>
                           )}
                           {cartItem.selectedColor && (
-                            <span className="text-sky-700 font-semibold">
+                            <span className="text-sky-700 dark:text-sky-300 font-semibold">
                               · لون: {cartItem.selectedColor}
                             </span>
                           )}
                           {cartItem.notes && (
-                            <span className="text-emerald-700 font-semibold">· {cartItem.notes}</span>
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">· {cartItem.notes}</span>
                           )}
                         </div>
                       </div>
                     </div>
 
                     {/* Touch Quantity Stepper (>=40px touch buttons) */}
-                    <div className="flex items-center gap-1 bg-white rounded-md border border-[#CBD5E1] p-0.5 shrink-0">
+                    <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl border border-[var(--md-sys-color-outline-variant)] p-0.5 shrink-0">
                       <button
                         type="button"
                         aria-label={`تقليل كمية ${displayTitle}`}
@@ -771,25 +771,25 @@ export const Cart: React.FC<CartProps> = ({
                         title={
                           userRole === 'cashier' ? 'تقليل الكمية يتطلب باسورد المدير' : 'تقليل الكمية'
                         }
-                        className="h-10 w-10 flex items-center justify-center rounded-[4px] text-[#334155] bg-[#F4F5F7] hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer"
+                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer"
                       >
                         <Minus className="h-4 w-4 stroke-[2.5]" />
                       </button>
-                      <span className="min-w-[28px] text-center font-mono font-extrabold text-[#0F172A] text-sm tabular-nums">
+                      <span className="min-w-[28px] text-center font-mono font-extrabold text-[var(--md-sys-color-on-surface)] text-sm tabular-nums">
                         {cartItem.quantity}
                       </span>
                       <button
                         type="button"
                         aria-label={`زيادة كمية ${displayTitle}`}
                         onClick={() => onUpdateQuantity(lineKey, 1)}
-                        className="h-10 w-10 flex items-center justify-center rounded-[4px] text-[#0F172A] bg-[#F4F5F7] hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] transition cursor-pointer"
                       >
                         <Plus className="h-4 w-4 stroke-[2.5]" />
                       </button>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="font-mono font-extrabold text-sm text-[#0F172A] min-w-[58px] text-left tabular-nums">
+                      <span className="font-mono font-extrabold text-sm text-[var(--md-sys-color-on-surface)] min-w-[58px] text-left tabular-nums">
                         {lineTotal.toFixed(2)} ج
                       </span>
 
@@ -798,10 +798,10 @@ export const Cart: React.FC<CartProps> = ({
                           type="button"
                           aria-label="تخصيص الصنف"
                           onClick={() => onToggleExpandItem(isExpanded ? null : lineKey)}
-                          className={`h-9 w-9 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
+                          className={`h-9 w-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
                             isExpanded
-                              ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                              : 'bg-white text-[#475569] border-[#CBD5E1] hover:border-[#0F172A] hover:text-[#0F172A]'
+                              ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                              : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-surface)]'
                           }`}
                           title="تخصيص الصنف"
                         >
@@ -818,7 +818,7 @@ export const Cart: React.FC<CartProps> = ({
                             ? 'حذف الصنف يتطلب باسورد المدير وتحديد السبب'
                             : 'حذف الصنف'
                         }
-                        className="h-9 w-9 rounded-md text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
+                        className="h-9 w-9 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -826,10 +826,10 @@ export const Cart: React.FC<CartProps> = ({
                   </div>
 
                   {businessType === 'produce_market' && (
-                    <div className="space-y-1.5 bg-white text-slate-900 p-2.5 rounded-xl border border-emerald-200">
+                    <div className="space-y-1.5 bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-emerald-900 ml-1 flex items-center gap-1">
-                          <Scale className="h-3.5 w-3.5 text-emerald-700" />
+                        <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 ml-1 flex items-center gap-1">
+                          <Scale className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>الوزن:</span>
                         </span>
                         {[
@@ -848,10 +848,10 @@ export const Cart: React.FC<CartProps> = ({
                               key={weightOpt.lbl}
                               type="button"
                               onClick={() => onSetExactQuantity(lineKey, weightOpt.q)}
-                              className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                 isCurrentWeight
                                   ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-emerald-500'
+                                  : 'bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:border-emerald-500'
                               }`}
                             >
                               {weightOpt.lbl}
@@ -861,9 +861,9 @@ export const Cart: React.FC<CartProps> = ({
                       </div>
 
                       {unitPrice > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                          <span className="text-xs font-bold text-amber-900 ml-1 flex items-center gap-1">
-                            <Banknote className="h-3.5 w-3.5 text-amber-700" />
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[var(--md-sys-color-outline-variant)]">
+                          <span className="text-xs font-bold text-amber-800 dark:text-amber-300 ml-1 flex items-center gap-1">
+                            <Banknote className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                             <span>بالمبلغ:</span>
                           </span>
                           {[10, 15, 20, 25, 30, 50, 100].map((egpAmt) => {
@@ -875,10 +875,10 @@ export const Cart: React.FC<CartProps> = ({
                                 key={egpAmt}
                                 type="button"
                                 onClick={() => onSetExactQuantity(lineKey, targetQty)}
-                                className={`h-8 px-2.5 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                                className={`h-8 px-2.5 rounded-full text-xs font-bold tabular-nums transition-all cursor-pointer ${
                                   isCurrentAmt
-                                    ? 'bg-amber-500 text-white'
-                                    : 'bg-white border border-amber-300 text-amber-950 hover:bg-amber-50'
+                                    ? 'bg-amber-600 text-white'
+                                    : 'bg-[var(--md-sys-color-surface-container)] border border-amber-300/70 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                                 }`}
                               >
                                 {egpAmt} ج
@@ -891,12 +891,12 @@ export const Cart: React.FC<CartProps> = ({
                   )}
 
                   {businessType === 'patisserie_sweets' && (
-                    <div className="space-y-1.5 bg-white text-slate-900 p-2.5 rounded-xl border border-amber-200">
+                    <div className="space-y-1.5 bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                       {cartItem.product.unit.includes('كيلو') ? (
                         <>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-amber-900 ml-1 flex items-center gap-1">
-                              <Scale className="h-3.5 w-3.5 text-amber-700" />
+                            <span className="text-xs font-bold text-amber-800 dark:text-amber-300 ml-1 flex items-center gap-1">
+                              <Scale className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                               <span>الوزن:</span>
                             </span>
                             {[
@@ -915,10 +915,10 @@ export const Cart: React.FC<CartProps> = ({
                                   key={weightOpt.lbl}
                                   type="button"
                                   onClick={() => onSetExactQuantity(lineKey, weightOpt.q)}
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                     isCurrentWeight
                                       ? 'bg-amber-600 text-white'
-                                      : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-amber-500'
+                                      : 'bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:border-amber-500'
                                   }`}
                                 >
                                   {weightOpt.lbl}
@@ -928,9 +928,9 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           {unitPrice > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                              <span className="text-xs font-bold text-rose-900 ml-1 flex items-center gap-1">
-                                <Banknote className="h-3.5 w-3.5 text-rose-700" />
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[var(--md-sys-color-outline-variant)]">
+                              <span className="text-xs font-bold text-rose-800 dark:text-rose-300 ml-1 flex items-center gap-1">
+                                <Banknote className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                                 <span>بالمبلغ:</span>
                               </span>
                               {[50, 75, 100, 150, 200, 300].map((egpAmt) => {
@@ -944,10 +944,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={egpAmt}
                                     type="button"
                                     onClick={() => onSetExactQuantity(lineKey, targetQty)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold tabular-nums transition-all cursor-pointer ${
                                       isCurrentAmt
                                         ? 'bg-rose-700 text-white'
-                                        : 'bg-white border border-rose-200 text-rose-950 hover:bg-rose-50'
+                                        : 'bg-[var(--md-sys-color-surface-container)] border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                                     }`}
                                   >
                                     {egpAmt} ج
@@ -959,7 +959,7 @@ export const Cart: React.FC<CartProps> = ({
                         </>
                       ) : (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-bold text-rose-900 ml-1">تجهيز سريع:</span>
+                          <span className="text-xs font-bold text-rose-800 dark:text-rose-300 ml-1">تجهيز سريع:</span>
                           {[
                             'كتابة إهداء بالشيكولاتة',
                             'شامل شموع مجانية',
@@ -972,10 +972,10 @@ export const Cart: React.FC<CartProps> = ({
                                 key={tag}
                                 type="button"
                                 onClick={() => onAppendNoteTag(lineKey, tag)}
-                                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                   active
                                     ? 'bg-rose-700 text-white'
-                                    : 'bg-slate-50 border border-slate-200 text-slate-800 hover:border-rose-400'
+                                    : 'bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:border-rose-400'
                                 }`}
                               >
                                 {tag}
@@ -1006,12 +1006,10 @@ export const Cart: React.FC<CartProps> = ({
 
                       return (
                         <div
-                          className={`flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs bg-white text-slate-900 ${
-                            isMenService ? 'border-slate-200' : 'border-rose-200'
-                          }`}
+                          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] text-xs bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)]"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-700">
+                            <span className="font-bold text-[var(--md-sys-color-on-surface-variant)]">
                               {isMenService ? 'المنفذ:' : 'المختصة:'}
                             </span>
                             <select
@@ -1023,7 +1021,7 @@ export const Cart: React.FC<CartProps> = ({
                               onChange={(event) => {
                                 onUpdateItemDetails(lineKey, { notes: event.target.value });
                               }}
-                              className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 font-bold text-slate-900 text-xs focus:outline-none cursor-pointer"
+                              className="rounded-xl px-2 py-1 font-bold text-xs focus:outline-none cursor-pointer"
                             >
                               {staffList.map((staff) => (
                                 <option key={staff} value={staff}>
@@ -1034,17 +1032,17 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1">
-                            <span className="font-bold text-slate-500">إضافي:</span>
+                            <span className="font-bold text-[var(--md-sys-color-on-surface-variant)]">إضافي:</span>
                             {[50, 100, 200].map((extraEgp) => (
                               <button
                                 key={extraEgp}
                                 type="button"
                                 onClick={() => onAdjustSalonLinePrice(lineKey, extraEgp)}
                                 title={`إضافة ${extraEgp} ج.م فرق طول أو كثافة شعر`}
-                                className={`h-8 px-2 rounded-lg font-mono font-bold tabular-nums transition cursor-pointer ${
+                                className={`h-8 px-2.5 rounded-full font-mono font-bold tabular-nums transition cursor-pointer ${
                                   isMenService
-                                    ? 'bg-slate-50 hover:bg-slate-900 hover:text-white text-slate-800 border border-slate-200'
-                                    : 'bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-900 border border-rose-200'
+                                    ? 'bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
+                                    : 'bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-700 hover:text-white text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-800/60'
                                 }`}
                               >
                                 +{extraEgp}ج
@@ -1056,11 +1054,11 @@ export const Cart: React.FC<CartProps> = ({
                     })()}
 
                   {isExpanded && (
-                    <div className="p-3 rounded-xl bg-white border border-slate-300 space-y-2.5 text-xs">
+                    <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5 text-xs">
                       {businessType === 'retail_fashion' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               1. اختر المقاس (Size):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1077,10 +1075,10 @@ export const Cart: React.FC<CartProps> = ({
                                     onClick={() =>
                                       onUpdateItemDetails(lineKey, { selectedSize: sizeOption })
                                     }
-                                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
-                                        ? 'bg-slate-900 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-400'
+                                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
                                     }`}
                                   >
                                     {sizeOption}
@@ -1091,7 +1089,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               2. اختر اللون (Color):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1108,10 +1106,10 @@ export const Cart: React.FC<CartProps> = ({
                                     onClick={() =>
                                       onUpdateItemDetails(lineKey, { selectedColor: colorOption })
                                     }
-                                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-emerald-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-emerald-400'
                                     }`}
                                   >
                                     {colorOption}
@@ -1122,7 +1120,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                               3. التغليف والاستبدال:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1133,10 +1131,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={tag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, tag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
-                                        ? 'bg-slate-900 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {tag}
@@ -1149,7 +1147,7 @@ export const Cart: React.FC<CartProps> = ({
                       ) : businessType === 'supermarket' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               تحديد سريع للكمية أو الوزن:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1160,10 +1158,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={opt.label}
                                     type="button"
                                     onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
-                                        ? 'bg-slate-900 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {opt.label}
@@ -1174,7 +1172,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                               ملاحظات التعبئة والتسليم:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1190,10 +1188,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={tag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, tag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-emerald-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {tag}
@@ -1205,7 +1203,7 @@ export const Cart: React.FC<CartProps> = ({
                         </>
                       ) : businessType === 'electrical_hardware' ? (
                         <div>
-                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                          <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                             شهادة الضمان وطريقة التسليم:
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -1223,10 +1221,10 @@ export const Cart: React.FC<CartProps> = ({
                                   key={tag}
                                   type="button"
                                   onClick={() => onAppendNoteTag(lineKey, tag)}
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                     active
                                       ? 'bg-emerald-600 text-white'
-                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                   }`}
                                 >
                                   {tag}
@@ -1237,7 +1235,7 @@ export const Cart: React.FC<CartProps> = ({
                         </div>
                       ) : businessType === 'bookstore_stationary' ? (
                         <div>
-                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                          <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                             خيارات الطباعة والتغليف والقرطاسية:
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -1254,10 +1252,10 @@ export const Cart: React.FC<CartProps> = ({
                                   key={tag}
                                   type="button"
                                   onClick={() => onAppendNoteTag(lineKey, tag)}
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                     active
                                       ? 'bg-emerald-600 text-white'
-                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                   }`}
                                 >
                                   {tag}
@@ -1268,7 +1266,7 @@ export const Cart: React.FC<CartProps> = ({
                         </div>
                       ) : businessType === 'perfumery' ? (
                         <div>
-                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                          <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                             تخصيص التركيز والزجاجة والتغليف العطري:
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -1285,10 +1283,10 @@ export const Cart: React.FC<CartProps> = ({
                                   key={tag}
                                   type="button"
                                   onClick={() => onAppendNoteTag(lineKey, tag)}
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                     active
-                                      ? 'bg-slate-900 text-white'
-                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                                      : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                   }`}
                                 >
                                   {tag}
@@ -1300,7 +1298,7 @@ export const Cart: React.FC<CartProps> = ({
                       ) : businessType === 'produce_market' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               1. تحديد سريع للوزن:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1311,10 +1309,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={opt.label}
                                     type="button"
                                     onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-emerald-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-emerald-400'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-emerald-400'
                                     }`}
                                   >
                                     {opt.label}
@@ -1325,7 +1323,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                               2. درجة الفرز والتجهيز والتعبئة:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1344,10 +1342,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={tag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, tag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-emerald-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {tag}
@@ -1360,7 +1358,7 @@ export const Cart: React.FC<CartProps> = ({
                       ) : businessType === 'beauty_salon' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               1. تحديد المختص بالجلسة:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1377,10 +1375,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={specialist}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, specialist)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-rose-700 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-rose-400'
                                     }`}
                                   >
                                     {specialist}
@@ -1391,7 +1389,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                               2. تفضيلات الجلسة والعناية:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1408,10 +1406,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={tag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, tag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-rose-700 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {tag}
@@ -1423,7 +1421,7 @@ export const Cart: React.FC<CartProps> = ({
                         </>
                       ) : businessType === 'gym_fitness' || businessType === 'general_commercial' ? (
                         <div>
-                          <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                          <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                             تفاصيل العضوية / المكملات الرياضية:
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -1440,10 +1438,10 @@ export const Cart: React.FC<CartProps> = ({
                                   key={tag}
                                   type="button"
                                   onClick={() => onAppendNoteTag(lineKey, tag)}
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                     active
                                       ? 'bg-emerald-600 text-white'
-                                      : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                      : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                   }`}
                                 >
                                   {tag}
@@ -1455,7 +1453,7 @@ export const Cart: React.FC<CartProps> = ({
                       ) : businessType === 'coffee_mill_only' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               1. تحديد سريع للوزن (للمعجنات والساليزون):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1471,10 +1469,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={opt.label}
                                     type="button"
                                     onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-amber-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-amber-400'
                                     }`}
                                   >
                                     {opt.label}
@@ -1484,7 +1482,7 @@ export const Cart: React.FC<CartProps> = ({
                             </div>
                           </div>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               2. تجهيز الفرن والتقطيع والتغليف:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1503,10 +1501,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={modTag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, modTag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-amber-600 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {modTag}
@@ -1519,7 +1517,7 @@ export const Cart: React.FC<CartProps> = ({
                       ) : businessType === 'patisserie_sweets' ? (
                         <>
                           <div>
-                            <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                               1. تحديد سريع لوزن العلبة:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1537,10 +1535,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={opt.label}
                                     type="button"
                                     onClick={() => onSetExactQuantity(lineKey, opt.qty)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-rose-700 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-rose-400'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-rose-400'
                                     }`}
                                   >
                                     {opt.label}
@@ -1551,7 +1549,7 @@ export const Cart: React.FC<CartProps> = ({
                           </div>
 
                           <div>
-                            <span className="text-xs text-slate-700 font-bold block mb-1.5">
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                               2. التغليف والملاحظات:
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -1570,10 +1568,10 @@ export const Cart: React.FC<CartProps> = ({
                                     key={tag}
                                     type="button"
                                     onClick={() => onAppendNoteTag(lineKey, tag)}
-                                    className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                       active
                                         ? 'bg-rose-700 text-white'
-                                        : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                     }`}
                                   >
                                     {tag}
@@ -1588,7 +1586,7 @@ export const Cart: React.FC<CartProps> = ({
                           {isDrink && (
                             <>
                               <div>
-                                <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                                <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                                   درجة السكر المطلوبة:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
@@ -1612,10 +1610,10 @@ export const Cart: React.FC<CartProps> = ({
                                           );
                                           onUpdateItemDetails(lineKey, { notes: updated });
                                         }}
-                                        className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                        className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                           active
                                             ? 'bg-amber-600 text-white'
-                                            : 'bg-slate-50 text-slate-800 border border-slate-200 hover:border-amber-400'
+                                            : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] hover:border-amber-400'
                                         }`}
                                       >
                                         {sugar}
@@ -1626,7 +1624,7 @@ export const Cart: React.FC<CartProps> = ({
                               </div>
 
                               <div>
-                                <span className="text-xs text-slate-600 font-bold block mb-1.5">
+                                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-bold block mb-1.5">
                                   الإضافات والتسوية / الحليب:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
@@ -1647,10 +1645,10 @@ export const Cart: React.FC<CartProps> = ({
                                         key={extra}
                                         type="button"
                                         onClick={() => onAppendNoteTag(lineKey, extra)}
-                                        className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                        className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                           active
                                             ? 'bg-emerald-600 text-white'
-                                            : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                            : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                         }`}
                                       >
                                         {extra}
@@ -1664,7 +1662,7 @@ export const Cart: React.FC<CartProps> = ({
 
                           {isBeans && (
                             <div>
-                              <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                                 ملاحظات التحضير للمطبخ والشيف:
                               </span>
                               <div className="flex flex-wrap gap-1.5">
@@ -1683,10 +1681,10 @@ export const Cart: React.FC<CartProps> = ({
                                       key={modTag}
                                       type="button"
                                       onClick={() => onAppendNoteTag(lineKey, modTag)}
-                                      className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                      className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-600 text-white'
-                                          : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                          : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                       }`}
                                     >
                                       {modTag}
@@ -1699,7 +1697,7 @@ export const Cart: React.FC<CartProps> = ({
 
                           {isPastry && (
                             <div>
-                              <span className="text-xs text-slate-900 font-bold block mb-1.5">
+                              <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                                 طريقة تقديم الحلو / المخبوزات:
                               </span>
                               <div className="flex flex-wrap gap-1.5">
@@ -1710,10 +1708,10 @@ export const Cart: React.FC<CartProps> = ({
                                       key={opt}
                                       type="button"
                                       onClick={() => onAppendNoteTag(lineKey, opt)}
-                                      className={`h-8 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                                      className={`h-8 px-2.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
                                         active
                                           ? 'bg-amber-600 text-white border-transparent'
-                                          : 'bg-slate-50 text-slate-800 border border-slate-200'
+                                          : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                                       }`}
                                     >
                                       {opt}
@@ -1755,12 +1753,12 @@ export const Cart: React.FC<CartProps> = ({
                           onChange={(event) =>
                             onUpdateItemDetails(lineKey, { notes: event.target.value })
                           }
-                          className="flex-1 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-emerald-600"
+                          className="flex-1 rounded-xl px-3 py-2 text-xs focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={() => onToggleExpandItem(null)}
-                          className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+                          className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-xs cursor-pointer"
                         >
                           تم
                         </button>
@@ -1782,10 +1780,10 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onToggleCustomerPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-[6px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showCustomerPanel || customerName || customerPhone
-                ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+                ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
             }`}
           >
             <User className="h-4 w-4 shrink-0" />
@@ -1795,14 +1793,14 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onOpenDiscountPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showDiscountPanel || discountPercent > 0
-                ? 'bg-emerald-600 border-emerald-600 text-white'
-                : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+                ? 'bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
             }`}
           >
             {userRole === 'cashier' && !isDiscountUnlockedByManager ? (
-              <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             ) : (
               <Tag className="h-4 w-4 shrink-0" />
             )}
@@ -1820,10 +1818,10 @@ export const Cart: React.FC<CartProps> = ({
               type="button"
               onClick={onOpenSplitBillModal}
               disabled={cart.length === 0}
-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
               title="تقسيم الفاتورة"
             >
-              <Split className="h-4 w-4 text-[#64748B] shrink-0" />
+              <Split className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
               <span>{isEnglish ? 'Split' : 'تقسيم'}</span>
             </button>
           )}
@@ -1832,16 +1830,16 @@ export const Cart: React.FC<CartProps> = ({
             type="button"
             onClick={onHoldCurrentOrder}
             disabled={cart.length === 0}
-            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-[6px] font-bold bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
             title="تعليق الفاتورة"
           >
-            <PauseCircle className="h-4 w-4 text-amber-600 shrink-0" />
+            <PauseCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>{isEnglish ? 'Hold' : 'تعليق'}</span>
           </button>
         </div>
 
         {(showCustomerPanel || paymentMethod === 'credit' || matchedLoyaltyCustomer) && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -1849,7 +1847,7 @@ export const Cart: React.FC<CartProps> = ({
                 placeholder="اسم العميل..."
                 value={customerName}
                 onChange={(event) => onChangeCustomerName(event.target.value)}
-                className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] placeholder-[#94A3B8] font-semibold text-xs focus:outline-none focus:border-emerald-600"
+                className="rounded-xl px-3 py-2 font-semibold text-xs focus:outline-none"
               />
               <input
                 type="tel"
@@ -1857,14 +1855,14 @@ export const Cart: React.FC<CartProps> = ({
                 placeholder="موبايل العميل (النقاط)..."
                 value={customerPhone}
                 onChange={(event) => onChangeCustomerPhone(event.target.value)}
-                className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] placeholder-[#94A3B8] font-mono font-bold tabular-nums text-xs focus:outline-none focus:border-emerald-600"
+                className="rounded-xl px-3 py-2 font-mono font-bold tabular-nums text-xs focus:outline-none"
               />
             </div>
 
             {!matchedLoyaltyCustomer && canCashierViewCustomerDb && (
               <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-[#64748B] whitespace-nowrap">
+                  <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap">
                     عملاء الولاء:
                   </span>
                   {loyaltyCustomers.slice(0, 2).map((loyaltyCustomer) => (
@@ -1875,7 +1873,7 @@ export const Cart: React.FC<CartProps> = ({
                         onChangeCustomerName(loyaltyCustomer.name);
                         onChangeCustomerPhone(loyaltyCustomer.phone);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-[#E5E7EB] text-[11px] font-bold text-[#0F172A] whitespace-nowrap cursor-pointer tabular-nums"
+                      className="px-2.5 py-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-secondary-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap cursor-pointer tabular-nums"
                     >
                       {loyaltyCustomer.name} ({roundMoney(loyaltyCustomer.points / 10).toFixed(0)}ج)
                     </button>
@@ -1884,7 +1882,7 @@ export const Cart: React.FC<CartProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAllLoyaltyCustomers}
-                  className="text-xs font-bold text-emerald-700 hover:underline whitespace-nowrap cursor-pointer"
+                  className="text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline whitespace-nowrap cursor-pointer"
                 >
                   كل العملاء ←
                 </button>
@@ -1892,14 +1890,14 @@ export const Cart: React.FC<CartProps> = ({
             )}
 
             {matchedLoyaltyCustomer && (
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <Award className="h-4 w-4 text-emerald-700" />
-                    <span className="font-bold text-[#0F172A] text-xs">
+                    <Award className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />
+                    <span className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">
                       {matchedLoyaltyCustomer.name}
                     </span>
-                    <span className="text-amber-700 font-bold text-[11px] whitespace-nowrap shrink-0">
+                    <span className="text-amber-700 dark:text-amber-300 font-bold text-[11px] whitespace-nowrap shrink-0">
                       ·{' '}
                       {matchedLoyaltyCustomer.tier === 'platinum'
                         ? 'VIP'
@@ -1908,17 +1906,17 @@ export const Cart: React.FC<CartProps> = ({
                         : 'فضي'}
                     </span>
                   </div>
-                  <div className="text-[11px] font-semibold text-emerald-800 mt-0.5">
+                  <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 mt-0.5">
                     رصيد النقاط:{' '}
-                    <strong className="font-mono tabular-nums text-[#0F172A]">
+                    <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {matchedLoyaltyCustomer.points} نقطة
                     </strong>{' '}
                     (={' '}
-                    <strong className="font-mono tabular-nums text-[#0F172A]">
+                    <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {formatCurrency(availableCustomerCashbackEgp, currency, dialect)}
                     </strong>{' '}
                     كاش باك) · سيكتسب{' '}
-                    <strong className="font-mono tabular-nums text-emerald-700">
+                    <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
                       +{earnedPointsThisOrder} نقطة
                     </strong>
                   </div>
@@ -1928,7 +1926,7 @@ export const Cart: React.FC<CartProps> = ({
                   <button
                     type="button"
                     onClick={onToggleRedeemCashback}
-                    className={`h-9 px-3 rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                    className={`h-9 px-3 rounded-full font-bold text-xs flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                       redeemedCashbackEgp > 0
                         ? 'bg-rose-600 text-white'
                         : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -1948,17 +1946,17 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {showDiscountPanel && (
-          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-[6px] bg-[#F8FAFC] border border-emerald-300 space-y-2 text-xs">
+          <div className="shrink-0 max-h-[140px] overflow-y-auto p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-primary)]/40 space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label htmlFor="pos-discount-pct-input" className="text-xs text-emerald-800 font-bold">
+              <label htmlFor="pos-discount-pct-input" className="text-xs text-[var(--md-sys-color-primary)] font-bold">
                 نسبة الخصم %:
               </label>
-              <div className="flex items-center gap-1 bg-white rounded-[6px] border border-[#CBD5E1] p-1">
+              <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-lowest)] rounded-full border border-[var(--md-sys-color-outline-variant)] p-1">
                 <button
                   type="button"
                   aria-label="تقليل الخصم"
                   onClick={() => onChangeDiscountPercent(Math.max(0, discountPercent - 1))}
-                  className="h-8 w-8 rounded-lg bg-[#F1F5F9] text-[#0F172A] font-bold flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center cursor-pointer"
                 >
                   -
                 </button>
@@ -1974,7 +1972,7 @@ export const Cart: React.FC<CartProps> = ({
                       Math.min(maxDiscountAllowed, Math.max(0, parseFloat(event.target.value) || 0))
                     )
                   }
-                  className="w-12 text-center bg-transparent font-mono font-bold tabular-nums text-emerald-700 text-sm focus:outline-none"
+                  className="w-12 text-center bg-transparent font-mono font-bold tabular-nums text-[var(--md-sys-color-primary)] text-sm focus:outline-none"
                 />
                 <button
                   type="button"
@@ -1982,7 +1980,7 @@ export const Cart: React.FC<CartProps> = ({
                   onClick={() =>
                     onChangeDiscountPercent(Math.min(maxDiscountAllowed, addMoney(discountPercent, 1)))
                   }
-                  className="h-8 w-8 rounded-lg bg-emerald-600 text-white font-bold flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold flex items-center justify-center cursor-pointer"
                 >
                   +
                 </button>
@@ -1992,10 +1990,10 @@ export const Cart: React.FC<CartProps> = ({
                   key={pct}
                   type="button"
                   onClick={() => onChangeDiscountPercent(Math.min(pct, maxDiscountAllowed))}
-                  className={`h-8 px-2.5 rounded-lg font-mono font-bold tabular-nums text-xs cursor-pointer ${
+                  className={`h-8 px-2.5 rounded-full font-mono font-bold tabular-nums text-xs cursor-pointer ${
                     discountPercent === pct
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white text-[#334155] border border-[#E5E7EB]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
                   }`}
                 >
                   {pct === 0 ? 'إلغاء' : `${pct}%`}
@@ -2009,12 +2007,12 @@ export const Cart: React.FC<CartProps> = ({
                 placeholder="أو كود خصم (ROYAL10)..."
                 value={promoCode}
                 onChange={(event) => onChangePromoCode(event.target.value)}
-                className="flex-1 rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] placeholder-[#94A3B8] text-xs uppercase focus:outline-none focus:border-emerald-600"
+                className="flex-1 rounded-xl px-3 py-2 text-xs uppercase focus:outline-none"
               />
               <button
                 type="button"
                 onClick={onApplyPromoCode}
-                className="h-9 px-4 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs cursor-pointer whitespace-nowrap"
+                className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-xs cursor-pointer whitespace-nowrap"
               >
                 تطبيق
               </button>

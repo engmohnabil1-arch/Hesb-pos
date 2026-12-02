@@ -112,6 +112,9 @@ const LEDGER_AND_OP_KEY_PREFIXES = [
   'hisba_supplier_ledger_v2',
   'hisba_aggregator_commissions',
   'hisba_aggregator_settlements',
+  'hisba_held_orders_v1_',
+  'hisba_loyalty_customers_v1_',
+  'hisba_ws_seq_',
   'hesba_payroll',
   'hesba_timed_promos',
   'roastery_',
@@ -353,6 +356,8 @@ export async function executeDemoDataReset(
     localStorage.setItem(`hisba_supplier_grn_v2_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_supplier_ledger_v2_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_aggregator_settlements_${activeSuffix}`, '[]');
+    localStorage.setItem(`hisba_loyalty_customers_v1_${activeMode}_${activeGender}`, '[]');
+    localStorage.setItem(`hisba_held_orders_v1_${activeMode}_${activeGender}`, '[]');
     if (scope === 'factory_blank_store') {
       writeEncryptedJson(`hesba_products_v5_${activeSuffix}`, [], deviceSerial);
       writeEncryptedJson(`hisba_custom_categories_v1_${activeSuffix}`, [], deviceSerial);

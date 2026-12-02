@@ -613,8 +613,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ROW 0: OBSIDIAN EXECUTIVE HERO COCKPIT + DAYLIGHT PACE BAR
          ===================================================================== */}
       <div className="md3-card overflow-hidden">
-        {/* Dominant Obsidian Carbon Hero Strip */}
-        <div className="bg-[#0F172A] text-white p-5 sm:p-7">
+        {/* Dominant Obsidian Executive Hero Strip */}
+        <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-5 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5 flex-wrap text-xs text-slate-400">
@@ -629,7 +629,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {draftStoreName.trim() || storeName || branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="px-2 py-0.5 rounded bg-white/10 text-emerald-300 font-bold text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 font-bold text-[11px]">
                   {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
@@ -668,11 +668,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {branches.length > 1 && (
-                <div className="inline-flex rounded-[4px] bg-[#162032] border border-white/15 p-0.5 text-[11px] font-bold">
+                <div className="inline-flex rounded-full bg-[#162032] border border-white/15 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
                     onClick={() => setBranchScope('current_branch')}
-                    className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'current_branch'
                         ? 'bg-emerald-500 text-[#0F172A]'
                         : 'text-slate-300 hover:text-white'
@@ -683,7 +683,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setBranchScope('all_branches')}
-                    className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'all_branches'
                         ? 'bg-emerald-500 text-[#0F172A]'
                         : 'text-slate-300 hover:text-white'
@@ -696,7 +696,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
-                className="inline-flex items-center gap-2 rounded-[4px] bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ShoppingCart
                   className="h-4 w-4 shrink-0"
@@ -708,7 +708,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenShiftClosing}
-                  className="inline-flex items-center gap-2 rounded-[4px] bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileCheck2 className="h-4 w-4 shrink-0" />
                   <span>تقفيل الوردية وتقرير Z</span>
@@ -718,7 +718,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenQrMenuModal('whatsapp_owner')}
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#162032] border border-white/15 hover:bg-[#1E293B] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#162032] border border-white/15 hover:bg-[#1E293B] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="إرسال ملخص الوردية لواتساب المالك"
                 >
                   <MessageCircle className="h-4 w-4 text-emerald-400" />
@@ -802,7 +802,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Daylight Pacing & Store Identity Footer Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 bg-white border-b border-[#E5E7EB] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 bg-[var(--md-sys-color-surface-container-lowest)] border-b border-[var(--md-sys-color-outline-variant)] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)]">
           <div
             className="px-5 py-3.5 flex items-center justify-between gap-3"
             title={
@@ -812,10 +812,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }
           >
             <div>
-              <div className="text-xs font-semibold text-[#64748B]">
+              <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 مبيعات أمس لنفس الساعة ({nowHour}:00)
               </div>
-              <div className="text-sm sm:text-base font-extrabold font-mono text-[#0F172A] mt-0.5 tabular-nums">
+              <div className="text-sm sm:text-base font-extrabold font-mono text-[var(--md-sys-color-on-surface)] mt-0.5 tabular-nums">
                 {hasComparison
                   ? formatCurrency(compareBase, currency, dialect)
                   : 'لا توجد بيانات مقارنة مسجلة لأمس'}
@@ -823,10 +823,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             {hasComparison && (
               <span
-                className={`text-xs font-extrabold px-2.5 py-1 rounded-[4px] border shrink-0 flex items-center gap-1 font-mono tabular-nums ${
+                className={`text-xs font-extrabold px-3 py-1 rounded-full border shrink-0 flex items-center gap-1 font-mono tabular-nums ${
                   growthPct >= 0
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
                 }`}
               >
                 {growthPct >= 0 ? (
@@ -852,18 +852,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }
           >
             <div>
-              <div className="text-xs font-semibold text-[#64748B]">
+              <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 التوقع التقديري لإقفال اليوم
               </div>
-              <div className="text-sm sm:text-base font-extrabold font-mono text-emerald-700 mt-0.5 tabular-nums">
+              <div className="text-sm sm:text-base font-extrabold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">
                 {todayOrders.length === 0
                   ? 'في انتظار أول فاتورة'
                   : formatCurrency(projectedFullDay, currency, dialect)}
               </div>
             </div>
             {todayOrders.length > 0 && (
-              <div className="text-right text-xs text-[#64748B] font-mono tabular-nums">
-                <span className="text-[#0F172A] font-bold">~{remainingHours.toFixed(1)} س</span> متبقية
+              <div className="text-right text-xs text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
+                <span className="text-[var(--md-sys-color-on-surface)] font-bold">~{remainingHours.toFixed(1)} س</span> متبقية
               </div>
             )}
           </div>
@@ -871,14 +871,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Store Name Quick Editor & Alerts Strip */}
         {(onSaveStoreName || lowStockItems.length > 0 || creditOutstanding > 0) && (
-          <div className="px-5 py-3.5 bg-[#EAECEF]/70 border-t border-[#C6C6C6] flex flex-col gap-3">
+          <div className="px-5 py-3.5 bg-[var(--md-sys-color-surface-container-low)] border-t border-[var(--md-sys-color-outline-variant)] flex flex-col gap-3">
             {onSaveStoreName && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <label
                   htmlFor="dashboard-store-name-input"
-                  className="text-xs font-bold text-[#334155] flex items-center gap-1.5 shrink-0"
+                  className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5 shrink-0"
                 >
-                  <Store className="h-4 w-4 text-[#64748B] shrink-0" />
+                  <Store className="h-4 w-4 text-[var(--md-sys-color-primary)] shrink-0" />
                   <span>اسم المنشأة (الهيدر والفاتورة):</span>
                 </label>
                 <div className="flex items-center gap-2 flex-1">
@@ -892,7 +892,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onSaveStoreName(val);
                     }}
                     placeholder="اكتب اسم متجرك أو مطعمك هنا..."
-                    className="flex-1 h-9 rounded-[4px] border border-[#C6C6C6] bg-white px-3 text-xs sm:text-sm font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+                    className="flex-1 h-9 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -901,9 +901,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       setStoreNameSavedToast(true);
                       setTimeout(() => setStoreNameSavedToast(false), 2500);
                     }}
-                    className="h-9 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs px-3.5 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-9 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-xs px-4 flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <CheckCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>{storeNameSavedToast ? 'تم الحفظ' : 'حفظ الاسم'}</span>
                   </button>
                 </div>
@@ -916,9 +916,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('inventory')}
-                    className="inline-flex items-center gap-2 rounded-[4px] bg-amber-50 border border-amber-300 hover:bg-amber-100/70 px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 hover:bg-amber-100/70 dark:hover:bg-amber-900/50 px-3.5 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
                   >
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                     <span>
                       {lowStockItems.length} صنف وصل حد الطلب (منهم {outOfStockCount} نافد) — مراجعة المخزون
                     </span>
@@ -928,9 +928,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('reports')}
-                    className="inline-flex items-center gap-2 rounded-[4px] bg-white border border-[#C6C6C6] hover:bg-[#F1F5F9] px-3 py-1.5 text-xs font-bold text-[#334155] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
                   >
-                    <Wallet className="h-3.5 w-3.5 text-[#475569]" />
+                    <Wallet className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)]" />
                     <span>توجد مديونيات آجل غير محصلة — مراجعة الحسابات</span>
                   </button>
                 )}
@@ -941,117 +941,112 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* =====================================================================
-          ROW 1: UNIFIED 4-COLUMN CARBON EXECUTIVE LEDGER STRIP
+          ROW 1: UNIFIED 4-COLUMN M3 EXECUTIVE LEDGER STRIP
          ===================================================================== */}
       <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        {/* KPI 1: Total Revenue */}
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
-          className="text-right w-full p-5 hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
+          className="text-right w-full p-5 hover:bg-[var(--md-sys-color-surface-container-low)] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#64748B] group-hover:text-[#0F172A] transition-colors">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               صافي المبيعات التراكمي
             </span>
-            <span className="font-mono font-semibold text-[#64748B] tabular-nums">
+            <span className="font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
               {completedOrders.length} طلب
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[#0F172A] tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {formatCurrency(totalRevenue, currency, dialect)}
           </div>
-          <div className="w-full text-xs text-[#64748B] flex items-center justify-between pt-2.5 border-t border-[#F1F5F9]">
+          <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
             <span>متوسط الطلب:</span>
-            <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+            <span className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
               {formatCurrency(avgOrderValue, currency, dialect)}
             </span>
           </div>
         </button>
 
-        {/* KPI 2: Net Profit & Margin */}
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
-          className="text-right w-full p-5 hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
+          className="text-right w-full p-5 hover:bg-[var(--md-sys-color-surface-container-low)] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#64748B] group-hover:text-[#0F172A] transition-colors">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               صافي الأرباح
             </span>
-            <span className="font-mono font-bold text-emerald-700 tabular-nums">
+            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
               {profitMarginPct.toFixed(0)}% هامش
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-700 tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-700 dark:text-emerald-300 tabular-nums tracking-tight">
             {formatCurrency(netProfit, currency, dialect)}
           </div>
-          <div className="w-full text-xs text-[#64748B] flex items-center justify-between pt-2.5 border-t border-[#F1F5F9]">
+          <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
             <span>تكلفة البضاعة (COGS):</span>
-            <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+            <span className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
               {formatCurrency(totalCOGS, currency, dialect)}
             </span>
           </div>
         </button>
 
-        {/* KPI 3: Cash Drawer & Digital Liquidity */}
         <button
           type="button"
           onClick={() => onNavigateTab('expenses')}
-          className="text-right w-full p-5 hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
+          className="text-right w-full p-5 hover:bg-[var(--md-sys-color-surface-container-low)] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#64748B] group-hover:text-[#0F172A] transition-colors">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               نقدية الدرج الفعلية
             </span>
-            <span className="font-mono font-semibold text-[#64748B] tabular-nums">
+            <span className="font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
               العهدة: {openingFloat}
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[#0F172A] tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {formatCurrency(cashCollected + openingFloat, currency, dialect)}
           </div>
-          <div className="w-full text-xs text-[#64748B] flex items-center justify-between pt-2.5 border-t border-[#F1F5F9]">
+          <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
             <span>البطاقات والإنستا باي:</span>
-            <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+            <span className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
               {formatCurrency(digitalCollected, currency, dialect)}
             </span>
           </div>
         </button>
 
-        {/* KPI 4: Inventory & Audit Status */}
         <button
           type="button"
           onClick={() => onNavigateTab('inventory')}
-          className="text-right w-full p-5 hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
+          className="text-right w-full p-5 hover:bg-[var(--md-sys-color-surface-container-low)] cursor-pointer focus-visible:outline-none transition-colors flex flex-col justify-between gap-3 group"
         >
           <div className="w-full flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#64748B] group-hover:text-[#0F172A] transition-colors">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               المخزون والرقابة
             </span>
             <span
               className={`font-mono font-bold tabular-nums ${
-                lowStockItems.length > 0 ? 'text-amber-700' : 'text-emerald-700'
+                lowStockItems.length > 0
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-emerald-700 dark:text-emerald-300'
               }`}
             >
               {lowStockItems.length > 0 ? `${lowStockItems.length} نواقص` : 'مكتمل'}
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[#0F172A] tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {products.length} صنف مسجل
           </div>
-          <div className="w-full text-xs text-[#64748B] flex items-center justify-between pt-2.5 border-t border-[#F1F5F9]">
+          <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
             <span>المرتجعات:</span>
-            <span className="font-mono font-bold text-rose-700 tabular-nums">
+            <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums">
               {refundedOrders.length} فواتير
             </span>
           </div>
         </button>
       </CarbonKpiGrid>
 
-      {/* =====================================================================
-          ROW 2: EXECUTIVE FINANCIAL CHARTS
-         ===================================================================== */}
       <ExecutiveFinancialCharts
         orders={scopedOrders}
         expenses={scopedExpenses}
@@ -1060,84 +1055,81 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         dialect={dialect}
       />
 
-      {/* =====================================================================
-          ROW 2.5: VISUAL FINANCIAL FLOW PIPELINE
-         ===================================================================== */}
       <div className="md3-card overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#C6C6C6] px-5 sm:px-6 py-4 bg-[#EAECEF]/70">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-[4px] bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-5 sm:px-6 py-4 bg-[var(--md-sys-color-surface-container-low)]">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Zap className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#0F172A]">
+              <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                 مسار التدفق المالي وقائمة الدخل اللحظية
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 من إجمالي المبيعات وحتى صافي النقدية بعد خصم تكلفة الخامات والمصروفات التشغيلية
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono font-extrabold text-emerald-700 self-start sm:self-auto tabular-nums">
+          <span className="text-xs font-mono font-extrabold text-emerald-700 dark:text-emerald-300 self-start sm:self-auto tabular-nums">
             كفاءة التشغيل: {totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0.0'}%
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB]">
-          <div className="p-5 flex flex-col justify-between gap-2 bg-white">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+        <div className="grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[var(--md-sys-color-outline-variant)]">
+          <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>١. إجمالي المبيعات</span>
-              <span className="text-[#0F172A] font-mono font-bold tabular-nums">100%</span>
+              <span className="text-[var(--md-sys-color-on-surface)] font-mono font-bold tabular-nums">100%</span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-[#0F172A] tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
               {formatCurrency(totalRevenue, currency, dialect)}
             </div>
-            <div className="text-[11px] text-[#64748B]">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
               {completedOrders.length} فاتورة مدفوعة بالكامل
             </div>
           </div>
 
-          <div className="p-5 flex flex-col justify-between gap-2 bg-white">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+          <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>٢. تكلفة البضاعة (COGS)</span>
-              <span className="text-rose-700 font-mono font-bold tabular-nums">
+              <span className="text-rose-700 dark:text-rose-300 font-mono font-bold tabular-nums">
                 {totalRevenue > 0 ? ((totalCOGS / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-rose-700 tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono text-rose-700 dark:text-rose-300 tabular-nums">
               -{formatCurrency(totalCOGS, currency, dialect)}
             </div>
-            <div className="text-[11px] text-[#64748B]">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
               تكلفة الخامات والمشتريات المباعة
             </div>
           </div>
 
-          <div className="p-5 flex flex-col justify-between gap-2 bg-white">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+          <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>٣. المصروفات التشغيلية</span>
-              <span className="text-amber-700 font-mono font-bold tabular-nums">
+              <span className="text-amber-700 dark:text-amber-300 font-mono font-bold tabular-nums">
                 {totalRevenue > 0 ? ((totalExpenses / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-amber-700 tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono text-amber-700 dark:text-amber-300 tabular-nums">
               -{formatCurrency(totalExpenses, currency, dialect)}
             </div>
-            <div className="text-[11px] text-[#64748B]">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
               إيجار، عمالة، فواتير ونثريات
             </div>
           </div>
 
-          <div className="p-5 flex flex-col justify-between gap-2 bg-[#0F172A] text-white">
-            <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
+          <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+            <div className="flex items-center justify-between text-xs font-bold opacity-85">
               <span>٤. صافي الربح الفعلي</span>
-              <span className="text-emerald-400 font-mono font-extrabold tabular-nums">
+              <span className="font-mono font-extrabold tabular-nums">
                 {totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-emerald-400 tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono tabular-nums">
               {formatCurrency(netProfit, currency, dialect)}
             </div>
-            <div className="text-[11px] text-slate-400 font-medium">
+            <div className="text-[11px] opacity-80 font-medium">
               صافي التدفق المالي المتاح
             </div>
           </div>
@@ -1148,10 +1140,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ROW 3: 12-COLUMN ANALYTICAL WORKSPACE
          ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* RIGHT 8 COLS: HIGH-DENSITY DATA TABLES & CHARTS */}
         <div className="lg:col-span-8 md3-card overflow-hidden">
-          {/* Tab Header */}
-          <div className="p-4 border-b border-[#C6C6C6] bg-[#EAECEF]/70 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-4 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] flex flex-wrap items-center justify-between gap-3">
             <div className="md3-segmented overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
               {[
                 {
@@ -1192,11 +1182,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setDashTab(t.id as any)}
-                    className={`flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active ? 'is-active' : ''
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 ${active ? 'text-emerald-400' : 'text-[#64748B]'}`} />
+                    <Icon className={`h-3.5 w-3.5 ${active ? 'text-[var(--md-sys-color-on-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]'}`} />
                     <span>{t.label}</span>
                   </button>
                 );
@@ -1205,20 +1195,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {dashTab === 'orders' && (
               <div className="relative w-full sm:w-64">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#64748B]" />
+                <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                 <input
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="بحث برقم الفاتورة أو الصنف..."
-                  className="w-full h-9 rounded-[4px] border border-[#C6C6C6] bg-white pr-8.5 pl-8 text-xs font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-9 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] pr-9 pl-8 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 {orderSearch && (
                   <button
                     type="button"
                     aria-label="مسح البحث"
                     onClick={() => setOrderSearch('')}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1248,7 +1238,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigateTab('reports')}
-                      className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold text-emerald-700 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="h-8 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-bold text-[var(--md-sys-color-primary)] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <span>شاشة التقارير</span>
                       <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
@@ -1267,7 +1257,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <th>التفاصيل</th>
                       </tr>
                     </thead>
-                    <tbody className="text-[#334155]">
+                    <tbody>
                       {scopedZReports.map((zr) => {
                         const totalExpected =
                           zr.totalExpectedAllMethods ??
@@ -1280,46 +1270,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         const diff = zr.totalDifferenceAllMethods ?? zr.difference;
 
                         return (
-                          <tr key={zr.id} className="hover:bg-slate-50 transition-colors">
+                          <tr key={zr.id} className="transition-colors">
                             <td className="py-3 px-3.5">
-                              <div className="font-mono font-bold text-slate-900 tabular-nums">
+                              <div className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                                 {zr.shiftNumber}
                               </div>
-                              <div className="text-[11px] text-slate-500">{zr.date}</div>
+                              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{zr.date}</div>
                             </td>
                             <td className="py-3 px-3.5">
-                              <div className="font-semibold text-slate-900">{zr.cashierName}</div>
-                              <div className="text-[11px] text-slate-500">{zr.branch}</div>
+                              <div className="font-semibold text-[var(--md-sys-color-on-surface)]">{zr.cashierName}</div>
+                              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{zr.branch}</div>
                             </td>
                             <td className="py-3 px-3.5">
-                              <div className="font-mono font-semibold text-rose-700 tabular-nums">
+                              <div className="font-mono font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
                                 {formatCurrency(zr.drawerPayouts || 0, currency, dialect)}
                               </div>
                               {zr.extraExpensesTitle && (
-                                <div className="text-[11px] text-slate-500 max-w-[180px] truncate">
+                                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] max-w-[180px] truncate">
                                   {zr.extraExpensesTitle}
                                 </div>
                               )}
                             </td>
-                            <td className="py-3 px-3.5 font-mono font-medium text-slate-700 tabular-nums">
+                            <td className="py-3 px-3.5 font-mono font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                               {formatCurrency(totalExpected, currency, dialect)}
                             </td>
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-900 tabular-nums">
+                            <td className="py-3 px-3.5 font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {formatCurrency(totalActual, currency, dialect)}
                             </td>
                             <td className="py-3 px-3.5">
                               {Math.abs(diff) < 0.01 ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-xs">
+                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
                                   <Check className="h-3.5 w-3.5" />
                                   <span>مطابق تماماً</span>
                                 </span>
                               ) : diff < 0 ? (
-                                <span className="inline-flex items-center gap-1 text-rose-700 font-semibold text-xs font-mono tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold text-xs font-mono tabular-nums">
                                   <AlertTriangle className="h-3.5 w-3.5" />
                                   <span>عجز {formatCurrency(Math.abs(diff), currency, dialect)}</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-amber-700 font-semibold text-xs font-mono tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold text-xs font-mono tabular-nums">
                                   <Plus className="h-3.5 w-3.5" />
                                   <span>زيادة +{formatCurrency(diff, currency, dialect)}</span>
                                 </span>
@@ -1330,19 +1320,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setSelectedZReport(zr)}
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] px-3.5 py-1.5 text-xs font-bold transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                                 >
-                                  <Printer className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                  <Printer className="h-3.5 w-3.5 shrink-0" />
                                   <span>عرض التقرير</span>
                                 </button>
                                 {onOpenQrMenuModal && (
                                   <button
                                     type="button"
                                     onClick={() => onOpenQrMenuModal('whatsapp_owner')}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                                     title="إرسال ملخص الوردية لواتساب المالك"
                                   >
-                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <span>واتساب</span>
                                   </button>
                                 )}
@@ -1380,17 +1370,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <th>صافي الربح</th>
                     </tr>
                   </thead>
-                  <tbody className="text-[#334155]">
+                  <tbody>
                     {topSellingItems.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-10 px-4 text-center text-xs text-[#64748B]">
+                        <td colSpan={6} className="py-10 px-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           لا توجد مبيعات مسجلة حتى الآن — ستظهر الأصناف الأكثر مبيعاً هنا فور إصدار أول فاتورة.
                         </td>
                       </tr>
                     ) : (
                       topSellingItems.map((entry, idx) => (
                         <tr key={entry.product.id}>
-                          <td className="font-mono font-bold text-[#94A3B8] tabular-nums">
+                          <td className="font-mono font-bold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                             {idx + 1}
                           </td>
                           <td>
@@ -1406,39 +1396,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                       [entry.product.id]: true,
                                     }))
                                   }
-                                  className="h-9 w-9 rounded-xl object-cover bg-[#F1F5F9] border border-[#E5E7EB] shrink-0"
+                                  className="h-9 w-9 rounded-xl object-cover bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] shrink-0"
                                 />
                               ) : (
-                                <div className="h-9 w-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-center text-[#94A3B8] shrink-0">
+                                <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                                   <Package className="h-4 w-4" />
                                 </div>
                               )}
                               <div>
-                                <div className="font-bold text-[#0F172A]">{entry.product.nameEg}</div>
-                                <div className="text-[11px] text-[#64748B] font-mono">
+                                <div className="font-bold text-[var(--md-sys-color-on-surface)]">{entry.product.nameEg}</div>
+                                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono">
                                   {entry.product.sku}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {entry.qtySold} {entry.product.unit}
                           </td>
                           <td className="font-mono tabular-nums">
                             <span
                               className={`font-bold ${
                                 entry.product.stock <= entry.product.lowStockThreshold
-                                  ? 'text-amber-700'
-                                  : 'text-[#475569]'
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-[var(--md-sys-color-on-surface-variant)]'
                               }`}
                             >
                               {entry.product.stock} {entry.product.unit}
                             </span>
                           </td>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {formatCurrency(entry.revenue, currency, dialect)}
                           </td>
-                          <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                          <td className="font-mono font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
                             +{formatCurrency(entry.profit, currency, dialect)}
                           </td>
                         </tr>
@@ -1483,7 +1473,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setMatrixFilter(f.id as any)}
-                    className={`px-3 py-1.5 rounded-[4px] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       matrixFilter === f.id ? 'is-active' : ''
                     }`}
                   >
@@ -1504,17 +1494,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <th>التوصية الإدارية</th>
                     </tr>
                   </thead>
-                  <tbody className="text-[#334155]">
+                  <tbody>
                     {filteredMatrixItems.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-10 px-4 text-center text-xs text-[#64748B]">
+                        <td colSpan={6} className="py-10 px-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           <div className="space-y-2">
                             <div>لا توجد أصناف ضمن هذا التصنيف حالياً</div>
                             {matrixFilter !== 'all' && (
                               <button
                                 type="button"
                                 onClick={() => setMatrixFilter('all')}
-                                className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F8FAFC] px-3 py-1.5 text-xs font-bold text-[#334155] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer"
                               >
                                 عرض جميع الأصناف
                               </button>
@@ -1525,7 +1515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ) : (
                       filteredMatrixItems.map((item) => (
                         <tr key={item.product.id}>
-                          <td className="font-bold text-[#0F172A]">
+                          <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                             {item.product.nameEg}
                           </td>
                           <td>
@@ -1542,16 +1532,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               }
                             />
                           </td>
-                          <td className="font-mono tabular-nums text-[#334155]">
+                          <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                             {item.qtySold}
                           </td>
-                          <td className="font-mono font-bold text-emerald-700 tabular-nums">
+                          <td className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                             {item.marginPct}%
                           </td>
-                          <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {formatCurrency(item.totalItemProfit, currency, dialect)}
                           </td>
-                          <td className="text-[#475569]">{item.meta.action}</td>
+                          <td className="text-[var(--md-sys-color-on-surface-variant)]">{item.meta.action}</td>
                         </tr>
                       ))
                     )}
@@ -1583,10 +1573,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <th>إجراء</th>
                     </tr>
                   </thead>
-                  <tbody className="text-[#334155]">
+                  <tbody>
                   {filteredRecentOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 px-4 text-center text-xs text-slate-500">
+                      <td colSpan={6} className="py-10 px-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
                         <div className="space-y-2">
                           <div>
                             {orderSearch.trim()
@@ -1597,7 +1587,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setOrderSearch('')}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
                             >
                               مسح البحث
                             </button>
@@ -1607,18 +1597,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </tr>
                   ) : (
                     filteredRecentOrders.map((o) => (
-                      <tr key={o.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-emerald-700 tabular-nums">
+                      <tr key={o.id} className="transition-colors">
+                        <td className="py-3 px-4 font-mono font-bold text-[var(--md-sys-color-primary)] tabular-nums">
                           {o.orderNumber}
-                          <div className="text-[11px] text-slate-500 font-normal">{o.timestamp}</div>
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-normal">{o.timestamp}</div>
                         </td>
-                        <td className="py-3 px-4 max-w-xs truncate font-medium text-slate-900">
+                        <td className="py-3 px-4 max-w-xs truncate font-medium text-[var(--md-sys-color-on-surface)]">
                           {o.items
                             .map((i) => `${i.quantity}× ${i.product.nameEg || i.product.nameAr}`)
                             .join(' ، ')}
                         </td>
-                        <td className="py-3 px-4 text-slate-700">
-                          <div className="font-medium">
+                        <td className="py-3 px-4 text-[var(--md-sys-color-on-surface-variant)]">
+                          <div className="font-medium text-[var(--md-sys-color-on-surface)]">
                             {isSalon
                               ? 'حجز / خدمة كوافير وبيوتي سنتر'
                               : isProduce
@@ -1657,7 +1647,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ? 'دليفري'
                               : 'تيك أواي'}
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                             {o.paymentMethod === 'card'
                               ? 'فيزا بنكية'
                               : o.paymentMethod === 'cash'
@@ -1665,14 +1655,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               : 'محفظة / إنستا باي'}
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums">
+                        <td className="py-3 px-4 font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {formatCurrency(o.total, currency, dialect)}
                         </td>
                         <td className="py-3 px-4">
                           {o.status === 'refunded' ? (
-                            <span className="text-rose-700 font-semibold">مسترجع</span>
+                            <span className="text-rose-700 dark:text-rose-300 font-semibold">مسترجع</span>
                           ) : (
-                            <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
+                            <span className="text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1">
                               <CheckCircle className="h-3.5 w-3.5 shrink-0" />
                               <span>مكتمل</span>
                             </span>
@@ -1682,9 +1672,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onViewOrderReceipt(o)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Printer className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
                             <span>البون</span>
                           </button>
                         </td>
@@ -1700,7 +1690,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* TAB 4: PEAK HOURS CHART */}
           {dashTab === 'hours' && (
             <div className="p-6 overflow-x-auto">
-              <div className="grid grid-cols-8 gap-3 items-end h-48 border-b border-slate-200 pb-3 min-w-[460px]">
+              <div className="grid grid-cols-8 gap-3 items-end h-48 border-b border-[var(--md-sys-color-outline-variant)] pb-3 min-w-[460px]">
                 {hourlySales.map((h, idx) => {
                   const heightPercent =
                     h.amount > 0 ? Math.max(6, Math.round((h.amount / maxSalesHour) * 100)) : 0;
@@ -1710,18 +1700,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       key={idx}
                       className="flex flex-col items-center gap-1.5 h-full justify-end"
                     >
-                      <div className="text-[11px] text-slate-500 font-mono font-semibold tabular-nums">
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono font-semibold tabular-nums">
                         {h.ordersCount} طلب
                       </div>
                       <div
                         style={{ height: `${heightPercent}%` }}
-                        className={`w-full max-w-[42px] rounded-t-lg transition-colors ${
+                        className={`w-full max-w-[42px] rounded-t-xl transition-colors ${
                           isPeak
-                            ? 'bg-emerald-600'
-                            : 'bg-slate-200 hover:bg-slate-300'
+                            ? 'bg-[var(--md-sys-color-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-highest)] hover:bg-[var(--md-sys-color-primary-container)]'
                         }`}
                       />
-                      <span className="text-xs text-slate-700 font-mono font-semibold tabular-nums">
+                      <span className="text-xs text-[var(--md-sys-color-on-surface)] font-mono font-semibold tabular-nums">
                         {h.hour}
                       </span>
                     </div>
@@ -1735,18 +1725,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {dashTab === 'advisor' && (
             <div className="p-5 space-y-5">
               {/* Advisor Header & Summary Cards */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C6C6C6] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--md-sys-color-outline-variant)] pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-[4px] bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                     <Lightbulb className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-extrabold text-[#0F172A]">
+                    <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                       {isEn
                         ? 'Smart Business Advisor & Depletion Intelligence'
                         : 'المستشار التجاري الذكي وتحليل سرعة سحب المخزون'}
                     </h3>
-                    <p className="text-xs text-[#64748B] mt-0.5">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                       {isEn
                         ? 'Predicts stockouts in days via Daily Burn Rate & identifies tied-up capital in dead stock'
                         : 'توقع موعد نفاد الأصناف بالأيام استناداً لمعدل السحب اليومي وكشف رأس المال المجمد في الرواكد'}
@@ -1756,63 +1746,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab('inventory')}
-                  className="rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] px-4 py-2 text-xs font-bold flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Package className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <Package className="h-4 w-4 shrink-0" />
                   <span>{isEn ? 'Manage Inventory' : 'إدارة المخزون والتوريد'}</span>
                 </button>
               </div>
 
-              {/* 4 Quick Stat KPIs (Carbon Hairline Strip) */}
+              {/* 4 Quick Stat KPIs (M3 Hairline Strip) */}
               <CarbonKpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-rose-700">
+                  <div className="flex items-center justify-between text-xs font-semibold text-rose-700 dark:text-rose-300">
                     <span>{isEn ? 'Critical Stockouts' : 'خطر نفاد وشيك'}</span>
-                    <Flame className="h-4 w-4 text-rose-600" />
+                    <Flame className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-rose-700 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-rose-700 dark:text-rose-300 mt-1 tabular-nums">
                     {advisorReport.criticalStockouts.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
                     {isEn ? '< 3 days remaining' : 'أقل من 3 أيام أو نافد'}
                   </div>
                 </div>
 
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700">
+                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
                     <span>{isEn ? 'Reorder Alert' : 'تنبيه إعادة طلب'}</span>
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-amber-700 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-amber-700 dark:text-amber-300 mt-1 tabular-nums">
                     {advisorReport.warningStockouts.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
                     {isEn ? '< 7 days remaining' : 'أقل من أسبوع'}
                   </div>
                 </div>
 
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-sky-700">
+                  <div className="flex items-center justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
                     <span>{isEn ? 'Dead Stock Items' : 'أصناف راكدة'}</span>
-                    <Snowflake className="h-4 w-4 text-sky-600" />
+                    <Snowflake className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-sky-700 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-sky-700 dark:text-sky-300 mt-1 tabular-nums">
                     {advisorReport.deadStockItems.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
                     {isEn ? 'Zero movement' : 'بدون أي مبيعات حديثة'}
                   </div>
                 </div>
 
-                <div className="p-4 bg-[#F8FAFC]">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+                <div className="p-4 bg-[var(--md-sys-color-surface-container-low)]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                     <span>{isEn ? 'Frozen Capital' : 'رأس مال مجمد'}</span>
-                    <Wallet className="h-4 w-4 text-[#64748B]" />
+                    <Wallet className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   </div>
-                  <div className="text-lg font-extrabold font-mono text-[#0F172A] mt-1 tabular-nums">
+                  <div className="text-lg font-extrabold font-mono text-[var(--md-sys-color-on-surface)] mt-1 tabular-nums">
                     {formatCurrency(advisorReport.totalDeadCapitalEgp, currency, dialect)}
                   </div>
-                  <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
                     {isEn ? 'Requires liquidation promo' : 'يوصى بتصريفه في كومبو'}
                   </div>
                 </div>
@@ -1820,8 +1810,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               {/* Actionable Insights List */}
               <div className="space-y-3">
-                <h4 className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
-                  <Zap className="h-4 w-4 text-amber-600" />
+                <h4 className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                  <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <span>
                     {isEn
                       ? 'Priority Actionable Recommendations'
@@ -1833,33 +1823,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {advisorReport.criticalStockouts.slice(0, 3).map((item) => (
                     <div
                       key={item.productId}
-                      className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-[#0F172A]">
+                          <span className="font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {isEn ? item.nameEn : item.nameAr}
                           </span>
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
                           <StatusIndicator label={isEn ? item.statusEn : item.statusAr} tone="danger" />
                         </div>
-                        <p className="text-xs text-[#475569]">
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           {isEn ? item.actionRecommendationEn : item.actionRecommendationAr}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="text-right sm:text-left">
-                          <div className="text-[11px] text-[#64748B]">
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                             {isEn ? 'Daily Burn Rate' : 'معدل السحب'}
                           </div>
-                          <div className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                          <div className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {item.dailyBurnRate} {item.unit}/{isEn ? 'day' : 'يوم'}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => onNavigateTab('suppliers')}
-                          className="px-3.5 py-2 rounded-[4px] bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {isEn ? 'Order Restock' : 'طلب توريد'}
                         </button>
@@ -1870,33 +1860,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {advisorReport.deadStockItems.slice(0, 2).map((item) => (
                     <div
                       key={item.productId}
-                      className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-[#0F172A]">
+                          <span className="font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {isEn ? item.nameEn : item.nameAr}
                           </span>
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
                           <StatusIndicator label={isEn ? item.statusEn : item.statusAr} tone="info" />
                         </div>
-                        <p className="text-xs text-[#475569]">
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           {isEn ? item.actionRecommendationEn : item.actionRecommendationAr}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="text-right sm:text-left">
-                          <div className="text-[11px] text-[#64748B]">
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                             {isEn ? 'Stock Quantity' : 'الرصيد الراكد'}
                           </div>
-                          <div className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                          <div className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {item.currentStock} {item.unit}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => onNavigateTab('pos')}
-                          className="px-3.5 py-2 rounded-[4px] bg-[#0F172A] text-white font-bold text-xs hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-xs hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {isEn ? 'Create Combo' : 'إدراج بكومبو'}
                         </button>
@@ -1930,7 +1920,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <th>{isEn ? 'Recommendation' : 'التوصية'}</th>
                       </tr>
                     </thead>
-                    <tbody className="text-[#334155]">
+                    <tbody>
                       {[
                         ...advisorReport.criticalStockouts,
                         ...advisorReport.warningStockouts,
@@ -1939,16 +1929,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         .slice(0, 10)
                         .map((p) => (
                           <tr key={p.productId}>
-                            <td className="font-bold text-[#0F172A]">
+                            <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                               {isEn ? p.nameEn : p.nameAr}
                             </td>
-                            <td className="font-mono font-semibold text-[#334155] tabular-nums">
+                            <td className="font-mono font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {p.currentStock} {p.unit}
                             </td>
-                            <td className="font-mono text-[#64748B] tabular-nums">
+                            <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                               {p.dailyBurnRate} {p.unit}/{isEn ? 'd' : 'يوم'}
                             </td>
-                            <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                            <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {p.daysUntilStockout >= 999
                                 ? isEn
                                   ? 'N/A'
@@ -1967,7 +1957,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 }
                               />
                             </td>
-                            <td className="text-xs text-[#475569] max-w-xs truncate">
+                            <td className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-xs truncate">
                               {isEn ? p.actionRecommendationEn : p.actionRecommendationAr}
                             </td>
                           </tr>
@@ -1984,7 +1974,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-4 space-y-5">
           {/* Sales Channels / Activity Revenue Breakdown Card */}
           <div className="md3-card p-5 space-y-4">
-            <h3 className="text-sm font-extrabold text-[#0F172A] border-b border-[#E5E7EB] pb-3">
+            <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)] pb-3">
               {isSalon
                 ? 'توزيع إيرادات الصالون وجلسات البروتين والعناية'
                 : isProduce
@@ -2120,21 +2110,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => onNavigateTab(ch.tab)}
-                    className="w-full text-right space-y-2 cursor-pointer group focus-visible:outline-none rounded-lg"
+                    className="w-full text-right space-y-2 cursor-pointer group focus-visible:outline-none rounded-xl"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-[#334155] group-hover:text-emerald-700 transition-colors">
-                        <Icon className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                        <Icon className="h-4 w-4 text-[var(--md-sys-color-primary)] shrink-0" />
                         <span>{ch.label}</span>
-                        <span className="text-[#94A3B8] font-mono tabular-nums">({ch.count})</span>
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">({ch.count})</span>
                       </span>
-                      <span className="font-mono font-extrabold text-[#0F172A] tabular-nums shrink-0">
+                      <span className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums shrink-0">
                         {formatCurrency(ch.amount, currency, dialect)} ({ch.pct}%)
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                        className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all duration-300"
                         style={{ width: `${Math.max(4, ch.pct)}%` }}
                       />
                     </div>
@@ -2146,11 +2136,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Direct ERP Modules Directory */}
           <div className="md3-card p-5 space-y-3">
-            <h3 className="text-sm font-extrabold text-[#0F172A] border-b border-[#E5E7EB] pb-3">
+            <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)] pb-3">
               إدارات النظام الأساسية
             </h3>
 
-            <div className="divide-y divide-[#F1F5F9]">
+            <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
               {erpModulesList.map((mod) => {
                 const Icon = mod.icon;
                 return (
@@ -2158,24 +2148,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={mod.id}
                     type="button"
                     onClick={() => onNavigateTab(mod.id)}
-                    className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-[#F8FAFC] rounded-[4px] px-2 transition-colors group cursor-pointer"
+                    className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-[var(--md-sys-color-surface-container)] rounded-xl px-2 transition-colors group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-8 w-8 rounded-[4px] bg-[#F1F5F9] group-hover:bg-[#0F172A] text-[#334155] group-hover:text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
+                      <div className="h-8 w-8 rounded-xl bg-[var(--md-sys-color-surface-container)] group-hover:bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0 transition-colors">
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#0F172A] truncate">
+                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
                           {mod.title}
                         </div>
-                        <div className="text-[11px] text-[#64748B] truncate">{mod.sub}</div>
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">{mod.sub}</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-mono font-semibold text-[#64748B] tabular-nums">
+                      <span className="text-[11px] font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                         {mod.stat}
                       </span>
-                      <ChevronLeft className="h-3.5 w-3.5 text-[#94A3B8] group-hover:text-emerald-600 transition-colors" />
+                      <ChevronLeft className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] transition-colors" />
                     </div>
                   </button>
                 );
@@ -2198,7 +2188,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="rounded-md bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] px-4 py-2 text-xs font-bold flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="h-4 w-4 shrink-0" />
               <span>طباعة تقرير التقفيل</span>
@@ -2206,7 +2196,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => setSelectedZReport(null)}
-              className="rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F1F5F9] text-[#334155] px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إغلاق
             </button>
@@ -2214,41 +2204,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         }
       >
         {selectedZReport && (
-          <div className="space-y-4 text-xs text-[#334155]">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F8FAFC] p-4 rounded-xl border border-[#E5E7EB]">
+          <div className="space-y-4 text-xs text-[var(--md-sys-color-on-surface)]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[var(--md-sys-color-surface-container-low)] p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
               <div>
-                <span className="text-[#64748B] block text-[11px]">اسم الكاشير</span>
-                <strong className="text-[#0F172A] font-extrabold text-sm">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">اسم الكاشير</span>
+                <strong className="text-[var(--md-sys-color-on-surface)] font-extrabold text-sm">
                   {selectedZReport.cashierName}
                 </strong>
               </div>
               <div>
-                <span className="text-[#64748B] block text-[11px]">عهدة بداية الوردية</span>
-                <strong className="font-mono text-[#0F172A] font-extrabold text-sm tabular-nums">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">عهدة بداية الوردية</span>
+                <strong className="font-mono text-[var(--md-sys-color-on-surface)] font-extrabold text-sm tabular-nums">
                   {formatCurrency(selectedZReport.openingCash, currency, dialect)}
                 </strong>
               </div>
               <div>
-                <span className="text-[#64748B] block text-[11px]">إجمالي مبيعات الوردية</span>
-                <strong className="font-mono text-emerald-700 font-extrabold text-sm tabular-nums">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">إجمالي مبيعات الوردية</span>
+                <strong className="font-mono text-emerald-700 dark:text-emerald-300 font-extrabold text-sm tabular-nums">
                   {formatCurrency(selectedZReport.totalShiftSales, currency, dialect)}
                 </strong>
-                <span className="text-[11px] text-[#64748B] block font-mono tabular-nums">
+                <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] block font-mono tabular-nums">
                   ({selectedZReport.ordersCount} فاتورة)
                 </span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-1.5">
+            <div className="rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 p-4 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-rose-900">
+                <span className="font-bold text-rose-900 dark:text-rose-200">
                   إجمالي المصاريف الخارجة من الدرج بالوردية
                 </span>
-                <strong className="font-mono text-sm font-extrabold text-rose-700 tabular-nums">
+                <strong className="font-mono text-sm font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">
                   {formatCurrency(selectedZReport.drawerPayouts || 0, currency, dialect)}
                 </strong>
               </div>
-              <div className="text-rose-800 text-xs">
+              <div className="text-rose-800 dark:text-rose-300 text-xs">
                 بيان المصاريف:{' '}
                 {selectedZReport.extraExpensesTitle ||
                   selectedZReport.notes ||
@@ -2256,7 +2246,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="carbon-table-wrap bg-white">
+            <div className="carbon-table-wrap">
               <table className="carbon-table is-compact text-right">
                 <thead>
                   <tr>
@@ -2266,58 +2256,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <th>الفرق (عجز / زيادة)</th>
                   </tr>
                 </thead>
-                <tbody className="font-mono text-[#0F172A]">
+                <tbody className="font-mono">
                   <tr>
-                    <td className="font-sans font-bold text-[#0F172A] flex items-center gap-2">
-                      <Banknote className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <td className="font-sans font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                      <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>النقدية بالدرج (كاش)</span>
                     </td>
-                    <td className="text-[#475569] tabular-nums">
+                    <td className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {formatCurrency(selectedZReport.expectedCash, currency, dialect)}
                     </td>
-                    <td className="font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {formatCurrency(selectedZReport.actualCashCounted, currency, dialect)}
                     </td>
                     <td
                       className={`font-bold tabular-nums ${
                         selectedZReport.difference < 0
-                          ? 'text-rose-700'
+                          ? 'text-rose-700 dark:text-rose-300'
                           : selectedZReport.difference > 0
-                          ? 'text-amber-700'
-                          : 'text-emerald-700'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
                       }`}
                     >
                       {formatCurrency(selectedZReport.difference, currency, dialect)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="font-sans font-bold text-[#0F172A] flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-sky-600 shrink-0" />
+                    <td className="font-sans font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                       <span>ماكينة الفيزا (الكارت)</span>
                     </td>
-                    <td className="text-[#475569] tabular-nums">
+                    <td className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {formatCurrency(selectedZReport.visaTotal, currency, dialect)}
                     </td>
-                    <td className="font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {formatCurrency(
                         selectedZReport.actualVisaCounted ?? selectedZReport.visaTotal,
                         currency,
                         dialect
                       )}
                     </td>
-                    <td className="font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {formatCurrency(selectedZReport.visaDifference ?? 0, currency, dialect)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="font-sans font-bold text-[#0F172A] flex items-center gap-2">
-                      <Smartphone className="h-4 w-4 text-[#64748B] shrink-0" />
+                    <td className="font-sans font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                      <Smartphone className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                       <span>إنستا باي والمحافظ</span>
                     </td>
-                    <td className="text-[#475569] tabular-nums">
+                    <td className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {formatCurrency(selectedZReport.instapayTotal, currency, dialect)}
                     </td>
-                    <td className="font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {formatCurrency(
                         selectedZReport.actualInstapayCounted ?? selectedZReport.instapayTotal,
                         currency,

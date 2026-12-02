@@ -230,6 +230,8 @@ test('sectorHubSync isolates operational keys across sectors and men/women salon
     const womenList = getSectorScopedHubKeys('beauty_salon', 'women_salon');
     assertEqual(womenList.includes('hisba_pos_86_items_v1_beauty_salon_women'), true, 'women 86 key listed');
     assertEqual(womenList.includes('hisba_inventory_wastage_v2_beauty_salon_women'), true, 'women wastage key listed');
+    assertEqual(isSectorHubStorageKey('hisba_loyalty_customers_v1_beauty_salon_women_salon'), true, 'loyalty hub key recognized');
+    assertEqual(isSectorHubStorageKey('hisba_held_orders_v1_beauty_salon_women_salon'), true, 'held orders hub key recognized');
   } finally {
     mem.restore();
   }
@@ -248,6 +250,9 @@ try {
   resetMem.store.set('hisba_aggregator_settlements_beauty_salon_women', JSON.stringify([{ id: 's1' }]));
   resetMem.store.set('hisba_salon_appointments_v2_beauty_salon_women', JSON.stringify([{ id: 'apt1' }]));
   resetMem.store.set('hisba_inventory_wastage_v2_beauty_salon_women', JSON.stringify([{ id: 'w1' }]));
+  resetMem.store.set('hisba_loyalty_customers_v1_beauty_salon_women_salon', JSON.stringify([{ id: 'loy1' }]));
+  resetMem.store.set('hisba_held_orders_v1_beauty_salon_women_salon', JSON.stringify([{ id: 'held1' }]));
+  resetMem.store.set('hisba_ws_seq_beauty_salon_women_B2B_2026', '12');
 
   await executeDemoDataReset({
     businessType: 'beauty_salon',
@@ -265,6 +270,9 @@ try {
   if (resetMem.store.has('hisba_aggregator_commissions_beauty_salon_women')) {
     throw new Error('Expected scoped aggregator commissions to be removed');
   }
+  if (resetMem.store.has('hisba_ws_seq_beauty_salon_women_B2B_2026')) {
+    throw new Error('Expected scoped wholesale sequence counter to be removed');
+  }
   const emptyArrayKeys = [
     'hisba_table_reservations_v1_beauty_salon_women',
     'hisba_staff_adjustments_v1_beauty_salon_women',
@@ -272,6 +280,8 @@ try {
     'hisba_aggregator_settlements_beauty_salon_women',
     'hisba_salon_appointments_v2_beauty_salon_women',
     'hisba_inventory_wastage_v2_beauty_salon_women',
+    'hisba_loyalty_customers_v1_beauty_salon_women_salon',
+    'hisba_held_orders_v1_beauty_salon_women_salon',
   ];
   for (const k of emptyArrayKeys) {
     if (resetMem.store.get(k) !== '[]') {

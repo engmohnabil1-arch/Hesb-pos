@@ -49,6 +49,7 @@ interface NavigationProps {
 interface NavTabItem {
   id: ActiveTab;
   label: string;
+  shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: number;
   show: boolean;
@@ -171,15 +172,15 @@ export const Navigation: React.FC<NavigationProps> = ({
   const settingsLabel = isEn ? 'Settings & RBAC' : 'الإعدادات والصلاحيات';
   const aboutLabel = isEn ? 'About System' : 'عن النظام';
 
-  // Compute role-scoped tab list
   let roleTabs: NavTabItem[] = [];
 
   if (userRole === 'cashier') {
     roleTabs = [
-      { id: 'pos', label: posLabel, icon: ShoppingCart, show: true, group: 'operations' },
+      { id: 'pos', label: posLabel, shortLabel: isEn ? 'POS' : 'الكاشير', icon: ShoppingCart, show: true, group: 'operations' },
       {
         id: 'tables',
         label: tablesLabel,
+        shortLabel: isEn ? 'Tables' : 'الطاولات',
         icon: RealTableIcon,
         badge: occupiedTablesCount > 0 ? occupiedTablesCount : undefined,
         show: showTables,
@@ -188,6 +189,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'delivery',
         label: deliveryLabel,
+        shortLabel: isEn ? 'Delivery' : 'التوصيل',
         icon: Bike,
         badge: activeDeliveriesCount > 0 ? activeDeliveriesCount : undefined,
         show: showDelivery,
@@ -196,6 +198,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'kds',
         label: kdsLabel,
+        shortLabel: isEn ? 'KDS' : 'المطبخ',
         icon: Flame,
         badge: kdsCount > 0 ? kdsCount : undefined,
         show: showKds,
@@ -204,6 +207,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'inventory',
         label: isEn ? `${inventoryLabel} (Menu)` : `${inventoryLabel} (تعديل المنيو)`,
+        shortLabel: isEn ? 'Menu' : 'الأصناف',
         icon: Package,
         badge: lowStockCount > 0 ? lowStockCount : undefined,
         show: Boolean(permissions?.cashier?.canEditPrices),
@@ -215,6 +219,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'dashboard',
         label: isEn ? 'Dashboard & Profits' : 'الرئيسية والأرباح',
+        shortLabel: isEn ? 'Home' : 'الرئيسية',
         icon: LayoutDashboard,
         show: Boolean(permissions?.manager?.canViewNetProfits),
         group: 'overview',
@@ -222,6 +227,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'pos',
         label: posLabel,
+        shortLabel: isEn ? 'POS' : 'الكاشير',
         icon: ShoppingCart,
         show: true,
         group: 'operations',
@@ -229,6 +235,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'tables',
         label: tablesLabel,
+        shortLabel: isEn ? 'Tables' : 'الطاولات',
         icon: RealTableIcon,
         badge: occupiedTablesCount > 0 ? occupiedTablesCount : undefined,
         show: showTables,
@@ -237,6 +244,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'delivery',
         label: deliveryLabel,
+        shortLabel: isEn ? 'Delivery' : 'التوصيل',
         icon: Bike,
         badge: activeDeliveriesCount > 0 ? activeDeliveriesCount : undefined,
         show: showDelivery,
@@ -245,6 +253,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'kds',
         label: kdsLabel,
+        shortLabel: isEn ? 'KDS' : 'المطبخ',
         icon: Flame,
         badge: kdsCount > 0 ? kdsCount : undefined,
         show: showKds,
@@ -253,6 +262,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'inventory',
         label: inventoryLabel,
+        shortLabel: isEn ? 'Stock' : 'المخزون',
         icon: Package,
         badge: lowStockCount > 0 ? lowStockCount : undefined,
         show: Boolean(permissions?.manager?.canEditMenu),
@@ -261,6 +271,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'expenses',
         label: 'المصروفات والنثريات',
+        shortLabel: isEn ? 'Expenses' : 'المصروفات',
         icon: Wallet,
         show: permissions?.manager?.canApproveExpenses !== false,
         group: 'finance',
@@ -268,6 +279,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'staff',
         label: 'حضور الموظفين',
+        shortLabel: isEn ? 'Staff' : 'الموظفين',
         icon: Users,
         show: true,
         group: 'system',
@@ -275,6 +287,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'reports',
         label: 'التقارير اليومية',
+        shortLabel: isEn ? 'Reports' : 'التقارير',
         icon: BarChart3,
         show: true,
         group: 'overview',
@@ -285,6 +298,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'reports',
         label: isEn ? 'Tax & Financial Audit' : 'التقارير والضرائب وجرد الورديات',
+        shortLabel: isEn ? 'Reports' : 'التقارير',
         icon: BarChart3,
         show: true,
         group: 'overview',
@@ -292,6 +306,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'dashboard',
         label: isEn ? 'Executive Audit Overview' : 'المستشار المالي والأرباح',
+        shortLabel: isEn ? 'Overview' : 'نظرة عامة',
         icon: LayoutDashboard,
         show: true,
         group: 'overview',
@@ -299,6 +314,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'inventory',
         label: isEn ? 'Stock Valuations & COGS' : 'جرد المخزون وتكاليف المواد',
+        shortLabel: isEn ? 'Stock' : 'المخزون',
         icon: Package,
         badge: lowStockCount > 0 ? lowStockCount : undefined,
         show: true,
@@ -307,6 +323,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'suppliers',
         label: isEn ? 'Suppliers Payables' : 'حسابات الموردين والشيكات',
+        shortLabel: isEn ? 'Suppliers' : 'الموردين',
         icon: Truck,
         show: true,
         group: 'finance',
@@ -314,6 +331,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'wholesale',
         label: isEn ? 'Customer Receivables' : 'حسابات العملاء والآجل',
+        shortLabel: isEn ? 'Receivables' : 'الآجل',
         icon: Building2,
         show: true,
         group: 'finance',
@@ -321,6 +339,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'expenses',
         label: isEn ? 'General Ledger & Expenses' : 'المصروفات وقيود الخزينة',
+        shortLabel: isEn ? 'Ledger' : 'الخزينة',
         icon: Wallet,
         show: true,
         group: 'finance',
@@ -328,12 +347,13 @@ export const Navigation: React.FC<NavigationProps> = ({
     ];
   } else {
     roleTabs = [
-      { id: 'dashboard', label: dashboardLabel, icon: LayoutDashboard, show: true, group: 'overview' },
-      { id: 'reports', label: reportsLabel, icon: BarChart3, show: true, group: 'overview' },
-      { id: 'pos', label: posLabel, icon: ShoppingCart, show: true, group: 'operations' },
+      { id: 'dashboard', label: dashboardLabel, shortLabel: isEn ? 'Home' : 'الرئيسية', icon: LayoutDashboard, show: true, group: 'overview' },
+      { id: 'reports', label: reportsLabel, shortLabel: isEn ? 'Reports' : 'التقارير', icon: BarChart3, show: true, group: 'overview' },
+      { id: 'pos', label: posLabel, shortLabel: isEn ? 'POS' : 'الكاشير', icon: ShoppingCart, show: true, group: 'operations' },
       {
         id: 'tables',
         label: tablesLabel,
+        shortLabel: isEn ? 'Tables' : 'الطاولات',
         icon: RealTableIcon,
         badge: occupiedTablesCount > 0 ? occupiedTablesCount : undefined,
         show: showTables,
@@ -342,6 +362,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'delivery',
         label: deliveryLabel,
+        shortLabel: isEn ? 'Delivery' : 'التوصيل',
         icon: Bike,
         badge: activeDeliveriesCount > 0 ? activeDeliveriesCount : undefined,
         show: showDelivery,
@@ -350,6 +371,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'kds',
         label: kdsLabel,
+        shortLabel: isEn ? 'KDS' : 'المطبخ',
         icon: Flame,
         badge: kdsCount > 0 ? kdsCount : undefined,
         show: showKds,
@@ -358,17 +380,18 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         id: 'inventory',
         label: inventoryLabel,
+        shortLabel: isEn ? 'Stock' : 'المخزون',
         icon: Package,
         badge: lowStockCount > 0 ? lowStockCount : undefined,
         show: true,
         group: 'finance',
       },
-      { id: 'suppliers', label: suppliersLabel, icon: Truck, show: true, group: 'finance' },
-      { id: 'wholesale', label: wholesaleLabel, icon: Building2, show: true, group: 'finance' },
-      { id: 'expenses', label: expensesLabel, icon: Wallet, show: true, group: 'finance' },
-      { id: 'staff', label: staffLabel, icon: Users, show: true, group: 'system' },
-      { id: 'permissions', label: settingsLabel, icon: Shield, show: true, group: 'system' },
-      { id: 'about', label: aboutLabel, icon: Info, show: true, group: 'system' },
+      { id: 'suppliers', label: suppliersLabel, shortLabel: isEn ? 'Suppliers' : 'الموردين', icon: Truck, show: true, group: 'finance' },
+      { id: 'wholesale', label: wholesaleLabel, shortLabel: isEn ? 'Clients' : 'العملاء', icon: Building2, show: true, group: 'finance' },
+      { id: 'expenses', label: expensesLabel, shortLabel: isEn ? 'Treasury' : 'الخزينة', icon: Wallet, show: true, group: 'finance' },
+      { id: 'staff', label: staffLabel, shortLabel: isEn ? 'Staff' : 'الموظفين', icon: Users, show: true, group: 'system' },
+      { id: 'permissions', label: settingsLabel, shortLabel: isEn ? 'Settings' : 'الإعدادات', icon: Shield, show: true, group: 'system' },
+      { id: 'about', label: aboutLabel, shortLabel: isEn ? 'About' : 'عن النظام', icon: Info, show: true, group: 'system' },
     ];
   }
 
@@ -415,22 +438,19 @@ export const Navigation: React.FC<NavigationProps> = ({
                 onSelectTab(item.id);
                 setIsServicesHubOpen(false);
               }}
-              className={`flex items-center justify-between gap-2.5 p-3 rounded-[4px] border text-right transition-all cursor-pointer ${
+              className={`flex items-center justify-between gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-[#0F172A] text-white border-[#0F172A] font-bold'
-                  : 'bg-[#F4F4F4] hover:bg-white text-[#0F172A] border-[#C6C6C6] hover:border-[#0F172A] font-semibold'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-[var(--md-sys-color-primary)] font-bold'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] font-semibold'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`h-8 w-8 rounded-[4px] flex items-center justify-center shrink-0 ${
+                  className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
                     isActive
-                      ? 'bg-white/10'
-                      : 'bg-white text-[#334155] border border-[#C6C6C6]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)]'
                   }`}
-                  style={
-                    isActive ? { color: 'var(--hesba-accent-on-dark, #34D399)' } : undefined
-                  }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                 </span>
@@ -438,10 +458,10 @@ export const Navigation: React.FC<NavigationProps> = ({
               </span>
               {item.badge !== undefined && item.badge > 0 && (
                 <span
-                  className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                     isActive
-                      ? 'bg-white text-[#0F172A]'
-                      : 'bg-amber-100 text-amber-800'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                   }`}
                 >
                   {item.badge}
@@ -455,27 +475,26 @@ export const Navigation: React.FC<NavigationProps> = ({
   );
 
   // ============================================================================
-  // ENTERPRISE SLATE OBSIDIAN SIDEBAR (Collapsible Desktop Rail)
+  // MATERIAL DESIGN 3 NAVIGATION DRAWER / COLLAPSIBLE RAIL (lg+ Back-Office)
   // ============================================================================
   if (variant === 'sidebar') {
     return (
       <aside
-        className={`hidden lg:flex shrink-0 flex-col border-l border-white/[0.08] bg-[#0F172A] text-slate-200 overflow-y-auto py-4 select-none transition-[width] duration-150 ${
+        className={`hidden lg:flex shrink-0 flex-col border-l border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] overflow-y-auto py-4 select-none transition-[width] duration-150 ${
           isSidebarCollapsed ? 'w-[76px] px-2.5' : 'w-64 px-3.5'
         }`}
       >
-        {/* Sector & Command Identity Strip + Collapse Toggle */}
         <div
-          className={`pb-3.5 mb-3.5 border-b border-white/[0.08] flex items-center gap-2 ${
+          className={`pb-3.5 mb-3.5 border-b border-[var(--md-sys-color-outline-variant)] flex items-center gap-2 ${
             isSidebarCollapsed ? 'justify-center px-1' : 'justify-between px-2'
           }`}
         >
           {!isSidebarCollapsed && (
             <div className="min-w-0">
-              <div className="text-[10px] font-mono font-semibold text-slate-400 tracking-wider">
-                {isEn ? 'COMMAND CONSOLE' : 'وحدة التحكم الإدارية'}
+              <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                {isEn ? 'Workspace Console' : 'مساحة العمل الإدارية'}
               </div>
-              <div className="text-xs font-extrabold text-white truncate mt-0.5">
+              <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] truncate mt-0.5">
                 {userRole === 'accountant'
                   ? isEn
                     ? 'Financial Ledger'
@@ -495,7 +514,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             onClick={() => setIsSidebarCollapsed((prev) => !prev)}
             aria-label={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
             title={isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-            className="h-8 w-8 rounded-[4px] bg-[#162032] border border-white/15 hover:bg-[#1E293B] text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 cursor-pointer"
           >
             {isSidebarCollapsed ? (
               <PanelRightOpen className="h-4 w-4" />
@@ -505,14 +524,14 @@ export const Navigation: React.FC<NavigationProps> = ({
           </button>
         </div>
 
-        <div className="space-y-5 flex-1">
+        <div className="space-y-4 flex-1">
           {groupMeta.map((g) => {
             const items = visibleTabs.filter((t) => t.group === g.key);
             if (items.length === 0) return null;
             return (
               <div key={g.key} className="space-y-1">
                 {!isSidebarCollapsed && (
-                  <div className="px-2.5 pb-1 text-[11px] font-bold text-slate-500">
+                  <div className="px-3 pb-1 text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                     {g.label}
                   </div>
                 )}
@@ -525,50 +544,41 @@ export const Navigation: React.FC<NavigationProps> = ({
                       type="button"
                       title={tab.label}
                       onClick={() => onSelectTab(tab.id)}
-                      className={`relative w-full flex items-center rounded-[4px] transition-all cursor-pointer border ${
+                      className={`relative w-full flex items-center rounded-full transition-colors cursor-pointer ${
                         isSidebarCollapsed
                           ? 'justify-center px-2 py-2.5'
-                          : 'justify-between gap-2 px-3 py-2.5 text-right'
+                          : 'justify-between gap-2 px-3.5 py-2.5 text-right'
                       } text-xs leading-snug ${
                         isActive
-                          ? 'bg-[#1E293B] text-white font-bold border-white/20'
-                          : 'text-slate-400 border-transparent hover:bg-white/[0.05] hover:text-slate-100 font-medium'
+                          ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-extrabold'
+                          : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
                       }`}
                     >
-                      {isActive && !isSidebarCollapsed && (
-                        <span
-                          className="absolute right-0 top-1.5 bottom-1.5 w-[3px]"
-                          style={{ backgroundColor: 'var(--hesba-accent-on-dark, #34D399)' }}
-                        />
-                      )}
                       <span className={`flex items-center min-w-0 ${isSidebarCollapsed ? '' : 'gap-2.5'}`}>
-                        <span
-                          className="inline-flex shrink-0"
-                          style={
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
                             isActive
-                              ? { color: 'var(--hesba-accent-on-dark, #34D399)' }
-                              : undefined
-                          }
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                        </span>
+                              ? 'text-[var(--md-sys-color-primary)]'
+                              : 'text-[var(--md-sys-color-on-surface-variant)]'
+                          }`}
+                        />
                         {!isSidebarCollapsed && (
                           <span className="leading-snug truncate">{tab.label}</span>
                         )}
                       </span>
                       {!isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
                         <span
-                          className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                             isActive
-                              ? 'bg-white text-[#0F172A]'
-                              : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                              ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                              : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                           }`}
                         >
                           {tab.badge}
                         </span>
                       )}
                       {isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
-                        <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-amber-400" />
+                        <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-amber-500" />
                       )}
                     </button>
                   );
@@ -578,18 +588,17 @@ export const Navigation: React.FC<NavigationProps> = ({
           })}
         </div>
 
-        {/* Obsidian Sidebar Footer */}
         {userRole === 'admin' && dedicatedMode !== 'pos' && dedicatedMode !== 'kds' && (
-          <div className="pt-4 mt-5 border-t border-white/[0.08]">
+          <div className="pt-4 mt-5 border-t border-[var(--md-sys-color-outline-variant)]">
             <button
               type="button"
               title={isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}
               onClick={() => setIsServicesHubOpen(true)}
-              className={`w-full flex items-center justify-center gap-2 rounded-[4px] border border-white/15 bg-[#162032] hover:bg-[#1E293B] py-2.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer ${
+              className={`w-full flex items-center justify-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] py-2.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition cursor-pointer ${
                 isSidebarCollapsed ? 'px-2' : 'px-3'
               }`}
             >
-              <LayoutGrid className="h-4 w-4 text-slate-300 shrink-0" />
+              <LayoutGrid className="h-4 w-4 text-[var(--md-sys-color-primary)] shrink-0" />
               {!isSidebarCollapsed && (
                 <span>{isEn ? 'All Modules Index' : 'فهرس جميع الشاشات'}</span>
               )}
@@ -603,11 +612,16 @@ export const Navigation: React.FC<NavigationProps> = ({
   }
 
   // ============================================================================
-  // ENTERPRISE OPERATIONAL TOP RAIL (Cashier / POS Focused View / Mobile & Tablet)
+  // MATERIAL DESIGN 3 OPERATIONAL TOP RAIL (Desktop POS / Tablet) +
+  // COMPACT MOBILE BOTTOM NAVIGATION BAR (< md)
   // ============================================================================
+  const mobileBarTabs = visibleTabs.slice(0, 4);
+  const hasMoreTabsForMobile = visibleTabs.length > 4 || userRole === 'admin';
+
   return (
     <>
-      <nav className="relative z-10 border-b border-white/[0.08] bg-[#0F172A] text-slate-200">
+      {/* Tablet & Desktop Horizontal M3 Navigation Strip */}
+      <nav className="hidden md:block relative z-10 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
         <div className="mx-auto max-w-[1680px] px-3 sm:px-5">
           <div className="flex items-center justify-between gap-2 py-1.5">
             <div className="flex items-center gap-1.5 flex-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-0.5">
@@ -619,29 +633,26 @@ export const Navigation: React.FC<NavigationProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => onSelectTab(tab.id)}
-                    className={`flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
+                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors shrink-0 cursor-pointer border ${
                       isActive
-                        ? 'bg-white text-[#0F172A] border-white font-bold'
-                        : 'bg-[#162032] text-slate-300 border-white/10 hover:bg-[#1E293B] hover:text-white font-medium'
+                        ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-[var(--md-sys-color-primary)]/40 font-extrabold'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)] font-semibold'
                     }`}
                   >
-                    <span
-                      className="inline-flex shrink-0"
-                      style={
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
                         isActive
-                          ? { color: 'var(--hesba-accent, #059669)' }
-                          : { color: '#94A3B8' }
-                      }
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                    </span>
+                          ? 'text-[var(--md-sys-color-primary)]'
+                          : 'text-[var(--md-sys-color-on-surface-variant)]'
+                      }`}
+                    />
                     <span>{tab.label}</span>
                     {tab.badge !== undefined && tab.badge > 0 && (
                       <span
-                        className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
                           isActive
-                            ? 'bg-[#0F172A] text-white'
-                            : 'bg-amber-500/20 text-amber-300'
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                         }`}
                       >
                         {tab.badge}
@@ -655,10 +666,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsServicesHubOpen(true)}
-                  className="flex items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#162032] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer mr-auto"
+                  className="flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 cursor-pointer mr-auto"
                   title={isEn ? 'All System Modules Index' : 'فهرس جميع شاشات النظام'}
                 >
-                  <LayoutGrid className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  <LayoutGrid className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
                   <span>{isEn ? 'All Modules' : 'كل الشاشات'}</span>
                 </button>
               )}
@@ -667,8 +678,65 @@ export const Navigation: React.FC<NavigationProps> = ({
         </div>
       </nav>
 
+      {/* Mobile Compact M3 Bottom Navigation Bar (Stays strictly within 15% viewport height cap) */}
+      <nav
+        aria-label={isEn ? 'Mobile navigation bar' : 'شريط التنقل السريع'}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-md border-t border-[var(--md-sys-color-outline-variant)] px-1 flex items-center justify-around"
+      >
+        {mobileBarTabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onSelectTab(tab.id)}
+              className="relative flex-1 min-w-0 h-12 flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+            >
+              <span
+                className={`h-7 px-3.5 rounded-full flex items-center justify-center transition-colors ${
+                  isActive
+                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+              </span>
+              <span
+                className={`text-[10px] leading-none truncate max-w-[68px] ${
+                  isActive
+                    ? 'font-extrabold text-[var(--md-sys-color-on-surface)]'
+                    : 'font-semibold text-[var(--md-sys-color-on-surface-variant)]'
+                }`}
+              >
+                {tab.shortLabel}
+              </span>
+              {tab.badge !== undefined && tab.badge > 0 && (
+                <span className="absolute top-0.5 left-1/2 translate-x-2 h-4 min-w-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        {hasMoreTabsForMobile && (
+          <button
+            type="button"
+            onClick={() => setIsServicesHubOpen(true)}
+            className="flex-1 min-w-0 h-12 flex flex-col items-center justify-center gap-0.5 cursor-pointer text-[var(--md-sys-color-on-surface-variant)]"
+          >
+            <span className="h-7 px-3.5 rounded-full flex items-center justify-center">
+              <LayoutGrid className="h-4 w-4 shrink-0" />
+            </span>
+            <span className="text-[10px] font-semibold leading-none truncate">
+              {isEn ? 'More' : 'المزيد'}
+            </span>
+          </button>
+        )}
+      </nav>
+
       {renderModulesModal()}
     </>
   );
 };
-

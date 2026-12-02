@@ -481,16 +481,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 setAdjType('advance');
                 setShowAdjustmentModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <Banknote className="h-4 w-4 text-[#64748B]" />
+              <Banknote className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>تسجيل سلفة / مكافأة / جزاء</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>موظف جديد</span>
@@ -499,9 +499,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <button
               type="button"
               onClick={handleExportPayrollCsv}
-              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>تصدير Excel</span>
             </button>
           </>
@@ -524,14 +524,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
             return (
               <div
                 key={emp.id}
-                className="rounded-lg border border-[#E0E0E0] bg-white hover:border-[#0F172A] transition-colors p-4 flex flex-col justify-between gap-3"
+                className="md3-card-interactive p-4 flex flex-col justify-between gap-3"
               >
                 {/* Tier 1: Identity & Status */}
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {showFallbackAvatar ? (
-                        <div className="h-10 w-10 rounded-md border border-[#E0E0E0] bg-[#F4F5F7] text-[#0F172A] font-extrabold text-sm flex items-center justify-center shrink-0">
+                        <div className="h-10 w-10 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-extrabold text-sm flex items-center justify-center shrink-0">
                           {initials || 'م'}
                         </div>
                       ) : (
@@ -542,14 +542,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
                           onError={() =>
                             setImgErrorIds((prev) => ({ ...prev, [emp.id]: true }))
                           }
-                          className="h-10 w-10 rounded-md object-cover border border-[#E0E0E0] bg-[#F8FAFC] shrink-0"
+                          className="h-10 w-10 rounded-2xl object-cover border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] shrink-0"
                         />
                       )}
                       <div className="min-w-0">
-                        <h3 className="font-extrabold text-[#0F172A] text-sm truncate">
+                        <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm truncate">
                           {emp.name}
                         </h3>
-                        <div className="text-[11px] text-[#64748B] font-medium truncate">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium truncate">
                           {roleTitles[emp.role] || emp.role} ·{' '}
                           <span className="font-mono tabular-nums">
                             #{emp.biometricDeviceId || 101 + employees.indexOf(emp)}
@@ -565,43 +565,43 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </div>
 
                   {/* Tier 2: Shift & Payroll Telemetry */}
-                  <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9] text-xs text-[#334155]">
+                  <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border-t border-[var(--md-sys-color-outline-variant)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
                     {isPresent && (
                       <div className="flex items-center justify-between py-1.5 text-[11px]">
-                        <span className="text-[#64748B]">وقت الحضور</span>
-                        <span className="font-semibold font-mono tabular-nums text-emerald-700">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)]">وقت الحضور</span>
+                        <span className="font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                           {emp.checkInTime || '08:00 ص'}
                           {emp.checkOutTime ? ` — ${emp.checkOutTime}` : ''}
                         </span>
                       </div>
                     )}
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-[#64748B]">الوردية</span>
-                      <span className="font-semibold text-[#0F172A]">{emp.shift}</span>
+                      <span className="text-[var(--md-sys-color-on-surface-variant)]">الوردية</span>
+                      <span className="font-semibold text-[var(--md-sys-color-on-surface)]">{emp.shift}</span>
                     </div>
                     {emp.totalHoursThisMonth && (
                       <div className="flex items-center justify-between py-1.5 text-[11px]">
-                        <span className="text-[#64748B]">ساعات الورديات</span>
-                        <span className="font-semibold text-[#0F172A] font-mono tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)]">ساعات الورديات</span>
+                        <span className="font-semibold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                           {emp.totalHoursThisMonth} ساعة
                         </span>
                       </div>
                     )}
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-[#64748B]">الطلبات المنفذة</span>
-                      <span className="font-semibold text-emerald-700 font-mono tabular-nums">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)]">الطلبات المنفذة</span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                         {emp.monthlyOrdersHandled} طلب (+{payroll.ordersCommission} ج.م)
                       </span>
                     </div>
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
-                      <span className="text-[#64748B]">الراتب الأساسي</span>
-                      <span className="font-semibold text-[#0F172A] font-mono tabular-nums">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)]">الراتب الأساسي</span>
+                      <span className="font-semibold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                         {formatCurrency(emp.baseSalary, currency, dialect)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between py-2 text-[11px]">
-                      <span className="text-[#334155] font-bold">صافي المستحق</span>
-                      <span className="font-extrabold text-[#0F172A] font-mono tabular-nums">
+                      <span className="text-[var(--md-sys-color-on-surface)] font-bold">صافي المستحق</span>
+                      <span className="font-extrabold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                         {formatCurrency(payroll.netPayable, currency, dialect)}
                       </span>
                     </div>
@@ -609,13 +609,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
 
                 {/* Tier 3: Actions */}
-                <div className="pt-2.5 border-t border-[#E0E0E0] space-y-2">
+                <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] space-y-2">
                   <button
                     type="button"
                     onClick={() => onToggleAttendance(emp.id)}
-                    className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       isPresent
-                        ? 'bg-[#F8FAFC] text-[#0F172A] hover:bg-[#F1F5F9] border border-[#CBD5E1]'
+                        ? 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]'
                         : 'bg-emerald-600 text-white hover:bg-emerald-700'
                     }`}
                   >
@@ -631,28 +631,28 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         setAdjType('advance');
                         setShowAdjustmentModal(true);
                       }}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <Banknote className="h-3 w-3 text-[#64748B]" />
+                      <Banknote className="h-3 w-3 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>سلفة/حافز</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setSelectedPayslipEmp(emp)}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                     >
-                      <FileText className="h-3 w-3 text-[#64748B]" />
+                      <FileText className="h-3 w-3 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>المرتب</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setEditingEmployee({ ...emp })}
-                      className="flex items-center justify-center gap-1 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
                       title="تعديل بيانات الموظف والراتب والوردية"
                     >
-                      <Edit3 className="h-3 w-3 text-[#64748B]" />
+                      <Edit3 className="h-3 w-3 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>تعديل</span>
                     </button>
                   </div>
@@ -663,25 +663,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
         </div>
       ) : activeSubTab === 'biometric_device' ? (
         <div className="space-y-4">
-          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[#E0E0E0]">
+          <div className="md3-card p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-md bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center shrink-0">
                   <Fingerprint className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                     منظومة الربط بأجهزة البصمة (ZKTeco / Hikvision Biometric Sync)
                   </h3>
-                  <p className="text-xs text-[#64748B] font-medium">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     استيراد ملف البصمة (attlog.dat / CSV) أو السحب الشبكي لحساب التأخيرات والأوفر تايم وترحيلها لمسير الرواتب تلقائياً
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
-                  <Upload className="h-4 w-4 text-[#64748B]" />
+                <label className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors">
+                  <Upload className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>رفع ملف البصمة (.dat / .csv)</span>
                   <input
                     type="file"
@@ -727,7 +727,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       setBioSyncStatusMsg(conn.message);
                     }
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 >
                   <RefreshCw className="h-4 w-4" />
                   <span className="tabular-nums">فحص وسحب من جهاز البصمة (TCP {biometricDevicePort})</span>
@@ -753,9 +753,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       `[بيانات تجريبية للعرض فقط — بدون جهاز بصمة] تمت إضافة سجل تجريبي للموظف (${emp?.name || 'موظف #101'}) الساعة ${hh}:${mm}:${ss}`
                     );
                   }}
-                  className="px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Fingerprint className="h-4 w-4 text-[#64748B]" />
+                  <Fingerprint className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>إضافة حركة تجريبية للعرض</span>
                 </button>
               </div>
@@ -763,15 +763,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Network IP Config & Raw Log Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2.5">
-                <div className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                  <Wifi className="h-4 w-4 text-emerald-600" />
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-2.5">
+                <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                  <Wifi className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>إعدادات اتصال جهاز البصمة على الشبكة</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                    <label className="block text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       عنوان IP لجهاز البصمة
                     </label>
                     <input
@@ -779,11 +779,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       dir="ltr"
                       value={biometricDeviceIp}
                       onChange={(e) => setBiometricDeviceIp(e.target.value)}
-                      className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                    <label className="block text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       المنفذ (Port)
                     </label>
                     <input
@@ -791,14 +791,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       dir="ltr"
                       value={biometricDevicePort}
                       onChange={(e) => setBiometricDevicePort(e.target.value)}
-                      className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-2 text-center font-mono tabular-nums text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 text-center font-mono tabular-nums text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
 
-                <div className="text-[11px] text-[#64748B] leading-relaxed">
+                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   أكواد الموظفين المسجلة:{' '}
-                  <span className="font-mono text-[#334155]">
+                  <span className="font-mono text-[var(--md-sys-color-on-surface)]">
                     {employees
                       .map((e, i) => `#${e.biometricDeviceId || 101 + i} ${e.name.split(' ')[0]}`)
                       .join(' · ')}
@@ -806,9 +806,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </div>
               </div>
 
-              <div className="lg:col-span-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2">
+              <div className="lg:col-span-2 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#0F172A]">
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     بيانات ملف البصمة الخام (ZKTeco attlog.dat أو CSV)
                   </span>
                   <button
@@ -822,7 +822,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       setAppliedBioToday(false);
                       setBioSyncStatusMsg('تم إعادة تحليل أوقات الحضور والانصراف');
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                   >
                     تحليل السجل
                   </button>
@@ -837,21 +837,21 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       parseBiometricAttendanceData(e.target.value, employees)
                     );
                   }}
-                  className="w-full rounded-xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none hesba-obsidian-input"
+                  className="w-full rounded-2xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none hesba-obsidian-input"
                 />
               </div>
             </div>
 
             {bioSyncStatusMsg && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{bioSyncStatusMsg}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setBioSyncStatusMsg('')}
-                  className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                  className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-100 cursor-pointer"
                   aria-label="إغلاق"
                 >
                   <X className="h-4 w-4" />
@@ -886,25 +886,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <tbody>
                   {parsedBioRecords.map((rec) => (
                     <tr key={`${rec.employeeId}_${rec.dateIso}`}>
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         #{rec.biometricDeviceId}
                       </td>
                       <td>
-                        <div className="font-bold text-[#0F172A]">{rec.employeeName}</div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)]">{rec.employeeName}</div>
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           {rec.shiftName}
                         </div>
                       </td>
-                      <td className="text-[11px] font-semibold text-[#334155]">
+                      <td className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         {rec.verifyMethod}
                       </td>
-                      <td className="font-mono tabular-nums font-semibold text-emerald-700">
+                      <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         {rec.checkInFormatted}
                       </td>
-                      <td className="font-mono tabular-nums font-semibold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">
                         {rec.checkOutFormatted}
                       </td>
-                      <td className="font-mono tabular-nums font-semibold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">
                         {rec.workedHours} ساعة
                       </td>
                       <td>
@@ -924,15 +924,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       </td>
                       <td>
                         {rec.suggestedFinancialType === 'penalty' ? (
-                          <span className="font-semibold text-rose-700 font-mono tabular-nums">
+                          <span className="font-semibold text-rose-700 dark:text-rose-400 font-mono tabular-nums">
                             خصم {rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : rec.suggestedFinancialType === 'bonus' ? (
-                          <span className="font-semibold text-emerald-700 font-mono tabular-nums">
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                             حافز +{rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : (
-                          <span className="text-[#64748B]">بدون تسوية</span>
+                          <span className="text-[var(--md-sys-color-on-surface-variant)]">بدون تسوية</span>
                         )}
                       </td>
                     </tr>
@@ -943,8 +943,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             {/* Apply Biometric Data to Employees & Payroll Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div className="text-xs text-[#64748B] flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-[#475569] shrink-0" />
+              <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                 <span>
                   عند الاعتماد يتم تحديث أوقات الحضور والانصراف الفعلية وإدراج خصومات التأخير وحوافز الإضافي في مسير الرواتب مباشرة.
                 </span>
@@ -992,10 +992,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     `تم اعتماد حركات جهاز البصمة وتحديث حضور الموظفين وترحيل (${newBioAdjustments.length}) تسوية مالية إلى مسير الرواتب بنجاح`
                   );
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                   appliedBioToday
                     ? 'bg-emerald-600 text-white cursor-default'
-                    : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
+                    : 'bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)]'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
@@ -1016,19 +1016,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <MetricCell
               label="إجمالي صافي مسير الرواتب المستحق"
               value={formatCurrency(totalMonthlyPayroll, currency, dialect)}
-              icon={<Banknote className="h-4 w-4 text-[#64748B]" />}
+              icon={<Banknote className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />}
             />
             <MetricCell
               label="إجمالي السلف النقدية المسحوبة هذا الشهر"
               value={formatCurrency(totalAdvancesGiven, currency, dialect)}
               tone="warning"
             />
-            <div className="bg-white p-4 flex items-center justify-between gap-3">
+            <div className="bg-[var(--md-sys-color-surface-container-lowest)] p-4 flex items-center justify-between gap-3">
               <div>
-                <span className="text-[11px] font-bold text-[#64748B] block">
+                <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] block">
                   حالة صرف الرواتب الشهرية
                 </span>
-                <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums mt-1 block">
+                <span className="text-base font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1 block">
                   تم صرف {paidEmployeeIds.length} من {employees.length} موظف
                 </span>
               </div>
@@ -1058,7 +1058,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     Array.from(new Set([...prev, ...unpaidEmps.map((e) => e.id)]))
                   );
                 }}
-                className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-[var(--md-sys-color-surface-container-high)] disabled:text-[var(--md-sys-color-on-surface-variant)]/60 disabled:cursor-not-allowed text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {employees.every((e) => paidEmployeeIds.includes(e.id))
                   ? 'تم صرف جميع الرواتب لهذا الشهر'
@@ -1098,27 +1098,27 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   return (
                     <tr key={emp.id}>
                       <td>
-                        <div className="font-bold text-[#0F172A]">{emp.name}</div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)]">{emp.name}</div>
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           {roleTitles[emp.role] || emp.role}
                         </div>
                       </td>
-                      <td className="font-mono tabular-nums font-semibold text-[#334155]">
+                      <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         {formatCurrency(emp.baseSalary, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-emerald-700 font-bold">
+                      <td className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold">
                         +{formatCurrency(p.ordersCommission, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-emerald-700 font-bold">
+                      <td className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold">
                         +{formatCurrency(p.totalBonuses, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-amber-700 font-bold">
+                      <td className="font-mono tabular-nums text-amber-700 dark:text-amber-300 font-bold">
                         -{formatCurrency(p.totalAdvances, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-rose-700 font-bold">
+                      <td className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-bold">
                         -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">
                         {formatCurrency(p.netPayable, currency, dialect)}
                       </td>
                       <td>
@@ -1146,7 +1146,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                                     prev.includes(emp.id) ? prev : [...prev, emp.id]
                                   );
                                 }}
-                              className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               صرف الراتب
                             </button>
@@ -1154,7 +1154,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedPayslipEmp(emp)}
-                            className="px-2.5 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#0F172A] font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
                             مفردات
                           </button>
@@ -1168,11 +1168,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </CarbonDataTableShell>
 
           {/* Recent Advances & Adjustments Log */}
-          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4 sm:p-5 space-y-3">
-            <h3 className="text-sm font-extrabold text-[#0F172A]">
+          <div className="md3-card p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
               سجل السلف والمكافآت والجزاءات المسجلة
             </h3>
-            <div className="divide-y divide-[#E0E0E0]">
+            <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
               {adjustments.map((adj) => (
                 <div
                   key={adj.id}
@@ -1196,21 +1196,21 @@ export const StaffView: React.FC<StaffViewProps> = ({
                             : 'خصم / جزاء'
                         }
                       />
-                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                      <span className="font-bold text-[#0F172A] text-xs">
+                      <span aria-hidden="true" className="text-[var(--md-sys-color-outline-variant)]">·</span>
+                      <span className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">
                         {adj.employeeName}
                       </span>
-                      <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                      <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                         · {adj.date}
                       </span>
                     </div>
-                    <p className="text-xs text-[#475569] mt-1">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1">
                       {adj.reason}
                     </p>
                   </div>
                   <div
                     className={`font-mono tabular-nums font-extrabold text-sm shrink-0 ${
-                      adj.type === 'bonus' ? 'text-emerald-700' : 'text-rose-700'
+                      adj.type === 'bonus' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
                     {adj.type === 'bonus' ? '+' : '-'}
@@ -1228,18 +1228,18 @@ export const StaffView: React.FC<StaffViewProps> = ({
         isOpen={showAdjustmentModal}
         onClose={() => setShowAdjustmentModal(false)}
         title="تسجيل سلفة أو مكافأة أو جزاء لموظف"
-        icon={<Banknote className="h-4 w-4 text-[#0F172A]" />}
+        icon={<Banknote className="h-4 w-4 text-[var(--md-sys-color-primary)]" />}
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleAddAdjustmentSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block text-[#0F172A] font-bold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
               اختر الموظف
             </label>
             <select
               value={adjEmpId}
               onChange={(e) => setAdjEmpId(e.target.value)}
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
             >
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -1250,7 +1250,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-bold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
               نوع الحركة المالية
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -1263,10 +1263,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setAdjType(t.id as any)}
-                  className={`h-10 rounded-xl font-bold text-xs border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`h-10 rounded-full font-bold text-xs border transition-all cursor-pointer whitespace-nowrap ${
                     adjType === t.id
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                      : 'bg-[#F8FAFC] text-[#475569] border-[#E5E7EB] hover:bg-white hover:text-[#0F172A]'
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'
                   }`}
                 >
                   {t.label}
@@ -1276,7 +1276,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-bold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
               المبلغ (ج.م)
             </label>
             <input
@@ -1284,13 +1284,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
               min="10"
               value={adjAmount}
               onChange={(e) => setAdjAmount(Number(e.target.value))}
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
               required
             />
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-bold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
               السبب / البيان
             </label>
             <input
@@ -1298,21 +1298,21 @@ export const StaffView: React.FC<StaffViewProps> = ({
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
               placeholder="مثال: سلفة نقدية تُخصم من راتب الشهر..."
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
             />
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+          <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAdjustmentModal(false)}
-              className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold cursor-pointer whitespace-nowrap transition-colors"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="h-10 px-4 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+              className="h-10 px-5 rounded-full bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap transition-colors"
             >
               حفظ واعتماد في المسير
             </button>
@@ -1340,7 +1340,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedPayslipEmp(null)}
-                  className="h-9 px-4 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+                  className="h-9 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold cursor-pointer whitespace-nowrap transition-colors"
                 >
                   إغلاق
                 </button>
@@ -1350,7 +1350,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     window.print();
                     setSelectedPayslipEmp(null);
                   }}
-                  className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all"
                 >
                   <Printer className="h-4 w-4" />
                   <span>طباعة بيان الراتب</span>
@@ -1359,55 +1359,55 @@ export const StaffView: React.FC<StaffViewProps> = ({
             }
           >
             {selectedPayslipEmp && p && (
-              <div className="divide-y divide-[#E0E0E0] border border-[#E0E0E0] bg-white rounded-lg p-4 space-y-1 text-xs">
+              <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] rounded-2xl p-4 space-y-1 text-xs">
                 <div className="flex justify-between items-center pb-2.5">
                   <div>
-                    <div className="font-extrabold text-[#0F172A] text-sm">
+                    <div className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                       {selectedPayslipEmp.name}
                     </div>
-                    <div className="text-[11px] text-[#64748B]">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                       {roleTitles[selectedPayslipEmp.role]}
                     </div>
                   </div>
-                  <div className="text-left font-mono tabular-nums text-[11px] text-[#64748B]">
+                  <div className="text-left font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     الرقم القومي: {selectedPayslipEmp.nationalId}
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-2.5 text-[#0F172A]">
+                <div className="space-y-2 pt-2.5 text-[var(--md-sys-color-on-surface)]">
                   <div className="flex justify-between">
-                    <span className="text-[#64748B]">الراتب الأساسي</span>
+                    <span className="text-[var(--md-sys-color-on-surface-variant)]">الراتب الأساسي</span>
                     <span className="font-mono tabular-nums font-bold">
                       {formatCurrency(selectedPayslipEmp.baseSalary, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-emerald-700 font-semibold">
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
                     <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب)</span>
                     <span className="font-mono tabular-nums font-bold">
                       +{formatCurrency(p.ordersCommission, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-emerald-700 font-semibold">
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
                     <span>المكافآت والحوافز الإضافية</span>
                     <span className="font-mono tabular-nums font-bold">
                       +{formatCurrency(p.totalBonuses, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-amber-800 font-semibold">
+                  <div className="flex justify-between text-amber-800 dark:text-amber-300 font-semibold">
                     <span>خصم السلف النقدية المسحوبة</span>
                     <span className="font-mono tabular-nums font-bold">
                       -{formatCurrency(p.totalAdvances, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-rose-700 font-semibold">
+                  <div className="flex justify-between text-rose-700 dark:text-rose-400 font-semibold">
                     <span>الجزاءات + التأمينات (5%)</span>
                     <span className="font-mono tabular-nums font-bold">
                       -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between font-extrabold text-[#0F172A] text-sm pt-2.5 border-t border-[#E0E0E0]">
+                  <div className="flex justify-between font-extrabold text-[var(--md-sys-color-on-surface)] text-sm pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
                     <span>صافي المستحق للصرف</span>
-                    <span className="font-mono tabular-nums text-[#0F172A] text-base">
+                    <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] text-base">
                       {formatCurrency(p.netPayable, currency, dialect)}
                     </span>
                   </div>
@@ -1423,12 +1423,12 @@ export const StaffView: React.FC<StaffViewProps> = ({
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         title="إضافة موظف جديد"
-        icon={<Users className="h-4 w-4 text-[#0F172A]" />}
+        icon={<Users className="h-4 w-4 text-[var(--md-sys-color-primary)]" />}
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleAddSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block text-[#0F172A] font-bold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
               اسم الموظف
             </label>
             <input
@@ -1437,19 +1437,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="مثال: يوسف إبراهيم"
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] focus:bg-white focus:border-[#0F172A] focus:outline-none"
+              className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 الوظيفة
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
               >
                 <option value="cashier">كاشير</option>
                 <option value="senior_barista">كاشير ومشرف صالة</option>
@@ -1459,13 +1459,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 الوردية
               </label>
               <select
                 value={shift}
                 onChange={(e) => setShift(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-semibold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
               >
                 <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
                 <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
@@ -1476,7 +1476,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 رقم الهاتف
               </label>
               <input
@@ -1484,34 +1484,34 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="010..."
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 الراتب الشهري (ج.م)
               </label>
               <input
                 type="number"
                 value={salary}
                 onChange={(e) => setSalary(Number(e.target.value))}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
                 required
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+          <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold cursor-pointer whitespace-nowrap transition-colors"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold hover:opacity-90 cursor-pointer whitespace-nowrap transition-all"
             >
               حفظ الموظف
             </button>
@@ -1524,7 +1524,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
         isOpen={Boolean(editingEmployee)}
         onClose={() => setEditingEmployee(null)}
         title="تعديل بيانات الموظف والراتب والوردية"
-        icon={<Edit3 className="h-4 w-4 text-[#0F172A]" />}
+        icon={<Edit3 className="h-4 w-4 text-[var(--md-sys-color-primary)]" />}
         maxWidthClass="max-w-md"
       >
         {editingEmployee && (
@@ -1540,7 +1540,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             className="space-y-3.5 text-xs"
           >
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 اسم الموظف الثلاثي
               </label>
               <input
@@ -1550,13 +1550,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 onChange={(e) =>
                   setEditingEmployee({ ...editingEmployee, name: e.target.value })
                 }
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[#0F172A] font-bold mb-1">
+                <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                   الوظيفة / المسمى
                 </label>
                 <select
@@ -1567,7 +1567,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       role: e.target.value as Employee['role'],
                     })
                   }
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
                 >
                   <option value="cashier">كاشير الفرع</option>
                   <option value="senior_barista">كاشير ومشرف صالة</option>
@@ -1577,7 +1577,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[#0F172A] font-bold mb-1">
+                <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                   الوردية المعتمدة
                 </label>
                 <select
@@ -1585,7 +1585,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   onChange={(e) =>
                     setEditingEmployee({ ...editingEmployee, shift: e.target.value })
                   }
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
                 >
                   <option value="صباحي (7 ص - 3 م)">صباحي (7 ص - 3 م)</option>
                   <option value="مسائي (3 م - 11 م)">مسائي (3 م - 11 م)</option>
@@ -1596,7 +1596,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[#0F172A] font-bold mb-1">
+                <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                   رقم الهاتف
                 </label>
                 <input
@@ -1605,11 +1605,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   onChange={(e) =>
                     setEditingEmployee({ ...editingEmployee, phone: e.target.value })
                   }
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[#0F172A] font-bold mb-1">
+                <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                   الراتب الأساسي الشهري (ج.م)
                 </label>
                 <input
@@ -1623,22 +1623,22 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       baseSalary: Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums font-bold focus:bg-white focus:border-[#0F172A] focus:outline-none"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingEmployee(null)}
-                className="h-10 px-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#0F172A] font-bold cursor-pointer whitespace-nowrap"
+                className="h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold cursor-pointer whitespace-nowrap transition-colors"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
-                className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold hover:opacity-90 cursor-pointer whitespace-nowrap transition-all"
               >
                 حفظ التعديلات
               </button>

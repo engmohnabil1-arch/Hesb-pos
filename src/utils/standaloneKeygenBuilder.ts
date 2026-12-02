@@ -15,8 +15,7 @@
  * - Safe `localStorage` & `sessionStorage` polyfill for `content://` and `file://` origins on Android!
  */
 
-import { HESBA_ICO_BASE64 } from './hesbaIconBase64';
-import { getWindowsPrintBridgePsLines, getOrCreateLocalBridgeToken } from './directPrinter';
+import { getOrCreateLocalBridgeToken } from './directPrinter';
 import { signBootRoleAndMode } from './securityEngine';
 import { auth } from './firebaseSync';
 import {
@@ -514,13 +513,13 @@ export async function parseMenuPagesViaOwnerVault(
       if (resp.status === 429) {
         throw new Error(
           data.error ||
-            'تم تجاوز حصة طلبات Gemini API مؤقتاً — انتظر دقيقة ثم أعد المحاولة.'
+            'تم تجاوز الحد المسموح للطلبات مؤقتاً — انتظر دقيقة ثم أعد المحاولة.'
         );
       }
       if (resp.status === 503 || data.code === 'GEMINI_KEY_MISSING') {
         throw new Error(
           data.error ||
-            'مفتاح GEMINI_API_KEY غير مفعّل على الخادم — أضفه في Settings > Secrets ثم أعد المحاولة.'
+            'خدمة التحليل البصري الذكي غير مفعّلة على الخادم حالياً.'
         );
       }
       if (resp.status === 504 || data.code === 'VISION_TIMEOUT') {
@@ -530,7 +529,7 @@ export async function parseMenuPagesViaOwnerVault(
         );
       }
       throw new Error(
-        data.error || `تعذر تحليل المنيو من الخادم (HTTP ${resp.status}).`
+        data.error || 'تعذر تحليل المنيو من الخادم حالياً.'
       );
     }
     return data;
@@ -652,7 +651,7 @@ export async function initOwnerSigningKey(
     matchesDefaultPublicKey?: boolean;
   };
   if (!res.ok || !data.ok || !data.publicKeyHex) {
-    throw new Error(data.error || `تعذر تهيئة مفتاح التوقيع على الخادم (HTTP ${res.status})`);
+    throw new Error(data.error || 'تعذر تهيئة مفتاح التوقيع على الخادم حالياً.');
   }
   return {
     ok: true,
@@ -843,12 +842,12 @@ export async function buildStandaloneBundleHtmlString(
     ) {
       throw new Error(
         inspected.errorMessage ||
-          'توكن الترخيص المُلصق غير صالح ولا يمكن تضمينه في الحزمة.'
+          'كود الترخيص المُلصق غير صالح ولا يمكن تضمينه في الحزمة.'
       );
     }
     if (inspected.activityMode !== resolvedActivity) {
       throw new Error(
-        `توكن الترخيص المُلصق مخصص لقطاع (${inspected.activityCode}) ولا يطابق القطاع المحدد حالياً.`
+        `كود الترخيص المُلصق مخصص لقطاع (${inspected.activityCode}) ولا يطابق القطاع المحدد حالياً.`
       );
     }
     embeddedSerial = inspected.deviceSerial;
@@ -1104,1018 +1103,6 @@ export async function downloadStandaloneAppBundle(
   }, 2000);
 }
 
-function utf8StringToBase64(str: string): string {
-  const bytes = new TextEncoder().encode(str);
-  const chunkSize = 0x8000;
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    chunks.push(
-      String.fromCharCode.apply(
-        null,
-        bytes.subarray(i, i + chunkSize) as unknown as number[]
-      )
-    );
-  }
-  return btoa(chunks.join(''));
-}
-
-/**
- * Generates a 1-click Self-Extracting Offline Windows Desktop App Installer (.bat)
- * with an interactive Windows Setup Wizard GUI (System.Windows.Forms) that lets the user/developer:
- *   1. Confirm or select which of the 12 Business Sectors to lock this PC onto
- *   2. Optionally enter the Client's Store Name
- *   3. Choose whether to install All Screens (Full + Cashier + Admin + KDS) or only Cashier POS / Admin / KDS
- *   4. Bakes the chosen sector lock directly into all extracted `.html` files on the hard drive AND into
- *      `C:\Users\Public\HesbaPOS\hesba-device-state.json`, creates the Desktop shortcuts, and launches!
- */
-export async function buildWindowsDesktopAppInstallerPayload(
-  explicitActivity?: string,
-  _appOriginUrl?: string,
-  cleanEmptyMode: boolean = false,
-  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  defaultInstallRole: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all',
-  customStoreName?: string,
-  options?: StandaloneBundleBuildOptions
-): Promise<{
-  fileName: string;
-  batContent: string;
-  actMeta: { code: string; labelAr: string };
-}> {
-  const fullBundle = await buildStandaloneBundleHtmlString(
-    'full',
-    explicitActivity,
-    cleanEmptyMode,
-    salonGenderMode,
-    {
-      ...options,
-      customStoreName: customStoreName ?? options?.customStoreName,
-    }
-  );
-  const actMeta = fullBundle.actMeta;
-  const matchedSector = ALL_12_SECTORS_CATALOG.find(
-    (s) => s.code === actMeta.code || s.id === explicitActivity
-  );
-  const resolvedActivity = matchedSector?.id || explicitActivity || 'restaurant_cafe';
-  const fullBase64 = utf8StringToBase64(fullBundle.rawHtml);
-
-  const prependUtf8Bom = (bytes: Uint8Array): Uint8Array => {
-    const out = new Uint8Array(bytes.length + 3);
-    out[0] = 0xef;
-    out[1] = 0xbb;
-    out[2] = 0xbf;
-    out.set(bytes, 3);
-    return out;
-  };
-
-  const installerBridgeToken = (options?.bridgeToken || getOrCreateLocalBridgeToken() || '').trim();
-  const runtimeOrigins =
-    typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)
-      ? [window.location.origin]
-      : [];
-  const bridgeRawBytes = prependUtf8Bom(
-    new TextEncoder().encode(
-      getWindowsPrintBridgePsLines(installerBridgeToken, runtimeOrigins).join('\r\n')
-    )
-  );
-
-  const uint8ToB64 = (u8: Uint8Array): string => {
-    const chunkSize = 0x8000;
-    const chunks: string[] = [];
-    for (let i = 0; i < u8.length; i += chunkSize) {
-      chunks.push(
-        String.fromCharCode.apply(
-          null,
-          u8.subarray(i, i + chunkSize) as unknown as number[]
-        )
-      );
-    }
-    return btoa(chunks.join(''));
-  };
-
-  const chunkBase64 = (b64: string): string[] => {
-    const out: string[] = [];
-    for (let i = 0; i < b64.length; i += 64) {
-      out.push(b64.slice(i, i + 64));
-    }
-    return out;
-  };
-
-  const toPsUnicodeEscape = (str: string): string =>
-    Array.from(str)
-      .map((ch) => {
-        if (ch === '\n') return '\\r\\n';
-        if (ch === '\r') return '';
-        if (ch === '"') return '\\"';
-        const code = ch.charCodeAt(0);
-        return code > 127
-          ? `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`
-          : ch;
-      })
-      .join('');
-
-  const bridgeB64 = uint8ToB64(bridgeRawBytes);
-  const arDesktopWord = toPsUnicodeEscape('سطح المكتب');
-
-  // Encode all 12 sectors (13 items with Men's Barber & Women's Beauty Center separated) for the Windows Setup Wizard GUI
-  const sectorsCatalogForWizard = [
-    { id: 'restaurant_cafe', gender: 'men_barber', code: 'RST', labelAr: '1. مطعم ومشويات وتيك أواي (RST)', shortAr: 'مطعم ومشويات', hasKds: true },
-    { id: 'cafe_only', gender: 'men_barber', code: 'CAF', labelAr: '2. كافيه ومحمصة بن وإسبريسو (CAF)', shortAr: 'كافيه ومحمصة بن', hasKds: true },
-    { id: 'patisserie_sweets', gender: 'men_barber', code: 'SWT', labelAr: '3. حلواني وباتيسري وتورت - شرقي وغربي (SWT)', shortAr: 'حلواني وباتيسري وتورت', hasKds: true },
-    { id: 'coffee_mill_only', gender: 'men_barber', code: 'MIL', labelAr: '4. مخبوزات وبيكري وفرن طازج (MIL)', shortAr: 'مخبوزات وبيكري وفرن', hasKds: true },
-    { id: 'supermarket', gender: 'men_barber', code: 'MKT', labelAr: '5. سوبر ماركت وبقالة وهايبر (MKT)', shortAr: 'سوبر ماركت وبقالة', hasKds: false },
-    { id: 'retail_fashion', gender: 'men_barber', code: 'FAS', labelAr: '6. محل ملابس وأحذية وأزياء (FAS)', shortAr: 'ملابس وأزياء', hasKds: false },
-    { id: 'gym_fitness', gender: 'men_barber', code: 'GYM', labelAr: '7. جيم ونادي صحي واشتراكات (GYM)', shortAr: 'جيم ونادي صحي', hasKds: false },
-    { id: 'electrical_hardware', gender: 'men_barber', code: 'ELC', labelAr: '8. معرض أدوات كهربائية وعدد (ELC)', shortAr: 'أدوات كهربائية وعدد', hasKds: false },
-    { id: 'bookstore_stationary', gender: 'men_barber', code: 'BKS', labelAr: '9. مكتبة وأدوات مكتبية ومركز تصوير (BKS)', shortAr: 'مكتبة ومركز تصوير', hasKds: false },
-    { id: 'perfumery', gender: 'men_barber', code: 'PRF', labelAr: '10. معمل ومحل برفانات وعطور تركيب (PRF)', shortAr: 'برفانات وعطور تركيب', hasKds: false },
-    { id: 'produce_market', gender: 'men_barber', code: 'VEG', labelAr: '11. محل خضار وفاكهة وفرز أول (VEG)', shortAr: 'محل خضار وفاكهة', hasKds: false },
-    { id: 'beauty_salon', gender: 'men_barber', code: 'SAL-MEN', labelAr: '12-أ. صالون حلاقة رجالي (SAL-MEN)', shortAr: 'صالون حلاقة رجالي', hasKds: false },
-    { id: 'beauty_salon', gender: 'women_salon', code: 'SAL-WOMEN', labelAr: '12-ب. كوافير وبيوتي سنتر حريمي (SAL-WOMEN)', shortAr: 'كوافير وبيوتي سنتر حريمي', hasKds: false },
-  ];
-  const sectorsCatalogB64 = utf8StringToBase64(
-    JSON.stringify(sectorsCatalogForWizard)
-  );
-
-  const initialCustomStoreName = (customStoreName && customStoreName.trim()) || '';
-  let initialDeviceSerial = '';
-  let initialLicenseRecord = '';
-  const initialCloudCode = 'STR-84920';
-  const initialPrinterIp = '192.168.1.200';
-  const suppliedTok = (options?.embeddedLicenseToken || '').trim();
-  if (suppliedTok) {
-    const inspected = inspectSignedLicenseToken(suppliedTok);
-    if (
-      inspected.valid &&
-      inspected.deviceSerial &&
-      inspected.activityMode === resolvedActivity &&
-      inspected.token
-    ) {
-      initialDeviceSerial = inspected.deviceSerial;
-      initialLicenseRecord = JSON.stringify({
-        licenseKey: inspected.token,
-        provisionedActivity: inspected.activityMode,
-        activatedAt: new Date().toISOString(),
-        expiresAt: inspected.expiresAtIso || null,
-        durationLabelAr: inspected.durationLabelAr || 'ترخيص موقّع',
-        customerName: inspected.customerName || initialCustomStoreName || undefined,
-      });
-    }
-  }
-  const sigSerial = initialDeviceSerial || 'HSB-2026-PRO1';
-  const sigFull = signBootRoleAndMode('', 'admin', sigSerial);
-  const sigPos = signBootRoleAndMode('pos', 'cashier', sigSerial);
-  const sigAdmin = signBootRoleAndMode('admin', 'admin', sigSerial);
-  const sigKds = signBootRoleAndMode('kds', 'cashier', sigSerial);
-
-  const seedMetaB64 = utf8StringToBase64(
-    JSON.stringify({
-      defaultActivityId: resolvedActivity,
-      salonGenderMode,
-      defaultInstallRole,
-      customStoreName: initialCustomStoreName,
-      cloudCode: initialCloudCode,
-      printerIp: initialPrinterIp,
-      deviceSerial: initialDeviceSerial,
-      licenseRecord: initialLicenseRecord,
-    })
-  );
-
-  // Build C# 5.0 Native Windows .EXE Launcher template (100% Isolated Offline — NEVER connects to public marketing website)
-  const buildCSharpExeLauncherTemplate = (): string =>
-    [
-      'using System;',
-      'using System.IO;',
-      'using System.Net;',
-      'using System.Diagnostics;',
-      'public class HesbaNativeAppLauncher {',
-      '  [STAThread]',
-      '  public static void Main(string[] args) {',
-      '    string exeDir = AppDomain.CurrentDomain.BaseDirectory;',
-      '    string appDir = !string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir) ? exeDir.TrimEnd(\'\\\\\') : "__APP_DIR__";',
-      '    string localHtmlPath = "__LOCAL_HTML_PATH__";',
-      '    if (!File.Exists(localHtmlPath)) {',
-      '      string localName = Path.GetFileName(localHtmlPath);',
-      '      string relPath = Path.Combine(appDir, localName);',
-      '      if (File.Exists(relPath)) {',
-      '        localHtmlPath = relPath;',
-      '      } else {',
-      '        string pubDir = @"C:\\Users\\Public\\HesbaPOS";',
-      '        string pubPath = Path.Combine(pubDir, localName);',
-      '        if (File.Exists(pubPath)) localHtmlPath = pubPath;',
-      '      }',
-      '    }',
-      '    try {',
-      '      string bridgePs = Path.Combine(appDir, "Hesba-Print-Bridge.ps1");',
-      '      if (!File.Exists(bridgePs)) bridgePs = @"C:\\Users\\Public\\HesbaPOS\\Hesba-Print-Bridge.ps1";',
-      '      if (File.Exists(bridgePs)) {',
-      '        bool bridgeAlive = false;',
-      '        string bridgeToken = "";',
-      '        try {',
-      '          string[] tokPaths = new string[] {',
-      '            Path.Combine(appDir, "hesba-bridge.token"),',
-      '            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HesbaPOS\\\\hesba-bridge.token"),',
-      '            @"C:\\Users\\Public\\HesbaPOS\\hesba-bridge.token"',
-      '          };',
-      '          foreach (string tp in tokPaths) {',
-      '            if (!string.IsNullOrEmpty(tp) && File.Exists(tp)) {',
-      '              string tVal = File.ReadAllText(tp).Trim();',
-      '              if (tVal.Length >= 16) { bridgeToken = tVal; break; }',
-      '            }',
-      '          }',
-      '        } catch {}',
-      '        try {',
-      '          int[] bridgePorts = new int[] { 19100, 18888, 19101 };',
-      '          foreach (int bp in bridgePorts) {',
-      '            try {',
-      '              HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + bp + "/ping");',
-      '              req.Timeout = 400;',
-      '              if (!string.IsNullOrEmpty(bridgeToken)) req.Headers.Add("X-Hesba-Bridge-Token", bridgeToken);',
-      '              using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) {',
-      '                if (resp.StatusCode == HttpStatusCode.OK) { bridgeAlive = true; break; }',
-      '              }',
-      '            } catch (WebException wex) {',
-      '              HttpWebResponse errResp = wex.Response as HttpWebResponse;',
-      '              if (errResp != null && errResp.StatusCode == HttpStatusCode.Unauthorized) { bridgeAlive = true; break; }',
-      '            } catch {}',
-      '          }',
-      '        } catch {}',
-      '        if (!bridgeAlive) {',
-      '          ProcessStartInfo psiBridge = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \\"" + bridgePs + "\\"");',
-      '          psiBridge.WindowStyle = ProcessWindowStyle.Hidden;',
-      '          psiBridge.CreateNoWindow = true;',
-      '          psiBridge.UseShellExecute = false;',
-      '          Process.Start(psiBridge);',
-      '        }',
-      '      }',
-      '    } catch {}',
-      '    if (!File.Exists(localHtmlPath)) return;',
-      '    string targetUrl = new Uri(localHtmlPath).AbsoluteUri;',
-      '    string browser = FindAppBrowser();',
-      '    if (!string.IsNullOrEmpty(browser)) {',
-      '      Process.Start(browser, "--app=\\"" + targetUrl + "\\" --kiosk-printing");',
-      '    } else {',
-      '      Process.Start(localHtmlPath);',
-      '    }',
-      '  }',
-      '  private static string FindAppBrowser() {',
-      '    string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);',
-      '    string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "";',
-      '    string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);',
-      '    string[] cands = new string[] {',
-      '      Path.Combine(pf, "Google\\\\Chrome\\\\Application\\\\chrome.exe"),',
-      '      Path.Combine(pf86, "Google\\\\Chrome\\\\Application\\\\chrome.exe"),',
-      '      Path.Combine(localApp, "Google\\\\Chrome\\\\Application\\\\chrome.exe"),',
-      '      Path.Combine(pf, "Microsoft\\\\Edge\\\\Application\\\\msedge.exe"),',
-      '      Path.Combine(pf86, "Microsoft\\\\Edge\\\\Application\\\\msedge.exe"),',
-      '      Path.Combine(localApp, "Microsoft\\\\Edge\\\\Application\\\\msedge.exe")',
-      '    };',
-      '    foreach (string c in cands) { if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c; }',
-      '    return "";',
-      '  }',
-      '}',
-    ].join('\r\n');
-
-  const csLauncherTemplateB64 = utf8StringToBase64(buildCSharpExeLauncherTemplate());
-
-  const arPopupTitle = toPsUnicodeEscape(
-    'منظومة حِسبة الذكية (.EXE) - تم تثبيت التطبيقات بنجاح'
-  );
-  const arWizFormTitle = toPsUnicodeEscape(
-    'معالج تثبيت منظومة حِسبة الذكية (.EXE) — اختيار القطاع ونوع الشاشة'
-  );
-  const arWizHeaderTitle = toPsUnicodeEscape(
-    'منظومة حِسبة الذكية (Hesba POS) — تثبيت برامج الـ .EXE للـ 12 قطاع'
-  );
-  const arWizHeaderSub = toPsUnicodeEscape(
-    'اختر القطاع التجاري وحدد وظيفة هذا الجهاز (شاشة كاشير / شاشة إدارة / شاشة مطبخ) ليتم إنشاء برنامج .EXE مستقل'
-  );
-  const arStep1Lbl = toPsUnicodeEscape(
-    '1. اختر القطاع التجاري (من الـ 12 قطاع المستقلة):'
-  );
-  const arStep2Lbl = toPsUnicodeEscape(
-    '2. حدد نوع الشاشة على هذا الجهاز (وظيفة الكمبيوتر):'
-  );
-  const arRolePosLbl = toPsUnicodeEscape(
-    'شاشة كاشير فقط (Cashier POS .EXE) — تفتح على شاشة البيع والطباعة فقط بدون إدارة'
-  );
-  const arRoleAdminLbl = toPsUnicodeEscape(
-    'شاشة إدارة المالك فقط (Owner Admin .EXE) — تفتح على لوحة الإدارة والتقارير والمخزون'
-  );
-  const arRoleKdsLbl = toPsUnicodeEscape(
-    'شاشة مطبخ / بار / فرن (Kitchen KDS .EXE) — شاشة تحضير الطلبات الفورية'
-  );
-  const arRoleAllLbl = toPsUnicodeEscape(
-    'جميع الشاشات معاً (إنشاء ملفات .EXE للكاشير + الإدارة + المطبخ على سطح المكتب)'
-  );
-  const arStep3Lbl = toPsUnicodeEscape(
-    '3. بيانات المحل والربط السحابي والطابعة الحرارية (اختياري):'
-  );
-  const arStoreNameLbl = toPsUnicodeEscape('اسم المحل أو الفرع:');
-  const arCloudCodeLbl = toPsUnicodeEscape('كود ربط الأجهزة (Cloud ID):');
-  const arPrinterIpLbl = toPsUnicodeEscape('IP طابعة الشبكة (أو اتركه لـ USB):');
-  const arLiveUpdateChk = toPsUnicodeEscape(
-    'تثبيت معزول وأوفلاين 100% على القرص الصلب المحلي بدون اتصال بالموقع العام'
-  );
-  const arBtnInstall = toPsUnicodeEscape(
-    'تثبيت وإنشاء ملفات الـ .EXE على سطح المكتب وتشغيل الشاشة الآن'
-  );
-  const arBtnCancel = toPsUnicodeEscape('إلغاء');
-
-  const psScript = [
-    '$ErrorActionPreference = "SilentlyContinue"',
-    'function U($s) { return [regex]::Unescape($s) }',
-    'function Extract-B64Section($rawText, $startTag, $endTag) {',
-    '  $i1 = $rawText.IndexOf($startTag)',
-    '  if ($i1 -lt 0) { return "" }',
-    '  $i1 += $startTag.Length',
-    '  $i2 = $rawText.IndexOf($endTag, $i1)',
-    '  if ($i2 -lt 0) { return "" }',
-    '  return $rawText.Substring($i1, $i2 - $i1).Trim()',
-    '}',
-    `$sectorsJson = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("${sectorsCatalogB64}"))`,
-    '$sectorsList = @(ConvertFrom-Json $sectorsJson)',
-    `$seedMetaJson = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("${seedMetaB64}"))`,
-    '$seedMeta = ConvertFrom-Json $seedMetaJson',
-    `$csTemplateStr = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("${csLauncherTemplateB64}"))`,
-    '$chosenActId = [string]$seedMeta.defaultActivityId',
-    '$chosenSalonGender = if ($seedMeta.salonGenderMode) { [string]$seedMeta.salonGenderMode } else { "men_barber" }',
-    '$chosenStoreName = if ($seedMeta.customStoreName) { [string]$seedMeta.customStoreName } else { "" }',
-    '$chosenCloudCode = if ($seedMeta.cloudCode) { [string]$seedMeta.cloudCode } else { "STR-84920" }',
-    '$chosenPrinterIp = if ($seedMeta.printerIp) { [string]$seedMeta.printerIp } else { "192.168.1.200" }',
-    '$chosenInstallMode = if ($seedMeta.defaultInstallRole) { [string]$seedMeta.defaultInstallRole } else { "all" }',
-    '$chosenPreferLive = $false',
-    '',
-    '# Locate installer file and prepare C:\\Users\\Public\\HesbaPOS',
-    '$batPath = $env:HESBA_BAT',
-    'if (-not $batPath -or -not (Test-Path -LiteralPath $batPath)) {',
-    '  $searchDirs = @()',
-    '  if ($env:HESBA_DIR) { $searchDirs += $env:HESBA_DIR }',
-    '  $searchDirs += $PWD.Path',
-    '  if ($env:USERPROFILE) { $searchDirs += (Join-Path $env:USERPROFILE "Downloads"); $searchDirs += (Join-Path $env:USERPROFILE "Desktop") }',
-    '  foreach ($sd in $searchDirs) {',
-    '    if ($sd -and (Test-Path -LiteralPath $sd)) {',
-    '      $cand = Get-ChildItem -LiteralPath $sd -Filter "*Setup*.bat" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1',
-    '      if ($cand) { $batPath = $cand.FullName; break }',
-    '    }',
-    '  }',
-    '}',
-    '$appDir = "C:\\Users\\Public\\HesbaPOS"',
-    'New-Item -ItemType Directory -Force -Path $appDir | Out-Null',
-    'if (-not (Test-Path -LiteralPath $appDir)) {',
-    '  $baseDir = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } elseif ($env:APPDATA) { $env:APPDATA } else { $env:TEMP }',
-    '  $appDir = Join-Path $baseDir "HesbaPOS"',
-    '  New-Item -ItemType Directory -Force -Path $appDir | Out-Null',
-    '}',
-    '$savedPayloadBat = Join-Path $appDir "Hesba-Master-Installer-Cache.bat"',
-    'if ($batPath -and (Test-Path -LiteralPath $batPath)) {',
-    '  if ($batPath -ne $savedPayloadBat) {',
-    '    try { [System.IO.File]::Copy($batPath, $savedPayloadBat, $true) } catch {}',
-    '  }',
-    '} elseif (Test-Path -LiteralPath $savedPayloadBat) {',
-    '  $batPath = $savedPayloadBat',
-    '}',
-    '$rawBat = [System.IO.File]::ReadAllText($batPath)',
-    '$icoPath = Join-Path $appDir "hesba-logo.ico"',
-    '$icoB64 = Extract-B64Section $rawBat ("::ICO_B64_" + "START::") ("::ICO_B64_" + "END::")',
-    'if ($icoB64) { [System.IO.File]::WriteAllBytes($icoPath, [Convert]::FromBase64String($icoB64)) }',
-    '',
-    '# Open Interactive Windows Setup Wizard GUI (System.Windows.Forms) to select among 12 Sectors & Screen Role',
-    'try {',
-    '  Add-Type -AssemblyName System.Windows.Forms',
-    '  Add-Type -AssemblyName System.Drawing',
-    '  [System.Windows.Forms.Application]::EnableVisualStyles()',
-    '  $form = New-Object System.Windows.Forms.Form',
-    '  $form.Text = U "' + arWizFormTitle + '"',
-    '  $form.Size = New-Object System.Drawing.Size(650, 620)',
-    '  $form.StartPosition = "CenterScreen"',
-    '  $form.FormBorderStyle = "FixedDialog"',
-    '  $form.MaximizeBox = $false',
-    '  $form.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes',
-    '  $form.RightToLeftLayout = $true',
-    '  $form.BackColor = [System.Drawing.Color]::FromArgb(248, 250, 252)',
-    '  if (Test-Path -LiteralPath $icoPath) { try { $form.Icon = New-Object System.Drawing.Icon($icoPath) } catch {} }',
-    '',
-    '  $fBold12 = New-Object System.Drawing.Font("Tahoma", 11, [System.Drawing.FontStyle]::Bold)',
-    '  $fBold10 = New-Object System.Drawing.Font("Tahoma", 9.5, [System.Drawing.FontStyle]::Bold)',
-    '  $fReg9 = New-Object System.Drawing.Font("Tahoma", 9, [System.Drawing.FontStyle]::Regular)',
-    '',
-    '  $hdrPanel = New-Object System.Windows.Forms.Panel',
-    '  $hdrPanel.Dock = "Top"',
-    '  $hdrPanel.Height = 76',
-    '  $hdrPanel.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42)',
-    '  $form.Controls.Add($hdrPanel)',
-    '',
-    '  $lblHdr1 = New-Object System.Windows.Forms.Label',
-    '  $lblHdr1.Text = U "' + arWizHeaderTitle + '"',
-    '  $lblHdr1.Font = $fBold12',
-    '  $lblHdr1.ForeColor = [System.Drawing.Color]::FromArgb(52, 211, 153)',
-    '  $lblHdr1.Location = New-Object System.Drawing.Point(18, 12)',
-    '  $lblHdr1.Size = New-Object System.Drawing.Size(595, 26)',
-    '  $hdrPanel.Controls.Add($lblHdr1)',
-    '',
-    '  $lblHdr2 = New-Object System.Windows.Forms.Label',
-    '  $lblHdr2.Text = U "' + arWizHeaderSub + '"',
-    '  $lblHdr2.Font = $fReg9',
-    '  $lblHdr2.ForeColor = [System.Drawing.Color]::FromArgb(226, 232, 240)',
-    '  $lblHdr2.Location = New-Object System.Drawing.Point(18, 42)',
-    '  $lblHdr2.Size = New-Object System.Drawing.Size(595, 24)',
-    '  $hdrPanel.Controls.Add($lblHdr2)',
-    '',
-    '  # Step 1: 12 Sectors Selector',
-    '  $lblStep1 = New-Object System.Windows.Forms.Label',
-    '  $lblStep1.Text = U "' + arStep1Lbl + '"',
-    '  $lblStep1.Font = $fBold10',
-    '  $lblStep1.ForeColor = [System.Drawing.Color]::FromArgb(15, 76, 92)',
-    '  $lblStep1.Location = New-Object System.Drawing.Point(20, 90)',
-    '  $lblStep1.Size = New-Object System.Drawing.Size(590, 22)',
-    '  $form.Controls.Add($lblStep1)',
-    '',
-    '  $cmbSector = New-Object System.Windows.Forms.ComboBox',
-    '  $cmbSector.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList',
-    '  $cmbSector.Font = $fBold10',
-    '  $cmbSector.Location = New-Object System.Drawing.Point(20, 116)',
-    '  $cmbSector.Size = New-Object System.Drawing.Size(590, 32)',
-    '  $defaultIdx = 0',
-    '  for ($i = 0; $i -lt $sectorsList.Count; $i++) {',
-    '    $secItem = $sectorsList[$i]',
-    '    [void]$cmbSector.Items.Add($secItem.labelAr)',
-    '    if ($secItem.id -eq $chosenActId -and $secItem.gender -eq $chosenSalonGender) { $defaultIdx = $i }',
-    '  }',
-    '  $cmbSector.SelectedIndex = $defaultIdx',
-    '  $form.Controls.Add($cmbSector)',
-    '',
-    '  # Step 2: Station Role Selector (Cashier POS / Owner Admin / Kitchen KDS / All)',
-    '  $grpRole = New-Object System.Windows.Forms.GroupBox',
-    '  $grpRole.Text = U "' + arStep2Lbl + '"',
-    '  $grpRole.Font = $fBold10',
-    '  $grpRole.ForeColor = [System.Drawing.Color]::FromArgb(15, 76, 92)',
-    '  $grpRole.Location = New-Object System.Drawing.Point(20, 158)',
-    '  $grpRole.Size = New-Object System.Drawing.Size(590, 148)',
-    '  $form.Controls.Add($grpRole)',
-    '',
-    '  $rbPos = New-Object System.Windows.Forms.RadioButton',
-    '  $rbPos.Text = U "' + arRolePosLbl + '"',
-    '  $rbPos.Font = $fBold10',
-    '  $rbPos.ForeColor = [System.Drawing.Color]::FromArgb(5, 150, 105)',
-    '  $rbPos.Location = New-Object System.Drawing.Point(16, 26)',
-    '  $rbPos.Size = New-Object System.Drawing.Size(560, 26)',
-    '  $grpRole.Controls.Add($rbPos)',
-    '',
-    '  $rbAdmin = New-Object System.Windows.Forms.RadioButton',
-    '  $rbAdmin.Text = U "' + arRoleAdminLbl + '"',
-    '  $rbAdmin.Font = $fBold10',
-    '  $rbAdmin.ForeColor = [System.Drawing.Color]::FromArgb(15, 76, 92)',
-    '  $rbAdmin.Location = New-Object System.Drawing.Point(16, 56)',
-    '  $rbAdmin.Size = New-Object System.Drawing.Size(560, 26)',
-    '  $grpRole.Controls.Add($rbAdmin)',
-    '',
-    '  $rbKds = New-Object System.Windows.Forms.RadioButton',
-    '  $rbKds.Text = U "' + arRoleKdsLbl + '"',
-    '  $rbKds.Font = $fBold10',
-    '  $rbKds.ForeColor = [System.Drawing.Color]::FromArgb(180, 83, 9)',
-    '  $rbKds.Location = New-Object System.Drawing.Point(16, 86)',
-    '  $rbKds.Size = New-Object System.Drawing.Size(560, 26)',
-    '  $grpRole.Controls.Add($rbKds)',
-    '',
-    '  $rbAll = New-Object System.Windows.Forms.RadioButton',
-    '  $rbAll.Text = U "' + arRoleAllLbl + '"',
-    '  $rbAll.Font = $fBold10',
-    '  $rbAll.ForeColor = [System.Drawing.Color]::FromArgb(15, 23, 42)',
-    '  $rbAll.Location = New-Object System.Drawing.Point(16, 114)',
-    '  $rbAll.Size = New-Object System.Drawing.Size(560, 26)',
-    '  $grpRole.Controls.Add($rbAll)',
-    '',
-    '  if ($chosenInstallMode -eq "pos_only") { $rbPos.Checked = $true }',
-    '  elseif ($chosenInstallMode -eq "admin_only") { $rbAdmin.Checked = $true }',
-    '  elseif ($chosenInstallMode -eq "kds_only") { $rbKds.Checked = $true }',
-    '  else { $rbAll.Checked = $true }',
-    '',
-    '  # Step 3: Store Name, Cloud Pairing ID, and Printer IP',
-    '  $grpStore = New-Object System.Windows.Forms.GroupBox',
-    '  $grpStore.Text = U "' + arStep3Lbl + '"',
-    '  $grpStore.Font = $fBold10',
-    '  $grpStore.ForeColor = [System.Drawing.Color]::FromArgb(15, 76, 92)',
-    '  $grpStore.Location = New-Object System.Drawing.Point(20, 316)',
-    '  $grpStore.Size = New-Object System.Drawing.Size(590, 132)',
-    '  $form.Controls.Add($grpStore)',
-    '',
-    '  $lblStore = New-Object System.Windows.Forms.Label',
-    '  $lblStore.Text = U "' + arStoreNameLbl + '"',
-    '  $lblStore.Font = $fReg9',
-    '  $lblStore.ForeColor = [System.Drawing.Color]::Black',
-    '  $lblStore.Location = New-Object System.Drawing.Point(16, 28)',
-    '  $lblStore.Size = New-Object System.Drawing.Size(180, 24)',
-    '  $grpStore.Controls.Add($lblStore)',
-    '',
-    '  $txtStore = New-Object System.Windows.Forms.TextBox',
-    '  $txtStore.Text = $chosenStoreName',
-    '  $txtStore.Font = $fBold10',
-    '  $txtStore.Location = New-Object System.Drawing.Point(205, 25)',
-    '  $txtStore.Size = New-Object System.Drawing.Size(365, 26)',
-    '  $grpStore.Controls.Add($txtStore)',
-    '',
-    '  $lblCloud = New-Object System.Windows.Forms.Label',
-    '  $lblCloud.Text = U "' + arCloudCodeLbl + '"',
-    '  $lblCloud.Font = $fReg9',
-    '  $lblCloud.ForeColor = [System.Drawing.Color]::Black',
-    '  $lblCloud.Location = New-Object System.Drawing.Point(16, 62)',
-    '  $lblCloud.Size = New-Object System.Drawing.Size(180, 24)',
-    '  $grpStore.Controls.Add($lblCloud)',
-    '',
-    '  $txtCloud = New-Object System.Windows.Forms.TextBox',
-    '  $txtCloud.Text = $chosenCloudCode',
-    '  $txtCloud.Font = $fBold10',
-    '  $txtCloud.Location = New-Object System.Drawing.Point(205, 59)',
-    '  $txtCloud.Size = New-Object System.Drawing.Size(175, 26)',
-    '  $grpStore.Controls.Add($txtCloud)',
-    '',
-    '  $lblPrn = New-Object System.Windows.Forms.Label',
-    '  $lblPrn.Text = U "' + arPrinterIpLbl + '"',
-    '  $lblPrn.Font = $fReg9',
-    '  $lblPrn.ForeColor = [System.Drawing.Color]::Black',
-    '  $lblPrn.Location = New-Object System.Drawing.Point(16, 96)',
-    '  $lblPrn.Size = New-Object System.Drawing.Size(180, 24)',
-    '  $grpStore.Controls.Add($lblPrn)',
-    '',
-    '  $txtPrn = New-Object System.Windows.Forms.TextBox',
-    '  $txtPrn.Text = $chosenPrinterIp',
-    '  $txtPrn.Font = $fBold10',
-    '  $txtPrn.Location = New-Object System.Drawing.Point(205, 93)',
-    '  $txtPrn.Size = New-Object System.Drawing.Size(175, 26)',
-    '  $grpStore.Controls.Add($txtPrn)',
-    '',
-    '  # Step 4: Isolated Local Offline Guarantee',
-    '  $chkLive = New-Object System.Windows.Forms.CheckBox',
-    '  $chkLive.Text = U "' + arLiveUpdateChk + '"',
-    '  $chkLive.Font = $fBold10',
-    '  $chkLive.ForeColor = [System.Drawing.Color]::FromArgb(5, 150, 105)',
-    '  $chkLive.Checked = $true',
-    '  $chkLive.Enabled = $false',
-    '  $chkLive.Location = New-Object System.Drawing.Point(24, 458)',
-    '  $chkLive.Size = New-Object System.Drawing.Size(585, 36)',
-    '  $form.Controls.Add($chkLive)',
-    '',
-    '  $btnOk = New-Object System.Windows.Forms.Button',
-    '  $btnOk.Text = U "' + arBtnInstall + '"',
-    '  $btnOk.Font = $fBold10',
-    '  $btnOk.BackColor = [System.Drawing.Color]::FromArgb(5, 150, 105)',
-    '  $btnOk.ForeColor = [System.Drawing.Color]::White',
-    '  $btnOk.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat',
-    '  $btnOk.Location = New-Object System.Drawing.Point(20, 508)',
-    '  $btnOk.Size = New-Object System.Drawing.Size(465, 48)',
-    '  $btnOk.DialogResult = [System.Windows.Forms.DialogResult]::OK',
-    '  $form.Controls.Add($btnOk)',
-    '  $form.AcceptButton = $btnOk',
-    '',
-    '  $btnCancel = New-Object System.Windows.Forms.Button',
-    '  $btnCancel.Text = U "' + arBtnCancel + '"',
-    '  $btnCancel.Font = $fBold10',
-    '  $btnCancel.BackColor = [System.Drawing.Color]::FromArgb(226, 232, 240)',
-    '  $btnCancel.ForeColor = [System.Drawing.Color]::FromArgb(30, 41, 59)',
-    '  $btnCancel.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat',
-    '  $btnCancel.Location = New-Object System.Drawing.Point(495, 508)',
-    '  $btnCancel.Size = New-Object System.Drawing.Size(115, 48)',
-    '  $btnCancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel',
-    '  $form.Controls.Add($btnCancel)',
-    '  $form.CancelButton = $btnCancel',
-    '',
-    '  $dlgRes = $form.ShowDialog()',
-    '  if ($dlgRes -eq [System.Windows.Forms.DialogResult]::Cancel) {',
-    '    Write-Host "  [CANCELLED] Setup Wizard cancelled by user." -ForegroundColor Yellow',
-    '    exit 0',
-    '  }',
-    '  $selIdx = $cmbSector.SelectedIndex',
-    '  if ($selIdx -ge 0 -and $selIdx -lt $sectorsList.Count) {',
-    '    $selSec = $sectorsList[$selIdx]',
-    '    $chosenActId = [string]$selSec.id',
-    '    $chosenSalonGender = [string]$selSec.gender',
-    '    $chosenCode = [string]$selSec.code',
-    '    $chosenLabelAr = [string]$selSec.shortAr',
-    '    $hasKds = [bool]$selSec.hasKds',
-    '  }',
-    '  if ($rbPos.Checked) { $chosenInstallMode = "pos_only" }',
-    '  elseif ($rbAdmin.Checked) { $chosenInstallMode = "admin_only" }',
-    '  elseif ($rbKds.Checked) { $chosenInstallMode = "kds_only"; $hasKds = $true }',
-    '  else { $chosenInstallMode = "all" }',
-    '  $chosenStoreName = $txtStore.Text.Trim()',
-    '  $chosenCloudCode = if ($txtCloud.Text.Trim()) { $txtCloud.Text.Trim() } else { "STR-84920" }',
-    '  $chosenPrinterIp = $txtPrn.Text.Trim()',
-    '  $chosenPreferLive = $false',
-    '} catch {',
-    '  $fallbackSec = $sectorsList | Where-Object { $_.id -eq $chosenActId } | Select-Object -First 1',
-    '  if (-not $fallbackSec) { $fallbackSec = $sectorsList[0] }',
-    '  $chosenCode = [string]$fallbackSec.code',
-    '  $chosenLabelAr = [string]$fallbackSec.shortAr',
-    '  $hasKds = [bool]$fallbackSec.hasKds',
-    '}',
-    '',
-    'Write-Host ""',
-    'Write-Host "  [1/5] Saving sector & role configuration to $appDir..." -ForegroundColor Cyan',
-    '$stateFile = Join-Path $appDir "hesba-device-state.json"',
-    '$statePayload = @{',
-    '  businessActivityMode = $chosenActId',
-    '  deviceLockedActivity = $chosenActId',
-    '  salonGenderMode = $chosenSalonGender',
-    '  dedicatedRole = $chosenInstallMode',
-    '  deviceProvisioned = $true',
-    '  customStoreName = $chosenStoreName',
-    '  storeCloudCode = $chosenCloudCode',
-    '  printerIp = $chosenPrinterIp',
-    '  preferLiveUpdates = $chosenPreferLive',
-    '  royalSystemSetup = (@{ businessType = $chosenActId; salonGenderMode = $chosenSalonGender } | ConvertTo-Json -Compress)',
-    '  updatedAt = [int64](([DateTime]::UtcNow - [DateTime]::new(1970, 1, 1)).TotalMilliseconds)',
-    '}',
-    'if ($seedMeta.deviceSerial) { $statePayload.deviceSerial = $seedMeta.deviceSerial }',
-    'if ($seedMeta.licenseRecord) { $statePayload.licenseRecord = $seedMeta.licenseRecord }',
-    'try {',
-    '  if (Test-Path -LiteralPath $stateFile) {',
-    '    $existingObj = ConvertFrom-Json ([System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8))',
-    '    if ($existingObj.deviceSerial -and -not $statePayload.deviceSerial) { $statePayload.deviceSerial = $existingObj.deviceSerial }',
-    '    if ($existingObj.licenseRecord -and -not $statePayload.licenseRecord) { $statePayload.licenseRecord = $existingObj.licenseRecord }',
-    '  }',
-    '} catch {}',
-    '[System.IO.File]::WriteAllText($stateFile, ($statePayload | ConvertTo-Json -Compress -Depth 6), [System.Text.Encoding]::UTF8)',
-    '',
-    'Write-Host "  [2/5] Installing & starting Hardware Print Bridge (127.0.0.1:19100)..." -ForegroundColor Cyan',
-    '$bridgePath = Join-Path $appDir "Hesba-Print-Bridge.ps1"',
-    '$bridgeTokenFile = Join-Path $appDir "hesba-bridge.token"',
-    `$bridgeSecToken = "${installerBridgeToken.replace(/[^a-zA-Z0-9_-]/g, '')}"`,
-    'if (Test-Path -LiteralPath $bridgeTokenFile) {',
-    '  try { $existingTok = ([System.IO.File]::ReadAllText($bridgeTokenFile, [System.Text.Encoding]::UTF8)).Trim(); if ($existingTok -match "^[a-zA-Z0-9_-]{32,128}$") { $bridgeSecToken = $existingTok } } catch {}',
-    '}',
-    '$bridgeB64 = Extract-B64Section $rawBat ("::BRIDGE_B64_" + "START::") ("::BRIDGE_B64_" + "END::")',
-    'if ($bridgeB64) {',
-    '  try { if ($bridgeSecToken) { Invoke-RestMethod -Uri "http://127.0.0.1:19100/shutdown" -Method Get -Headers @{ "X-Hesba-Bridge-Token" = $bridgeSecToken } -TimeoutSec 1 } } catch {}',
-    '  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "powershell" -and $_.CommandLine -match "Hesba-Print-Bridge" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
-    '  Start-Sleep -Milliseconds 250',
-    '  if (-not ($bridgeSecToken -match "^[a-zA-Z0-9_-]{32,128}$")) {',
-    '    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()',
-    '    $rndB = New-Object byte[] 32',
-    '    $rng.GetBytes($rndB)',
-    '    $bridgeSecToken = ([BitConverter]::ToString($rndB) -replace "-", "").ToLowerInvariant()',
-    '  }',
-    '  try { [System.IO.File]::WriteAllText($bridgeTokenFile, $bridgeSecToken, [System.Text.Encoding]::UTF8) } catch {}',
-    '  try { if ($env:LOCALAPPDATA) { $laDir = Join-Path $env:LOCALAPPDATA "HesbaPOS"; New-Item -ItemType Directory -Force -Path $laDir -ErrorAction SilentlyContinue | Out-Null; [System.IO.File]::WriteAllText((Join-Path $laDir "hesba-bridge.token"), $bridgeSecToken, [System.Text.Encoding]::UTF8) } } catch {}',
-    '  [System.IO.File]::WriteAllBytes($bridgePath, [Convert]::FromBase64String($bridgeB64))',
-    '  Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$bridgePath`"" -WindowStyle Hidden',
-    '}',
-    '',
-    'Write-Host "  [3/5] Baking chosen sector, cloud code & printer IP into offline HTML bundles..." -ForegroundColor Cyan',
-    '$fullHtmlPath = Join-Path $appDir ("Hesba-Full-System-" + $chosenCode + ".html")',
-    '$posHtmlPath = Join-Path $appDir ("Hesba-Cashier-POS-" + $chosenCode + ".html")',
-    '$adminHtmlPath = Join-Path $appDir ("Hesba-Owner-Admin-" + $chosenCode + ".html")',
-    '$kdsHtmlPath = Join-Path $appDir ("Hesba-Kitchen-KDS-" + $chosenCode + ".html")',
-    '$fullB64 = Extract-B64Section $rawBat ("::HTML_B64_" + "START::") ("::HTML_B64_" + "END::")',
-    '$fullBytes = [Convert]::FromBase64String($fullB64)',
-    '$fullHtmlStr = [System.Text.Encoding]::UTF8.GetString($fullBytes)',
-    '',
-    '$escapedStoreForJs = $chosenStoreName.Replace("\\", "\\\\").Replace(\'"\', "")',
-    '$escapedCloudForJs = $chosenCloudCode.Replace("\\", "\\\\").Replace(\'"\', "")',
-    '$escapedPrnForJs = $chosenPrinterIp.Replace("\\", "\\\\").Replace(\'"\', "")',
-    '$extraInjectJs = \'localStorage.setItem("hisba_salon_gender_mode", "\' + $chosenSalonGender + \'"); localStorage.setItem("hisba_salon_gender_mode_v1", "\' + $chosenSalonGender + \'");\'',
-    'if ($bridgeSecToken) { $extraInjectJs += \' localStorage.setItem("hisba_bridge_auth_token_v1", "\' + $bridgeSecToken + \'");\' }',
-    'if ($escapedCloudForJs) { $extraInjectJs += \' localStorage.setItem("hisba_store_cloud_code_v1", "\' + $escapedCloudForJs + \'");\' }',
-    'if ($escapedPrnForJs) { $extraInjectJs += \' localStorage.setItem("hisba_printer_ip", "\' + $escapedPrnForJs + \'"); localStorage.setItem("hisba_printer_mode", "network_ip");\' }',
-    'if ($escapedStoreForJs) { $extraInjectJs += \' localStorage.setItem("hisba_custom_store_name_v1", "\' + $escapedStoreForJs + \'"); localStorage.setItem("hisba_custom_store_name_v1_\' + $chosenActId + \'", "\' + $escapedStoreForJs + \'");\' }',
-    `$oldBootLine = 'var activeBootAct = "${resolvedActivity}";'`,
-    '$newBootLine = \'var activeBootAct = "\' + $chosenActId + \'"; try { localStorage.setItem("hisba_device_locked_activity_v1", "\' + $chosenActId + \'"); localStorage.setItem("hisba_device_provisioned_v1", "1"); \' + $extraInjectJs + \' } catch(_eBake){}\'',
-    '$fullHtmlStr = $fullHtmlStr.Replace($oldBootLine, $newBootLine)',
-    '[System.IO.File]::WriteAllText($fullHtmlPath, $fullHtmlStr, [System.Text.Encoding]::UTF8)',
-    `$posHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "pos";').Replace('window.__HESBA_BOOT_ROLE__ = "admin";', 'window.__HESBA_BOOT_ROLE__ = "cashier";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigPos}";')`,
-    '[System.IO.File]::WriteAllText($posHtmlPath, $posHtmlStr, [System.Text.Encoding]::UTF8)',
-    `$adminHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "admin";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigAdmin}";')`,
-    '[System.IO.File]::WriteAllText($adminHtmlPath, $adminHtmlStr, [System.Text.Encoding]::UTF8)',
-    'if ($hasKds) {',
-    `  $kdsHtmlStr = $fullHtmlStr.Replace('window.__HESBA_BOOT_MODE__ = "";', 'window.__HESBA_BOOT_MODE__ = "kds";').Replace('window.__HESBA_BOOT_ROLE__ = "admin";', 'window.__HESBA_BOOT_ROLE__ = "cashier";').Replace('window.__HESBA_BOOT_SIG__ = "${sigFull}";', 'window.__HESBA_BOOT_SIG__ = "${sigKds}";')`,
-    '  [System.IO.File]::WriteAllText($kdsHtmlPath, $kdsHtmlStr, [System.Text.Encoding]::UTF8)',
-    '}',
-    '$fullUri = ([System.Uri]$fullHtmlPath).AbsoluteUri',
-    '$posUri = ([System.Uri]$posHtmlPath).AbsoluteUri',
-    '$adminUri = ([System.Uri]$adminHtmlPath).AbsoluteUri',
-    '$kdsUri = if ($hasKds) { ([System.Uri]$kdsHtmlPath).AbsoluteUri } else { $posUri }',
-    '',
-    '$candidates = @(',
-    '  "$env:ProgramFiles\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "$env:LOCALAPPDATA\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "$env:ProgramFiles\\Microsoft\\Edge\\Application\\msedge.exe",',
-    '  "${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe",',
-    '  "$env:LOCALAPPDATA\\Microsoft\\Edge\\Application\\msedge.exe"',
-    ')',
-    '$browser = $null',
-    'foreach ($cand in $candidates) { if ($cand -and (Test-Path -LiteralPath $cand)) { $browser = $cand; break } }',
-    'if (-not $browser) {',
-    '  foreach ($reg in @("HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe", "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe", "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe", "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe")) {',
-    '    $p = (Get-ItemProperty -Path $reg -ErrorAction SilentlyContinue)."(default)"',
-    '    if ($p -and (Test-Path -LiteralPath $p)) { $browser = $p; break }',
-    '  }',
-    '}',
-    '',
-    'Write-Host "  [4/5] Compiling Native Windows .EXE Applications (csc.exe) & Desktop Icons..." -ForegroundColor Cyan',
-    '$cscCandidates = @(',
-    '  "$env:WINDIR\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",',
-    '  "$env:WINDIR\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe",',
-    '  "$env:WINDIR\\Microsoft.NET\\Framework64\\v3.5\\csc.exe",',
-    '  "$env:WINDIR\\Microsoft.NET\\Framework\\v3.5\\csc.exe"',
-    ')',
-    '$cscExe = $null',
-    'foreach ($cc in $cscCandidates) { if ($cc -and (Test-Path -LiteralPath $cc)) { $cscExe = $cc; break } }',
-    '',
-    'function Escape-CsLiteral($val) {',
-    '  if (-not $val) { return "" }',
-    '  $sb = New-Object System.Text.StringBuilder',
-    '  foreach ($ch in $val.ToCharArray()) {',
-    '    $code = [int][char]$ch',
-    '    if ($ch -eq "\\") { [void]$sb.Append("\\\\") }',
-    '    elseif ($ch -eq \'"\') { [void]$sb.Append(\'\\"\') }',
-    '    elseif ($code -gt 127) { [void]$sb.AppendFormat("\\u{0:X4}", $code) }',
-    '    else { [void]$sb.Append($ch) }',
-    '  }',
-    '  return $sb.ToString()',
-    '}',
-    '',
-    'function Compile-HesbaNativeExe($exeName, $roleApp, $localHtmlFile) {',
-    '  if (-not $cscExe) { return $null }',
-    '  try {',
-    '    $outExe = Join-Path $appDir $exeName',
-    '    $tmpCs = Join-Path $appDir ($exeName + ".cs")',
-    '    $csCode = $csTemplateStr',
-    '    $csCode = $csCode.Replace("__APP_DIR__", (Escape-CsLiteral $appDir))',
-    '    $csCode = $csCode.Replace("__LOCAL_HTML_PATH__", (Escape-CsLiteral $localHtmlFile))',
-    '    [System.IO.File]::WriteAllText($tmpCs, $csCode, [System.Text.Encoding]::UTF8)',
-    '    $iconArg = if (Test-Path -LiteralPath $icoPath) { "/win32icon:`"$icoPath`"" } else { "" }',
-    '    $cscArgs = "/nologo /target:winexe /out:`"$outExe`" $iconArg `"$tmpCs`""',
-    '    $p = Start-Process -FilePath $cscExe -ArgumentList $cscArgs -NoNewWindow -Wait -PassThru',
-    '    Remove-Item -LiteralPath $tmpCs -Force -ErrorAction SilentlyContinue',
-    '    if (Test-Path -LiteralPath $outExe) {',
-    '      Write-Host "        [EXE READY] Compiled Native Windows Executable: $outExe" -ForegroundColor Green',
-    '      return $outExe',
-    '    }',
-    '  } catch {}',
-    '  return $null',
-    '}',
-    '',
-    '# Also compile Hesba-Setup-Wizard.exe so the user can re-open the 12-Sector & Role selector as a pure .EXE anytime!',
-    '$wizardExePath = $null',
-    'if ($cscExe -and (Test-Path -LiteralPath $savedPayloadBat)) {',
-    '  try {',
-    '    $wizExeOut = Join-Path $appDir "Hesba-Setup-Wizard.exe"',
-    '    $wizCsPath = Join-Path $appDir "HesbaSetupWizardLauncher.cs"',
-    '    $escapedBat = Escape-CsLiteral $savedPayloadBat',
-    '    $wizCs = @(',
-    '      "using System;",',
-    '      "using System.Diagnostics;",',
-    '      "public class HesbaSetupWizardLauncher {",',
-    '      "  [STAThread]",',
-    '      "  public static void Main() {",',
-    '      "    ProcessStartInfo psi = new ProcessStartInfo(\\"cmd.exe\\", \\"/c \\\\\\"" + "' + '" + $escapedBat + "' + '" + "\\\\\\"\\");",',
-    '      "    psi.WindowStyle = ProcessWindowStyle.Hidden;",',
-    '      "    Process.Start(psi);",',
-    '      "  }",',
-    '      "}"',
-    '    ) -join "`r`n"',
-    '    [System.IO.File]::WriteAllText($wizCsPath, $wizCs, [System.Text.Encoding]::UTF8)',
-    '    $iconArg = if (Test-Path -LiteralPath $icoPath) { "/win32icon:`"$icoPath`"" } else { "" }',
-    '    Start-Process -FilePath $cscExe -ArgumentList "/nologo /target:winexe /out:`"$wizExeOut`" $iconArg `"$wizCsPath`"" -NoNewWindow -Wait | Out-Null',
-    '    Remove-Item -LiteralPath $wizCsPath -Force -ErrorAction SilentlyContinue',
-    '    if (Test-Path -LiteralPath $wizExeOut) { $wizardExePath = $wizExeOut }',
-    '  } catch {}',
-    '}',
-    '',
-    '$compiledFullExe = Compile-HesbaNativeExe ("Hesba-Full-System-" + $chosenCode + ".exe") "" $fullHtmlPath',
-    '$compiledPosExe = Compile-HesbaNativeExe ("Hesba-Cashier-POS-" + $chosenCode + ".exe") "pos" $posHtmlPath',
-    '$compiledAdminExe = Compile-HesbaNativeExe ("Hesba-Owner-Admin-" + $chosenCode + ".exe") "admin" $adminHtmlPath',
-    '$compiledKdsExe = if ($hasKds) { Compile-HesbaNativeExe ("Hesba-Kitchen-KDS-" + $chosenCode + ".exe") "kds" $kdsHtmlPath } else { $null }',
-    '',
-    '$ws = New-Object -ComObject WScript.Shell',
-    '$desktopDirs = New-Object System.Collections.Generic.List[string]',
-    'function Add-SafeDesktopDir($basePath, $childName) {',
-    '  try {',
-    '    if ([string]::IsNullOrWhiteSpace($basePath)) { return }',
-    '    $expanded = [Environment]::ExpandEnvironmentVariables($basePath.Trim().TrimEnd("\\"))',
-    '    $cand = if ([string]::IsNullOrWhiteSpace($childName)) { $expanded } else { Join-Path $expanded $childName }',
-    '    if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath $cand)) {',
-    '      if (-not $desktopDirs.Contains($cand)) { $desktopDirs.Add($cand) }',
-    '    }',
-    '  } catch {}',
-    '}',
-    '$arDeskWord = U "' + arDesktopWord + '"',
-    'Add-SafeDesktopDir ([Environment]::GetFolderPath("Desktop")) ""',
-    'Add-SafeDesktopDir ($ws.SpecialFolders.Item("Desktop")) ""',
-    'try {',
-    '  $regShell = (Get-ItemProperty -Path "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders" -ErrorAction SilentlyContinue).Desktop',
-    '  Add-SafeDesktopDir $regShell ""',
-    '} catch {}',
-    'try {',
-    '  $regUserShell = (Get-ItemProperty -Path "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders" -ErrorAction SilentlyContinue).Desktop',
-    '  Add-SafeDesktopDir $regUserShell ""',
-    '} catch {}',
-    'Add-SafeDesktopDir $env:USERPROFILE "Desktop"',
-    'Add-SafeDesktopDir $env:USERPROFILE $arDeskWord',
-    'Add-SafeDesktopDir $env:OneDrive "Desktop"',
-    'Add-SafeDesktopDir $env:OneDrive $arDeskWord',
-    'Add-SafeDesktopDir $env:OneDriveConsumer "Desktop"',
-    'Add-SafeDesktopDir $env:OneDriveConsumer $arDeskWord',
-    'Add-SafeDesktopDir $env:OneDriveCommercial "Desktop"',
-    'Add-SafeDesktopDir $env:OneDriveCommercial $arDeskWord',
-    'if ($env:USERPROFILE -and (Test-Path -LiteralPath $env:USERPROFILE)) {',
-    '  Get-ChildItem -LiteralPath $env:USERPROFILE -Directory -Filter "OneDrive*" -ErrorAction SilentlyContinue | ForEach-Object {',
-    '    Add-SafeDesktopDir $_.FullName "Desktop"',
-    '    Add-SafeDesktopDir $_.FullName $arDeskWord',
-    '  }',
-    '}',
-    'Add-SafeDesktopDir ([Environment]::GetFolderPath("CommonDesktopDirectory")) ""',
-    'Add-SafeDesktopDir ($ws.SpecialFolders.Item("AllUsersDesktop")) ""',
-    'Add-SafeDesktopDir $env:PUBLIC "Desktop"',
-    'Add-SafeDesktopDir $env:HESBA_DIR ""',
-    '$prefixAr = U "' + toPsUnicodeEscape('منظومة حِسبة POS - ') + '"',
-    '$lblFullAr = U "' + toPsUnicodeEscape('1- حِسبة - النظام الكامل') + '"',
-    '$lblPosAr = U "' + toPsUnicodeEscape('2- حِسبة - شاشة الكاشير') + '"',
-    '$lblAdminAr = U "' + toPsUnicodeEscape('3- حِسبة - شاشة الإدارة للمالك') + '"',
-    '$lblKdsAr = U "' + toPsUnicodeEscape('4- حِسبة - شاشة المطبخ والبار') + '"',
-    '$lblWizAr = U "' + toPsUnicodeEscape('0- معالج تغيير القطاع أو الشاشة (Setup Wizard)') + '"',
-    '$folderTitleAr = "$prefixAr$chosenLabelAr"',
-    '$arFullExe = "$lblFullAr ($chosenLabelAr).exe"',
-    '$arPosExe = "$lblPosAr ($chosenLabelAr).exe"',
-    '$arAdminExe = "$lblAdminAr ($chosenLabelAr).exe"',
-    '$arKdsExe = "$lblKdsAr ($chosenLabelAr).exe"',
-    '$arWizExe = "$lblWizAr.exe"',
-    '$arFullLnk = "$lblFullAr ($chosenLabelAr).lnk"',
-    '$arPosLnk = "$lblPosAr ($chosenLabelAr).lnk"',
-    '$arAdminLnk = "$lblAdminAr ($chosenLabelAr).lnk"',
-    '$arKdsLnk = "$lblKdsAr ($chosenLabelAr).lnk"',
-    '$baseDesktopList = @($desktopDirs.ToArray())',
-    '$primarySubFolder = $null',
-    'foreach ($d in $baseDesktopList) {',
-    '  try {',
-    '    $subFolder = Join-Path $d $folderTitleAr',
-    '    New-Item -ItemType Directory -Force -Path $subFolder -ErrorAction SilentlyContinue | Out-Null',
-    '    if (Test-Path -LiteralPath $subFolder) {',
-    '      if (-not $primarySubFolder) { $primarySubFolder = $subFolder }',
-    '      if (-not $desktopDirs.Contains($subFolder)) { $desktopDirs.Add($subFolder) }',
-    '      if ($wizardExePath -and (Test-Path -LiteralPath $wizardExePath)) {',
-    '        try { [System.IO.File]::Copy($wizardExePath, (Join-Path $subFolder $arWizExe), $true) } catch {}',
-    '        try { [System.IO.File]::Copy($wizardExePath, (Join-Path $subFolder "Hesba-Setup-Wizard.exe"), $true) } catch {}',
-    '      }',
-    '      if ($chosenInstallMode -eq "all" -and $compiledFullExe) {',
-    '        try { [System.IO.File]::Copy($compiledFullExe, (Join-Path $subFolder $arFullExe), $true) } catch {}',
-    '        try { [System.IO.File]::Copy($compiledFullExe, (Join-Path $d $arFullExe), $true) } catch {}',
-    '      }',
-    '      if (($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "pos_only") -and $compiledPosExe) {',
-    '        try { [System.IO.File]::Copy($compiledPosExe, (Join-Path $subFolder $arPosExe), $true) } catch {}',
-    '        try { [System.IO.File]::Copy($compiledPosExe, (Join-Path $d $arPosExe), $true) } catch {}',
-    '      }',
-    '      if (($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "admin_only") -and $compiledAdminExe) {',
-    '        try { [System.IO.File]::Copy($compiledAdminExe, (Join-Path $subFolder $arAdminExe), $true) } catch {}',
-    '        try { [System.IO.File]::Copy($compiledAdminExe, (Join-Path $d $arAdminExe), $true) } catch {}',
-    '      }',
-    '      if ($hasKds -and ($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "kds_only") -and $compiledKdsExe) {',
-    '        try { [System.IO.File]::Copy($compiledKdsExe, (Join-Path $subFolder $arKdsExe), $true) } catch {}',
-    '        try { [System.IO.File]::Copy($compiledKdsExe, (Join-Path $d $arKdsExe), $true) } catch {}',
-    '      }',
-    '    }',
-    '  } catch {}',
-    '}',
-    'function Create-HesbaShortcut($asciiName, $arabicName, $compiledExe, $targetUri, $fallbackPath) {',
-    '  $tmpLnk = Join-Path $appDir $asciiName',
-    '  $s = $ws.CreateShortcut($tmpLnk)',
-    '  if ($compiledExe -and (Test-Path -LiteralPath $compiledExe)) {',
-    '    $s.TargetPath = $compiledExe',
-    '  } elseif ($browser) {',
-    '    $s.TargetPath = $browser',
-    '    $s.Arguments = "--app=`"$targetUri`""',
-    '  } else {',
-    '    $s.TargetPath = $fallbackPath',
-    '  }',
-    '  $s.WorkingDirectory = $appDir',
-    '  if (Test-Path -LiteralPath $icoPath) { $s.IconLocation = "$icoPath,0" }',
-    '  $s.Save()',
-    '  if (Test-Path -LiteralPath $tmpLnk) {',
-    '    foreach ($dir in $desktopDirs) {',
-    '      try {',
-    '        $destAr = Join-Path $dir $arabicName',
-    '        [System.IO.File]::Copy($tmpLnk, $destAr, $true)',
-    '      } catch {}',
-    '    }',
-    '  }',
-    '}',
-    'if ($chosenInstallMode -eq "all") {',
-    '  Create-HesbaShortcut ("1-Hesba-Full-System-" + $chosenCode + ".lnk") $arFullLnk $compiledFullExe $fullUri $fullHtmlPath',
-    '}',
-    'if ($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "pos_only") {',
-    '  Create-HesbaShortcut ("2-Hesba-Cashier-POS-" + $chosenCode + ".lnk") $arPosLnk $compiledPosExe $posUri $posHtmlPath',
-    '}',
-    'if ($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "admin_only") {',
-    '  Create-HesbaShortcut ("3-Hesba-Owner-Admin-" + $chosenCode + ".lnk") $arAdminLnk $compiledAdminExe $adminUri $adminHtmlPath',
-    '}',
-    'if ($hasKds -and ($chosenInstallMode -eq "all" -or $chosenInstallMode -eq "kds_only")) {',
-    '  Create-HesbaShortcut ("4-Hesba-Kitchen-KDS-" + $chosenCode + ".lnk") $arKdsLnk $compiledKdsExe $kdsUri $kdsHtmlPath',
-    '}',
-    '$startupDir = [Environment]::GetFolderPath("Startup")',
-    'if ($startupDir -and (Test-Path -LiteralPath $startupDir)) {',
-    '  $stLnk = Join-Path $appDir "Hesba-Print-Bridge-Startup.lnk"',
-    '  $st = $ws.CreateShortcut($stLnk)',
-    '  $st.TargetPath = "powershell.exe"',
-    '  $st.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$bridgePath`""',
-    '  $st.WindowStyle = 7',
-    '  if (Test-Path -LiteralPath $icoPath) { $st.IconLocation = "$icoPath,0" }',
-    '  $st.Save()',
-    '  try { [System.IO.File]::Copy($stLnk, (Join-Path $startupDir "Hesba-Print-Bridge.lnk"), $true) } catch {}',
-    '}',
-    'try { Start-Process ie4uinit.exe -ArgumentList "-show" -WindowStyle Hidden } catch {}',
-    'Write-Host "  [5/5] Launching Hesba .EXE Application & opening Desktop Folder..." -ForegroundColor Green',
-    'if ($primarySubFolder -and (Test-Path -LiteralPath $primarySubFolder)) {',
-    '  try { Start-Process explorer.exe -ArgumentList "`"$primarySubFolder`"" } catch {}',
-    '}',
-    '$launchExe = if ($chosenInstallMode -eq "pos_only") { $compiledPosExe } elseif ($chosenInstallMode -eq "admin_only") { $compiledAdminExe } elseif ($chosenInstallMode -eq "kds_only") { $compiledKdsExe } else { $compiledFullExe }',
-    'if ($launchExe -and (Test-Path -LiteralPath $launchExe)) {',
-    '  Start-Process -FilePath $launchExe',
-    '} else {',
-    '  $launchUri = if ($chosenInstallMode -eq "pos_only") { $posUri } elseif ($chosenInstallMode -eq "admin_only") { $adminUri } elseif ($chosenInstallMode -eq "kds_only") { $kdsUri } else { $fullUri }',
-    '  $launchPath = if ($chosenInstallMode -eq "pos_only") { $posHtmlPath } elseif ($chosenInstallMode -eq "admin_only") { $adminHtmlPath } elseif ($chosenInstallMode -eq "kds_only") { $kdsHtmlPath } else { $fullHtmlPath }',
-    '  if ($browser) {',
-    '    Start-Process -FilePath $browser -ArgumentList "--app=`"$launchUri`" --kiosk-printing"',
-    '  } else {',
-    '    Start-Process $launchPath',
-    '  }',
-    '}',
-    '$doneMsgPrefix = U "' + toPsUnicodeEscape('✅ تم تثبيت ملفات الـ .EXE لمنظومة حِسبة وقفل الجهاز على قطاع: ') + '"',
-    '$popupTitle = U "' + arPopupTitle + '"',
-    'try { $ws.Popup("$doneMsgPrefix ($chosenLabelAr)", 8, $popupTitle, 64) | Out-Null } catch {}',
-  ].join('\r\n');
-
-  const psRawBytes = prependUtf8Bom(new TextEncoder().encode(psScript));
-  const psSetupB64 = uint8ToB64(psRawBytes);
-
-  const batContent = [
-    '@echo off',
-    'chcp 65001 >nul',
-    'set "HESBA_BAT=%~f0"',
-    'set "HESBA_DIR=%~dp0"',
-    'title Hesba POS - 12 Sectors Windows EXE Setup Wizard',
-    'color 0B',
-    'echo =====================================================================',
-    `echo   HESBA POS - Windows .EXE Setup Wizard (12 Sectors + Screen Roles)`,
-    'echo   Opening Windows Setup Wizard GUI (Sector + Cashier/Admin/KDS)...',
-    'echo =====================================================================',
-    'powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -Command "$bat = $env:HESBA_BAT; if (-not $bat -or -not (Test-Path -LiteralPath $bat)) { $c = Get-ChildItem -Path $PWD.Path -Filter \'*Setup*.bat\' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not $c -and $env:USERPROFILE) { $c = Get-ChildItem -Path (Join-Path $env:USERPROFILE \'Downloads\') -Filter \'*Setup*.bat\' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 }; if ($c) { $bat = $c.FullName; $env:HESBA_BAT = $bat } }; $raw = [System.IO.File]::ReadAllText($bat); $m1 = \'::SETUP_B64_\' + \'START::\'; $m2 = \'::SETUP_B64_\' + \'END::\'; $i1 = $raw.IndexOf($m1); $i2 = $raw.IndexOf($m2); if ($i1 -ge 0 -and $i2 -gt $i1) { $b64 = $raw.Substring($i1 + $m1.Length, $i2 - $i1 - $m1.Length).Trim(); $scriptText = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)); Invoke-Expression $scriptText } else { Write-Host \'ERROR: Could not extract desktop setup payload\' -ForegroundColor Red }"',
-    'echo.',
-    'echo Hesba POS Windows .EXE Setup completed.',
-    'exit /b 0',
-    '::SETUP_B64_START::',
-    ...chunkBase64(psSetupB64),
-    '::SETUP_B64_END::',
-    '::ICO_B64_START::',
-    ...chunkBase64(HESBA_ICO_BASE64),
-    '::ICO_B64_END::',
-    '::BRIDGE_B64_START::',
-    ...chunkBase64(bridgeB64),
-    '::BRIDGE_B64_END::',
-    '::HTML_B64_START::',
-    ...chunkBase64(fullBase64),
-    '::HTML_B64_END::',
-    '',
-  ].join('\r\n');
-
-  const fileName = explicitActivity
-    ? `Hesba-EXE-Setup-Wizard-${actMeta.code}.bat`
-    : 'Hesba-EXE-Setup-Wizard-12-Sectors.bat';
-
-  return { fileName, batContent, actMeta };
-}
-
-export async function downloadWindowsDesktopAppInstaller(
-  explicitActivity?: string,
-  appOriginUrl?: string,
-  cleanEmptyMode: boolean = false,
-  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  defaultInstallRole: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all',
-  customStoreName?: string,
-  options?: StandaloneBundleBuildOptions
-): Promise<void> {
-  const { fileName, batContent } = await buildWindowsDesktopAppInstallerPayload(
-    explicitActivity,
-    appOriginUrl,
-    cleanEmptyMode,
-    salonGenderMode,
-    defaultInstallRole,
-    customStoreName,
-    options
-  );
-
-  const blob = new Blob([batContent], { type: 'application/x-bat;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, 2000);
-}
 
 function computeCrc32(bytes: Uint8Array): number {
   let c = 0xffffffff;
@@ -2203,91 +1190,14 @@ function createStoredZipBlob(
 }
 
 /**
- * Dynamically builds and downloads the APK/Offline ZIP package containing
- * `index.html`, `Hesba-Cashier-POS-{ACT}.html`, `Hesba-Full-System-{ACT}.html`,
- * and `Hesba-Owner-Admin-{ACT}.html` pre-locked to the active/licensed activity!
- */
-export async function buildDynamicApkPackageZipBlob(
-  explicitActivity?: string,
-  cleanEmptyMode: boolean = false,
-  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  options?: StandaloneBundleBuildOptions
-): Promise<{
-  fileName: string;
-  blob: Blob;
-  actMeta: { code: string; labelAr: string };
-}> {
-  const preloadedCoreHtml =
-    options?.preloadedCoreHtml ||
-    (await fetchProtectedCoreHtml(options?.explicitIdToken));
-  const sharedOpts: StandaloneBundleBuildOptions = {
-    ...options,
-    preloadedCoreHtml,
-  };
-
-  const [fullBundle, posBundle, adminBundle, kdsBundle] = await Promise.all([
-    buildStandaloneBundleHtmlString('full', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-    buildStandaloneBundleHtmlString('pos', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-    buildStandaloneBundleHtmlString('admin', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-    buildStandaloneBundleHtmlString('kds', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-  ]);
-
-  const encoder = new TextEncoder();
-  const fullBytes = encoder.encode(fullBundle.rawHtml);
-  const posBytes = encoder.encode(posBundle.rawHtml);
-  const adminBytes = encoder.encode(adminBundle.rawHtml);
-  const kdsBytes = encoder.encode(kdsBundle.rawHtml);
-
-  const hasKds =
-    fullBundle.actMeta.code === 'RST' ||
-    fullBundle.actMeta.code === 'CAF' ||
-    fullBundle.actMeta.code === 'SWT' ||
-    fullBundle.actMeta.code === 'MIL';
-
-  const entries: Array<{ name: string; content: Uint8Array }> = [
-    { name: 'index.html', content: fullBytes },
-    { name: posBundle.fileName, content: posBytes },
-    { name: adminBundle.fileName, content: adminBytes },
-    { name: fullBundle.fileName, content: fullBytes },
-  ];
-
-  if (hasKds) {
-    entries.push({ name: kdsBundle.fileName, content: kdsBytes });
-  }
-
-  const blob = createStoredZipBlob(entries);
-  return {
-    fileName: `Hesba-POS-APK-Package-${fullBundle.actMeta.code}.zip`,
-    blob,
-    actMeta: fullBundle.actMeta,
-  };
-}
-
-export async function downloadDynamicApkPackageZip(
-  explicitActivity?: string,
-  cleanEmptyMode: boolean = false,
-  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  options?: StandaloneBundleBuildOptions
-): Promise<void> {
-  const { fileName, blob } = await buildDynamicApkPackageZipBlob(
-    explicitActivity,
-    cleanEmptyMode,
-    salonGenderMode,
-    options
-  );
-  triggerFileDownload(fileName, blob);
-}
-
-/**
  * Packages a Complete External-PC Offline Testing & Activation Kit (.ZIP):
- * 1. Pre-locked Offline HTML Applications (`Hesba-Full-System`, `Hesba-Cashier-POS`, `Hesba-Owner-Admin`, `Hesba-Kitchen-KDS`)
- * 2. Native Windows .EXE Setup Wizard (`Hesba-EXE-Setup-Wizard-{ACT}.bat`)
- * 3. Isolated Owner Ed25519 Activation Authority (`Hesba-Private-Authority.html` — zero private key inside)
- * 4. Clear Arabic guide for running & testing on any external computer (`README-External-PC-Guide.txt`)
+ * 1. Pre-locked Offline Applications (`Hesba-Full-System`, `Hesba-Cashier-POS`, `Hesba-Owner-Admin`, `Hesba-Kitchen-KDS`)
+ * 2. Isolated Owner Activation Authority (`Hesba-Private-Authority.html` — zero private key inside)
+ * 3. Clear Arabic guide for running & testing on any external computer (`README-External-PC-Guide.txt`)
  */
 export async function downloadExternalPcTestKitZip(
   explicitActivity?: string,
-  role: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all',
+  _role: 'all' | 'pos_only' | 'admin_only' | 'kds_only' = 'all',
   cleanEmptyMode: boolean = false,
   salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
   options?: StandaloneBundleBuildOptions
@@ -2304,21 +1214,12 @@ export async function downloadExternalPcTestKitZip(
     preloadedCoreHtml,
   };
 
-  const [fullBundle, posBundle, adminBundle, kdsBundle, exeWizard] =
+  const [fullBundle, posBundle, adminBundle, kdsBundle] =
     await Promise.all([
       buildStandaloneBundleHtmlString('full', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
       buildStandaloneBundleHtmlString('pos', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
       buildStandaloneBundleHtmlString('admin', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
       buildStandaloneBundleHtmlString('kds', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-      buildWindowsDesktopAppInstallerPayload(
-        explicitActivity,
-        undefined,
-        cleanEmptyMode,
-        salonGenderMode,
-        role,
-        options?.customStoreName,
-        sharedOpts
-      ),
     ]);
 
   const hasKds =
@@ -2330,25 +1231,19 @@ export async function downloadExternalPcTestKitZip(
   const encoder = new TextEncoder();
   const guideLines = [
     '====================================================================',
-    '  منظومة حِسبة الذكية (Hesba POS & ERP) — حزمة التجربة على كمبيوتر خارجي',
+    '  منظومة حِسبة الذكية — حزمة التشغيل الأوفلاين على أي جهاز',
     `  القطاع المجهز: ${fullBundle.actMeta.labelAr} (${fullBundle.actMeta.code})`,
     '====================================================================',
     '',
-    'أولاً: تشغيل البرنامج على أي كمبيوتر خارجي (أوفلاين 100% بدون إنترنت وبدون الموقع):',
-    '  • الطريقة السريعة (تشغيل فوري في المتصفح بدون تثبيت):',
-    `    افتح مجلد [1-Offline-Apps-HTML] وشغّل ملف (${fullBundle.fileName}) أو ملف الكاشير (${posBundle.fileName}).`,
+    'أولاً: تشغيل البرنامج مباشرة بدون إنترنت:',
+    `  • افتح مجلد [1-Offline-Apps] وشغّل ملف (${fullBundle.fileName}) للنظام الكامل أو ملف الكاشير (${posBundle.fileName}).`,
     '',
-    '  • التشغيل عبر اختصارات سطح المكتب المحلية (.BAT + جسر الطباعة):',
-    `    افتح مجلد [2-Windows-EXE-Installer] وشغّل (${exeWizard.fileName}).`,
-    '    سيقوم السكربت بنسخ ملفات التشغيل الأوفلاين في C:\\Users\\Public\\HesbaPOS وإنشاء اختصارات سطح المكتب (مؤقت للتشغيل المحلي وليس مُثبّت Electron .EXE).',
-    '',
-    'ثانياً: تجربة التفعيل والترخيص على الكمبيوتر الخارجي (للمالك فقط — engmohnabil1@gmail.com):',
-    '  1. عند تشغيل البرنامج لأول مرة على الكمبيوتر الخارجي، سيولد سيريال جهاز فريد (HSB-XXXX-XXXX).',
-    '  2. افتح مجلد [3-Owner-Only-Activation-Authority] وشغّل (Hesba-Private-Authority.html) من جهازك الشخصي أو الفلاشة.',
-    '     (تحذير هام: لا تسلم ملف Hesba-Private-Authority.html ولا ملف المفتاح الخاص hesba-private-key.local.json لأي عميل!).',
-    '  3. قم بتحميل ملف مفتاحك الخاص (hesba-private-key.local.json) داخل Hesba-Private-Authority.html.',
-    `  4. أدخل سيريال الكمبيوتر الخارجي (HSB-XXXX-XXXX) واختر قطاع (${fullBundle.actMeta.code}) لتوليد كود HSB2... أو ملف .hesbalic.`,
-    '  5. الصق الكود داخل شاشة التفعيل في الكمبيوتر الخارجي وسيتم التفعيل فوراً بدون إنترنت.',
+    'ثانياً: التفعيل والترخيص (للمالك فقط — engmohnabil1@gmail.com):',
+    '  1. عند تشغيل البرنامج لأول مرة على جهاز جديد، سيظهر رقم سيريال الجهاز الفريد.',
+    '  2. افتح مجلد [2-Owner-Only-Activation-Authority] وشغّل أداة التفعيل من جهازك الشخصي فقط.',
+    '     (تنبيه: لا ترسل أداة التفعيل ولا ملف المفتاح الخاص لأي عميل!).',
+    '  3. أدخل سيريال العميل واختر القطاع لتوليد كود التفعيل أو ملف التفعيل.',
+    '  4. الصق الكود داخل شاشة التفعيل في جهاز العميل وسيتم التفعيل فوراً بدون إنترنت.',
     '',
     '====================================================================',
     '  تطوير وهندسة: م. محمد نبيل — جميع الحقوق محفوظة',
@@ -2366,31 +1261,27 @@ export async function downloadExternalPcTestKitZip(
   const entries: Array<{ name: string; content: Uint8Array }> = [
     { name: 'README-External-PC-Guide.txt', content: guideWithBom },
     {
-      name: `1-Offline-Apps-HTML/${fullBundle.fileName}`,
+      name: `1-Offline-Apps/${fullBundle.fileName}`,
       content: encoder.encode(fullBundle.rawHtml),
     },
     {
-      name: `1-Offline-Apps-HTML/${posBundle.fileName}`,
+      name: `1-Offline-Apps/${posBundle.fileName}`,
       content: encoder.encode(posBundle.rawHtml),
     },
     {
-      name: `1-Offline-Apps-HTML/${adminBundle.fileName}`,
+      name: `1-Offline-Apps/${adminBundle.fileName}`,
       content: encoder.encode(adminBundle.rawHtml),
     },
     ...(hasKds
       ? [
           {
-            name: `1-Offline-Apps-HTML/${kdsBundle.fileName}`,
+            name: `1-Offline-Apps/${kdsBundle.fileName}`,
             content: encoder.encode(kdsBundle.rawHtml),
           },
         ]
       : []),
     {
-      name: `2-Windows-EXE-Installer/${exeWizard.fileName}`,
-      content: encoder.encode(exeWizard.batContent),
-    },
-    {
-      name: '3-Owner-Only-Activation-Authority/Hesba-Private-Authority.html',
+      name: '2-Owner-Only-Activation-Authority/Hesba-Private-Authority.html',
       content: authorityBytes,
     },
   ];
@@ -2400,140 +1291,6 @@ export async function downloadExternalPcTestKitZip(
     `Hesba-External-PC-Test-Kit-${fullBundle.actMeta.code}.zip`,
     zipBlob
   );
-}
-
-/**
- * 100% Offline Desktop Shortcuts Repair Tool (.bat)
- * NEVER links to the public showcase website!
- * Points desktop shortcuts strictly to locally installed Hesba files inside C:\Users\Public\HesbaPOS.
- */
-export function downloadDirectDesktopLauncher(
-  explicitActivity: string = 'restaurant_cafe',
-  _customStoreName?: string,
-  salonGenderMode: 'men_barber' | 'women_salon' = 'men_barber',
-  defaultRole: 'pos' | 'admin' | 'kds' | 'all' = 'all'
-): void {
-  const matchedSector = ALL_12_SECTORS_CATALOG.find(
-    (s) => s.id === explicitActivity || s.code === explicitActivity
-  );
-  const rawCode = matchedSector?.code || 'RST';
-  const actCode =
-    explicitActivity === 'beauty_salon'
-      ? salonGenderMode === 'women_salon'
-        ? 'SAL-WOMEN'
-        : 'SAL-MEN'
-      : rawCode;
-  const actNameAr =
-    explicitActivity === 'beauty_salon'
-      ? salonGenderMode === 'women_salon'
-        ? 'كوافير وبيوتي سنتر حريمي'
-        : 'صالون حلاقة رجالي'
-      : matchedSector?.labelAr || 'مطعم وكافيه';
-
-  const hasKds =
-    rawCode === 'RST' ||
-    rawCode === 'CAF' ||
-    rawCode === 'SWT' ||
-    rawCode === 'MIL';
-
-  const psLines: string[] = [
-    '# Hesba Offline Desktop Shortcuts Repair Tool - 100% Local (Zero Website Link)',
-    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-    '$OutputEncoding = [System.Text.Encoding]::UTF8',
-    'Write-Host "==========================================================" -ForegroundColor Cyan',
-    'Write-Host "  HESBA POS - LOCAL OFFLINE DESKTOP SHORTCUTS REPAIR      " -ForegroundColor Yellow',
-    'Write-Host "==========================================================" -ForegroundColor Cyan',
-    '',
-    '$appDir = "C:\\Users\\Public\\HesbaPOS"',
-    `$actCode = "${actCode}"`,
-    `$defaultRole = "${defaultRole}"`,
-    '',
-    '$fullFile = Join-Path $appDir ("Hesba-Full-System-" + $actCode + ".html")',
-    '$posFile = Join-Path $appDir ("Hesba-Cashier-POS-" + $actCode + ".html")',
-    '$adminFile = Join-Path $appDir ("Hesba-Owner-Admin-" + $actCode + ".html")',
-    '$kdsFile = Join-Path $appDir ("Hesba-Kitchen-KDS-" + $actCode + ".html")',
-    '$icoPath = Join-Path $appDir "hesba-logo.ico"',
-    '',
-    'if (-not (Test-Path -LiteralPath $fullFile) -and -not (Test-Path -LiteralPath $posFile)) {',
-    '  Write-Host "  [!] لم يتم العثور على ملفات حِسبة المثبتة محلياً داخل $appDir" -ForegroundColor Red',
-    '  Write-Host "      يرجى تشغيل ملف Hesba-EXE-Setup-Wizard-$actCode.bat أولاً لتثبيت النظام أوفلاين." -ForegroundColor Yellow',
-    '  Start-Sleep -Seconds 5',
-    '  exit 1',
-    '}',
-    '',
-    '$candidates = @(',
-    '  "$env:ProgramFiles\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "$env:LOCALAPPDATA\\Google\\Chrome\\Application\\chrome.exe",',
-    '  "$env:ProgramFiles\\Microsoft\\Edge\\Application\\msedge.exe",',
-    '  "${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe",',
-    '  "$env:LOCALAPPDATA\\Microsoft\\Edge\\Application\\msedge.exe"',
-    ')',
-    '$browser = $null',
-    'foreach ($cand in $candidates) {',
-    '  if ($cand -and (Test-Path -LiteralPath $cand)) { $browser = $cand; break }',
-    '}',
-    '',
-    '$ws = New-Object -ComObject WScript.Shell',
-    '$desktopPath = [Environment]::GetFolderPath("Desktop")',
-    'if (-not (Test-Path -LiteralPath $desktopPath)) { $desktopPath = $ws.SpecialFolders.Item("Desktop") }',
-    '',
-    'function Create-OfflineShortcut($name, $filePath, $exeName) {',
-    '  if (-not (Test-Path -LiteralPath $filePath)) { return }',
-    '  $exePath = Join-Path $appDir $exeName',
-    '  $lnkPath = Join-Path $desktopPath ($name + ".lnk")',
-    '  $sc = $ws.CreateShortcut($lnkPath)',
-    '  if (Test-Path -LiteralPath $exePath) {',
-    '    $sc.TargetPath = $exePath',
-    '  } elseif ($browser) {',
-    '    $uri = ([System.Uri]$filePath).AbsoluteUri',
-    '    $sc.TargetPath = $browser',
-    '    $sc.Arguments = "--app=`"" + $uri + "`" --kiosk-printing"',
-    '  } else {',
-    '    $sc.TargetPath = $filePath',
-    '  }',
-    '  $sc.WorkingDirectory = $appDir',
-    '  if (Test-Path -LiteralPath $icoPath) { $sc.IconLocation = "$icoPath,0" }',
-    '  $sc.Description = "منظومة حِسبة أوفلاين - " + $name',
-    '  $sc.Save()',
-    '  Write-Host "  [OK] Created Offline Shortcut: $name" -ForegroundColor Green',
-    '}',
-    '',
-    `Create-OfflineShortcut "كاشير حِسبة (${actNameAr})" $posFile ("Hesba-Cashier-POS-" + $actCode + ".exe")`,
-    `Create-OfflineShortcut "إدارة حِسبة للمالك (${actNameAr})" $adminFile ("Hesba-Owner-Admin-" + $actCode + ".exe")`,
-    ...(hasKds
-      ? [`Create-OfflineShortcut "شاشة المطبخ KDS (${actNameAr})" $kdsFile ("Hesba-Kitchen-KDS-" + $actCode + ".exe")`]
-      : []),
-    '',
-    '$launchFile = if ($defaultRole -eq "admin") { $adminFile } elseif ($defaultRole -eq "kds" -and ' + (hasKds ? 'true' : 'false') + ') { $kdsFile } else { $posFile }',
-    'if (-not (Test-Path -LiteralPath $launchFile)) { $launchFile = $fullFile }',
-    'if (Test-Path -LiteralPath $launchFile) {',
-    '  $uri = ([System.Uri]$launchFile).AbsoluteUri',
-    '  if ($browser) { Start-Process $browser ("--app=`"" + $uri + "`" --kiosk-printing") } else { Start-Process $launchFile }',
-    '}',
-  ];
-
-  const psScriptEncoded = btoa(unescape(encodeURIComponent(psLines.join('\r\n'))));
-  const batContent = [
-    '@echo off',
-    'chcp 65001 >nul',
-    'title إصلاح أيقونات حِسبة الأوفلاين على سطح المكتب',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(\'' +
-      psScriptEncoded +
-      '\')) | Invoke-Expression"',
-    'exit',
-  ].join('\r\n');
-
-  const encoder = new TextEncoder();
-  const rawBytes = encoder.encode(batContent);
-  const outBytes = new Uint8Array(rawBytes.length + 3);
-  outBytes[0] = 0xef;
-  outBytes[1] = 0xbb;
-  outBytes[2] = 0xbf;
-  outBytes.set(rawBytes, 3);
-
-  const blob = new Blob([outBytes], { type: 'application/x-bat;charset=utf-8' });
-  triggerFileDownload(`Hesba-Offline-Shortcuts-${actCode}.bat`, blob);
 }
 
 

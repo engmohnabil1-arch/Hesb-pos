@@ -170,7 +170,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-xl text-xs font-bold text-[#475569] hover:text-[#0F172A] bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-4 rounded-full text-xs font-bold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             إلغاء
           </button>
@@ -178,7 +178,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="h-10 flex items-center gap-1.5 px-5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 flex items-center gap-1.5 px-5 rounded-full text-xs font-bold bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
           >
             {saveSuccess ? <Check className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0" />}
             <span>{saveSuccess ? 'تم حفظ واعتماد الإعدادات بنجاح' : 'حفظ واعتماد إعدادات الفاتورة والضرائب'}</span>
@@ -186,16 +186,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
         </>
       }
     >
-      <div className="space-y-4 text-[#0F172A]">
+      <div className="space-y-4 text-[var(--md-sys-color-on-surface)]">
         {/* MD3 Segmented Tab Navigation */}
         <div className="md3-segmented flex-wrap">
           <button
             type="button"
             onClick={() => setActiveTab('branding')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'branding'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`flex items-center gap-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'branding' ? 'is-active' : ''
             }`}
           >
             <FileImage className="h-4 w-4 shrink-0" />
@@ -205,10 +203,8 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('tax_einvoice')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'tax_einvoice'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`flex items-center gap-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'tax_einvoice' ? 'is-active' : ''
             }`}
           >
             <Percent className="h-4 w-4 shrink-0" />
@@ -218,10 +214,8 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'rules'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`flex items-center gap-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'rules' ? 'is-active' : ''
             }`}
           >
             <Lock className="h-4 w-4 shrink-0" />
@@ -236,17 +230,17 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'branding' && (
               <div className="space-y-3.5">
                 {/* Logo Upload Box */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <Upload className="h-4 w-4 text-slate-700 shrink-0" />
+                    <span className="font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                      <Upload className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                       <span>شعار الفرع / المنشأة</span>
                     </span>
                     {localSettings.logoUrl && (
                       <button
                         type="button"
                         onClick={handleRemoveLogo}
-                        className="text-rose-600 hover:text-rose-700 flex items-center gap-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                        className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 flex items-center gap-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>حذف اللوجو</span>
@@ -267,7 +261,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex-1 py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold flex items-center justify-center gap-2 transition-opacity whitespace-nowrap cursor-pointer"
                     >
                       <Upload className="h-4 w-4 shrink-0" />
                       <span>{localSettings.logoUrl ? 'تغيير صورة اللوجو' : 'ارفع شعار المنشأة من جهازك'}</span>
@@ -276,17 +270,17 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={handleUsePresetLogo}
-                      className="py-2 px-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-semibold flex items-center justify-center gap-1.5 transition-colors text-xs whitespace-nowrap shrink-0"
+                      className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold flex items-center justify-center gap-1.5 transition-colors text-xs whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <RefreshCw className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                      <RefreshCw className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                       <span>شعار افتراضي</span>
                     </button>
                   </div>
 
                   {localSettings.logoUrl && (
-                    <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-3 items-center">
+                    <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] grid grid-cols-2 gap-3 items-center">
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-600 text-[11px]">الحجم:</span>
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] text-[11px]">الحجم:</span>
                         <input
                           type="range"
                           min="50"
@@ -299,12 +293,12 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                               logoWidth: Number(e.target.value),
                             }))
                           }
-                          className="w-20 accent-amber-500"
+                          className="w-20 accent-emerald-600"
                         />
-                        <span className="font-mono text-[10px] text-slate-500">{localSettings.logoWidth}px</span>
+                        <span className="font-mono text-[10px] text-[var(--md-sys-color-on-surface-variant)]">{localSettings.logoWidth}px</span>
                       </div>
                       <div className="flex items-center justify-end gap-2">
-                        <span className="text-slate-600 text-[11px]">فلتر تباين عالي:</span>
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] text-[11px]">فلتر تباين عالي:</span>
                         <input
                           type="checkbox"
                           checked={localSettings.monochromeFilter}
@@ -314,14 +308,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                               monochromeFilter: e.target.checked,
                             }))
                           }
-                          className="accent-amber-500 rounded"
+                          className="accent-emerald-600 rounded"
                         />
                       </div>
                     </div>
                   )}
 
                   {uploadErrorMsg && (
-                    <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-[11px]">
+                    <div className="p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[11px]">
                       {uploadErrorMsg}
                     </div>
                   )}
@@ -330,75 +324,75 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 {/* Basic Store Fields */}
                 <div className="space-y-2.5">
                   <div>
-                    <label className="block text-slate-700 text-[11px] font-semibold mb-1">اسم المنشأة / البراند التجاري:</label>
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">اسم المنشأة / البراند التجاري:</label>
                     <input
                       type="text"
                       value={localSettings.cafeName}
                       onChange={(e) => setLocalSettings((prev) => ({ ...prev, cafeName: e.target.value }))}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 text-[11px] font-semibold mb-1">الوصف الفرعي (الإنجليزية أو النشاط):</label>
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الوصف الفرعي (الإنجليزية أو النشاط):</label>
                     <input
                       type="text"
                       value={localSettings.cafeSubName}
                       onChange={(e) => setLocalSettings((prev) => ({ ...prev, cafeSubName: e.target.value }))}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-slate-700 text-[11px] font-semibold mb-1">العنوان بالتفصيل:</label>
+                      <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">العنوان بالتفصيل:</label>
                       <input
                         type="text"
                         value={localSettings.storeAddress || ''}
                         onChange={(e) => setLocalSettings((prev) => ({ ...prev, storeAddress: e.target.value }))}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 text-[11px] font-semibold mb-1">هواتف الاتصال والدليفري:</label>
+                      <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">هواتف الاتصال والدليفري:</label>
                       <input
                         type="text"
                         dir="ltr"
                         value={localSettings.storePhone || ''}
                         onChange={(e) => setLocalSettings((prev) => ({ ...prev, storePhone: e.target.value }))}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-mono focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-slate-700 text-[11px] font-semibold mb-1">الرقم الضريبي:</label>
+                      <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الرقم الضريبي:</label>
                       <input
                         type="text"
                         value={localSettings.taxNumber}
                         onChange={(e) => setLocalSettings((prev) => ({ ...prev, taxNumber: e.target.value }))}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-mono focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 text-[11px] font-semibold mb-1">السجل التجاري:</label>
+                      <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">السجل التجاري:</label>
                       <input
                         type="text"
                         value={localSettings.commercialRecord}
                         onChange={(e) => setLocalSettings((prev) => ({ ...prev, commercialRecord: e.target.value }))}
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-mono focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 text-[11px] font-semibold mb-1">عبارة التذييل (Footer Note):</label>
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">عبارة التذييل (Footer Note):</label>
                     <input
                       type="text"
                       value={localSettings.footerNote}
                       onChange={(e) => setLocalSettings((prev) => ({ ...prev, footerNote: e.target.value }))}
-                      className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-slate-900 text-xs focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
@@ -408,21 +402,21 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'tax_einvoice' && (
               <div className="space-y-4">
                 {/* E-Invoicing System Selector */}
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <label className="block text-slate-900 font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
+                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2">
+                  <label className="block text-[var(--md-sys-color-on-surface)] font-bold text-xs">منظومة الفاتورة الإلكترونية المعتمدة:</label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'eta_egypt', taxRatePercent: 14 }))}
-                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-2xl border text-center transition-colors flex flex-col items-center gap-1 cursor-pointer ${
                         localSettings.eInvoiceSystem === 'eta_egypt'
-                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <Building2 className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">مصر (ETA E-Receipt)</span>
-                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'eta_egypt' ? 'text-slate-300' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'eta_egypt' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         مصلحة الضرائب المصرية
                       </span>
                     </button>
@@ -430,15 +424,15 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'zatca_sa', taxRatePercent: 15 }))}
-                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-2xl border text-center transition-colors flex flex-col items-center gap-1 cursor-pointer ${
                         localSettings.eInvoiceSystem === 'zatca_sa'
-                          ? 'bg-emerald-600 border-emerald-600 text-white font-semibold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <QrCode className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">السعودية (ZATCA Phase 1 & 2)</span>
-                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'zatca_sa' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'zatca_sa' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         هيئة الزكاة والضريبة
                       </span>
                     </button>
@@ -446,15 +440,15 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, eInvoiceSystem: 'standard' }))}
-                      className={`p-2.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1 ${
+                      className={`p-2.5 rounded-2xl border text-center transition-colors flex flex-col items-center gap-1 cursor-pointer ${
                         localSettings.eInvoiceSystem === 'standard'
-                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <Globe className="h-4 w-4 shrink-0" />
                       <span className="text-[11px]">نظام قياسي عام</span>
-                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'standard' ? 'text-slate-300' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] ${localSettings.eInvoiceSystem === 'standard' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         بون ضريبي داخلي
                       </span>
                     </button>
@@ -462,19 +456,19 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 </div>
 
                 {/* Tax Pricing Mode & Rates */}
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="font-bold text-slate-900 text-xs flex items-center justify-between gap-2">
+                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-3">
+                  <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs flex items-center justify-between gap-2">
                     <span>طريقة احتساب الضريبة (Tax Mode)</span>
-                    <span className="text-[11px] font-medium text-slate-600">
+                    <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                       {localSettings.taxPricingMode === 'tax_inclusive' ? 'السعر شامل الضريبة' : 'السعر غير شامل الضريبة'}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <label className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
+                    <label className={`p-3 rounded-2xl border flex items-center gap-2 cursor-pointer transition-colors ${
                       localSettings.taxPricingMode === 'tax_inclusive'
-                        ? 'bg-[#0F172A] border-[#0F172A] text-white font-bold'
-                        : 'bg-white border-[#E5E7EB] text-[#475569] hover:border-[#CBD5E1]'
+                        ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}>
                       <input
                         type="radio"
@@ -485,14 +479,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       />
                       <div>
                         <div className="text-[11px]">السعر شامل الضريبة (Tax Inclusive)</div>
-                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_inclusive' ? 'text-slate-300' : 'text-[#64748B]'}`}>الضريبة مستخرجة من أصل السعر</div>
+                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_inclusive' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>الضريبة مستخرجة من أصل السعر</div>
                       </div>
                     </label>
 
-                    <label className={`p-3 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
+                    <label className={`p-3 rounded-2xl border flex items-center gap-2 cursor-pointer transition-colors ${
                       localSettings.taxPricingMode === 'tax_exclusive'
-                        ? 'bg-[#0F172A] border-[#0F172A] text-white font-bold'
-                        : 'bg-white border-[#E5E7EB] text-[#475569] hover:border-[#CBD5E1]'
+                        ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}>
                       <input
                         type="radio"
@@ -503,14 +497,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       />
                       <div>
                         <div className="text-[11px]">السعر غير شامل (Tax Exclusive)</div>
-                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_exclusive' ? 'text-slate-300' : 'text-[#64748B]'}`}>تضاف الضريبة فوق سعر الأصناف</div>
+                        <div className={`text-[10px] ${localSettings.taxPricingMode === 'tax_exclusive' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>تضاف الضريبة فوق سعر الأصناف</div>
                       </div>
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E5E7EB]">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
                     <div>
-                      <label className="block text-[#475569] text-[11px] font-bold mb-1">نسبة ضريبة القيمة المضافة (VAT %):</label>
+                      <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-bold mb-1">نسبة ضريبة القيمة المضافة (VAT %):</label>
                       <div className="relative">
                         <input
                           type="number"
@@ -519,15 +513,15 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           max="100"
                           value={localSettings.taxRatePercent ?? 14}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, taxRatePercent: Number(e.target.value) }))}
-                          className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] text-xs font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] text-xs font-mono tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
-                        <span className="absolute left-3 top-2.5 text-[#94A3B8]">%</span>
+                        <span className="absolute left-3 top-2.5 text-[var(--md-sys-color-on-surface-variant)]">%</span>
                       </div>
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[#475569] text-[11px] font-bold">ضريبة الخدمة الإضافية:</label>
+                        <label className="text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-bold">ضريبة الخدمة الإضافية:</label>
                         <input
                           type="checkbox"
                           checked={localSettings.enableServiceCharge}
@@ -544,9 +538,9 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                           max="50"
                           value={localSettings.serviceChargePercent ?? 12}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, serviceChargePercent: Number(e.target.value) }))}
-                          className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] text-xs font-mono tabular-nums disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] text-xs font-mono tabular-nums disabled:bg-[var(--md-sys-color-surface-container)] disabled:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
-                        <span className="absolute left-3 top-2.5 text-[#94A3B8]">%</span>
+                        <span className="absolute left-3 top-2.5 text-[var(--md-sys-color-on-surface-variant)]">%</span>
                       </div>
                     </div>
                   </div>
@@ -554,66 +548,66 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
 
                 {/* Country-Specific Integration Credentials */}
                 {localSettings.eInvoiceSystem === 'zatca_sa' && (
-                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
-                    <div className="font-bold text-emerald-950 text-xs flex items-center gap-1.5">
-                      <QrCode className="h-4 w-4 text-emerald-600" />
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                    <div className="font-bold text-emerald-950 dark:text-emerald-200 text-xs flex items-center gap-1.5">
+                      <QrCode className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       <span>بيانات هيئة الزكاة والضريبة والجمارك (ZATCA TLV Base64 & Hash)</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <label className="block text-emerald-900 text-[10px] font-semibold mb-1">اسم المورد المسجل ضريبياً:</label>
+                        <label className="block text-emerald-900 dark:text-emerald-300 text-[10px] font-semibold mb-1">اسم المورد المسجل ضريبياً:</label>
                         <input
                           type="text"
                           value={localSettings.zatcaSellerName || localSettings.cafeName}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, zatcaSellerName: e.target.value }))}
-                          className="w-full rounded-xl bg-white border border-emerald-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none"
+                          className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-emerald-300 dark:border-emerald-800/60 px-3 py-1.5 text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div>
-                        <label className="block text-emerald-900 text-[10px] font-semibold mb-1">الرقم الضريبي (15 رقم يبدأ وينتهي بـ 3):</label>
+                        <label className="block text-emerald-900 dark:text-emerald-300 text-[10px] font-semibold mb-1">الرقم الضريبي (15 رقم يبدأ وينتهي بـ 3):</label>
                         <input
                           type="text"
                           dir="ltr"
                           value={localSettings.zatcaVatNumber || localSettings.taxNumber}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, zatcaVatNumber: e.target.value }))}
-                          className="w-full rounded-xl bg-white border border-emerald-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
+                          className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-emerald-300 dark:border-emerald-800/60 px-3 py-1.5 text-xs font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                     </div>
-                    <p className="text-[11px] text-emerald-700">
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                       يتم توليد باركود TLV Base64 مشفر بالحقول الـ 5 المعتمدة + تشفير SHA-256 Invoice Hash بصيغة UBL 2.1.
                     </p>
                   </div>
                 )}
 
                 {localSettings.eInvoiceSystem === 'eta_egypt' && (
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                      <Building2 className="h-4 w-4 text-slate-700 shrink-0" />
+                  <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs flex items-center gap-1.5">
+                      <Building2 className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                       <span>بيانات منظومة الإيصال الإلكتروني المصري (ETA E-Receipt)</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <label className="block text-slate-700 text-[11px] font-semibold mb-1">كود الفرع في منظومة الضرائب (Branch Code):</label>
+                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">كود الفرع في منظومة الضرائب (Branch Code):</label>
                         <input
                           type="text"
                           value={localSettings.etaBranchCode || '0'}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, etaBranchCode: e.target.value }))}
-                          className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-700 text-[11px] font-semibold mb-1">الرقم التسلسلي لجهاز POS المعتمد:</label>
+                        <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الرقم التسلسلي لجهاز POS المعتمد:</label>
                         <input
                           type="text"
                           dir="ltr"
                           value={localSettings.etaPosDeviceSerialNumber || 'POS-EGY-001'}
                           onChange={(e) => setLocalSettings((p) => ({ ...p, etaPosDeviceSerialNumber: e.target.value }))}
-                          className="w-full rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                       يتم توليد معرّف فريد UUID v4 لكل فاتورة وهيكل JSON المعتمد لمصلحة الضرائب المصرية.
                     </p>
                   </div>
@@ -624,11 +618,11 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
             {activeTab === 'rules' && (
               <div className="space-y-4">
                 {/* Receipt Locking Feature */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-slate-700 shrink-0" />
-                      <label htmlFor="receipt-lock-after-print" className="font-bold text-slate-900 text-xs cursor-pointer">
+                      <Lock className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                      <label htmlFor="receipt-lock-after-print" className="font-bold text-[var(--md-sys-color-on-surface)] text-xs cursor-pointer">
                         قفل الفاتورة نهائياً بعد الطباعة
                       </label>
                     </div>
@@ -640,17 +634,17 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       className="accent-emerald-600 rounded h-4 w-4"
                     />
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     يمنع تعديل أي صنف أو سعر أو حذف الفاتورة بعد طباعتها للزبون. في حال حدوث خطأ، يلزم إصدار إشعار دائن رسمي (Credit Note) يحمل رقماً ضريبياً مستقلاً مرتبطاً برقم الفاتورة الأصلية.
                   </p>
                 </div>
 
                 {/* Hijri Calendar Display */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <label htmlFor="receipt-show-hijri" className="font-bold text-slate-900 text-xs cursor-pointer">
+                      <Calendar className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <label htmlFor="receipt-show-hijri" className="font-bold text-[var(--md-sys-color-on-surface)] text-xs cursor-pointer">
                         عرض التاريخ الهجري بجانب الميلادي
                       </label>
                     </div>
@@ -662,19 +656,19 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       className="accent-emerald-600 rounded h-4 w-4"
                     />
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     يعرض تقويم أم القرى الهجري على رأس الفاتورة الحرارية وفي واجهة النظام (مثال: {formatHijriDate(new Date(), 'ar')}).
                   </p>
                 </div>
 
                 {/* Thermal Paper Width Standard: 80mm vs 58mm */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Printer className="h-4 w-4 text-slate-700 shrink-0" />
-                      <span className="font-bold text-slate-900 text-xs">مقاس بكرة الورق الحراري (Thermal Paper Roll)</span>
+                      <Printer className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                      <span className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">مقاس بكرة الورق الحراري (Thermal Paper Roll)</span>
                     </div>
-                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap">
+                    <span className="text-[11px] font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap">
                       {localSettings.paperWidth === '58mm' ? '58 مم · مدمج' : '80 مم · قياسي'}
                     </span>
                   </div>
@@ -682,34 +676,34 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '80mm' }))}
-                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
+                      className={`p-3 rounded-2xl border text-right transition-colors flex flex-col gap-1 cursor-pointer ${
                         localSettings.paperWidth !== '58mm'
-                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <div className="text-xs font-bold flex items-center gap-1.5">
                         <FileText className="h-3.5 w-3.5 shrink-0" />
                         <span>80 مم (القياسي العريض)</span>
                       </div>
-                      <div className={`text-[11px] font-normal ${localSettings.paperWidth !== '58mm' ? 'text-slate-300' : 'text-slate-500'}`}>
+                      <div className={`text-[11px] font-normal ${localSettings.paperWidth !== '58mm' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         المعيار المعتمد للمطاعم، الكافيهات، والهايبر ماركت (عرض 48 حرف).
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setLocalSettings((p) => ({ ...p, paperWidth: '58mm' }))}
-                      className={`p-3 rounded-lg border text-right transition-colors flex flex-col gap-1 ${
+                      className={`p-3 rounded-2xl border text-right transition-colors flex flex-col gap-1 cursor-pointer ${
                         localSettings.paperWidth === '58mm'
-                          ? 'bg-slate-900 border-slate-900 text-white font-semibold'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <div className="text-xs font-bold flex items-center gap-1.5">
                         <Receipt className="h-3.5 w-3.5 shrink-0" />
                         <span>58 مم (المدمج الصغير)</span>
                       </div>
-                      <div className={`text-[11px] font-normal ${localSettings.paperWidth === '58mm' ? 'text-slate-300' : 'text-slate-500'}`}>
+                      <div className={`text-[11px] font-normal ${localSettings.paperWidth === '58mm' ? 'opacity-85' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                         للأكشاك، طابعات البلوتوث المحمولة، وماكينات فوري المدمجة (32 حرف).
                       </div>
                     </button>
@@ -717,10 +711,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                 </div>
 
                 {/* Owner WhatsApp Notification for Shift Z-Reports */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5">
                   <div className="flex items-center gap-2">
-                    <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <label htmlFor="owner-whatsapp-phone" className="font-bold text-slate-900 text-xs">
+                    <Smartphone className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <label htmlFor="owner-whatsapp-phone" className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">
                       رقم واتساب المالك لاستلام تقفيل الورديات (Z-Report)
                     </label>
                   </div>
@@ -731,9 +725,9 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     value={localSettings.ownerWhatsappPhone || ''}
                     onChange={(e) => setLocalSettings((p) => ({ ...p, ownerWhatsappPhone: e.target.value }))}
                     placeholder="01012345678"
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-mono tabular-nums font-semibold focus:outline-none focus:border-slate-900 text-left"
+                    className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-mono tabular-nums font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)] text-left"
                   />
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     يتم إرسال ملخص تقرير Z التلقائي (إجمالي المبيعات، عجز/زيادة الدرج، والمصروفات) فور إغلاق الوردية لهذا الرقم مباشرة بنقرة واحدة.
                   </p>
                 </div>
@@ -742,13 +736,13 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
           </div>
 
           {/* Live Thermal Receipt Preview Column (5 cols) */}
-          <div className="md:col-span-5 bg-slate-100 p-4 rounded-xl border border-slate-200">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-300 gap-2">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Printer className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+          <div className="md:col-span-5 bg-[var(--md-sys-color-surface-container)] p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--md-sys-color-outline-variant)] gap-2">
+              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface)] shrink-0" />
                 <span>معاينة الإيصال ({localSettings.paperWidth === '58mm' ? '58 مم' : '80 مم'})</span>
               </span>
-              <span className="text-[11px] text-slate-600 font-mono tabular-nums whitespace-nowrap">
+              <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums whitespace-nowrap">
                 {localSettings.paperWidth === '58mm' ? '58mm' : '80mm'} · {localSettings.eInvoiceSystem === 'zatca_sa' ? 'ZATCA SA' : localSettings.eInvoiceSystem === 'eta_egypt' ? 'ETA EG' : 'Standard'}
               </span>
             </div>

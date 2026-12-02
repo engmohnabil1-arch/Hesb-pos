@@ -822,7 +822,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
-      <div className="rounded-lg border border-slate-800 bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`h-2 w-2 rounded-full shrink-0 ${
@@ -834,7 +834,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               ? 'تقارير سحابية لحظية مُفعّلة — أي فاتورة أو تقرير Z من الكاشير يسمع هنا فوراً'
               : 'وضع محلي أوفلاين — اربط حساب Google لعرض تقارير الكاشير لحظياً على موبايلك'}
           </span>
-          <span className="px-2 py-0.5 rounded-lg bg-[#162032] border border-white/10 font-mono tabular-nums text-[11px] text-emerald-300" dir="ltr">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#162032] border border-white/10 font-mono tabular-nums text-[11px] text-emerald-300" dir="ltr">
             {storeCloudCode}
           </span>
           {pendingOutboxCount > 0 && (
@@ -857,7 +857,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={onSyncNow}
-              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" />
               <span>تحديث التقارير</span>
@@ -867,7 +867,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCloudModal}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 ربط البث اللحظي
               </button>
@@ -879,8 +879,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* ROW 1: EXECUTIVE INTERACTIVE FILTER BAR */}
       <div className="md3-card p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#0F172A]">
-            <Filter className="h-3.5 w-3.5 text-emerald-600" />
+          <span className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
+            <Filter className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>نطاق التقرير</span>
           </span>
 
@@ -910,7 +910,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <select
               value={channelFilter}
               onChange={(e) => setChannelFilter(e.target.value as any)}
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
+              className="h-9 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             >
               <option value="all">كل قنوات البيع (شامل)</option>
               {showDineIn && (
@@ -941,7 +941,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <select
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value as any)}
-            className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
+            className="h-9 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
           >
             <option value="all">كل طرق الدفع</option>
             <option value="cash">كاش فقط</option>
@@ -955,7 +955,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <select
               value={branchScope}
               onChange={(e) => setBranchScope(e.target.value as 'current_branch' | 'all_branches')}
-              className="h-9 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none"
+              className="h-9 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             >
               <option value="current_branch">
                 الفرع الحالي ({activeBranchName || 'الرئيسي'})
@@ -970,7 +970,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={exportToExcel}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             <span>تصدير Excel</span>
@@ -979,16 +979,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 rounded-xl bg-white border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#334155] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5 text-[#64748B]" />
+            <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
             <span>طباعة</span>
           </button>
         </div>
       </div>
 
       {/* ROW 2: 8 EXECUTIVE ANALYTICS & FORENSIC SUB-TABS */}
-      <div className="rounded-lg border border-[#E0E0E0] bg-white p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
+      <div className="md3-card p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
         {[
           {
             id: 'Enterprise_channels',
@@ -1050,13 +1050,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveReportSubTab(tab.id as any)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#0F172A] text-white'
-                    : 'text-[#475569] hover:bg-[#F4F5F7] hover:text-[#0F172A]'
+                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-emerald-400' : 'text-[#64748B]'}`} />
+                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]'}`} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -1079,7 +1079,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             value={formatCurrency(estimatedCogs, currency, dialect)}
             tone="danger"
             footnote={
-              <span className="font-mono tabular-nums text-rose-600">
+              <span className="font-mono tabular-nums text-rose-600 dark:text-rose-400">
                 {netSales > 0 ? ((estimatedCogs / netSales) * 100).toFixed(1) : '0.0'}% من الإيراد
               </span>
             }
@@ -1117,9 +1117,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Email Dispatched Toast */}
       {emailSentToast && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>{emailSentToast}</span>
           </div>
         </div>
@@ -1132,10 +1132,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="space-y-5">
           {/* 1. Order Channels / Activity Revenue Matrix */}
           <div className="md3-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
               <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-emerald-600" />
+                <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>
                     {isGym
                       ? 'تحليل إيرادات الجيم حسب القطاعات (باقات العضوية / التدريب الشخصي PT / المكملات)'
@@ -1146,7 +1146,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : 'تحليل المبيعات حسب قنوات التشغيل (الصالة / التيك أواي / الدليفري)'}
                   </span>
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   {isGym
                     ? 'مقارنة إيرادات اشتراكات العضوية مقابل جلسات التدريب الشخصي PT ومبيعات البروتين بار'
                     : 'مقارنة أداء قنوات البيع من حيث عدد الفواتير، متوسط الفاتورة، ونسبة المساهمة'}
@@ -1192,7 +1192,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           Math.max(1, totalAllChannelsRevenue)) *
                         100,
                       icon: Flame,
-                      ringColor: '#0F172A',
+                      ringColor: 'var(--md-sys-color-primary)',
                     },
                     {
                       id: 'gym_supplements',
@@ -1252,7 +1252,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       revenue: takeawayRevenue,
                       sharePct: (takeawayRevenue / totalAllChannelsRevenue) * 100,
                       icon: ShoppingBag,
-                      ringColor: '#0F172A',
+                      ringColor: 'var(--md-sys-color-primary)',
                     },
                     {
                       id: 'delivery',
@@ -1281,15 +1281,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={ch.id}
-                    className="md3-card-interactive bg-[#F8FAFC] p-5 space-y-4"
+                    className="md3-card-interactive bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="space-y-1.5">
-                        <div className="inline-flex items-center gap-1.5 font-bold text-[#0F172A] text-xs sm:text-sm">
-                          <Icon className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <div className="inline-flex items-center gap-1.5 font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm">
+                          <Icon className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{ch.title}</span>
                         </div>
-                        <div className="text-2xl font-extrabold font-mono text-[#0F172A] tracking-tight tabular-nums">
+                        <div className="text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tracking-tight tabular-nums">
                           {formatCurrency(ch.revenue, currency, dialect)}
                         </div>
                       </div>
@@ -1302,7 +1302,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             cy="38"
                             r={radius}
                             fill="transparent"
-                            stroke="#E2E8F0"
+                            stroke="var(--md-sys-color-outline-variant)"
                             strokeWidth="7"
                           />
                           <circle
@@ -1318,32 +1318,32 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className="text-xs font-extrabold font-mono text-[#0F172A] tabular-nums">
+                          <span className="text-xs font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {safePct.toFixed(0)}%
                           </span>
-                          <span className="text-[10px] font-medium text-[#64748B]">
+                          <span className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                             الحصة
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E5E7EB] text-[11px]">
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)] text-[11px]">
                       <div>
-                        <span className="text-[#64748B] block">عدد الطلبات</span>
-                        <strong className="font-mono text-[#0F172A] tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block">عدد الطلبات</span>
+                        <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {ch.ordersCount} طلب
                         </strong>
                       </div>
                       <div>
-                        <span className="text-[#64748B] block">متوسط الفاتورة</span>
-                        <strong className="font-mono text-[#0F172A] tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block">متوسط الفاتورة</span>
+                        <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {avgOrder.toFixed(0)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-[#64748B] block">نسبة المساهمة</span>
-                        <strong className="font-mono text-emerald-700 tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block">نسبة المساهمة</span>
+                        <strong className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {ch.sharePct.toFixed(1)}%
                         </strong>
                       </div>
@@ -1381,26 +1381,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <tbody>
                 {categoryAnalytics.map((cat) => (
                   <tr key={cat.id}>
-                    <td className="font-bold text-[#0F172A]">{cat.name}</td>
-                    <td className="font-mono font-semibold text-[#475569] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)]">{cat.name}</td>
+                    <td className="font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {cat.soldQty} وحدة
                     </td>
-                    <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {formatCurrency(cat.revenue, currency, dialect)}
                     </td>
-                    <td className="font-mono font-semibold text-rose-700 tabular-nums">
+                    <td className="font-mono font-semibold text-rose-700 dark:text-rose-400 tabular-nums">
                       {formatCurrency(cat.cogs, currency, dialect)}
                     </td>
                     <td className="font-mono font-bold tabular-nums">
                       <span
                         className={
-                          cat.foodCostPct > 45 ? 'text-rose-700' : 'text-emerald-700'
+                          cat.foodCostPct > 45 ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
                         }
                       >
                         {cat.foodCostPct.toFixed(1)}%
                       </span>
                     </td>
-                    <td className="font-mono font-bold text-emerald-700 tabular-nums">
+                    <td className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                       +{formatCurrency(cat.profit, currency, dialect)}
                     </td>
                   </tr>
@@ -1413,50 +1413,50 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Tax / VAT Table */}
             <div className="md3-card p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-                <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <Receipt className="h-4 w-4 text-emerald-600" />
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+                <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                  <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>التقرير الضريبي الرسمي (VAT 14%)</span>
                 </h3>
                 <StatusIndicator tone="warning" label="جاهز للإقرار الضريبي" />
               </div>
 
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                  <span className="text-[#475569] font-semibold">إجمالي المبيعات قبل الخصم والضريبة</span>
-                  <strong className="font-mono text-[#0F172A] tabular-nums">
+                <div className="flex justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">إجمالي المبيعات قبل الخصم والضريبة</span>
+                  <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                     {formatCurrency(grossSales, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                  <span className="text-[#475569] font-semibold">إجمالي الخصومات الممنوحة (−)</span>
-                  <strong className="font-mono text-rose-700 tabular-nums">
+                <div className="flex justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">إجمالي الخصومات الممنوحة (−)</span>
+                  <strong className="font-mono text-rose-700 dark:text-rose-400 tabular-nums">
                     -{formatCurrency(totalDiscountValue, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                  <span className="text-[#475569] font-semibold">صافي المبيعات الخاضعة للضريبة</span>
-                  <strong className="font-mono text-[#0F172A] tabular-nums">
+                <div className="flex justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">صافي المبيعات الخاضعة للضريبة</span>
+                  <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                     {formatCurrency(netSales, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
-                  <span className="text-amber-900 font-bold">
+                <div className="flex justify-between p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+                  <span className="text-amber-900 dark:text-amber-200 font-bold">
                     ضريبة القيمة المضافة المحصلة (VAT 14%)
                   </span>
-                  <strong className="font-mono font-bold text-amber-800 tabular-nums">
+                  <strong className="font-mono font-bold text-amber-800 dark:text-amber-300 tabular-nums">
                     {formatCurrency(totalTaxCollected, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                  <span className="text-[#475569] font-semibold">إجمالي رسوم توصيل الدليفري</span>
-                  <strong className="font-mono text-sky-700 tabular-nums">
+                <div className="flex justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">إجمالي رسوم توصيل الدليفري</span>
+                  <strong className="font-mono text-sky-700 dark:text-sky-300 tabular-nums">
                     {formatCurrency(totalDeliveryFees, currency, dialect)}
                   </strong>
                 </div>
-                <div className="flex justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm">
-                  <span className="text-emerald-900 font-extrabold">الإجمالي الشامل المحصل</span>
-                  <strong className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                <div className="flex justify-between p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-sm">
+                  <span className="text-emerald-900 dark:text-emerald-200 font-extrabold">الإجمالي الشامل المحصل</span>
+                  <strong className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {formatCurrency(totalGrossWithTaxAndDelivery, currency, dialect)}
                   </strong>
                 </div>
@@ -1465,9 +1465,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
             {/* Payment Methods Breakdown Table */}
             <div className="md3-card p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-                <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-emerald-600" />
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+                <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                  <Calculator className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>تقرير طرق التحصيل والمدفوعات</span>
                 </h3>
               </div>
@@ -1478,29 +1478,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     label: 'النقدية بالدرج (كاش)',
                     amount: cashSalesTotal,
                     icon: Banknote,
-                    iconColor: 'text-emerald-600',
-                    amountColor: 'text-emerald-700',
+                    iconColor: 'text-emerald-600 dark:text-emerald-400',
+                    amountColor: 'text-emerald-700 dark:text-emerald-400',
                   },
                   {
                     label: 'بطاقات بنكية وفيزا',
                     amount: cardSalesTotal,
                     icon: CreditCard,
-                    iconColor: 'text-sky-600',
-                    amountColor: 'text-sky-700',
+                    iconColor: 'text-sky-600 dark:text-sky-400',
+                    amountColor: 'text-sky-700 dark:text-sky-300',
                   },
                   {
                     label: 'إنستا باي ومحافظ إلكترونية',
                     amount: instapaySalesTotal,
                     icon: Smartphone,
-                    iconColor: 'text-[#475569]',
-                    amountColor: 'text-[#0F172A]',
+                    iconColor: 'text-[var(--md-sys-color-on-surface-variant)]',
+                    amountColor: 'text-[var(--md-sys-color-on-surface)]',
                   },
                   {
                     label: 'مبيعات آجلة على الحساب (ذمم)',
                     amount: creditDueTotal,
                     icon: BookOpen,
-                    iconColor: 'text-rose-600',
-                    amountColor: 'text-rose-700',
+                    iconColor: 'text-rose-600 dark:text-rose-400',
+                    amountColor: 'text-rose-700 dark:text-rose-400',
                   },
                 ].map((pm, idx) => {
                   const totalPayments = Math.max(
@@ -1512,15 +1512,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   return (
                     <div
                       key={idx}
-                      className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between"
+                      className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between"
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-lg bg-white border border-[#E5E7EB] flex items-center justify-center shrink-0">
+                        <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center shrink-0">
                           <PmIcon className={`h-4 w-4 shrink-0 ${pm.iconColor}`} />
                         </div>
                         <div>
-                          <div className="font-bold text-[#0F172A]">{pm.label}</div>
-                          <div className="text-[11px] text-[#64748B] font-mono mt-0.5 tabular-nums">
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)]">{pm.label}</div>
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono mt-0.5 tabular-nums">
                             نسبة التحصيل: {pct.toFixed(1)}%
                           </div>
                         </div>
@@ -1573,11 +1573,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       onClick={() => setSelectedInvoice(invoice)}
                       className="cursor-pointer"
                     >
-                      <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {invoice.orderNumber}
                       </td>
-                      <td className="text-[#64748B] font-mono tabular-nums">{invoice.timestamp}</td>
-                      <td className="font-semibold text-[#0F172A]">{invoice.cashierName}</td>
+                      <td className="text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">{invoice.timestamp}</td>
+                      <td className="font-semibold text-[var(--md-sys-color-on-surface)]">{invoice.cashierName}</td>
                       <td>
                         {invoice.orderType === 'dine_in'
                           ? 'صالة'
@@ -1585,8 +1585,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           ? 'دليفري'
                           : 'تيك أواي'}
                       </td>
-                      <td className="font-mono text-[#334155]">{invoice.paymentMethod}</td>
-                      <td className="font-mono font-bold tabular-nums text-emerald-700">
+                      <td className="font-mono text-[var(--md-sys-color-on-surface-variant)]">{invoice.paymentMethod}</td>
+                      <td className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(invoice.total, currency, dialect)}
                       </td>
                       <td className="text-center" onClick={(e) => e.stopPropagation()}>
@@ -1594,7 +1594,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedInvoice(invoice)}
-                            className="px-2.5 py-1 rounded-[4px] bg-[#F4F5F7] hover:bg-[#E2E8F0] text-[#0F172A] border border-[#CBD5E1] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                            className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             فحص
                           </button>
@@ -1602,7 +1602,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteInvoice(invoice.id)}
-                              className="px-2.5 py-1 rounded-[4px] bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               حذف
                             </button>
@@ -1663,30 +1663,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       v.theoreticalQty > 0 ? (diffQty / v.theoreticalQty) * 100 : 0;
                     return (
                       <tr key={v.id}>
-                        <td className="font-bold text-[#0F172A]">{v.item}</td>
-                        <td className="font-mono font-semibold text-[#475569] tabular-nums">
+                        <td className="font-bold text-[var(--md-sys-color-on-surface)]">{v.item}</td>
+                        <td className="font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           {v.theoreticalQty} {v.unit}
                         </td>
-                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                        <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {v.actualQty} {v.unit}
                         </td>
                         <td className="font-mono font-bold tabular-nums">
                           {diffQty <= 0.01 ? (
                             <StatusIndicator tone="success" label="0.00 (مطابق)" />
                           ) : (
-                            <span className="text-rose-700">
+                            <span className="text-rose-700 dark:text-rose-400">
                               +{diffQty.toFixed(2)} {v.unit} ({diffPct.toFixed(1)}%)
                             </span>
                           )}
                         </td>
                         <td className="font-mono font-bold tabular-nums">
                           {diffCost <= 1 ? (
-                            <span className="text-emerald-700">0 ج.م</span>
+                            <span className="text-emerald-700 dark:text-emerald-400">0 ج.م</span>
                           ) : (
-                            <span className="text-rose-700">-{diffCost.toFixed(0)} ج.م</span>
+                            <span className="text-rose-700 dark:text-rose-400">-{diffCost.toFixed(0)} ج.م</span>
                           )}
                         </td>
-                        <td className="text-[#475569]">{v.reason}</td>
+                        <td className="text-[var(--md-sys-color-on-surface-variant)]">{v.reason}</td>
                       </tr>
                     );
                   })}
@@ -1699,11 +1699,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Waste vs Return to Stock */}
             <div className="md3-card p-5 space-y-4">
-              <div className="pb-2.5 border-b border-[#E0E0E0]">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">
+              <div className="pb-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
+                <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   تحليل المرتجعات: هالك فعلي مقابل مرتجع سليم للمخزن
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   يفصل بين الأصناف التي تلفت بعد دخولها التحضير وبين الأصناف التي أُلغيت وعادت للمخزن
                 </p>
               </div>
@@ -1714,14 +1714,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   value={formatCurrency(totalWasteCostValue, currency, dialect)}
                   footnote="تم خصمه نهائياً من المخزون ولا يعود للرف"
                   tone="danger"
-                  icon={<Flame className="h-4 w-4 text-rose-600" />}
+                  icon={<Flame className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
                 />
                 <MetricCell
                   label="مرتجع سليم للمخزن"
                   value={formatCurrency(totalReturnToStockValue, currency, dialect)}
                   footnote="إلغاء قبل التحضير — تمت إعادته لرصيد المخزن"
                   tone="success"
-                  icon={<RefreshCw className="h-4 w-4 text-emerald-600" />}
+                  icon={<RefreshCw className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
                 />
               </CarbonKpiGrid>
             </div>
@@ -1782,14 +1782,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : driverSettlements
                     ).map((drv, idx) => (
                       <tr key={idx}>
-                        <td className="font-bold text-[#0F172A]">{drv.driverName}</td>
+                        <td className="font-bold text-[var(--md-sys-color-on-surface)]">{drv.driverName}</td>
                         <td className="font-mono font-semibold tabular-nums">
                           {drv.ordersCount} {isGym ? 'مشترك' : 'أوردر'}
                         </td>
-                        <td className="font-mono text-sky-700 font-bold tabular-nums">
+                        <td className="font-mono text-sky-700 dark:text-sky-300 font-bold tabular-nums">
                           {drv.deliveryFeesTotal} ج.م
                         </td>
-                        <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                        <td className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {drv.cashToCollect} ج.م
                         </td>
                       </tr>
@@ -1805,16 +1805,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 0: THE 5 RECEIPTS & OWNER EMAIL */}
       {activeReportSubTab === 'five_receipts' && (
         <div className="md3-card p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--md-sys-color-outline-variant)]">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+              <div className="h-10 w-10 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
                 <Mail className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                   الإشعارات الرقابية المرسلة لبريد الإدارة العامة
                 </h3>
-                <span className="text-xs font-mono text-[#64748B]">{ownerEmail}</span>
+                <span className="text-xs font-mono text-[var(--md-sys-color-on-surface-variant)]">{ownerEmail}</span>
               </div>
             </div>
 
@@ -1823,7 +1823,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 type="button"
                 disabled={isSendingEmail}
                 onClick={() => handleDispatchAlertEmail(false)}
-                className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>
@@ -1838,7 +1838,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   setCopiedReport(true);
                   setTimeout(() => setCopiedReport(false), 2000);
                 }}
-                className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 h-9 px-4 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedReport ? 'تم النسخ' : 'نسخ التقرير'}
               </button>
@@ -1846,19 +1846,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           {/* Compact Settings Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#F8FAFC] p-4 rounded-2xl border border-[#E5E7EB]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[var(--md-sys-color-surface-container-low)] p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">البريد الإلكتروني للإدارة</label>
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">البريد الإلكتروني للإدارة</label>
               <input
                 type="email"
                 dir="ltr"
                 value={ownerEmail}
                 onChange={(e) => handleSaveEmail(e.target.value)}
-                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 حد الإرسال التلقائي (عدد البونات)
               </label>
               <input
@@ -1869,11 +1869,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onChange={(e) =>
                   setVoidOrdersThreshold(Math.max(1, parseInt(e.target.value) || 5))
                 }
-                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono font-bold text-rose-700 tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-bold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                 حد نسبة الخصم (%)
               </label>
               <input
@@ -1884,7 +1884,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onChange={(e) =>
                   setDiscountPctThreshold(Math.max(1, parseInt(e.target.value) || 10))
                 }
-                className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 font-mono font-bold text-[#0F172A] tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
@@ -1903,26 +1903,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={bon.id}
-                    className="rounded-2xl bg-[#F8FAFC] text-[#0F172A] p-3.5 border border-[#E5E7EB] flex flex-col justify-between text-[11px]"
+                    className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] p-3.5 border border-[var(--md-sys-color-outline-variant)] flex flex-col justify-between text-[11px]"
                   >
                     <div>
-                      <div className="flex items-center justify-between border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
-                        <span className="font-extrabold text-xs text-[#0F172A]">
+                      <div className="flex items-center justify-between border-b border-dashed border-[var(--md-sys-color-outline-variant)] pb-2 mb-2">
+                        <span className="font-extrabold text-xs text-[var(--md-sys-color-on-surface)]">
                           بون {idx + 1}
                         </span>
-                        <span className="font-mono font-bold text-[#475569] tabular-nums">
+                        <span className="font-mono font-bold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           #{bon.orderNumber}
                         </span>
                       </div>
 
-                      <div className="space-y-0.5 text-[11px] text-[#64748B] border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
+                      <div className="space-y-0.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)] border-b border-dashed border-[var(--md-sys-color-outline-variant)] pb-2 mb-2">
                         <div className="flex justify-between">
                           <span>الوقت:</span>
-                          <strong className="text-[#0F172A] font-mono tabular-nums">{bon.timestamp}</strong>
+                          <strong className="text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">{bon.timestamp}</strong>
                         </div>
                         <div className="flex justify-between">
                           <span>الكاشير:</span>
-                          <strong className="text-[#0F172A]">{bon.cashierName}</strong>
+                          <strong className="text-[var(--md-sys-color-on-surface)]">{bon.cashierName}</strong>
                         </div>
                       </div>
 
@@ -1930,9 +1930,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {bon.items.map((it, iIdx) => (
                           <div
                             key={iIdx}
-                            className="bg-white rounded-xl p-2 border border-[#E5E7EB]"
+                            className="bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl p-2 border border-[var(--md-sys-color-outline-variant)]"
                           >
-                            <div className="flex justify-between font-bold text-[#0F172A]">
+                            <div className="flex justify-between font-bold text-[var(--md-sys-color-on-surface)]">
                               <span>
                                 {it.quantity}× {it.product.nameEg || it.product.nameAr}
                               </span>
@@ -1941,7 +1941,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               </span>
                             </div>
                             {it.notes && (
-                              <div className="text-[10px] text-[#64748B] mt-0.5">
+                              <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                                 {it.notes}
                               </div>
                             )}
@@ -1950,16 +1950,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="border-t border-dashed border-[#CBD5E1] pt-2 space-y-1.5">
+                    <div className="border-t border-dashed border-[var(--md-sys-color-outline-variant)] pt-2 space-y-1.5">
                       {bon.discountAmount > 0 && (
-                        <div className="flex justify-between text-[11px] text-amber-700 font-bold font-mono tabular-nums">
+                        <div className="flex justify-between text-[11px] text-amber-700 dark:text-amber-300 font-bold font-mono tabular-nums">
                           <span>الخصم:</span>
                           <span>-{bon.discountAmount} ج.م</span>
                         </div>
                       )}
-                      <div className="flex justify-between items-center font-extrabold text-xs text-[#0F172A]">
+                      <div className="flex justify-between items-center font-extrabold text-xs text-[var(--md-sys-color-on-surface)]">
                         <span>الإجمالي:</span>
-                        <span className="font-mono text-sm text-rose-700 tabular-nums">
+                        <span className="font-mono text-sm text-rose-700 dark:text-rose-400 tabular-nums">
                           {bon.total.toFixed(0)} ج.م
                         </span>
                       </div>
@@ -1989,41 +1989,41 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               value={formatCurrency(netSales, currency, dialect)}
               footnote={`أوردرات: ${scaledOrdersCount} · متوسط البون: ${avgTicketValue.toFixed(0)} ج`}
               tone="success"
-              icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+              icon={<TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
             />
             <MetricCell
               label="معدل الإلغاء والحذف والمرتجع"
               value={`${totalCancellationEventsCount} عمليات (${cancellationRatePct.toFixed(1)}%)`}
               footnote={`قيمة الملغي: ${totalCancelledMoneyValue.toFixed(2)} ج.م · حد الإنذار: ${voidOrdersThreshold}`}
               tone={isHighVoidsAlert ? 'danger' : 'default'}
-              icon={<Ban className="h-4 w-4 text-rose-600" />}
+              icon={<Ban className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
             />
             <MetricCell
               label="معدل ونسبة الخصومات"
               value={`${formatCurrency(totalDiscountValue, currency, dialect)} (${discountRatePct.toFixed(1)}%)`}
               footnote={`فواتير بخصم: ${discountedOrders.length} · حد الإنذار: ${discountPctThreshold}%`}
               tone={isHighDiscountAlert ? 'warning' : 'default'}
-              icon={<Percent className="h-4 w-4 text-amber-600" />}
+              icon={<Percent className="h-4 w-4 text-amber-600 dark:text-amber-400" />}
             />
             <div className="p-4 space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-[#64748B] font-bold">
+              <div className="flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-bold">
                 <span>توزيع المبيعات حسب النوع</span>
-                <BarChart3 className="h-4 w-4 text-sky-600" />
+                <BarChart3 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               </div>
               <div className="space-y-1 text-xs pt-0.5">
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">الأصناف الرئيسية:</span>
-                  <strong className="font-mono text-[#0F172A] tabular-nums">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">الأصناف الرئيسية:</span>
+                  <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                     {mainMealsSalesTotal.toFixed(0)} ج.م
                   </strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">الطلبات والمشروبات:</span>
-                  <strong className="font-mono text-emerald-700 tabular-nums">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">الطلبات والمشروبات:</span>
+                  <strong className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {sandwichesAndDrinksSalesTotal.toFixed(0)} ج.م
                   </strong>
                 </div>
-                <div className="flex justify-between pt-1.5 border-t border-[#E5E7EB] text-[11px] font-mono tabular-nums text-[#64748B]">
+                <div className="flex justify-between pt-1.5 border-t border-[var(--md-sys-color-outline-variant)] text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                   <span>كاش: {cashSalesTotal.toFixed(0)} ج</span>
                   <span>
                     فيزا/انستا: {(cardSalesTotal + instapaySalesTotal).toFixed(0)} ج
@@ -2063,34 +2063,34 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </thead>
                 <tbody>
                   {refundedOrders.map((ord) => (
-                    <tr key={ord.id} className="bg-rose-50/40">
-                      <td className="font-mono font-bold text-rose-700 tabular-nums">
+                    <tr key={ord.id} className="bg-rose-50/40 dark:bg-rose-950/20">
+                      <td className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                         {ord.orderNumber}
                       </td>
-                      <td className="font-mono text-[#475569] tabular-nums">
+                      <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                         <div className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
+                          <Clock className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                           <span>{ord.timestamp}</span>
                         </div>
                       </td>
                       <td>
-                        <span className="font-bold text-rose-700 block">
+                        <span className="font-bold text-rose-700 dark:text-rose-400 block">
                           إلغاء واسترجاع فاتورة مطبوعة بالكامل
                         </span>
-                        <span className="text-[11px] text-[#64748B]">
+                        <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           {ord.items
                             .map((i) => `${i.product.nameEg} (×${i.quantity})`)
                             .join(' + ')}
                         </span>
                       </td>
-                      <td className="text-[#0F172A] font-semibold">
+                      <td className="text-[var(--md-sys-color-on-surface)] font-semibold">
                         {ord.refundReason || 'مرتجع فاتورة مطبوعة باعتماد المدير (PIN)'}
                       </td>
-                      <td className="text-[#334155]">{ord.cashierName}</td>
-                      <td className="text-[#475569] text-xs">
+                      <td className="text-[var(--md-sys-color-on-surface-variant)]">{ord.cashierName}</td>
+                      <td className="text-[var(--md-sys-color-on-surface-variant)] text-xs">
                         تمت معالجة المخزن
                       </td>
-                      <td className="font-mono font-extrabold text-rose-700 tabular-nums">
+                      <td className="font-mono font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">
                         {ord.total.toFixed(2)} ج.م
                       </td>
                     </tr>
@@ -2101,36 +2101,36 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       log.actionType === 'waste_item' || Boolean(log.isWaste);
                     return (
                       <tr key={log.id}>
-                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                        <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {log.orderNumber || 'أثناء الطلب'}
                         </td>
-                        <td className="font-mono text-[#475569] tabular-nums">
+                        <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           <div className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-[#94A3B8]" />
+                            <Clock className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                             <span>{log.timestamp}</span>
                           </div>
                         </td>
                         <td>
-                          <div className="font-bold text-[#0F172A]">
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)]">
                             {log.title || log.description}
                           </div>
                           {log.details && (
-                            <div className="text-[11px] text-[#64748B]">
+                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                               {log.details}
                             </div>
                           )}
                         </td>
-                        <td className="text-emerald-700 font-semibold">
+                        <td className="text-emerald-700 dark:text-emerald-400 font-semibold">
                           {log.reason || 'بدون سبب'}
                         </td>
-                        <td className="text-[#334155]">{log.cashierName}</td>
+                        <td className="text-[var(--md-sys-color-on-surface-variant)]">{log.cashierName}</td>
                         <td>
                           <StatusIndicator
                             tone={isWaste ? 'danger' : 'success'}
                             label={isWaste ? 'هالك (خصم من المخزن)' : 'رجع للمخزن سليم'}
                           />
                         </td>
-                        <td className="font-mono font-extrabold text-rose-700 tabular-nums">
+                        <td className="font-mono font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">
                           {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
                         </td>
                       </tr>
@@ -2178,24 +2178,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         : '0';
                     return (
                       <tr key={ord.id}>
-                        <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                        <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {ord.orderNumber}
                         </td>
-                        <td className="font-mono text-[#475569] tabular-nums">{ord.timestamp}</td>
-                        <td className="font-mono text-[#475569] tabular-nums">
+                        <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">{ord.timestamp}</td>
+                        <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           {ord.subtotal.toFixed(2)} ج.م
                         </td>
-                        <td className="font-mono font-bold text-rose-700 tabular-nums">
+                        <td className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                           -{ord.discountAmount.toFixed(2)} ج.م
                         </td>
-                        <td className="font-mono font-bold text-amber-700 tabular-nums">
+                        <td className="font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                           {pct}%
                         </td>
-                        <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                        <td className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {ord.total.toFixed(2)} ج.م
                         </td>
-                        <td className="text-[#334155]">{ord.cashierName}</td>
-                        <td className="text-[#475569]">
+                        <td className="text-[var(--md-sys-color-on-surface-variant)]">{ord.cashierName}</td>
+                        <td className="text-[var(--md-sys-color-on-surface-variant)]">
                           {ord.customerName || 'موافقة المدير (PIN)'}
                         </td>
                       </tr>
@@ -2230,29 +2230,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <tbody>
                 {cashierStats.map((cs, idx) => (
                   <tr key={idx}>
-                    <td className="font-bold text-[#0F172A]">{cs.name}</td>
-                    <td className="font-mono text-[#475569] tabular-nums">
+                    <td className="font-bold text-[var(--md-sys-color-on-surface)]">{cs.name}</td>
+                    <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {cs.ordersCount} فاتورة
                     </td>
-                    <td className="font-mono font-extrabold text-emerald-700 tabular-nums">
+                    <td className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                       {cs.totalSales.toFixed(2)} ج.م
                     </td>
                     <td className="font-mono font-bold tabular-nums">
                       <span
                         className={
-                          cs.voidsCount >= 3 ? 'text-rose-700' : 'text-[#334155]'
+                          cs.voidsCount >= 3 ? 'text-rose-700 dark:text-rose-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
                         }
                       >
                         {cs.voidsCount} مرات
                       </span>
                     </td>
-                    <td className="font-mono font-bold text-rose-700 tabular-nums">
+                    <td className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                       {cs.voidsValue.toFixed(2)} ج.م
                     </td>
-                    <td className="font-mono font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                       {cs.totalDiscounts.toFixed(2)} ج.م
                     </td>
-                    <td className="font-mono text-[#475569] tabular-nums">
+                    <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                       {cs.reprintsCount} نسخ مكررة
                     </td>
                   </tr>
@@ -2266,12 +2266,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SUB-TAB 2: SHIFT Z-REPORTS HISTORY */}
       {activeReportSubTab === 'z_reports' && (
         <div className="md3-card p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3.5 border-b border-[#E5E7EB]">
+          <div className="flex items-center justify-between pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
             <div>
-              <h3 className="font-extrabold text-[#0F172A] text-sm">
+              <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                 تقارير تقفيل الورديات اليومية المفصلة (المطلوب vs ما كتبه الكاشير)
               </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                 مقارنة تفصيلية باليوم والساعة لكل وردية توضح المبلغ المطلوب والمبلغ المسلم في الكاش والفيزا والمحافظ والمصاريف
               </p>
             </div>
@@ -2302,22 +2302,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div
                     key={rep.id}
-                    className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-3.5 text-xs"
+                    className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-3.5 text-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
                       <div>
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono font-extrabold text-[#0F172A] text-sm tabular-nums">
+                          <span className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] text-sm tabular-nums">
                             {rep.shiftNumber}
                           </span>
-                          <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                          <span className="text-[#0F172A] font-bold">
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-on-surface-variant)]">·</span>
+                          <span className="text-[var(--md-sys-color-on-surface)] font-bold">
                             {rep.cashierName}
                           </span>
-                          <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                          <span className="text-[#64748B]">{rep.branch}</span>
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-on-surface-variant)]">·</span>
+                          <span className="text-[var(--md-sys-color-on-surface-variant)]">{rep.branch}</span>
                         </div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5 font-mono tabular-nums">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 font-mono tabular-nums">
                           {rep.date} · {rep.ordersCount} فاتورة
                         </div>
                       </div>
@@ -2337,22 +2337,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-[11px] bg-white p-3 rounded-xl border border-[#E5E7EB]">
+                    <div className="grid grid-cols-3 gap-2 text-[11px] bg-[var(--md-sys-color-surface-container-lowest)] p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                       <div>
-                        <span className="text-[#64748B] block font-medium">عهدة بداية الوردية</span>
-                        <strong className="font-mono text-[#0F172A] tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block font-medium">عهدة بداية الوردية</span>
+                        <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {rep.openingCash.toFixed(2)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-[#64748B] block font-medium">إجمالي مبيعات الوردية</span>
-                        <strong className="font-mono text-[#0F172A] tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block font-medium">إجمالي مبيعات الوردية</span>
+                        <strong className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                           {rep.totalShiftSales.toFixed(2)} ج
                         </strong>
                       </div>
                       <div>
-                        <span className="text-[#64748B] block font-medium">المصاريف والنثرية</span>
-                        <strong className="font-mono text-rose-700 tabular-nums">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] block font-medium">المصاريف والنثرية</span>
+                        <strong className="font-mono text-rose-700 dark:text-rose-400 tabular-nums">
                           -{(rep.drawerPayouts || 0).toFixed(2)} ج
                         </strong>
                       </div>
@@ -2370,22 +2370,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         </thead>
                         <tbody>
                           <tr>
-                            <td className="font-bold text-[#0F172A]">
+                            <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                               الكاش الصافي بالدرج
                             </td>
-                            <td className="font-mono font-medium text-[#475569] tabular-nums">
+                            <td className="font-mono font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                               {rep.expectedCash.toFixed(2)} ج
                             </td>
-                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                            <td className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {rep.actualCashCounted.toFixed(2)} ج
                             </td>
                             <td
                               className={`font-mono font-bold tabular-nums ${
                                 Math.abs(rep.difference) < 0.01
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
                                   : rep.difference < 0
-                                  ? 'text-rose-700'
-                                  : 'text-amber-700'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {Math.abs(rep.difference) < 0.01
@@ -2397,22 +2397,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           </tr>
 
                           <tr>
-                            <td className="font-bold text-[#0F172A]">
+                            <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                               الفيزا (ماكينة الكارت)
                             </td>
-                            <td className="font-mono font-medium text-[#475569] tabular-nums">
+                            <td className="font-mono font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                               {rep.visaTotal.toFixed(2)} ج
                             </td>
-                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                            <td className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {actualVisa.toFixed(2)} ج
                             </td>
                             <td
                               className={`font-mono font-bold tabular-nums ${
                                 Math.abs(visaDiff) < 0.01
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
                                   : visaDiff < 0
-                                  ? 'text-rose-700'
-                                  : 'text-amber-700'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {Math.abs(visaDiff) < 0.01
@@ -2424,22 +2424,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           </tr>
 
                           <tr>
-                            <td className="font-bold text-[#0F172A]">
+                            <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                               إنستا باي والمحافظ
                             </td>
-                            <td className="font-mono font-medium text-[#475569] tabular-nums">
+                            <td className="font-mono font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                               {rep.instapayTotal.toFixed(2)} ج
                             </td>
-                            <td className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                            <td className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {actualInsta.toFixed(2)} ج
                             </td>
                             <td
                               className={`font-mono font-bold tabular-nums ${
                                 Math.abs(instaDiff) < 0.01
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
                                   : instaDiff < 0
-                                  ? 'text-rose-700'
-                                  : 'text-amber-700'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {Math.abs(instaDiff) < 0.01
@@ -2450,21 +2450,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             </td>
                           </tr>
 
-                          <tr className="bg-[#F8FAFC] font-extrabold">
-                            <td className="text-[#0F172A]">الإجمالي الكلي</td>
-                            <td className="font-mono text-[#0F172A] tabular-nums">
+                          <tr className="bg-[var(--md-sys-color-surface-container-low)] font-extrabold">
+                            <td className="text-[var(--md-sys-color-on-surface)]">الإجمالي الكلي</td>
+                            <td className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {totalExpected.toFixed(2)} ج
                             </td>
-                            <td className="font-mono text-[#0F172A] tabular-nums">
+                            <td className="font-mono text-[var(--md-sys-color-on-surface)] tabular-nums">
                               {totalActual.toFixed(2)} ج
                             </td>
                             <td
                               className={`font-mono tabular-nums ${
                                 Math.abs(totalDiff) < 0.01
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
                                   : totalDiff < 0
-                                  ? 'text-rose-700'
-                                  : 'text-amber-700'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {Math.abs(totalDiff) < 0.01
@@ -2479,16 +2479,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </div>
 
                     {(rep.extraExpensesTitle || rep.notes) && (
-                      <div className="text-[11px] text-[#334155] bg-white px-3 py-2 rounded-xl border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2">
                         {rep.extraExpensesTitle && (
                           <span>
-                            <strong className="text-rose-700">بيان المصاريف:</strong>{' '}
+                            <strong className="text-rose-700 dark:text-rose-400">بيان المصاريف:</strong>{' '}
                             {rep.extraExpensesTitle}
                           </span>
                         )}
                         {rep.notes && (
                           <span>
-                            <strong className="text-[#0F172A]">ملاحظات:</strong> {rep.notes}
+                            <strong className="text-[var(--md-sys-color-on-surface)]">ملاحظات:</strong> {rep.notes}
                           </span>
                         )}
                       </div>
@@ -2530,21 +2530,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <th>الأثر المالي</th>
                   </tr>
                 </thead>
-                <tbody className="text-[#334155]">
+                <tbody className="text-[var(--md-sys-color-on-surface-variant)]">
                   {scopedAuditLogs.map((log) => (
                     <tr key={log.id}>
-                      <td className="font-mono text-[#64748B] tabular-nums">{log.timestamp}</td>
-                      <td className="font-bold text-[#0F172A]">
+                      <td className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">{log.timestamp}</td>
+                      <td className="font-bold text-[var(--md-sys-color-on-surface)]">
                         {log.title || log.description}
                       </td>
-                      <td className="text-[#334155]">
+                      <td className="text-[var(--md-sys-color-on-surface-variant)]">
                         {log.details || log.description}
                       </td>
-                      <td className="text-emerald-700 font-semibold">
+                      <td className="text-emerald-700 dark:text-emerald-400 font-semibold">
                         {log.reason || '—'}
                       </td>
-                      <td className="text-[#64748B]">{log.cashierName}</td>
-                      <td className="font-mono font-bold text-rose-700 tabular-nums">
+                      <td className="text-[var(--md-sys-color-on-surface-variant)]">{log.cashierName}</td>
+                      <td className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                         {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
                       </td>
                     </tr>
@@ -2572,14 +2572,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               label="صافي إيرادات المبيعات (بعد الخصم)"
               value={formatCurrency(netSales, currency, dialect)}
               footnote={`إجمالي عدد الفواتير المكتملة: ${scaledOrdersCount}`}
-              icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+              icon={<TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
             />
             <MetricCell
               label="إجمالي تكلفة الخامات والمصروفات"
               value={formatCurrency(addMoney(totalExpenses, estimatedCogs), currency, dialect)}
               footnote="شامل تكلفة البضاعة والخامات والمصروفات التشغيلية"
               tone="danger"
-              icon={<Calculator className="h-4 w-4 text-rose-600" />}
+              icon={<Calculator className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
             />
             <MetricCell
               label="صافي الربح التشغيلي الحقيقي"
@@ -2596,15 +2596,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {userRole !== 'cashier' && activeReportSubTab === 'menu_engineering' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="md3-card p-5 space-y-4">
-            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[#E5E7EB]">
-              <div className="h-8 w-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
+              <div className="h-9 w-9 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <Flame className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="font-extrabold text-[#0F172A] text-sm">
+                <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                   الأصناف النجوم (الأعلى مبيعاً وربحية)
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   أصناف تحقق أعلى هامش ربح وتُطلب بكثرة
                 </p>
               </div>
@@ -2613,27 +2613,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {starProducts.map((item, idx) => (
                 <div
                   key={item.product.id}
-                  className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="h-8 w-8 rounded-xl bg-white text-[#0F172A] font-mono font-extrabold text-xs flex items-center justify-center border border-[#E5E7EB] tabular-nums shrink-0">
+                    <span className="h-8 w-8 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] font-mono font-extrabold text-xs flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] tabular-nums shrink-0">
                       #{idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <div className="font-bold text-[#0F172A] text-xs sm:text-sm truncate">
+                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm truncate">
                         {item.product.nameEg}
                       </div>
-                      <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 tabular-nums">
                         بيع: {item.product.price} ج · تكلفة: {item.product.cost} ج · هامش:{' '}
-                        <strong className="text-emerald-700">{item.profitMarginPct}%</strong>
+                        <strong className="text-emerald-700 dark:text-emerald-400">{item.profitMarginPct}%</strong>
                       </div>
                     </div>
                   </div>
                   <div className="text-left shrink-0">
-                    <div className="font-mono font-extrabold text-sm text-emerald-700 tabular-nums">
+                    <div className="font-mono font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
                       +{formatCurrency(item.totalProfitGenerated, currency, dialect)}
                     </div>
-                    <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                       {item.soldQty} {item.product.unit}
                     </div>
                   </div>
@@ -2643,15 +2643,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <div className="md3-card p-5 space-y-4">
-            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[#E5E7EB]">
-              <div className="h-8 w-8 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2.5 pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
+              <div className="h-9 w-9 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <AlertTriangle className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="font-extrabold text-[#0F172A] text-sm">
+                <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                   أصناف راكدة أو بطيئة الحركة
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   أصناف قليلة الحركة في الوردية — يُنصح بعمل عروض كومبو عليها
                 </p>
               </div>
@@ -2660,15 +2660,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {slowProducts.map((item) => (
                 <div
                   key={item.product.id}
-                  className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-[#0F172A] text-xs sm:text-sm truncate">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm truncate">
                       {item.product.nameEg}
                     </div>
-                    <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 tabular-nums">
                       الرصيد بالمخزن:{' '}
-                      <strong className="text-[#0F172A]">{item.product.stock}</strong> · هامش
+                      <strong className="text-[var(--md-sys-color-on-surface)]">{item.product.stock}</strong> · هامش
                       الربح: {item.profitMarginPct}%
                     </div>
                   </div>
@@ -2696,7 +2696,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowEmailPreviewModal(false)}
-              className="h-10 px-4 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إغلاق
             </button>
@@ -2704,7 +2704,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               type="button"
               disabled={isSendingEmail}
               onClick={() => handleDispatchAlertEmail(false)}
-              className="h-10 flex items-center gap-1.5 px-5 rounded-xl bg-[#0F172A] hover:bg-[#162032] disabled:opacity-60 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 flex items-center gap-1.5 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Send className="h-4 w-4" />
               <span>
@@ -2718,8 +2718,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-extrabold text-[#0F172A] flex items-center gap-1.5">
-              <Receipt className="h-4 w-4 text-[#475569]" />
+            <span className="font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+              <Receipt className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>البونات الخمسة المرفقة في الرسالة</span>
             </span>
             <button
@@ -2729,7 +2729,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 setCopiedReport(true);
                 setTimeout(() => setCopiedReport(false), 2000);
               }}
-              className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-emerald-700 font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 flex items-center gap-1.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-emerald-700 dark:text-emerald-400 font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedReport ? (
                 <>
@@ -2751,14 +2751,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               return (
                 <div
                   key={bon.id}
-                  className="rounded-2xl bg-[#F8FAFC] text-[#0F172A] p-3.5 border border-[#E5E7EB] flex flex-col justify-between text-[11px]"
+                  className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] p-3.5 border border-[var(--md-sys-color-outline-variant)] flex flex-col justify-between text-[11px]"
                 >
                   <div>
-                    <div className="flex items-center justify-between border-b border-dashed border-[#CBD5E1] pb-2 mb-2">
-                      <span className="font-extrabold text-xs text-[#0F172A]">
+                    <div className="flex items-center justify-between border-b border-dashed border-[var(--md-sys-color-outline)] pb-2 mb-2">
+                      <span className="font-extrabold text-xs text-[var(--md-sys-color-on-surface)]">
                         بون {idx + 1}
                       </span>
-                      <span className="font-mono font-bold text-[#475569] tabular-nums">
+                      <span className="font-mono font-bold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                         #{bon.orderNumber}
                       </span>
                     </div>
@@ -2773,8 +2773,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ))}
                     </div>
                   </div>
-                  <div className="border-t border-dashed border-[#CBD5E1] pt-2">
-                    <div className="flex justify-between font-extrabold text-rose-700 font-mono tabular-nums">
+                  <div className="border-t border-dashed border-[var(--md-sys-color-outline)] pt-2">
+                    <div className="flex justify-between font-extrabold text-rose-700 dark:text-rose-400 font-mono tabular-nums">
                       <span>الإجمالي:</span>
                       <span>{bon.total.toFixed(0)} ج.م</span>
                     </div>
@@ -2792,7 +2792,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </ModalShell>
 
-      {/* CARBON SIDE DRAWER: INVOICE LEDGER INSPECTOR */}
+      {/* MD3 SIDE DRAWER: INVOICE LEDGER INSPECTOR */}
       <SideDrawer
         isOpen={Boolean(selectedInvoice)}
         onClose={() => setSelectedInvoice(null)}
@@ -2813,7 +2813,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     onDeleteInvoice(selectedInvoice.id);
                     setSelectedInvoice(null);
                   }}
-                  className="h-9 px-3.5 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-9 px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حذف الفاتورة
                 </button>
@@ -2823,7 +2823,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedInvoice(null)}
-                className="h-9 px-4 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
               >
                 إغلاق
               </button>
@@ -2833,9 +2833,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       >
         {selectedInvoice && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-lg border border-[#E0E0E0] bg-white p-3.5 space-y-2">
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
-                <span className="font-bold text-[#0F172A]">بيانات المستند والقناة</span>
+            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-2">
+              <div className="flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] pb-2">
+                <span className="font-bold text-[var(--md-sys-color-on-surface)]">بيانات المستند والقناة</span>
                 <StatusIndicator
                   tone={selectedInvoice.status === 'refunded' ? 'danger' : 'success'}
                   label={selectedInvoice.status === 'refunded' ? 'فاتورة مسترجعة' : 'فاتورة معتمدة'}
@@ -2843,8 +2843,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div>
-                  <span className="text-[#64748B] block">القناة</span>
-                  <strong className="text-[#0F172A]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] block">القناة</span>
+                  <strong className="text-[var(--md-sys-color-on-surface)]">
                     {selectedInvoice.orderType === 'dine_in'
                       ? 'صالة'
                       : selectedInvoice.orderType === 'delivery'
@@ -2853,27 +2853,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#64748B] block">طريقة السداد</span>
-                  <strong className="font-mono text-[#0F172A]">{selectedInvoice.paymentMethod}</strong>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] block">طريقة السداد</span>
+                  <strong className="font-mono text-[var(--md-sys-color-on-surface)]">{selectedInvoice.paymentMethod}</strong>
                 </div>
                 {selectedInvoice.customerName && (
                   <div className="col-span-2">
-                    <span className="text-[#64748B] block">العميل</span>
-                    <strong className="text-[#0F172A]">
+                    <span className="text-[var(--md-sys-color-on-surface-variant)] block">العميل</span>
+                    <strong className="text-[var(--md-sys-color-on-surface)]">
                       {selectedInvoice.customerName}
                       {selectedInvoice.customerPhone ? ` · ${selectedInvoice.customerPhone}` : ''}
                     </strong>
                   </div>
                 )}
                 {selectedInvoice.refundReason && (
-                  <div className="col-span-2 text-rose-700 font-semibold">
+                  <div className="col-span-2 text-rose-700 dark:text-rose-400 font-semibold">
                     سبب المرتجع: {selectedInvoice.refundReason}
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="carbon-table-wrap bg-white">
+            <div className="carbon-table-wrap bg-[var(--md-sys-color-surface-container-lowest)]">
               <table className="carbon-table is-compact">
                 <thead>
                   <tr>
@@ -2889,11 +2889,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     return (
                       <tr key={idx}>
                         <td>
-                          <div className="font-bold text-[#0F172A]">
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)]">
                             {item.product.nameEg || item.product.nameAr}
                           </div>
                           {item.selectedVariantLabel && (
-                            <div className="text-[10px] text-[#64748B]">
+                            <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                               {item.selectedVariantLabel}
                             </div>
                           )}
@@ -2901,10 +2901,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         <td className="text-center font-mono tabular-nums font-bold">
                           {item.quantity}
                         </td>
-                        <td className="font-mono tabular-nums text-[#475569]">
+                        <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                           {formatCurrency(unitP, currency, dialect)}
                         </td>
-                        <td className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                        <td className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)]">
                           {formatCurrency(multiplyMoney(unitP, item.quantity), currency, dialect)}
                         </td>
                       </tr>
@@ -2914,15 +2914,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </table>
             </div>
 
-            <div className="rounded-lg border border-[#E0E0E0] bg-white p-3.5 space-y-1.5">
-              <div className="flex justify-between text-[#475569]">
+            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
+              <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                 <span>المجموع الفرعي</span>
                 <span className="font-mono tabular-nums font-bold">
                   {formatCurrency(selectedInvoice.subtotal, currency, dialect)}
                 </span>
               </div>
               {selectedInvoice.discountAmount > 0 && (
-                <div className="flex justify-between text-amber-700 font-semibold">
+                <div className="flex justify-between text-amber-700 dark:text-amber-300 font-semibold">
                   <span>الخصم</span>
                   <span className="font-mono tabular-nums">
                     -{formatCurrency(selectedInvoice.discountAmount, currency, dialect)}
@@ -2930,16 +2930,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
               )}
               {selectedInvoice.taxAmount > 0 && (
-                <div className="flex justify-between text-[#475569]">
+                <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                   <span>الضريبة (VAT)</span>
                   <span className="font-mono tabular-nums font-bold">
                     {formatCurrency(selectedInvoice.taxAmount, currency, dialect)}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between pt-2 border-t border-[#E0E0E0] text-sm font-extrabold text-[#0F172A]">
+              <div className="flex justify-between pt-2 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                 <span>الإجمالي النهائي</span>
-                <span className="font-mono tabular-nums text-emerald-700">
+                <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {formatCurrency(selectedInvoice.total, currency, dialect)}
                 </span>
               </div>

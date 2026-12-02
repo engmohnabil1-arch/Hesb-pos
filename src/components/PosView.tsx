@@ -31,6 +31,7 @@ import { getSectorCategoryLabels } from '../data/sectorsCatalog';
 import { isDemoTransactionsClearedFor } from '../services/resetService';
 import {
   getSectorScopedHubStorageKey,
+  notifySectorHubChanged,
   readEncryptedOrPlainHubState,
   readSectorScopedHubState,
   writeSectorScopedHubState,
@@ -422,7 +423,11 @@ export const PosView: React.FC<PosViewProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem(heldOrdersStorageKey, JSON.stringify(heldOrders));
+      const serialized = JSON.stringify(heldOrders);
+      if (localStorage.getItem(heldOrdersStorageKey) !== serialized) {
+        localStorage.setItem(heldOrdersStorageKey, serialized);
+        notifySectorHubChanged(heldOrdersStorageKey);
+      }
     } catch (_e) {}
   }, [heldOrders, heldOrdersStorageKey]);
 
@@ -439,7 +444,9 @@ export const PosView: React.FC<PosViewProps> = ({
         if (Array.isArray(parsed)) return parsed;
       }
     } catch (_e) {}
-    return isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_LOYALTY_CUSTOMERS;
+    return isDemoTransactionsClearedFor(businessType, propSalonGenderMode)
+      ? []
+      : INITIAL_LOYALTY_CUSTOMERS;
   });
 
   useEffect(() => {
@@ -453,12 +460,20 @@ export const PosView: React.FC<PosViewProps> = ({
         }
       }
     } catch (_e) {}
-    setLoyaltyCustomers(isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_LOYALTY_CUSTOMERS);
-  }, [loyaltyStorageKey, businessType]);
+    setLoyaltyCustomers(
+      isDemoTransactionsClearedFor(businessType, propSalonGenderMode)
+        ? []
+        : INITIAL_LOYALTY_CUSTOMERS
+    );
+  }, [loyaltyStorageKey, businessType, propSalonGenderMode]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(loyaltyStorageKey, JSON.stringify(loyaltyCustomers));
+      const serialized = JSON.stringify(loyaltyCustomers);
+      if (localStorage.getItem(loyaltyStorageKey) !== serialized) {
+        localStorage.setItem(loyaltyStorageKey, serialized);
+        notifySectorHubChanged(loyaltyStorageKey);
+      }
     } catch (_e) {}
   }, [loyaltyCustomers, loyaltyStorageKey]);
   const [isComboLoyaltyOpen, setIsComboLoyaltyOpen] = useState(false);
@@ -2101,11 +2116,7 @@ export const PosView: React.FC<PosViewProps> = ({
         <button
           type="button"
           onClick={() => setMobilePosTab('catalog')}
-          className={`flex-1 h-10 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            mobilePosTab === 'catalog'
-              ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E5E7EB]'
-              : 'text-[#64748B] hover:text-[#0F172A]'
-          }`}
+          className={`flex-1 h-9 ${mobilePosTab === 'catalog' ? 'is-active' : ''}`}
         >
           <LayoutGrid className="h-4 w-4" />
           <span>{isEn ? 'Products & Menu' : 'قائمة المنتجات'}</span>
@@ -2113,31 +2124,27 @@ export const PosView: React.FC<PosViewProps> = ({
         <button
           type="button"
           onClick={() => setMobilePosTab('cart')}
-          className={`flex-1 h-10 flex items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            mobilePosTab === 'cart'
-              ? 'bg-[#0F172A] text-white'
-              : 'text-[#64748B] hover:text-[#0F172A]'
-          }`}
+          className={`flex-1 h-9 ${mobilePosTab === 'cart' ? 'is-active' : ''}`}
         >
           <ShoppingCart className="h-4 w-4" />
           <span>{isEn ? 'Order Cart' : 'سلة البيع'}</span>
           {cart.length > 0 && (
-            <span className="rounded-md bg-emerald-600 text-white px-2 py-0.5 text-xs font-bold font-mono tabular-nums">
+            <span className="rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums">
               {cart.reduce((s, i) => s + i.quantity, 0)}
             </span>
           )}
         </button>
       </div>
 
-      {/* TOP FULL-WIDTH SEARCH & QUICK COMMAND BAR */}
+      {/* TOP FULL-WIDTH M3 SEARCH & QUICK COMMAND BAR */}
       <div
-        className={`shrink-0 rounded-[6px] border border-[#CBD5E1] bg-white p-2 space-y-2 shadow-[0_1px_0_#CBD5E1] ${
+        className={`shrink-0 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-2 space-y-2 shadow-xs ${
           mobilePosTab === 'cart' ? 'hidden lg:block' : ''
         }`}
       >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B] pointer-events-none" />
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -2145,14 +2152,14 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-10 sm:h-11 rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] pr-10 pl-32 text-xs sm:text-sm font-bold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-emerald-600 focus:bg-white"
+              className="w-full h-10 sm:h-11 rounded-full pr-10 pl-32 text-xs sm:text-sm font-bold focus:outline-none"
             />
-            <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="h-8 w-8 rounded-[4px] flex items-center justify-center text-[#64748B] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="h-8 w-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="h-4 w-4" />
@@ -2163,7 +2170,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? 'Scan barcode or scale item' : 'مسح باركود الصنف أو الميزان'}
-                  className="h-8 sm:h-9 px-3 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-8 sm:h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-xs font-bold text-[var(--md-sys-color-on-primary)] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Scan className="h-4 w-4" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
@@ -2176,13 +2183,13 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 heldOrders.length > 0
-                  ? 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
-                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <PauseCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              <PauseCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span className="font-mono tabular-nums">
                 {isEn ? `Held (${heldOrders.length})` : `المعلقة (${heldOrders.length})`}
               </span>
@@ -2192,10 +2199,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRefundModal}
-                className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'Refund / Return' : 'استرجاع جزئي أو استبدال'}
               >
-                <RotateCcw className="h-4 w-4 shrink-0 text-rose-600" />
+                <RotateCcw className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{isEn ? 'Refund' : 'مرتجع'}</span>
               </button>
             )}
@@ -2204,10 +2211,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
                 title={isEn ? 'X-Report' : 'تقرير X للوردية'}
               >
-                <Receipt className="h-4 w-4 shrink-0 text-[#475569]" />
+                <Receipt className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
                 <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
               </button>
             )}
@@ -2219,20 +2226,20 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast('تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3500);
               }}
-              className="h-10 sm:h-11 px-3 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-bold text-[#0F172A] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
               title={isEn ? 'Open Cash Drawer (F12)' : 'فتح درج النقدية (F12)'}
             >
-              <Coins className="h-4 w-4 text-emerald-600 shrink-0" />
+              <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{isEn ? 'Drawer' : 'الدرج'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-              className={`h-10 sm:h-11 px-3 rounded-[6px] border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 isMoreToolsOpen
-                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                  : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
               title="أدوات وعمليات إضافية"
             >
@@ -2245,24 +2252,24 @@ export const PosView: React.FC<PosViewProps> = ({
         {/* Live Barcode Scan / Cash Drawer Feedback Banner */}
         {scanFeedback && (
           <div
-            className={`rounded-[6px] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border ${
+            className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border ${
               scanFeedback.type === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-rose-50 border-rose-300 text-rose-900'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
             }`}
           >
             <div className="flex items-center gap-2">
               {scanFeedback.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               ) : (
-                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
               )}
               <span>{scanFeedback.message}</span>
             </div>
             <button
               type="button"
               onClick={() => setScanFeedback(null)}
-              className="text-[#64748B] hover:text-[#0F172A] cursor-pointer p-1"
+              className="text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer p-1"
               aria-label="إغلاق التنبيه"
             >
               <X className="h-4 w-4" />
@@ -2271,15 +2278,15 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {checkoutError && (
-          <div className="rounded-[6px] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border bg-rose-50 border-rose-300 text-rose-900">
+          <div className="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between border bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/60 text-rose-900 dark:text-rose-200">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>{checkoutError}</span>
             </div>
             <button
               type="button"
               onClick={() => setCheckoutError(null)}
-              className="text-rose-600 hover:text-rose-900 cursor-pointer p-1"
+              className="text-rose-600 dark:text-rose-300 hover:text-rose-900 cursor-pointer p-1"
               aria-label="إغلاق تنبيه الفاتورة"
             >
               <X className="h-4 w-4" />
@@ -2288,12 +2295,12 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {drawerKickToast && (
-          <div className="rounded-[6px] bg-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between">
+          <div className="rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Coins className="h-4 w-4 text-emerald-100" />
+              <Coins className="h-4 w-4" />
               <span>{drawerKickToast}</span>
             </div>
-            <span className="font-mono text-xs bg-white/20 px-2 py-0.5 rounded-[4px] font-bold">
+            <span className="font-mono text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
               ESC/POS
             </span>
           </div>
@@ -2303,7 +2310,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* Operations & Quick Tools Modal */}
       {isMoreToolsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
           onClick={() => setIsMoreToolsOpen(false)}
           dir="rtl"
         >
@@ -2311,45 +2318,45 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="أدوات وعمليات الكاشير السريعة"
-            className="w-full max-w-sm rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-2xl space-y-2.5 text-right"
+            className="w-full max-w-sm rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-4 shadow-2xl space-y-2.5 text-right"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <SlidersHorizontal className="h-4 w-4 text-emerald-700" />
+            <div className="flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] pb-2.5">
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
                 <span>أدوات وعمليات الكاشير</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMoreToolsOpen(false)}
                 aria-label="إغلاق"
-                className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 max-h-[70vh] overflow-y-auto">
               <button
                 type="button"
                 onClick={() => {
                   setIsMoreToolsOpen(false);
                   setIsTouchModeLarge((prev) => !prev);
                 }}
-                className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer ${
+                className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-xs font-bold transition cursor-pointer ${
                   isTouchModeLarge
-                    ? 'bg-amber-50 border-amber-300 text-amber-950'
-                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
-                <div className="h-9 w-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                   <Monitor className="h-4 w-4" />
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-slate-900">
+                  <div className="font-bold">
                     {isTouchModeLarge ? 'إيقاف وضع اللمس الكبير' : 'تكبير بطاقات الأصناف للمس'}
                   </div>
-                  <div className="text-[11px] text-slate-500 font-medium">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     تكبير أزرار الأصناف للشاشات اللمسية
                   </div>
                 </div>
@@ -2362,16 +2369,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     setIsMoreToolsOpen(false);
                     setIsSpecialHubOpen((prev) => !prev);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
                     <SlidersHorizontal className="h-4 w-4" />
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold">
                       {isSpecialHubOpen ? 'إخفاء أدوات النشاط التخصصي' : 'عرض أدوات النشاط التخصصي'}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                       الخدمات والأدوات المخصصة للنشاط الحالي
                     </div>
                   </div>
@@ -2386,14 +2393,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     setComboLoyaltyInitialTab('combos');
                     setIsComboLoyaltyOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                     <Flame className="h-4 w-4" />
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">عروض الكومبو التلقائية</div>
-                    <div className="text-[11px] text-slate-500 font-medium">
+                    <div className="font-bold">عروض الكومبو التلقائية</div>
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                       باقات وعروض الخصم التلقائي
                     </div>
                   </div>
@@ -2407,16 +2414,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     setIsMoreToolsOpen(false);
                     setIs86ManageMode((prev) => !prev);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 font-mono font-bold text-xs tabular-nums">
+                  <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-mono font-bold text-xs tabular-nums">
                     86
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold">
                       {is86ManageMode ? 'إنهاء وضع إيقاف الأصناف' : 'إيقاف صنف نفد اليوم مؤقتاً'}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                       تعطيل أو إعادة تفعيل بيع صنف مؤقتاً
                     </div>
                   </div>
@@ -2430,14 +2437,14 @@ export const PosView: React.FC<PosViewProps> = ({
                   setPayoutError('');
                   setIsPayoutModalOpen(true);
                 }}
-                className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
               >
-                <div className="h-9 w-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
                   <Wallet className="h-4 w-4" />
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-slate-900">صرف نثرية من الدرج</div>
-                  <div className="text-[11px] text-slate-500 font-medium">
+                  <div className="font-bold">صرف نثرية من الدرج</div>
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     سحب مصروف نقدي أثناء الوردية
                   </div>
                 </div>
@@ -2450,14 +2457,14 @@ export const PosView: React.FC<PosViewProps> = ({
                   setComboLoyaltyInitialTab('loyalty');
                   setIsComboLoyaltyOpen(true);
                 }}
-                className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
               >
-                <div className="h-9 w-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <Coins className="h-4 w-4" />
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-slate-900">محفظة نقاط الولاء</div>
-                  <div className="text-[11px] text-slate-500 font-medium">
+                  <div className="font-bold">محفظة نقاط الولاء</div>
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     استعلام واستبدال نقاط العملاء
                   </div>
                 </div>
@@ -2469,14 +2476,14 @@ export const PosView: React.FC<PosViewProps> = ({
                   setIsMoreToolsOpen(false);
                   setIsCdsOpen(true);
                 }}
-                className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
               >
-                <div className="h-9 w-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-xl bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <Monitor className="h-4 w-4" />
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-slate-900">شاشة عرض العميل (CDS)</div>
-                  <div className="text-[11px] text-slate-500 font-medium">
+                  <div className="font-bold">شاشة عرض العميل (CDS)</div>
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     عرض تفاصيل الطلب والـ QR للعميل
                   </div>
                 </div>
@@ -2489,16 +2496,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     setIsMoreToolsOpen(false);
                     onPreviewLastOrder(lastOrder);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/40 px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
                     <Receipt className="h-4 w-4" />
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold">
                       معاينة / واتساب آخر بون ({lastOrder.orderNumber})
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                       عرض تفاصيل البون أو إرساله واتساب للعميل
                     </div>
                   </div>
@@ -2512,16 +2519,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     setIsMoreToolsOpen(false);
                     onReprintOrder(lastOrder);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-3 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                     <Printer className="h-4 w-4" />
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-900">
+                    <div className="font-bold">
                       إعادة طباعة آخر بون ({lastOrder.orderNumber})
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                       طباعة نسخة مكررة بموافقة المدير
                     </div>
                   </div>
@@ -2536,14 +2543,14 @@ export const PosView: React.FC<PosViewProps> = ({
                     setEditingPosProduct(null);
                     setIsQuickAddOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-3 text-xs font-bold text-emerald-900 transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-2xl bg-[var(--md-sys-color-primary-container)] hover:opacity-95 border border-[var(--md-sys-color-primary)]/30 px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-primary-container)] transition cursor-pointer"
                 >
-                  <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
                     <Plus className="h-4 w-4 stroke-[2.5]" />
                   </div>
                   <div className="text-right">
                     <div className="font-bold">إضافة صنف جديد للمنيو</div>
-                    <div className="text-[11px] text-emerald-700 font-medium">
+                    <div className="text-[11px] opacity-85 font-medium">
                       إضافة صنف أو باركود جديد مباشرة
                     </div>
                   </div>
@@ -2556,10 +2563,10 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across all screen sizes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
-      {/* RIGHT SIDE (RTL Col 1): Enterprise Cart & Payment Ticket (4-5 cols) */}
+      {/* RIGHT SIDE (RTL Col 1): M3 Cart & Payment Ticket (4-5 cols) */}
       <div
         id="pos-checkout-panel"
-        className={`lg:col-span-5 xl:col-span-4 pos-polaris-dock text-[#0F172A] p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:col-span-5 xl:col-span-4 pos-polaris-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
@@ -2735,15 +2742,15 @@ export const PosView: React.FC<PosViewProps> = ({
         {isSpecialHubOpen &&
           hasSpecialSectorHub && (
           <div className="shrink-0 max-h-[45%] overflow-y-auto">
-            <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-200 mb-2">
+            <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] text-xs font-bold border border-[var(--md-sys-color-outline-variant)] mb-2">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-slate-700" />
+                <SlidersHorizontal className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
                 <span>لوحة خدمات وأدوات النشاط التخصصي</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSpecialHubOpen(false)}
-                className="text-xs font-bold text-rose-700 hover:text-rose-800 px-2.5 py-1 rounded-lg hover:bg-rose-50 cursor-pointer flex items-center gap-1"
+                className="text-xs font-bold text-rose-700 dark:text-rose-300 hover:opacity-90 px-3 py-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer flex items-center gap-1 transition-colors"
               >
                 <X className="h-3.5 w-3.5" />
                 <span>إغلاق اللوحة</span>
@@ -2861,11 +2868,11 @@ export const PosView: React.FC<PosViewProps> = ({
           }).length;
 
           return (
-            <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2.5 flex flex-col gap-2">
+            <div className="shrink-0 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-2.5 flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span className="text-xs font-bold text-slate-600 shrink-0 ml-1 flex items-center gap-1.5">
-                    <Scissors className={`h-4 w-4 ${isEffectiveWomen ? 'text-rose-600' : 'text-slate-700'}`} />
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0 ml-1 flex items-center gap-1.5">
+                    <Scissors className={`h-4 w-4 ${isEffectiveWomen ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--md-sys-color-primary)]'}`} />
                     <span>{isEffectiveWomen ? 'المختصة:' : 'الكرسي:'}</span>
                   </span>
                   {chairsList.map((chair) => {
@@ -2875,12 +2882,10 @@ export const PosView: React.FC<PosViewProps> = ({
                         key={chair.id}
                         type="button"
                         onClick={() => setActiveSalonStylist(chair.id)}
-                        className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
+                        className={`h-9 px-3.5 rounded-full text-xs font-bold transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
                           isSelected
-                            ? isEffectiveWomen
-                              ? 'bg-rose-700 text-white border-rose-700'
-                              : 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-[var(--md-sys-color-primary)]/40'
+                            : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                         }`}
                       >
                         <span>{chair.label}</span>
@@ -2893,11 +2898,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsSalonBookingsModalOpen(true)}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      isEffectiveWomen
-                        ? 'bg-rose-700 hover:bg-rose-800 text-white'
-                        : 'bg-slate-900 hover:bg-slate-800 text-white'
-                    }`}
+                    className="h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95"
                   >
                     <Calendar className="h-4 w-4" />
                     <span>
@@ -2906,7 +2907,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         : 'حجوزات العرايس والعربون'}
                     </span>
                     {pendingBookingsCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-white text-[11px] font-mono tabular-nums font-bold">
+                      <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-mono tabular-nums font-bold">
                         {pendingBookingsCount}
                       </span>
                     )}
@@ -2916,9 +2917,9 @@ export const PosView: React.FC<PosViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsSalonCommissionModalOpen(true)}
-                      className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 whitespace-nowrap"
+                      className="h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] whitespace-nowrap"
                     >
-                      <Coins className="h-4 w-4 text-emerald-600" />
+                      <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       <span>عمولات الكراسي</span>
                     </button>
                   )}
@@ -2965,7 +2966,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* Modal: Held / Parked Orders */}
       {showHeldOrdersModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
           onClick={() => setShowHeldOrdersModal(false)}
           dir="rtl"
         >
@@ -2973,13 +2974,13 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="الفواتير المعلقة مؤقتاً"
-            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-2xl text-xs space-y-4"
+            className="w-full max-w-md rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-5 shadow-2xl text-xs space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center gap-2">
-                <PauseCircle className="h-4 w-4 text-amber-600" />
-                <h3 className="font-extrabold text-[#0F172A] text-sm tabular-nums">
+                <PauseCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm tabular-nums">
                   الفواتير المعلقة مؤقتاً ({heldOrders.length})
                 </h3>
               </div>
@@ -2987,14 +2988,14 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={() => setShowHeldOrdersModal(false)}
                 aria-label="إغلاق"
-                className="h-8 w-8 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {heldOrders.length === 0 ? (
-              <div className="py-8 text-center text-slate-600 font-bold">
+              <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)] font-bold">
                 لا توجد فواتير معلقة حالياً. يمكنك تعليق أي فاتورة من زر «تعليق البون» بالأسفل.
               </div>
             ) : (
@@ -3002,18 +3003,18 @@ export const PosView: React.FC<PosViewProps> = ({
                 {heldOrders.map((h) => (
                   <div
                     key={h.id}
-                    className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between"
+                    className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between"
                   >
                     <div>
-                      <div className="font-bold text-slate-900 text-xs">{h.label}</div>
-                      <div className="text-[10px] font-medium text-slate-500 tabular-nums">
+                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">{h.label}</div>
+                      <div className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                         {h.time} · {h.items.length} أصناف · {formatCurrency(h.total, currency, dialect)}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRestoreHeldOrder(h)}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
+                      className="flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
                     >
                       <PlayCircle className="h-3.5 w-3.5" />
                       <span>استرجاع</span>
@@ -3026,10 +3027,10 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Petty Cash / Drawer Payout + Live Expense Correction & Reversal (مصروف نثرية من الدرج وتصحيح الأخطاء) */}
+      {/* Modal: Petty Cash / Drawer Payout + Live Expense Correction & Reversal */}
       {isPayoutModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
           onClick={() => {
             setIsPayoutModalOpen(false);
             setEditingExpenseId(null);
@@ -3041,20 +3042,20 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="مصروفات الدرج اليومية وتصحيح المبالغ المسجلة"
-            className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl text-xs overflow-hidden my-auto"
+            className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl text-xs overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                   <Wallet className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#0F172A] text-sm">
+                  <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                     مصروفات الدرج اليومية وتصحيح المبالغ المسجلة
                   </h3>
-                  <p className="text-[11px] font-medium text-[#64748B]">
+                  <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                     سجّل مصروفات اليوم من الدرج، أو صحّح أي مبلغ أُدخل بالخطأ حتى بعد تسميعه في الإدارة
                   </p>
                 </div>
@@ -3067,7 +3068,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   setEditingExpenseId(null);
                   setPayoutSuccessMsg('');
                 }}
-                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] border border-[#E5E7EB] flex items-center justify-center transition cursor-pointer"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -3075,16 +3076,16 @@ export const PosView: React.FC<PosViewProps> = ({
 
             <div className="p-5 space-y-5 overflow-y-auto flex-1">
               {payoutSuccessMsg && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold flex items-center justify-between gap-2">
+                <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-bold flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{payoutSuccessMsg}</span>
                   </div>
                   <button
                     type="button"
                     aria-label="إغلاق التنبيه"
                     onClick={() => setPayoutSuccessMsg('')}
-                    className="text-emerald-700 hover:text-emerald-950 p-1 cursor-pointer"
+                    className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 p-1 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -3094,20 +3095,20 @@ export const PosView: React.FC<PosViewProps> = ({
               {/* 1. Form to Add New Drawer Expense */}
               <form
                 onSubmit={handlePayoutSubmit}
-                className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3"
+                className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-4 space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                    <Plus className="h-4 w-4 text-emerald-600" />
+                  <h4 className="font-bold text-[var(--md-sys-color-on-surface)] text-xs flex items-center gap-1.5">
+                    <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span>تسجيل مصروف جديد خارج من الدرج الآن:</span>
                   </h4>
-                  <span className="text-[10px] font-medium text-slate-500">
+                  <span className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                     يُخصم آلياً من نقدية الدرج ويسمّع في الإدارة
                   </span>
                 </div>
 
                 <div>
-                  <label htmlFor="pos-payout-title" className="block text-slate-800 font-bold mb-1">
+                  <label htmlFor="pos-payout-title" className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                     بيان المصروف (صرفت في إيه؟):
                   </label>
                   <input
@@ -3117,13 +3118,13 @@ export const PosView: React.FC<PosViewProps> = ({
                     placeholder="مثال: شراء ثلج للبار / لبن طازج / أكياس سفري / صيانة"
                     value={payoutTitle}
                     onChange={(e) => setPayoutTitle(e.target.value)}
-                    className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-emerald-600"
+                    className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-bold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label htmlFor="pos-payout-amount" className="block text-slate-800 font-bold mb-1">
+                    <label htmlFor="pos-payout-amount" className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                       المبلغ المسحوب (ج.م):
                     </label>
                     <input
@@ -3135,11 +3136,11 @@ export const PosView: React.FC<PosViewProps> = ({
                       placeholder="150"
                       value={payoutAmount}
                       onChange={(e) => setPayoutAmount(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-mono font-bold tabular-nums text-sm focus:outline-none focus:border-emerald-600"
+                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono font-bold tabular-nums text-sm focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="pos-payout-paid-to" className="block text-slate-800 font-bold mb-1">
+                    <label htmlFor="pos-payout-paid-to" className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                       المستلم / المورد (اختياري):
                     </label>
                     <input
@@ -3148,14 +3149,14 @@ export const PosView: React.FC<PosViewProps> = ({
                       placeholder="اسم المستلم أو المورد"
                       value={payoutPaidTo}
                       onChange={(e) => setPayoutPaidTo(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-emerald-600"
+                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-bold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
 
                 {!canPayoutDirectly && (
                   <div>
-                    <label htmlFor="pos-payout-pin" className="block text-slate-900 font-bold mb-1">
+                    <label htmlFor="pos-payout-pin" className="block text-[var(--md-sys-color-on-surface)] font-bold mb-1">
                       باسورد مدير الفرع أو المالك لاعتماد السحب من الدرج (PIN):
                     </label>
                     <input
@@ -3166,13 +3167,13 @@ export const PosView: React.FC<PosViewProps> = ({
                       placeholder="••••"
                       value={payoutPin}
                       onChange={(e) => setPayoutPin(e.target.value.replace(/\D/g, ''))}
-                      className="w-full rounded-lg bg-white border border-amber-300 px-3 py-2 text-center font-mono text-base tracking-widest text-slate-900 focus:outline-none focus:border-emerald-600"
+                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-amber-400/70 px-3 py-2 text-center font-mono text-base tracking-widest text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 )}
 
                 {payoutError && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-400 text-rose-700 font-bold">
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-400 dark:border-rose-800 text-rose-700 dark:text-rose-200 font-bold">
                     {payoutError}
                   </div>
                 )}
@@ -3180,7 +3181,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer"
+                    className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer"
                   >
                     + تأكيد الصرف وخصمه من الدرج
                   </button>
@@ -3188,23 +3189,23 @@ export const PosView: React.FC<PosViewProps> = ({
               </form>
 
               {/* 2. Live Ledger of Today's Recorded Drawer Expenses with Edit/Correction & Reversal */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] pb-2.5">
                   <div>
-                    <h4 className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 tabular-nums">
+                    <h4 className="font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm flex items-center gap-1.5 tabular-nums">
                       <span>سجل مصروفات الدرج المسجلة اليوم ({shiftDrawerExpenses.length})</span>
                     </h4>
-                    <p className="text-[10px] font-medium text-slate-500 mt-0.5">
+                    <p className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                       لو غلطت في رقم بعد ما سمع في الإدارة، اضغط «تصحيح المبلغ» أو «إلغاء واسترداد للدرج» وهيعدّل الدرج والإدارة معاً فوراً
                     </p>
                   </div>
-                  <div className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-bold font-mono tabular-nums text-xs">
+                  <div className="px-3 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold font-mono tabular-nums text-xs">
                     الإجمالي: {formatCurrency(shiftDrawerExpenses.reduce((s, e) => s + e.amount, 0), currency, dialect)}
                   </div>
                 </div>
 
                 {shiftDrawerExpenses.length === 0 ? (
-                  <div className="py-6 text-center text-slate-500 font-bold text-xs bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                  <div className="py-6 text-center text-[var(--md-sys-color-on-surface-variant)] font-bold text-xs bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl border border-dashed border-[var(--md-sys-color-outline-variant)]">
                     لا توجد مصروفات مسجلة من درج الكاشير حتى الآن في هذه الوردية.
                   </div>
                 ) : (
@@ -3215,23 +3216,23 @@ export const PosView: React.FC<PosViewProps> = ({
                       return (
                         <div
                           key={exp.id}
-                          className={`rounded-xl border p-3 transition-all ${
+                          className={`rounded-2xl border p-3 transition-all ${
                             isBeingEdited
-                              ? 'border-amber-400 bg-amber-50/50'
-                              : 'border-slate-200 bg-slate-50/70 hover:bg-slate-50'
+                              ? 'border-amber-400 bg-amber-50/40 dark:bg-amber-950/30'
+                              : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]'
                           }`}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="space-y-0.5">
-                              <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                              <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs flex items-center gap-1.5 flex-wrap">
                                 <span>{exp.title}</span>
                                 {exp.isEdited && exp.originalAmount !== undefined && (
-                                  <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold tabular-nums">
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-[10px] font-bold tabular-nums">
                                     تم تصحيحه (كان {exp.originalAmount} ج.م)
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] font-medium text-slate-500">
+                              <div className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                                 {exp.paidTo ? `المستلم: ${exp.paidTo} · ` : ''}
                                 الاعتماد: {exp.approvedBy}
                                 {exp.lastEditedAt ? ` · آخر تعديل: ${exp.lastEditedAt}` : ''}
@@ -3239,7 +3240,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             </div>
 
                             <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                              <span className="font-mono font-bold tabular-nums text-sm text-rose-700 bg-white px-2.5 py-1 rounded-lg border border-rose-200">
+                              <span className="font-mono font-bold tabular-nums text-sm text-rose-700 dark:text-rose-300 bg-[var(--md-sys-color-surface-container-low)] px-2.5 py-1 rounded-xl border border-rose-200 dark:border-rose-800/60">
                                 {formatCurrency(exp.amount, currency, dialect)}
                               </span>
 
@@ -3258,7 +3259,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   setEditExpensePin('');
                                   setEditExpenseError('');
                                 }}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-900 hover:text-white border border-amber-400/50 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-600 text-amber-900 dark:text-amber-200 hover:text-white border border-amber-400/50 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
                                 title="تصحيح المبلغ إذا تم إدخاله بالخطأ"
                               >
                                 <Edit3 className="h-3.5 w-3.5" />
@@ -3278,7 +3279,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   setEditExpensePin('');
                                   setEditExpenseError('');
                                 }}
-                                className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
                                 title="إلغاء المصروف واسترداد قيمته لدرج الكاشير"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -3289,21 +3290,21 @@ export const PosView: React.FC<PosViewProps> = ({
 
                           {/* Inline Correction / Cancellation Box */}
                           {isBeingEdited && (
-                            <div className="mt-3 pt-3 border-t border-amber-300/80 space-y-2.5 bg-white rounded-lg p-3 border">
+                            <div className="mt-3 pt-3 border-t border-amber-300/60 dark:border-amber-800/60 space-y-2.5 bg-[var(--md-sys-color-surface-container-low)] rounded-xl p-3 border">
                               {editExpenseMode === 'edit' ? (
                                 <>
-                                  <div className="flex items-center justify-between text-amber-900 font-bold text-[11px]">
+                                  <div className="flex items-center justify-between text-amber-900 dark:text-amber-200 font-bold text-[11px]">
                                     <span className="tabular-nums">
                                       تصحيح مبلغ المصروف (المسجل حالياً: {exp.amount} ج.م)
                                     </span>
-                                    <span className="text-[10px] text-slate-500">
+                                    <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                                       سيتم تعديل الدرج وتقرير الإدارة تلقائياً
                                     </span>
                                   </div>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <div>
-                                      <label htmlFor="pos-edit-expense-amount" className="block text-[10px] font-bold text-slate-700 mb-1">
+                                      <label htmlFor="pos-edit-expense-amount" className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                                         المبلغ الصحيح الفعلي (ج.م):
                                       </label>
                                       <input
@@ -3313,11 +3314,11 @@ export const PosView: React.FC<PosViewProps> = ({
                                         step="any"
                                         value={editExpenseAmount}
                                         onChange={(e) => setEditExpenseAmount(e.target.value)}
-                                        className="w-full rounded-lg bg-amber-50/50 border-2 border-amber-400 px-3 py-1.5 font-mono font-bold tabular-nums text-sm text-slate-900 focus:outline-none"
+                                        className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border-2 border-amber-400 px-3 py-1.5 font-mono font-bold tabular-nums text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none"
                                       />
                                     </div>
                                     <div>
-                                      <label htmlFor="pos-edit-expense-title" className="block text-[10px] font-bold text-slate-700 mb-1">
+                                      <label htmlFor="pos-edit-expense-title" className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                                         البيان الصحيح:
                                       </label>
                                       <input
@@ -3325,13 +3326,13 @@ export const PosView: React.FC<PosViewProps> = ({
                                         type="text"
                                         value={editExpenseTitle}
                                         onChange={(e) => setEditExpenseTitle(e.target.value)}
-                                        className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 font-bold text-xs text-slate-900 focus:outline-none focus:border-emerald-600"
+                                        className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 font-bold text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                       />
                                     </div>
                                   </div>
 
                                   <div>
-                                    <label htmlFor="pos-edit-expense-reason" className="block text-[10px] font-bold text-slate-700 mb-1">
+                                    <label htmlFor="pos-edit-expense-reason" className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                                       سبب التصحيح (يُحفظ في سجل الرقابة):
                                     </label>
                                     <div className="flex flex-wrap gap-1 mb-1.5">
@@ -3344,10 +3345,10 @@ export const PosView: React.FC<PosViewProps> = ({
                                           key={rChip}
                                           type="button"
                                           onClick={() => setEditExpenseReason(rChip)}
-                                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
+                                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
                                             editExpenseReason === rChip
-                                              ? 'bg-slate-900 text-white border-slate-900'
-                                              : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                                              ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent'
+                                              : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
                                           }`}
                                         >
                                           {rChip}
@@ -3360,17 +3361,17 @@ export const PosView: React.FC<PosViewProps> = ({
                                       value={editExpenseReason}
                                       onChange={(e) => setEditExpenseReason(e.target.value)}
                                       placeholder="اكتب سبب تعديل المبلغ..."
-                                      className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                     />
                                   </div>
                                 </>
                               ) : (
                                 <>
-                                  <div className="text-rose-800 font-bold text-[11px] tabular-nums">
+                                  <div className="text-rose-800 dark:text-rose-300 font-bold text-[11px] tabular-nums">
                                     إلغاء هذا المصروف ({exp.amount} ج.م) واسترداد مبلغه لرصيد الدرج وإلغاؤه من الإدارة:
                                   </div>
                                   <div>
-                                    <label htmlFor="pos-delete-expense-reason" className="block text-[10px] font-bold text-slate-700 mb-1">
+                                    <label htmlFor="pos-delete-expense-reason" className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                                       سبب الإلغاء:
                                     </label>
                                     <div className="flex flex-wrap gap-1 mb-1.5">
@@ -3383,10 +3384,10 @@ export const PosView: React.FC<PosViewProps> = ({
                                           key={rChip}
                                           type="button"
                                           onClick={() => setEditExpenseReason(rChip)}
-                                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
+                                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
                                             editExpenseReason === rChip
                                               ? 'bg-rose-700 text-white border-rose-700'
-                                              : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                                              : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
                                           }`}
                                         >
                                           {rChip}
@@ -3398,7 +3399,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                       type="text"
                                       value={editExpenseReason}
                                       onChange={(e) => setEditExpenseReason(e.target.value)}
-                                      className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                     />
                                   </div>
                                 </>
@@ -3406,7 +3407,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                               {!canPayoutDirectly && (
                                 <div>
-                                  <label htmlFor="pos-edit-expense-pin" className="block text-[10px] font-bold text-slate-900 mb-1">
+                                  <label htmlFor="pos-edit-expense-pin" className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                                     باسورد مدير الفرع أو المالك لاعتماد التصحيح:
                                   </label>
                                   <input
@@ -3418,13 +3419,13 @@ export const PosView: React.FC<PosViewProps> = ({
                                     onChange={(e) =>
                                       setEditExpensePin(e.target.value.replace(/\D/g, ''))
                                     }
-                                    className="w-full rounded-lg bg-slate-50 border border-amber-300 px-3 py-1.5 text-center font-mono text-sm tracking-widest text-slate-900 focus:outline-none focus:border-emerald-600"
+                                    className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-amber-400/70 px-3 py-1.5 text-center font-mono text-sm tracking-widest text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                   />
                                 </div>
                               )}
 
                               {editExpenseError && (
-                                <div className="p-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-bold text-[11px]">
+                                <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 font-bold text-[11px]">
                                   {editExpenseError}
                                 </div>
                               )}
@@ -3433,7 +3434,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setEditingExpenseId(null)}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+                                  className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-[11px] cursor-pointer"
                                 >
                                   تراجع
                                 </button>
@@ -3498,7 +3499,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                     }
                                     setEditingExpenseId(null);
                                   }}
-                                  className={`px-4 py-1.5 rounded-lg text-white font-bold text-[11px] cursor-pointer ${
+                                  className={`px-4 py-1.5 rounded-full text-white font-bold text-[11px] cursor-pointer ${
                                     editExpenseMode === 'edit'
                                       ? 'bg-amber-600 hover:bg-amber-700'
                                       : 'bg-rose-600 hover:bg-rose-700'
@@ -3520,7 +3521,7 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+            <div className="px-5 py-3 bg-[var(--md-sys-color-surface-container-low)] border-t border-[var(--md-sys-color-outline-variant)] flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -3528,7 +3529,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   setEditingExpenseId(null);
                   setPayoutSuccessMsg('');
                 }}
-                className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer"
+                className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs cursor-pointer"
               >
                 إغلاق النافذة
               </button>
@@ -3693,10 +3694,10 @@ export const PosView: React.FC<PosViewProps> = ({
         }}
       />
 
-      {/* Modal: Partial Refund & Instant Item Exchange (المرتجع الجزئي والاستبدال الذكي - F9) */}
+      {/* Modal: Partial Refund & Instant Item Exchange */}
       {isPartialRefundOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-5"
           onClick={() => setIsPartialRefundOpen(false)}
           dir="rtl"
         >
@@ -3704,20 +3705,20 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="نظام المرتجع الجزئي والاستبدال الفوري"
-            className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl text-xs overflow-hidden"
+            className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl text-xs overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Pinned Top Header */}
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                   <RotateCcw className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] truncate">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
                     نظام المرتجع الجزئي والاستبدال الفوري (F9)
                   </h3>
-                  <p className="text-[11px] text-[#64748B] font-medium truncate">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium truncate">
                     اختر الصنف والكمية المراد إرجاعها لاسترداد قيمتها نقداً أو استبدالها بصنف آخر
                   </p>
                 </div>
@@ -3726,7 +3727,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsPartialRefundOpen(false)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-[#E5E7EB] font-bold text-xs transition cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition cursor-pointer shrink-0"
               >
                 <X className="h-4 w-4 stroke-[2.5]" />
                 <span>إغلاق</span>
@@ -3763,14 +3764,14 @@ export const PosView: React.FC<PosViewProps> = ({
               if (!targetRefundOrder) {
                 return (
                   <>
-                    <div className="py-12 px-4 text-center text-slate-500 font-bold flex-1">
+                    <div className="py-12 px-4 text-center text-[var(--md-sys-color-on-surface-variant)] font-bold flex-1">
                       لا توجد فواتير مسجلة حتى الآن لإجراء مرتجع أو استبدال عليها.
                     </div>
-                    <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 flex justify-end shrink-0">
+                    <div className="border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-5 py-3 flex justify-end shrink-0">
                       <button
                         type="button"
                         onClick={() => setIsPartialRefundOpen(false)}
-                        className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer"
+                        className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs cursor-pointer"
                       >
                         إغلاق النافذة
                       </button>
@@ -3823,42 +3824,42 @@ export const PosView: React.FC<PosViewProps> = ({
                   {/* Scrollable Modal Body */}
                   <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
                     {refundErrorMsg && (
-                      <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                      <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 font-bold flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                         <span>{refundErrorMsg}</span>
                       </div>
                     )}
                     {refundSuccessMsg && (
-                      <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         <span>{refundSuccessMsg}</span>
                       </div>
                     )}
                     {isOrderFullyReturned && (
-                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs">
+                      <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-bold text-xs">
                         تم استرجاع هذه الفاتورة بالكامل مسبقاً — لا توجد كميات متبقية للمرتجع أو الاستبدال.
                       </div>
                     )}
 
                     {/* Multi-Invoice Search & Payment Method Filter */}
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                    <div className="bg-[var(--md-sys-color-surface-container-low)] p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div className="relative sm:col-span-2">
-                          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                           <input
                             type="text"
                             aria-label="بحث برقم البون أو الوقت أو العميل"
                             value={refundOrderSearch}
                             onChange={(e) => setRefundOrderSearch(e.target.value)}
                             placeholder="ابحث برقم البون (مثال: 104) أو الوقت أو اسم/هاتف العميل..."
-                            className="w-full rounded-lg bg-white border border-slate-200 pr-8 pl-3 py-2 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
+                            className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] pr-8 pl-3 py-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                           />
                         </div>
                         <select
                           aria-label="تصفية الفواتير حسب طريقة الدفع"
                           value={refundPaymentFilter}
                           onChange={(e) => setRefundPaymentFilter(e.target.value)}
-                          className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                          className="rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         >
                           <option value="all">كل طرق الدفع ({allAvailableOrders.length})</option>
                           <option value="cash">فواتير نقدي (كاش)</option>
@@ -3878,7 +3879,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             setRefundSuccessMsg('');
                             setRefundErrorMsg('');
                           }}
-                          className="flex-1 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                          className="flex-1 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         >
                           {filteredRefundOrders.slice(0, 40).map((ord) => (
                             <option key={ord.id} value={ord.id}>
@@ -3909,7 +3910,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             setRefundQuantities(allMap);
                             setRefundErrorMsg('');
                           }}
-                          className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-[11px] whitespace-nowrap transition cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-[11px] whitespace-nowrap transition cursor-pointer"
                         >
                           تحديد المتبقي بالكامل (مرتجع كلي)
                         </button>
@@ -3917,26 +3918,26 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
 
                     {/* Invoice Header & Quick Payment Method Correction */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)] p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                       <div>
-                        <span className="text-slate-500">رقم الفاتورة المرجعية: </span>
-                        <strong className="font-mono tabular-nums text-slate-900 text-sm">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)]">رقم الفاتورة المرجعية: </span>
+                        <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] text-sm">
                           {targetRefundOrder.orderNumber}
                         </strong>
-                        <span className="text-[10px] text-slate-500 mr-2 tabular-nums">
+                        <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] mr-2 tabular-nums">
                           ({targetRefundOrder.timestamp})
                         </span>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                           إجمالي الفاتورة:{' '}
-                          <strong className="font-mono tabular-nums text-slate-900">
+                          <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                             {formatCurrency(targetRefundOrder.total, currency, dialect)}
                           </strong>
                         </div>
                       </div>
 
                       {/* Modify Payment Method of Past Invoice */}
-                      <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-600">
+                      <div className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)]">
+                        <span className="text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                           تعديل طريقة دفع البون:
                         </span>
                         {(['cash', 'card', 'instapay'] as const).map((pm) => {
@@ -3973,10 +3974,10 @@ export const PosView: React.FC<PosViewProps> = ({
                                   `تم تعديل طريقة دفع الفاتورة (${targetRefundOrder.orderNumber}) إلى (${pmLabel}) وتحديث تقارير الوردية!`
                                 );
                               }}
-                              className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                                 isCurrentPm
-                                  ? 'bg-slate-900 text-white'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                                  : 'bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]'
                               }`}
                             >
                               {pmLabel}
@@ -3987,16 +3988,16 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
 
                     {/* Activity-Specific Return Reason Selector & Condition */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[var(--md-sys-color-surface-container-low)] p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                       <div>
-                        <label htmlFor="pos-refund-reason-select" className="block text-[11px] font-bold text-slate-700 mb-1">
+                        <label htmlFor="pos-refund-reason-select" className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                           سبب المرتجع أو الاستبدال:
                         </label>
                         <select
                           id="pos-refund-reason-select"
                           value={refundReason || activityRefundReasons[0]}
                           onChange={(e) => setRefundReason(e.target.value)}
-                          className="w-full rounded-lg bg-white border border-slate-200 p-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                          className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         >
                           {activityRefundReasons.map((rsn, idx) => (
                             <option key={idx} value={rsn}>
@@ -4006,17 +4007,17 @@ export const PosView: React.FC<PosViewProps> = ({
                         </select>
                       </div>
                       <div>
-                        <span className="block text-[11px] font-bold text-slate-700 mb-1">
+                        <span className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                           حالة الأصناف المرتجعة للمخزن:
                         </span>
                         <div className="grid grid-cols-2 gap-1.5">
                           <button
                             type="button"
                             onClick={() => setRefundCondition('restock')}
-                            className={`py-2 px-2 rounded-lg font-bold text-[11px] border cursor-pointer ${
+                            className={`py-2 px-2 rounded-full font-bold text-[11px] border cursor-pointer ${
                               refundCondition === 'restock'
                                 ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                             }`}
                           >
                             إعادة للمخزن السليم
@@ -4024,10 +4025,10 @@ export const PosView: React.FC<PosViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setRefundCondition('waste')}
-                            className={`py-2 px-2 rounded-lg font-bold text-[11px] border cursor-pointer ${
+                            className={`py-2 px-2 rounded-full font-bold text-[11px] border cursor-pointer ${
                               refundCondition === 'waste'
                                 ? 'bg-rose-600 text-white border-rose-600'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                                : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                             }`}
                           >
                             تسجيل كـ تالف / هالك
@@ -4048,7 +4049,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             <th className="text-center">قيمة المرتجع</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200 bg-white">
+                        <tbody>
                           {targetRefundOrder.items.map((item, idx) => {
                             const maxReturnable = getMaxReturnableForLine(idx);
                             const alreadyReturned = Math.max(
@@ -4059,11 +4060,11 @@ export const PosView: React.FC<PosViewProps> = ({
                             const uPrice = getCartItemUnitPrice(item);
                             const dTitle = getCartItemDisplayTitle(item);
                             return (
-                              <tr key={idx} className={rQty > 0 ? 'bg-rose-50/40' : ''}>
-                                <td className="p-2.5 font-bold text-slate-900">
+                              <tr key={idx} className={rQty > 0 ? 'bg-rose-50/40 dark:bg-rose-950/30' : ''}>
+                                <td className="p-2.5 font-bold text-[var(--md-sys-color-on-surface)]">
                                   <div>{dTitle}</div>
                                   {alreadyReturned > 0 && (
-                                    <div className="text-[10px] font-semibold text-amber-700">
+                                    <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                       مسترجع سابقاً: {alreadyReturned} · المتبقي: {maxReturnable}
                                     </div>
                                   )}
@@ -4075,7 +4076,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   {uPrice.toFixed(2)} ج.م
                                 </td>
                                 <td className="p-2.5 text-center">
-                                  <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg p-1 border border-slate-200">
+                                  <div className="inline-flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container)] rounded-full p-1 border border-[var(--md-sys-color-outline-variant)]">
                                     <button
                                       type="button"
                                       disabled={rQty <= 0}
@@ -4086,11 +4087,11 @@ export const PosView: React.FC<PosViewProps> = ({
                                           [idx]: Math.max(0, (prev[idx] || 0) - 1),
                                         }))
                                       }
-                                      className="h-6 w-6 rounded-md bg-white hover:bg-slate-200 disabled:opacity-40 text-slate-900 font-bold cursor-pointer"
+                                      className="h-6 w-6 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-40 text-[var(--md-sys-color-on-surface)] font-bold cursor-pointer"
                                     >
                                       -
                                     </button>
-                                    <span className="w-8 text-center font-mono font-bold tabular-nums text-slate-900">
+                                    <span className="w-8 text-center font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
                                       {rQty}
                                     </span>
                                     <button
@@ -4106,13 +4107,13 @@ export const PosView: React.FC<PosViewProps> = ({
                                           ),
                                         }))
                                       }
-                                      className="h-6 w-6 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold cursor-pointer"
+                                      className="h-6 w-6 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold cursor-pointer"
                                     >
                                       +
                                     </button>
                                   </div>
                                 </td>
-                                <td className="p-2.5 text-center font-mono font-bold tabular-nums text-rose-700">
+                                <td className="p-2.5 text-center font-mono font-bold tabular-nums text-rose-700 dark:text-rose-300">
                                   {(rQty * uPrice).toFixed(2)} ج.م
                                 </td>
                               </tr>
@@ -4123,12 +4124,12 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
 
                     {/* Direct 1-Step Item Swap / Exchange Calculator */}
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5">
+                    <div className="rounded-2xl border border-emerald-300/70 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/25 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-emerald-900 text-xs">
+                        <span className="font-bold text-emerald-900 dark:text-emerald-200 text-xs">
                           استبدال مباشر بصنف بديل (مع حساب فرق السعر تلقائياً):
                         </span>
-                        <span className="text-[10px] font-medium text-slate-500">
+                        <span className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           اختر الصنف البديل لإتمام الاستبدال فوراً
                         </span>
                       </div>
@@ -4139,7 +4140,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             aria-label="اختيار الصنف البديل الجديد"
                             value={exchangeProductId}
                             onChange={(e) => setExchangeProductId(e.target.value)}
-                            className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                            className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                           >
                             <option value="">— اختر الصنف البديل الجديد من القائمة —</option>
                             {products
@@ -4152,7 +4153,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           </select>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <label htmlFor="pos-exchange-qty" className="text-[11px] font-bold text-slate-700 shrink-0">
+                          <label htmlFor="pos-exchange-qty" className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)] shrink-0">
                             الكمية:
                           </label>
                           <input
@@ -4161,7 +4162,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             min="1"
                             value={exchangeQty}
                             onChange={(e) => setExchangeQty(Math.max(1, Number(e.target.value) || 1))}
-                            className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-center font-mono font-bold tabular-nums text-xs text-slate-900 focus:outline-none focus:border-emerald-600"
+                            className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-2 text-center font-mono font-bold tabular-nums text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                           />
                         </div>
                       </div>
@@ -4194,29 +4195,29 @@ export const PosView: React.FC<PosViewProps> = ({
                           );
 
                         return (
-                          <div className="p-3 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="p-3 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="space-y-0.5 text-[11px]">
                               <div>
                                 قيمة المرتجع:{' '}
-                                <strong className="font-mono tabular-nums text-rose-700">
+                                <strong className="font-mono tabular-nums text-rose-700 dark:text-rose-300">
                                   {effectiveRefundVal.toFixed(2)} ج.م
                                 </strong>{' '}
                                 | قيمة البديل ({replacementProd.nameEg} ×{exchangeQty}):{' '}
-                                <strong className="font-mono tabular-nums text-slate-900">
+                                <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                                   {replacementTotal.toFixed(2)} ج.م
                                 </strong>
                               </div>
                               <div className="font-bold text-xs tabular-nums">
                                 {netDiff > 0 ? (
-                                  <span className="text-slate-900">
+                                  <span className="text-[var(--md-sys-color-on-surface)]">
                                     المطلوب تحصيله من العميل (فرق سعر): +{netDiff.toFixed(2)} ج.م
                                   </span>
                                 ) : netDiff < 0 ? (
-                                  <span className="text-emerald-700">
+                                  <span className="text-emerald-700 dark:text-emerald-400">
                                     المطلوب رده للعميل من الدرج: {Math.abs(netDiff).toFixed(2)} ج.م
                                   </span>
                                 ) : (
-                                  <span className="text-emerald-700">
+                                  <span className="text-emerald-700 dark:text-emerald-400">
                                     استبدال متكافئ (فرق السعر = 0.00 ج.م)
                                   </span>
                                 )}
@@ -4296,7 +4297,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                   })`
                                 );
                               }}
-                              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs shrink-0 cursor-pointer"
+                              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs shrink-0 cursor-pointer"
                             >
                               إتمام الاستبدال الفوري
                             </button>
@@ -4306,12 +4307,12 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="border-t border-slate-200 bg-slate-50 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+                  <div className="border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center justify-between sm:block">
-                      <span className="text-slate-500 font-bold text-[11px] block">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] font-bold text-[11px] block">
                         إجمالي قيمة الأصناف المرتجعة:
                       </span>
-                      <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-rose-700">
+                      <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-rose-700 dark:text-rose-300">
                         {formatCurrency(totalRefundVal, currency, dialect)}
                       </span>
                     </div>
@@ -4347,9 +4348,9 @@ export const PosView: React.FC<PosViewProps> = ({
                             totalReturned: totalRefundVal,
                           });
                         }}
-                        className="px-3.5 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs flex items-center gap-1.5 border border-slate-300 transition cursor-pointer"
+                        className="px-3.5 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold text-xs flex items-center gap-1.5 border border-[var(--md-sys-color-outline-variant)] transition cursor-pointer"
                       >
-                        <Printer className="h-3.5 w-3.5 text-slate-700" />
+                        <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                         <span>طباعة إشعار مرتجع</span>
                       </button>
 
@@ -4422,7 +4423,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             )} ج.م وتحديث الرصيد المخزني بنجاح!`
                           );
                         }}
-                        className="px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
+                        className="px-4 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
                       >
                         استرداد نقدي للعميل
                       </button>
@@ -4482,7 +4483,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           setRefundQuantities({});
                           setIsPartialRefundOpen(false);
                         }}
-                        className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
+                        className="px-4 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-40 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition cursor-pointer"
                       >
                         تحويل لرصيد استبدال بالفاتورة
                       </button>
@@ -4490,7 +4491,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsPartialRefundOpen(false)}
-                        className="px-3.5 py-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
+                        className="px-3.5 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs transition cursor-pointer"
                       >
                         إغلاق
                       </button>
@@ -4508,35 +4509,35 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* ========================================================================= */}
       {isSalonBookingsModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           onClick={() => setIsSalonBookingsModalOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="دفتر حجوزات الصالون والعربون"
-            className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+            className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] rounded-3xl border border-[var(--md-sys-color-outline-variant)] shadow-2xl w-full max-w-4xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <span className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   salonGenderMode === 'women_salon'
-                    ? 'bg-rose-50 border-rose-200 text-rose-700'
-                    : 'bg-[#0F172A] border-[#0F172A] text-emerald-400'
+                    ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                    : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
                 }`}>
-                  <Calendar className="h-4 w-4" />
+                  <Calendar className="h-5 w-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                     {salonGenderMode === 'men_barber'
                       ? 'دفتر حجوزات العرسان VIP واستلام العربون'
                       : salonGenderMode === 'women_salon'
                       ? 'دفتر حجوزات العرايس وجلسات البروتين والصبغة (العربون والمتبقي)'
                       : 'دفتر حجوزات الصالون والبيوتي سنتر (العربون وتحصيل المتبقي)'}
                   </h3>
-                  <p className="text-[11px] text-[#64748B] font-medium">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     استلم العربون في الكاشير، أو حصّل باقي الحساب يوم المناسبة، أو أرسل تأكيد واتساب
                   </p>
                 </div>
@@ -4545,18 +4546,18 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsSalonBookingsModalOpen(false)}
-                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] flex items-center justify-center cursor-pointer shrink-0"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/40">
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
               {/* Quick Add Booking Form */}
-              <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Plus className="h-3.5 w-3.5 text-emerald-600" />
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-3">
+                <h4 className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                  <Plus className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>تسجيل حجز جديد (عريس / عروسة / بروتين / مناسبة)</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -4566,7 +4567,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={newBookingClient}
                     onChange={(e) => setNewBookingClient(e.target.value)}
                     placeholder="اسم العميل / العروسة..."
-                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                    className="px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <input
                     type="tel"
@@ -4574,7 +4575,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={newBookingPhone}
                     onChange={(e) => setNewBookingPhone(e.target.value)}
                     placeholder="رقم الواتساب (010...)"
-                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                    className="px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <input
                     type="text"
@@ -4586,7 +4587,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         ? 'الباكدج (مثال: باكدج عريس VIP)'
                         : 'الخدمة (مثال: باكج عروسة / بروتين برازيلي)'
                     }
-                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                    className="px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <input
                     type="text"
@@ -4594,7 +4595,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={newBookingDate}
                     onChange={(e) => setNewBookingDate(e.target.value)}
                     placeholder="الموعد (مثال: الخميس 7 م)"
-                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                    className="px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <input
                     type="number"
@@ -4602,7 +4603,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     value={newBookingTotal}
                     onChange={(e) => setNewBookingTotal(e.target.value)}
                     placeholder="إجمالي الباكدج (ج.م)"
-                    className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold tabular-nums text-slate-900 focus:outline-none focus:border-emerald-600"
+                    className="px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -4611,7 +4612,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       value={newBookingDeposit}
                       onChange={(e) => setNewBookingDeposit(e.target.value)}
                       placeholder="العربون المدفوع"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs font-mono font-bold tabular-nums text-slate-900 focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                     <button
                       type="button"
@@ -4644,7 +4645,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         setNewBookingService('');
                         setNewBookingDate('');
                       }}
-                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                      className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
                     >
                       حفظ
                     </button>
@@ -4661,34 +4662,34 @@ export const PosView: React.FC<PosViewProps> = ({
                     return (
                       <div
                         key={bk.id}
-                        className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                        className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                           bk.status === 'completed'
-                            ? 'bg-emerald-50/50 border-emerald-200'
-                            : 'bg-white border-slate-200'
+                            ? 'bg-emerald-50/40 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60'
+                            : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)]'
                         }`}
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-bold text-slate-900">
+                            <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                               {bk.clientName}
                             </span>
-                            <span className="text-[11px] font-medium text-slate-500">
+                            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                               · {bk.appointmentDate} · {bk.stylist}
                             </span>
                             {bk.status === 'completed' ? (
-                              <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold whitespace-nowrap shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-[10px] font-bold whitespace-nowrap shrink-0">
                                 مكتمل وخالص الحساب
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[10px] font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
                                 متبقي عند الحضور: {remainingAmount} ج.م
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-medium text-slate-600">
+                          <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                             {bk.serviceTitle} — الإجمالي:{' '}
-                            <strong className="text-slate-900 font-mono tabular-nums">{bk.totalPrice} ج.م</strong> · العربون المدفوع:{' '}
-                            <strong className="text-emerald-700 font-mono tabular-nums">{bk.depositPaid} ج.م</strong>
+                            <strong className="text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">{bk.totalPrice} ج.م</strong> · العربون المدفوع:{' '}
+                            <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{bk.depositPaid} ج.م</strong>
                           </p>
                         </div>
 
@@ -4725,9 +4726,9 @@ export const PosView: React.FC<PosViewProps> = ({
                                 setCustomerPhone(bk.phone);
                                 setIsSalonBookingsModalOpen(false);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold cursor-pointer flex items-center gap-1"
                             >
-                              <Banknote className="h-3.5 w-3.5 text-amber-700" />
+                              <Banknote className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                               <span>تسجيل العربون ({bk.depositPaid} ج)</span>
                             </button>
                           )}
@@ -4769,7 +4770,7 @@ export const PosView: React.FC<PosViewProps> = ({
                                 );
                                 setIsSalonBookingsModalOpen(false);
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
                             >
                               تحصيل المتبقي ({remainingAmount} ج)
                             </button>
@@ -4782,7 +4783,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             )}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-bold flex items-center gap-1"
                           >
                             <span>واتساب</span>
                           </a>
@@ -4801,7 +4802,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* ========================================================================= */}
       {isSalonCommissionModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
           onClick={() => setIsSalonCommissionModalOpen(false)}
           dir="rtl"
         >
@@ -4809,19 +4810,19 @@ export const PosView: React.FC<PosViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="تصفية يومية وعمولات الكراسي والمختصين"
-            className="bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl w-full max-w-3xl overflow-hidden my-auto"
+            className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] rounded-3xl border border-[var(--md-sys-color-outline-variant)] shadow-2xl w-full max-w-3xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#F8FAFC] border-b border-[#E5E7EB] px-5 py-4 flex items-center justify-between">
+            <div className="bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center">
-                  <Coins className="h-4 w-4" />
+                <span className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center">
+                  <Coins className="h-5 w-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                     تصفية يومية وعمولات الكراسي والمختصين
                   </h3>
-                  <p className="text-[11px] text-[#64748B] font-medium">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     يحسب إيراد كل حلاق / مختصة اليوم ونسبة العمولة المستحقة له قبل تقفيل الشيفت
                   </p>
                 </div>
@@ -4830,7 +4831,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={() => setIsSalonCommissionModalOpen(false)}
-                className="h-8 w-8 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] flex items-center justify-center cursor-pointer"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -4838,8 +4839,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
             <div className="p-5 space-y-4">
               {/* Commission Rate Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-xs font-bold text-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)] p-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
+                <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                   نسبة عمولة الحلاق / المختصة من إيراد الكرسي:
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -4848,10 +4849,10 @@ export const PosView: React.FC<PosViewProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setSalonCommissionPercent(pct)}
-                      className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-mono font-bold transition-colors cursor-pointer ${
                         salonCommissionPercent === pct
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       {pct}%
@@ -4898,44 +4899,44 @@ export const PosView: React.FC<PosViewProps> = ({
                     return (
                       <div
                         key={chair.id}
-                        className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                        className="p-3.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+                          <span className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)]">
                             <Scissors className="h-4 w-4" />
                           </span>
                           <div>
-                            <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                            <h4 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                               {chair.id}
                             </h4>
-                            <p className="text-[11px] font-medium text-slate-500">
+                            <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                               التخصص: {chair.role} · عدد الخدمات المنفذة: <span className="font-mono tabular-nums font-bold">{servicesCount}</span> خدمة
                             </p>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-2 w-full sm:w-auto text-center">
-                          <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] font-bold text-slate-500 block">
+                          <div className="px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]">
+                            <span className="text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] block">
                               إجمالي الكرسي
                             </span>
-                            <span className="text-xs font-mono tabular-nums font-bold text-slate-900">
+                            <span className="text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                               {totalRevenue.toFixed(0)} ج.م
                             </span>
                           </div>
-                          <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200">
-                            <span className="text-[10px] font-bold text-emerald-700 block">
+                          <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 block">
                               عمولة المختص ({salonCommissionPercent}%)
                             </span>
-                            <span className="text-xs font-mono tabular-nums font-bold text-emerald-800">
+                            <span className="text-xs font-mono tabular-nums font-bold text-emerald-800 dark:text-emerald-200">
                               {commissionAmount.toFixed(0)} ج.م
                             </span>
                           </div>
-                          <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] font-bold text-slate-600 block">
+                          <div className="px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]">
+                            <span className="text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] block">
                               صافي الصالون
                             </span>
-                            <span className="text-xs font-mono tabular-nums font-bold text-slate-900">
+                            <span className="text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                               {shopNet.toFixed(0)} ج.م
                             </span>
                           </div>
@@ -4967,7 +4968,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-5"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-5"
             onClick={() => setVariantPickerProduct(null)}
             dir="rtl"
           >
@@ -4975,16 +4976,16 @@ export const PosView: React.FC<PosViewProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label={`اختيار حجم وإضافات ${variantPickerProduct.nameEg}`}
-              className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl overflow-hidden"
+              className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#E5E7EB] bg-[#F8FAFC]">
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] truncate">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
                     {variantPickerProduct.nameEg}
                   </h3>
                   {variantPickerProduct.description && (
-                    <p className="text-[11px] text-[#64748B] mt-0.5 line-clamp-2">
+                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 line-clamp-2">
                       {variantPickerProduct.description}
                     </p>
                   )}
@@ -4993,7 +4994,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   aria-label="إغلاق"
                   onClick={() => setVariantPickerProduct(null)}
-                  className="h-8 w-8 rounded-lg bg-white hover:bg-rose-50 border border-[#E5E7EB] text-[#475569] hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                  className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -5002,7 +5003,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
                 {variantPickerProduct.variants && variantPickerProduct.variants.length > 0 && (
                   <div className="space-y-2">
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] block">
                       اختر الحجم / الوزن / النوع:
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -5013,16 +5014,16 @@ export const PosView: React.FC<PosViewProps> = ({
                             key={vr.id}
                             type="button"
                             onClick={() => setSelectedVariantIdState(vr.id)}
-                            className={`p-2.5 rounded-lg border text-right transition-colors cursor-pointer ${
+                            className={`p-2.5 rounded-2xl border text-right transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-slate-900 text-white border-slate-900'
-                                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400'
+                                ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                                : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
                             }`}
                           >
                             <div className="text-xs font-bold truncate">{vr.label}</div>
                             <div
                               className={`text-[11px] font-mono font-bold tabular-nums mt-1 ${
-                                isSelected ? 'text-emerald-300' : 'text-emerald-700'
+                                isSelected ? 'opacity-90' : 'text-emerald-700 dark:text-emerald-400'
                               }`}
                             >
                               {formatCurrency(vr.price, currency, dialect)}
@@ -5042,9 +5043,9 @@ export const PosView: React.FC<PosViewProps> = ({
                       return (
                         <div key={grp.id} className="space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-900">{grp.name}</span>
+                            <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">{grp.name}</span>
                             {grp.required && (
-                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
                                 اختيار مطلوب
                               </span>
                             )}
@@ -5069,10 +5070,10 @@ export const PosView: React.FC<PosViewProps> = ({
                                       return { ...prev, [grp.id]: nextList };
                                     });
                                   }}
-                                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                                  className={`px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                                     isPicked
                                       ? 'bg-emerald-600 text-white border-emerald-600'
-                                      : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-400'
+                                      : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
                                   }`}
                                 >
                                   <span>{opt.name}</span>
@@ -5092,17 +5093,17 @@ export const PosView: React.FC<PosViewProps> = ({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+              <div className="px-5 py-3.5 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] text-slate-500 block">سعر الوحدة النهائي</span>
-                  <strong className="text-base font-mono font-bold tabular-nums text-slate-900">
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] block">سعر الوحدة النهائي</span>
+                  <strong className="text-base font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
                     {formatCurrency(liveUnitTotal, currency, dialect)}
                   </strong>
                 </div>
                 <button
                   type="button"
                   onClick={handleConfirmVariantPicker}
-                  className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 font-bold text-xs flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة للفاتورة</span>
@@ -5113,7 +5114,7 @@ export const PosView: React.FC<PosViewProps> = ({
         );
       })()}
 
-      {/* Shift X-Report Modal (استعلام وطباعة بون حراري للوردية دون إغلاق) */}
+      {/* Shift X-Report Modal */}
       <ShiftXReportModal
         isOpen={isLocalXReportOpen}
         onClose={() => setIsLocalXReportOpen(false)}
@@ -5128,30 +5129,30 @@ export const PosView: React.FC<PosViewProps> = ({
         receiptSettings={receiptSettings}
       />
 
-      {/* Floating Sticky Mobile Cart Bar when in catalog mode */}
+      {/* Floating Sticky Mobile Cart Bar when in catalog mode (clears h-14 mobile nav bar) */}
       {mobilePosTab === 'catalog' && cart.length > 0 && (
-        <div className="fixed bottom-2.5 inset-x-3 z-30 lg:hidden">
+        <div className="fixed bottom-[64px] md:bottom-3 inset-x-3 z-30 lg:hidden">
           <button
             type="button"
             onClick={() => setMobilePosTab('cart')}
-            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-[#0F172A] text-white shadow-lg border border-white/10 cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-lg border border-white/15 cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-[#162032] border border-white/10 flex items-center justify-center shrink-0">
-                <ShoppingBag className="h-4 w-4 text-white" />
+              <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <ShoppingBag className="h-4 w-4" />
               </div>
               <div className="text-right min-w-0">
-                <div className="text-[11px] font-bold truncate">
+                <div className="text-[11px] font-bold truncate opacity-90">
                   {isEn
                     ? `${cart.reduce((s, i) => s + i.quantity, 0)} items in cart`
                     : `سلة البيع (${cart.reduce((s, i) => s + i.quantity, 0)} قطع)`}
                 </div>
-                <div className="text-sm font-mono tabular-nums text-emerald-400 font-extrabold">
+                <div className="text-sm font-mono tabular-nums font-extrabold">
                   {formatCurrency(total, currency, dialect)}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-600 text-white font-bold text-xs shrink-0 whitespace-nowrap">
+            <div className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/20 font-bold text-xs shrink-0 whitespace-nowrap">
               <span>{isEn ? 'Pay Now' : 'عرض السلة والدفع'}</span>
               <span className="text-sm">←</span>
             </div>

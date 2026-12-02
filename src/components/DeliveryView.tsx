@@ -520,7 +520,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Stats Hairline-Divided Ledger Strip */}
-      <div className="md3-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#E5E7EB]">
+      <div className="md3-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)]">
         <MetricCell
           label="كباتن الدليفري النشطين"
           value={drivers.length}
@@ -547,7 +547,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           value={
             <>
               {totalCashWithDrivers.toFixed(0)}{' '}
-              <span className="text-xs font-sans font-semibold text-[#64748B]">ج.م</span>
+              <span className="text-xs font-sans font-semibold text-[var(--md-sys-color-on-surface-variant)]">ج.م</span>
             </>
           }
           footnote="كاش تم تحصيله من الزبائن"
@@ -619,13 +619,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       </div>
 
       {backupBannerMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between gap-2">
           <span>{backupBannerMessage}</span>
           <button
             type="button"
             aria-label="إغلاق التنبيه"
             onClick={() => setBackupBannerMessage('')}
-            className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 hover:text-emerald-950 transition-colors cursor-pointer shrink-0"
+            className="p-1 rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:text-emerald-950 dark:hover:text-emerald-100 transition-colors cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -646,7 +646,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddDriverOpen(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة كابتن / طيار جديد</span>
@@ -662,19 +662,19 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               return (
                 <div
                   key={driver.id}
-                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[#E5E7EB]"
+                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[var(--md-sys-color-outline-variant)]"
                 >
                   {/* Tier 1: Driver Identity + StatusIndicator */}
                   <div className="flex items-center justify-between gap-2 pb-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-10 w-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-center text-[#0F172A] shrink-0">
+                      <div className="h-10 w-10 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] shrink-0">
                         <Bike className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-extrabold text-[#0F172A] text-xs sm:text-sm truncate">
+                        <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm truncate">
                           {driver.name}
                         </h3>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                           <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                             <Phone className="h-3 w-3" />
                             <span>{driver.phone}</span>
@@ -705,10 +705,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
                   {/* Tier 2: Commission Profile & Cash Ledger */}
                   <div className="py-3 space-y-2.5">
-                    <div className="px-3 py-2 rounded-xl bg-[#F8FAFC] text-[11px] space-y-1">
-                      <div className="flex justify-between items-center text-[#475569] gap-2">
+                    <div className="px-3 py-2 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] text-[11px] space-y-1">
+                      <div className="flex justify-between items-center text-[var(--md-sys-color-on-surface-variant)] gap-2">
                         <span className="font-semibold">نظام العمولة:</span>
-                        <span className="font-bold text-[#0F172A] font-mono tabular-nums">
+                        <span className="font-bold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                           {driver.commissionType === 'fixed_per_order'
                             ? `ثابت: ${driver.commissionValue} ج.م / مشوار`
                             : driver.commissionType === 'percent_of_fee'
@@ -717,9 +717,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </span>
                       </div>
                       {driver.licensePlate && (
-                        <div className="flex justify-between items-center text-[10px] text-[#64748B]">
+                        <div className="flex justify-between items-center text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                           <span>لوحة المركبة:</span>
-                          <span className="font-mono text-[#0F172A] font-bold">
+                          <span className="font-mono text-[var(--md-sys-color-on-surface)] font-bold">
                             {driver.licensePlate}
                           </span>
                         </div>
@@ -727,32 +727,32 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
 
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between text-[#475569]">
+                      <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                         <span>عدد مشاوير اليوم:</span>
-                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                           {driver.completedOrdersToday} طلبات
                         </span>
                       </div>
 
-                      <div className="flex justify-between text-[#475569]">
+                      <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                         <span>كاش تم تحصيله من الزبائن:</span>
-                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                           {driver.totalCollectedCashToday.toFixed(2)} ج.م
                         </span>
                       </div>
 
-                      <div className="flex justify-between text-[#475569]">
+                      <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                         <span>عمولة الكابتن المستحقة له:</span>
-                        <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                           {driver.earnedCommissionToday.toFixed(2)} ج.م
                         </span>
                       </div>
 
-                      <div className="flex justify-between items-center pt-2 border-t border-[#F1F5F9]">
-                        <span className="font-bold text-emerald-700 text-xs">
+                      <div className="flex justify-between items-center pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400 text-xs">
                           الصافي الواجب توريده للدرج:
                         </span>
-                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 text-sm">
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400 text-sm">
                           {driver.storeDueAmountToday.toFixed(2)} ج.م
                         </span>
                       </div>
@@ -765,9 +765,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       type="button"
                       onClick={() => setSettlementDriver(driver)}
                       disabled={isSettled}
-                      className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      className={`w-full py-2.5 px-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                         isSettled
-                          ? 'bg-[#F1F5F9] text-[#64748B] cursor-not-allowed'
+                          ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] opacity-60 cursor-not-allowed'
                           : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                       }`}
                     >
@@ -790,10 +790,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
           {activeDeliveriesAll.length > 0 && (
             <div className="md3-card p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[#0F172A]" />
-                  <h3 className="font-extrabold text-[#0F172A] text-xs sm:text-sm">
+                  <Clock className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
+                  <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm">
                     أوردرات الدليفري الجارية بالشارع الآن (<span className="font-mono tabular-nums">{activeDeliveries.length}</span>)
                   </h3>
                 </div>
@@ -831,41 +831,41 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {activeDeliveries.map((ord) => (
                   <div
                     key={ord.id}
-                    className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col justify-between space-y-2.5 text-xs"
+                    className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-col justify-between space-y-2.5 text-xs"
                   >
                     <div>
-                      <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB] gap-2 flex-wrap">
+                      <div className="flex items-center justify-between pb-2 border-b border-[var(--md-sys-color-outline-variant)] gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                          <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {ord.orderNumber}
                           </span>
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="inline-flex items-center gap-1 text-[#475569] text-[11px] font-bold">
-                            <Store className="h-3.5 w-3.5 text-[#64748B]" />
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-bold">
+                            <Store className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                             <span>
                               {ord.deliveryDetails?.targetBranchName || ord.branch}
                             </span>
                           </span>
                         </div>
-                        <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                        <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                           {ord.timestamp}
                         </span>
                       </div>
 
-                      <div className="pt-2 space-y-1 text-[11px] text-[#475569]">
-                        <div className="flex items-center gap-1.5 font-bold text-[#0F172A]">
+                      <div className="pt-2 space-y-1 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                        <div className="flex items-center gap-1.5 font-bold text-[var(--md-sys-color-on-surface)]">
                           <span>العميل: {ord.customerName || 'عميل اتصال'}</span>
                           {ord.customerPhone && (
-                            <span className="font-mono tabular-nums text-[#64748B]">
+                            <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                               ({ord.customerPhone})
                             </span>
                           )}
                         </div>
-                        <div className="flex items-start gap-1.5 text-[#64748B]">
+                        <div className="flex items-start gap-1.5 text-[var(--md-sys-color-on-surface-variant)]">
                           <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                           <span>{ord.deliveryDetails?.customerAddress}</span>
                         </div>
-                        <div className="flex justify-between items-center text-[#475569] pt-1 gap-2">
+                        <div className="flex justify-between items-center text-[var(--md-sys-color-on-surface-variant)] pt-1 gap-2">
                           <span>الكابتن المسؤول:</span>
                           {onReassignOrderDriver && drivers.length > 0 ? (
                             <select
@@ -876,7 +876,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                                   onReassignOrderDriver(ord.id, e.target.value);
                                 }
                               }}
-                              className="h-7 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-2 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A] cursor-pointer"
+                              className="h-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-[11px] font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)] cursor-pointer"
                             >
                               {!ord.deliveryDetails?.driverId && (
                                 <option value="">اختر طيار...</option>
@@ -888,20 +888,20 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                               ))}
                             </select>
                           ) : (
-                            <span className="font-bold text-[#0F172A]">
+                            <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                               {ord.deliveryDetails?.driverName || 'لم يعين'}
                             </span>
                           )}
                         </div>
-                        <div className="flex justify-between items-center text-[#475569]">
+                        <div className="flex justify-between items-center text-[var(--md-sys-color-on-surface-variant)]">
                           <span>خدمة التوصيل:</span>
-                          <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                          <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                             {ord.deliveryDetails?.deliveryFee} ج.م
                           </span>
                         </div>
-                        <div className="flex justify-between items-center text-[#0F172A]">
+                        <div className="flex justify-between items-center text-[var(--md-sys-color-on-surface)]">
                           <span className="font-bold">إجمالي المطلوب من الزبون:</span>
-                          <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                          <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {ord.total.toFixed(2)} ج.م
                           </span>
                         </div>
@@ -914,7 +914,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onUpdateOrderStatus(ord.id, 'out_for_delivery')}
-                            className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="w-full py-2 px-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Bike className="h-4 w-4" />
                             <span>تحرك للتوصيل مع الطيار</span>
@@ -923,7 +923,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onUpdateOrderStatus(ord.id, 'delivered')}
-                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="w-full py-2.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           <span>تأكيد استلام الزبون وتحصيل الكاش</span>
@@ -954,27 +954,27 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     <button
                       type="button"
                       onClick={handleExportCustomersCsv}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+                      <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                       <span>تصدير Excel</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleExportBackupJson}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Download className="h-4 w-4 text-[#475569]" />
+                      <Download className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>نسخة احتياطية</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Upload className="h-4 w-4 text-[#475569]" />
+                      <Upload className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>استرجاع ملف</span>
                     </button>
                     <input
@@ -990,7 +990,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenAddCustomerModal()}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة عميل دليفري</span>
@@ -1004,8 +1004,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             onChange={setCustomerSearch}
             placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
             rightSlot={
-              <span className="text-xs font-bold text-[#64748B]">
-                عدد النتائج: <span className="font-mono tabular-nums text-[#0F172A]">{filteredCustomers.length}</span>
+              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                عدد النتائج: <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">{filteredCustomers.length}</span>
               </span>
             }
           />
@@ -1021,28 +1021,28 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               {filteredCustomers.map((cust) => (
                 <div
                   key={cust.id}
-                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[#E5E7EB]"
+                  className="md3-card-interactive p-4 flex flex-col justify-between divide-y divide-[var(--md-sys-color-outline-variant)]"
                 >
                   {/* Tier 1: Customer Header */}
                   <div className="flex items-start justify-between gap-2 pb-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-extrabold text-[#0F172A] text-sm">
+                        <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                           {cust.name}
                         </h3>
                         {cust.zone && (
-                          <span className="text-xs font-semibold text-[#64748B]">
+                          <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                             · {cust.zone}
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[#475569] mt-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)] mt-1">
                         <span className="inline-flex items-center gap-1">
-                          <Phone className="h-3.5 w-3.5 text-[#64748B]" />
+                          <Phone className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                           <span>{cust.phone}</span>
                         </span>
                         {cust.altPhone && (
-                          <span className="text-[#64748B] text-[11px]">
+                          <span className="text-[var(--md-sys-color-on-surface-variant)] text-[11px]">
                             · بديل: {cust.altPhone}
                           </span>
                         )}
@@ -1053,7 +1053,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       type="button"
                       aria-label="تعديل بيانات وعنوان العميل"
                       onClick={() => handleOpenEditCustomerModal(cust)}
-                      className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer shrink-0"
+                      className="p-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
                       title="تعديل بيانات وعنوان العميل"
                     >
                       <Edit3 className="h-4 w-4" />
@@ -1062,20 +1062,20 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
                   {/* Tier 2: Address + Stats Divider Strip */}
                   <div className="py-3 space-y-3">
-                    <div className="space-y-1.5 text-xs text-[#475569]">
+                    <div className="space-y-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       <div className="flex items-start gap-1.5">
-                        <MapPin className="h-4 w-4 text-[#64748B] shrink-0 mt-0.5" />
+                        <MapPin className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0 mt-0.5" />
                         <div>
-                          <div className="font-bold text-[#0F172A]">
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)]">
                             {cust.address}
                           </div>
                           {(cust.buildingFloor || cust.landmark) && (
-                            <div className="text-[11px] text-[#64748B] mt-0.5">
+                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                               {cust.buildingFloor && (
                                 <span>{cust.buildingFloor} </span>
                               )}
                               {cust.landmark && (
-                                <span className="text-[#475569]">
+                                <span className="text-[var(--md-sys-color-on-surface-variant)]">
                                   ({cust.landmark})
                                 </span>
                               )}
@@ -1085,30 +1085,30 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       </div>
 
                       {cust.notes && (
-                        <div className="px-2.5 py-1.5 rounded-xl bg-amber-50/70 text-[11px] text-amber-900 font-medium">
+                        <div className="px-2.5 py-1.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200 font-medium">
                           تفضيلات العميل: {cust.notes}
                         </div>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-x-reverse divide-[#E5E7EB] rounded-xl bg-[#F8FAFC] py-2 text-center">
+                    <div className="grid grid-cols-3 divide-x divide-x-reverse divide-[var(--md-sys-color-outline-variant)] rounded-2xl bg-[var(--md-sys-color-surface-container-low)] py-2 text-center">
                       <div className="px-2">
-                        <div className="text-[10px] text-[#64748B]">رسوم التوصيل</div>
-                        <div className="font-mono tabular-nums font-extrabold text-xs text-[#0F172A] mt-0.5">
+                        <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">رسوم التوصيل</div>
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-[var(--md-sys-color-on-surface)] mt-0.5">
                           {cust.defaultDeliveryFee} ج.م
                         </div>
                       </div>
                       <div className="px-2">
-                        <div className="text-[10px] text-[#64748B]">عدد الأوردرات</div>
-                        <div className="font-mono tabular-nums font-extrabold text-xs text-[#0F172A] mt-0.5">
+                        <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">عدد الأوردرات</div>
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-[var(--md-sys-color-on-surface)] mt-0.5">
                           {cust.ordersCount} طلب
                         </div>
                       </div>
                       <div className="px-2">
-                        <div className="text-[10px] text-[#64748B]">
+                        <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                           {isAdmin ? 'إجمالي مسحوباته' : 'آخر طلب'}
                         </div>
-                        <div className="font-mono tabular-nums font-extrabold text-xs text-emerald-700 mt-0.5">
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
                           {isAdmin ? `${cust.totalSpent.toFixed(0)} ج.م` : cust.lastOrderDate}
                         </div>
                       </div>
@@ -1117,16 +1117,16 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
                   {/* Tier 3: One-click Order Actions with Target Branch Selection */}
                   <div className="pt-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2 bg-[#F8FAFC] px-2.5 py-1.5 rounded-xl text-[11px]">
-                      <span className="font-bold text-[#475569] flex items-center gap-1 shrink-0">
-                        <Store className="h-3.5 w-3.5 text-[#64748B]" />
+                    <div className="flex items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 rounded-2xl text-[11px]">
+                      <span className="font-bold text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1 shrink-0">
+                        <Store className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                         <span>توجيه لفرع:</span>
                       </span>
                       <select
                         aria-label={`توجيه طلب ${cust.name} إلى فرع`}
                         value={dispatchTargetBranch}
                         onChange={(e) => setDispatchTargetBranch(e.target.value)}
-                        className="flex-1 bg-white border border-[#E5E7EB] rounded-lg px-2 py-1 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                        className="flex-1 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] rounded-full px-2.5 py-1 text-[11px] font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       >
                         {branches.map((b) => (
                           <option key={b.id} value={b.name}>
@@ -1142,7 +1142,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         onClick={() =>
                           onStartOrderForCustomer(cust, false, dispatchTargetBranch)
                         }
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <ShoppingBag className="h-4 w-4" />
                         <span>فتح أوردر وتوجيهه للفرع</span>
@@ -1154,7 +1154,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           onClick={() =>
                             onStartOrderForCustomer(cust, true, dispatchTargetBranch)
                           }
-                          className="py-2.5 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E5E7EB] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="py-2.5 px-3 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           title="فتح الكاشير مع تحميل أصناف آخر أوردر طلبه العميل"
                         >
                           <RotateCcw className="h-4 w-4" />
@@ -1182,7 +1182,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingNewBranch((prev) => !prev)}
-                  className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>إضافة فرع جديد للسلسلة</span>
@@ -1193,9 +1193,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
           <div className="md3-card p-5 space-y-4">
             {isAddingNewBranch && (
-              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-wrap items-center gap-2.5">
-                <Store className="h-4 w-4 text-[#475569] shrink-0" />
-                <span className="text-xs font-bold text-[#0F172A] shrink-0">
+              <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center gap-2.5">
+                <Store className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] shrink-0">
                   اسم الفرع الجديد:
                 </span>
                 <input
@@ -1204,7 +1204,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={newBranchNameInput}
                   onChange={(e) => setNewBranchNameInput(e.target.value)}
                   placeholder="مثال: فرع التجمع الخامس - شارع التسعين..."
-                  className="flex-1 min-w-[200px] h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="flex-1 min-w-[200px] h-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="button"
@@ -1217,17 +1217,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     setNewBranchNameInput('');
                     setIsAddingNewBranch(false);
                   }}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ الفرع
                 </button>
               </div>
             )}
 
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2.5">
+            <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                  <Store className="h-4 w-4 text-[#475569]" />
+                <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                  <Store className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>
                     1. اختر الفرع المستلم للأوردر (الكاشير وشاشة المطبخ):
                   </span>
@@ -1235,7 +1235,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {callCenterMatchedCustomer && (
                   <StatusIndicator
                     tone="success"
-                    icon={<MapPin className="h-3.5 w-3.5 text-emerald-700" />}
+                    icon={<MapPin className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />}
                     label={`تم اقتراح الفرع الأقرب (${callCenterMatchedCustomer.zone || 'تلقائياً'})`}
                   />
                 )}
@@ -1249,10 +1249,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       key={b.id}
                       type="button"
                       onClick={() => setDispatchTargetBranch(b.name)}
-                      className={`p-3 rounded-xl border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`p-3 rounded-2xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
                         isSelected
-                          ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                          : 'bg-white hover:bg-[#F8FAFC] text-[#0F172A] border-[#E5E7EB]'
+                          ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -1261,14 +1261,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                         <div
                           className={`text-[11px] truncate mt-0.5 ${
-                            isSelected ? 'text-slate-300' : 'text-[#64748B]'
+                            isSelected ? 'opacity-80' : 'text-[var(--md-sys-color-on-surface-variant)]'
                           }`}
                         >
                           {b.city}
                         </div>
                       </div>
                       {isSelected && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
                       )}
                     </button>
                   );
@@ -1277,7 +1277,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="call-center-phone-input" className="block text-xs font-bold text-[#0F172A]">
+              <label htmlFor="call-center-phone-input" className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                 2. رقم تليفون المتصل الآن:
               </label>
               <div className="flex gap-2">
@@ -1287,13 +1287,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   value={callCenterPhoneInput}
                   onChange={(e) => setCallCenterPhoneInput(e.target.value)}
                   placeholder="أدخل رقم الموبايل مثل: 01224455667 أو 01002233445..."
-                  className="flex-1 h-11 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-4 text-base font-mono tabular-nums font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="flex-1 h-11 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-4 text-base font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 {callCenterPhoneInput && (
                   <button
                     type="button"
                     onClick={() => setCallCenterPhoneInput('')}
-                    className="px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     مسح
                   </button>
@@ -1301,7 +1301,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] font-medium text-[#64748B]">
+                <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   أرقام مسجلة للتجربة السريعة:
                 </span>
                 {deliveryCustomers.slice(0, 4).map((c) => (
@@ -1309,7 +1309,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     key={c.id}
                     type="button"
                     onClick={() => setCallCenterPhoneInput(c.phone)}
-                    className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[11px] font-mono tabular-nums text-[#334155] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {c.phone} · {c.name}
                   </button>
@@ -1320,21 +1320,21 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             {callCenterCleanPhone.length >= 4 && (
               <div className="pt-2">
                 {callCenterMatchedCustomer ? (
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-3.5">
+                  <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/25 p-4 sm:p-5 space-y-3.5">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap mb-1 text-xs">
                           <StatusIndicator label="عميل مسجل" tone="success" />
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="inline-flex items-center gap-1 font-bold text-[#334155]">
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                          <span className="inline-flex items-center gap-1 font-bold text-[var(--md-sys-color-on-surface-variant)]">
                             <Store className="h-3.5 w-3.5" />
                             التوجيه إلى: {dispatchTargetBranch}
                           </span>
                         </div>
-                        <h4 className="text-base font-extrabold text-[#0F172A]">
+                        <h4 className="text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                           {callCenterMatchedCustomer.name}
                         </h4>
-                        <div className="text-xs font-mono tabular-nums text-[#475569] mt-0.5">
+                        <div className="text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                           {callCenterMatchedCustomer.phone}
                           {callCenterMatchedCustomer.altPhone &&
                             ` · بديل: ${callCenterMatchedCustomer.altPhone}`}
@@ -1342,33 +1342,33 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       </div>
 
                       <div className="text-left">
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           إجمالي الطلبات
                         </div>
-                        <div className="text-sm font-mono tabular-nums font-extrabold text-emerald-700">
+                        <div className="text-sm font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">
                           {callCenterMatchedCustomer.ordersCount} أوردر ·{' '}
                           {callCenterMatchedCustomer.totalSpent.toFixed(0)} {currency}
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-white border border-[#E5E7EB] space-y-1 text-xs">
-                      <div className="text-[#64748B] text-[11px] font-semibold">
+                    <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-1 text-xs">
+                      <div className="text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold">
                         العنوان المسجل للتوصيل:
                       </div>
-                      <div className="font-bold text-[#0F172A]">
+                      <div className="font-bold text-[var(--md-sys-color-on-surface)]">
                         {callCenterMatchedCustomer.address}
                       </div>
                       {(callCenterMatchedCustomer.buildingFloor ||
                         callCenterMatchedCustomer.landmark) && (
-                        <div className="text-[11px] text-[#475569]">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           {callCenterMatchedCustomer.buildingFloor}{' '}
                           {callCenterMatchedCustomer.landmark &&
                             `· (${callCenterMatchedCustomer.landmark})`}
                         </div>
                       )}
                       {callCenterMatchedCustomer.notes && (
-                        <div className="text-[11px] text-[#334155] pt-1.5 border-t border-[#F1F5F9]">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] pt-1.5 border-t border-[var(--md-sys-color-outline-variant)]">
                           ملاحظة ثابتة: {callCenterMatchedCustomer.notes}
                         </div>
                       )}
@@ -1376,24 +1376,24 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
                     {callCenterMatchedCustomer.lastOrderItems &&
                       callCenterMatchedCustomer.lastOrderItems.length > 0 && (
-                        <div className="p-3.5 rounded-xl bg-white border border-[#E5E7EB] space-y-1.5 text-xs">
-                          <div className="text-[11px] font-bold text-[#0F172A]">
+                        <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5 text-xs">
+                          <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
                             آخر أوردر طلبه العميل (<span className="font-mono tabular-nums">{callCenterMatchedCustomer.lastOrderDate}</span>):
                           </div>
-                          <div className="divide-y divide-[#F1F5F9]">
+                          <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
                             {callCenterMatchedCustomer.lastOrderItems.map(
                               (item, idx) => (
                                 <div
                                   key={idx}
-                                  className="flex items-center justify-between py-1.5 text-xs text-[#334155]"
+                                  className="flex items-center justify-between py-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]"
                                 >
                                   <span>
-                                    <span className="font-mono tabular-nums font-bold text-[#0F172A]">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
+                                    <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                                     {item.selectedGrind
                                       ? ` (${item.selectedGrind})`
                                       : ''}
                                   </span>
-                                  <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                                  <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                                     {multiplyMoney(
                                       getCartItemUnitPrice(item),
                                       item.quantity
@@ -1408,7 +1408,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       )}
 
                     {callCenterPastOrders.length > 0 && (
-                      <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                         فواتير العميل في هذه الوردية:{' '}
                         {callCenterPastOrders
                           .map((o) => `${o.orderNumber} (${o.total} ${currency} - ${o.branch})`)
@@ -1426,7 +1426,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                             dispatchTargetBranch
                           )
                         }
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <ShoppingBag className="h-4 w-4" />
                         <span>
@@ -1445,7 +1445,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                                 dispatchTargetBranch
                               )
                             }
-                            className="py-2.5 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <RotateCcw className="h-4 w-4" />
                             <span>
@@ -1456,12 +1456,12 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-extrabold text-[#0F172A]">
+                      <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                         رقم متصل جديد غير مسجل (<span className="font-mono tabular-nums">{callCenterCleanPhone}</span>) — التوجيه إلى ({dispatchTargetBranch})
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                         يمكنك تسجيل بياناته وعنوانه الآن أو فتح فاتورة دليفري مباشرة وسيحفظه النظام تلقائياً
                       </p>
                     </div>
@@ -1470,7 +1470,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       onClick={() =>
                         handleOpenAddCustomerModal(callCenterCleanPhone)
                       }
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                       <span>تسجيل العميل الجديد</span>
@@ -1513,7 +1513,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 اسم العميل *
               </label>
               <input
@@ -1522,11 +1522,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custName}
                 onChange={(e) => setCustName(e.target.value)}
                 placeholder="مثال: م/ شريف عثمان"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 رقم الموبايل الأساسي *
               </label>
               <input
@@ -1535,14 +1535,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custPhone}
                 onChange={(e) => setCustPhone(e.target.value)}
                 placeholder="01XXXXXXXXX"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 رقم موبايل بديل
               </label>
               <input
@@ -1550,11 +1550,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custAltPhone}
                 onChange={(e) => setCustAltPhone(e.target.value)}
                 placeholder="اختياري"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 المنطقة / الحي
               </label>
               <input
@@ -1562,11 +1562,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custZone}
                 onChange={(e) => setCustZone(e.target.value)}
                 placeholder="مثال: المعادي - دجلة"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 رسوم التوصيل الثابتة ({currency})
               </label>
               <input
@@ -1574,13 +1574,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 min="0"
                 value={custFee}
                 onChange={(e) => setCustFee(Number(e.target.value))}
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
               العنوان التفصيلي بالكامل *
             </label>
             <input
@@ -1589,13 +1589,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               value={custAddress}
               onChange={(e) => setCustAddress(e.target.value)}
               placeholder="اسم الشارع، رقم العمارة، الدور، الشقة..."
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 العمارة / الدور / الشقة
               </label>
               <input
@@ -1603,11 +1603,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custBuildingFloor}
                 onChange={(e) => setCustBuildingFloor(e.target.value)}
                 placeholder="مثال: عمارة 14 - الدور 3 - شقة 6"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 علامة مميزة بجوار العميل
               </label>
               <input
@@ -1615,13 +1615,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 value={custLandmark}
                 onChange={(e) => setCustLandmark(e.target.value)}
                 placeholder="مثال: بجوار المدرسة الأمريكية"
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
               ملاحظات وتفضيلات العميل (تظهر للكاشير تلقائياً)
             </label>
             <input
@@ -1629,21 +1629,21 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               value={custNotes}
               onChange={(e) => setCustNotes(e.target.value)}
               placeholder="مثال: يفضل البن التركي محوج زيادة هيل..."
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex gap-2">
+          <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex gap-2">
             <button
               type="button"
               onClick={() => setIsCustomerModalOpen(false)}
-              className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               حفظ بيانات العميل
             </button>
@@ -1657,17 +1657,17 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         onClose={() => setSettlementDriver(null)}
         title="كشف تسوية عهدة طيار دليفري"
         subtitle="مراجعة المتحصلات النقدية وخصم عمولة التوصيل المستحقة"
-        icon={<Receipt className="h-4 w-4 text-emerald-600" />}
+        icon={<Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
         maxWidthClass="max-w-sm"
       >
         {settlementDriver && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-xl bg-[#F8FAFC] text-[#0F172A] p-4 font-mono tabular-nums text-xs space-y-2 border border-dashed border-[#CBD5E1]">
-              <div className="text-center pb-2 border-b border-dashed border-[#CBD5E1] space-y-0.5">
+            <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] p-4 font-mono tabular-nums text-xs space-y-2 border border-dashed border-[var(--md-sys-color-outline)]">
+              <div className="text-center pb-2 border-b border-dashed border-[var(--md-sys-color-outline-variant)] space-y-0.5">
                 <div className="font-sans font-bold text-sm">
                   منظومة حِسبة — إدارة الدليفري
                 </div>
-                <div className="font-sans text-[11px] text-[#64748B]">
+                <div className="font-sans text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                   كشف تصفية حساب طيار دليفري اليومي
                 </div>
                 <div className="text-[11px] font-semibold">
@@ -1675,21 +1675,21 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1 text-[11px] pb-2 border-b border-dashed border-[#CBD5E1] font-sans">
+              <div className="space-y-1 text-[11px] pb-2 border-b border-dashed border-[var(--md-sys-color-outline-variant)] font-sans">
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">اسم الكابتن:</span>
-                  <span className="font-bold text-[#0F172A]">{settlementDriver.name}</span>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">اسم الكابتن:</span>
+                  <span className="font-bold text-[var(--md-sys-color-on-surface)]">{settlementDriver.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">رقم الهاتف:</span>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">رقم الهاتف:</span>
                   <span className="font-mono tabular-nums">{settlementDriver.phone}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">المركبة:</span>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">المركبة:</span>
                   <span>{settlementDriver.vehicle}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">عدد الأوردرات المسلّمة:</span>
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">عدد الأوردرات المسلّمة:</span>
                   <span className="font-mono tabular-nums font-bold">
                     {settlementDriver.completedOrdersToday} طلبات
                   </span>
@@ -1703,13 +1703,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     {settlementDriver.totalCollectedCashToday.toFixed(2)} {currency}
                   </span>
                 </div>
-                <div className="flex justify-between text-rose-700">
+                <div className="flex justify-between text-rose-700 dark:text-rose-400">
                   <span className="font-sans">(-) عمولة الكابتن المستحقة:</span>
                   <span className="font-bold">
                     -{settlementDriver.earnedCommissionToday.toFixed(2)} {currency}
                   </span>
                 </div>
-                <div className="flex justify-between font-bold text-sm pt-2 border-t border-[#0F172A]">
+                <div className="flex justify-between font-bold text-sm pt-2 border-t border-[var(--md-sys-color-outline)]">
                   <span className="font-sans">الصافي المورد لدرج الكاشير:</span>
                   <span>
                     {settlementDriver.storeDueAmountToday.toFixed(2)} {currency}
@@ -1717,7 +1717,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 </div>
               </div>
 
-              <div className="text-center font-sans text-[10px] text-[#64748B] pt-2 border-t border-dashed border-[#CBD5E1]">
+              <div className="text-center font-sans text-[10px] text-[var(--md-sys-color-on-surface-variant)] pt-2 border-t border-dashed border-[var(--md-sys-color-outline-variant)]">
                 تمت مراجعة النقدية واستلام المبلغ في درج الكاشير بنجاح.
               </div>
             </div>
@@ -1726,14 +1726,14 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSettlementDriver(null)}
-                className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSettlement}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 تأكيد الاستلام والتسوية
               </button>
@@ -1756,7 +1756,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           className="space-y-3.5 text-xs"
         >
           <div>
-            <label className="block text-[#0F172A] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
               اسم الكابتن
             </label>
             <input
@@ -1765,13 +1765,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               placeholder="مثال: أحمد عبد الله"
               value={driverName}
               onChange={(e) => setDriverName(e.target.value)}
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 رقم الهاتف
               </label>
               <input
@@ -1780,11 +1780,11 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 placeholder="010XXXXXXXX"
                 value={driverPhone}
                 onChange={(e) => setDriverPhone(e.target.value)}
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-xs focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#0F172A] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                 نوع المركبة
               </label>
               <select
@@ -1798,7 +1798,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       | 'سيارة'
                   )
                 }
-                className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A] cursor-pointer"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)] cursor-pointer"
               >
                 <option value="موتوسيكل">موتوسيكل</option>
                 <option value="سكوتر">سكوتر</option>
@@ -1809,7 +1809,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
               رقم اللوحة (اختياري)
             </label>
             <input
@@ -1817,12 +1817,12 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               placeholder="مثال: أ ب ج 1234"
               value={licensePlate}
               onChange={(e) => setLicensePlate(e.target.value)}
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] text-xs focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
-          <div className="space-y-2 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-            <label className="block text-[#0F172A] font-semibold">
+          <div className="space-y-2 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold">
               طريقة حساب عمولة المشوار للكابتن:
             </label>
 
@@ -1833,9 +1833,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   name="commissionType"
                   checked={commissionType === 'fixed_per_order'}
                   onChange={() => setCommissionType('fixed_per_order')}
-                  className="accent-[#0F172A]"
+                  className="accent-[var(--md-sys-color-primary)]"
                 />
-                <span className="text-[#0F172A] font-medium">
+                <span className="text-[var(--md-sys-color-on-surface)] font-medium">
                   مبلغ ثابت عن كل مشوار (Fixed {currency})
                 </span>
               </label>
@@ -1846,9 +1846,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   name="commissionType"
                   checked={commissionType === 'percent_of_fee'}
                   onChange={() => setCommissionType('percent_of_fee')}
-                  className="accent-[#0F172A]"
+                  className="accent-[var(--md-sys-color-primary)]"
                 />
-                <span className="text-[#0F172A] font-medium">
+                <span className="text-[var(--md-sys-color-on-surface)] font-medium">
                   نسبة مئوية % من رسوم التوصيل
                 </span>
               </label>
@@ -1859,9 +1859,9 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   name="commissionType"
                   checked={commissionType === 'fixed_salary'}
                   onChange={() => setCommissionType('fixed_salary')}
-                  className="accent-[#0F172A]"
+                  className="accent-[var(--md-sys-color-primary)]"
                 />
-                <span className="text-[#0F172A] font-medium">
+                <span className="text-[var(--md-sys-color-on-surface)] font-medium">
                   مرتب شهري ثابت (0 عمولة - الرسوم كاملة للمحل)
                 </span>
               </label>
@@ -1869,7 +1869,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
 
             {commissionType === 'fixed_per_order' && (
               <div className="pt-2 flex items-center gap-2">
-                <span className="text-[#334155]">قيمة عمولة المشوار:</span>
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">قيمة عمولة المشوار:</span>
                 <input
                   type="number"
                   min="0"
@@ -1878,15 +1878,15 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   onChange={(e) =>
                     setCommissionValue(Number(e.target.value))
                   }
-                  className="w-24 rounded-lg bg-white border border-[#E5E7EB] px-2 py-1 text-[#0F172A] font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
+                  className="w-24 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 py-1 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
-                <span className="text-[#64748B]">{currency}</span>
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">{currency}</span>
               </div>
             )}
 
             {commissionType === 'percent_of_fee' && (
               <div className="pt-2 flex items-center gap-2">
-                <span className="text-[#334155]">نسبة الكابتن:</span>
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">نسبة الكابتن:</span>
                 <input
                   type="number"
                   min="1"
@@ -1896,24 +1896,24 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                   onChange={(e) =>
                     setCommissionValue(Number(e.target.value))
                   }
-                  className="w-20 rounded-lg bg-white border border-[#E5E7EB] px-2 py-1 text-[#0F172A] font-mono tabular-nums text-center focus:outline-none focus:border-[#0F172A]"
+                  className="w-20 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 py-1 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
-                <span className="text-[#64748B]">% من رسوم التوصيل</span>
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">% من رسوم التوصيل</span>
               </div>
             )}
           </div>
 
-          <div className="pt-2 border-t border-[#E5E7EB] flex gap-2">
+          <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex gap-2">
             <button
               type="button"
               onClick={() => setIsAddDriverOpen(false)}
-              className="flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               حفظ الكابتن
             </button>

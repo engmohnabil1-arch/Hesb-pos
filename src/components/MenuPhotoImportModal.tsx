@@ -390,7 +390,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 backdrop-blur-sm p-2.5 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-2.5 sm:p-5"
       onClick={onClose}
       dir="rtl"
     >
@@ -399,12 +399,12 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
         aria-modal="true"
         aria-label="إدخال المنيو من صور وش وظهر إلى الكاشير"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-[#E5E7EB] bg-[#F6F7F9] shadow-2xl overflow-hidden text-xs"
+        className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] shadow-2xl overflow-hidden text-xs"
       >
         {/* Obsidian Carbon Header */}
-        <div className="bg-[#0F172A] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
+        <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-[#162032] border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">
               <Camera className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -421,7 +421,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
             <button
               type="button"
               onClick={() => hesbaPackageInputRef.current?.click()}
-              className="h-9 px-3 rounded-xl bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+              className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               title="فتح باقة منيو جاهزة بصيغة .hesbamenu إذا كانت لديك مسبقاً"
             >
               <Upload className="h-3.5 w-3.5 text-emerald-400" />
@@ -438,7 +438,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
               type="button"
               aria-label="إغلاق"
               onClick={onClose}
-              className="h-9 w-9 rounded-xl bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -446,15 +446,13 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
         </div>
 
         {/* Step Indicator Strip */}
-        <div className="bg-white border-b border-[#E5E7EB] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] border-b border-[var(--md-sys-color-outline-variant)] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="md3-segmented">
             <button
               type="button"
               onClick={() => setStep('upload')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                step === 'upload'
-                  ? 'bg-[#0F172A] text-white shadow-xs'
-                  : 'text-[#475569] hover:text-[#0F172A]'
+              className={`px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                step === 'upload' ? 'is-active' : ''
               }`}
             >
               <span className="font-mono tabular-nums">1.</span>
@@ -464,12 +462,12 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
               type="button"
               disabled={products.length === 0}
               onClick={() => products.length > 0 && setStep('review')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                 step === 'review'
-                  ? 'bg-[#0F172A] text-white shadow-xs cursor-pointer'
+                  ? 'is-active cursor-pointer'
                   : products.length > 0
-                  ? 'text-[#475569] hover:text-[#0F172A] cursor-pointer'
-                  : 'text-slate-400 cursor-not-allowed'
+                  ? 'cursor-pointer'
+                  : 'opacity-45 cursor-not-allowed'
               }`}
             >
               <span className="font-mono tabular-nums">2.</span>
@@ -487,9 +485,9 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
 
         {/* Error Banner */}
         {errorMsg && (
-          <div className="mx-5 mt-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="mx-5 mt-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span className="flex items-center gap-2 min-w-0">
-              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>{errorMsg}</span>
             </span>
             <div className="flex items-center gap-2 shrink-0">
@@ -497,9 +495,9 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => hesbaPackageInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-xl bg-[#0F172A] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
-                  <Upload className="h-3 w-3 text-emerald-400" />
+                  <Upload className="h-3 w-3" />
                   <span>رفع ملف (.hesbamenu)</span>
                 </button>
               )}
@@ -507,7 +505,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 type="button"
                 aria-label="إغلاق التنبيه"
                 onClick={() => setErrorMsg('')}
-                className="p-1 rounded-lg text-rose-700 hover:text-rose-950 hover:bg-rose-100 cursor-pointer"
+                className="p-1 rounded-full text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -520,17 +518,17 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
           {step === 'upload' ? (
             <>
               {isLocalOfflineShell && (
-                <div className="md3-card border-amber-200 bg-amber-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-amber-950 leading-relaxed">
+                <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
                     <span className="font-bold">وضع الملف المحلي المستقل (Offline HTML): </span>
                     إذا كان الجهاز غير متصل بخادم حِسبة السحابي، يمكنك تحليل صور المنيو من نسخة الويب المباشرة ثم تنزيله بصيغة <span className="font-mono font-bold">.hesbamenu</span> ورفعه هنا فوراً.
                   </div>
                   <button
                     type="button"
                     onClick={() => hesbaPackageInputRef.current?.click()}
-                    className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
                   >
-                    <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                    <Upload className="h-3.5 w-3.5" />
                     <span>استيراد ملف (.hesbamenu)</span>
                   </button>
                 </div>
@@ -541,11 +539,11 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 <div className="md3-card p-4 flex flex-col justify-between space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-                        <ImageIcon className="h-4 w-4 text-emerald-600" />
+                      <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                        <ImageIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span>1. صورة وش المنيو (Front)</span>
                       </h4>
-                      <p className="text-[11px] text-[#475569] mt-0.5">
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                         ارفع الصورة الأولى أو الوجه الأول للمنيو المطبوع
                       </p>
                     </div>
@@ -553,7 +551,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setFrontPage(null)}
-                        className="p-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer transition-colors"
+                        className="p-2 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer transition-colors"
                         title="إزالة صورة الوجه"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -562,32 +560,32 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   </div>
 
                   {frontPage ? (
-                    <div className="relative rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] overflow-hidden">
+                    <div className="relative rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden">
                       {frontPage.mimeType.startsWith('image/') ? (
                         <img
                           src={frontPage.dataUrl}
                           alt="وش المنيو"
                           referrerPolicy="no-referrer"
-                          className="w-full h-56 object-contain bg-[#F8FAFC]"
+                          className="w-full h-56 object-contain bg-[var(--md-sys-color-surface-container-low)]"
                         />
                       ) : (
-                        <div className="h-56 flex flex-col items-center justify-center text-[#475569] gap-2">
-                          <Paperclip className="h-8 w-8 text-emerald-600" />
+                        <div className="h-56 flex flex-col items-center justify-center text-[var(--md-sys-color-on-surface-variant)] gap-2">
+                          <Paperclip className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
                           <span className="font-bold text-xs">{frontPage.fileName}</span>
                         </div>
                       )}
-                      <div className="px-3 py-2 bg-white border-t border-[#E5E7EB] flex items-center justify-between text-[11px]">
-                        <span className="truncate font-semibold text-[#0F172A]">
+                      <div className="px-3 py-2 bg-[var(--md-sys-color-surface-container-lowest)] border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between text-[11px]">
+                        <span className="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
                           {frontPage.fileName}
                         </span>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono tabular-nums text-[#475569]">
+                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                             {frontPage.sizeKb} KB
                           </span>
                           <button
                             type="button"
                             onClick={() => frontInputRef.current?.click()}
-                            className="px-2.5 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] font-bold text-[#0F172A] cursor-pointer"
+                            className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer"
                           >
                             تغيير
                           </button>
@@ -598,16 +596,16 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => frontInputRef.current?.click()}
-                      className="h-56 rounded-xl border-2 border-dashed border-[#CBD5E1] hover:border-[#0F172A] bg-[#F8FAFC] hover:bg-white transition-colors flex flex-col items-center justify-center gap-2.5 cursor-pointer p-4 text-center"
+                      className="h-56 rounded-2xl border-2 border-dashed border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-lowest)] transition-colors flex flex-col items-center justify-center gap-2.5 cursor-pointer p-4 text-center"
                     >
-                      <div className="h-12 w-12 rounded-2xl bg-[#0F172A] text-emerald-400 flex items-center justify-center">
+                      <div className="h-12 w-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center">
                         <Camera className="h-6 w-6" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-[#0F172A]">
+                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                           اضغط لاختيار صورة وش المنيو (أو تصوير بالكاميرا)
                         </div>
-                        <div className="text-[11px] text-[#475569] mt-0.5">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                           يدعم JPG / PNG / WEBP / PDF
                         </div>
                       </div>
@@ -629,11 +627,11 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 <div className="md3-card p-4 flex flex-col justify-between space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-                        <Layers className="h-4 w-4 text-emerald-600" />
+                      <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                        <Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span>2. صورة ظهر المنيو (Back)</span>
                       </h4>
-                      <p className="text-[11px] text-[#475569] mt-0.5">
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                         ارفع الوجه الخلفي للمنيو لدمج باقي الأقسام تلقائياً
                       </p>
                     </div>
@@ -641,7 +639,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setBackPage(null)}
-                        className="p-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer transition-colors"
+                        className="p-2 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer transition-colors"
                         title="إزالة صورة الظهر"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -650,32 +648,32 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   </div>
 
                   {backPage ? (
-                    <div className="relative rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] overflow-hidden">
+                    <div className="relative rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden">
                       {backPage.mimeType.startsWith('image/') ? (
                         <img
                           src={backPage.dataUrl}
                           alt="ظهر المنيو"
                           referrerPolicy="no-referrer"
-                          className="w-full h-56 object-contain bg-[#F8FAFC]"
+                          className="w-full h-56 object-contain bg-[var(--md-sys-color-surface-container-low)]"
                         />
                       ) : (
-                        <div className="h-56 flex flex-col items-center justify-center text-[#475569] gap-2">
-                          <Paperclip className="h-8 w-8 text-emerald-600" />
+                        <div className="h-56 flex flex-col items-center justify-center text-[var(--md-sys-color-on-surface-variant)] gap-2">
+                          <Paperclip className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
                           <span className="font-bold text-xs">{backPage.fileName}</span>
                         </div>
                       )}
-                      <div className="px-3 py-2 bg-white border-t border-[#E5E7EB] flex items-center justify-between text-[11px]">
-                        <span className="truncate font-semibold text-[#0F172A]">
+                      <div className="px-3 py-2 bg-[var(--md-sys-color-surface-container-lowest)] border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between text-[11px]">
+                        <span className="truncate font-semibold text-[var(--md-sys-color-on-surface)]">
                           {backPage.fileName}
                         </span>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono tabular-nums text-[#475569]">
+                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                             {backPage.sizeKb} KB
                           </span>
                           <button
                             type="button"
                             onClick={() => backInputRef.current?.click()}
-                            className="px-2.5 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] font-bold text-[#0F172A] cursor-pointer"
+                            className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer"
                           >
                             تغيير
                           </button>
@@ -686,16 +684,16 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => backInputRef.current?.click()}
-                      className="h-56 rounded-xl border-2 border-dashed border-[#CBD5E1] hover:border-[#0F172A] bg-[#F8FAFC] hover:bg-white transition-colors flex flex-col items-center justify-center gap-2.5 cursor-pointer p-4 text-center"
+                      className="h-56 rounded-2xl border-2 border-dashed border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-lowest)] transition-colors flex flex-col items-center justify-center gap-2.5 cursor-pointer p-4 text-center"
                     >
-                      <div className="h-12 w-12 rounded-2xl bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] flex items-center justify-center">
+                      <div className="h-12 w-12 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center">
                         <Upload className="h-6 w-6" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-[#0F172A]">
+                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                           اضغط لاختيار صورة ظهر المنيو (اختياري لو صفحة واحدة)
                         </div>
-                        <div className="text-[11px] text-[#475569] mt-0.5">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                           يدمج الأقسام الممتدة من الوجه للظهر بدون تكرار
                         </div>
                       </div>
@@ -717,10 +715,10 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
               {/* Extra Pages Strip */}
               <div className="md3-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-[#0F172A]">
+                  <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     هل المنيو أكثر من صفحتين؟
                   </div>
-                  <div className="text-[11px] text-[#475569]">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     يمكنك إرفاق حتى ٤ صفحات إضافية أخرى (إجمالي ٦ صفحات في الجلسة الواحدة)
                   </div>
                 </div>
@@ -728,7 +726,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   {extraPages.map((pg, idx) => (
                     <div
                       key={pg.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[11px] font-semibold text-[#0F172A]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface)]"
                     >
                       <span>صفحة {idx + 3}</span>
                       <button
@@ -736,7 +734,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                         onClick={() =>
                           setExtraPages((prev) => prev.filter((x) => x.id !== pg.id))
                         }
-                        className="text-rose-600 hover:text-rose-800 cursor-pointer"
+                        className="text-rose-600 dark:text-rose-400 hover:text-rose-800 cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -745,7 +743,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => extraInputRef.current?.click()}
-                    className="h-9 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                    className="h-9 px-4 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>إضافة صفحات أخرى</span>
@@ -767,7 +765,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
               {/* Extraction Meta Options */}
               <div className="md3-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#0F172A] mb-1.5">
+                  <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
                     اسم المطعم / المحل (اختياري)
                   </label>
                   <input
@@ -775,17 +773,17 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
                     placeholder="يُقرأ تلقائياً من المنيو أو اكتب الاسم..."
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#0F172A] mb-1.5">
+                  <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
                     القطاع النشاطي
                   </label>
                   <select
                     value={targetBusinessType}
                     onChange={(e) => setTargetBusinessType(e.target.value)}
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                   >
                     {ALL_12_SECTORS_CATALOG.map((sec) => (
                       <option key={sec.id} value={sec.id}>
@@ -795,7 +793,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#0F172A] mb-1.5">
+                  <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
                     نسبة التكلفة الافتراضية (%) لحساب الربح
                   </label>
                   <input
@@ -804,7 +802,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     max={95}
                     value={defaultCostPct}
                     onChange={(e) => setDefaultCostPct(Number(e.target.value) || 45)}
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
               </div>
@@ -831,10 +829,12 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 />
                 <div className="md3-card p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[11px] font-semibold text-[#64748B]">تحتاج مراجعة سعر</div>
+                    <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">تحتاج مراجعة سعر</div>
                     <div
                       className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
-                        stats.needsReview > 0 ? 'text-amber-700' : 'text-emerald-700'
+                        stats.needsReview > 0
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
                       {stats.needsReview} صنف
@@ -852,7 +852,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                           }))
                         )
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-[10px] hover:bg-amber-100 cursor-pointer shrink-0 whitespace-nowrap"
+                      className="px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 font-bold text-[10px] hover:bg-amber-100 dark:hover:bg-amber-950/60 cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       اعتماد الكل
                     </button>
@@ -867,10 +867,10 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedCategoryId('all')}
-                      className={`h-8 px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      className={`h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         selectedCategoryId === 'all'
-                          ? 'bg-[#0F172A] text-white'
-                          : 'bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A]'
+                          ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                          : 'bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
                       }`}
                     >
                       الكل ({products.length})
@@ -882,16 +882,16 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                           key={c.id}
                           type="button"
                           onClick={() => setSelectedCategoryId(c.id)}
-                          className={`h-8 px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 transition-colors ${
+                          className={`h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 transition-colors ${
                             selectedCategoryId === c.id
-                              ? 'bg-[#0F172A] text-white'
-                              : 'bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A]'
+                              ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                              : 'bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
                           }`}
                         >
                           <span>{c.nameAr}</span>
                           <span
                             className={`font-mono tabular-nums text-[11px] ${
-                              selectedCategoryId === c.id ? 'text-emerald-400' : 'text-[#64748B]'
+                              selectedCategoryId === c.id ? 'opacity-90' : 'text-[var(--md-sys-color-on-surface-variant)]'
                             }`}
                           >
                             ({cnt})
@@ -907,12 +907,12 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       placeholder="اسم قسم جديد..."
-                      className="w-36 h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-xs text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      className="w-36 h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                     />
                     <button
                       type="button"
                       onClick={handleAddCategory}
-                      className="h-9 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                       <FolderPlus className="h-3.5 w-3.5" />
                       <span>إضافة قسم</span>
@@ -920,7 +920,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     <button
                       type="button"
                       onClick={handleAddManualItem}
-                      className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>صنف يدوي</span>
@@ -951,7 +951,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                           (p.modifiers && p.modifiers.length > 0);
                         return (
                           <React.Fragment key={p.id}>
-                            <tr className={p.needsPriceReview ? 'bg-amber-50/40' : ''}>
+                            <tr className={p.needsPriceReview ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}>
                               <td className="space-y-1.5">
                                 <input
                                   type="text"
@@ -962,7 +962,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                       nameEg: e.target.value,
                                     })
                                   }
-                                  className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-2.5 font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                                  className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                 />
                                 <input
                                   type="text"
@@ -971,10 +971,10 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                     updateProduct(p.id, { description: e.target.value })
                                   }
                                   placeholder="تفاصيل / مكونات الصنف (اختياري)..."
-                                  className="w-full h-8 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-[11px] text-[#475569] focus:outline-none focus:border-[#0F172A]"
+                                  className="w-full h-8 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                                 />
                                 {p.needsPriceReview && (
-                                  <div className="text-[10px] font-bold text-amber-800">
+                                  <div className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
                                     تنبيه: {p.reviewNote || 'راجع السعر قبل الاعتماد'}
                                   </div>
                                 )}
@@ -985,7 +985,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                   onChange={(e) =>
                                     handleCategoryChange(p.id, e.target.value)
                                   }
-                                  className="w-full h-9 rounded-xl bg-white border border-[#E5E7EB] px-2 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                                  className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                 >
                                   {categories.map((c) => (
                                     <option key={c.id} value={c.id}>
@@ -1010,7 +1010,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                       needsPriceReview: nextPrice <= 0,
                                     });
                                   }}
-                                  className="w-24 h-9 rounded-xl bg-white border border-[#E5E7EB] px-2 font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                                  className="w-24 h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                 />
                               </td>
                               <td className="align-top">
@@ -1020,7 +1020,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                   onChange={(e) =>
                                     updateProduct(p.id, { unit: e.target.value })
                                   }
-                                  className="w-20 h-9 rounded-xl bg-white border border-[#E5E7EB] px-2 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                                  className="w-20 h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                                 />
                               </td>
                               <td className="align-top">
@@ -1030,10 +1030,10 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                     onClick={() =>
                                       setExpandedItemId(isExpanded ? null : p.id)
                                     }
-                                    className={`h-9 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                                    className={`h-9 px-3 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                                       hasDetails
-                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                        : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#475569]'
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+                                        : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]'
                                     }`}
                                   >
                                     {isExpanded ? (
@@ -1053,7 +1053,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleAddVariant(p.id)}
-                                    className="h-9 px-2.5 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[11px] font-bold text-[#0F172A] cursor-pointer whitespace-nowrap"
+                                    className="h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer whitespace-nowrap"
                                   >
                                     + حجم
                                   </button>
@@ -1067,7 +1067,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                       prev.filter((x) => x.id !== p.id)
                                     )
                                   }
-                                  className="h-9 w-9 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 inline-flex items-center justify-center cursor-pointer"
+                                  className="h-9 w-9 rounded-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 inline-flex items-center justify-center cursor-pointer"
                                   title="حذف الصنف"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1076,18 +1076,18 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                             </tr>
 
                             {isExpanded && (
-                              <tr className="bg-[#F8FAFC]">
-                                <td colSpan={6} className="p-3.5 border-t border-[#E5E7EB]">
+                              <tr className="bg-[var(--md-sys-color-surface-container-low)]">
+                                <td colSpan={6} className="p-3.5 border-t border-[var(--md-sys-color-outline-variant)]">
                                   <div className="space-y-3">
                                     <div>
                                       <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[11px] font-bold text-[#0F172A]">
+                                        <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
                                           الأحجام / الأوزان المتاحة داخل الكاشير:
                                         </span>
                                         <button
                                           type="button"
                                           onClick={() => handleAddVariant(p.id)}
-                                          className="px-2.5 py-1 rounded-xl bg-[#0F172A] text-white text-[11px] font-bold cursor-pointer"
+                                          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold cursor-pointer"
                                         >
                                           + إضافة حجم جديد
                                         </button>
@@ -1097,7 +1097,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                           {p.variants.map((v) => (
                                             <div
                                               key={v.id}
-                                              className="flex items-center gap-1.5 bg-white border border-[#E5E7EB] rounded-xl p-2"
+                                              className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl p-2"
                                             >
                                               <input
                                                 type="text"
@@ -1108,7 +1108,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                                   })
                                                 }
                                                 placeholder="الحجم"
-                                                className="flex-1 min-w-0 h-8 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] px-2 text-xs font-bold text-[#0F172A]"
+                                                className="flex-1 min-w-0 h-8 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]"
                                               />
                                               <input
                                                 type="number"
@@ -1127,14 +1127,14 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                                     ),
                                                   });
                                                 }}
-                                                className="w-20 h-8 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] px-2 text-xs font-mono tabular-nums font-bold text-[#0F172A]"
+                                                className="w-20 h-8 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2 text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]"
                                               />
                                               <button
                                                 type="button"
                                                 onClick={() =>
                                                   handleRemoveVariant(p.id, v.id)
                                                 }
-                                                className="p-1 text-rose-600 hover:text-rose-800 cursor-pointer"
+                                                className="p-1 text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 cursor-pointer"
                                               >
                                                 <X className="h-3.5 w-3.5" />
                                               </button>
@@ -1142,27 +1142,27 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                                           ))}
                                         </div>
                                       ) : (
-                                        <div className="text-[11px] text-[#475569]">
+                                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                                           صنف بسعر واحد ({formatCurrency(p.price, currency, dialect)}) — يمكنك إضافة أحجام من الزر أعلاه.
                                         </div>
                                       )}
                                     </div>
 
                                     {p.modifiers && p.modifiers.length > 0 && (
-                                      <div className="pt-2 border-t border-[#E5E7EB]">
-                                        <div className="text-[11px] font-bold text-[#0F172A] mb-1.5">
+                                      <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
+                                        <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
                                           الإضافات والاختيارات المستخرجة:
                                         </div>
                                         <div className="flex flex-wrap gap-2">
                                           {p.modifiers.map((mg) => (
                                             <div
                                               key={mg.id}
-                                              className="px-2.5 py-1.5 rounded-xl bg-white border border-[#E5E7EB] text-[11px]"
+                                              className="px-2.5 py-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[11px]"
                                             >
-                                              <span className="font-bold text-[#0F172A]">
+                                              <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                                                 {mg.name}:
                                               </span>{' '}
-                                              <span className="text-[#475569]">
+                                              <span className="text-[var(--md-sys-color-on-surface-variant)]">
                                                 {mg.options
                                                   .map((o) =>
                                                     o.priceDelta > 0
@@ -1192,17 +1192,17 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
         </div>
 
         {/* Bottom Action Dock */}
-        <div className="bg-white border-t border-[#E5E7EB] px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] border-t border-[var(--md-sys-color-outline-variant)] px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
           {step === 'upload' ? (
             <>
-              <div className="text-[11px] text-[#475569] font-medium">
+              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                 يدعم القراءة المزدوجة (وش + ظهر) ويدمج الأقسام والأسعار والأحجام تلقائياً في شاشة الكاشير
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-10 px-4 rounded-xl bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] font-bold text-xs cursor-pointer transition-colors"
+                  className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] font-bold text-xs cursor-pointer transition-colors"
                 >
                   إلغاء
                 </button>
@@ -1210,7 +1210,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   type="button"
                   disabled={isAnalyzing || allPages.length === 0}
                   onClick={() => void handleAnalyzePhotos()}
-                  className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:bg-[var(--md-sys-color-surface-container-high)] disabled:text-[var(--md-sys-color-on-surface-variant)]/60 text-[var(--md-sys-color-on-primary)] font-bold text-xs inline-flex items-center gap-2 cursor-pointer transition-opacity whitespace-nowrap shrink-0"
                 >
                   {isAnalyzing ? (
                     <>
@@ -1230,17 +1230,15 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
             <>
               {/* Replace vs Merge Switcher */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-[#475569]">
+                <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                   طريقة التطبيق على الكاشير:
                 </span>
                 <div className="md3-segmented">
                   <button
                     type="button"
                     onClick={() => setImportMode('replace')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
-                      importMode === 'replace'
-                        ? 'bg-[#0F172A] text-white shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
+                    className={`px-3 py-1.5 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                      importMode === 'replace' ? 'is-active' : ''
                     }`}
                   >
                     استبدال الكتالوج ({existingProductsCount}) بالكامل
@@ -1248,10 +1246,8 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setImportMode('merge')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
-                      importMode === 'merge'
-                        ? 'bg-[#0F172A] text-white shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
+                    className={`px-3 py-1.5 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                      importMode === 'merge' ? 'is-active' : ''
                     }`}
                   >
                     دمج مع الأصناف الحالية
@@ -1263,7 +1259,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep('upload')}
-                  className="h-10 px-3.5 rounded-xl bg-white border border-[#E5E7EB] text-[#0F172A] hover:bg-[#F8FAFC] font-bold text-xs cursor-pointer whitespace-nowrap transition-colors"
+                  className="h-10 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] font-bold text-xs cursor-pointer whitespace-nowrap transition-colors"
                 >
                   رجوع للصور
                 </button>
@@ -1273,16 +1269,16 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     const savedName = downloadHesbaMenuPackage(buildFinalPackage());
                     setExportedMenuFile(savedName);
                   }}
-                  className="h-10 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  className="h-10 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   title="تنزيل المنيو كملف (.hesbamenu) لنقله لأي نسخة أوفلاين على جهاز العميل"
                 >
-                  <Download className="h-4 w-4 text-emerald-600" />
+                  <Download className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   <span>{exportedMenuFile ? 'تم حفظ (.hesbamenu)' : 'حفظ ملف (.hesbamenu)'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleCommit(false)}
-                  className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  className="h-10 px-4 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
                 >
                   <Check className="h-4 w-4 text-emerald-400" />
                   <span>اعتماد في المخزون</span>
@@ -1291,7 +1287,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCommit(true)}
-                    className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition-colors"
+                    className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap transition-opacity"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>اعتماد وفتح شاشة الكاشير فوراً</span>

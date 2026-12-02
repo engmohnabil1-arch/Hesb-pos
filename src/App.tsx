@@ -227,6 +227,8 @@ import {
   isDemoTransactionsClearedFor,
   isResetInProgress,
 } from './services/resetService';
+import { UiColorMode } from './components/ui/SaasPrimitives';
+import { getLuxurySectorTheme } from './utils/sectorLuxuryTheme';
 
 export default function App() {
   // Device Serial & Anti-Piracy License State
@@ -703,6 +705,43 @@ export default function App() {
       maxDiscountPercentThreshold: 10,
     };
   });
+
+  // Google Material Design 3 Light/Dark Mode State (Default: Light Daylight Workspace)
+  const [colorMode, setColorMode] = useState<UiColorMode>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_color_mode_v1') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const toggleColorMode = () => {
+    setColorMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('hisba_ui_color_mode_v1', colorMode);
+    } catch {}
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', colorMode === 'dark');
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', colorMode === 'dark' ? '#111418' : '#F8FAFD');
+      }
+    }
+  }, [colorMode]);
+
+  const activeSectorKey = getLuxurySectorTheme(
+    systemSetup.businessType,
+    systemSetup.salonGenderMode
+  ).key;
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-sector', activeSectorKey);
+    }
+  }, [activeSectorKey]);
 
   // Sync key operational states to Encrypted localStorage (Bound to Device Serial & isolated per sector)
   React.useEffect(() => {
@@ -4730,6 +4769,7 @@ export default function App() {
     ticketId: string,
     status: 'new' | 'preparing' | 'ready' | 'delivered'
   ) => {
+    if (!requireActivatedLicenseForOperation()) return;
     setKdsTickets((prev) => {
       const updated = prev.map((t) => (t.id === ticketId ? { ...t, status } : t));
       const targetTicket = updated.find((t) => t.id === ticketId);
@@ -5769,6 +5809,8 @@ export default function App() {
           isDeviceLocked={Boolean(getLockedDeviceActivity())}
           webSyncSession={webSyncSession}
           webSyncConnected={webSyncConnected}
+          colorMode={colorMode}
+          onToggleColorMode={toggleColorMode}
         />
 
         <DeviceSetupWizardModal
@@ -5910,12 +5952,13 @@ export default function App() {
 
   const renderInnerApp = () => (
     <div
-      className={`flex flex-col text-[#0F172A] activity-${
+      data-sector={activeSectorKey}
+      className={`flex flex-col text-[var(--md-sys-color-on-surface)] activity-${
         systemSetup.businessType || 'restaurant_cafe'
       } theme-${systemSetup.themeId} ${
         activeTab === 'pos'
-          ? 'h-[100dvh] overflow-hidden bg-[#E5E7EB]'
-          : 'min-h-screen bg-[#F4F4F4]'
+          ? 'h-[100dvh] overflow-hidden bg-[var(--md-sys-color-surface-container-low)]'
+          : 'min-h-screen bg-[var(--md-sys-color-surface)]'
       }`}
     >
       {/* POS Session Lock — PIN gate for cashier sessions with clean close/exit options */}
@@ -5943,9 +5986,9 @@ export default function App() {
       )}
 
       {/* Unified Top Sticky Bar */}
-      <div className="shrink-0 bg-white z-40">
+      <div className="shrink-0 bg-[var(--md-sys-color-surface-container-lowest)] z-40">
         {!licenseState.isActivated && (
-          <div className="bg-amber-50/90 text-amber-950 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-300">
+          <div className="bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200 dark:border-amber-800/60">
             <div className="flex items-center gap-2">
               <span className="hisba-status-pip pending shrink-0" />
               <span>
@@ -5955,7 +5998,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsLicenseModalOpen(true)}
-              className="px-3 py-1 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3.5 py-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               إدخال كود التفعيل
             </button>
@@ -6024,6 +6067,8 @@ export default function App() {
           suppliersDueCount={suppliers.filter((s) => s.balanceDue > 0).length}
           activeTab={activeTab}
           onNavigateTab={(tab) => setActiveTab(tab)}
+          colorMode={colorMode}
+          onToggleColorMode={toggleColorMode}
         />
 
         {/* Top Navigation Rail (Shown always on POS/Cashier, or on Mobile/Tablet for Back-Office) */}
@@ -6078,22 +6123,22 @@ export default function App() {
         <main
           className={`flex-1 min-w-0 min-h-0 ${
             activeTab === 'pos'
-              ? 'px-2 sm:px-3 py-1.5 flex flex-col overflow-hidden max-w-full w-full'
-              : 'p-4 sm:p-6 lg:p-7 pb-24 max-w-[1600px] mx-auto w-full'
+              ? 'px-2 sm:px-3 pt-1.5 pb-[60px] md:pb-1.5 flex flex-col overflow-hidden max-w-full w-full'
+              : 'p-4 sm:p-6 lg:p-7 pb-24 md:pb-8 max-w-[1600px] mx-auto w-full'
           }`}
         >
         {/* Live KDS Order Ready Notification Banner with Sound */}
         {kdsReadyBannerTicket && (
-          <div className="mb-4 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(5,150,105,0.16)] flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <BellRing className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   طلب جاهز للاستلام: {kdsReadyBannerTicket.customerName || `طلب رقم ${kdsReadyBannerTicket.orderNumber.replace(/^#/, '')}`}
                 </div>
-                <div className="text-[11px] font-medium text-emerald-700 mt-0.5">
+                <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 mt-0.5">
                   الأصناف: {kdsReadyBannerTicket.items.map((it) => `${it.quantity}× ${it.name}`).join(' ، ')}
                 </div>
               </div>
@@ -6106,7 +6151,7 @@ export default function App() {
                   handleUpdateKdsStatus(kdsReadyBannerTicket.id, 'delivered');
                   setKdsReadyBannerTicket(null);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>تم التسليم للعميل</span>
@@ -6114,7 +6159,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setKdsReadyBannerTicket(null)}
-                className="p-2 rounded-[4px] bg-[#F8FAFC] border border-[#C6C6C6] hover:bg-[#F1F5F9] text-[#475569] cursor-pointer shrink-0"
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                 title="إخفاء التنبيه"
               >
                 <X className="h-4 w-4" />
@@ -6131,7 +6176,7 @@ export default function App() {
             !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
           <>
             {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="mb-1.5 shrink-0 rounded-[4px] bg-[#0F172A] border-b-2 border-b-emerald-500 text-white px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold">
+              <div className="mb-1.5 shrink-0 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold shadow-2xs">
                 <div className="flex items-center gap-2">
                   <span className="hisba-status-pip online" />
                   <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
@@ -6139,7 +6184,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('dashboard')}
-                  className="px-2.5 py-1 rounded-[4px] bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span>العودة للوحة الإدارة</span>
@@ -6434,6 +6479,7 @@ export default function App() {
             onAddCustomer={handleAddWholesaleCustomer}
             onRecordWholesaleSale={handleRecordWholesaleSale}
             onCollectPayment={handleCollectWholesalePayment}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
           />
         )}
 
@@ -6461,6 +6507,7 @@ export default function App() {
           (userRole === 'manager' && permissions.manager.canApproveExpenses !== false)) &&
           activeTab === 'expenses' && (
           <ExpensesView
+            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
             expenses={expenses}
             orders={orders}
             zReports={zReports}
@@ -6474,6 +6521,7 @@ export default function App() {
             onAddExpense={handleAddExpense}
             onEditExpense={handleEditExpense}
             onDeleteExpense={handleDeleteExpense}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
           />
         )}
 
@@ -6961,9 +7009,9 @@ export default function App() {
       {lastPrintToast && (
         <div
           dir="rtl"
-          className="fixed bottom-20 lg:bottom-4 left-4 z-[85] max-w-lg rounded-xl border border-emerald-300 bg-slate-900 text-white px-4 py-3 shadow-2xl flex flex-wrap items-center gap-2.5"
+          className="fixed bottom-20 lg:bottom-4 left-4 z-[85] max-w-lg rounded-2xl border border-emerald-400/50 bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 shadow-2xl flex flex-wrap items-center gap-2.5"
         >
-          <div className="h-9 w-9 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
             <Printer className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
@@ -6989,7 +7037,7 @@ export default function App() {
                   });
                 }
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
             >
               طباعة بون المطبخ
             </button>
@@ -7001,14 +7049,14 @@ export default function App() {
               setLastPrintToast(null);
               setReceiptOrder(target);
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
+            className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 transition cursor-pointer whitespace-nowrap"
           >
             معاينة / واتساب
           </button>
           <button
             type="button"
             onClick={() => setLastPrintToast(null)}
-            className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+            className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
             aria-label="إغلاق"
           >
             <X className="h-4 w-4" />
@@ -7023,21 +7071,21 @@ export default function App() {
         isUsingFactoryDefaultPin(adminPin, 'admin') && (
           <div
             dir="rtl"
-            className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4">
+            <div className="w-full max-w-md rounded-3xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] shadow-2xl p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
+                  <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                     تأمين رمز دخول المالك لأول تشغيل
                   </h3>
-                  <p className="text-xs text-slate-600 mt-1">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1">
                     النسخة المفعّلة تستخدم رمز الأونر الافتراضي. يرجى تعيين رمز PIN خاص من 4 إلى 8 أرقام لحماية التقارير المالية والمرتجعات.
                   </p>
                 </div>
               </div>
               {forcePinSetupError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+                <div className="p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] text-xs font-bold">
                   {forcePinSetupError}
                 </div>
               )}
@@ -7070,7 +7118,7 @@ export default function App() {
                 className="space-y-3 text-xs"
               >
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
+                  <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                     رمز الأونر الجديد (4-8 أرقام):
                   </label>
                   <input
@@ -7079,12 +7127,12 @@ export default function App() {
                     value={forcePinSetupInput}
                     onChange={(e) => setForcePinSetupInput(e.target.value)}
                     placeholder="أدخل رمزاً سرياً جديداً"
-                    className="w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">
+                  <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                     تأكيد الرمز الجديد:
                   </label>
                   <input
@@ -7093,14 +7141,14 @@ export default function App() {
                     value={forcePinSetupConfirm}
                     onChange={(e) => setForcePinSetupConfirm(e.target.value)}
                     placeholder="أعد إدخال الرمز الجديد"
-                    className="w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     required
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="submit"
-                    className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    className="w-full h-11 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold cursor-pointer transition"
                   >
                     حفظ وتأمين رمز المالك
                   </button>

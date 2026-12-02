@@ -1334,13 +1334,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       {subMode === 'gym_fitness' && (
         <div className="md3-card p-4 sm:p-5 space-y-4">
           {/* Compact Top Gym Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
+              <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Dumbbell className="h-4 w-4" />
               </div>
               <div className="flex flex-col">
-                <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   {isCashier
                     ? 'استقبال الجيم وتسجيل الحضور'
                     : `إدارة المشتركين وبوابة الدخول (${members.length} مشترك)`}
@@ -1350,9 +1350,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     tone={gateRelayActivePulse ? 'success' : 'neutral'}
                     icon={
                       gateRelayActivePulse ? (
-                        <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                        <Unlock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <Lock className="h-3.5 w-3.5 text-[#64748B]" />
+                        <Lock className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                       )
                     }
                     label={
@@ -1370,10 +1370,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => handleManualGateOpen('فتح يدوي من شاشة الاستقبال')}
-                className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 title="إرسال نبضة فتح فورية للبوابة (تُسجل في تقرير الرقابة)"
               >
-                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                <Unlock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>فتح البوابة</span>
               </button>
 
@@ -1386,29 +1386,29 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       setKioskInputCode('');
                       setIsSelfKioskOpen(true);
                     }}
-                    className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                    className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all"
                     title="فتح شاشة الكشك الذاتي للاعبين على مدخل الصالة (تمرير الكارت أو كود البصمة)"
                   >
-                    <Monitor className="h-3.5 w-3.5 text-emerald-400" />
+                    <Monitor className="h-3.5 w-3.5" />
                     <span>شاشة دخول اللاعبين (Kiosk)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsGateAuditModalOpen(true)}
-                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                    className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                     title="إعدادات ربط بوابة الجيم وقارئ الكروت وسجل الرقابة الأمنية"
                   >
-                    <Usb className="h-3.5 w-3.5 text-[#475569]" />
+                    <Usb className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                     <span>ربط البوابة وسجل الرقابة ({gateLogs.length})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsRadarModalOpen(true)}
-                    className="h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                    className="h-9 px-3.5 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                   >
-                    <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                    <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
                     <span>
                       الانتهاء ({expiringSoonMembers.length + expiredMembers.length})
                     </span>
@@ -1419,7 +1419,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewMemberModalOpen(true)}
-                className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>مشترك جديد</span>
@@ -1429,9 +1429,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Morning Renewal Radar Strip (Admin configures threshold) */}
           {!isCashier && (
-            <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] flex-wrap">
-                <BellRing className="h-4 w-4 text-amber-600 shrink-0" />
+            <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] flex-wrap">
+                <BellRing className="h-4 w-4 text-amber-600 dark:text-amber-300 shrink-0" />
                 <span>إعدادات الإدارة — تنبيه قبل الانتهاء بـ</span>
                 <select
                   value={alertDaysThreshold}
@@ -1443,7 +1443,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notifySectorHubChanged('hisba_gym_alert_days_v1');
                     } catch (_err) {}
                   }}
-                  className="h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#0F172A]"
+                  className="h-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value={1}>يوم واحد (24 ساعة)</option>
                   <option value={2}>يومين (48 ساعة)</option>
@@ -1451,14 +1451,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <option value={5}>5 أيام</option>
                   <option value={7}>7 أيام (أسبوع)</option>
                 </select>
-                <span className="text-[#475569] font-mono tabular-nums font-semibold">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums font-semibold">
                   · {expiringSoonMembers.length} قارب على الانتهاء · {expiredMembers.length} منتهي
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRadarModalOpen(true)}
-                className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>إرسال تذكير واتساب</span>
@@ -1469,7 +1469,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Smart Check-In Gate Search Bar (Supports USB RFID/Barcode Wedge & Instant Enter Trigger) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
+              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
               <input
                 type="text"
                 value={checkInSearch}
@@ -1492,13 +1492,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }
                 }}
                 placeholder="مرر كارت العضوية RFID / باركود QR أو اكتب كود البصمة أو الاسم ثم اضغط Enter لفتح البوابة..."
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-9 pl-3 text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] pr-10 pl-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             {/* 1-Tap Walk-In Non-Member / Quick Gym Services Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-[11px] font-bold text-[#64748B] ml-1 shrink-0">
+              <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] ml-1 shrink-0">
                 تذاكر فورية:
               </span>
               {[
@@ -1518,7 +1518,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: 'تذكرة سريعة من شاشة استقبال الجيم',
                     })
                   }
-                  className="h-9 px-3 rounded-xl bg-white hover:bg-[#0F172A] hover:text-white text-[#334155] border border-[#E5E7EB] text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono tabular-nums"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-mono tabular-nums"
                 >
                   {quickTicket.unit} ({quickTicket.price} ج)
                 </button>
@@ -1528,13 +1528,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Instant PT / InBody / Guest Pass Deduction Toast */}
           {deductionToast && (
-            <div className="rounded-xl bg-[#0F172A] text-white px-4 py-3 text-xs font-bold flex items-center justify-between gap-2 shadow-sm">
+            <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 text-xs font-bold flex items-center justify-between gap-2 shadow-sm">
               <span>{deductionToast}</span>
               <button
                 type="button"
                 onClick={() => setDeductionToast(null)}
                 aria-label="إغلاق"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#1E293B] cursor-pointer transition-colors"
+                className="p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-[#1E293B] cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1544,21 +1544,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Active Gate Audio/Color Feedback Banner */}
           {gateAlertBanner && (
             <div
-              className={`rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                 gateAlertBanner.status === 'green'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-950 dark:text-emerald-100'
                   : gateAlertBanner.status === 'yellow'
-                  ? 'bg-amber-50 border-amber-200 text-amber-950'
-                  : 'bg-rose-50 border-rose-200 text-rose-950'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-950 dark:text-amber-100'
+                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-950 dark:text-rose-100'
               }`}
             >
               <div className="flex items-center gap-2.5 text-xs font-bold">
                 {gateAlertBanner.status === 'green' ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : gateAlertBanner.status === 'yellow' ? (
-                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                  <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-300 shrink-0" />
                 ) : (
-                  <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                  <XCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0" />
                 )}
                 <span>{gateAlertBanner.message}</span>
               </div>
@@ -1574,7 +1574,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           gateAlertBanner.daysLeft
                         )
                       }
-                      className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       <span>واتساب</span>
@@ -1584,7 +1584,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       onClick={() =>
                         handleRenewMemberNow(gateAlertBanner.member, 30, 600)
                       }
-                      className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all"
                     >
                       تجديد فوري
                     </button>
@@ -1594,7 +1594,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   type="button"
                   onClick={() => setGateAlertBanner(null)}
                   aria-label="إغلاق"
-                  className="h-9 w-9 rounded-xl bg-white border border-[#E5E7EB] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer transition-colors"
+                  className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1626,22 +1626,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     key={m.id}
                     className={`md3-card-interactive p-3.5 flex flex-col justify-between gap-3 ${
                       m.isFrozen
-                        ? 'border-sky-200'
+                        ? 'border-sky-200 dark:border-sky-800/60'
                         : isExp
-                        ? 'border-rose-200'
+                        ? 'border-rose-200 dark:border-rose-800/60'
                         : isSoon
-                        ? 'border-amber-200'
+                        ? 'border-amber-200 dark:border-amber-800/60'
                         : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">
+                          <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
                             {m.name}
                           </span>
                           <span
-                            className="font-mono tabular-nums text-[11px] font-bold text-[#64748B]"
+                            className="font-mono tabular-nums text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]"
                             dir="ltr"
                           >
                             {m.memberCode}
@@ -1679,7 +1679,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCheckInMember(m)}
-                          className="h-8 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          className="h-8 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all"
                           title="تسجيل حضور المشترك على البوابة وزيادة عداد الحضور الشهري"
                         >
                           <UserCheck className="h-3.5 w-3.5" />
@@ -1691,7 +1691,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSendWhatsappReminder(m, days)}
-                              className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center cursor-pointer transition-colors"
+                              className="h-8 w-8 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center cursor-pointer transition-colors"
                               title="إرسال تنبيه واتساب للمشترك"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />
@@ -1700,7 +1700,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleFreezeMember(m)}
-                              className="h-8 w-8 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-sky-700 flex items-center justify-center cursor-pointer transition-colors"
+                              className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-sky-700 dark:text-sky-300 flex items-center justify-center cursor-pointer transition-colors"
                               title={
                                 m.isFrozen
                                   ? 'فك تجميد الاشتراك (Unfreeze)'
@@ -1725,25 +1725,25 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             setCardBindSavedMsg('');
                             setSelectedPassMember(m);
                           }}
-                          className="h-8 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          className="h-8 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                           title="عرض كارت الـ QR الرقمي للمشترك"
                         >
-                          <QrCode className="h-3.5 w-3.5 text-[#475569]" />
+                          <QrCode className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                           <span>QR العضوية</span>
                         </button>
                       </div>
                     </div>
 
                     {/* 1-Tap PT Session / InBody / Guest Pass Deduction & PT Captain Selector */}
-                    <div className="pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleDeductMemberQuota(m, 'pt')}
-                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                          className={`h-7 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums ${
                             m.remainingPtSessions > 0
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                              : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border border-[#E5E7EB]'
+                              : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]'
                           }`}
                           title="اضغط لخصم حصة تدريب شخصي PT واحدة من رصيد المشترك"
                         >
@@ -1754,10 +1754,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeductMemberQuota(m, 'inbody')}
-                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums border ${
+                          className={`h-7 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 font-mono tabular-nums border ${
                             m.remainingInbodyCount > 0
-                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
-                              : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border-[#E5E7EB]'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
+                              : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]'
                           }`}
                           title="اضغط لخصم قياس InBody واحد من رصيد المشترك"
                         >
@@ -1768,7 +1768,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeductMemberQuota(m, 'invitation')}
-                          className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                          className="h-7 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                           title="خصم دعوة مرافق (Guest Pass) من رصيد العضوية"
                         >
                           دعوات: {invitationsLeft} (-1)
@@ -1778,7 +1778,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <select
                         value={m.assignedPtCaptain || 'كابتن سيف (PT)'}
                         onChange={(e) => handleAssignPtCaptain(m.id, e.target.value)}
-                        className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] text-[11px] font-bold text-[#334155] cursor-pointer focus:outline-none focus:border-[#0F172A]"
+                        className="h-7 px-3 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         title="مدرب الـ PT المسؤول عن اللاعب"
                       >
                         <option value="كابتن سيف (PT)">كابتن سيف (PT)</option>
@@ -1790,21 +1790,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                     {/* Member History & Attendance Counters Strip (Unboxed typographic row) */}
                     {!isCashier && (
-                      <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#64748B] font-mono tabular-nums">
+                      <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                         <span>
-                          أول اشتراك: <strong className="font-bold text-[#0F172A]">{joinDate}</strong>
+                          أول اشتراك: <strong className="font-bold text-[var(--md-sys-color-on-surface)]">{joinDate}</strong>
                         </span>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                        <span aria-hidden="true" className="opacity-40">·</span>
                         <span>
-                          تجديدات السنة: <strong className="font-bold text-[#0F172A]">{renewalsThisYear} مرات</strong>
+                          تجديدات السنة: <strong className="font-bold text-[var(--md-sys-color-on-surface)]">{renewalsThisYear} مرات</strong>
                         </span>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                        <span className="text-emerald-700 font-bold">
+                        <span aria-hidden="true" className="opacity-40">·</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold">
                           حضور الشهر: {monthAttendance} / 30 يوم
                         </span>
                         {m.lastCheckInIso && (
                           <>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span aria-hidden="true" className="opacity-40">·</span>
                             <span>آخر حضور: {m.lastCheckInIso}</span>
                           </>
                         )}
@@ -1823,33 +1823,33 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {subMode === 'hardware_electrical' && (
         <div className="md3-card p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
-            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+            <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Ruler className="h-4 w-4" />
               </div>
               <span>حاسبة البيع بالمتر / اللفة وشهادة الضمان</span>
             </div>
-            <span className="text-xs font-semibold text-[#64748B]">
+            <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               يُطبع الضمان تلقائياً على البون الحراري
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 اسم السلك / الخرطوم / قطعة الغيار:
               </label>
               <input
                 type="text"
                 value={wireName}
                 onChange={(e) => setWireName(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الكمية بالمتر / القطعة:
               </label>
               <input
@@ -1858,12 +1858,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 step="0.5"
                 value={metersCount}
                 onChange={(e) => setMetersCount(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 <span>سعر المتر / الوحدة:</span>
               </label>
               <input
@@ -1875,22 +1875,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setMeterPrice(e.target.value);
                 }}
-                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
+                className={`w-full h-10 rounded-2xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
                   isAdmin
-                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
-                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
+                    ? 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]'
+                    : 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] cursor-not-allowed'
                 }`}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 مدة الضمان على البون:
               </label>
               <select
                 value={warrantyMonths}
                 onChange={(e) => setWarrantyMonths(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="0">بدون ضمان</option>
                 <option value="6">ضمان 6 شهور</option>
@@ -1901,10 +1901,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
             {isAdmin ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-[#475569]">
+                <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                   خصم المقاول / الفني:
                 </span>
                 <div className="md3-segmented">
@@ -1922,7 +1922,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="text-xs font-semibold text-[#64748B]">
+              <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 السعر المعتمد للجمهور
               </div>
             )}
@@ -1947,7 +1947,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   }`,
                 });
               }}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>إضافة للفاتورة مع شهادة الضمان</span>
@@ -1961,9 +1961,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {subMode === 'bookstore_stationary' && (
         <div className="md3-card p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+            <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Printer className="h-4 w-4" />
               </div>
               <span>حاسبة خدمات التصوير والطباعة والتغليف للمكتبات</span>
@@ -1972,13 +1972,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 نوع الخدمة الفورية:
               </label>
               <select
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="تصوير ورق ليزر A4">تصوير ورق ليزر A4</option>
                 <option value="طباعة ألوان ليزر فاخرة">طباعة ألوان ليزر فاخرة</option>
@@ -1988,7 +1988,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 عدد الورق / النسخ:
               </label>
               <input
@@ -1996,12 +1996,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 min="1"
                 value={pagesCount}
                 onChange={(e) => setPagesCount(e.target.value)}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 <span>سعر الورقة (ج.م):</span>
               </label>
               <input
@@ -2014,22 +2014,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setPageRate(e.target.value);
                 }}
-                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
+                className={`w-full h-10 rounded-2xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
                   isAdmin
-                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
-                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
+                    ? 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]'
+                    : 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] cursor-not-allowed'
                 }`}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 إضافة تغليف / كعب سلك:
               </label>
               <select
                 value={bindingExtra}
                 onChange={(e) => setBindingExtra(parseInt(e.target.value, 10))}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value={0}>بدون تغليف (0 ج)</option>
                 <option value={15}>كعب سلك حلزوني (+15 ج)</option>
@@ -2038,10 +2038,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
-            <div className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-xs font-bold text-[#475569]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
+            <div className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
               الإجمالي المحسوب:{' '}
-              <span className="text-[#0F172A] font-mono tabular-nums text-sm font-extrabold">
+              <span className="text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-sm font-extrabold">
                 {(
                   (parseFloat(pagesCount) || 1) * (parseFloat(pageRate) || 1) +
                   bindingExtra
@@ -2066,7 +2066,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       : undefined,
                 });
               }}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="h-4 w-4" />
               <span>إضافة الخدمة للفاتورة</span>
@@ -2080,21 +2080,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {subMode === 'produce_market' && (
         <div className="md3-card p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Scale className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   حاسبة الميزان الرقمي السريع وبورصة أسعار الخضار والفاكهة
                 </h4>
-                <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+                <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   بيع بالوزن الحر أو بالمبلغ مباشرة مع خيارات التجهيز والتقطيع
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-[#64748B]">
+            <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               ميزان الكاشير السريع · يقبل الكسور والأوزان الدقيقة
             </span>
           </div>
@@ -2123,10 +2123,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceKiloPrice(String(item.price));
                     setProduceTargetAmount('');
                   }}
-                  className={`h-8 px-3 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   {item.name} ({item.price} ج/ك)
@@ -2137,19 +2137,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الصنف الطازج (خضار / فاكهة)
               </label>
               <input
                 type="text"
                 value={produceSelectedItem}
                 onChange={(e) => setProduceSelectedItem(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 سعر الكيلو اليوم (ج.م)
               </label>
               <input
@@ -2159,12 +2159,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceKiloPrice(e.target.value);
                   setProduceTargetAmount('');
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الوزن بالجرام (1000 جرام = 1 كيلو)
               </label>
               <input
@@ -2175,12 +2175,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setProduceWeightGrams(Math.max(50, parseInt(e.target.value, 10) || 0));
                   setProduceTargetAmount('');
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 أو بيع بالمبلغ مباشرة («عايز بـ كام جنيه؟»)
               </label>
               <input
@@ -2197,7 +2197,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(calcGrams);
                   }
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-amber-300 bg-amber-50/60 text-xs font-mono tabular-nums font-extrabold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-amber-500"
+                className="w-full h-10 px-3 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
@@ -2205,7 +2205,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Quick Weight Preset Buttons + Cleaning/Cutting Option */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-[#475569] ml-1">أوزان سريعة:</span>
+              <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] ml-1">أوزان سريعة:</span>
               {[
                 { label: 'ربع كيلو (250 جم)', grams: 250 },
                 { label: 'نصف كيلو (500 جم)', grams: 500 },
@@ -2223,10 +2223,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setProduceWeightGrams(w.grams);
                     setProduceTargetAmount('');
                   }}
-                  className={`h-8 px-2.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     produceWeightGrams === w.grams && !produceTargetAmount
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   {w.label}
@@ -2235,11 +2235,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#475569]">تجهيز:</span>
+              <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">تجهيز:</span>
               <select
                 value={produceCuttingOption}
                 onChange={(e) => setProduceCuttingOption(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="h-9 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="بدون تجهيز (وزن صافي)">بدون تجهيز (وزن صافي)</option>
                 <option value="تقوير وتنظيف للمحشي (+10 ج)">تقوير وتنظيف للمحشي (+10 ج)</option>
@@ -2268,26 +2268,26 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 : `${produceWeightGrams} جرام`;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB]">
-                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#475569] font-mono tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--md-sys-color-surface-container-low)] p-3.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                   <span>
                     الوزن الصافي:{' '}
-                    <strong className="text-[#0F172A]">{weightLabel}</strong>
+                    <strong className="text-[var(--md-sys-color-on-surface)]">{weightLabel}</strong>
                   </span>
-                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  <span aria-hidden="true" className="opacity-40">·</span>
                   <span>
-                    سعر الكيلو: <strong className="text-[#0F172A]">{kPrice} ج.م</strong>
+                    سعر الكيلو: <strong className="text-[var(--md-sys-color-on-surface)]">{kPrice} ج.م</strong>
                   </span>
                   {extraPrep > 0 && (
                     <>
-                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                      <span className="text-amber-700">
+                      <span aria-hidden="true" className="opacity-40">·</span>
+                      <span className="text-amber-700 dark:text-amber-300">
                         تجهيز (+{extraPrep} ج.م)
                       </span>
                     </>
                   )}
-                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                  <span className="text-emerald-700 text-sm font-extrabold">
+                  <span aria-hidden="true" className="opacity-40">·</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 text-sm font-extrabold">
                     الإجمالي: {finalPrice} ج.م
                   </span>
                 </div>
@@ -2304,7 +2304,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: `وزن الميزان: ${weightLabel} × ${kPrice} ج/كجم | ${produceCuttingOption}`,
                     });
                   }}
-                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                  className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة الصنف بالوزن ({finalPrice} ج.م)</span>
@@ -2315,13 +2315,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           {/* Admin Spoilage & Tare Quick Tracker */}
           {isAdmin && (
-            <div className="pt-3.5 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-[#475569] font-mono tabular-nums">
-                <span className="font-extrabold text-[#0F172A]">
+            <div className="pt-3.5 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
+                <span className="font-extrabold text-[var(--md-sys-color-on-surface)]">
                   سجل فرز الهالك والتوالف اليومي:
                 </span>
                 {produceSpoilageList.map((sp) => (
-                  <span key={sp.id} className="text-[11px] font-bold text-amber-800">
+                  <span key={sp.id} className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
                     {sp.item} ({sp.weightKg} كجم · {sp.reason})
                   </span>
                 ))}
@@ -2332,21 +2332,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={newSpoilageItem}
                   onChange={(e) => setNewSpoilageItem(e.target.value)}
                   placeholder="الصنف..."
-                  className="w-28 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-28 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="number"
                   value={newSpoilageKg}
                   onChange={(e) => setNewSpoilageKg(e.target.value)}
                   placeholder="كجم"
-                  className="w-16 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-16 h-9 px-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-center text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="text"
                   value={newSpoilageReason}
                   onChange={(e) => setNewSpoilageReason(e.target.value)}
                   placeholder="السبب (فرز تاني / تالف)"
-                  className="w-36 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-36 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="button"
@@ -2367,7 +2367,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       },
                     ]);
                   }}
-                  className="h-9 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0 transition-all"
                 >
                   + تسجيل فرز/هالك
                 </button>
@@ -2382,21 +2382,21 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       {subMode === 'beauty_salon' && (
         <div className="md3-card p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E7EB]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Scissors className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   لوحة إدارة كراسي الكوافير والبيوتي سنتر وحجوزات المواعيد
                 </h4>
-                <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+                <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   تخصيص المختص لكل جلسة وحساب العمولة الفورية وجدول مواعيد العرسان والعرائس
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-[#64748B]">
+            <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               حساب عمولة المختص تلقائياً · حجوزات مواعيد وعربون
             </span>
           </div>
@@ -2422,10 +2422,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setSalonServicePrice(String(srv.price));
                     setSalonCommissionPct(srv.comm);
                   }}
-                  className={`h-8 px-3 rounded-xl text-[11px] font-bold transition-colors cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap shrink-0 font-mono tabular-nums ${
                     active
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                      : 'bg-white text-[#334155] border-[#E5E7EB] hover:bg-[#F8FAFC]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   {srv.name} ({srv.price} ج)
@@ -2437,25 +2437,25 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Stylist, Chair, Price, Commission, and Customer Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div className="md:col-span-2">
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الخدمة أو الباقة المنفذة
               </label>
               <input
                 type="text"
                 value={salonServiceName}
                 onChange={(e) => setSalonServiceName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الكابتن / الكوافيرة (المختص)
               </label>
               <select
                 value={salonStylistName}
                 onChange={(e) => setSalonStylistName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="كابتن إسلام (حلاقة وتدريج VIP)">كابتن إسلام (حلاقة وتدريج VIP)</option>
                 <option value="مدام سارة (صبغة وبروتين وعرائس)">مدام سارة (صبغة وبروتين وعرائس)</option>
@@ -2465,13 +2465,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 الكرسي / الغرفة
               </label>
               <select
                 value={salonChairNumber}
                 onChange={(e) => setSalonChairNumber(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="كرسي 1 - رجالي">كرسي 1 - رجالي</option>
                 <option value="كرسي 2 - رجالي">كرسي 2 - رجالي</option>
@@ -2482,19 +2482,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 سعر الخدمة (ج.م)
               </label>
               <input
                 type="number"
                 value={salonServicePrice}
                 onChange={(e) => setSalonServicePrice(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1.5 font-mono tabular-nums">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5 font-mono tabular-nums">
                 عمولة المختص ({salonCommissionPct}%)
               </label>
               <div className="md3-segmented w-full h-10">
@@ -2520,28 +2520,28 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             const salonNetShare = sPrice - stylistCommissionVal;
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB]">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--md-sys-color-surface-container-low)] p-3.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     placeholder="اسم العميل / العريس / العروسة (اختياري)..."
                     value={salonCustomerName}
                     onChange={(e) => setSalonCustomerName(e.target.value)}
-                    className="w-48 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-48 h-9 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <input
                     type="text"
                     placeholder="رقم الموبايل / واتساب..."
                     value={salonCustomerPhone}
                     onChange={(e) => setSalonCustomerPhone(e.target.value)}
-                    className="w-36 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-xs font-mono tabular-nums font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-36 h-9 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#475569] font-mono tabular-nums">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                     <span>
-                      عمولة المختص ({salonCommissionPct}%): <strong className="text-[#0F172A]">{stylistCommissionVal} ج.م</strong>
+                      عمولة المختص ({salonCommissionPct}%): <strong className="text-[var(--md-sys-color-on-surface)]">{stylistCommissionVal} ج.م</strong>
                     </span>
-                    <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                    <span className="text-emerald-700 font-extrabold">
+                    <span aria-hidden="true" className="opacity-40">·</span>
+                    <span className="text-emerald-700 dark:text-emerald-400 font-extrabold">
                       صافي السنتر: {salonNetShare} ج.م
                     </span>
                   </div>
@@ -2559,7 +2559,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: salonCustomerPhone.trim() || undefined,
                     });
                   }}
-                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
+                  className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة الجلسة للفاتورة ({sPrice} ج.م)</span>
@@ -2569,10 +2569,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           })()}
 
           {/* Today's Salon & Bridal Appointments Radar */}
-          <div className="pt-3.5 border-t border-[#E5E7EB] space-y-3">
+          <div className="pt-3.5 border-t border-[var(--md-sys-color-outline-variant)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2 font-mono tabular-nums">
-                <Calendar className="w-4 h-4 text-[#475569]" />
+              <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2 font-mono tabular-nums">
+                <Calendar className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
                 <span>جدول مواعيد اليوم وحجوزات العرسان والعرائس والبروتين ({salonAppointments.length} حجز)</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2581,42 +2581,42 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   placeholder="اسم العميل/العروسة..."
                   value={newAptCustomer}
                   onChange={(e) => setNewAptCustomer(e.target.value)}
-                  className="w-32 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-32 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="text"
                   placeholder="الموبايل..."
                   value={newAptPhone}
                   onChange={(e) => setNewAptPhone(e.target.value)}
-                  className="w-24 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-24 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="text"
                   placeholder="الباقة/الخدمة..."
                   value={newAptService}
                   onChange={(e) => setNewAptService(e.target.value)}
-                  className="w-32 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-32 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="text"
                   placeholder="الموعد (08:00 م)"
                   value={newAptTime}
                   onChange={(e) => setNewAptTime(e.target.value)}
-                  className="w-24 h-9 px-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-semibold focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-24 h-9 px-2.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="number"
                   placeholder="الإجمالي"
                   value={newAptTotal}
                   onChange={(e) => setNewAptTotal(e.target.value)}
-                  className="w-20 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-20 h-9 px-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-center text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="number"
                   placeholder="العربون"
                   value={newAptDeposit}
                   onChange={(e) => setNewAptDeposit(e.target.value)}
-                  className="w-20 h-9 px-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-xs font-mono tabular-nums font-extrabold text-center focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-20 h-9 px-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-mono tabular-nums font-extrabold text-center text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="button"
@@ -2639,7 +2639,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setNewAptCustomer('');
                     setNewAptPhone('');
                   }}
-                  className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all"
                 >
                   + حجز موعد جديد
                 </button>
@@ -2654,22 +2654,22 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     key={apt.id}
                     className={`md3-card-interactive p-3.5 text-xs flex flex-col justify-between gap-2.5 ${
                       apt.status === 'in_chair'
-                        ? 'border-[#0F172A]'
+                        ? 'border-[var(--md-sys-color-primary)]'
                         : apt.status === 'completed'
-                        ? 'border-emerald-200 bg-emerald-50/40'
+                        ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20'
                         : ''
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#0F172A] truncate">{apt.customerName}</span>
-                        <span className="text-[11px] font-mono tabular-nums font-bold text-[#475569] shrink-0">
+                        <span className="font-extrabold text-[var(--md-sys-color-on-surface)] truncate">{apt.customerName}</span>
+                        <span className="text-[11px] font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                           {apt.timeSlot}
                         </span>
                       </div>
-                      <p className="text-[11px] font-medium text-[#64748B] mt-1">{apt.serviceName}</p>
+                      <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-1">{apt.serviceName}</p>
                       <div className="flex items-center justify-between gap-2 mt-1.5">
-                        <span className="text-[11px] font-bold text-[#334155]">
+                        <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
                           المختص: {apt.stylistName}
                         </span>
                         <StatusIndicator
@@ -2690,10 +2690,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#F1F5F9]">
-                      <span className="text-[11px] font-mono tabular-nums text-[#475569]">
+                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
+                      <span className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                         {apt.totalPrice} ج · عربون {apt.depositPaid} ج ·{' '}
-                        <strong className="text-rose-700">متبقي {remaining} ج</strong>
+                        <strong className="text-rose-700 dark:text-rose-400">متبقي {remaining} ج</strong>
                       </span>
                       <button
                         type="button"
@@ -2712,7 +2712,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             )
                           );
                         }}
-                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
+                        className="h-8 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
                       >
                         تحصيل المتبقي ({remaining} ج)
                       </button>
@@ -2812,12 +2812,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         return (
           <div className="md3-card p-4 sm:p-5 space-y-4">
             {/* Top Bar: Clean Mode Switcher (Single Perfume vs 2-Perfume Mix) + Quick Modals */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#E5E7EB]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center gap-3 flex-wrap">
-                <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                   <FlaskConical className="h-4 w-4" />
                 </div>
-                <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   تركيب زجاجة عطر فورية
                 </span>
 
@@ -2858,9 +2858,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCustomerArchiveModalOpen(true)}
-                  className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Users className="h-3.5 w-3.5 text-[#475569]" />
+                  <Users className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span className="font-mono tabular-nums">
                     {canViewCustomerDatabase
                       ? `تركيبات العملاء (${savedFormulas.length})`
@@ -2873,9 +2873,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsOilDrumModalOpen(true)}
-                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    <FlaskConical className="h-3.5 w-3.5 text-[#475569]" />
+                    <FlaskConical className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                     <span className="font-mono tabular-nums">
                       جرد وتسعير الزيوت الخام ({oilDrums.length})
                     </span>
@@ -2885,13 +2885,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             {deductionToast && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-3.5 py-2.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
                 <span>{deductionToast}</span>
                 <button
                   type="button"
                   aria-label="إغلاق"
                   onClick={() => setDeductionToast(null)}
-                  className="p-1.5 rounded-lg text-emerald-700 hover:text-emerald-950 hover:bg-emerald-100 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-full text-emerald-700 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-emerald-100 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2901,7 +2901,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Row 1: Bottle Size + Concentration + Bottle Type */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   حجم الزجاجة / التولة:
                 </label>
                 <select
@@ -2913,7 +2913,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                     applyPackagingPreset(bottlePackagingTier, sz);
                   }}
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value={30}>زجاجة 30 مل</option>
                   <option value={50}>زجاجة 50 مل</option>
@@ -2925,7 +2925,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   درجة التركيز:
                 </label>
                 <select
@@ -2936,7 +2936,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setManualSecondaryGrams(null);
                   }}
                   disabled={bottleSizeMl <= 12}
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] disabled:opacity-60 focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] disabled:opacity-60 focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value={20}>تركيز 20% خفيف</option>
                   <option value={30}>تركيز 30% قياسي</option>
@@ -2946,7 +2946,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-4">
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   نوع الزجاجة:
                 </label>
                 <div className="md3-segmented w-full h-10">
@@ -2970,7 +2970,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   سعر الزجاجة (ج.م):
                 </label>
                 <input
@@ -2980,7 +2980,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={effectiveBottleCost}
                   onChange={(e) => setEmptyBottlePrice(parseFloat(e.target.value) || 0)}
                   title={isCashier ? 'السعر محدد من الإدارة' : 'تعديل سعر الزجاجة'}
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:opacity-75 focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] disabled:opacity-75 focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
@@ -2988,10 +2988,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Row 2: Perfume Oil Selection & Independent Gram Pricing */}
             {!isMixTwoOils ? (
               /* SINGLE PERFUME MODE */
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-6">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label className="text-[11px] font-bold text-[#334155]">
+                    <label className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                       اختر الزيت العطري:
                     </label>
                     <div className="flex items-center gap-1">
@@ -3000,10 +3000,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           key={fam}
                           type="button"
                           onClick={() => setScentFamilyFilter(fam)}
-                          className={`h-6 px-2.5 rounded-lg text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          className={`h-6 px-2.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                             scentFamilyFilter === fam
-                              ? 'bg-[#0F172A] text-white'
-                              : 'bg-white text-[#475569] border border-[#E5E7EB] hover:bg-[#F1F5F9]'
+                              ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                              : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                           }`}
                         >
                           {fam === 'all' ? 'الكل' : fam}
@@ -3019,7 +3019,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       const found = oilDrums.find((d) => d.oilName === val);
                       if (found) setOilGramPrice(String(found.gramSellPrice));
                     }}
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   >
                     {filteredOilsForSelect.map((o) => (
                       <option key={o.id} value={o.oilName}>
@@ -3031,7 +3031,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                  <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                     وزن الزيت (جرام):
                   </label>
                   <input
@@ -3041,12 +3041,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     onChange={(e) =>
                       setManualPrimaryGrams(Math.max(1, parseInt(e.target.value, 10) || 1))
                     }
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                  <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                     سعر الجرام (ج.م):
                   </label>
                   <input
@@ -3056,14 +3056,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     value={oilGramPrice}
                     onChange={(e) => setOilGramPrice(e.target.value)}
                     title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] disabled:bg-[var(--md-sys-color-surface-container)] disabled:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <div className="h-10 rounded-xl bg-white border border-[#E5E7EB] px-2.5 flex flex-col items-center justify-center">
-                    <div className="text-[10px] font-bold text-[#64748B]">حساب الزيت</div>
-                    <div className="font-mono tabular-nums text-xs font-extrabold text-emerald-700">
+                  <div className="h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 flex flex-col items-center justify-center">
+                    <div className="text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)]">حساب الزيت</div>
+                    <div className="font-mono tabular-nums text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
                       {primaryOilCost} ج.م
                     </div>
                   </div>
@@ -3071,10 +3071,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
             ) : (
               /* TWO-PERFUME MIX MODE (Independent Grams & Price per Gram for Oil 1 and Oil 2!) */
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-3">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-3">
                 {/* Quick Ratio Split Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
-                  <span className="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
+                  <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                     تقسيم جرامات الميكس (إجمالي {computedOilGrams} جرام زيت)
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -3092,12 +3092,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           setManualPrimaryGrams(null);
                           setManualSecondaryGrams(null);
                         }}
-                        className={`h-8 px-2.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           primaryOilRatioPct === r.pct &&
                           manualPrimaryGrams === null &&
                           manualSecondaryGrams === null
-                            ? 'bg-[#0F172A] text-white'
-                            : 'bg-white text-[#334155] border border-[#E5E7EB] hover:bg-[#F1F5F9]'
+                            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                            : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                         }`}
                       >
                         {r.label}
@@ -3111,10 +3111,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   {/* Panel 1: First Perfume */}
                   <div className="md3-card p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#0F172A]">
+                      <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                         01. العطر الأول (الأساسي)
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700">
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                         {primaryGrams}g × {primaryRate} ج = {primaryOilCost} ج.م
                       </span>
                     </div>
@@ -3127,7 +3127,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -3138,7 +3138,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
+                        <label className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                           جرامات العطر الأول:
                         </label>
                         <input
@@ -3150,11 +3150,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
+                        <label className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                           سعر جرام العطر الأول (ج.م):
                         </label>
                         <input
@@ -3164,7 +3164,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={oilGramPrice}
                           onChange={(e) => setOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] disabled:bg-[var(--md-sys-color-surface-container)] disabled:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                     </div>
@@ -3173,10 +3173,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   {/* Panel 2: Second Perfume */}
                   <div className="md3-card p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#0F172A]">
+                      <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                         02. العطر الثاني (المضاف للميكس)
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700">
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                         {secondaryGrams}g × {secondaryRate} ج = {secondaryOilCost} ج.م
                       </span>
                     </div>
@@ -3189,7 +3189,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                         const found = oilDrums.find((d) => d.oilName === val);
                         if (found) setSecondaryOilGramPrice(String(found.gramSellPrice));
                       }}
-                      className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     >
                       {oilDrums.map((o) => (
                         <option key={o.id} value={o.oilName}>
@@ -3200,7 +3200,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
+                        <label className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                           جرامات العطر الثاني:
                         </label>
                         <input
@@ -3212,11 +3212,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               Math.max(1, parseInt(e.target.value, 10) || 1)
                             )
                           }
-                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-[#475569] mb-1">
+                        <label className="block text-[10px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                           سعر جرام العطر الثاني (ج.م):
                         </label>
                         <input
@@ -3226,7 +3226,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           value={secondaryOilGramPrice}
                           onChange={(e) => setSecondaryOilGramPrice(e.target.value)}
                           title={isCashier ? 'سعر الجرام محدد من الإدارة' : 'تعديل سعر الجرام'}
-                          className="w-full h-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                          className="w-full h-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] disabled:bg-[var(--md-sys-color-surface-container)] disabled:text-[var(--md-sys-color-on-surface-variant)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                     </div>
@@ -3236,17 +3236,17 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             )}
 
             {/* Row 3: Optional Customer Name/Phone + Summary + Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E5E7EB]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
               {/* Recipe & Price Summary */}
               <div className="flex items-center gap-3 flex-wrap text-xs">
-                <div className="h-10 px-4 rounded-xl bg-[#0F172A] text-white font-bold flex items-center gap-2.5">
+                <div className="h-10 px-4 rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white font-bold flex items-center gap-2.5">
                   <span>إجمالي الزجاجة</span>
                   <span className="font-mono tabular-nums text-sm font-extrabold text-emerald-400">
                     {totalBottlePrice} ج.م
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#475569] font-mono tabular-nums">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
                   {isMixTwoOils ? (
                     <span>
                       عطر 1 ({primaryOilCost}ج) + عطر 2 ({secondaryOilCost}ج) + زجاجة ({effectiveBottleCost}ج)
@@ -3274,7 +3274,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={perfumeCustName}
                   onChange={(e) => setPerfumeCustName(e.target.value)}
                   placeholder="اسم العميل (اختياري)"
-                  className="w-36 h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-36 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <input
                   type="tel"
@@ -3282,7 +3282,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={perfumeCustPhone}
                   onChange={(e) => setPerfumeCustPhone(e.target.value)}
                   placeholder="موبايل العميل"
-                  className="w-32 h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-32 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
 
                 <button
@@ -3298,10 +3298,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerName: perfumeCustName || undefined,
                     })
                   }
-                  className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border border-[#E5E7EB] transition-colors"
+                  className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border border-[var(--md-sys-color-outline-variant)] transition-colors"
                   title="طباعة استيكر الزجاجة"
                 >
-                  <Printer className="h-3.5 w-3.5 text-[#475569]" />
+                  <Printer className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>استيكر</span>
                 </button>
 
@@ -3377,7 +3377,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       customerPhone: perfumeCustPhone.trim() || undefined,
                     });
                   }}
-                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة للفاتورة</span>
@@ -3400,13 +3400,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             >
               <div className="space-y-3.5">
                 <div className="relative">
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
+                  <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <input
                     type="text"
                     value={formulaSearch}
                     onChange={(e) => setFormulaSearch(e.target.value)}
                     placeholder="ابحث برقم موبايل العميل أو كود التركيبة..."
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] pr-9 pl-3 text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-10 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] pr-10 pl-4 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
@@ -3423,33 +3423,33 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     description="تأكد من كود التركيبة أو رقم الموبايل، أو احفظ تركيبة جديدة مع بيانات العميل عند الإضافة للفاتورة."
                   />
                 ) : (
-                  <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+                  <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden">
                     {filteredFormulas.map((f) => (
                       <div
                         key={f.id}
-                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] transition-colors"
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--md-sys-color-surface-container-low)] transition-colors"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">
+                            <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
                               {f.customerName}
                             </span>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#64748B]" dir="ltr">
+                            <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                            <span className="font-mono tabular-nums text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]" dir="ltr">
                               {f.customerPhone}
                             </span>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                            <span className="font-mono tabular-nums text-[11px] font-bold text-[#0F172A]">
+                            <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                            <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
                               {f.formulaCode}
                             </span>
                           </div>
-                          <div className="text-xs font-bold text-[#334155] truncate mt-0.5">
+                          <div className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                             {f.primaryOilName}
                             {f.secondaryOilName ? ` + ${f.secondaryOilName}` : ''}
                           </div>
-                          <div className="text-[11px] font-semibold text-[#64748B] mt-0.5 font-mono tabular-nums">
+                          <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mt-0.5 font-mono tabular-nums">
                             زجاجة {f.bottleSizeMl} مل · تركيز {f.concentrationPct}% ({f.oilGrams}g زيت) ·{' '}
-                            <span className="text-[#0F172A] font-extrabold">{f.pricePaid} ج.م</span>
+                            <span className="text-[var(--md-sys-color-on-surface)] font-extrabold">{f.pricePaid} ج.م</span>
                           </div>
                         </div>
 
@@ -3472,7 +3472,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                                 '_blank'
                               );
                             }}
-                            className="h-9 w-9 rounded-xl bg-white hover:bg-emerald-50 border border-[#E5E7EB] text-emerald-700 flex items-center justify-center cursor-pointer transition-colors"
+                            className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-[var(--md-sys-color-outline-variant)] text-emerald-700 dark:text-emerald-400 flex items-center justify-center cursor-pointer transition-colors"
                             title="إرسال رسالة واتساب للعميل"
                           >
                             <MessageCircle className="h-4 w-4" />
@@ -3482,7 +3482,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             type="button"
                             aria-label="طباعة استيكر الزجاجة"
                             onClick={() => handlePrintPerfumeSticker(f)}
-                            className="h-9 w-9 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] flex items-center justify-center cursor-pointer transition-colors"
+                            className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer transition-colors"
                             title="طباعة استيكر الزجاجة"
                           >
                             <Printer className="h-4 w-4" />
@@ -3501,7 +3501,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               });
                               setIsCustomerArchiveModalOpen(false);
                             }}
-                            className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                           >
                             إضافة للفاتورة
                           </button>
@@ -3532,34 +3532,34 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     <div
                       key={drum.id}
                       className={`md3-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        isLow ? 'border-rose-200 bg-rose-50/40' : ''
+                        isLow ? 'border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/30' : ''
                       }`}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                          <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {drum.oilName}
                           </span>
                           <StatusIndicator
                             tone={isLow ? 'danger' : 'success'}
                             label={isLow ? 'رصيد منخفض' : 'متاح'}
                           />
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="text-[11px] font-semibold text-[#475569]">
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                          <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                             {drum.house}
                           </span>
-                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                          <span className="text-[11px] font-semibold text-[#64748B]">
+                          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                          <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                             {drum.family} · {drum.season}
                           </span>
                         </div>
-                        <div className="text-[11px] font-medium text-[#475569]">
+                        <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           النوتة العطرية: {drum.topNotes} · تكلفة الجرام:{' '}
-                          <strong className="font-mono tabular-nums text-[#0F172A]">
+                          <strong className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                             {drum.gramCostPrice} ج
                           </strong>{' '}
                           · بيع الجرام:{' '}
-                          <strong className="font-mono tabular-nums text-emerald-700">
+                          <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                             {drum.gramSellPrice} ج
                           </strong>
                         </div>
@@ -3567,13 +3567,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="text-left">
-                          <div className="font-mono tabular-nums text-xs font-extrabold text-[#0F172A]">
+                          <div className="font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                             متبقي: {drum.remainingGrams}g / {drum.drumCapacityGrams}g ({pctLeft}%)
                           </div>
-                          <div className="w-36 h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden mt-1.5">
+                          <div className="w-36 h-1.5 bg-[var(--md-sys-color-surface-container-high)] rounded-full overflow-hidden mt-1.5">
                             <div
                               className={`h-full ${
-                                isLow ? 'bg-rose-600' : 'bg-[#0F172A]'
+                                isLow ? 'bg-rose-600 dark:bg-rose-400' : 'bg-[var(--md-sys-color-primary)]'
                               }`}
                               style={{ width: `${Math.min(100, pctLeft)}%` }}
                             />
@@ -3597,7 +3597,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                             );
                             saveOilDrums(next);
                           }}
-                          className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                          className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                           title="تزويد رصيد العبوة بـ 250 جرام خام جديد"
                         >
                           تزويد 250g
@@ -3627,8 +3627,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           {/* Expiring soon */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5 font-mono tabular-nums">
-                <Clock className="h-4 w-4 text-amber-600" />
+              <div className="text-xs font-extrabold text-amber-800 dark:text-amber-200 flex items-center gap-1.5 font-mono tabular-nums">
+                <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span>
                   مشتركون تنتهي باقتهم خلال {alertDaysThreshold} أيام ({expiringSoonMembers.length})
                 </span>
@@ -3643,20 +3643,20 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 description="جميع اشتراكات المشتركين النشطين ما زالت سارية بعد فترة التنبيه المحددة."
               />
             ) : (
-              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+              <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden">
                 {expiringSoonMembers.map(({ member, days }) => (
                   <div
                     key={member.id}
-                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/30"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/40 dark:bg-amber-950/25"
                   >
                     <div>
-                      <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                      <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                         {member.name}{' '}
-                        <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                        <span className="font-mono tabular-nums text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                           ({member.phone})
                         </span>
                       </div>
-                      <div className="text-xs font-semibold text-amber-800 mt-0.5 font-mono tabular-nums">
+                      <div className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-0.5 font-mono tabular-nums">
                         باقي {days} أيام · ينتهي في {member.endDate} · {member.planName}
                       </div>
                     </div>
@@ -3665,7 +3665,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendWhatsappReminder(member, days)}
-                        className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>
@@ -3678,7 +3678,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRenewMemberNow(member, 30, 600)}
-                        className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                       >
                         تجديد الآن
                       </button>
@@ -3690,10 +3690,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
           </div>
 
           {/* Already Expired */}
-          <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
+          <div className="space-y-2.5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-rose-800 flex items-center gap-1.5 font-mono tabular-nums">
-                <XCircle className="h-4 w-4 text-rose-600" />
+              <div className="text-xs font-extrabold text-rose-800 dark:text-rose-200 flex items-center gap-1.5 font-mono tabular-nums">
+                <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                 <span>مشتركون انتهت باقتهم ({expiredMembers.length})</span>
               </div>
               <StatusIndicator tone="danger" label="منتهي الصلاحية" />
@@ -3706,20 +3706,20 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                 description="لا يوجد أي مشترك متجاوز لتاريخ انتهاء الاشتراك."
               />
             ) : (
-              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white overflow-hidden">
+              <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden">
                 {expiredMembers.map(({ member, days }) => (
                   <div
                     key={member.id}
-                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50/30"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50/40 dark:bg-rose-950/25"
                   >
                     <div>
-                      <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                      <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                         {member.name}{' '}
-                        <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                        <span className="font-mono tabular-nums text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                           ({member.phone})
                         </span>
                       </div>
-                      <div className="text-xs font-semibold text-rose-700 mt-0.5 font-mono tabular-nums">
+                      <div className="text-xs font-semibold text-rose-700 dark:text-rose-300 mt-0.5 font-mono tabular-nums">
                         انتهى منذ {Math.abs(days)} يوم (بتاريخ {member.endDate})
                       </div>
                     </div>
@@ -3728,7 +3728,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSendWhatsappReminder(member, days)}
-                        className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>رسالة عرض تجديد واتساب</span>
@@ -3737,7 +3737,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRenewMemberNow(member, 30, 600)}
-                        className="h-9 px-3.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                       >
                         تجديد الآن
                       </button>
@@ -3763,7 +3763,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       >
         <form onSubmit={handleCreateNewMember} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+            <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
               اسم المشترك (الكابتن):
             </label>
             <input
@@ -3772,12 +3772,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               value={newMemberName}
               onChange={(e) => setNewMemberName(e.target.value)}
               placeholder="مثال: كابتن زياد محمود"
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+            <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
               رقم الموبايل (لإرسال تنبيهات الواتساب وكارت العضوية):
             </label>
             <input
@@ -3787,13 +3787,13 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               value={newMemberPhone}
               onChange={(e) => setNewMemberPhone(e.target.value)}
               placeholder="010xxxxxxxx"
-              className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
-          <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 space-y-2">
-            <label className="block text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-              <QrCode className="h-4 w-4 text-[#475569]" />
+          <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-2">
+            <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+              <QrCode className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>
                 ربط المشترك بالبوابة (مرر كارت الـ RFID أو اكتب رقم البصمة):
               </span>
@@ -3804,16 +3804,16 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               value={newMemberCardOrBioId}
               onChange={(e) => setNewMemberCardOrBioId(e.target.value)}
               placeholder="اختياري: مرر الكارت (مثال: 000849215) أو اتركه لـ QR تلقائي"
-              className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
-            <p className="text-[11px] font-medium text-[#64748B]">
+            <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
               سيُصدر النظام تلقائياً كود عضوية وباركود QR قابل للمسح الضوئي على البوابة فور الحفظ.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 مدة الاشتراك:
               </label>
               <select
@@ -3826,7 +3826,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (d === 180) setNewMemberPrice('2600');
                   if (d === 365) setNewMemberPrice('4500');
                 }}
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value={30}>شهر واحد (30 يوم)</option>
                 <option value={90}>3 شهور (90 يوم)</option>
@@ -3836,7 +3836,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                 <span>قيمة الاشتراك (ج.م):</span>
               </label>
               <input
@@ -3847,10 +3847,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   if (!isAdmin) return;
                   setNewMemberPrice(e.target.value);
                 }}
-                className={`w-full h-10 rounded-xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
+                className={`w-full h-11 rounded-2xl border px-3 text-center font-mono tabular-nums text-xs font-extrabold ${
                   isAdmin
-                    ? 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]'
-                    : 'bg-[#F1F5F9] border-[#E5E7EB] text-[#64748B] cursor-not-allowed'
+                    ? 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]'
+                    : 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] cursor-not-allowed'
                 }`}
               />
             </div>
@@ -3860,7 +3860,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                     حصص التمرين الخاص (PT):
                   </label>
                   <input
@@ -3868,12 +3868,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     min="0"
                     value={newMemberPt}
                     onChange={(e) => setNewMemberPt(e.target.value)}
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                     قياسات InBody المجانية:
                   </label>
                   <input
@@ -3881,19 +3881,19 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     min="0"
                     value={newMemberInbody}
                     onChange={(e) => setNewMemberInbody(e.target.value)}
-                    className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                    className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   إرسال تنبيه واتساب قبل انتهاء الاشتراك بـ:
                 </label>
                 <select
                   value={newMemberReminderDays}
                   onChange={(e) => setNewMemberReminderDays(parseInt(e.target.value, 10) || 3)}
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value={1}>قبل الانتهاء بيوم واحد (24 ساعة)</option>
                   <option value={2}>قبل الانتهاء بيومين</option>
@@ -3907,7 +3907,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
           <button
             type="submit"
-            className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="w-full h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <Plus className="h-4 w-4" />
             <span>تسجيل المشترك وإضافة الاشتراك للفاتورة</span>
@@ -3928,35 +3928,35 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       >
         {selectedPassMember && (
           <div className="space-y-4 text-center">
-            <div className="text-xs font-bold text-[#64748B]">
+            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
               {storeName || 'نادي وجيم حِسبة الرياضي'}
             </div>
-            <div className="text-base font-extrabold text-[#0F172A]">{selectedPassMember.name}</div>
+            <div className="text-base font-extrabold text-[var(--md-sys-color-on-surface)]">{selectedPassMember.name}</div>
 
             {/* REAL SCANNABLE 2D OFFLINE QR CODE FOR GATE SCANNER */}
             <div className="flex flex-col items-center justify-center py-1">
-              <div className="p-3 rounded-2xl bg-white border border-[#E5E7EB] inline-block shadow-xs">
+              <div className="p-3 rounded-2xl bg-white border border-[var(--md-sys-color-outline-variant)] inline-block shadow-xs">
                 <DeterministicQrSvg value={selectedPassMember.memberCode} size={136} color="#0F172A" />
               </div>
               <div
-                className="mt-2.5 inline-block px-4 py-1.5 rounded-xl bg-[#0F172A] text-white font-mono tabular-nums text-sm font-extrabold tracking-widest"
+                className="mt-2.5 inline-block px-4 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-white font-mono tabular-nums text-sm font-extrabold tracking-widest"
                 dir="ltr"
               >
                 {selectedPassMember.memberCode}
               </div>
-              <span className="text-[11px] font-medium text-[#64748B] mt-1.5">
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-1.5">
                 يمرر المشترك هذا الـ QR من موبايله أمام قارئ البوابة للدخول الفوري
               </span>
             </div>
 
-            <div className="text-xs font-bold text-[#334155]">
+            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
               {selectedPassMember.planName}
             </div>
 
             {/* Bind Physical RFID Card or Gate Biometric ID to this Member (Admin Only) */}
             {!isCashier && (
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3.5 text-right space-y-2">
-                <label className="block text-[11px] font-bold text-[#0F172A]">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 text-right space-y-2">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
                   ربط كارت بلاستيك (RFID) أو رقم بصمة البوابة بهذا المشترك (للإدارة):
                 </label>
                 <div className="flex items-center gap-2">
@@ -3966,7 +3966,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     value={cardBindInput}
                     onChange={(e) => setCardBindInput(e.target.value)}
                     placeholder="مرر الكارت على القارئ أو اكتب رقم البصمة..."
-                    className="flex-1 h-9 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                    className="flex-1 h-10 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <button
                     type="button"
@@ -3993,41 +3993,41 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                           : 'تم مسح الكارت الإضافي والاكتفاء بكود الـ QR'
                       );
                     }}
-                    className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     حفظ بالبوابة
                   </button>
                 </div>
                 {cardBindSavedMsg && (
-                  <div className="text-[11px] font-bold text-emerald-700">
+                  <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                     {cardBindSavedMsg}
                   </div>
                 )}
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E5E7EB] text-[11px] font-bold">
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
-                <div className="text-[#64748B]">تاريخ أول اشتراك</div>
-                <div className="font-mono tabular-nums text-[#0F172A] mt-0.5 font-extrabold">
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3">
+                <div className="text-[var(--md-sys-color-on-surface-variant)]">تاريخ أول اشتراك</div>
+                <div className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] mt-0.5 font-extrabold">
                   {selectedPassMember.firstJoinDate || selectedPassMember.startDate}
                 </div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
-                <div className="text-[#64748B]">تاريخ انتهاء الباقة</div>
-                <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-extrabold">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3">
+                <div className="text-[var(--md-sys-color-on-surface-variant)]">تاريخ انتهاء الباقة</div>
+                <div className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5 font-extrabold">
                   {selectedPassMember.endDate}
                 </div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
-                <div className="text-[#64748B]">مرات التجديد بالسنة</div>
-                <div className="font-mono tabular-nums text-[#0F172A] mt-0.5 font-extrabold">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3">
+                <div className="text-[var(--md-sys-color-on-surface-variant)]">مرات التجديد بالسنة</div>
+                <div className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] mt-0.5 font-extrabold">
                   {selectedPassMember.renewalsCountThisYear ?? 1} مرات تجديد
                 </div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-3">
-                <div className="text-[#64748B]">حضور الشهر / الكلي</div>
-                <div className="font-mono tabular-nums text-emerald-700 mt-0.5 font-extrabold">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3">
+                <div className="text-[var(--md-sys-color-on-surface-variant)]">حضور الشهر / الكلي</div>
+                <div className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5 font-extrabold">
                   {selectedPassMember.monthlyAttendanceCount ?? 12} يوم ({selectedPassMember.totalAttendanceDays ?? 45} كلي)
                 </div>
               </div>
@@ -4042,7 +4042,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   );
                   handleSendWhatsappReminder(selectedPassMember, days);
                 }}
-                className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="flex-1 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>إرسال الكارت والـ QR واتساب</span>
@@ -4051,7 +4051,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 title="طباعة كارت العضوية والـ QR"
               >
                 <Printer className="h-4 w-4" />
@@ -4066,9 +4066,9 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setCopiedPassId(true);
                   setTimeout(() => setCopiedPassId(false), 1800);
                 }}
-                className="h-10 w-10 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                className="h-10 w-10 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
-                {copiedPassId ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                {copiedPassId ? <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -4090,7 +4090,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             {/* Top Bar */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
+                <div className="h-11 w-11 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0">
                   <Dumbbell className="h-6 w-6 text-white" />
                 </div>
                 <div>
@@ -4106,7 +4106,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSelfKioskOpen(false)}
-                className="h-10 px-4 rounded-xl bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-10 px-4 rounded-full bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
                 <span>إغلاق الكشك</span>
@@ -4115,7 +4115,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
             {/* Live Turnstile Gate Status Visual */}
             <div
-              className={`hesba-obsidian-card p-6 text-center transition-colors ${
+              className={`hesba-obsidian-card rounded-3xl p-6 text-center transition-colors ${
                 gateRelayActivePulse ? 'border-emerald-500/70 bg-emerald-950/60' : ''
               }`}
             >
@@ -4167,11 +4167,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   value={kioskInputCode}
                   onChange={(e) => setKioskInputCode(e.target.value)}
                   placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
-                  className="hesba-obsidian-input flex-1 h-12 rounded-xl px-4 text-center font-mono tabular-nums text-base font-extrabold text-white"
+                  className="hesba-obsidian-input flex-1 h-12 rounded-full px-5 text-center font-mono tabular-nums text-base font-extrabold text-white"
                 />
                 <button
                   type="submit"
-                  className="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-12 px-6 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   تسجيل دخول
                 </button>
@@ -4188,7 +4188,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => handleCheckInMember(m, 'kiosk')}
-                      className="h-8 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] border border-white/10 text-xs font-bold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="h-9 px-3.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] border border-white/10 text-xs font-bold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {m.name} ({m.memberCode})
                     </button>
@@ -4238,39 +4238,39 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         <div className="space-y-5">
           {/* Step-by-Step Practical Guide for Gym Gate Setup */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
-              <div className="text-xs font-extrabold text-[#0F172A]">
+            <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                 01. توصيل قارئ الـ QR / الكروت
               </div>
-              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+              <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 وصّل قارئ الباركود 2D أو قارئ كروت الـ RFID بمنفذ USB في الكمبيوتر (يعمل تلقائياً بدون تعريف).
               </p>
             </div>
 
-            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
-              <div className="text-xs font-extrabold text-[#0F172A]">
+            <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                 02. توصيل ذراع البوابة (Relay)
               </div>
-              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+              <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 وصّل طرفي فتح البوابة (`OPEN / GND`) بقطعة USB Relay في الكمبيوتر ثم اضغط زر «توصيل USB Relay» بالأسفل.
               </p>
             </div>
 
-            <div className="md3-card bg-[#F8FAFC] p-3.5 space-y-1.5">
-              <div className="text-xs font-extrabold text-[#0F172A]">
+            <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-1.5">
+              <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                 03. إضافة المشترك للبوابة
               </div>
-              <p className="text-[11px] font-medium text-[#475569] leading-relaxed">
+              <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 اضغط زر «QR / كارت البوابة» أمام أي مشترك لطباعة الـ QR أو تمرير كارت بلاستيك RFID لربطه باسمه.
               </p>
             </div>
           </div>
 
           {/* Hardware Connection Box */}
-          <div className="md3-card bg-[#F8FAFC] p-4 space-y-3.5">
+          <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
-                <Usb className="h-4 w-4 text-[#475569]" />
+              <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                <Usb className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                 <span>إعدادات الهاردوير لفتح البوابة (Turnstile / Magnetic Lock 12V)</span>
               </div>
 
@@ -4281,10 +4281,10 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                   setUsbRelayConnectedState(res.connected);
                   setRelayStatusMsg(res.message);
                 }}
-                className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-9 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   usbRelayConnectedState
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
+                    : 'bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)]'
                 }`}
               >
                 <Usb className="h-3.5 w-3.5" />
@@ -4297,14 +4297,14 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
             </div>
 
             {relayStatusMsg && (
-              <div className="rounded-xl bg-white border border-[#E5E7EB] px-3.5 py-2.5 text-xs font-semibold text-[#0F172A]">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                 {relayStatusMsg}
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   نوع توصيل البوابة:
                 </label>
                 <select
@@ -4317,7 +4317,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setGateConfig(next);
                     saveGateHardwareConfig(next);
                   }}
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value="usb_serial_relay">USB Serial Relay (9600 Baud)</option>
                   <option value="network_ip_webhook">بوابة شبكة IP (ZKTeco / Shelly)</option>
@@ -4325,7 +4325,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   عنوان IP للبوابة (في وضع الشبكة):
                 </label>
                 <input
@@ -4338,12 +4338,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     saveGateHardwareConfig(next);
                   }}
                   placeholder="192.168.1.205"
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-xs font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#334155] mb-1.5">
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   زمن فتح الذراع (بالثواني):
                 </label>
                 <select
@@ -4356,7 +4356,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     setGateConfig(next);
                     saveGateHardwareConfig(next);
                   }}
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value={2}>ثانيتان (2 ث)</option>
                   <option value={3}>3 ثوانٍ (القياسي للبوابات)</option>
@@ -4389,8 +4389,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
               {/* Detailed Gate Log List */}
               <div className="space-y-2.5">
-                <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-[#475569]" />
+                <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   <span>سجل حركات البوابة التفصيلي (خاص بالإدارة لمراقبة الدخول والفتح اليدوي):</span>
                 </div>
 
@@ -4401,24 +4401,24 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                     description="ستظهر هنا كل محاولات الدخول النظامية والمرفوضة وحركات الفتح اليدوي."
                   />
                 ) : (
-                  <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-2xl bg-white max-h-64 overflow-y-auto">
+                  <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] max-h-64 overflow-y-auto">
                     {gateLogs.map((log) => (
                       <div
                         key={log.id}
                         className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
                           log.eventType === 'denied_expired'
-                            ? 'bg-rose-50/40'
+                            ? 'bg-rose-50/40 dark:bg-rose-950/25'
                             : log.eventType === 'manual_override'
-                            ? 'bg-amber-50/40'
+                            ? 'bg-amber-50/40 dark:bg-amber-950/25'
                             : ''
                         }`}
                       >
                         <div>
-                          <div className="font-extrabold text-[#0F172A] flex items-center gap-2 flex-wrap">
+                          <div className="font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2 flex-wrap">
                             <span>{log.memberName}</span>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
                             <span
-                              className="font-mono tabular-nums text-[11px] font-semibold text-[#64748B]"
+                              className="font-mono tabular-nums text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]"
                               dir="ltr"
                             >
                               {log.memberCode}
@@ -4430,12 +4430,12 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                               <StatusIndicator tone="danger" label="مرفوض" />
                             )}
                           </div>
-                          <div className="text-[11px] font-medium text-[#475569] mt-0.5">
+                          <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                             {log.notes}
                           </div>
                         </div>
 
-                        <div className="text-left font-mono tabular-nums text-[11px] font-bold text-[#64748B] shrink-0">
+                        <div className="text-left font-mono tabular-nums text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                           <div>{log.timeFormatted}</div>
                           <div className="text-[10px]">
                             {log.triggeredByRole === 'kiosk_self_service'

@@ -522,13 +522,13 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
       maxWidthClass="max-w-4xl"
       footer={
         <div className="w-full flex items-center justify-between gap-3">
-          <span className="text-[11px] font-medium text-[#64748B]">
+          <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
             يمكنك إغلاق النافذة في أي وقت بالضغط على زر الإغلاق أو خارج النافذة
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-5 rounded-xl bg-[#0F172A] hover:bg-[#162032] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
           >
             إغلاق النافذة
           </button>
@@ -541,10 +541,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('combos')}
-            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'combos'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'combos' ? 'is-active' : ''
             }`}
           >
             <Flame className="h-3.5 w-3.5 shrink-0" />
@@ -553,10 +551,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('timed_promos')}
-            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'timed_promos'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'timed_promos' ? 'is-active' : ''
             }`}
           >
             <Percent className="h-3.5 w-3.5 shrink-0" />
@@ -565,10 +561,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('loyalty')}
-            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'loyalty'
-                ? 'bg-white text-[#0F172A] shadow-sm'
-                : 'text-[#64748B] hover:text-[#0F172A]'
+            className={`text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'loyalty' ? 'is-active' : ''
             }`}
           >
             <Coins className="h-3.5 w-3.5 shrink-0" />
@@ -591,7 +585,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-[#475569]">
+                        <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
                           {combo.badge}
                         </span>
                         <StatusIndicator
@@ -600,8 +594,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         />
                       </div>
 
-                      <h3 className="font-extrabold text-[#0F172A] text-sm">{combo.title}</h3>
-                      <p className="text-xs text-[#64748B] font-medium leading-relaxed">
+                      <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">{combo.title}</h3>
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium leading-relaxed">
                         {combo.description}
                       </p>
 
@@ -610,7 +604,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         {combo.items.map((it, idx) => (
                           <div
                             key={idx}
-                            className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800"
+                            className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
                           >
                             {it.product.imageUrl ? (
                               <img
@@ -620,7 +614,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
                                 }}
-                                className="h-5 w-5 rounded object-cover shrink-0"
+                                className="h-5 w-5 rounded-full object-cover shrink-0"
                               />
                             ) : null}
                             <span>
@@ -631,12 +625,12 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-xs text-slate-400 line-through font-mono tabular-nums block">
+                        <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]/70 line-through font-mono tabular-nums block">
                           بدلاً من {formatCurrency(combo.originalTotal, currency, dialect)}
                         </span>
-                        <span className="text-base font-bold font-mono tabular-nums text-slate-900">
+                        <span className="text-base font-bold font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                           {formatCurrency(combo.netPrice, currency, dialect)}
                         </span>
                       </div>
@@ -651,7 +645,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                           });
                           onClose();
                         }}
-                        className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        className="px-4 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Plus className="h-4 w-4 shrink-0" />
                         <span>إضافة الكومبو للفاتورة</span>
@@ -662,29 +656,29 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
               </div>
 
               {/* Custom Quick Combo Builder */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Layers className="h-4 w-4 text-slate-900 shrink-0" />
-                    <h4 className="font-bold text-xs sm:text-sm text-slate-900">
+                    <Layers className="h-4 w-4 text-[var(--md-sys-color-on-surface)] shrink-0" />
+                    <h4 className="font-bold text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]">
                       تكوين عرض كومبو مخصص سريع (أي صنفين من اختيار العميل)
                     </h4>
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+                  <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap">
                     يُطبق تلقائياً في السلة
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                   <div>
-                    <label htmlFor="combo-custom-item1" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="combo-custom-item1" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       الصنف الأول:
                     </label>
                     <select
                       id="combo-custom-item1"
                       value={customItem1Id}
                       onChange={(e) => setCustomItem1Id(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -695,14 +689,14 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                   </div>
 
                   <div>
-                    <label htmlFor="combo-custom-item2" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="combo-custom-item2" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       الصنف الثاني:
                     </label>
                     <select
                       id="combo-custom-item2"
                       value={customItem2Id}
                       onChange={(e) => setCustomItem2Id(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -713,7 +707,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                   </div>
 
                   <div>
-                    <label htmlFor="combo-custom-deal-type" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="combo-custom-deal-type" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       نوع العرض الترويجي:
                     </label>
                     <select
@@ -722,7 +716,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                         setCustomDealType(e.target.value as 'bundle_20' | 'bogo_33' | 'happy_hour_15')
                       }
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     >
                       <option value="bundle_20">خصم كومبو مجمّع (-20%)</option>
                       <option value="bogo_33">عرض BOGO (-33%)</option>
@@ -735,7 +729,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleApplyCustomCombo}
-                    className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                    className="px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Check className="h-4 w-4 shrink-0" />
                     <span>تطبيق الكومبو المخصص في الفاتورة</span>
@@ -749,23 +743,23 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
               {/* Create New Timed Promotion Campaign */}
               <form
                 onSubmit={handleAddTimedPromo}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs"
+                className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Tag className="h-4 w-4 text-slate-900 shrink-0" />
-                    <h4 className="font-bold text-slate-900">
+                    <Tag className="h-4 w-4 text-[var(--md-sys-color-on-surface)] shrink-0" />
+                    <h4 className="font-bold text-[var(--md-sys-color-on-surface)]">
                       إضافة عرض خصم مؤقت أو حملة ترويجية لفترة محددة
                     </h4>
                   </div>
-                  <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
+                  <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap">
                     يُحفظ تلقائياً للنشاط الحالي
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                   <div className="sm:col-span-2">
-                    <label htmlFor="promo-new-title" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="promo-new-title" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       اسم العرض المؤقت:
                     </label>
                     <input
@@ -775,11 +769,11 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       value={newPromoTitle}
                       onChange={(e) => setNewPromoTitle(e.target.value)}
                       placeholder="مثال: عرض الجمعة البيضاء / خصم الفترة الصباحية..."
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="promo-new-discount" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="promo-new-discount" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       نسبة الخصم (%):
                     </label>
                     <input
@@ -790,11 +784,11 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       required
                       value={newPromoDisc}
                       onChange={(e) => setNewPromoDisc(Number(e.target.value))}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-bold text-center text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-mono tabular-nums font-bold text-center text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="promo-new-valid-until" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="promo-new-valid-until" className="block text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                       ساري حتى تاريخ:
                     </label>
                     <input
@@ -802,14 +796,14 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       type="date"
                       value={newPromoValidUntil}
                       onChange={(e) => setNewPromoValidUntil(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-mono tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
                   <div className="flex items-center gap-2 flex-1">
-                    <label htmlFor="promo-new-window" className="text-xs font-semibold text-slate-700 shrink-0">
+                    <label htmlFor="promo-new-window" className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                       مواعيد السريان:
                     </label>
                     <input
@@ -818,12 +812,12 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       value={newPromoWindow}
                       onChange={(e) => setNewPromoWindow(e.target.value)}
                       placeholder="مثال: يومياً من 12 ظ إلى 5 م"
-                      className="w-full max-w-xs rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-900"
+                      className="w-full max-w-xs rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                    className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5 shrink-0" />
                     <span>حفظ العرض المؤقت</span>
@@ -836,30 +830,30 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                 {timedPromos.map((promo) => (
                   <div
                     key={promo.id}
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                    className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
                       promo.isActive
-                        ? 'border-emerald-200 bg-emerald-50/40'
-                        : 'border-slate-200 bg-slate-50 opacity-75'
+                        ? 'border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/35'
+                        : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] opacity-75'
                     }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`px-2.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap ${
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
                             promo.isActive
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : 'bg-slate-200 text-slate-600'
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60'
+                              : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'
                           }`}
                         >
                           {promo.isActive ? 'عرض نشط حالياً' : 'موقوف مؤقتاً'}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-mono tabular-nums font-bold text-xs whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] text-white font-mono tabular-nums font-bold text-xs whitespace-nowrap">
                           خصم {promo.discountPercent}%
                         </span>
                       </div>
 
-                      <h3 className="font-bold text-slate-900 text-sm">{promo.title}</h3>
-                      <div className="text-xs font-medium text-slate-600 flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-[var(--md-sys-color-on-surface)] text-sm">{promo.title}</h3>
+                      <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5 shrink-0" />
                           <span>{promo.timeWindow}</span>
@@ -869,11 +863,11 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+                    <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => handleToggleTimedPromo(promo.id)}
-                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs whitespace-nowrap shrink-0"
+                        className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         {promo.isActive ? 'إيقاف العرض' : 'تفعيل العرض'}
                       </button>
@@ -890,7 +884,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                           }
                           onClose();
                         }}
-                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-40 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Check className="h-3.5 w-3.5 shrink-0" />
                         <span>تطبيق خصم ({promo.discountPercent}%)</span>
@@ -905,10 +899,10 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
             <div className="space-y-4">
               {/* Top Search + Register New Loyalty Customer */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-                <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+                <div className="lg:col-span-5 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-3">
                   <div className="flex items-center gap-2">
-                    <Gift className="h-4 w-4 text-slate-900 shrink-0" />
-                    <h4 className="font-bold text-xs text-slate-900">
+                    <Gift className="h-4 w-4 text-[var(--md-sys-color-on-surface)] shrink-0" />
+                    <h4 className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">
                       تسجيل عميل جديد في برنامج الولاء (هدية ترحيبية)
                     </h4>
                   </div>
@@ -920,7 +914,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                       placeholder="اسم العميل..."
                       value={newCustName}
                       onChange={(e) => setNewCustName(e.target.value)}
-                      className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -930,10 +924,10 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         placeholder="رقم الموبايل..."
                         value={newCustPhone}
                         onChange={(e) => setNewCustPhone(e.target.value)}
-                        className="rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                        className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
-                      <div className="flex items-center bg-white border border-slate-200 rounded-lg px-2.5">
-                        <label htmlFor="loyalty-bonus-pts" className="text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+                      <div className="flex items-center bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl px-2.5">
+                        <label htmlFor="loyalty-bonus-pts" className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] ml-1 whitespace-nowrap">
                           نقاط هدية:
                         </label>
                         <input
@@ -942,13 +936,13 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                           min="0"
                           value={newCustBonusPoints}
                           onChange={(e) => setNewCustBonusPoints(Number(e.target.value))}
-                          className="w-full font-mono tabular-nums font-bold text-emerald-700 text-center focus:outline-none"
+                          className="w-full font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 bg-transparent text-center focus:outline-none"
                         />
                       </div>
                     </div>
                     <button
                       type="submit"
-                      className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="w-full py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-opacity whitespace-nowrap cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" />
                       <span>تسجيل العميل وإضافة النقاط الترحيبية</span>
@@ -959,14 +953,14 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                 {/* Loyalty Directory List */}
                 <div className="lg:col-span-7 space-y-2.5">
                   <div className="relative">
-                    <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--md-sys-color-on-surface-variant)]" />
                     <input
                       type="text"
                       aria-label="بحث عن عميل بالولاء"
                       value={loyaltySearch}
                       onChange={(e) => setLoyaltySearch(e.target.value)}
                       placeholder="ابحث برقم موبايل العميل أو الاسم لاستبدال نقاط الكاش باك..."
-                      className="w-full rounded-lg bg-slate-50 border border-slate-200 pr-10 pl-4 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] pr-10 pl-4 py-2.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
 
@@ -987,12 +981,12 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         >
                           <div className="flex items-center gap-3">
                             <div
-                              className={`h-11 w-11 rounded-xl flex flex-col items-center justify-center font-bold text-xs border shrink-0 ${
+                              className={`h-11 w-11 rounded-2xl flex flex-col items-center justify-center font-bold text-xs border shrink-0 ${
                                 cust.tier === 'platinum'
-                                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                                  ? 'bg-[#0F172A] dark:bg-[#1E293B] text-white border-transparent'
                                   : cust.tier === 'gold'
-                                  ? 'bg-amber-50 text-amber-900 border-amber-200'
-                                  : 'bg-[#F8FAFC] text-[#475569] border-[#E5E7EB]'
+                                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
+                                  : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)]'
                               }`}
                             >
                               <span>
@@ -1006,18 +1000,18 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
 
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-[#0F172A] text-xs sm:text-sm">
+                                <span className="font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm">
                                   {cust.name}
                                 </span>
-                                <span className="font-mono tabular-nums text-xs font-semibold text-[#64748B]">
+                                <span className="font-mono tabular-nums text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                                   · {cust.phone}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2.5 text-xs font-semibold text-[#64748B] mt-0.5">
-                                <span className="text-[#0F172A] font-mono tabular-nums">
+                              <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                                <span className="text-[var(--md-sys-color-on-surface)] font-mono tabular-nums">
                                   الرصيد: {cust.points} نقطة
                                 </span>
-                                <span className="text-emerald-700 font-mono tabular-nums">
+                                <span className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                                   = {formatCurrency(cashbackEgp, currency, dialect)} كاش باك
                                 </span>
                                 <span className="font-mono tabular-nums">· الزيارات: {cust.visitsCount}</span>
@@ -1032,7 +1026,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                                 onSelectLoyaltyCustomerForCart(cust, false);
                                 onClose();
                               }}
-                              className="h-9 px-3 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                              className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               ربط وتجميع نقاط
                             </button>
@@ -1044,7 +1038,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                                   onSelectLoyaltyCustomerForCart(cust, true);
                                   onClose();
                                 }}
-                                className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center gap-1 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                               >
                                 <Coins className="h-3.5 w-3.5 shrink-0" />
                                 <span>خصم الكاش باك ({cashbackEgp} ج.م)</span>

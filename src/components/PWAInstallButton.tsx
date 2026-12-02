@@ -29,10 +29,10 @@ export const OfflineIndicator: React.FC = () => {
 
   return (
     <div
-      className={`fixed bottom-4 left-4 z-[9990] flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border transition-all ${
+      className={`fixed bottom-4 left-4 z-[9990] flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border transition-all ${
         isOffline
-          ? 'bg-amber-50 text-amber-900 border-amber-200'
-          : 'bg-[#0F172A] text-emerald-400 border-white/10'
+          ? 'bg-amber-50 dark:bg-amber-950/90 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
+          : 'bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 border-white/10'
       }`}
       dir="rtl"
     >

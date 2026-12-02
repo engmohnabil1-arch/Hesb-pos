@@ -320,7 +320,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           <button
             type="submit"
             form="device-setup-wizard-form"
-            className="py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            className="py-2.5 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-opacity cursor-pointer whitespace-nowrap"
           >
             <Lock className="h-4 w-4 shrink-0" />
             <span>تفعيل الشهادة وتثبيت الجهاز الآن</span>
@@ -334,19 +334,19 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         className="space-y-5"
       >
         {/* DEVICE SERIAL BAR */}
-        <div className="md3-card bg-[#F8FAFC] p-4 space-y-3">
+        <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-emerald-400 flex items-center justify-center font-mono font-bold text-xs shrink-0">
+              <div className="h-9 w-9 rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 flex items-center justify-center font-mono font-bold text-xs shrink-0">
                 ID
               </div>
               <div>
-                <div className="text-[11px] font-medium text-[#64748B]">
+                <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   سيريال هذا الجهاز (بصمة الهاردوير للترخيص):
                 </div>
                 <div
                   dir="ltr"
-                  className="font-mono font-extrabold text-sm sm:text-base text-[#0F172A] tracking-wider tabular-nums"
+                  className="font-mono font-extrabold text-sm sm:text-base text-[var(--md-sys-color-on-surface)] tracking-wider tabular-nums"
                 >
                   {deviceSerial}
                 </div>
@@ -357,12 +357,12 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopySerial}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedSerial ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">تم نسخ السيريال</span>
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-emerald-700 dark:text-emerald-300">تم نسخ السيريال</span>
                   </>
                 ) : (
                   <>
@@ -379,10 +379,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setShowUnlockPanel((prev) => !prev);
                     setErrorMsg('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                   title="فك قفل القطاع يتطلب توكن فك قفل موقّع (HSB2U) صادر من المطور"
                 >
-                  <Unlock className="h-3.5 w-3.5 text-amber-600" />
+                  <Unlock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                   <span>فك القفل بتوكن موقّع</span>
                 </button>
               )}
@@ -390,10 +390,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           </div>
 
           {showUnlockPanel && isProvisioned && (
-            <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
+            <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] space-y-2">
               <label
                 htmlFor="wizard-unlock-token"
-                className="block text-xs font-bold text-amber-900"
+                className="block text-xs font-bold text-amber-900 dark:text-amber-200"
               >
                 أدخل توكن فك القفل الموقّع (HSB2U....) لإلغاء ربط القطاع وإعادة التأسيس:
               </label>
@@ -410,12 +410,12 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="HSB2U.<payload>.<signature>"
-                  className="flex-1 h-10 rounded-xl bg-white border border-amber-300 px-3 text-xs font-mono font-semibold text-[#0F172A] focus:outline-none focus:border-amber-600"
+                  className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-amber-300 dark:border-amber-700 px-3 text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-amber-600"
                 />
                 <button
                   type="button"
                   onClick={handleUnlockDeviceWithToken}
-                  className="h-10 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-10 px-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   تحقق وفك القفل الآن
                 </button>
@@ -428,10 +428,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         <div className="md3-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-lg bg-[#0F172A] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
                 1
               </span>
-              <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+              <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                 القطاع التجاري للجهاز (يُعتمد تلقائياً من شهادة الترخيص الموقّعة):
               </h3>
             </div>
@@ -464,14 +464,14 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                       setSelectedRole('full');
                     }
                   }}
-                  className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-right transition-all cursor-pointer bg-[#0F172A] ${
+                  className={`relative flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer bg-[#0F172A] dark:bg-[#0D131D] ${
                     isSelected
                       ? 'border-emerald-500 ring-2 ring-emerald-500/40'
                       : `${luxTheme.border} opacity-90 hover:opacity-100`
                   }`}
                 >
                   <span
-                    className={`h-9 w-9 rounded-lg ${luxTheme.bgSoft} border ${luxTheme.border} flex items-center justify-center text-base shrink-0`}
+                    className={`h-9 w-9 rounded-xl ${luxTheme.bgSoft} border ${luxTheme.border} flex items-center justify-center text-base shrink-0`}
                   >
                     {luxTheme.icon}
                   </span>
@@ -490,18 +490,18 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           </div>
 
             {selectedSector === 'beauty_salon' && (
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-700">
+              <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                   تخصص الصالون / البيوتي سنتر:
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSalonGender('men_barber')}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                       salonGender === 'men_barber'
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}
                   >
                     <span>صالون حلاقة وعناية رجالي</span>
@@ -509,10 +509,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setSalonGender('women_salon')}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                       salonGender === 'women_salon'
-                        ? 'bg-slate-900 text-rose-300 border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[#0F172A] dark:bg-[#0D131D] text-rose-300 border-[#0F172A] dark:border-rose-500/50'
+                        : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}
                   >
                     <span>كوافير وبيوتي سنتر حريمي</span>
@@ -525,10 +525,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           {/* STEP 2: CHOOSE DEVICE SCREEN ROLE */}
           <div className="md3-card p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-lg bg-[#0F172A] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
                 2
               </span>
-              <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+              <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                 اختر وظيفة هذا الجهاز (الشاشة التي يفتح عليها تلقائياً):
               </h3>
             </div>
@@ -537,10 +537,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('full')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'full'
-                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
+                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
                 <Monitor className="h-5 w-5 shrink-0 mt-0.5 text-emerald-500" />
@@ -548,7 +548,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">النظام الشامل (كاشير + إدارة)</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'full' ? 'text-slate-300' : 'text-[#64748B]'
+                      selectedRole === 'full' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     يتيح الدخول للكاشير أو لوحة المالك بكلمة السر
@@ -559,10 +559,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('pos')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'pos'
-                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
+                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
                 <ShoppingCart className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
@@ -570,7 +570,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">شاشة الكاشير فقط (POS Only)</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'pos' ? 'text-slate-300' : 'text-[#64748B]'
+                      selectedRole === 'pos' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     مقفول على البيع فقط ويمنع فتح الإدارة
@@ -581,10 +581,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRole('admin')}
-                className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'admin'
-                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB]'
+                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
                 <LayoutDashboard className="h-5 w-5 shrink-0 mt-0.5 text-sky-500" />
@@ -592,7 +592,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">شاشة المالك والإدارة فقط</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'admin' ? 'text-slate-300' : 'text-[#64748B]'
+                      selectedRole === 'admin' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     مخصص لجهاز المدير أو اللابتوب الشخصي للمالك
@@ -604,12 +604,12 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 type="button"
                 disabled={!supportsKds}
                 onClick={() => supportsKds && setSelectedRole('kds')}
-                className={`p-3 rounded-xl border text-right transition-colors flex items-start gap-2.5 ${
+                className={`p-3 rounded-2xl border text-right transition-colors flex items-start gap-2.5 ${
                   !supportsKds
-                    ? 'opacity-40 cursor-not-allowed bg-[#F1F5F9] border-[#E5E7EB] text-[#94A3B8]'
+                    ? 'opacity-40 cursor-not-allowed bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]'
                     : selectedRole === 'kds'
-                    ? 'bg-[#0F172A] text-white border-[#0F172A] cursor-pointer'
-                    : 'bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border-[#E5E7EB] cursor-pointer'
+                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60 cursor-pointer'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] cursor-pointer'
                 }`}
               >
                 <ChefHat className="h-5 w-5 shrink-0 mt-0.5 text-orange-500" />
@@ -617,7 +617,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">شاشة المطبخ والبار (KDS)</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'kds' ? 'text-slate-300' : 'text-[#64748B]'
+                      selectedRole === 'kds' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     {supportsKds
@@ -634,9 +634,9 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="setup-store-name"
-                className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5"
+                className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5"
               >
-                <Store className="h-4 w-4 text-emerald-600 shrink-0" />
+                <Store className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>اسم المحل / النشاط التجاري للعميل (اختياري):</span>
               </label>
               <input
@@ -645,26 +645,26 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 value={storeNameInput}
                 onChange={(e) => setStoreNameInput(e.target.value)}
                 placeholder="مثال: كافيه وبن السلطان / ماركت البركة..."
-                className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 text-xs sm:text-sm font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-emerald-600"
+                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs sm:text-sm font-medium text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
               />
-              <p className="text-[11px] font-medium text-[#64748B]">
+              <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                 يظهر هذا الاسم تلقائياً في شاشة تسجيل الدخول وعلى إيصال الطباعة الحرارية
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                <Package className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <Package className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>حالة الأصناف والمنتجات عند التأسيس:</span>
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setCleanStart(false)}
-                  className={`h-10 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-10 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                     !cleanStart
-                      ? 'bg-emerald-50 border-emerald-600 text-emerald-900'
-                      : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#475569] hover:bg-[#F1F5F9]'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-600 dark:border-emerald-500 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   تحميل أصناف القطاع الجاهزة
@@ -672,10 +672,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setCleanStart(true)}
-                  className={`h-10 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-10 px-3 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                     cleanStart
-                      ? 'bg-amber-50 border-amber-600 text-amber-900'
-                      : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#475569] hover:bg-[#F1F5F9]'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-600 dark:border-amber-500 text-amber-900 dark:text-amber-200'
+                      : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   بدء فارغ تماماً بدون أصناف
@@ -683,11 +683,11 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               </div>
             </div>
 
-            <div className="md:col-span-2 pt-3 border-t border-[#E5E7EB] grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="md:col-span-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)] grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
                   htmlFor="setup-admin-pin"
-                  className="block text-[11px] font-bold text-[#0F172A] mb-1"
+                  className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                 >
                   تعيين PIN جديد للمالك/المدير عند التأسيس (اختياري - يُخزن كبصمة مشفرة فقط):
                 </label>
@@ -699,13 +699,13 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   value={newAdminPinInput}
                   onChange={(e) => setNewAdminPinInput(e.target.value.replace(/\D/g, ''))}
                   placeholder="اتركه فارغاً للإبقاء على البصمة الحالية"
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:bg-white focus:border-emerald-600"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="setup-cashier-pin"
-                  className="block text-[11px] font-bold text-[#0F172A] mb-1"
+                  className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface)] mb-1"
                 >
                   تعيين PIN جديد للكاشير عند التأسيس (اختياري - يُخزن كبصمة مشفرة فقط):
                 </label>
@@ -717,20 +717,20 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   value={newCashierPinInput}
                   onChange={(e) => setNewCashierPinInput(e.target.value.replace(/\D/g, ''))}
                   placeholder="اتركه فارغاً للإبقاء على البصمة الحالية"
-                  className="w-full h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:bg-white focus:border-emerald-600"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
           </div>
 
           {/* STEP 4: ED25519 SIGNED ACTIVATION & LOCK */}
-          <div className="md3-card border-emerald-600/40 p-4 space-y-4">
+          <div className="md3-card border-emerald-600/40 dark:border-emerald-500/40 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="h-6 w-6 rounded-lg bg-[#0F172A] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+                <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
                   3
                 </span>
-                <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   التفعيل الرقمي الموقّع (Ed25519) وقفل الجهاز:
                 </h3>
               </div>
@@ -740,7 +740,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   type="button"
                   disabled={isSyncingCloud}
                   onClick={handleCloudActivationInWizard}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {isSyncingCloud ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -753,7 +753,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5 shrink-0" />
                   <span>رفع ملف (.hesbalic)</span>
@@ -768,15 +768,15 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E5E7EB]">
+            <div className="space-y-2 bg-[var(--md-sys-color-surface-container-low)] p-3.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
               <label
                 htmlFor="setup-license-key"
-                className="block text-xs font-bold text-[#0F172A]"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
               >
                 كود التفعيل الموقّع من سلطة التراخيص (يتعرف تلقائياً على القطاع ويقفله):
               </label>
               <div className="relative">
-                <Key className="absolute right-3 top-3 h-4 w-4 text-emerald-600" />
+                <Key className="absolute right-3 top-3 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <textarea
                   id="setup-license-key"
                   rows={2}
@@ -790,21 +790,21 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="HSB2.<payload>.<signature>"
-                  className="w-full rounded-xl bg-white border border-[#E5E7EB] pr-9 pl-4 py-2.5 text-xs font-mono font-semibold text-[#0F172A] break-all focus:outline-none focus:border-emerald-600 resize-none"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] pr-9 pl-4 py-2.5 text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)] break-all focus:outline-none focus:border-[var(--md-sys-color-primary)] resize-none"
                 />
               </div>
             </div>
 
             {errorMsg && (
-              <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-800">
-                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <div className="flex items-center gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-3.5 py-2.5 text-xs font-bold text-rose-800 dark:text-rose-200">
+                <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {successMsg && (
-              <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-3.5 py-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>{successMsg}</span>
               </div>
             )}

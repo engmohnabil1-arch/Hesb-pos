@@ -98,6 +98,7 @@ interface ExpensesViewProps {
     cancelReason?: string,
     approvedByLabel?: string
   ) => void;
+  onRequireActivatedLicense?: () => boolean;
 }
 
 const INITIAL_TREASURY_VOUCHERS: TreasuryVoucher[] = [
@@ -162,6 +163,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   onAddExpense,
   onEditExpense,
   onDeleteExpense,
+  onRequireActivatedLicense,
 }) => {
   const [branchScope, setBranchScope] = useState<'current_branch' | 'all_branches'>('current_branch');
   const [activeFinanceTab, setActiveFinanceTab] = useState<'treasury' | 'expenses'>('treasury');
@@ -184,7 +186,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       salonGenderMode
     );
     if (Array.isArray(saved)) return saved;
-    if (isDemoTransactionsClearedFor(businessType)) return [];
+    if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
     return INITIAL_TREASURY_VOUCHERS;
   });
 
@@ -198,7 +200,11 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     if (Array.isArray(saved)) {
       setVouchers(saved);
     } else {
-      setVouchers(isDemoTransactionsClearedFor(businessType) ? [] : INITIAL_TREASURY_VOUCHERS);
+      setVouchers(
+        isDemoTransactionsClearedFor(businessType, salonGenderMode)
+          ? []
+          : INITIAL_TREASURY_VOUCHERS
+      );
     }
   }, [businessType, salonGenderMode]);
 
@@ -496,6 +502,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   const handleCreateVoucher = (e: React.FormEvent) => {
     e.preventDefault();
+    if (onRequireActivatedLicense && !onRequireActivatedLicense()) return;
     if (!voucherModalType || voucherAmount <= 0) return;
 
     const prefix =
@@ -548,7 +555,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <select
                 value={branchScope}
                 onChange={(e) => setBranchScope(e.target.value as 'current_branch' | 'all_branches')}
-                className="h-9 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-xs font-bold text-[#0F172A] focus:outline-none"
+                className="h-9 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none"
               >
                 <option value="current_branch">الفرع الحالي ({currentBranch.name})</option>
                 <option value="all_branches">كل الفروع ({branches.length})</option>
@@ -560,7 +567,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('receipt');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowDownLeft className="h-4 w-4" />
               <span>سند قبض / إيداع</span>
@@ -572,7 +579,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('payment');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-4 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowUpRight className="h-4 w-4" />
               <span>سند صرف نقدية</span>
@@ -585,7 +592,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherVault('cashier_drawer');
                 setVoucherTargetVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowLeftRight className="h-4 w-4" />
               <span>تحويل بين الخزنة والبنك</span>
@@ -594,7 +601,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 px-4 py-2 text-xs font-bold text-[var(--md-sys-color-on-primary)] whitespace-nowrap shrink-0 transition-all cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>تسجيل مصروف تشغيلي</span>
@@ -603,9 +610,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <button
               type="button"
               onClick={handleExportFinanceCsv}
-              className="flex items-center gap-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2 text-xs font-semibold text-[#334155] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
               <span>تصدير Excel</span>
             </button>
           </div>
@@ -638,7 +645,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
           {/* Obsidian Carbon Liquidity Cockpit */}
-          <div className="rounded-lg border border-[#1E293B] bg-[#0F172A] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border border-[#1E293B] bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
                 إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة ·{' '}
@@ -652,7 +659,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-md px-4 py-3 shrink-0">
+            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-2xl px-4 py-3 shrink-0">
               <div>
                 <span className="block text-[11px] font-medium text-slate-400">مبيعات الكاشير (نقدي)</span>
                 <span className="font-mono tabular-nums font-bold text-emerald-400 text-sm">
@@ -669,7 +676,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </div>
           </div>
 
-          {/* 4 Live Financial Vault Cells (Carbon 1px Hairline Strip) */}
+          {/* 4 Live Financial Vault Cells (M3 KPI Strip) */}
           <CarbonKpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
@@ -698,23 +705,23 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               return (
                 <div
                   key={vault.id}
-                  className="bg-white p-4 flex flex-col justify-between gap-3.5"
+                  className="bg-[var(--md-sys-color-surface-container-lowest)] p-4 flex flex-col justify-between gap-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-xs sm:text-sm font-bold text-[#0F172A]">{cfg.name}</h3>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">{cfg.sub}</p>
+                      <h3 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">{cfg.name}</h3>
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">{cfg.sub}</p>
                     </div>
-                    <div className={`h-8 w-8 rounded-md border flex items-center justify-center shrink-0 ${cfg.color}`}>
+                    <div className={`h-9 w-9 rounded-2xl border flex items-center justify-center shrink-0 ${cfg.color}`}>
                       <Icon className="h-4 w-4" />
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-[#F1F5F9]">
-                    <div className="text-lg sm:text-xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+                  <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
+                    <div className="text-lg sm:text-xl font-extrabold font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {formatCurrency(vault.balance, currency, dialect)}
                     </div>
-                    <div className="text-[11px] text-[#64748B] font-medium font-mono tabular-nums mt-1">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium font-mono tabular-nums mt-1">
                       {vault.meta}
                     </div>
                   </div>
@@ -761,7 +768,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     const targetName = v.targetVaultId ? vaultLabels[v.targetVaultId]?.name : '';
                     return (
                       <tr key={v.id}>
-                        <td className="font-mono tabular-nums font-bold text-[#0F172A]">
+                        <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                           {v.voucherNumber}
                         </td>
                         <td>
@@ -775,35 +782,35 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             <StatusIndicator label="تحويل سيولة داخلي" tone="info" />
                           )}
                         </td>
-                        <td className="text-[#334155] font-medium">
+                        <td className="text-[var(--md-sys-color-on-surface-variant)] font-medium">
                           {v.type === 'transfer'
                             ? `من: ${sourceName} ← إلى: ${targetName}`
                             : sourceName}
                         </td>
                         <td>
-                          <div className="font-semibold text-[#0F172A]">{v.partyName}</div>
-                          <div className="text-[11px] text-[#64748B]">{v.description}</div>
+                          <div className="font-semibold text-[var(--md-sys-color-on-surface)]">{v.partyName}</div>
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{v.description}</div>
                         </td>
                         <td
                           className={`font-mono tabular-nums font-bold text-sm ${
                             v.type === 'receipt'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : v.type === 'payment'
-                              ? 'text-rose-700'
-                              : 'text-sky-700'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-sky-700 dark:text-sky-400'
                           }`}
                         >
                           {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
                           {formatCurrency(v.amount, currency, dialect)}
                         </td>
-                        <td className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                        <td className="font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           {v.date}
                         </td>
                         <td>
                           <button
                             type="button"
                             onClick={() => setPrintableVoucher(v)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
                             <Printer className="h-3.5 w-3.5" />
                             <span>طباعة السند</span>
@@ -825,8 +832,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'expenses' && (
         <div className="space-y-5">
           {/* Category breakdown visual */}
-          <div className="rounded-lg border border-[#E0E0E0] bg-white p-4">
-            <h3 className="text-xs font-bold text-[#0F172A] mb-3">
+          <div className="md3-card p-4">
+            <h3 className="text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-3">
               تصفية المصروفات حسب البند:
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -843,17 +850,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onClick={() =>
                       setSelectedCategoryFilter(active ? 'all' : key)
                     }
-                    className={`text-right p-3 rounded-md border transition-colors cursor-pointer flex flex-col justify-between ${
+                    className={`text-right p-3 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between ${
                       active
-                        ? 'border-[#0F172A] bg-[#0F172A] text-white'
-                        : 'border-[#E0E0E0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A]'
+                        ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                        : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]'
                     }`}
                   >
-                    <div className={`flex items-start gap-1.5 text-[11px] mb-1.5 ${active ? 'text-slate-300' : 'text-[#64748B]'}`}>
+                    <div className={`flex items-start gap-1.5 text-[11px] mb-1.5 ${active ? 'opacity-90' : 'text-[var(--md-sys-color-on-surface-variant)]'}`}>
                       <Icon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       <span className="font-semibold leading-snug">{cfg.label}</span>
                     </div>
-                    <div className={`font-bold text-xs font-mono tabular-nums ${active ? 'text-emerald-400' : 'text-[#0F172A]'}`}>
+                    <div className={`font-bold text-xs font-mono tabular-nums ${active ? '' : 'text-[var(--md-sys-color-on-surface)]'}`}>
                       {formatCurrency(catSum, currency, dialect)}
                     </div>
                   </button>
@@ -906,7 +913,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       exp.id.startsWith('exp-close-');
                     return (
                       <tr key={exp.id}>
-                        <td className="font-semibold text-[#0F172A] max-w-xs">
+                        <td className="font-semibold text-[var(--md-sys-color-on-surface)] max-w-xs">
                           <div>{exp.title}</div>
                           {isFromDrawer && (
                             <div className="mt-1">
@@ -918,22 +925,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             </div>
                           )}
                           {exp.isEdited && exp.originalAmount !== undefined && (
-                            <div className="mt-1 px-2 py-0.5 rounded-[4px] bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
+                            <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-[10px] font-semibold">
                               تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
                               {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
                             </div>
                           )}
                         </td>
                         <td>
-                          <span className="text-[11px] font-semibold text-[#334155]">
+                          <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                             {cfg.label}
                           </span>
                         </td>
-                        <td className="font-bold font-mono tabular-nums text-rose-700">
+                        <td className="font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
                           -{formatCurrency(exp.amount, currency, dialect)}
                         </td>
-                        <td className="text-[#0F172A]">{exp.paidTo || '—'}</td>
-                        <td className="font-mono tabular-nums text-[#64748B] text-[11px]">
+                        <td className="text-[var(--md-sys-color-on-surface)]">{exp.paidTo || '—'}</td>
+                        <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)] text-[11px]">
                           {exp.receiptNumber || '—'}
                         </td>
                         <td>
@@ -943,7 +950,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             icon={<CheckCircle className="h-3 w-3" />}
                           />
                         </td>
-                        <td className="text-[#64748B] font-mono tabular-nums text-[11px]">
+                        <td className="text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums text-[11px]">
                           {exp.date}
                         </td>
                         <td className="text-center">
@@ -957,7 +964,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                                   setEditExpAmount(String(exp.amount));
                                   setEditExpReason(exp.editReason || 'تصحيح خطأ في إدخال المبلغ');
                                 }}
-                                className="px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#0F172A] font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                                 title="تعديل وتصحيح مبلغ المصروف (يعدّل الدرج والخزينة آلياً)"
                               >
                                 <Edit3 className="h-3.5 w-3.5" />
@@ -974,7 +981,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                                     'إدارة الفرع / الأونر'
                                   );
                                 }}
-                                className="px-2.5 py-1.5 rounded-md bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                                 title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1002,14 +1009,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           >
             {editingExp && onEditExpense && (
               <div className="space-y-4 text-xs">
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-medium text-[11px]">
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-950 dark:text-amber-200 font-medium text-[11px]">
                   المبلغ المسجل حالياً:{' '}
                   <strong className="font-mono tabular-nums font-bold">{editingExp.amount} ج.م</strong> — أي تعديل سيُحدث الخزينة ورصيد درج الكاشير وتقارير الأرباح آلياً.
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[#334155] font-semibold mb-1">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                       المبلغ الصحيح بعد التعديل (ج.م):
                     </label>
                     <input
@@ -1018,36 +1025,36 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       step="any"
                       value={editExpAmount}
                       onChange={(e) => setEditExpAmount(e.target.value)}
-                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] p-2.5 text-[#0F172A] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-sm focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[#334155] font-semibold mb-1">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                       بيان المصروف:
                     </label>
                     <input
                       type="text"
                       value={editExpTitle}
                       onChange={(e) => setEditExpTitle(e.target.value)}
-                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-medium focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[#334155] font-semibold mb-1">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                       سبب التصحيح:
                     </label>
                     <input
                       type="text"
                       value={editExpReason}
                       onChange={(e) => setEditExpReason(e.target.value)}
-                      className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-medium focus:outline-none focus:border-[#0F172A]"
+                      className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-medium focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
-                  <div className="flex justify-end gap-2 pt-3 border-t border-[#E5E7EB]">
+                  <div className="flex justify-end gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
                     <button
                       type="button"
                       onClick={() => setEditingExp(null)}
-                      className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+                      className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold cursor-pointer"
                     >
                       إلغاء
                     </button>
@@ -1065,7 +1072,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         );
                         setEditingExp(null);
                       }}
-                      className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                      className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
                     >
                       حفظ التصحيح وتحديث الرصيد
                     </button>
@@ -1095,7 +1102,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         {voucherModalType && (
           <form onSubmit={handleCreateVoucher} className="space-y-3 text-xs">
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 {voucherModalType === 'transfer'
                   ? 'التحويل من خزينة / حساب:'
                   : 'الخزينة أو الحساب المالي:'}
@@ -1103,7 +1110,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <select
                 value={voucherVault}
                 onChange={(e) => setVoucherVault(e.target.value as any)}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
                 <option value="cashier_drawer">درج نقدية الكاشير (الوردية)</option>
@@ -1114,13 +1121,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
             {voucherModalType === 'transfer' && (
               <div>
-                <label className="block text-[#334155] font-semibold mb-1">
+                <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                   إلى خزينة / حساب (المستلم):
                 </label>
                 <select
                   value={voucherTargetVault}
                   onChange={(e) => setVoucherTargetVault(e.target.value as any)}
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 >
                   <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
                   <option value="bank_account">الحساب البنكي التجاري / الفيزا</option>
@@ -1131,7 +1138,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             )}
 
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 المبلغ (ج.م):
               </label>
               <input
@@ -1141,12 +1148,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 step="any"
                 value={voucherAmount}
                 onChange={(e) => setVoucherAmount(Number(e.target.value))}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-sm focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 {voucherModalType === 'receipt'
                   ? 'مستلم من السيد / الجهة:'
                   : voucherModalType === 'payment'
@@ -1159,12 +1166,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 placeholder="مثال: توريد إيراد الوردية الصباحية / دفعة إيجار"
                 value={voucherParty}
                 onChange={(e) => setVoucherParty(e.target.value)}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 البيان والتفاصيل المحاسبية:
               </label>
               <input
@@ -1172,21 +1179,21 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 placeholder="وذلك قيمة..."
                 value={voucherDesc}
                 onChange={(e) => setVoucherDesc(e.target.value)}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
-            <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+            <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setVoucherModalType(null)}
-                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+                className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
               >
                 اعتماد وحفظ السند
               </button>
@@ -1216,64 +1223,64 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       >
         {printableVoucher && (
           <div className="space-y-4 text-xs">
-            <div className="text-center border-b border-dashed border-[#CBD5E1] pb-3 space-y-1">
-              <div className="text-xs font-semibold text-[#64748B]">
+            <div className="text-center border-b border-dashed border-[var(--md-sys-color-outline-variant)] pb-3 space-y-1">
+              <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 نظام حِسبة المالي — {currentBranch.name}
               </div>
-              <div className="font-mono tabular-nums text-[#64748B]">
+              <div className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                 رقم السند: {printableVoucher.voucherNumber} · التاريخ: {printableVoucher.date}
               </div>
             </div>
 
-            <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-4 space-y-2.5">
-              <div className="flex justify-between items-center border-b border-[#E5E7EB] pb-2">
-                <span className="text-[#64748B] font-semibold">المبلغ المعتمد:</span>
-                <span className="font-mono tabular-nums font-bold text-lg text-[#0F172A]">
+            <div className="bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-4 space-y-2.5">
+              <div className="flex justify-between items-center border-b border-[var(--md-sys-color-outline-variant)] pb-2">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">المبلغ المعتمد:</span>
+                <span className="font-mono tabular-nums font-bold text-lg text-[var(--md-sys-color-on-surface)]">
                   {formatCurrency(printableVoucher.amount, currency, dialect)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B] font-semibold">الخزينة / الحساب:</span>
-                <span className="font-semibold text-[#0F172A]">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">الخزينة / الحساب:</span>
+                <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                   {vaultLabels[printableVoucher.vaultId]?.name}
                 </span>
               </div>
               {printableVoucher.targetVaultId && (
                 <div className="flex justify-between">
-                  <span className="text-[#64748B] font-semibold">إلى حساب:</span>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">إلى حساب:</span>
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                     {vaultLabels[printableVoucher.targetVaultId]?.name}
                   </span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-[#64748B] font-semibold">الطرف / الجهة:</span>
-                <span className="font-semibold text-[#0F172A]">{printableVoucher.partyName}</span>
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold">الطرف / الجهة:</span>
+                <span className="font-semibold text-[var(--md-sys-color-on-surface)]">{printableVoucher.partyName}</span>
               </div>
-              <div className="pt-1 border-t border-[#E5E7EB]">
-                <span className="text-[#64748B] font-semibold block mb-0.5">البيان:</span>
-                <p className="text-[#0F172A]">{printableVoucher.description}</p>
+              <div className="pt-1 border-t border-[var(--md-sys-color-outline-variant)]">
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold block mb-0.5">البيان:</span>
+                <p className="text-[var(--md-sys-color-on-surface)]">{printableVoucher.description}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-[#64748B]">
-              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">أمين الخزينة</div>
-              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">المستلم</div>
-              <div className="border-t border-[#CBD5E1] pt-1 font-semibold">اعتماد المدير</div>
+            <div className="grid grid-cols-3 gap-2 pt-3 text-center text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+              <div className="border-t border-[var(--md-sys-color-outline-variant)] pt-1 font-semibold">أمين الخزينة</div>
+              <div className="border-t border-[var(--md-sys-color-outline-variant)] pt-1 font-semibold">المستلم</div>
+              <div className="border-t border-[var(--md-sys-color-outline-variant)] pt-1 font-semibold">اعتماد المدير</div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
               <button
                 type="button"
                 onClick={() => setPrintableVoucher(null)}
-                className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+                className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold cursor-pointer"
               >
                 إغلاق
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 <span>طباعة السند الرسمي</span>
@@ -1294,7 +1301,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       >
         <form onSubmit={handleSubmitExpense} className="space-y-3 text-xs">
           <div>
-            <label className="block text-[#334155] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
               بيان المصروف:
             </label>
             <input
@@ -1303,17 +1310,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               placeholder="مثال: شراء خامات أو صيانة دورية"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">بند الصرف:</label>
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">بند الصرف:</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               >
                 <option value="raw_materials">خامات أساسية وبضاعة</option>
                 <option value="packaging">أكياس وتغليف وعبوات</option>
@@ -1325,7 +1332,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 المبلغ (ج.م):
               </label>
               <input
@@ -1335,19 +1342,19 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 step="any"
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[#334155] font-semibold mb-1">
+            <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
               خزينة / مصدر الصرف:
             </label>
             <select
               value={expenseVaultId}
               onChange={(e) => setExpenseVaultId(e.target.value as TreasuryVaultId)}
-              className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             >
               <option value="main_safe">الخزينة النقدية الرئيسية (الإدارة)</option>
               <option value="cashier_drawer">درج نقدية الكاشير (الوردية الحالية)</option>
@@ -1356,41 +1363,41 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">المستلم:</label>
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">المستلم:</label>
               <input
                 type="text"
                 value={paidTo}
                 onChange={(e) => setPaidTo(e.target.value)}
                 placeholder="اسم الشركة أو الفني"
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#334155] font-semibold mb-1">
+              <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                 رقم الإيصال:
               </label>
               <input
                 type="text"
                 value={receiptNumber}
                 onChange={(e) => setReceiptNumber(e.target.value)}
-                className="w-full rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
+          <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="px-4 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold cursor-pointer"
+              className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold cursor-pointer"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold cursor-pointer"
             >
               حفظ المصروف وخصمه من الخزينة
             </button>

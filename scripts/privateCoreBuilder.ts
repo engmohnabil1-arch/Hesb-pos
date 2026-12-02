@@ -415,11 +415,12 @@ export async function buildPrivateCoreTemplateBin(
 
   const coreTemplateHtml = [
     '<!doctype html>',
-    '<html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><meta name="theme-color" content="#050C0A" /><title>حِسبة POS | منظومة الكاشير وإدارة الأعمال</title>',
+    '<html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><meta name="theme-color" content="#F8FAFD" /><title>حِسبة POS | منظومة الكاشير وإدارة الأعمال</title>',
+    '<script>(function(){try{if(localStorage.getItem("hisba_ui_color_mode_v1")==="dark"){document.documentElement.classList.add("dark");}}catch(_e){}})();</script>',
     publicKeySeedScript,
     safeStoragePolyfill,
-    `<style>${cssContent}</style></head><body class="bg-[#F8FAFC] text-slate-900 font-['Tajawal',sans-serif] antialiased"><div id="root"></div>`,
-    `<script>(async()=>{try{const b=Uint8Array.from(atob("${gzipBase64}"),c=>c.charCodeAt(0));const ds=new DecompressionStream("gzip");const w=ds.writable.getWriter();w.write(b);w.close();const code=await new Response(ds.readable).text();const s=document.createElement("script");s.textContent=code;document.body.appendChild(s);}catch(e){console.error("Decompress error:", e);document.body.innerHTML="<div style=\\"padding:30px;color:#0F172A;font-family:sans-serif;text-align:center\\">يرجى فتح الملف باستخدام متصفح حديث (Chrome / Edge)</div>";}})();</script></body></html>`,
+    `<style>${cssContent}</style></head><body class="bg-[#F8FAFD] dark:bg-[#111418] text-[#191C20] dark:text-[#E3E5EA] font-['IBM_Plex_Sans_Arabic','Cairo',sans-serif] antialiased"><div id="root"></div>`,
+    `<script>(async()=>{try{const b=Uint8Array.from(atob("${gzipBase64}"),c=>c.charCodeAt(0));const ds=new DecompressionStream("gzip");const w=ds.writable.getWriter();w.write(b);w.close();const code=await new Response(ds.readable).text();const s=document.createElement("script");s.textContent=code;document.body.appendChild(s);}catch(e){console.error("Decompress error:", e);document.body.innerHTML="<div style=\\"padding:30px;color:#191C20;font-family:sans-serif;text-align:center\\">يرجى فتح الملف باستخدام متصفح حديث (Chrome / Edge)</div>";}})();</script></body></html>`,
   ].join('\n');
 
   const coreTemplateB64 = Buffer.from(coreTemplateHtml, 'utf8').toString('base64');

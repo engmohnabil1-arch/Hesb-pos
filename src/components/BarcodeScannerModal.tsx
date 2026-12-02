@@ -309,25 +309,25 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 const nextMode = facingMode === 'environment' ? 'user' : 'environment';
                 setFacingMode(nextMode);
               }}
-              className="px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F8FAFC] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               title="تبديل الكاميرا الأمامية / الخلفية"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#475569] shrink-0" />
+              <RefreshCw className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
               <span>تبديل العدسة</span>
             </button>
 
             <button
               type="button"
               onClick={() => (cameraActive ? stopCamera() : startAndroidCamera(facingMode))}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 cameraActive
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-[#0F172A] text-white hover:bg-[#1E293B]'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-950/60'
+                  : 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-90'
               }`}
             >
               {cameraActive ? (
                 <>
-                  <Camera className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <Camera className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>إيقاف الكاميرا</span>
                 </>
               ) : (
@@ -341,7 +341,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         {/* Live Camera Viewfinder */}
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0F172A] border border-[#1E293B] flex flex-col items-center justify-center shadow-inner">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0F172A] border border-slate-800 flex flex-col items-center justify-center shadow-inner">
           <video
             ref={videoRef}
             autoPlay
@@ -357,7 +357,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
           {!cameraActive ? (
             <div className="relative z-10 max-w-xs border border-white/15 rounded-2xl flex flex-col items-center justify-center p-4 text-center bg-[#0F172A]/85 backdrop-blur-sm space-y-2.5">
-              <div className="h-10 w-10 rounded-xl bg-[#162032] border border-white/10 flex items-center justify-center text-emerald-400">
+              <div className="h-10 w-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-emerald-400">
                 <Barcode className="h-5 w-5" />
               </div>
               <span className="text-xs text-white font-semibold leading-snug">
@@ -367,7 +367,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => startAndroidCamera(facingMode)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Camera className="h-3.5 w-3.5 shrink-0" />
                   <span>إعادة فتح الكاميرا</span>
@@ -375,7 +375,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-[#0F172A] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <ImageIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>تصوير الباركود</span>
@@ -384,7 +384,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             </div>
           ) : (
             <div className="relative z-10 h-24 w-60 border-2 border-dashed border-white/75 rounded-2xl flex flex-col items-center justify-end p-2.5 text-center pointer-events-none">
-              <span className="text-[11px] text-white font-semibold bg-[#0F172A]/80 px-2.5 py-0.5 rounded-lg">
+              <span className="text-[11px] text-white font-semibold bg-[#0F172A]/80 px-2.5 py-0.5 rounded-full">
                 {cameraStatusText}
               </span>
             </div>
@@ -400,15 +400,15 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             className="hidden"
           />
 
-          <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0F172A]/80 border border-white/10 text-white text-[11px] font-medium">
+          <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F172A]/80 border border-white/10 text-white text-[11px] font-medium">
             <Volume2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
             <span>صوت واهتزاز تلقائي عند اللقط</span>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-700" />
+          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -425,11 +425,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               setManualCode(e.target.value);
               setErrorMsg('');
             }}
-            className="flex-1 h-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 text-xs text-[#0F172A] font-mono tabular-nums placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+            className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs text-[var(--md-sys-color-on-surface)] font-mono tabular-nums placeholder:font-sans placeholder:text-[var(--md-sys-color-on-surface-variant)]/70 focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
           />
           <button
             type="submit"
-            className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             إدخال
           </button>
@@ -437,8 +437,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
         {/* Electronic Scale Barcode Quick Simulation */}
         <div className="md3-card p-3.5 space-y-2.5">
-          <span className="text-xs text-[#0F172A] flex items-center gap-1.5 font-bold">
-            <Scale className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span className="text-xs text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5 font-bold">
+            <Scale className="h-4 w-4 text-[var(--md-sys-color-primary)] shrink-0" />
             <span>تجربة سريعة لباركود الميزان الإلكتروني (وزن + سعر تلقائي)</span>
           </span>
           <div className="grid grid-cols-2 gap-2.5">
@@ -447,10 +447,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               onClick={() => handleProcessBarcode('2101000001259')}
               className="md3-card-interactive p-3 text-right cursor-pointer"
             >
-              <div className="text-xs font-bold text-[#0F172A]">
+              <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                 وزن ميزان (125 جم)
               </div>
-              <div className="font-mono tabular-nums text-[11px] text-[#64748B] mt-0.5">
+              <div className="font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                 2101000001259
               </div>
             </button>
@@ -459,10 +459,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               onClick={() => handleProcessBarcode('2102000005004')}
               className="md3-card-interactive p-3 text-right cursor-pointer"
             >
-              <div className="text-xs font-bold text-[#0F172A]">
+              <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                 وزن ميزان (500 جم)
               </div>
-              <div className="font-mono tabular-nums text-[11px] text-[#64748B] mt-0.5">
+              <div className="font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                 2102000005004
               </div>
             </button>
@@ -471,7 +471,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
         {/* Standard Quick Test Barcodes */}
         <div className="space-y-2">
-          <span className="text-xs text-[#475569] block font-bold">
+          <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] block font-bold">
             أصناف جاهزة بالباركود العادي (لمس سريع):
           </span>
           <div className="space-y-1.5 max-h-32 overflow-y-auto no-scrollbar">
@@ -489,12 +489,12 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 className="w-full md3-card-interactive flex items-center justify-between gap-2 p-2.5 text-xs text-right cursor-pointer"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-[#0F172A] truncate">{p.nameEg}</div>
-                  <div className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                  <div className="font-bold text-[var(--md-sys-color-on-surface)] truncate">{p.nameEg}</div>
+                  <div className="font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     {p.barcode}
                   </div>
                 </div>
-                <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold whitespace-nowrap shrink-0">
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-full font-bold whitespace-nowrap shrink-0">
                   إضافة فورية
                 </span>
               </button>

@@ -103,14 +103,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   const getCategoryTileTheme = React.useCallback(
     (catId: string): { band: string; tint: string; dot: string } => {
       const palette = [
-        { band: 'bg-emerald-600', tint: 'bg-emerald-50/40', dot: 'bg-emerald-600' },
-        { band: 'bg-sky-600', tint: 'bg-sky-50/40', dot: 'bg-sky-600' },
-        { band: 'bg-amber-500', tint: 'bg-amber-50/40', dot: 'bg-amber-500' },
-        { band: 'bg-violet-600', tint: 'bg-violet-50/40', dot: 'bg-violet-600' },
-        { band: 'bg-rose-600', tint: 'bg-rose-50/40', dot: 'bg-rose-600' },
-        { band: 'bg-cyan-600', tint: 'bg-cyan-50/40', dot: 'bg-cyan-600' },
-        { band: 'bg-indigo-600', tint: 'bg-indigo-50/40', dot: 'bg-indigo-600' },
-        { band: 'bg-[#0F172A]', tint: 'bg-slate-100/60', dot: 'bg-[#0F172A]' },
+        { band: 'bg-emerald-600', tint: 'bg-emerald-500/[0.06] dark:bg-emerald-400/[0.08]', dot: 'bg-emerald-600 dark:bg-emerald-400' },
+        { band: 'bg-sky-600', tint: 'bg-sky-500/[0.06] dark:bg-sky-400/[0.08]', dot: 'bg-sky-600 dark:bg-sky-400' },
+        { band: 'bg-amber-500', tint: 'bg-amber-500/[0.07] dark:bg-amber-400/[0.08]', dot: 'bg-amber-500 dark:bg-amber-400' },
+        { band: 'bg-violet-600', tint: 'bg-violet-500/[0.06] dark:bg-violet-400/[0.08]', dot: 'bg-violet-600 dark:bg-violet-400' },
+        { band: 'bg-rose-600', tint: 'bg-rose-500/[0.06] dark:bg-rose-400/[0.08]', dot: 'bg-rose-600 dark:bg-rose-400' },
+        { band: 'bg-cyan-600', tint: 'bg-cyan-500/[0.06] dark:bg-cyan-400/[0.08]', dot: 'bg-cyan-600 dark:bg-cyan-400' },
+        { band: 'bg-indigo-600', tint: 'bg-indigo-500/[0.06] dark:bg-indigo-400/[0.08]', dot: 'bg-indigo-600 dark:bg-indigo-400' },
+        { band: 'bg-[var(--md-sys-color-primary)]', tint: 'bg-[var(--md-sys-color-primary-container)]/35', dot: 'bg-[var(--md-sys-color-primary)]' },
       ];
       let hash = 0;
       for (let i = 0; i < catId.length; i++) {
@@ -142,7 +142,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         userRole === 'admin' &&
         DEFAULT_VIRTUAL_BRANDS.length > 1 && (
           <div className="shrink-0 min-w-0 flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs font-bold touch-pan-x no-scrollbar">
-            <span className="text-[11px] text-[#64748B] font-semibold shrink-0">
+            <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-semibold shrink-0">
               {isEnglish ? 'Brand:' : 'العلامة:'}
             </span>
             {DEFAULT_VIRTUAL_BRANDS.map((brand) => {
@@ -152,10 +152,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   key={brand.id}
                   type="button"
                   onClick={() => onSelectVirtualBrand(brand.id)}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border shrink-0 ${
+                  className={`flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border shrink-0 ${
                     active
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                      : 'bg-white hover:bg-[#F8FAFC] text-[#334155] border-[#E5E7EB]'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)]'
                   }`}
                 >
                   <span>{isEnglish ? brand.nameEn : brand.nameAr}</span>
@@ -165,8 +165,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </div>
         )}
 
-      {/* Categories Strip + Square / Polaris View Toggle */}
-      <div className="shrink-0 min-w-0 flex flex-col gap-2 bg-white rounded-[6px] border border-[#CBD5E1] p-2 sm:p-2.5 shadow-[0_1px_0_#CBD5E1]">
+      {/* Categories Strip + M3 Filter Chips & Segmented Layout Switcher */}
+      <div className="shrink-0 min-w-0 flex flex-col gap-2 bg-[var(--md-sys-color-surface-container-lowest)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-2 sm:p-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {categoryWrapMode === 'scroll' && (
@@ -174,7 +174,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => scrollCategoriesBy(220)}
                 aria-label="تمرير الأقسام لليمين"
-                className="h-9 w-8 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#334155] flex items-center justify-center shrink-0 cursor-pointer border border-[#E5E7EB]"
+                className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 cursor-pointer border border-[var(--md-sys-color-outline-variant)]"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -258,21 +258,21 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       if (dragStateRef.current.moved) return;
                       onSelectCategory(category.id);
                     }}
-                    className={`h-9 sm:h-10 px-3 rounded-[6px] text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                    className={`h-9 sm:h-10 px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
                       isSelected
-                        ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                        : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:border-[#0F172A] hover:bg-[#F1F5F9]'
+                        ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent shadow-2xs'
+                        : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'
                     }`}
                   >
                     <CategoryIcon
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        isSelected ? 'text-emerald-400' : 'text-[#64748B]'
+                        isSelected ? 'text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                       }`}
                     />
                     <span>{category.label}</span>
                     <span
                       className={`text-[11px] font-mono font-bold tabular-nums ${
-                        isSelected ? 'text-slate-300' : 'text-[#94A3B8]'
+                        isSelected ? 'opacity-80' : 'text-[var(--md-sys-color-outline)]'
                       }`}
                     >
                       {category.count}
@@ -287,7 +287,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => scrollCategoriesBy(-220)}
                 aria-label="تمرير الأقسام لليسار"
-                className="h-9 w-8 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#334155] flex items-center justify-center shrink-0 cursor-pointer border border-[#E5E7EB]"
+                className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 cursor-pointer border border-[var(--md-sys-color-outline-variant)]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -306,10 +306,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                     ? 'ضغط الأقسام في شريط أفقي قابل للسحب'
                     : 'عرض كل الأقسام بالكامل في صفوف'
                 }
-                className={`h-9 px-2.5 rounded-[6px] border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-9 px-3 rounded-full border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   categoryWrapMode === 'wrapped'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                    : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-[#F1F5F9]'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
@@ -321,8 +321,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               <button
                 type="button"
                 onClick={() => onLayoutModeChange('tiles')}
-                title="بلاطات لمس سريعة (Square POS)"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                title="بلاطات لمس سريعة (M3 Touch Tiles)"
+                className={`h-8 flex items-center gap-1.5 px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   layoutMode === 'tiles' ? 'is-active' : ''
                 }`}
               >
@@ -333,7 +333,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => onLayoutModeChange('grid')}
                 title="عرض بطاقات كبيرة"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-8 flex items-center gap-1.5 px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   layoutMode === 'grid' ? 'is-active' : ''
                 }`}
               >
@@ -344,7 +344,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => onLayoutModeChange('compact')}
                 title="عرض شبكي مكثف"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-8 flex items-center gap-1.5 px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   layoutMode === 'compact' ? 'is-active' : ''
                 }`}
               >
@@ -355,7 +355,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 type="button"
                 onClick={() => onLayoutModeChange('list')}
                 title="عرض قائمة سريعة"
-                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-8 flex items-center gap-1.5 px-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   layoutMode === 'list' ? 'is-active' : ''
                 }`}
               >
@@ -368,9 +368,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       </div>
 
       {is86ManageMode && (
-        <div className="shrink-0 rounded-[6px] bg-amber-50 border border-amber-400 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 font-bold text-amber-950">
-            <span className="px-2 py-0.5 rounded-[4px] bg-amber-500 text-slate-950 font-mono tabular-nums">
+        <div className="shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 font-bold text-amber-950 dark:text-amber-100">
+            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono tabular-nums">
               86
             </span>
             <span>اضغط على أي صنف لإيقافه مؤقتاً (نفد اليوم) أو إعادة تفعيله فوراً</span>
@@ -378,7 +378,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           <button
             type="button"
             onClick={onToggle86ManageMode}
-            className="h-9 px-3.5 rounded-[6px] bg-[#0F172A] text-white font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
+            className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-xs cursor-pointer whitespace-nowrap shrink-0"
           >
             إنهاء وضع 86
           </button>
@@ -403,7 +403,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               <button
                 type="button"
                 onClick={onRestoreDefaultProducts}
-                className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>استعادة الأصناف والمنيو الافتراضي فوراً</span>
@@ -417,7 +417,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             isTouchModeLarge
               ? 'grid-cols-2 sm:grid-cols-3 gap-3'
               : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5'
-          } flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5`}
+          } flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5`}
         >
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
@@ -443,18 +443,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   is86ManageMode
                     ? '!border-amber-500 ring-1 ring-amber-400/50 cursor-pointer'
                     : isOutOfStock
-                    ? 'is-disabled !bg-[#F8FAFC] opacity-60 cursor-not-allowed'
+                    ? 'is-disabled !bg-[var(--md-sys-color-surface-container-low)] opacity-60 cursor-not-allowed'
                     : inCartQty > 0
-                    ? '!border-2 !border-emerald-600 !bg-emerald-50/40 !shadow-[0_2px_0_#059669] cursor-pointer'
+                    ? '!border-2 !border-[var(--md-sys-color-primary)] !bg-[var(--md-sys-color-primary-container)]/35 cursor-pointer'
                     : 'cursor-pointer'
                 }`}
               >
-                <div className={`h-2.5 w-full shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.band}`} />
+                <div className={`h-2 w-full shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.band}`} />
 
                 <div className={`p-3 flex-1 flex flex-col justify-between gap-2 ${!isOutOfStock && inCartQty === 0 ? tileTheme.tint : ''}`}>
                   <div className="flex items-start justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-[#475569] truncate tabular-nums">
-                      <span className={`h-2 w-2 rounded-[2px] shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.dot}`} />
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-[var(--md-sys-color-on-surface-variant)] truncate tabular-nums">
+                      <span className={`h-2 w-2 rounded-full shrink-0 ${isOutOfStock ? 'bg-rose-500' : tileTheme.dot}`} />
                       <span className="truncate">
                         {priceSummary.hasVariants
                           ? `${product.variants?.length} خيارات`
@@ -469,31 +469,31 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                           event.stopPropagation();
                           onToggleProduct86(product);
                         }}
-                        className="px-1.5 py-0.5 rounded-[4px] bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap cursor-pointer"
+                        className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap cursor-pointer"
                       >
                         موقوف 86
                       </button>
                     ) : isOutOfStock ? (
-                      <span className="px-1.5 py-0.5 rounded-[4px] bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap">
                         نفد
                       </span>
                     ) : inCartQty > 0 ? (
-                      <span className="px-2 py-0.5 rounded-[4px] bg-[#0F172A] text-emerald-400 font-mono font-extrabold text-xs tabular-nums whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-mono font-extrabold text-xs tabular-nums whitespace-nowrap">
                         {inCartQty}×
                       </span>
                     ) : isLowStock && canSeeStockAndProfits ? (
-                      <span className="text-[10px] font-mono font-bold text-amber-700 tabular-nums whitespace-nowrap">
+                      <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap">
                         متبقي {product.stock}
                       </span>
                     ) : null}
                   </div>
 
-                  <h4 className="text-sm font-extrabold text-[#0F172A] group-hover:text-emerald-700 leading-snug line-clamp-2">
+                  <h4 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] leading-snug line-clamp-2 transition-colors">
                     {product.nameEg}
                   </h4>
 
-                  <div className="pt-2 border-t border-[#CBD5E1]/70 flex items-center justify-between gap-1.5">
-                    <span className="text-base font-extrabold font-mono tabular-nums text-[#0F172A]">
+                  <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)]/70 flex items-center justify-between gap-1.5">
+                    <span className="text-base font-extrabold font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {priceSummary.hasVariants
                         ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
                         : formatCurrency(product.price, currency, dialect)}
@@ -508,18 +508,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                             onEditProductRequest(product);
                           }}
                           title="تعديل الصنف"
-                          className="h-8 w-8 rounded-[4px] bg-white hover:bg-[#F1F5F9] text-[#475569] flex items-center justify-center border border-[#CBD5E1] cursor-pointer"
+                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                       )}
                       <span
-                        className={`h-8 w-8 rounded-[4px] flex items-center justify-center transition-colors ${
+                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
                           isOutOfStock
-                            ? 'bg-[#F1F5F9] text-[#94A3B8]'
+                            ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
                             : inCartQty > 0
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-[#0F172A] text-white group-hover:bg-emerald-600'
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)]'
                         }`}
                       >
                         <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -537,7 +537,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             isTouchModeLarge
               ? 'grid-cols-2 sm:grid-cols-3 gap-3'
               : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'
-          } flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5`}
+          } flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5`}
         >
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
@@ -556,21 +556,21 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   }
                   if (!isOutOfStock) onActivateProduct(product);
                 }}
-                className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-lg border transition-all ${
+                className={`group relative flex flex-col justify-between select-none overflow-hidden rounded-2xl border transition-all ${
                   is86ManageMode
-                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-white cursor-pointer'
+                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-[var(--md-sys-color-surface-container-lowest)] cursor-pointer'
                     : isOutOfStock
-                    ? 'border-[#E0E0E0] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
+                    ? 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] opacity-60 cursor-not-allowed'
                     : inCartQty > 0
-                    ? 'border-emerald-600 ring-1 ring-emerald-600/30 bg-white cursor-pointer'
-                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A] cursor-pointer'
+                    ? 'border-2 border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-sm cursor-pointer'
+                    : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-primary)] shadow-2xs cursor-pointer'
                 }`}
               >
-                {/* Tier 1: Clean Visual Media Header */}
+                {/* Tier 1: Visual Media Header */}
                 <div
                   className={`relative ${
                     isTouchModeLarge ? 'h-36 sm:h-40' : 'h-28 sm:h-32'
-                  } w-full overflow-hidden bg-[#F1F5F9] border-b border-[#F1F5F9]`}
+                  } w-full overflow-hidden bg-[var(--md-sys-color-surface-container)] border-b border-[var(--md-sys-color-outline-variant)]`}
                 >
                   <img
                     src={product.imageUrl || fallbackImageUrl}
@@ -586,7 +586,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   />
 
                   {inCartQty > 0 && (
-                    <div className="absolute top-2.5 left-2.5 h-7 min-w-[32px] px-2 rounded-lg bg-[#0F172A] text-emerald-400 font-mono font-extrabold text-xs flex items-center justify-center tabular-nums shadow-xs">
+                    <div className="absolute top-2.5 left-2.5 h-7 min-w-[32px] px-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-mono font-extrabold text-xs flex items-center justify-center tabular-nums shadow-xs">
                       {inCartQty}×
                     </div>
                   )}
@@ -598,51 +598,51 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         event.stopPropagation();
                         onToggleProduct86(product);
                       }}
-                      className="absolute top-2.5 right-2.5 rounded-lg bg-rose-600 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition-colors whitespace-nowrap"
+                      className="absolute top-2.5 right-2.5 rounded-full bg-rose-600 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition-colors whitespace-nowrap"
                       title="اضغط لإعادة تفعيل الصنف للبيع"
                     >
                       موقوف (86)
                     </button>
                   ) : isOutOfStock ? (
-                    <span className="absolute top-2.5 right-2.5 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+                    <span className="absolute top-2.5 right-2.5 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
                       نفد
                     </span>
                   ) : isLowStock && canSeeStockAndProfits ? (
-                    <span className="absolute top-2.5 right-2.5 rounded-lg bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-slate-950 shadow-xs font-mono tabular-nums">
+                    <span className="absolute top-2.5 right-2.5 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-slate-950 shadow-xs font-mono tabular-nums">
                       متبقي {product.stock}
                     </span>
                   ) : null}
                 </div>
 
                 {/* Tier 2: Structured Identity & Metadata */}
-                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between bg-white space-y-2.5">
+                <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between bg-[var(--md-sys-color-surface-container-lowest)] space-y-2.5">
                   <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B] font-medium mb-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mb-1">
                       <span className="truncate">
                         {priceSummary.hasVariants
                           ? `${product.variants?.length} خيارات`
                           : product.unit || 'وحدة'}
                       </span>
                       {canSeeStockAndProfits && !isOutOfStock && (
-                        <span className="font-mono tabular-nums shrink-0 text-[#475569]">
+                        <span className="font-mono tabular-nums shrink-0">
                           رصيد: {product.stock}
                         </span>
                       )}
                     </div>
 
-                    <h4 className="text-sm font-extrabold text-[#0F172A] group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
+                    <h4 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors leading-snug line-clamp-2">
                       {product.nameEg}
                     </h4>
 
                     {!priceSummary.hasVariants &&
                       businessType === 'retail_fashion' &&
                       product.availableSizes && (
-                        <p className="mt-1 text-[11px] font-medium text-[#64748B] truncate">
+                        <p className="mt-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate">
                           {product.availableSizes.slice(0, 4).join(' · ')}
                         </p>
                       )}
                     {businessType === 'supermarket' && product.expiryDate && (
-                      <p className="mt-1 text-[11px] font-semibold text-emerald-700 truncate font-mono tabular-nums">
+                      <p className="mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate font-mono tabular-nums">
                         صلاحية: {product.expiryDate}
                       </p>
                     )}
@@ -660,7 +660,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                               event.stopPropagation();
                               if (!isOutOfStock) onActivateProduct(product, weightOption.qty);
                             }}
-                            className="h-8 rounded-lg bg-[#F8FAFC] hover:bg-emerald-600 text-[#0F172A] hover:text-white border border-[#E5E7EB] hover:border-emerald-600 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                            className="h-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                           >
                             +{weightOption.label}
                           </button>
@@ -681,7 +681,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                               event.stopPropagation();
                               if (!isOutOfStock) onActivateProduct(product, weightOption.qty);
                             }}
-                            className="h-8 rounded-lg bg-[#F8FAFC] hover:bg-amber-600 text-[#0F172A] hover:text-white border border-[#E5E7EB] hover:border-amber-600 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                            className="h-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-amber-600 text-[var(--md-sys-color-on-surface)] hover:text-white border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                           >
                             +{weightOption.label}
                           </button>
@@ -690,9 +690,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                     )}
                   </div>
 
-                  {/* Tier 3: Price Ledger & Primary Add Dock */}
-                  <div className="pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-sm sm:text-base font-mono tabular-nums text-[#0F172A]">
+                  {/* Tier 3: Price & Primary Add Dock */}
+                  <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/70 flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm sm:text-base font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {priceSummary.hasVariants
                         ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
                         : formatCurrency(product.price, currency, dialect)}
@@ -707,18 +707,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                             onEditProductRequest(product);
                           }}
                           title="تعديل الصنف"
-                          className="h-8 w-8 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] flex items-center justify-center transition-colors border border-[#E5E7EB] cursor-pointer"
+                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                       )}
                       <span
-                        className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors ${
+                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
                           isOutOfStock
-                            ? 'bg-[#F1F5F9] text-[#94A3B8]'
+                            ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
                             : inCartQty > 0
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-[#F1F5F9] text-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white'
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)]'
                         }`}
                       >
                         <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -731,7 +731,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           })}
         </div>
       ) : layoutMode === 'compact' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 flex-1 min-h-0 overflow-y-auto content-start pb-24 lg:pb-4 pr-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
@@ -748,14 +748,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   }
                   if (!isOutOfStock) onActivateProduct(product);
                 }}
-                className={`group relative flex flex-col justify-between p-3 rounded-lg border transition-all select-none cursor-pointer min-h-[104px] ${
+                className={`group relative flex flex-col justify-between p-3 rounded-2xl border transition-all select-none cursor-pointer min-h-[104px] ${
                   is86ManageMode
-                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-white'
+                    ? 'border-amber-500 ring-1 ring-amber-400/50 bg-[var(--md-sys-color-surface-container-lowest)]'
                     : isOutOfStock
-                    ? 'border-[#E0E0E0] bg-[#F8FAFC] opacity-65 cursor-not-allowed'
+                    ? 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] opacity-60 cursor-not-allowed'
                     : inCartQty > 0
-                    ? 'border-emerald-600 ring-1 ring-emerald-600/30 bg-white'
-                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A]'
+                    ? 'border-2 border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/30'
+                    : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-primary)]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -769,13 +769,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         target.src = fallbackImageUrl;
                       }
                     }}
-                    className="h-11 w-11 rounded-md object-cover bg-[#F1F5F9] border border-[#E0E0E0] shrink-0"
+                    className="h-11 w-11 rounded-xl object-cover bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] shrink-0"
                   />
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs sm:text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2">
+                    <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] leading-snug line-clamp-2">
                       {product.nameEg}
                     </h4>
-                    <p className="text-[11px] font-mono text-[#64748B] truncate mt-0.5">
+                    <p className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                       {priceSummary.hasVariants
                         ? `${product.variants?.length} أحجام`
                         : product.sku || product.barcode}
@@ -783,22 +783,22 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-2.5 pt-2 border-t border-[#F1F5F9] flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-sm font-mono tabular-nums text-[#0F172A]">
+                <div className="mt-2.5 pt-2 border-t border-[var(--md-sys-color-outline-variant)]/70 flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-sm font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                     {priceSummary.hasVariants
                       ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
                       : formatCurrency(product.price, currency, dialect)}
                   </span>
                   {isOutOfStock ? (
-                    <span className="px-2 py-0.5 rounded-[4px] text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]">
                       نفد
                     </span>
                   ) : inCartQty > 0 ? (
-                    <span className="px-2 py-0.5 rounded-[4px] bg-[#0F172A] text-emerald-400 font-mono text-xs font-bold tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-mono text-xs font-bold tabular-nums">
                       {inCartQty}×
                     </span>
                   ) : (
-                    <span className="h-9 w-9 rounded-md bg-[#F1F5F9] text-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white flex items-center justify-center transition-colors">
+                    <span className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)] flex items-center justify-center transition-colors">
                       <Plus className="h-4 w-4" />
                     </span>
                   )}
@@ -808,7 +808,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           })}
         </div>
       ) : (
-        <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-4 pr-0.5">
+        <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isOutOfStock = product.stock <= 0;
@@ -817,12 +817,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               <div
                 key={product.id}
                 onClick={() => !isOutOfStock && onActivateProduct(product)}
-                className={`flex items-center justify-between p-2.5 rounded-lg border transition-all min-h-[60px] ${
+                className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all min-h-[60px] ${
                   isOutOfStock
-                    ? 'border-rose-200 bg-[#F8FAFC] opacity-65 cursor-not-allowed'
+                    ? 'border-rose-200 dark:border-rose-900 bg-[var(--md-sys-color-surface-container-low)] opacity-60 cursor-not-allowed'
                     : inCartQty > 0
-                    ? 'border-emerald-600 ring-1 ring-emerald-600/20 bg-white cursor-pointer'
-                    : 'border-[#CBD5E1] bg-white hover:border-[#0F172A] cursor-pointer'
+                    ? 'border-2 border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/25 cursor-pointer'
+                    : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-primary)] cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -836,11 +836,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         target.src = fallbackImageUrl;
                       }
                     }}
-                    className="h-11 w-11 rounded-xl object-cover bg-[#F1F5F9] border border-[#E5E7EB] shrink-0"
+                    className="h-11 w-11 rounded-xl object-cover bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] shrink-0"
                   />
                   <div className="min-w-0">
-                    <h4 className="text-sm font-extrabold text-[#0F172A] truncate">{product.nameEg}</h4>
-                    <p className="text-xs font-medium text-[#64748B]">
+                    <h4 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
+                      {product.nameEg}
+                    </h4>
+                    <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                       {priceSummary.hasVariants
                         ? `${product.variants?.length} أحجام/خيارات`
                         : product.unit}
@@ -850,18 +852,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-extrabold text-base font-mono tabular-nums text-[#0F172A]">
+                  <span className="font-extrabold text-base font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                     {priceSummary.hasVariants
                       ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
                       : formatCurrency(product.price, currency, dialect)}
                   </span>
                   <span
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center ${
+                    className={`h-9 px-3.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center justify-center transition-colors ${
                       isOutOfStock
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                        ? 'bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]'
                         : inCartQty > 0
-                        ? 'bg-[#0F172A] text-emerald-400 font-mono tabular-nums'
-                        : 'bg-[#F1F5F9] text-[#0F172A] hover:bg-[#0F172A] hover:text-white'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-mono tabular-nums'
+                        : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)]'
                     }`}
                   >
                     {isOutOfStock

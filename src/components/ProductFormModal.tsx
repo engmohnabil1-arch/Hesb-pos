@@ -587,21 +587,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       maxWidthClass="max-w-3xl"
       footer={
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span className="text-[11px] font-medium text-[#64748B]">
+          <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
             يظهر الصنف بصورته فوراً في شاشة الكاشير وجدول المخزون بمجرد الحفظ.
           </span>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-initial h-10 px-5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 sm:flex-initial h-10 px-5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               إلغاء
             </button>
             <button
               type="submit"
               form="product-form-element"
-              className="flex-1 sm:flex-initial h-10 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 sm:flex-initial h-10 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Check className="h-4 w-4 shrink-0" />
               <span>
@@ -618,14 +618,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         className="space-y-5 text-xs"
       >
         {formError && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-xs">
+          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs">
             {formError}
           </div>
         )}
         {/* SECTION 1: PRODUCT IMAGE UPLOAD & LIVE POS CARD PREVIEW */}
-        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-4">
+        <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-[#0F172A] font-extrabold text-xs sm:text-sm flex items-center gap-2">
+            <label className="text-[var(--md-sys-color-on-surface)] font-extrabold text-xs sm:text-sm flex items-center gap-2">
               <ImageIcon className="h-4 w-4 shrink-0" />
               <span>1. صورة المنتج (رفع من الموبايل / الكمبيوتر أو اختيار سريع)</span>
             </label>
@@ -657,25 +657,25 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className={`cursor-pointer rounded-2xl border-2 border-dashed p-3.5 transition-colors flex flex-col sm:flex-row items-center justify-between gap-3 ${
                   isDragging
-                    ? 'border-emerald-500 bg-emerald-50'
-                    : 'border-[#CBD5E1] bg-white hover:border-[#94A3B8]'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40'
+                    : 'border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-primary)]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#0F172A] dark:bg-[#1E293B] text-white flex items-center justify-center shrink-0">
                     <Upload className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="font-bold text-[#0F172A] text-xs sm:text-sm">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm">
                       اضغط هنا لرفع صورة المنتج من جهازك أو الموبايل
                     </div>
-                    <div className="text-xs text-[#64748B] mt-0.5">
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                       أو اسحب الصورة وأفلتها هنا مباشرة (يدعم JPG, PNG, WEBP)
                     </div>
                   </div>
                 </div>
 
-                <span className="h-9 inline-flex items-center px-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs whitespace-nowrap shrink-0">
+                <span className="h-9 inline-flex items-center px-4 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs whitespace-nowrap shrink-0">
                   اختيار صورة...
                 </span>
               </div>
@@ -691,13 +691,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     setImageUrl(e.target.value);
                     setPreviewImgError(false);
                   }}
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
 
               {/* Ready-Made Gallery */}
               <div>
-                <span className="block text-xs text-[#64748B] font-semibold mb-1.5">
+                <span className="block text-xs text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1.5">
                   أو اختر صورة جاهزة عالية الجودة بضغطة واحدة:
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
@@ -712,10 +712,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             setPreviewImgError(false);
                           }}
                           title={preset.label}
-                          className={`group relative rounded-lg overflow-hidden border transition-colors p-1 bg-white flex flex-col items-center ${
+                          className={`group relative rounded-2xl overflow-hidden border transition-colors p-1 bg-[var(--md-sys-color-surface-container-lowest)] flex flex-col items-center cursor-pointer ${
                             isSelected
-                              ? 'border-slate-900 ring-1 ring-slate-900'
-                              : 'border-slate-200 hover:border-slate-400'
+                              ? 'border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]'
+                              : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-outline)]'
                           }`}
                         >
                           <img
@@ -725,9 +725,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
                             }}
-                            className="h-11 w-full object-cover rounded"
+                            className="h-11 w-full object-cover rounded-xl"
                           />
-                          <span className="text-[10px] text-slate-800 font-semibold leading-snug w-full text-center mt-1 px-0.5">
+                          <span className="text-[10px] text-[var(--md-sys-color-on-surface)] font-semibold leading-snug w-full text-center mt-1 px-0.5">
                             {preset.label}
                           </span>
                         </button>
@@ -739,11 +739,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
               {/* Live POS Card Preview (4 cols) */}
               <div className="md:col-span-4 flex flex-col items-center">
-                <span className="text-[11px] font-semibold text-slate-600 mb-1.5">
+                <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   معاينة ظهور الصنف في الكاشير:
                 </span>
-                <div className="w-full max-w-[200px] rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-                  <div className="relative h-28 w-full bg-slate-100 flex items-center justify-center">
+                <div className="w-full max-w-[200px] rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden shadow-sm">
+                  <div className="relative h-28 w-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center">
                     {!previewImgError && (imageUrl || activityPresets[0].url) ? (
                       <img
                         src={imageUrl || activityPresets[0].url}
@@ -753,22 +753,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Package className="h-8 w-8 text-slate-400" />
+                      <Package className="h-8 w-8 text-[var(--md-sys-color-on-surface-variant)]" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent pointer-events-none" />
                   </div>
                   <div className="p-3">
-                    <div className="font-bold text-slate-900 text-xs truncate">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs truncate">
                       {name.trim() || 'اسم الصنف الجديد'}
                     </div>
-                    <div className="text-[11px] text-slate-600 mt-0.5 truncate">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
                       {unit || 'الوحدة / الوزن'}
                     </div>
-                    <div className="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between">
-                      <span className="font-bold text-xs font-mono tabular-nums text-slate-900">
+                    <div className="mt-2 pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between">
+                      <span className="font-bold text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                         {formatCurrency(price || 0, currency, dialect)}
                       </span>
-                      <span className="h-6 w-6 rounded-md bg-emerald-600 text-white flex items-center justify-center">
+                      <span className="h-6 w-6 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center">
                         <Plus className="h-3.5 w-3.5" />
                       </span>
                     </div>
@@ -779,15 +779,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* SECTION 2: CATEGORY, NAME & UNIT/WEIGHT */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-            <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-4">
+            <label className="text-[var(--md-sys-color-on-surface)] font-bold text-xs sm:text-sm flex items-center gap-2">
               <Store className="h-4 w-4 shrink-0" />
               <span>2. قسم الصنف، الاسم، والوحدة أو الوزن</span>
             </label>
 
             {/* Category Cards */}
             <div>
-              <span className="block text-slate-800 font-semibold mb-1.5 text-xs">
+              <span className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1.5 text-xs">
                 اختر القسم الرئيسي للصنف:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -869,16 +869,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       key={cat.id}
                       type="button"
                       onClick={() => handleCategoryChange(cat.id as Product['category'])}
-                      className={`p-2.5 rounded-lg text-right transition-colors border flex flex-col justify-between ${
+                      className={`p-2.5 rounded-2xl text-right transition-colors border flex flex-col justify-between cursor-pointer ${
                         isSelected
-                          ? 'bg-slate-900 text-white border-slate-900 font-semibold'
-                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
+                          ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)] font-semibold'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <span className="text-xs font-bold">{cat.label}</span>
                       <span
                         className={`text-[11px] mt-0.5 ${
-                          isSelected ? 'text-slate-300 font-medium' : 'text-slate-500'
+                          isSelected ? 'opacity-85 font-medium' : 'text-[var(--md-sys-color-on-surface-variant)]'
                         }`}
                       >
                         {cat.sub}
@@ -889,8 +889,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {customCategories.length > 0 && (
-                <div className="mt-2.5 pt-2.5 border-t border-slate-200 space-y-1.5">
-                  <span className="block text-[11px] font-bold text-emerald-800">
+                <div className="mt-2.5 pt-2.5 border-t border-[var(--md-sys-color-outline-variant)] space-y-1.5">
+                  <span className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                     أقسام المنيو المستوردة والمخصصة:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -901,10 +901,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                           key={cc.id}
                           type="button"
                           onClick={() => handleCategoryChange(cc.id, cc.nameAr)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                             isSelected
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-400'
+                              ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                              : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
                           }`}
                         >
                           {cc.nameAr}
@@ -919,7 +919,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             {/* Name and Unit Inputs */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label htmlFor="product-form-name" className="block text-slate-800 font-semibold mb-1">
+                <label htmlFor="product-form-name" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                   اسم الصنف (كما يظهر في الكاشير والفاتورة):
                 </label>
                 <input
@@ -947,12 +947,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   }
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-semibold focus:outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5 text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="product-form-unit" className="block text-slate-800 font-semibold mb-1">
+                <label htmlFor="product-form-unit" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1">
                   الوحدة أو الوزن (كتابة حرة أو اختيار):
                 </label>
                 <input
@@ -961,7 +961,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="قطعة / وجبة / عبوة / كجم..."
-                  className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-slate-900 text-xs sm:text-sm font-semibold focus:outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5 text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
@@ -970,7 +970,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             {isFashion && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label htmlFor="product-form-sizes" className="block text-slate-800 font-semibold mb-1 text-xs">
+                  <label htmlFor="product-form-sizes" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1 text-xs">
                     المقاسات المتاحة للموديل (افصل بفاصلة):
                   </label>
                   <input
@@ -979,11 +979,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     value={availableSizesText}
                     onChange={(e) => setAvailableSizesText(e.target.value)}
                     placeholder="S, M, L, XL, XXL أو 40, 41, 42, 43"
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-semibold focus:outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="product-form-colors" className="block text-slate-800 font-semibold mb-1 text-xs">
+                  <label htmlFor="product-form-colors" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1 text-xs">
                     الألوان المتاحة للموديل (افصل بفاصلة):
                   </label>
                   <input
@@ -992,7 +992,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     value={availableColorsText}
                     onChange={(e) => setAvailableColorsText(e.target.value)}
                     placeholder="أسود, أبيض, كحلي, بيج, زيتي"
-                    className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-900 text-xs font-semibold focus:outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
               </div>
@@ -1000,7 +1000,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
             {/* Quick Unit / Weight Suggestion Buttons */}
             <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              <span className="text-xs text-slate-600 font-semibold">
+              <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-semibold">
                 اختيار سريع للوحدة / الوزن:
               </span>
               {(isPatisserie
@@ -1026,10 +1026,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   key={u}
                   type="button"
                   onClick={() => setUnit(u)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors border whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors border whitespace-nowrap cursor-pointer ${
                     unit === u
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   {u}
@@ -1039,19 +1039,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           </div>
 
           {/* SECTION 3: FREE PRICE, COST, STOCK & LOW-STOCK THRESHOLD */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="text-slate-900 font-bold text-xs sm:text-sm flex items-center gap-2">
+              <label className="text-[var(--md-sys-color-on-surface)] font-bold text-xs sm:text-sm flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 shrink-0" />
                 <span>3. السعر والتكلفة والرصيد (تعديل حر بالـ 1 أو اكتب أي رقم مباشرة)</span>
               </label>
 
               {/* Live Profit Margin Indicator */}
-              <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-slate-200 whitespace-nowrap">
-                <span className="text-xs text-slate-600">صافي ربح القطعة:</span>
+              <div className="flex items-center gap-2 bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-1 rounded-full border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap">
+                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">صافي ربح القطعة:</span>
                 <span
                   className={`font-mono tabular-nums font-bold text-xs ${
-                    netProfitPerUnit < 0 ? 'text-rose-700' : 'text-emerald-700'
+                    netProfitPerUnit < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
                   {netProfitPerUnit >= 0 ? '+' : ''}
@@ -1062,16 +1062,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* 1. Selling Price */}
-              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
-                <label htmlFor="product-form-price" className="block text-slate-800 font-semibold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5">
+                <label htmlFor="product-form-price" className="block text-[var(--md-sys-color-on-surface)] font-semibold text-xs">
                   سعر البيع للعميل:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-1">
                   <button
                     type="button"
                     aria-label="نقص 1 من السعر"
                     onClick={() => setPrice((p) => Math.max(0, Number((p - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="نقص 1"
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -1084,13 +1084,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     required
                     value={price}
                     onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="زود 1 للسعر"
                     onClick={() => setPrice((p) => Number((p + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="زود 1"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1099,16 +1099,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {/* 2. Cost Price */}
-              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
-                <label htmlFor="product-form-cost" className="block text-slate-800 font-semibold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5">
+                <label htmlFor="product-form-cost" className="block text-[var(--md-sys-color-on-surface)] font-semibold text-xs">
                   التكلفة الفعلية علينا:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-1">
                   <button
                     type="button"
                     aria-label="نقص 1 من التكلفة"
                     onClick={() => setCost((c) => Math.max(0, Number((c - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="نقص 1"
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -1121,13 +1121,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     required
                     value={cost}
                     onChange={(e) => setCost(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="زود 1 للتكلفة"
                     onClick={() => setCost((c) => Number((c + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="زود 1"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1136,16 +1136,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {/* 3. Available Stock (Free +1 / -1 or Direct Input) */}
-              <div className="p-3 rounded-lg bg-white border border-emerald-200 space-y-1.5">
-                <label htmlFor="product-form-stock" className="block text-emerald-800 font-semibold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-emerald-300 dark:border-emerald-800/60 space-y-1.5">
+                <label htmlFor="product-form-stock" className="block text-emerald-800 dark:text-emerald-300 font-semibold text-xs">
                   الرصيد المتاح بالمخزن (بالـ 1):
                 </label>
-                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-1">
                   <button
                     type="button"
                     aria-label="نقص قطعة من الرصيد"
                     onClick={() => setStock((s) => Math.max(0, Number((s - 1).toFixed(2))))}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-400 text-[var(--md-sys-color-on-surface-variant)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="نقص قطعة واحدة (-1)"
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -1158,13 +1158,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     required
                     value={stock}
                     onChange={(e) => setStock(parseFloat(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-emerald-800 font-mono tabular-nums font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-emerald-800 dark:text-emerald-300 font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="زود قطعة للرصيد"
                     onClick={() => setStock((s) => Number((s + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="زود قطعة واحدة (+1)"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1173,16 +1173,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {/* 4. Low Stock Alert Threshold */}
-              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-1.5">
-                <label htmlFor="product-form-threshold" className="block text-slate-800 font-semibold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5">
+                <label htmlFor="product-form-threshold" className="block text-[var(--md-sys-color-on-surface)] font-semibold text-xs">
                   تنبيه النواقص عند رصيد:
                 </label>
-                <div className="flex items-center gap-1 bg-slate-50 rounded-lg border border-slate-200 p-1">
+                <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-1">
                   <button
                     type="button"
                     aria-label="نقص حد التنبيه"
                     onClick={() => setLowStockThreshold((t) => Math.max(0, t - 1))}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -1193,13 +1193,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     step="1"
                     value={lowStockThreshold}
                     onChange={(e) => setLowStockThreshold(parseInt(e.target.value) || 0)}
-                    className="w-full text-center bg-transparent text-slate-900 font-mono tabular-nums font-bold text-sm focus:outline-none"
+                    className="w-full text-center bg-transparent text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-sm focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="زود حد التنبيه"
                     onClick={() => setLowStockThreshold((t) => t + 1)}
-                    className="h-8 w-8 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center shrink-0"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -1208,13 +1208,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
 
             {/* Optional Multi-Size / Variant Pricing Section */}
-            <div className="pt-3 border-t border-slate-200 space-y-2.5">
+            <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-bold text-slate-900 block">
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] block">
                     الأحجام / الأوزان المتعددة للصنف (اختياري):
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     مثل: صغير / وسط / كبير، أو ربع كيلو / نصف كيلو / كيلو بسعر مختلف لكل حجم
                   </span>
                 </div>
@@ -1231,7 +1231,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       },
                     ])
                   }
-                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                  className="px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-opacity"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>إضافة حجم / سعر</span>
@@ -1243,7 +1243,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   {variants.map((v, vIdx) => (
                     <div
                       key={v.id || vIdx}
-                      className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200"
+                      className="grid grid-cols-12 gap-2 items-center bg-[var(--md-sys-color-surface-container-lowest)] p-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)]"
                     >
                       <div className="col-span-5">
                         <input
@@ -1257,7 +1257,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             )
                           }
                           placeholder="اسم الحجم (مثال: وسط / ربع كيلو)"
-                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div className="col-span-3">
@@ -1276,7 +1276,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             )
                           }
                           placeholder="السعر"
-                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2 py-1.5 text-center font-mono font-bold tabular-nums text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+                          className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2 py-1.5 text-center font-mono font-bold tabular-nums text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div className="col-span-3">
@@ -1295,7 +1295,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                             )
                           }
                           placeholder="التكلفة"
-                          className="w-full rounded-md bg-slate-50 border border-slate-200 px-2 py-1.5 text-center font-mono tabular-nums text-xs text-slate-700 focus:outline-none focus:border-slate-900"
+                          className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-2 py-1.5 text-center font-mono tabular-nums text-xs text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </div>
                       <div className="col-span-1 flex justify-end">
@@ -1305,7 +1305,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                           onClick={() =>
                             setVariants((prev) => prev.filter((_, idx) => idx !== vIdx))
                           }
-                          className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-1.5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1316,7 +1316,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               )}
 
               <div>
-                <label htmlFor="product-form-desc" className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label htmlFor="product-form-desc" className="block text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                   وصف مختصر / مكونات الصنف (اختياري):
                 </label>
                 <input
@@ -1325,17 +1325,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="مثال: يشمل أرز بسمتي + سلطات + عيش..."
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
           </div>
 
           {/* SECTION 4: BARCODE & SKU */}
-          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="product-form-barcode" className="block text-[#475569] text-xs font-bold mb-1">
+                <label htmlFor="product-form-barcode" className="block text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold mb-1">
                   رقم الباركود (Barcode):
                 </label>
                 <input
@@ -1343,11 +1343,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   type="text"
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
               <div>
-                <label htmlFor="product-form-sku" className="block text-[#475569] text-xs font-bold mb-1">
+                <label htmlFor="product-form-sku" className="block text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold mb-1">
                   كود الصنف بالمخزن (SKU):
                 </label>
                 <input
@@ -1355,7 +1355,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   type="text"
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-[#0F172A] font-mono tabular-nums text-xs focus:outline-none focus:border-[#0F172A]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
@@ -1363,9 +1363,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             <button
               type="button"
               onClick={handleRegenerateCodes}
-              className="self-end sm:self-center h-10 flex items-center gap-1.5 px-4 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="self-end sm:self-center h-10 flex items-center gap-1.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#0F172A] shrink-0" />
+              <RefreshCw className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface)] shrink-0" />
               <span>توليد باركود تلقائي</span>
             </button>
           </div>

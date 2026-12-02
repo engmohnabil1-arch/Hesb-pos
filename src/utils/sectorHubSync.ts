@@ -64,6 +64,8 @@ export const SECTOR_SCOPED_HUB_PREFIXES = [
   'hisba_produce_spoilage_v1_',
   'hisba_aggregator_commissions',
   'hisba_aggregator_settlements',
+  'hisba_loyalty_customers_v1_',
+  'hisba_held_orders_v1_',
   'hesba_payroll',
   'hesba_timed_promos',
 ] as const;

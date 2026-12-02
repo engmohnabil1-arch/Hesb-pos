@@ -304,10 +304,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('apps')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                  activeTab === 'apps'
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                className={`px-3.5 py-2 text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'apps' ? 'is-active' : ''
                 }`}
               >
                 <Monitor className="h-4 w-4" />
@@ -317,10 +315,8 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('devices')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                  activeTab === 'devices'
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-[#64748B] hover:text-[#0F172A]'
+                className={`px-3.5 py-2 text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  activeTab === 'devices' ? 'is-active' : ''
                 }`}
               >
                 <Key className="h-4 w-4" />
@@ -332,7 +328,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               <button
                 type="button"
                 onClick={onForceSyncNow}
-                className="h-10 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>مزامنة فورية بين الأجهزة</span>
@@ -341,19 +337,19 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
           </div>
 
           {copiedLink && (
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-900 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-2.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>تم نسخ رابط «{copiedLink}» — يمكنك إرساله أو فتحه وتثبيته كتطبيق مستقل!</span>
             </div>
           )}
 
           {/* Unified Web Store Sync Pairing Bar (Zero Google Account Needed) */}
-          <div className="rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 space-y-3">
+          <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <Wifi className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <label htmlFor="store-cloud-pairing-id" className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                  <Wifi className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <label htmlFor="store-cloud-pairing-id" className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                     ربط الأجهزة أونلاين كـ Web Application (بدون إيميل Google)
                   </label>
                   {webSyncSession ? (
@@ -367,7 +363,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     />
                   ) : null}
                 </div>
-                <p className="text-[11px] font-medium text-[#64748B]">
+                <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   أدخل نفس كود المتجر + رمز المزامنة السري (PIN) على جهاز الكاشير وجهاز الإدارة لربطهما فوراً أونلاين عبر الويب.
                 </p>
               </div>
@@ -378,7 +374,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     saveWebStoreSyncSession(null);
                     onWebSyncSessionChange?.(null);
                   }}
-                  className="h-9 px-3 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition-colors"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>فصل الربط</span>
@@ -387,14 +383,14 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
             </div>
 
             {pairingError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-[11px] font-bold text-rose-800 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-3.5 py-2.5 text-[11px] font-bold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{pairingError}</span>
               </div>
             )}
             {cloudCodeSavedMsg && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[11px] font-bold text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-3.5 py-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{cloudCodeSavedMsg}</span>
               </div>
             )}
@@ -407,7 +403,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 value={storeCloudCode}
                 onChange={(e) => setStoreCloudCodeState(normalizeStoreCodeInput(e.target.value))}
                 placeholder="STR-84920"
-                className="w-36 h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-mono font-bold text-[#0F172A] text-center focus:outline-none focus:border-emerald-600"
+                className="w-36 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
               <div className="relative">
                 <input
@@ -417,13 +413,13 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   onChange={(e) => setSyncPinInput(e.target.value)}
                   placeholder="Sync PIN (4+)"
                   aria-label="رمز المزامنة السري Sync PIN"
-                  className="w-36 h-10 rounded-xl bg-white border border-[#E5E7EB] pr-3 pl-8 text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:border-emerald-600"
+                  className="w-36 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] pr-3 pl-8 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSyncPin(!showSyncPin)}
                   aria-label={showSyncPin ? 'إخفاء الرمز' : 'إظهار الرمز'}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
                 >
                   {showSyncPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 </button>
@@ -432,9 +428,9 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 type="button"
                 disabled={isPairingOnline}
                 onClick={() => handleSaveStoreCloudCode(storeCloudCode)}
-                className="h-10 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <KeyRound className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
                 <span>{isPairingOnline ? 'جاري الربط...' : 'ربط وتشغيل أونلاين'}</span>
               </button>
               <button
@@ -443,7 +439,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   handleCopyUrl(effectiveStoreCode, `كود الغرفة السحابية (${effectiveStoreCode})`)
                 }
                 aria-label="نسخ كود المتجر السحابي"
-                className="h-10 w-10 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F1F5F9] text-[#475569] flex items-center justify-center cursor-pointer"
+                className="h-10 w-10 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer transition-colors"
                 title="نسخ كود المتجر"
               >
                 <Copy className="h-4 w-4" />
@@ -456,7 +452,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     url: `${baseAppUrl}?store=${encodeURIComponent(effectiveStoreCode)}`,
                   })
                 }
-                className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="مسح QR لفتح التطبيق على الموبايل"
               >
                 <QrCode className="h-4 w-4" />
@@ -465,7 +461,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
             </div>
 
             {webConnectedDevices.length > 0 && (
-              <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold text-[#475569]">
+              <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 {webConnectedDevices.map((dev) => (
                   <StatusIndicator key={dev.deviceId} tone="success" label={dev.deviceName} />
                 ))}
@@ -476,11 +472,11 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
           {activeTab === 'apps' ? (
             <div className="space-y-5">
               {/* Current Device Mode Banner */}
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-slate-900">
+                  <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     وضع تشغيل هذا الجهاز الحالي:{' '}
-                    <span className="text-emerald-700 font-semibold">
+                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                       {dedicatedMode === 'pos'
                         ? 'تطبيق الكاشير فقط (Cashier POS App)'
                         : dedicatedMode === 'admin'
@@ -490,7 +486,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         : 'الوضع الموحد (الكاشير + الإدارة معاً للتجربة)'}
                     </span>
                   </div>
-                  <p className="text-[11px] font-medium text-slate-600 mt-0.5">
+                  <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                     يمكنك قفل هذا الجهاز ليعمل كتطبيق كاشير فقط (بدون أي أزرار إدارة)، أو فتح كل تطبيق في رابط/جهاز مستقل.
                   </p>
                 </div>
@@ -499,7 +495,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onChangeDedicatedMode(null)}
-                    className="rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    className="rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-4 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     إعادة للوضع الموحد (كاشير + إدارة)
                   </button>
@@ -510,25 +506,25 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               <div className={`grid grid-cols-1 ${showKdsApp ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
                 {/* 1. Cashier POS App */}
                 <div
-                  className={`rounded-xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
                     dedicatedMode === 'pos'
-                      ? 'border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-600'
-                      : 'border-slate-200 bg-white'
+                      ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30 ring-1 ring-emerald-600'
+                      : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="h-11 w-11 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                      <div className="h-11 w-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <ShoppingCart className="h-5 w-5" />
                       </div>
-                      <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold whitespace-nowrap shrink-0">
                         نسخة {actTheme.shortTitleAr}
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       1. أبلكيشن كاشير {actTheme.shortTitleAr} (POS App)
                     </h3>
-                    <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                    <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       {businessType === 'gym_fitness'
                         ? 'أبلكيشن مخصص لكاشير الجيم فقط (تفعيل العضويات، رادار الواتساب، بوابة الحضور، البروتين بار، وإغلاق الوردية). معزول تماماً عن لوحة الإدارة.'
                         : businessType === 'electrical_hardware'
@@ -547,20 +543,20 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     </p>
                     <div
                       dir="ltr"
-                      className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-mono text-slate-700 truncate border border-slate-200 tabular-nums"
+                      className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
                     >
                       ?app=pos&activity={businessType}
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
                     <button
                       type="button"
                       onClick={() => {
                         onChangeDedicatedMode('pos');
                         onClose();
                       }}
-                      className={`w-full py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`w-full py-2.5 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                         dedicatedMode === 'pos'
                           ? 'bg-emerald-700 text-white'
                           : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -578,7 +574,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyUrl(posAppUrl, `تطبيق كاشير ${actTheme.shortTitleAr}`)}
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>نسخ</span>
@@ -588,16 +584,16 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         onClick={() =>
                           setShowQrFor({ label: `تطبيق كاشير ${actTheme.shortTitleAr}`, url: posAppUrl })
                         }
-                        className="py-2 px-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-emerald-600" />
+                        <QrCode className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>مسح QR</span>
                       </button>
                       <a
                         href={posAppUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>فتح</span>
@@ -608,47 +604,43 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
                 {/* 2. Admin Console App */}
                 <div
-                  className={`rounded-xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
                     dedicatedMode === 'admin'
-                      ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900'
-                      : 'border-slate-200 bg-white'
+                      ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/30 ring-1 ring-[var(--md-sys-color-primary)]'
+                      : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="h-11 w-11 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center shrink-0">
+                      <div className="h-11 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0">
                         <ShieldCheck className="h-5 w-5" />
                       </div>
-                      <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold whitespace-nowrap shrink-0">
                         إدارة {actTheme.shortTitleAr}
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       2. ويب أبلكيشن إدارة {actTheme.shortTitleAr}
                     </h3>
-                    <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                    <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       ويب أبلكيشن سحابي يفتح من أي متصفح على موبايل أو لابتوب المالك لمتابعة مبيعات وأرباح وتقارير {actTheme.shortTitleAr} لحظياً.
                     </p>
                     <div
                       dir="ltr"
-                      className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-mono text-slate-700 truncate border border-slate-200 tabular-nums"
+                      className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
                     >
                       ?app=admin&activity={businessType}
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
                     <button
                       type="button"
                       onClick={() => {
                         onChangeDedicatedMode('admin');
                         onClose();
                       }}
-                      className={`w-full py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                        dedicatedMode === 'admin'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-800 hover:bg-slate-900 text-white'
-                      }`}
+                      className="w-full py-2.5 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)]"
                     >
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>
@@ -662,7 +654,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyUrl(adminAppUrl, `تطبيق إدارة ${actTheme.shortTitleAr}`)}
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>نسخ</span>
@@ -675,16 +667,16 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             url: adminAppUrl,
                           })
                         }
-                        className="py-2 px-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-emerald-600" />
+                        <QrCode className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>مسح QR</span>
                       </button>
                       <a
                         href={adminAppUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>فتح</span>
@@ -696,43 +688,43 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 {/* 3. Kitchen KDS App (Only for Restaurant & Cafe) */}
                 {showKdsApp && (
                 <div
-                  className={`rounded-xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
                     dedicatedMode === 'kds'
-                      ? 'border-amber-600 bg-amber-50/40 ring-1 ring-amber-600'
-                      : 'border-slate-200 bg-white'
+                      ? 'border-amber-600 dark:border-amber-500/70 bg-amber-50/40 dark:bg-amber-950/30 ring-1 ring-amber-600/50'
+                      : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="h-11 w-11 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                      <div className="h-11 w-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                         <Flame className="h-5 w-5" />
                       </div>
-                      <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-[11px] font-semibold whitespace-nowrap shrink-0">
                         لشاشة المطبخ والبار
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       3. تطبيق المطبخ (KDS App)
                     </h3>
-                    <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                    <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       شاشة تحضير الطلبات الفورية للمطبخ والبار بملء الشاشة، تستقبل الطلبات من الكاشير لحظياً مع تنبيهات صوتية.
                     </p>
                     <div
                       dir="ltr"
-                      className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-mono text-slate-700 truncate border border-slate-200 tabular-nums"
+                      className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] px-3 py-1.5 text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate border border-[var(--md-sys-color-outline-variant)] tabular-nums"
                     >
                       ?app=kds
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  <div className="space-y-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
                     <button
                       type="button"
                       onClick={() => {
                         onChangeDedicatedMode('kds');
                         onClose();
                       }}
-                      className="w-full py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="w-full py-2.5 px-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Flame className="h-3.5 w-3.5 shrink-0" />
                       <span>
@@ -746,7 +738,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyUrl(kdsAppUrl, 'تطبيق شاشة المطبخ KDS')}
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>نسخ</span>
@@ -759,16 +751,16 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             url: kdsAppUrl,
                           })
                         }
-                        className="py-2 px-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-1 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
-                        <QrCode className="h-3.5 w-3.5 text-amber-600" />
+                        <QrCode className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                         <span>مسح QR</span>
                       </button>
                       <a
                         href={kdsAppUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-2 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                        className="py-2 px-1 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>فتح</span>
@@ -780,9 +772,9 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               </div>
 
               {/* 4. Official Marketing Website Banner with QR */}
-              <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="rounded-2xl border border-slate-800 bg-[#0F172A] dark:bg-[#0D131D] p-5 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="h-12 w-12 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 text-emerald-400">
+                  <div className="h-12 w-12 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center shrink-0 text-emerald-400">
                     <Globe className="h-6 w-6" />
                   </div>
                   <div className="space-y-1">
@@ -790,7 +782,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                       <h4 className="text-base font-bold text-white">
                         4. موقع منظومة حِسبة التعريفي وباقات الأسعار
                       </h4>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-semibold whitespace-nowrap shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold whitespace-nowrap shrink-0">
                         الرابط العام للعملاء
                       </span>
                     </div>
@@ -804,7 +796,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopyUrl(websiteUrl, 'موقع حِسبة التعريفي')}
-                    className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     <span>نسخ الرابط</span>
@@ -817,7 +809,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         url: websiteUrl,
                       })
                     }
-                    className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <QrCode className="h-4 w-4" />
                     <span>مسح QR بالموبايل</span>
@@ -826,7 +818,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     href={websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-3 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                    className="py-2.5 px-3.5 rounded-full bg-white text-[#0F172A] hover:bg-slate-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>فتح</span>
@@ -840,10 +832,10 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
               {/* Add New Device Form */}
               <form
                 onSubmit={handleAddDevice}
-                className="rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
               >
                 <div>
-                  <label htmlFor="new-device-name" className="block text-[11px] font-bold text-[#334155] mb-1">
+                  <label htmlFor="new-device-name" className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                     اسم الجهاز الجديد:
                   </label>
                   <input
@@ -852,12 +844,12 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     value={newDeviceName}
                     onChange={(e) => setNewDeviceName(e.target.value)}
                     placeholder="مثال: تابلت كاشير #2"
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="new-device-type" className="block text-[11px] font-bold text-[#334155] mb-1">
+                  <label htmlFor="new-device-type" className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                     نوع التطبيق:
                   </label>
                   <select
@@ -868,7 +860,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         e.target.value as 'cashier_pos' | 'kitchen_kds' | 'admin_console'
                       )
                     }
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   >
                     <option value="cashier_pos">جهاز كاشير (POS)</option>
                     <option value="kitchen_kds">شاشة مطبخ (KDS)</option>
@@ -877,14 +869,14 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="new-device-branch" className="block text-[11px] font-bold text-[#334155] mb-1">
+                  <label htmlFor="new-device-branch" className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                     الفرع التابع له:
                   </label>
                   <select
                     id="new-device-branch"
                     value={newDeviceBranchId}
                     onChange={(e) => setNewDeviceBranchId(e.target.value)}
-                    className="w-full h-10 rounded-xl bg-white border border-[#E5E7EB] px-3 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   >
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -896,7 +888,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
                 <button
                   type="submit"
-                  className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-10 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] px-4 text-xs font-bold flex items-center justify-center gap-1.5 transition-opacity cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="h-4 w-4 shrink-0" />
                   <span>توليد كود جهاز (5 أرقام)</span>
@@ -911,19 +903,19 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                     <div
                       key={dev.id}
                       className={`md3-card-interactive p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        isActive ? '' : 'bg-rose-50/40 border-rose-300'
+                        isActive ? '' : 'bg-rose-50/40 dark:bg-rose-950/25 border-rose-300 dark:border-rose-800/60'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                          className={`h-10 w-10 rounded-2xl border flex items-center justify-center shrink-0 ${
                             !isActive
-                              ? 'bg-rose-50 border-rose-200 text-rose-700'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
                               : dev.deviceType === 'cashier_pos'
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
                               : dev.deviceType === 'kitchen_kds'
-                              ? 'bg-amber-50 border-amber-200 text-amber-700'
-                              : 'bg-[#F8FAFC] border-[#E5E7EB] text-[#0F172A]'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300'
+                              : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
                           }`}
                         >
                           {dev.deviceType === 'cashier_pos' ? (
@@ -937,7 +929,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
                         <div>
                           <div className="flex items-center gap-2.5 flex-wrap">
-                            <span className="font-extrabold text-[#0F172A] text-sm">
+                            <span className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">
                               {dev.name}
                             </span>
                             <StatusIndicator
@@ -946,12 +938,12 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             />
                           </div>
 
-                          <div className="text-[11px] font-medium text-[#64748B] mt-1 flex flex-wrap items-center gap-2">
+                          <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-1 flex flex-wrap items-center gap-2">
                             <span>الفرع: {dev.branchName}</span>
                             {dev.activeCashierName && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-[#0F172A] font-semibold">
+                                <span className="text-[var(--md-sys-color-on-surface)] font-semibold">
                                   المستخدم: {dev.activeCashierName}
                                 </span>
                               </>
@@ -959,7 +951,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             {lastCloudSyncTime && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="inline-flex items-center gap-1 text-emerald-700 font-mono tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                                   <Wifi className="h-3 w-3" />
                                   {lastCloudSyncTime}
                                 </span>
@@ -971,13 +963,13 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
                       {/* Right side: 5-Digit Code & Remote Deactivate/Activate */}
                       <div className="flex items-center gap-2 self-end sm:self-center">
-                        <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-1.5 text-center">
-                          <div className="text-[10px] font-semibold text-[#64748B]">
+                        <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 text-center">
+                          <div className="text-[10px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                             كود التفعيل
                           </div>
                           <div
                             dir="ltr"
-                            className="font-mono font-extrabold text-sm tracking-widest text-[#0F172A] tabular-nums"
+                            className="font-mono font-extrabold text-sm tracking-widest text-[var(--md-sys-color-on-surface)] tabular-nums"
                           >
                             {dev.activationCode}
                           </div>
@@ -988,7 +980,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                           onClick={() => handleRegenerateCode(dev.id)}
                           title="توليد كود جديد"
                           aria-label={`توليد كود تفعيل جديد للجهاز ${dev.name}`}
-                          className="h-9 w-9 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
+                          className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center transition-colors cursor-pointer"
                         >
                           <RefreshCw className="h-4 w-4" />
                         </button>
@@ -996,10 +988,10 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleDeviceStatus(dev.id)}
-                          className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                          className={`h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                             isActive
-                              ? 'bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200'
-                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 dark:hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/60'
+                              : 'bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)]'
                           }`}
                         >
                           <Power className="h-3.5 w-3.5 shrink-0" />
@@ -1012,7 +1004,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                             onClick={() => handleDeleteDevice(dev.id)}
                             title="حذف الجهاز"
                             aria-label={`حذف الجهاز ${dev.name}`}
-                            className="h-9 w-9 rounded-xl bg-[#F1F5F9] hover:bg-rose-100 text-[#64748B] hover:text-rose-700 flex items-center justify-center transition-colors cursor-pointer"
+                            className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-rose-100 dark:hover:bg-rose-950/60 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-700 dark:hover:text-rose-300 flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1039,7 +1031,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
             <button
               type="button"
               onClick={() => setShowQrFor(null)}
-              className="h-10 px-4 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#475569] text-xs font-bold transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
             >
               إغلاق
             </button>
@@ -1051,7 +1043,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 }
                 setShowQrFor(null);
               }}
-              className="h-10 flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="h-10 flex-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-opacity cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5 shrink-0" />
               <span>نسخ الرابط المباشر</span>
@@ -1061,14 +1053,14 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
       >
         {showQrFor && (
           <div className="text-center space-y-4">
-            <div className="p-3 bg-white rounded-2xl border border-[#E5E7EB] inline-block mx-auto">
+            <div className="p-3 bg-white rounded-2xl border border-[var(--md-sys-color-outline-variant)] inline-block mx-auto">
               <DeterministicQrSvg value={showQrFor.url} size={220} />
             </div>
             <div className="space-y-1.5 text-xs">
-              <div className="font-extrabold text-[#0F172A]">
+              <div className="font-extrabold text-[var(--md-sys-color-on-surface)]">
                 وجّه كاميرا موبايلك نحو هذا الباركود
               </div>
-              <p className="text-[#64748B] font-medium text-[11px] leading-relaxed">
+              <p className="text-[var(--md-sys-color-on-surface-variant)] font-medium text-[11px] leading-relaxed">
                 افتح الرابط مباشرة من الهاتف أو التابلت للدخول بحسابك ومزامنة المبيعات والتقارير لحظياً مع هذا الفرع.
               </p>
             </div>

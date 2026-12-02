@@ -114,32 +114,32 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
 
       {/* 1. UNIFIED SYSTEM IDENTITY & SERIAL STRIP */}
       <div className="md3-card p-5 space-y-4">
-        <div className="rounded-2xl border border-[#E5E7EB] overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#E5E7EB]">
-          <div className="p-4 flex items-center gap-3 bg-white">
-            <div className="h-9 w-9 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] flex items-center justify-center shrink-0">
+        <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[var(--md-sys-color-outline-variant)]">
+          <div className="p-4 flex items-center gap-3 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0">
               <Award className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-[#64748B]">
+              <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 تطوير وإشراف هندسي
               </div>
-              <div className="text-sm font-extrabold text-[#0F172A] truncate mt-0.5">
+              <div className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate mt-0.5">
                 {OFFICIAL_COMPANY_INFO.developerName}
               </div>
-              <div className="text-[11px] text-[#64748B] font-medium">
+              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
                 المؤسس والمدير التنفيذي
               </div>
             </div>
           </div>
 
-          <div className="p-4 flex items-center justify-between gap-2 bg-white">
+          <div className="p-4 flex items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>رقم سيريال الجهاز</span>
               </div>
               <div
-                className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-[#0F172A] tracking-wider mt-1 truncate"
+                className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] tracking-wider mt-1 truncate"
                 dir="ltr"
               >
                 {deviceSerial}
@@ -148,20 +148,20 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
             <button
               type="button"
               onClick={() => handleCopy('serial', deviceSerial)}
-              className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'serial' ? 'تم النسخ' : 'نسخ'}
             </button>
           </div>
 
-          <div className="p-4 flex items-center justify-between gap-2 bg-white">
+          <div className="p-4 flex items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
-                <Mail className="h-3.5 w-3.5 text-[#475569] shrink-0" />
+              <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1">
+                <Mail className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                 <span>البريد الرسمي ({OFFICIAL_COMPANY_INFO.addressAr})</span>
               </div>
               <div
-                className="text-xs font-mono font-bold text-[#0F172A] mt-1 truncate"
+                className="text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] mt-1 truncate"
                 dir="ltr"
               >
                 {OFFICIAL_COMPANY_INFO.officialEmail}
@@ -170,7 +170,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
             <button
               type="button"
               onClick={() => handleCopy('email', OFFICIAL_COMPANY_INFO.officialEmail)}
-              className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#0F172A] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'email' ? 'تم النسخ' : 'نسخ'}
             </button>
@@ -182,8 +182,8 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
           <div
             className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               licenseState.isActivated
-                ? 'bg-emerald-50/50 border-emerald-200'
-                : 'bg-amber-50/50 border-amber-200'
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/60'
+                : 'bg-amber-50/70 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/60'
             }`}
           >
             <div className="space-y-1">
@@ -194,23 +194,23 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
                 />
                 {licenseState.isActivated && licenseState.provisionedActivity && (
                   <>
-                    <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                    <span className="font-semibold text-[#334155]">
+                    <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
+                    <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                       القطاع المرخص: {getActivityArabicTitle(licenseState.provisionedActivity)}
                     </span>
                   </>
                 )}
               </div>
 
-              <div className="text-sm sm:text-base font-extrabold text-[#0F172A] font-mono tabular-nums pt-0.5">
+              <div className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] font-mono tabular-nums pt-0.5">
                 مدة وصلاحية التفعيل: {formatLicenseDurationText(licenseState)}
               </div>
 
               {licenseState.isActivated && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[#475569]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                   <span>
                     تاريخ انتهاء الترخيص:{' '}
-                    <strong className="font-mono tabular-nums text-emerald-700">
+                    <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {licenseState.expiresAt === null && licenseState.licenseDaysLeft === null
                         ? 'مدى الحياة (بدون تاريخ انتهاء)'
                         : licenseState.expiresAt || 'محدد المدة'}
@@ -218,7 +218,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
                   </span>
                   {licenseState.customerName && (
                     <span>
-                      الجهة المرخصة: <strong className="text-[#0F172A]">{licenseState.customerName}</strong>
+                      الجهة المرخصة: <strong className="text-[var(--md-sys-color-on-surface)]">{licenseState.customerName}</strong>
                     </span>
                   )}
                 </div>
@@ -229,7 +229,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenLicenseModal}
-                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {licenseState.isActivated ? 'تفاصيل وتجديد الترخيص' : 'إدخال كود التفعيل'}
               </button>
@@ -240,12 +240,12 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
 
       {/* 2. UNIFIED DIRECT CONTACT CHANNELS */}
       <div className="md3-card p-5 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E5E7EB]">
+        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+            <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
               قنوات التواصل المعتمدة (المبيعات، التراخيص، والدعم الفني)
             </h3>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
               تواصل مباشر مع إدارة المنظومة لتفعيل التراخيص، تجهيز الفروع، أو المساعدة الفنية الفورية
             </p>
           </div>
@@ -255,21 +255,21 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
           {contactChannels.map((ch) => (
             <div
               key={ch.key}
-              className="rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB] p-4 flex flex-col justify-between gap-3"
+              className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-4 flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between text-xs gap-2">
-                <span className="font-extrabold text-[#0F172A]">{ch.label}</span>
-                <span className="font-bold text-emerald-700 text-[11px] font-mono tabular-nums shrink-0">
+                <span className="font-extrabold text-[var(--md-sys-color-on-surface)]">{ch.label}</span>
+                <span className="font-bold text-emerald-700 dark:text-emerald-400 text-[11px] font-mono tabular-nums shrink-0">
                   {ch.badge}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between bg-white rounded-xl border border-[#E5E7EB] px-3.5 py-2.5">
-                <span className="text-xs font-semibold text-[#64748B]">رقم التواصل:</span>
+              <div className="flex items-center justify-between bg-[var(--md-sys-color-surface-container-lowest)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">رقم التواصل:</span>
                 <a
                   href={`tel:${ch.phone}`}
                   dir="ltr"
-                  className="text-lg font-mono tabular-nums font-extrabold tracking-wider text-[#0F172A] hover:text-emerald-700"
+                  className="text-lg font-mono tabular-nums font-extrabold tracking-wider text-[var(--md-sys-color-on-surface)] hover:text-emerald-700 dark:hover:text-emerald-400"
                 >
                   {ch.phone}
                 </a>
@@ -278,7 +278,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <a
                   href={`tel:${ch.phone}`}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <PhoneCall className="h-3.5 w-3.5 shrink-0" />
                   <span>اتصال</span>
@@ -287,7 +287,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
                   href={buildWhatsappUrl(ch.phone, ch.waText)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>واتساب</span>
@@ -295,9 +295,9 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCopy(ch.key, ch.phone)}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#334155] py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] py-2 px-2 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Copy className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+                  <Copy className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                   <span>{copiedKey === ch.key ? 'تم النسخ' : 'نسخ'}</span>
                 </button>
               </div>
@@ -309,14 +309,14 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
       {/* 3. COMPACT LICENSING TIERS & PRIVACY BAR */}
       <div className="md3-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-[#0F172A] flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0">
             <Crown className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+            <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
               باقات الترخيص المتاحة: مرنة (شهري / ربع سنوي) · سنوية احترافية · رخصة ملكية مدى الحياة
             </div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
               يُحدد عرض السعر حسب نوع النشاط وعدد الفروع والأجهزة — مع ضمان كامل لأمان وخصوصية بياناتك محلياً وسحابياً
             </div>
           </div>
@@ -330,16 +330,16 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
             )}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+            className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-4 text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
           >
             طلب عرض سعر
           </a>
           <button
             type="button"
             onClick={() => setPlayStoreModalTab('privacy')}
-            className="rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#334155] py-2 px-4 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+            className="rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] py-2 px-4 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <FileText className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+            <FileText className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
             <span>سياسة الخصوصية</span>
           </button>
         </div>

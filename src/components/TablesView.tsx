@@ -461,9 +461,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
   return (
     <div className="space-y-4">
       {tableActionError && (
-        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-bold text-rose-900 flex items-center justify-between gap-2">
+        <div className="rounded-2xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs sm:text-sm font-bold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+            <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{tableActionError}</span>
           </div>
           {onClearTableActionError && (
@@ -471,7 +471,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
               type="button"
               onClick={onClearTableActionError}
               aria-label="إغلاق التنبيه"
-              className="p-1 text-rose-700 hover:text-rose-950 cursor-pointer"
+              className="p-1 rounded-full text-rose-700 dark:text-rose-300 hover:text-rose-950 dark:hover:text-rose-100 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -534,9 +534,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
           <button
             type="button"
             onClick={() => setShowReservationsModal(true)}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <CalendarClock className="h-3.5 w-3.5 text-amber-400" />
+            <CalendarClock className="h-3.5 w-3.5" />
             <span>
               الحجوزات (<span className="font-mono tabular-nums">{reservations.filter((r) => r.status !== 'seated').length}</span>)
             </span>
@@ -546,9 +546,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
             <button
               type="button"
               onClick={() => openMoveMergeModal(occupiedTables[0])}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] font-bold text-xs transition-colors border border-[#E5E7EB] whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold text-xs transition-colors border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowRightLeft className="h-3.5 w-3.5 text-[#64748B]" />
+              <ArrowRightLeft className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
               <span>نقل / دمج</span>
             </button>
           )}
@@ -557,7 +557,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsAddTableOpen(true)}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>طاولة جديدة</span>
@@ -593,34 +593,34 @@ export const TablesView: React.FC<TablesViewProps> = ({
           return (
             <div
               key={table.id}
-              className={`rounded-lg border bg-white overflow-hidden flex flex-col justify-between transition-colors ${
+              className={`rounded-2xl border bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden flex flex-col justify-between transition-colors ${
                 isIdleAlert
-                  ? 'border-rose-300'
+                  ? 'border-rose-300 dark:border-rose-700/70'
                   : isOccupied
-                  ? 'border-amber-300'
-                  : 'border-[#E0E0E0] hover:border-[#0F172A]'
+                  ? 'border-amber-300 dark:border-amber-700/70'
+                  : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]'
               }`}
             >
               <div>
                 <div className={`h-1.5 w-full ${topBandClass}`} />
                 <div className="p-3.5">
                   {/* Tier 1: Table Info & StatusIndicator */}
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)]">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`h-10 w-10 rounded-md flex items-center justify-center font-extrabold font-mono tabular-nums text-xs shrink-0 ${
+                        className={`h-10 w-10 rounded-full flex items-center justify-center font-extrabold font-mono tabular-nums text-xs shrink-0 ${
                           isIdleAlert
                             ? 'bg-rose-600 text-white'
                             : isOccupied
                             ? 'bg-amber-600 text-white'
-                            : 'bg-[#0F172A] text-white'
+                            : 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
                         }`}
                       >
                         {table.tableNumber}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-[#0F172A] text-xs truncate">{table.section}</div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs truncate">{table.section}</div>
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           السعة: <span className="font-mono tabular-nums">{table.capacity}</span> مقاعد
                         </div>
                       </div>
@@ -632,7 +632,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         tone={isIdleAlert ? 'danger' : isOccupied ? 'warning' : activeRes ? 'info' : 'success'}
                       />
                       {isOccupied && billRequestedTables[table.id] && (
-                        <span className="text-[10px] font-bold text-[#0F172A]">
+                        <span className="text-[10px] font-bold text-[var(--md-sys-color-primary)]">
                           طلب الشيك
                         </span>
                       )}
@@ -640,16 +640,16 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   </div>
 
                   {/* Waiter Assignment Row */}
-                  <div className="mt-2 flex items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9] text-[11px]">
-                    <span className="text-[#64748B] font-semibold flex items-center gap-1.5">
-                      <UserCheck className="h-3.5 w-3.5 text-[#475569]" />
+                  <div className="mt-2 flex items-center justify-between gap-2 pb-2 border-b border-[var(--md-sys-color-outline-variant)] text-[11px]">
+                    <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>الكابتن:</span>
                     </span>
                     <select
                       aria-label={`الكابتن المسؤول عن طاولة ${table.tableNumber}`}
                       value={getTableWaiter(table, idx)}
                       onChange={(e) => assignWaiterToTable(table.id, e.target.value)}
-                      className="h-8 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-2 text-[11px] font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A] cursor-pointer"
+                      className="h-8 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] rounded-full px-2.5 text-[11px] font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)] cursor-pointer"
                     >
                       {WAITERS_LIST.map((w) => (
                         <option key={w} value={w}>
@@ -660,7 +660,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   </div>
 
                   {/* Tier 2: Interactive Architectural Table Graphic + Touch Guest Stepper */}
-                  <div className="my-2.5 py-2 px-2 bg-[#F8FAFC] border border-[#F1F5F9] rounded-md flex items-center justify-between gap-2">
+                  <div className="my-2.5 py-2 px-2 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl flex items-center justify-between gap-2">
                     <DiningTableGraphic
                       tableNumber={table.tableNumber}
                       guestCount={getTableGuests(table)}
@@ -678,24 +678,24 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     />
 
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
-                        <Users className="h-3 w-3 text-[#64748B]" />
+                      <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1">
+                        <Users className="h-3 w-3 text-[var(--md-sys-color-on-surface-variant)]" />
                         <span>الضيوف</span>
                       </span>
-                      <div className="inline-flex items-center gap-1 bg-white rounded-md border border-[#CBD5E1] p-1">
+                      <div className="inline-flex items-center gap-1 bg-[var(--md-sys-color-surface-container-lowest)] rounded-full border border-[var(--md-sys-color-outline-variant)] p-1">
                         <button
                           type="button"
                           aria-label="تقليل عدد الضيوف"
                           onClick={() => updateTableGuests(table, -1)}
                           disabled={getTableGuests(table) <= 1}
-                          className="h-9 w-9 rounded-[4px] bg-[#F1F5F9] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+                          className="h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 disabled:opacity-40 text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
                           title="تقليل الضيوف"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
 
                         <div className="min-w-[38px] text-center px-1">
-                          <span className="font-mono tabular-nums text-sm font-extrabold text-[#0F172A]">
+                          <span className="font-mono tabular-nums text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                             {getTableGuests(table)}
                           </span>
                         </div>
@@ -704,7 +704,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           type="button"
                           aria-label="زيادة عدد الضيوف"
                           onClick={() => updateTableGuests(table, 1)}
-                          className="h-9 w-9 rounded-[4px] bg-[#0F172A] hover:bg-[#1E293B] text-white flex items-center justify-center transition-colors cursor-pointer"
+                          className="h-9 w-9 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] flex items-center justify-center transition-all cursor-pointer"
                           title="زيادة الضيوف"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -715,76 +715,76 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
                   {/* Occupied details / Reservation preview */}
                   {isOccupied && table.activeOrder ? (
-                    <div className="py-1.5 space-y-2 text-xs border-t border-[#F1F5F9]">
-                      <div className="flex items-center justify-between text-[#475569] pt-1">
+                    <div className="py-1.5 space-y-2 text-xs border-t border-[var(--md-sys-color-outline-variant)]">
+                      <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)] pt-1">
                         <span
                           className={`flex items-center gap-1 text-[11px] font-bold ${
-                            isIdleAlert ? 'text-rose-700' : 'text-[#475569]'
+                            isIdleAlert ? 'text-rose-700 dark:text-rose-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
                           }`}
                         >
-                          <Clock className="h-3.5 w-3.5 text-amber-600" />
+                          <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                           <span>منذ <span className="font-mono tabular-nums">{elapsedMins}</span> دقيقة</span>
                         </span>
-                        <span className="text-[11px] font-semibold text-[#64748B]">
+                        <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                           <span className="font-mono tabular-nums">{getTableGuests(table)}</span> أفراد
                         </span>
                       </div>
 
                       {isIdleAlert && (
-                        <div className="px-2.5 py-1.5 rounded-md bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold">
+                        <div className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
                           مضى أكثر من ساعة — يُنصح بمتابعة الطاولة
                         </div>
                       )}
 
                       {table.activeOrder.customerName && (
-                        <div className="text-[11px] text-[#0F172A] font-semibold truncate">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface)] font-semibold truncate">
                           العميل: {table.activeOrder.customerName}
                         </div>
                       )}
 
-                      <div className="divide-y divide-[#F1F5F9] border-y border-[#F1F5F9] py-1">
+                      <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border-y border-[var(--md-sys-color-outline-variant)] py-1">
                         {table.activeOrder.items.slice(0, 3).map((item, i) => (
-                          <div key={i} className="flex justify-between py-1 text-[11px] text-[#0F172A]">
+                          <div key={i} className="flex justify-between py-1 text-[11px] text-[var(--md-sys-color-on-surface)]">
                             <span className="truncate max-w-[145px] font-medium">
                               <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                             </span>
-                            <span className="font-mono tabular-nums font-bold text-[#475569]">
+                            <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface-variant)]">
                               {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(0)} ج.م
                             </span>
                           </div>
                         ))}
                         {table.activeOrder.items.length > 3 && (
-                          <div className="text-[11px] text-amber-700 font-semibold pt-1">
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold pt-1">
                             + <span className="font-mono tabular-nums">{table.activeOrder.items.length - 3}</span> أصناف أخرى...
                           </div>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[#64748B] text-xs font-semibold">حساب الأصناف:</span>
-                        <span className="font-mono tabular-nums font-extrabold text-[#0F172A] text-base">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)] text-xs font-semibold">حساب الأصناف:</span>
+                        <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] text-base">
                           {table.activeOrder.subtotal.toFixed(2)} ج.م
                         </span>
                       </div>
                     </div>
                   ) : (
-                    <div className="py-2 border-t border-[#F1F5F9] text-center">
+                    <div className="py-2 border-t border-[var(--md-sys-color-outline-variant)] text-center">
                       {activeRes ? (
-                        <div className="w-full p-2.5 rounded-md bg-sky-50/70 border border-sky-200 text-right space-y-1">
+                        <div className="w-full p-2.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-right space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-sky-900">
+                            <span className="text-[11px] font-bold text-sky-900 dark:text-sky-200">
                               محجوزة (<span className="font-mono tabular-nums">{activeRes.time}</span>)
                             </span>
                             {activeRes.deposit > 0 && (
-                              <span className="text-[11px] font-bold text-emerald-700">
+                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                                 عربون: <span className="font-mono tabular-nums">{activeRes.deposit}</span> ج.م
                               </span>
                             )}
                           </div>
-                          <div className="font-bold text-[#0F172A] text-xs">
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">
                             {activeRes.customerName}
                           </div>
-                          <div className="text-[11px] text-[#64748B] flex items-center gap-1.5">
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
                             <Phone className="h-3 w-3 shrink-0" />
                             <span className="font-mono tabular-nums">{activeRes.phone}</span>
                             <span aria-hidden="true">·</span>
@@ -792,7 +792,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-md py-2 px-3 w-full">
+                        <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl py-2 px-3 w-full">
                           الطاولة جاهزة لاستقبال (<span className="font-mono tabular-nums">{getTableGuests(table)}</span> ضيوف)
                         </div>
                       )}
@@ -802,7 +802,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
               </div>
 
               {/* Tier 3: Touch-First Actions Dock */}
-              <div className="p-3 border-t border-[#E0E0E0] bg-[#F8FAFC] space-y-1.5">
+              <div className="p-3 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] space-y-1.5">
                 {isOccupied ? (
                   <>
                     <div className="flex gap-1.5">
@@ -814,7 +814,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                             capacity: getTableGuests(table),
                           })
                         }
-                        className="flex-1 min-h-[40px] px-2 rounded-md bg-white hover:bg-[#F1F5F9] text-[#0F172A] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 min-h-[40px] px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer"
                         title="إضافة أصناف للطاولة"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -830,7 +830,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           }));
                           setPreCheckTable(table);
                         }}
-                        className="min-h-[40px] px-2.5 rounded-md bg-white hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="min-h-[40px] px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer"
                         title="طباعة شيك مبدئي لمراجعة العميل قبل الدفع (Guest Check)"
                       >
                         <Printer className="h-3.5 w-3.5" />
@@ -841,7 +841,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openMoveMergeModal(table)}
-                          className="min-h-[40px] px-2.5 rounded-md bg-white hover:bg-[#F1F5F9] text-[#475569] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[#CBD5E1] whitespace-nowrap shrink-0 cursor-pointer"
+                          className="min-h-[40px] px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] font-bold text-[11px] flex items-center justify-center gap-1 transition-colors border border-[var(--md-sys-color-outline-variant)] whitespace-nowrap shrink-0 cursor-pointer"
                           title="نقل أو دمج الطاولة"
                         >
                           <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -853,7 +853,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openTableCheckoutModal(table)}
-                      className="pos-touch-btn w-full min-h-[46px] px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[46px] px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       title="تحصيل حساب الطاولة"
                     >
                       <Split className="h-4 w-4" />
@@ -869,7 +869,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         capacity: getTableGuests(table),
                       })
                     }
-                    className="pos-touch-btn w-full min-h-[46px] px-3 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="pos-touch-btn w-full min-h-[46px] px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-extrabold text-xs flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RealTableIcon className="h-4 w-4" />
                     <span>فتح طاولة (<span className="font-mono tabular-nums">{getTableGuests(table)}</span> ضيوف)</span>
@@ -898,7 +898,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             <button
               type="button"
               onClick={() => setMoveSourceTable(null)}
-              className="py-2 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#475569] font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="py-2 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               إلغاء
             </button>
@@ -909,7 +909,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 !moveTargetTableId ||
                 (transferScope === 'selected_items' && transferItemIndices.length === 0)
               }
-              className="py-2 px-5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="py-2 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <ArrowRightLeft className="h-4 w-4" />
               <span>
@@ -922,10 +922,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
         }
       >
         {moveSourceTable && moveSourceTable.activeOrder && (
-          <div className="space-y-4 text-xs text-[#0F172A]">
+          <div className="space-y-4 text-xs text-[var(--md-sys-color-on-surface)]">
             {occupiedTables.length > 1 && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#334155]">
+                <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                   1. الطاولة المصدر (المراد النقل منها):
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5 pb-1">
@@ -941,10 +941,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           setMoveTargetTableId(other?.id || '');
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         moveSourceTable.id === occ.id
-                          ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                          : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                          ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       طاولة <span className="font-mono tabular-nums">{occ.tableNumber}</span>{' '}
@@ -981,8 +981,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
             </div>
 
             {transferScope === 'selected_items' && (
-              <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1.5 max-h-40 overflow-y-auto">
-                <div className="text-[11px] font-bold text-[#475569] mb-1">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5 max-h-40 overflow-y-auto">
+                <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                   حدد الأصناف المراد نقلها إلى الطاولة الجديدة:
                 </div>
                 {moveSourceTable.activeOrder.items.map((item, idx) => {
@@ -998,18 +998,18 @@ export const TablesView: React.FC<TablesViewProps> = ({
                             : [...prev, idx]
                         )
                       }
-                      className={`w-full p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                      className={`w-full p-2.5 rounded-2xl border flex items-center justify-between text-xs transition-colors cursor-pointer ${
                         isChecked
-                          ? 'bg-white border-[#0F172A] text-[#0F172A]'
-                          : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                          ? 'bg-[var(--md-sys-color-primary-container)]/50 border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <div
                           className={`h-4 w-4 rounded flex items-center justify-center border ${
                             isChecked
-                              ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                              : 'border-[#CBD5E1] bg-white'
+                              ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                              : 'border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)]'
                           }`}
                         >
                           {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
@@ -1018,7 +1018,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                         </span>
                       </div>
-                      <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                      <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)]">
                         {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
                       </span>
                     </button>
@@ -1028,7 +1028,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             )}
 
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-[#334155]">
+              <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                 اختر الطاولة الهدف (طاولة فارغة للنقل أو مشغولة للدمج):
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-0.5">
@@ -1042,14 +1042,14 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         key={target.id}
                         type="button"
                         onClick={() => setMoveTargetTableId(target.id)}
-                        className={`p-3 rounded-xl border text-right transition-colors flex flex-col justify-between gap-1.5 cursor-pointer ${
+                        className={`p-3 rounded-2xl border text-right transition-colors flex flex-col justify-between gap-1.5 cursor-pointer ${
                           isSelected
-                            ? 'bg-[#F8FAFC] border-[#0F172A] ring-1 ring-[#0F172A]'
-                            : 'bg-white border-[#E5E7EB] hover:border-[#CBD5E1]'
+                            ? 'bg-[var(--md-sys-color-primary-container)]/40 border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-outline)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono tabular-nums font-extrabold text-sm text-[#0F172A]">
+                          <span className="font-mono tabular-nums font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">
                             {target.tableNumber}
                           </span>
                           <StatusIndicator
@@ -1057,11 +1057,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
                             tone={isTargetOccupied ? 'warning' : 'success'}
                           />
                         </div>
-                        <div className="text-[11px] text-[#64748B] font-medium truncate">
+                        <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium truncate">
                           {target.section}
                         </div>
                         {isTargetOccupied && target.activeOrder && (
-                          <div className="text-[11px] font-mono tabular-nums font-bold text-amber-700 pt-1 border-t border-[#F1F5F9]">
+                          <div className="text-[11px] font-mono tabular-nums font-bold text-amber-700 dark:text-amber-300 pt-1 border-t border-[var(--md-sys-color-outline-variant)]">
                             شيك حالي: {target.activeOrder.subtotal.toFixed(0)} ج.م
                           </div>
                         )}
@@ -1072,16 +1072,16 @@ export const TablesView: React.FC<TablesViewProps> = ({
             </div>
 
             {selectedTargetTable && (
-              <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-2 text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <Combine className="h-4 w-4 text-[#0F172A] shrink-0" />
-                  <span className="font-bold text-[#0F172A]">
+                  <Combine className="h-4 w-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                  <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                     {selectedTargetTable.status === 'occupied'
                       ? `سيتم دمج الأصناف مع شيك طاولة (${selectedTargetTable.tableNumber})`
                       : `سيتم نقل الأصناف إلى طاولة (${selectedTargetTable.tableNumber}) المتاحة`}
                   </span>
                 </div>
-                <span className="font-mono tabular-nums font-extrabold text-[#0F172A] shrink-0">
+                <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] shrink-0">
                   {moveSourceTable.tableNumber} → {selectedTargetTable.tableNumber}
                 </span>
               </div>
@@ -1108,10 +1108,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
               type="button"
               onClick={handleConfirmTableCheckout}
               disabled={!canConfirmTablePayment}
-              className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+              className={`w-full py-2.5 px-4 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
                 canConfirmTablePayment
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
-                  : 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E5E7EB] cursor-not-allowed'
+                  : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)] opacity-60 cursor-not-allowed'
               }`}
             >
               {canConfirmTablePayment ? (
@@ -1133,7 +1133,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
         }
       >
         {checkoutTable && checkoutTable.activeOrder && (
-          <div className="space-y-4 text-xs text-[#0F172A]">
+          <div className="space-y-4 text-xs text-[var(--md-sys-color-on-surface)]">
             <div className="md3-segmented grid grid-cols-3 w-full">
               <button
                 type="button"
@@ -1159,19 +1159,19 @@ export const TablesView: React.FC<TablesViewProps> = ({
             </div>
 
             {splitMode === 'equal' && (
-              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2.5 text-xs">
+              <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#334155]">تقسيم إجمالي الفاتورة على عدد الأفراد:</span>
+                  <span className="font-bold text-[var(--md-sys-color-on-surface-variant)]">تقسيم إجمالي الفاتورة على عدد الأفراد:</span>
                   <div className="flex items-center gap-1.5">
                     {[2, 3, 4, 5, 6].map((n) => (
                       <button
                         key={n}
                         type="button"
                         onClick={() => setEqualSplitCount(n)}
-                        className={`h-7 w-7 rounded-lg font-mono tabular-nums font-bold cursor-pointer transition-colors ${
+                        className={`h-8 w-8 rounded-full font-mono tabular-nums font-bold cursor-pointer transition-colors ${
                           equalSplitCount === n
-                            ? 'bg-[#0F172A] text-white'
-                            : 'bg-white border border-[#E5E7EB] text-[#0F172A] hover:bg-[#F1F5F9]'
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]'
                         }`}
                       >
                         {n}
@@ -1179,11 +1179,11 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     ))}
                   </div>
                 </div>
-                <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between">
-                  <span className="text-[#334155] font-bold">
+                <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)] font-bold">
                     المطلوب من كل فرد (<span className="font-mono tabular-nums">{equalSplitCount}</span> أفراد):
                   </span>
-                  <span className="text-base font-extrabold font-mono tabular-nums text-[#0F172A]">
+                  <span className="text-base font-extrabold font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                     {formatCurrency(currentTotal / equalSplitCount, currency, dialect)} / للفرد
                   </span>
                 </div>
@@ -1191,8 +1191,8 @@ export const TablesView: React.FC<TablesViewProps> = ({
             )}
 
             {splitMode === 'by_item' && (
-              <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2 text-xs max-h-48 overflow-y-auto">
-                <div className="text-[11px] font-bold text-[#475569] mb-1">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-2 text-xs max-h-48 overflow-y-auto">
+                <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
                   حدد الأصناف التي يريد العميل دفعها الآن (وتبقى باقي الأصناف مفتوحة للطاولة):
                 </div>
                 {activeTableItems.map((item, idx) => {
@@ -1208,10 +1208,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
                             : [...prev, idx]
                         )
                       }
-                      className={`w-full p-2.5 rounded-xl border flex items-center justify-between transition-colors cursor-pointer ${
+                      className={`w-full p-2.5 rounded-2xl border flex items-center justify-between transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-emerald-50/70 border-emerald-500 text-[#0F172A]'
-                          : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-500 text-[var(--md-sys-color-on-surface)]'
+                          : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -1219,7 +1219,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           className={`h-4 w-4 rounded flex items-center justify-center border ${
                             selected
                               ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-[#CBD5E1] bg-white'
+                              : 'border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)]'
                           }`}
                         >
                           {selected && <Check className="h-3 w-3 stroke-[3]" />}
@@ -1228,7 +1228,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                         </span>
                       </div>
-                      <span className="font-mono tabular-nums font-extrabold text-[#0F172A]">
+                      <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)]">
                         {multiplyMoney(getCartItemUnitPrice(item), item.quantity).toFixed(2)} ج.م
                       </span>
                     </button>
@@ -1237,30 +1237,30 @@ export const TablesView: React.FC<TablesViewProps> = ({
               </div>
             )}
 
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#64748B]">
+            <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-1.5 text-xs">
+              <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                 <span>المجموع الفرعي للأصناف:</span>
-                <span className="font-mono tabular-nums font-semibold text-[#0F172A]">{currentSubtotal.toFixed(2)} ج.م</span>
+                <span className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">{currentSubtotal.toFixed(2)} ج.م</span>
               </div>
               {currentServiceCharge > 0 && (
-                <div className="flex justify-between text-[#64748B]">
+                <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                   <span>رسوم الخدمة ({serviceChargePercent}%):</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#0F172A]">+{currentServiceCharge.toFixed(2)} ج.م</span>
+                  <span className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">+{currentServiceCharge.toFixed(2)} ج.م</span>
                 </div>
               )}
-              <div className="flex justify-between text-[#64748B]">
+              <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)]">
                 <span>
                   ضريبة القيمة المضافة ({taxRatePercent}%{' '}
                   {taxPricingMode === 'tax_inclusive' ? 'شاملة' : 'مضافة'}):
                 </span>
-                <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+                <span className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">
                   {taxPricingMode === 'tax_inclusive' ? '' : '+'}
                   {currentTax.toFixed(2)} ج.م
                 </span>
               </div>
-              <div className="flex justify-between items-center pt-2 border-t border-[#E5E7EB]">
-                <span className="font-extrabold text-[#0F172A] text-sm">الإجمالي المطلوب تحصيله:</span>
-                <span className="font-mono tabular-nums font-extrabold text-lg text-[#0F172A]">
+              <div className="flex justify-between items-center pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
+                <span className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">الإجمالي المطلوب تحصيله:</span>
+                <span className="font-mono tabular-nums font-extrabold text-lg text-[var(--md-sys-color-on-surface)]">
                   {formatCurrency(currentTotal, currency, dialect)}
                 </span>
               </div>
@@ -1270,10 +1270,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('cash')}
-                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2.5 px-3 rounded-full font-bold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'cash'
                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                    : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                 }`}
               >
                 <Banknote className="h-4 w-4" />
@@ -1282,10 +1282,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('card')}
-                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2.5 px-3 rounded-full font-bold flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'card'
-                    ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                    : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                    ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                    : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                 }`}
               >
                 <CreditCard className="h-4 w-4" />
@@ -1294,10 +1294,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('instapay')}
-                className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2.5 px-3 rounded-full font-bold flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   paymentMethod === 'instapay'
-                    ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                    : 'bg-white border-[#E5E7EB] text-[#334155] hover:bg-[#F8FAFC]'
+                    ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                    : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                 }`}
               >
                 <Smartphone className="h-4 w-4" />
@@ -1307,19 +1307,19 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
             {paymentMethod === 'cash' && (
               <div
-                className={`p-3.5 rounded-xl border space-y-2 text-xs ${
+                className={`p-3.5 rounded-2xl border space-y-2 text-xs ${
                   isCashUnderpaid
-                    ? 'bg-rose-50 border-rose-200'
-                    : 'bg-[#F8FAFC] border-[#E5E7EB]'
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0F172A]">المبلغ المستلم كاش:</span>
+                  <span className="font-bold text-[var(--md-sys-color-on-surface)]">المبلغ المستلم كاش:</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setCashTendered(currentTotal.toFixed(2))}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       بالظبط ({currentTotal.toFixed(0)} ج)
                     </button>
@@ -1330,14 +1330,14 @@ export const TablesView: React.FC<TablesViewProps> = ({
                       placeholder={currentTotal.toFixed(0)}
                       value={cashTendered}
                       onChange={(e) => setCashTendered(e.target.value)}
-                      className="w-24 h-8 rounded-lg bg-white border border-[#CBD5E1] px-2.5 text-center font-mono tabular-nums font-bold text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                      className="w-24 h-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-center font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
 
                 {isCashUnderpaid && (
-                  <div className="p-2.5 rounded-lg bg-white border border-rose-200 text-rose-700 flex items-center gap-2 font-bold">
-                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <div className="p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 flex items-center gap-2 font-bold">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>
                       مرفوض: المدفوع أقل من المطلوب! متبقي تحصيل <span className="font-mono tabular-nums">{cashShortfall.toFixed(2)}</span> ج.م
                     </span>
@@ -1345,7 +1345,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 )}
 
                 {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
-                  <div className="flex justify-between items-center pt-2 border-t border-[#E5E7EB] text-emerald-700 font-extrabold">
+                  <div className="flex justify-between items-center pt-2 border-t border-[var(--md-sys-color-outline-variant)] text-emerald-700 dark:text-emerald-400 font-extrabold">
                     <span>الباقي للعميل:</span>
                     <span className="font-mono tabular-nums text-sm">
                       {formatCurrency(cashChange, currency, dialect)}
@@ -1396,9 +1396,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
               setResPhone('');
               setResNotes('');
             }}
-            className="lg:col-span-5 bg-[#F8FAFC] p-4 rounded-xl border border-[#E5E7EB] space-y-3"
+            className="lg:col-span-5 bg-[var(--md-sys-color-surface-container-low)] p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)] space-y-3"
           >
-            <div className="font-bold text-[#0F172A] text-xs pb-2 border-b border-[#E5E7EB]">
+            <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs pb-2 border-b border-[var(--md-sys-color-outline-variant)]">
               تسجيل حجز جديد أو عميل انتظار
             </div>
 
@@ -1420,7 +1420,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
             </div>
 
             <div>
-              <label htmlFor="res-customer-name" className="block text-[#334155] font-semibold mb-1">اسم العميل:</label>
+              <label htmlFor="res-customer-name" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">اسم العميل:</label>
               <input
                 id="res-customer-name"
                 type="text"
@@ -1428,24 +1428,24 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 value={resCustomerName}
                 onChange={(e) => setResCustomerName(e.target.value)}
                 placeholder="مثال: أ/ كريم محمود"
-                className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-[#0F172A] font-semibold focus:outline-none focus:border-[#0F172A]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="res-customer-phone" className="block text-[#334155] font-semibold mb-1">رقم الموبايل:</label>
+                <label htmlFor="res-customer-phone" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">رقم الموبايل:</label>
                 <input
                   id="res-customer-phone"
                   type="tel"
                   value={resPhone}
                   onChange={(e) => setResPhone(e.target.value)}
                   placeholder="010..."
-                  className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 font-mono tabular-nums focus:outline-none focus:border-[#0F172A]"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
               <div>
-                <label htmlFor="res-guests-count" className="block text-[#334155] font-semibold mb-1">عدد الأفراد:</label>
+                <label htmlFor="res-guests-count" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">عدد الأفراد:</label>
                 <input
                   id="res-guests-count"
                   type="number"
@@ -1453,7 +1453,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   max="20"
                   value={resGuests}
                   onChange={(e) => setResGuests(Number(e.target.value))}
-                  className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 font-mono tabular-nums font-bold text-center focus:outline-none focus:border-[#0F172A]"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
@@ -1461,12 +1461,12 @@ export const TablesView: React.FC<TablesViewProps> = ({
             {resMode === 'confirmed' && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="res-table-select" className="block text-[#334155] font-semibold mb-1">الطاولة:</label>
+                  <label htmlFor="res-table-select" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">الطاولة:</label>
                   <select
                     id="res-table-select"
                     value={resTableId}
                     onChange={(e) => setResTableId(e.target.value)}
-                    className="w-full rounded-lg bg-white border border-[#E5E7EB] px-2.5 py-2 font-semibold focus:outline-none focus:border-[#0F172A]"
+                    className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-2 text-[var(--md-sys-color-on-surface)] font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   >
                     {availableTables.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -1476,14 +1476,14 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="res-deposit-amount" className="block text-[#334155] font-semibold mb-1">عربون الحجز (ج.م):</label>
+                  <label htmlFor="res-deposit-amount" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">عربون الحجز (ج.م):</label>
                   <input
                     id="res-deposit-amount"
                     type="number"
                     min="0"
                     value={resDeposit}
                     onChange={(e) => setResDeposit(Number(e.target.value))}
-                    className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 font-mono tabular-nums font-bold focus:outline-none focus:border-[#0F172A]"
+                    className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
               </div>
@@ -1491,32 +1491,32 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="res-time-input" className="block text-[#334155] font-semibold mb-1">الموعد:</label>
+                <label htmlFor="res-time-input" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">الموعد:</label>
                 <input
                   id="res-time-input"
                   type="text"
                   value={resTime}
                   onChange={(e) => setResTime(e.target.value)}
                   placeholder="09:00 م"
-                  className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 font-semibold focus:outline-none focus:border-[#0F172A]"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] font-semibold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
               <div>
-                <label htmlFor="res-notes-input" className="block text-[#334155] font-semibold mb-1">ملاحظات:</label>
+                <label htmlFor="res-notes-input" className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">ملاحظات:</label>
                 <input
                   id="res-notes-input"
                   type="text"
                   value={resNotes}
                   onChange={(e) => setResNotes(e.target.value)}
                   placeholder="عيد ميلاد / VIP"
-                  className="w-full rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 focus:outline-none focus:border-[#0F172A]"
+                  className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               تأكيد وحفظ في القائمة
             </button>
@@ -1529,9 +1529,9 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 key={res.id}
                 className={`md3-card p-3.5 flex items-center justify-between gap-3 ${
                   res.status === 'seated'
-                    ? 'bg-[#F8FAFC] opacity-60'
+                    ? 'bg-[var(--md-sys-color-surface-container-low)] opacity-60'
                     : res.status === 'waitlist'
-                    ? 'bg-amber-50/40 border-amber-200'
+                    ? 'bg-amber-50/40 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60'
                     : ''
                 }`}
               >
@@ -1541,26 +1541,26 @@ export const TablesView: React.FC<TablesViewProps> = ({
                       label={res.status === 'waitlist' ? 'قائمة انتظار' : `طاولة ${res.tableNumber}`}
                       tone={res.status === 'waitlist' ? 'warning' : res.status === 'seated' ? 'neutral' : 'info'}
                     />
-                    <span className="font-bold text-[#0F172A] text-sm">
+                    <span className="font-bold text-[var(--md-sys-color-on-surface)] text-sm">
                       {res.customerName}
                     </span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#64748B]">
+                    <span className="font-mono tabular-nums text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                       {res.guests} أفراد · {res.time}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#475569] flex items-center gap-3 flex-wrap">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-3 flex-wrap">
                     <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                      <Phone className="h-3.5 w-3.5 text-[#64748B]" />
+                      <Phone className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>{res.phone}</span>
                     </span>
                     {res.deposit > 0 && (
-                      <span className="text-emerald-700 font-semibold font-mono tabular-nums">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold font-mono tabular-nums">
                         عربون مسدد: {res.deposit} ج.م
                       </span>
                     )}
                   </div>
                   {res.notes && (
-                    <div className="text-[11px] text-[#64748B]">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                       {res.notes}
                     </div>
                   )}
@@ -1584,7 +1584,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                           onSelectTableForOrder(targetT);
                         }
                       }}
-                      className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       تسكين وفتح الشيك
                     </button>
@@ -1597,7 +1597,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                         prev.filter((r) => r.id !== res.id)
                       )
                     }
-                    className="p-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-rose-50 hover:border-rose-200 text-[#64748B] hover:text-rose-700 cursor-pointer transition-colors"
+                    className="p-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-200 dark:hover:border-rose-800/60 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer transition-colors"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1619,7 +1619,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
       >
         <form onSubmit={handleAddNewTableSubmit} className="space-y-4 text-xs">
           <div>
-            <label htmlFor="new-table-number" className="block text-[#0F172A] font-semibold mb-1.5">
+            <label htmlFor="new-table-number" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1.5">
               رقم الطاولة أو اسمها:
             </label>
             <input
@@ -1629,19 +1629,19 @@ export const TablesView: React.FC<TablesViewProps> = ({
               placeholder="مثال: T8 أو طاولة 5 أو بار 3"
               value={newTableNum}
               onChange={(e) => setNewTableNum(e.target.value)}
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2.5 text-[#0F172A] font-mono tabular-nums text-sm focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-sm focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             />
           </div>
 
           <div>
-            <label htmlFor="new-table-section" className="block text-[#0F172A] font-semibold mb-1.5">
+            <label htmlFor="new-table-section" className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1.5">
               القسم ومكان الجلوس:
             </label>
             <select
               id="new-table-section"
               value={newTableSection}
               onChange={(e) => setNewTableSection(e.target.value as CafeTable['section'])}
-              className="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2.5 text-[#0F172A] text-xs font-semibold focus:outline-none focus:border-[#0F172A]"
+              className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2.5 text-[var(--md-sys-color-on-surface)] text-xs font-semibold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
             >
               <option value="الصالة الداخلية">الصالة الداخلية</option>
               <option value="التراس الخارجي">التراس الخارجي</option>
@@ -1650,7 +1650,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[#0F172A] font-semibold mb-1.5">
+            <label className="block text-[var(--md-sys-color-on-surface)] font-semibold mb-1.5">
               سعة الكراسي:
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -1659,10 +1659,10 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   key={cap}
                   type="button"
                   onClick={() => setNewTableCapacity(cap)}
-                  className={`py-2.5 rounded-xl font-semibold text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`py-2.5 rounded-full font-semibold text-xs border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     newTableCapacity === cap
-                      ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                      : 'bg-[#F8FAFC] text-[#334155] border-[#E5E7EB] hover:bg-[#F1F5F9]'
+                      ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                   }`}
                 >
                   <span className="font-mono tabular-nums">{cap}</span> أفراد
@@ -1671,17 +1671,17 @@ export const TablesView: React.FC<TablesViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7EB] flex gap-2">
+          <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex gap-2">
             <button
               type="button"
               onClick={() => setIsAddTableOpen(false)}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-white border border-[#E5E7EB] text-[#334155] font-semibold hover:bg-[#F8FAFC] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="flex-1 py-2.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold hover:bg-[var(--md-sys-color-surface-container)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="flex-1 py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               حفظ الطاولة
             </button>
@@ -1721,17 +1721,17 @@ export const TablesView: React.FC<TablesViewProps> = ({
 
           return (
             <div className="space-y-4 text-xs">
-              {/* 80mm Thermal Guest Check Paper */}
-              <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 font-mono text-[#0F172A] space-y-2.5">
-                <div className="text-center border-b border-dashed border-[#CBD5E1] pb-2.5">
-                  <div className="font-sans font-bold text-sm text-[#0F172A]">
+              {/* 80mm Thermal Guest Check Paper Preview */}
+              <div className="rounded-2xl border border-dashed border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-low)] p-4 font-mono text-[var(--md-sys-color-on-surface)] space-y-2.5">
+                <div className="text-center border-b border-dashed border-[var(--md-sys-color-outline-variant)] pb-2.5">
+                  <div className="font-sans font-bold text-sm text-[var(--md-sys-color-on-surface)]">
                     شيك مراجعة مبدئي — غير خالص الدفع
                   </div>
-                  <div className="text-[11px] font-sans font-semibold text-[#64748B] mt-0.5">
+                  <div className="text-[11px] font-sans font-semibold text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                     طاولة: <span className="font-mono tabular-nums">{preCheckTable.tableNumber}</span> ({preCheckTable.section}) · الضيوف:{' '}
                     <span className="font-mono tabular-nums">{getTableGuests(preCheckTable)}</span>
                   </div>
-                  <div className="text-[11px] font-sans font-semibold text-[#334155] mt-0.5">
+                  <div className="text-[11px] font-sans font-semibold text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                     الكابتن المضيف: {assignedWaiter} · شيك <span className="font-mono tabular-nums">#{ord.orderNumber}</span>
                   </div>
                 </div>
@@ -1739,7 +1739,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                 <div className="space-y-1.5 py-1">
                   {ord.items.map((item, i) => (
                     <div key={i} className="flex items-center justify-between text-xs">
-                      <span className="font-sans font-semibold text-[#0F172A]">
+                      <span className="font-sans font-semibold text-[var(--md-sys-color-on-surface)]">
                         <span className="font-mono tabular-nums">{item.quantity}×</span> {getCartItemDisplayTitle(item)}
                       </span>
                       <span className="font-mono tabular-nums font-bold">
@@ -1749,33 +1749,33 @@ export const TablesView: React.FC<TablesViewProps> = ({
                   ))}
                 </div>
 
-                <div className="border-t border-dashed border-[#CBD5E1] pt-2 space-y-1 text-xs">
-                  <div className="flex justify-between text-[#64748B] font-sans">
+                <div className="border-t border-dashed border-[var(--md-sys-color-outline-variant)] pt-2 space-y-1 text-xs">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)] font-sans">
                     <span>المجموع الفرعي للأصناف:</span>
                     <span className="font-mono tabular-nums font-bold">{sub.toFixed(2)} ج.م</span>
                   </div>
                   {serviceCharge > 0 && (
-                    <div className="flex justify-between text-[#64748B] font-sans">
+                    <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)] font-sans">
                       <span>رسوم الخدمة ({serviceChargePercent}%):</span>
                       <span className="font-mono tabular-nums font-bold">+{serviceCharge.toFixed(2)} ج.م</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-[#64748B] font-sans">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)] font-sans">
                     <span>
                       ضريبة القيمة المضافة ({taxRatePercent}%{' '}
                       {taxPricingMode === 'tax_inclusive' ? 'شاملة' : 'مضافة'}):
                     </span>
                     <span className="font-mono tabular-nums font-bold">{tax.toFixed(2)} ج.م</span>
                   </div>
-                  <div className="flex justify-between font-sans font-bold text-sm text-[#0F172A] pt-1.5 border-t border-[#CBD5E1]">
+                  <div className="flex justify-between font-sans font-bold text-sm text-[var(--md-sys-color-on-surface)] pt-1.5 border-t border-[var(--md-sys-color-outline-variant)]">
                     <span>الإجمالي المطلوب سداده:</span>
-                    <span className="font-mono tabular-nums text-base text-[#0F172A]">
+                    <span className="font-mono tabular-nums text-base text-[var(--md-sys-color-on-surface)]">
                       {formatCurrency(grand, currency, dialect)}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-center text-[10px] font-sans font-medium text-[#64748B] pt-2 border-t border-dashed border-[#CBD5E1]">
+                <div className="text-center text-[10px] font-sans font-medium text-[var(--md-sys-color-on-surface-variant)] pt-2 border-t border-dashed border-[var(--md-sys-color-outline-variant)]">
                   شكراً لتشريفكم — هذا الإيصال للمراجعة قبل السداد النهائي
                 </div>
               </div>
@@ -1838,7 +1838,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     });
                     setPreCheckTable(null);
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="flex-1 py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
                 >
                   <Printer className="h-4 w-4" />
                   <span>طباعة الشيك المبدئي (80mm)</span>
@@ -1850,7 +1850,7 @@ export const TablesView: React.FC<TablesViewProps> = ({
                     setPreCheckTable(null);
                     openTableCheckoutModal(target);
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="flex-1 py-2.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Banknote className="h-4 w-4" />
                   <span>الانتقال للتحصيل النهائي</span>
