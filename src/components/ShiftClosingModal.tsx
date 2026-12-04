@@ -19,7 +19,7 @@ import {
   Edit3,
 } from 'lucide-react';
 import { Order, Currency, Dialect, ShiftZReport, Branch, UserRole, Expense } from '../types';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatWhatsappPhoneIntl, resolveOwnerWhatsappPhone } from '../utils/formatters';
 import { verifyPinInput } from '../utils/securityEngine';
 import { calculateShiftExpectedSummary, closeShiftSessionAndBuildZReport } from '../services/posService';
 import { addMoney, roundMoney, subtractMoney, sumMoney } from '../utils/money';
@@ -55,6 +55,7 @@ interface ShiftClosingModalProps {
   canPayoutDirectly?: boolean;
   blindShiftClosing?: boolean;
   zReports?: ShiftZReport[];
+  ownerWhatsappPhone?: string;
   onRequireActivatedLicense?: () => boolean;
   onConfirmCloseShift: (report: ShiftZReport) => boolean | void;
   onFinalCashierShiftLogout?: () => void;
@@ -84,6 +85,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
   managerPin = '',
   canPayoutDirectly = false,
   zReports = [],
+  ownerWhatsappPhone,
   onRequireActivatedLicense,
   onConfirmCloseShift,
   onFinalCashierShiftLogout,
@@ -113,9 +115,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [closedReport, setClosedReport] = useState<ShiftZReport | null>(null);
   const [copiedZWhatsapp, setCopiedZWhatsapp] = useState(false);
-  const [ownerWaPhone] = useState<string>(() => {
-    return localStorage.getItem('hisba_owner_whatsapp') || '201000000000';
-  });
+  const waTargetPhone = formatWhatsappPhoneIntl(resolveOwnerWhatsappPhone(ownerWhatsappPhone));
 
   if (!isOpen) return null;
 
@@ -389,7 +389,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <a
-                    href={`https://wa.me/${ownerWaPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                    href={`https://wa.me/${waTargetPhone}?text=${encodeURIComponent(
                       [
                         `🔒 *تقرير تقفيل الوردية — ${currentBranch.name}*`,
                         `👤 الكاشير: ${cashierName}`,

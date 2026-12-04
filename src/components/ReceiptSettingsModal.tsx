@@ -49,7 +49,12 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     zatcaSellerName: settings.zatcaSellerName || settings.cafeName,
     zatcaVatNumber: settings.zatcaVatNumber || settings.taxNumber,
     paperWidth: settings.paperWidth || (typeof window !== 'undefined' && (localStorage.getItem('hisba_printer_paper_width') as any)) || '80mm',
-    ownerWhatsappPhone: settings.ownerWhatsappPhone || (typeof window !== 'undefined' && localStorage.getItem('hisba_owner_whatsapp_phone')) || '01012345678',
+    ownerWhatsappPhone:
+      settings.ownerWhatsappPhone ||
+      (typeof window !== 'undefined' &&
+        (localStorage.getItem('hisba_owner_whatsapp_phone') ||
+          localStorage.getItem('hisba_owner_whatsapp'))) ||
+      '01012345678',
   }));
   const [previewError, setPreviewError] = useState<boolean>(false);
   const [uploadErrorMsg, setUploadErrorMsg] = useState<string>('');
@@ -72,7 +77,11 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
         zatcaSellerName: settings.zatcaSellerName || settings.cafeName,
         zatcaVatNumber: settings.zatcaVatNumber || settings.taxNumber,
         paperWidth: settings.paperWidth || (localStorage.getItem('hisba_printer_paper_width') as any) || '80mm',
-        ownerWhatsappPhone: settings.ownerWhatsappPhone || localStorage.getItem('hisba_owner_whatsapp_phone') || '01012345678',
+        ownerWhatsappPhone:
+          settings.ownerWhatsappPhone ||
+          localStorage.getItem('hisba_owner_whatsapp_phone') ||
+          localStorage.getItem('hisba_owner_whatsapp') ||
+          '01012345678',
       });
     }
   }, [isOpen, settings]);
@@ -128,8 +137,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
       if (localSettings.paperWidth) {
         localStorage.setItem('hisba_printer_paper_width', localSettings.paperWidth);
       }
-      if (localSettings.ownerWhatsappPhone) {
-        localStorage.setItem('hisba_owner_whatsapp_phone', localSettings.ownerWhatsappPhone);
+      const normalizedOwnerPhone = localSettings.ownerWhatsappPhone?.trim();
+      if (normalizedOwnerPhone) {
+        localStorage.setItem('hisba_owner_whatsapp_phone', normalizedOwnerPhone);
+        localStorage.setItem('hisba_owner_whatsapp', normalizedOwnerPhone);
       }
     } catch {}
     onSaveSettings(localSettings);

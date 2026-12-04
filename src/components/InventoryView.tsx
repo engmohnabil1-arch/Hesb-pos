@@ -22,6 +22,7 @@ import {
   Database,
   SlidersHorizontal,
   Camera,
+  CalendarClock,
 } from 'lucide-react';
 import {
   AuditLogEntry,
@@ -50,6 +51,7 @@ import {
 import { RecipesBomView } from './RecipesBomView';
 import { ProductFormModal } from './ProductFormModal';
 import { MenuPhotoImportModal } from './MenuPhotoImportModal';
+import { BatchesAndBranchesPanel } from './BatchesAndBranchesPanel';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
 import {
   isDemoTransactionsClearedFor,
@@ -101,6 +103,25 @@ interface InventoryViewProps {
   ) => void;
   onOpenCloudModal?: () => void;
   onNavigateToPos?: () => void;
+  onTransferStockBetweenBranches?: (params: {
+    productId: string;
+    sourceBranchId: string;
+    sourceBranchName: string;
+    targetBranchId: string;
+    targetBranchName: string;
+    quantity: number;
+    isExternalCentralSupply?: boolean;
+  }) => { ok: boolean; errorMessage?: string };
+  onAddBatchLot?: (params: {
+    productId: string;
+    branchId: string;
+    branchName: string;
+    batchNumber: string;
+    quantity: number;
+    unitCost: number;
+    expiryDate?: string;
+    supplierName?: string;
+  }) => void;
 }
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
@@ -126,10 +147,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onSyncRecipeCostToProduct,
   onOpenCloudModal,
   onNavigateToPos,
+  onTransferStockBetweenBranches,
+  onAddBatchLot,
 }) => {
   const isCashierRestricted = userRole === 'cashier';
   const [activeSubTab, setActiveSubTab] = useState<
-    'products' | 'stocktake' | 'recipes' | 'transfer' | 'wastage'
+    'products' | 'stocktake' | 'recipes' | 'transfer' | 'batches' | 'wastage'
   >('products');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -518,16 +541,35 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       return;
     }
 
-    let stockOk: boolean | void = true;
-    if (isInboundToCurrentBranch) {
-      stockOk = onUpdateProductStock(prod.id, roundQuantity(addMoney(prod.stock, transferQty)));
-    } else if (!isInboundFromCentral) {
-      stockOk = onUpdateProductStock(
-        prod.id,
-        Math.max(0, roundQuantity(subtractMoney(prod.stock, transferQty)))
-      );
+    if (onTransferStockBetweenBranches) {
+      const targetBrObj = branches.find((b) => b.name === transferTargetBranch);
+      const transferOutcome = onTransferStockBetweenBranches({
+        productId: prod.id,
+        sourceBranchId: isInboundFromCentral ? 'external_central' : currentBranch.id,
+        sourceBranchName: transferSourceWarehouse,
+        targetBranchId: isInboundFromCentral
+          ? currentBranch.id
+          : targetBrObj?.id || 'external_transit',
+        targetBranchName: transferTargetBranch,
+        quantity: transferQty,
+        isExternalCentralSupply: isInboundFromCentral,
+      });
+      if (!transferOutcome.ok) {
+        setTransferError(transferOutcome.errorMessage || 'تعذر تنفيذ التحويل المخزني');
+        return;
+      }
+    } else {
+      let stockOk: boolean | void = true;
+      if (isInboundToCurrentBranch) {
+        stockOk = onUpdateProductStock(prod.id, roundQuantity(addMoney(prod.stock, transferQty)));
+      } else if (!isInboundFromCentral) {
+        stockOk = onUpdateProductStock(
+          prod.id,
+          Math.max(0, roundQuantity(subtractMoney(prod.stock, transferQty)))
+        );
+      }
+      if (stockOk === false) return;
     }
-    if (stockOk === false) return;
 
     const newSlip = {
       id: `trf-${Date.now()}`,
@@ -854,6 +896,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
               <span>تحويل بضاعة بين الفروع</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('batches')}
+              className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'batches' ? 'is-active' : ''
+              }`}
+            >
+              <CalendarClock className="h-3.5 w-3.5" />
+              <span>الدفعات والصلاحية والفروع</span>
             </button>
 
             <button
@@ -2017,6 +2070,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {activeSubTab === 'batches' && (
+        <BatchesAndBranchesPanel
+          products={products}
+          branches={branches}
+          currentBranch={currentBranch}
+          currency={currency}
+          dialect={dialect}
+          onAddBatchLot={onAddBatchLot}
+        />
       )}
 
       {/* SideDrawer: Stock Bin Card Ledger (كارت حركة الصنف التفصيلي) */}

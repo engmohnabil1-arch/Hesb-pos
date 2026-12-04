@@ -69,7 +69,7 @@
   <div class="card" id="keyVaultCard">
     <div class="card-title">
       <span>1. تحميل مفتاح التوقيع الخاص (Ed25519 Private Key)</span>
-      <span id="publicKeyBadge" class="mono" style="font-size:11px;color:#64748B;">Public Key: 26e15d...8e78</span>
+      <span id="publicKeyBadge" class="mono" style="font-size:11px;color:#64748B;">Public Key: 8e662f...b6be</span>
     </div>
     <p style="font-size:12px;color:#475569;line-height:1.7;margin-bottom:12px;">
       هذا الملف لا يحتوي على أي مفتاح سري مدمج. قم باستيراد ملف <code>hesba-private-key.local.json</code> أو لصق المفتاح الخاص (64 حرفاً Hex) للتحقق من مطابقته مع المفتاح العام وتفعيل التوقيع.
@@ -136,7 +136,7 @@
           <input type="number" id="customDaysInp" class="inp mono" value="45" min="1" max="3650" oninput="generateSignedLicense()" />
         </div>
 
-        <label class="lbl" style="margin-top:16px;">اختر النشاط التجاري (الـ 12 قطاع):</label>
+        <label class="lbl" style="margin-top:16px;">اختر النشاط التجاري (الـ 13 نسخة قطاع):</label>
         <div class="sectors" id="sectorsGrid"></div>
       </div>
 
@@ -2172,7 +2172,12 @@ re2js/build/index.js:
   window.sendWhatsApp = function() {
     if (!lastIssued) return;
     var phone = (document.getElementById('phoneInp').value || '').replace(/\D/g, '');
-    if (phone && phone.indexOf('2') !== 0) phone = '2' + phone;
+    if (phone.indexOf('00') === 0) phone = phone.slice(2);
+    if (phone.indexOf('01') === 0 && phone.length === 11) {
+      phone = '2' + phone;
+    } else if (phone.indexOf('0') === 0) {
+      phone = phone.replace(/^0+/, '');
+    }
     var msg = '*بطاقة ترخيص منظومة حِسبة POS*\n' +
       'العميل: ' + lastIssued.customerName + '\n' +
       'سيريال الجهاز: ' + lastIssued.payload.ser + '\n' +
@@ -2180,7 +2185,13 @@ re2js/build/index.js:
       'الصلاحية: ' + lastIssued.expLabel + '\n\n' +
       'كود التفعيل الرسمي الموقّع:\n' + lastIssued.token + '\n\n' +
       'الدعم الفني: م. محمد نبيل (01151586158)';
-    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+    var a = document.createElement('a');
+    a.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() { if (a.parentNode) a.parentNode.removeChild(a); }, 500);
   };
 
   function getCrm() {

@@ -34,6 +34,10 @@ import {
   formatCsvCell,
   sanitizeCsvCellValue,
 } from '../src/utils/csv';
+import {
+  formatWhatsappPhoneIntl,
+  resolveOwnerWhatsappPhone,
+} from '../src/utils/formatters';
 import type { Product } from '../src/types';
 
 const suite = createSuite('utility core');
@@ -211,6 +215,7 @@ test('sectorHubSync isolates operational keys across sectors and men/women salon
       'hisba_inventory_wastage_v2',
       'hisba_patisserie_cake_orders_v1',
       'hisba_gym_alert_days_v1',
+      'hesba_timed_promos',
     ];
 
     for (const baseKey of scopedKeys) {
@@ -241,6 +246,7 @@ test('sectorHubSync isolates operational keys across sectors and men/women salon
     const womenList = getSectorScopedHubKeys('beauty_salon', 'women_salon');
     assertEqual(womenList.includes('hisba_pos_86_items_v1_beauty_salon_women'), true, 'women 86 key listed');
     assertEqual(womenList.includes('hisba_inventory_wastage_v2_beauty_salon_women'), true, 'women wastage key listed');
+    assertEqual(womenList.includes('hesba_timed_promos_beauty_salon_women'), true, 'women timed promos key listed');
     assertEqual(isSectorHubStorageKey('hisba_loyalty_customers_v1_beauty_salon_women_salon'), true, 'loyalty hub key recognized');
     assertEqual(isSectorHubStorageKey('hisba_held_orders_v1_beauty_salon_women_salon'), true, 'held orders hub key recognized');
   } finally {
@@ -319,6 +325,31 @@ test('CSV serialization enforces RFC-4180 quoting and neutralizes spreadsheet fo
   assertEqual(csv.includes('"-45.5"'), true, 'negative number intact inside cell');
 });
 
+test('WhatsApp phone normalizer formats Egyptian and international numbers without corrupting prefixes', () => {
+  assertEqual(formatWhatsappPhoneIntl('01012345678'), '201012345678', 'local Egyptian mobile');
+  assertEqual(formatWhatsappPhoneIntl('+20 101 234 5678'), '201012345678', 'plus 20 formatted');
+  assertEqual(formatWhatsappPhoneIntl('00201012345678'), '201012345678', '0020 normalized');
+  assertEqual(formatWhatsappPhoneIntl('201012345678'), '201012345678', 'already 20 prefixed');
+  assertEqual(formatWhatsappPhoneIntl('1012345678'), '201012345678', 'missing leading zero');
+  assertEqual(formatWhatsappPhoneIntl('٠١٠١٢٣٤٥٦٧٨'), '201012345678', 'Arabic-Indic numerals normalized');
+  assertEqual(formatWhatsappPhoneIntl('966501234567'), '966501234567', 'Saudi number preserved');
+  assertEqual(formatWhatsappPhoneIntl('+966 50 123 4567'), '966501234567', 'Saudi formatted preserved');
+  assertEqual(formatWhatsappPhoneIntl('123'), '', 'short invalid input yields empty');
+  assertEqual(formatWhatsappPhoneIntl(''), '', 'empty input yields empty');
+
+  const mem = installMemoryLocalStorage();
+  try {
+    assertEqual(resolveOwnerWhatsappPhone(), '201000000000', 'default fallback');
+    mem.store.set('hisba_owner_whatsapp', '01122334455');
+    assertEqual(resolveOwnerWhatsappPhone(), '201122334455', 'reads legacy key and normalizes');
+    mem.store.set('hisba_owner_whatsapp_phone', '01234567890');
+    assertEqual(resolveOwnerWhatsappPhone(), '201234567890', 'prefers settings phone key');
+    assertEqual(resolveOwnerWhatsappPhone('+971501234567'), '971501234567', 'explicit override wins');
+  } finally {
+    mem.restore();
+  }
+});
+
 suite.run();
 
 // Async check for executeDemoDataReset wiping newly scoped sector/gender keys
@@ -330,6 +361,7 @@ try {
   resetMem.store.set('hisba_staff_paid_v1_beauty_salon_women', JSON.stringify(['emp1']));
   resetMem.store.set('hisba_aggregator_commissions_beauty_salon_women', JSON.stringify({ talabat: 14 }));
   resetMem.store.set('hisba_aggregator_settlements_beauty_salon_women', JSON.stringify([{ id: 's1' }]));
+  resetMem.store.set('hesba_timed_promos_beauty_salon_women', JSON.stringify([{ id: 'tp-w1' }]));
   resetMem.store.set('hisba_salon_appointments_v2_beauty_salon_women', JSON.stringify([{ id: 'apt1' }]));
   resetMem.store.set('hisba_inventory_wastage_v2_beauty_salon_women', JSON.stringify([{ id: 'w1' }]));
   resetMem.store.set('hisba_patisserie_cake_orders_v1_beauty_salon_women', JSON.stringify([{ id: 'ck1' }]));
@@ -365,6 +397,7 @@ try {
     'hisba_staff_adjustments_v1_beauty_salon_women',
     'hisba_staff_paid_v1_beauty_salon_women',
     'hisba_aggregator_settlements_beauty_salon_women',
+    'hesba_timed_promos_beauty_salon_women',
     'hisba_salon_appointments_v2_beauty_salon_women',
     'hisba_inventory_wastage_v2_beauty_salon_women',
     'hisba_patisserie_cake_orders_v1_beauty_salon_women',

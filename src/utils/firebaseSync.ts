@@ -29,6 +29,15 @@ import {
 } from 'firebase/firestore';
 import type { QueryDocumentSnapshot, QuerySnapshot } from 'firebase/firestore';
 import { collectSectorHubsSnapshot } from './sectorHubSync';
+import {
+  getEffectiveOrderTotal,
+  getOrderCardCollection,
+  getOrderCashCollection,
+  getOrderCreditReceivable,
+  getOrderWalletCollection,
+  isOrderCountableSale,
+} from './accountingEngine';
+import { addMoney, roundMoney } from './money';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   Order,
@@ -338,7 +347,8 @@ export async function signInWithGoogleCloud(): Promise<User> {
 
 export function initDriveAuth(
   onAuthSuccess?: (user: User, accessToken: string) => void,
-  onNeedsAuth?: (reason?: string) => void
+  onNeedsAuth?: (reason?: string) => void,
+  onOwnerSessionWithoutDrive?: (user: User) => void
 ): () => void {
   return onAuthStateChanged(auth, async (user: User | null) => {
     if (!user) {
@@ -366,7 +376,11 @@ export function initDriveAuth(
     } else if (!isDriveSigningIn) {
       cachedDriveAccessToken = null;
       cachedDriveAccessTokenExpiresAtMs = null;
-      if (onNeedsAuth) onNeedsAuth();
+      if (onOwnerSessionWithoutDrive) {
+        onOwnerSessionWithoutDrive(user);
+      } else if (onNeedsAuth) {
+        onNeedsAuth();
+      }
     }
   });
 }
@@ -808,8 +822,13 @@ export async function pushWorkspaceToCloud(params: {
   const safeBranch = sanitizeId(branchId || 'b1', 64);
   const safeEmail = (user.email || 'owner@example.com').slice(0, 254);
 
-  const validOrders = orders.filter((o) => o.status !== 'refunded');
-  const totalRevenue = Math.max(0, validOrders.reduce((s, o) => s + (o.total || 0), 0));
+  const validOrders = orders.filter((o) => isOrderCountableSale(o));
+  const totalRevenue = roundMoney(
+    Math.max(
+      0,
+      validOrders.reduce((s, o) => addMoney(s, getEffectiveOrderTotal(o)), 0)
+    )
+  );
   const activeTicketsCount = Math.max(
     0,
     kdsTickets.filter((t) => t.status !== 'delivered').length
@@ -1607,14 +1626,6 @@ export async function ensureStoreProfileExists(params: {
   return storeId;
 }
 
-function classifyOrderPaymentBucket(paymentMethod: string): 'cash' | 'card' | 'wallet' | 'credit' {
-  const m = (paymentMethod || 'cash').toLowerCase();
-  if (m === 'cash') return 'cash';
-  if (m === 'card' || m === 'mada' || m === 'apple_pay') return 'card';
-  if (m === 'credit') return 'credit';
-  return 'wallet';
-}
-
 export async function pushStoreOrderRealtime(params: {
   user: User | null;
   brandName: string;
@@ -1680,8 +1691,12 @@ export async function pushStoreOrderRealtime(params: {
             )
           )
         : 1;
-    const totalAmount = Math.max(0, Number(order.total) || 0);
-    const bucket = classifyOrderPaymentBucket(order.paymentMethod);
+    const rawOrderTotal = Math.max(0, Number(order.total) || 0);
+    const effectiveTotal = roundMoney(Math.max(0, getEffectiveOrderTotal(order)));
+    const cashCollected = roundMoney(Math.max(0, getOrderCashCollection(order)));
+    const cardCollected = roundMoney(Math.max(0, getOrderCardCollection(order)));
+    const walletCollected = roundMoney(Math.max(0, getOrderWalletCollection(order)));
+    const creditCollected = roundMoney(Math.max(0, getOrderCreditReceivable(order)));
 
     await runTransaction(db, async (tx) => {
       const [existingOrderSnap, existingSummarySnap] = await Promise.all([
@@ -1703,10 +1718,10 @@ export async function pushStoreOrderRealtime(params: {
           orderType: safeOrderType,
           paymentMethod: String(order.paymentMethod || 'cash').slice(0, 40) || 'cash',
           status: safeStatus,
-          subtotal: Math.max(0, Number(order.subtotal) || totalAmount),
+          subtotal: Math.max(0, Number(order.subtotal) || rawOrderTotal),
           taxAmount: Math.max(0, Number(order.taxAmount) || 0),
           discountAmount: Math.max(0, Number(order.discountAmount) || 0),
-          total: totalAmount,
+          total: rawOrderTotal,
           itemsCount,
           itemsSummary,
           customerName: String(order.customerName || '').slice(0, 120),
@@ -1723,9 +1738,12 @@ export async function pushStoreOrderRealtime(params: {
       }
 
       const prevSum = existingSummarySnap.exists() ? existingSummarySnap.data() : null;
-      const shouldAddSale = !wasAlreadyCreated && safeStatus !== 'refunded';
+      const shouldAddSale =
+        isOrderCountableSale(order) && (!wasAlreadyCreated || prevStatus === 'pending');
       const shouldRecordRefund =
-        (isRefundTransition || safeStatus === 'refunded') && prevStatus !== 'refunded';
+        (isRefundTransition || safeStatus === 'refunded') &&
+        prevStatus !== 'refunded' &&
+        !order.isRefundCreditNote;
 
       const prevTotalSales = Math.max(0, Number(prevSum?.totalSales || 0));
       const prevCash = Math.max(0, Number(prevSum?.cashSales || 0));
@@ -1739,13 +1757,13 @@ export async function pushStoreOrderRealtime(params: {
 
       const nextSummaryFields = {
         branchName: String(order.branch || prevSum?.branchName || 'الفرع الرئيسي').slice(0, 120),
-        totalSales: shouldAddSale ? prevTotalSales + totalAmount : prevTotalSales,
-        cashSales: shouldAddSale && bucket === 'cash' ? prevCash + totalAmount : prevCash,
-        cardSales: shouldAddSale && bucket === 'card' ? prevCard + totalAmount : prevCard,
-        walletSales: shouldAddSale && bucket === 'wallet' ? prevWallet + totalAmount : prevWallet,
-        creditSales: shouldAddSale && bucket === 'credit' ? prevCredit + totalAmount : prevCredit,
+        totalSales: shouldAddSale ? addMoney(prevTotalSales, effectiveTotal) : prevTotalSales,
+        cashSales: shouldAddSale ? addMoney(prevCash, cashCollected) : prevCash,
+        cardSales: shouldAddSale ? addMoney(prevCard, cardCollected) : prevCard,
+        walletSales: shouldAddSale ? addMoney(prevWallet, walletCollected) : prevWallet,
+        creditSales: shouldAddSale ? addMoney(prevCredit, creditCollected) : prevCredit,
         expensesTotal: prevExpenses,
-        refundsTotal: shouldRecordRefund ? prevRefunds + totalAmount : prevRefunds,
+        refundsTotal: shouldRecordRefund ? addMoney(prevRefunds, rawOrderTotal) : prevRefunds,
         ordersCount: shouldAddSale ? prevOrdersCount + 1 : prevOrdersCount,
         refundsCount: shouldRecordRefund ? prevRefundsCount + 1 : prevRefundsCount,
         lastOrderNumber: String(order.orderNumber || prevSum?.lastOrderNumber || '').slice(0, 64),

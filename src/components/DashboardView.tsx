@@ -37,6 +37,7 @@ import {
   Smartphone,
   Check,
   Plus,
+  ShieldAlert,
 } from 'lucide-react';
 import { analyzeBusinessAdvisor } from '../utils/businessAdvisorEngine';
 import { normalizeLang } from '../utils/i18n';
@@ -51,12 +52,15 @@ import {
   BusinessActivityMode,
   ShiftZReport,
   StoreRealtimeFeedState,
+  BOMRecipe,
+  AuditLogEntry,
   getCartItemUnitPrice,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { getActivityThemeConfig } from './AppLogo';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
 import { LiveOwnerMonitorBanner } from './LiveOwnerMonitorBanner';
+import { AdvancedAnalyticsPanel } from './AdvancedAnalyticsPanel';
 import {
   getEffectiveOrderTax,
   getEffectiveOrderTotal,
@@ -86,6 +90,8 @@ interface DashboardViewProps {
   products: Product[];
   expenses?: Expense[];
   zReports?: ShiftZReport[];
+  recipes?: BOMRecipe[];
+  auditLogs?: AuditLogEntry[];
   currency: Currency;
   dialect: Dialect;
   cashierName?: string;
@@ -118,6 +124,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   products,
   expenses = [],
   zReports = [],
+  recipes = [],
+  auditLogs = [],
   currency,
   dialect,
   branchName = 'الفرع الرئيسي',
@@ -166,7 +174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [zReports, branchScope, branchName]
   );
   const [dashTab, setDashTab] = useState<
-    'zreports' | 'top_items' | 'menu_matrix' | 'orders' | 'hours' | 'advisor'
+    'zreports' | 'top_items' | 'menu_matrix' | 'orders' | 'hours' | 'advisor' | 'advanced_analytics'
   >('zreports');
   const advisorReport = analyzeBusinessAdvisor(products, scopedOrders);
   const [selectedZReport, setSelectedZReport] = useState<ShiftZReport | null>(null);
@@ -1174,6 +1182,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 { id: 'orders', label: isEn ? `Orders Log (${scopedOrders.length})` : `سجل الفواتير (${scopedOrders.length})`, icon: ShoppingBag },
                 { id: 'hours', label: isEn ? 'Peak Hours' : 'ساعات الذروة', icon: Clock },
                 { id: 'advisor', label: isEn ? 'Smart Advisor' : 'المستشار الذكي', icon: Lightbulb },
+                { id: 'advanced_analytics', label: isEn ? 'Advanced Intelligence' : 'تحليلات المخاطر والريسبي', icon: ShieldAlert },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = dashTab === t.id;
@@ -1966,6 +1975,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </table>
                 </Md3DataTableShell>
               </div>
+            </div>
+          )}
+
+          {/* TAB 6: ADVANCED ANALYTICS PANEL */}
+          {dashTab === 'advanced_analytics' && (
+            <div className="p-4 sm:p-5">
+              <AdvancedAnalyticsPanel
+                orders={scopedOrders}
+                products={products}
+                recipes={recipes}
+                auditLogs={auditLogs}
+                zReports={scopedZReports}
+                branchName={branchScope === 'all_branches' ? undefined : branchName}
+                currency={currency}
+                dialect={dialect}
+              />
             </div>
           )}
         </div>

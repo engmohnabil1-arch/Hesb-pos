@@ -63,6 +63,27 @@ export interface CartItemSelectedModifier {
   priceDelta: number;
 }
 
+export interface BranchStockSnapshot {
+  stock: number;
+  avgCost: number;
+  lowStockThreshold?: number;
+  updatedAtIso?: string;
+}
+
+export interface InventoryBatchLot {
+  id: string;
+  batchNumber: string;
+  branchId: string;
+  branchName: string;
+  receivedQty: number;
+  remainingQty: number;
+  unitCost: number;
+  receivedAtIso: string;
+  expiryDate?: string;
+  supplierName?: string;
+  grnRef?: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -107,6 +128,10 @@ export interface Product {
   wholesalePrice?: number;
   semiWholesalePrice?: number;
   activityMode?: BusinessActivityMode;
+  /** Per-branch isolated stock & weighted average cost ledger */
+  branchStocks?: Record<string, BranchStockSnapshot>;
+  /** Batch / Lot traceability records for food, coffee, patisserie, produce, supermarket & perfumery */
+  batches?: InventoryBatchLot[];
 }
 
 export interface RoastingBatch {

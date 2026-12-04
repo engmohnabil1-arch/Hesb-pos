@@ -30,16 +30,41 @@ import {
   CartItem,
   getCartItemUnitPrice,
 } from '../types';
-import { formatCurrency, generateInvoiceQrData } from '../utils/formatters';
+import {
+  formatCurrency,
+  formatWhatsappPhoneIntl,
+  resolveOwnerWhatsappPhone,
+} from '../utils/formatters';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
 import { getActivityThemeConfig, AppLogo } from './AppLogo';
-import { calculateInvoiceTotals, multiplyMoney, sumMoney } from '../utils/money';
+import {
+  multiplyMoney,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from '../utils/money';
+import {
+  getEffectiveOrderTotal,
+  getOpenShiftDrawerExpenses,
+  getOrderCOGS,
+  getOrderCardCollection,
+  getOrderCashCollection,
+  getOrderLineNetRevenueMap,
+  getOrderNetRevenueExTaxAndDelivery,
+  getOrderWalletCollection,
+  isOperatingExpense,
+  isOrderCountableSale,
+} from '../utils/accountingEngine';
+import { calculateShiftExpectedSummary } from '../services/posService';
+import { pushQrSelfOrderRemote, submitQrSelfOrder } from '../utils/qrOrderBridge';
+import { getModeStorageKeySuffix } from '../services/activityCatalog';
 
 interface SmartQrMenuModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: 'qr_menu' | 'customer_preview' | 'whatsapp_owner';
   storeName: string;
+  storeCode?: string;
   branch: Branch;
   businessType?: BusinessActivityMode;
   products: Product[];
@@ -47,6 +72,7 @@ interface SmartQrMenuModalProps {
   zReports: ShiftZReport[];
   expenses: Expense[];
   openingFloat: number;
+  ownerWhatsappPhone?: string;
   currency: Currency;
   dialect: Dialect;
   onSubmitCustomerQrOrder?: (order: Order) => { ok: boolean; errorMessage?: string } | void;
@@ -138,6 +164,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   onClose,
   initialTab = 'qr_menu',
   storeName,
+  storeCode,
   branch,
   businessType = 'restaurant_cafe',
   products,
@@ -145,9 +172,9 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   zReports,
   expenses,
   openingFloat,
+  ownerWhatsappPhone,
   currency,
   dialect,
-  onSubmitCustomerQrOrder,
 }) => {
   const [activeTab, setActiveTab] = useState<
     'qr_menu' | 'customer_preview' | 'whatsapp_owner'
@@ -178,16 +205,30 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   const [customerOrderSuccess, setCustomerOrderSuccess] = useState<string>('');
   const [customerOrderError, setCustomerOrderError] = useState<string>('');
 
-  // WhatsApp Owner Daily Summary State
-  const [ownerPhone, setOwnerPhone] = useState<string>(() => {
-    return localStorage.getItem('hisba_owner_whatsapp') || '201000000000';
-  });
+  // WhatsApp Owner Daily Summary State (unified across settings and storage keys)
+  const [ownerPhone, setOwnerPhone] = useState<string>(() =>
+    resolveOwnerWhatsappPhone(ownerWhatsappPhone)
+  );
+  React.useEffect(() => {
+    if (isOpen) {
+      setOwnerPhone(resolveOwnerWhatsappPhone(ownerWhatsappPhone));
+    }
+  }, [isOpen, ownerWhatsappPhone]);
   const [copiedWhatsappText, setCopiedWhatsappText] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
   const activityTheme = getActivityThemeConfig(businessType);
-  const menuUrl = `${getPublicShareableOrigin()}/app?app=menu`;
+  const resolvedStoreCode =
+    storeCode ||
+    (typeof localStorage !== 'undefined' ? localStorage.getItem('hisba_store_cloud_code_v1') || '' : '');
+  const menuUrl = `${getPublicShareableOrigin()}/?app=menu&act=${encodeURIComponent(
+    businessType
+  )}&branch=${encodeURIComponent(branch.name)}&table=${encodeURIComponent(
+    tableLabel
+  )}&storeName=${encodeURIComponent(storeName)}${
+    resolvedStoreCode ? `&storeCode=${encodeURIComponent(resolvedStoreCode)}` : ''
+  }`;
 
   const handleSaveWifi = (ssid: string, pass: string) => {
     setWifiName(ssid);
@@ -203,52 +244,59 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     setOwnerPhone(cleaned);
     try {
       localStorage.setItem('hisba_owner_whatsapp', cleaned);
+      localStorage.setItem('hisba_owner_whatsapp_phone', cleaned);
     } catch (_e) {}
   };
 
   // =========================================================================
-  // BUILD FORMATTED WHATSAPP DAILY OWNER REPORT & Z-REPORT
+  // BUILD FORMATTED WHATSAPP DAILY OWNER REPORT & Z-REPORT (CANONICAL ACCOUNTING)
   // =========================================================================
-  const completedOrders = orders.filter((o) => o.status === 'completed');
-  const totalRevenue = completedOrders.reduce((s, o) => s + o.total, 0);
-  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
-  const totalCOGS = completedOrders.reduce(
-    (s, o) => s + o.items.reduce((is, it) => is + it.product.cost * it.quantity, 0),
-    0
+  const completedOrders = orders.filter(
+    (o) => (!o.branch || o.branch === branch.name) && isOrderCountableSale(o)
   );
-  const netProfit = totalRevenue - totalCOGS - totalExpenses;
+  const operatingExpenses = expenses.filter(
+    (e) => (!e.branch || e.branch === branch.name) && isOperatingExpense(e)
+  );
+  const totalRevenue = sumMoney(completedOrders.map((o) => getEffectiveOrderTotal(o)));
+  const netOperatingRevenue = sumMoney(
+    completedOrders.map((o) => getOrderNetRevenueExTaxAndDelivery(o))
+  );
+  const totalExpenses = sumMoney(operatingExpenses.map((e) => e.amount || 0));
+  const totalCOGS = sumMoney(completedOrders.map((o) => getOrderCOGS(o)));
+  const netProfit = subtractMoney(subtractMoney(netOperatingRevenue, totalCOGS), totalExpenses);
 
-  const cashSales = completedOrders.reduce((s, o) => {
-    if (o.paymentMethod === 'cash') return s + o.total;
-    if (o.paymentMethod === 'split') return s + (o.splitCashAmount ?? o.total / 2);
-    if (o.paymentMethod === 'credit') return s + (o.paidAmount ?? 0);
-    return s;
-  }, 0);
+  const cashSales = sumMoney(completedOrders.map((o) => getOrderCashCollection(o)));
+  const visaSales = sumMoney(completedOrders.map((o) => getOrderCardCollection(o)));
+  const instapaySales = sumMoney(completedOrders.map((o) => getOrderWalletCollection(o)));
 
-  const visaSales = completedOrders
-    .filter((o) => o.paymentMethod === 'card' || o.paymentMethod === 'split')
-    .reduce(
-      (s, o) => s + (o.paymentMethod === 'split' ? o.splitCardAmount ?? o.total / 2 : o.total),
-      0
-    );
+  const openShiftDrawerPayouts = sumMoney(
+    getOpenShiftDrawerExpenses(expenses, zReports, branch.name).map((e) => e.amount || 0)
+  );
+  const openShiftSummary = calculateShiftExpectedSummary({
+    orders,
+    zReports,
+    branchName: branch.name,
+    openingFloat,
+    totalExpensesAndPayouts: openShiftDrawerPayouts,
+  });
+  const expectedDrawerCash = openShiftSummary.expectedCashInDrawer;
 
-  const instapaySales = completedOrders
-    .filter((o) => o.paymentMethod === 'instapay' || o.paymentMethod === 'mobile_wallet')
-    .reduce((s, o) => s + o.total, 0);
-
-  // Top 3 Selling Items
+  // Top 3 Selling Items (Net Ex-VAT Revenue)
   const itemCounts = new Map<string, { name: string; qty: number; rev: number }>();
   completedOrders.forEach((o) => {
-    o.items.forEach((it) => {
+    const lineNetRevs = getOrderLineNetRevenueMap(o);
+    o.items.forEach((it, idx) => {
+      const lineRev =
+        lineNetRevs[idx] ?? multiplyMoney(getCartItemUnitPrice(it), it.quantity || 0);
       const prev = itemCounts.get(it.product.id);
       if (prev) {
-        prev.qty += it.quantity;
-        prev.rev += it.product.price * it.quantity;
+        prev.qty = roundMoney(prev.qty + (it.quantity || 0));
+        prev.rev = roundMoney(prev.rev + lineRev);
       } else {
         itemCounts.set(it.product.id, {
-          name: it.product.nameEg,
-          qty: it.quantity,
-          rev: it.product.price * it.quantity,
+          name: it.product.nameEg || it.product.nameAr,
+          qty: roundMoney(it.quantity || 0),
+          rev: roundMoney(lineRev),
         });
       }
     });
@@ -257,7 +305,8 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     .sort((a, b) => b.rev - a.rev)
     .slice(0, 3);
 
-  const latestZ = zReports[0];
+  const branchZReports = zReports.filter((z) => !z.branch || z.branch === branch.name);
+  const latestZ = branchZReports[0];
   const todayDateStr = new Date().toLocaleDateString('ar-EG', {
     weekday: 'long',
     year: 'numeric',
@@ -275,8 +324,8 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     `• المبيعات الكاش: *${formatCurrency(cashSales, currency, dialect)}*`,
     `• الفيزا والبطاقات: *${formatCurrency(visaSales, currency, dialect)}*`,
     `• إنستا باي والمحافظ: *${formatCurrency(instapaySales, currency, dialect)}*`,
-    `• إجمالي المصروفات: *${formatCurrency(totalExpenses, currency, dialect)}*`,
-    `• النقدية المتوقعة بالدرج (مع العهدة): *${formatCurrency(cashSales + openingFloat, currency, dialect)}*`,
+    `• إجمالي المصروفات التشغيلية: *${formatCurrency(totalExpenses, currency, dialect)}*`,
+    `• النقدية المتوقعة بالدرج (مع العهدة): *${formatCurrency(expectedDrawerCash, currency, dialect)}*`,
     `• صافي الربح التقديري: *${formatCurrency(netProfit, currency, dialect)}*`,
     latestZ
       ? [
@@ -322,7 +371,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     .filter(Boolean)
     .join('\n');
 
-  const cleanWaPhone = ownerPhone.replace(/\D/g, '');
+  const cleanWaPhone = formatWhatsappPhoneIntl(ownerPhone);
   const whatsappDirectHref = `https://wa.me/${cleanWaPhone}?text=${encodeURIComponent(
     whatsappReportText
   )}`;
@@ -368,67 +417,39 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
     customerCart.map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
   );
 
-  const handleSendOrderToPos = () => {
+  const handleSendOrderToPos = async () => {
     if (customerCart.length === 0) return;
-    const customerTaxExempt = sumMoney(
-      customerCart
-        .filter((i) => i.product.isTaxExempt)
-        .map((i) => multiplyMoney(getCartItemUnitPrice(i), i.quantity))
-    );
-    const totals = calculateInvoiceTotals({
-      subtotal: customerSubtotal,
-      taxExemptSubtotal: customerTaxExempt,
-      taxRatePercent: 14,
-    });
-    const newQrOrder: Order = {
-      id: `ord-qr-${Date.now()}`,
-      orderNumber: `QR-${Date.now().toString().slice(-4)}`,
-      timestamp: new Date().toLocaleTimeString('ar-EG', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      createdAtIso: new Date().toISOString(),
-      branch: branch.name,
-      cashierName: 'طلب ذاتي عبر QR Menu',
-      orderType:
-        businessType === 'restaurant_cafe' || businessType === 'cafe_only'
-          ? 'dine_in'
-          : 'takeaway',
-      tableNumber: customerTableNum || 'T1',
-      customerName: customerName.trim() || `عميل منيو QR (${customerTableNum})`,
-      items: [...customerCart],
-      subtotal: totals.subtotal,
-      taxAmount: totals.taxAmount,
-      discountAmount: totals.discountAmount,
-      total: totals.total,
-      paidAmount: totals.total,
-      changeAmount: 0,
-      paymentMethod: 'cash',
-      status: 'completed',
-      invoiceQrData: generateInvoiceQrData(
-        storeName,
-        branch.taxNumber,
-        new Date().toISOString(),
-        totals.total,
-        totals.taxAmount
-      ),
-    };
-
     setCustomerOrderError('');
-    if (onSubmitCustomerQrOrder) {
-      const submitRes = onSubmitCustomerQrOrder(newQrOrder);
-      if (submitRes && submitRes.ok === false) {
-        setCustomerOrderError(
-          submitRes.errorMessage || 'تعذر إرسال الطلب — تحقق من توفر الخامات بالمخزن أو تفعيل النظام.'
-        );
-        return;
+    try {
+      const qrReq = submitQrSelfOrder({
+        storeName,
+        storeCode: resolvedStoreCode || undefined,
+        branchName: branch.name,
+        tableNumber: customerTableNum || tableLabel || 'طاولة 1',
+        customerName: customerName.trim() || undefined,
+        orderType:
+          businessType === 'restaurant_cafe' ||
+          businessType === 'cafe_only' ||
+          businessType === 'both'
+            ? 'dine_in'
+            : 'takeaway',
+        items: [...customerCart],
+        taxRatePercent: 14,
+        businessType,
+      });
+      if (resolvedStoreCode) {
+        await pushQrSelfOrderRemote(qrReq, getModeStorageKeySuffix(businessType)).catch(() => {});
       }
+      setCustomerCart([]);
+      setCustomerOrderSuccess(
+        `تم إرسال الطلب (${qrReq.qrOrderNumber}) إلى قائمة طلبات QR بالكاشير لاعتماده وإرساله للمطبخ!`
+      );
+      setTimeout(() => setCustomerOrderSuccess(''), 5000);
+    } catch (err) {
+      setCustomerOrderError(
+        err instanceof Error ? err.message : 'تعذر إرسال الطلب عبر بوابة QR Menu.'
+      );
     }
-    setCustomerCart([]);
-    setCustomerOrderSuccess(
-      'تم إرسال طلبك بنجاح إلى الكاشير والمطبخ وتسجيله في النظام!'
-    );
-    setTimeout(() => setCustomerOrderSuccess(''), 4500);
   };
 
   return (

@@ -21,6 +21,7 @@ interface AboutSoftwareViewProps {
   storeName?: string;
   licenseState?: DeviceLicenseState;
   onOpenLicenseModal?: () => void;
+  onOpenSaasPortal?: () => void;
 }
 
 const OFFICIAL_COMPANY_INFO = {
@@ -40,6 +41,7 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
   storeName,
   licenseState,
   onOpenLicenseModal,
+  onOpenSaasPortal,
 }) => {
   const brandInfo =
     SOFTWARE_BRANDS.find((b) => b.id === softwareBrandId) || SOFTWARE_BRANDS[0];
@@ -223,15 +225,26 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
               )}
             </div>
 
-            {onOpenLicenseModal && (
-              <button
-                type="button"
-                onClick={onOpenLicenseModal}
-                className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {licenseState.isActivated ? 'تفاصيل وتجديد الترخيص' : 'إدخال كود التفعيل'}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenSaasPortal && (
+                <button
+                  type="button"
+                  onClick={onOpenSaasPortal}
+                  className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  بوابة الاشتراكات وتجديد الترخيص
+                </button>
+              )}
+              {onOpenLicenseModal && (
+                <button
+                  type="button"
+                  onClick={onOpenLicenseModal}
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {licenseState.isActivated ? 'تفاصيل وتجديد الترخيص' : 'إدخال كود التفعيل'}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -68,6 +68,10 @@ export const SECTOR_SCOPED_HUB_PREFIXES = [
   'hisba_aggregator_settlements',
   'hisba_loyalty_customers_v1_',
   'hisba_held_orders_v1_',
+  'hisba_qr_orders_v1_',
+  'hisba_manual_journals_v1_',
+  'hisba_einvoice_queue_v1_',
+  'hisba_einvoice_config_v1_',
   'hesba_payroll',
   'hesba_timed_promos',
 ] as const;
@@ -94,7 +98,12 @@ export type SectorScopedBaseKey =
   | 'hisba_inventory_wastage_v2'
   | 'hisba_stock_transfers_v2'
   | 'hisba_supplier_grn_v2'
-  | 'hisba_supplier_ledger_v2';
+  | 'hisba_supplier_ledger_v2'
+  | 'hisba_qr_orders_v1'
+  | 'hisba_manual_journals_v1'
+  | 'hisba_einvoice_queue_v1'
+  | 'hisba_einvoice_config_v1'
+  | 'hesba_timed_promos';
 
 const SECTOR_HUB_KEY_SET = new Set<string>(SECTOR_HUB_KEYS);
 
@@ -217,6 +226,7 @@ export function getSectorScopedHubKeys(
     `hisba_produce_spoilage_v1_${suffix}`,
     `hisba_aggregator_commissions_${suffix}`,
     `hisba_aggregator_settlements_${suffix}`,
+    `hesba_timed_promos_${suffix}`,
   ];
 }
 

@@ -12,7 +12,7 @@
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit",
     "lint:rules": "eslint .",
-    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/firestore-rules.test.ts && bun tests/maintenance.mjs",
+    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/maintenance.mjs",
     "test:rules": "bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json \"tsx tests/firestore-rules.emulator.ts\"",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",

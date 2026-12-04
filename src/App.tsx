@@ -81,6 +81,8 @@ import { AdminPinModal } from './components/AdminPinModal';
 import { CustomerDisplayStandalone } from './components/CustomerDisplayModal';
 import { ReceiptSettingsModal } from './components/ReceiptSettingsModal';
 import { LicenseActivationModal } from './components/LicenseActivationModal';
+import { SaasSubscriptionPortalModal } from './components/SaasSubscriptionPortalModal';
+import { CustomerSelfOrderView } from './components/CustomerSelfOrderView';
 import { CloudAndBackupModal } from './components/CloudAndBackupModal';
 import { DevicesAndAppsModal } from './components/DevicesAndAppsModal';
 import { SmartQrMenuModal } from './components/SmartQrMenuModal';
@@ -182,6 +184,7 @@ import {
 } from './utils/sectorHubSync';
 import { generateOfficialCreditNote } from './utils/taxAndEInvoicingEngine';
 import {
+  addManualBatchLotToProduct,
   applyExchangeInventoryDelta,
   applyPurchaseReceiptStock,
   applyPurchaseReturnStock,
@@ -190,6 +193,8 @@ import {
   restoreStockFromRefund,
   rollbackStockSnapshot,
   setAbsoluteProductStock,
+  switchActiveBranchProducts,
+  transferStockBetweenBranches,
   validateOrderStockAvailability,
 } from './services/inventoryService';
 import {
@@ -239,6 +244,13 @@ import {
 } from './services/resetService';
 import { UiColorMode } from './components/ui/SaasPrimitives';
 import { getLuxurySectorTheme } from './utils/sectorLuxuryTheme';
+import {
+  buildEInvoiceQueueItem,
+  readEInvoiceConfig,
+  readEInvoiceQueue,
+  writeEInvoiceQueue,
+} from './utils/eInvoiceQueueEngine';
+import { syncQrOrderFromKdsStatus } from './utils/qrOrderBridge';
 
 export default function App() {
   // Device Serial & Anti-Piracy License State
@@ -246,6 +258,7 @@ export default function App() {
     getSavedLicenseState()
   );
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
+  const [isSaasPortalOpen, setIsSaasPortalOpen] = useState<boolean>(false);
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState<boolean>(false);
 
   // Authentication & Session State — Always require LoginScreen on startup
@@ -495,6 +508,24 @@ export default function App() {
     const saved = loadStoredState<Branch[]>('hesba_branches_v3', INITIAL_BRANCHES);
     return Array.isArray(saved) && saved.length > 0 ? saved[0] : INITIAL_BRANCHES[0];
   });
+
+  const handleSelectActiveBranch = (nextBranch: Branch) => {
+    if (!nextBranch || nextBranch.id === activeBranch.id) {
+      setActiveBranch(nextBranch);
+      return;
+    }
+    const prevId = activeBranch.id;
+    setProducts((prev) => {
+      const switched = switchActiveBranchProducts({
+        products: prev,
+        previousBranchId: prevId,
+        nextBranchId: nextBranch.id,
+      });
+      persistProductsSafely(switched);
+      return switched;
+    });
+    setActiveBranch(nextBranch);
+  };
 
   const handleAddBranch = (name: string, city?: string) => {
     const trimmed = name.trim();
@@ -3129,6 +3160,7 @@ export default function App() {
         recipes,
         order: orderWithPrintCount,
         existingOrder: existingOrder || null,
+        branchId: activeBranch.id,
         transactionKey: existingOrder
           ? `edit:${orderWithPrintCount.orderNumber}:${Date.now()}`
           : `sale:${orderWithPrintCount.orderNumber}`,
@@ -3386,6 +3418,40 @@ export default function App() {
       },
     }).catch(() => {});
 
+    // Auto-enqueue to Live E-Invoicing Queue (ZATCA Phase 2 / ETA Egypt) non-blockingly
+    try {
+      const einvMode = systemSetup.businessType || 'restaurant_cafe';
+      const einvCfg = readEInvoiceConfig(
+        einvMode,
+        systemSetup.salonGenderMode,
+        receiptSettings
+      );
+      if (einvCfg.autoSignOnInvoice) {
+        const existingQueue = readEInvoiceQueue(
+          einvMode,
+          systemSetup.salonGenderMode
+        );
+        void buildEInvoiceQueueItem({
+          order: orderWithPrintCount,
+          settings: receiptSettings,
+          existingQueue,
+          config: einvCfg,
+        }).then((qItem) => {
+          const latest = readEInvoiceQueue(
+            einvMode,
+            systemSetup.salonGenderMode
+          );
+          if (!latest.some((x) => x.orderId === qItem.orderId && !x.isCreditNote)) {
+            writeEInvoiceQueue(
+              einvMode,
+              [qItem, ...latest].slice(0, 500),
+              systemSetup.salonGenderMode
+            );
+          }
+        });
+      }
+    } catch (_einvErr) {}
+
     // Direct / Instant Checkout Printing without blocking cashier flow
     dispatchOrderAutoPrint(orderWithPrintCount);
     return { ok: true };
@@ -3577,7 +3643,7 @@ export default function App() {
 
   const handleRecordWasteStock = (product: Product, quantity: number) => {
     setProducts((prev) => {
-      const next = deductProductStock(prev, product.id, quantity);
+      const next = deductProductStock(prev, product.id, quantity, activeBranch.id);
       persistProductsSafely(next);
       return next;
     });
@@ -3684,6 +3750,7 @@ export default function App() {
         recipes,
         items: refundItems,
         restockToInventory: true,
+        branchId: activeBranch.id,
       });
       if (!stockRes.ok) {
         return { ok: false, errorMessage: stockRes.errorMessage || 'تعذر استرداد المخزون.' };
@@ -3841,6 +3908,7 @@ export default function App() {
       restockReturned: params.restockReturned,
       replacementProduct: params.replacementProduct,
       replacementQty: params.replacementQty,
+      branchId: activeBranch.id,
     });
     if (!stockResult.ok) {
       return {
@@ -4094,6 +4162,7 @@ export default function App() {
                 items: unreturnedItems,
                 restockToInventory: true,
                 refundTransactionKey: `delete:${targetInvoice.id}`,
+                branchId: activeBranch.id,
               });
               persistProductsSafely(stockRes.nextProducts);
               return stockRes.nextProducts;
@@ -4212,6 +4281,7 @@ export default function App() {
             items: unreturnedItems,
             restockToInventory: true,
             refundTransactionKey: `refund:${targetOrder.id}`,
+            branchId: activeBranch.id,
           });
           persistProductsSafely(result.nextProducts);
           return result.nextProducts;
@@ -4329,6 +4399,7 @@ export default function App() {
       products,
       recipes,
       order: completedOrder,
+      branchId: activeBranch.id,
       transactionKey: `sale:${completedOrder.orderNumber}`,
     });
     if (!stockCommit.ok) {
@@ -4376,6 +4447,38 @@ export default function App() {
       })
     );
     dispatchOrderAutoPrint(completedOrder);
+    try {
+      const einvMode = systemSetup.businessType || 'restaurant_cafe';
+      const einvCfg = readEInvoiceConfig(
+        einvMode,
+        systemSetup.salonGenderMode,
+        receiptSettings
+      );
+      if (einvCfg.autoSignOnInvoice) {
+        const existingQueue = readEInvoiceQueue(
+          einvMode,
+          systemSetup.salonGenderMode
+        );
+        void buildEInvoiceQueueItem({
+          order: completedOrder,
+          settings: receiptSettings,
+          existingQueue,
+          config: einvCfg,
+        }).then((qItem) => {
+          const latest = readEInvoiceQueue(
+            einvMode,
+            systemSetup.salonGenderMode
+          );
+          if (!latest.some((x) => x.orderId === qItem.orderId && !x.isCreditNote)) {
+            writeEInvoiceQueue(
+              einvMode,
+              [qItem, ...latest].slice(0, 500),
+              systemSetup.salonGenderMode
+            );
+          }
+        });
+      }
+    } catch (_einvErr) {}
   };
 
   const handleHoldTableOrder = (
@@ -4887,6 +4990,13 @@ export default function App() {
     status: 'new' | 'preparing' | 'ready' | 'delivered'
   ) => {
     if (!requireActivatedLicenseForOperation()) return;
+    const matchedTicket = kdsTickets.find((t) => t.id === ticketId);
+    if (matchedTicket) {
+      syncQrOrderFromKdsStatus(matchedTicket.orderNumber, status, {
+        businessType: systemSetup.businessType,
+        salonGenderMode: systemSetup.salonGenderMode,
+      });
+    }
     setKdsTickets((prev) => {
       const updated = prev.map((t) => (t.id === ticketId ? { ...t, status } : t));
       const targetTicket = updated.find((t) => t.id === ticketId);
@@ -4945,7 +5055,7 @@ export default function App() {
         };
       }
       setProducts((prev) => {
-        const next = deductProductStock(prev, productId, productQty);
+        const next = deductProductStock(prev, productId, productQty, activeBranch.id);
         persistProductsSafely(next);
         return next;
       });
@@ -5344,11 +5454,79 @@ export default function App() {
   const handleUpdateProductStock = (productId: string, newStock: number): boolean => {
     if (!requireActivatedLicenseForOperation()) return false;
     setProducts((prev) => {
-      const next = setAbsoluteProductStock(prev, productId, newStock);
+      const next = setAbsoluteProductStock(prev, productId, newStock, activeBranch.id);
       persistProductsSafely(next);
       return next;
     });
     return true;
+  };
+
+  const handleTransferStockBetweenBranches = (params: {
+    productId: string;
+    sourceBranchId: string;
+    sourceBranchName: string;
+    targetBranchId: string;
+    targetBranchName: string;
+    quantity: number;
+    isExternalCentralSupply?: boolean;
+  }): { ok: boolean; errorMessage?: string } => {
+    if (!requireActivatedLicenseForOperation()) {
+      return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
+    }
+    const result = transferStockBetweenBranches({
+      products,
+      productId: params.productId,
+      sourceBranchId: params.sourceBranchId,
+      sourceBranchName: params.sourceBranchName,
+      targetBranchId: params.targetBranchId,
+      targetBranchName: params.targetBranchName,
+      quantity: params.quantity,
+      activeBranchId: activeBranch.id,
+      isExternalCentralSupply: params.isExternalCentralSupply,
+    });
+    if (!result.ok) {
+      return { ok: false, errorMessage: result.errorMessage };
+    }
+    setProducts(result.nextProducts);
+    persistProductsSafely(result.nextProducts);
+    const matchedProd = products.find((p) => p.id === params.productId);
+    handleAddAuditLog({
+      actionType: 'drawer_payout',
+      title: `تحويل مخزني بين الفروع (${matchedProd?.nameEg || params.productId})`,
+      description: `تم تحويل ${params.quantity} من ${params.sourceBranchName} إلى ${params.targetBranchName}`,
+      cashierName,
+      approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : `مدير الفرع (${cashierName})`,
+    });
+    return { ok: true };
+  };
+
+  const handleAddManualBatchLot = (params: {
+    productId: string;
+    branchId: string;
+    branchName: string;
+    batchNumber: string;
+    quantity: number;
+    unitCost: number;
+    expiryDate?: string;
+    supplierName?: string;
+  }) => {
+    if (!requireActivatedLicenseForOperation()) return;
+    setProducts((prev) => {
+      const next = addManualBatchLotToProduct({
+        products: prev,
+        productId: params.productId,
+        branchId: params.branchId,
+        branchName: params.branchName,
+        batchNumber: params.batchNumber,
+        quantity: params.quantity,
+        unitCost: params.unitCost,
+        expiryDate: params.expiryDate,
+        supplierName: params.supplierName,
+        activeBranchId: activeBranch.id,
+      });
+      persistProductsSafely(next);
+      return next;
+    });
   };
 
   const handleAddProduct = (prod: Product) => {
@@ -5652,6 +5830,7 @@ export default function App() {
         productId: item.productId,
         quantity: item.quantity,
         returnTotalValue: itemReturnShare,
+        branchId: activeBranch.id,
       });
     }
 
@@ -5781,12 +5960,17 @@ export default function App() {
           : sup
       )
     );
+    const supName = targetSup.companyName || targetSup.name;
     setProducts((prev) => {
-      const next = applyPurchaseReceiptStock(prev, grnItems);
+      const next = applyPurchaseReceiptStock(prev, grnItems, {
+        branchId: activeBranch.id,
+        branchName: activeBranch.name,
+        supplierName: supName,
+        grnRef: `GRN-${Date.now().toString().slice(-6)}`,
+      });
       persistProductsSafely(next);
       return next;
     });
-    const supName = targetSup.companyName || targetSup.name;
     const resolvedMethod = (paymentMethodLabel || '').trim() || 'الخزينة الرئيسية';
     const pmLower = resolvedMethod.toLowerCase();
     const resolvedVaultId: TreasuryVaultId =
@@ -5904,6 +6088,14 @@ export default function App() {
     return <CustomerDisplayStandalone />;
   }
 
+  // Standalone Customer QR Self-Order Storefront (?app=menu)
+  const isQrMenuStandalone =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('app') === 'menu';
+  if (isQrMenuStandalone) {
+    return <CustomerSelfOrderView />;
+  }
+
   // 1. SHOW LOGIN SCREEN FIRST IF NOT AUTHENTICATED (OR IN TEMPORARY BREAK LOCK)
   if (!isAuthenticated) {
     return (
@@ -5911,7 +6103,7 @@ export default function App() {
         <LoginScreen
           branches={branches}
           activeBranch={activeBranch}
-          onSelectBranch={setActiveBranch}
+          onSelectBranch={handleSelectActiveBranch}
           employees={employees}
           adminPin={adminPin}
           managerPin={managerPin}
@@ -6020,6 +6212,19 @@ export default function App() {
           onUpdateLicenseState={setLicenseState}
           currentBusinessType={systemSetup.businessType}
           onSelectBusinessType={handleSelectBusinessType}
+          onOpenSaasPortal={() => {
+            setIsLicenseModalOpen(false);
+            setIsSaasPortalOpen(true);
+          }}
+        />
+
+        <SaasSubscriptionPortalModal
+          isOpen={isSaasPortalOpen}
+          onClose={() => setIsSaasPortalOpen(false)}
+          deviceSerial={licenseState.deviceSerial}
+          businessType={systemSetup.businessType || 'restaurant_cafe'}
+          storeName={receiptSettings.cafeName}
+          onLicenseUpdated={(nextState) => setLicenseState(nextState)}
         />
 
         {import.meta.env.DEV && (
@@ -6527,6 +6732,8 @@ export default function App() {
             products={products}
             expenses={expenses}
             zReports={zReports}
+            recipes={recipes}
+            auditLogs={auditLogs}
             branches={branches}
             currency={currency}
             dialect={dialect}
@@ -6592,6 +6799,8 @@ export default function App() {
             onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
             onOpenCloudModal={() => setIsCloudModalOpen(true)}
             onNavigateToPos={() => setActiveTab('pos')}
+            onTransferStockBetweenBranches={handleTransferStockBetweenBranches}
+            onAddBatchLot={handleAddManualBatchLot}
           />
         )}
 
@@ -6725,6 +6934,8 @@ export default function App() {
             orders={orders}
             expenses={expenses}
             products={products}
+            recipes={recipes}
+            receiptSettings={receiptSettings}
             zReports={zReports}
             auditLogs={auditLogs}
             currency={currency}
@@ -6763,7 +6974,7 @@ export default function App() {
             onUpdateSystemSetup={handleSaveSystemSetup}
             branches={branches}
             activeBranch={activeBranch}
-            onSelectBranch={setActiveBranch}
+            onSelectBranch={handleSelectActiveBranch}
             onUpdateBranches={(nextBranches) => {
               if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
               const sanitizedBranches = nextBranches
@@ -6832,6 +7043,7 @@ export default function App() {
             storeName={receiptSettings.cafeName}
             licenseState={licenseState}
             onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
+            onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
           />
         )}
         </main>
@@ -6922,6 +7134,19 @@ export default function App() {
         onUpdateLicenseState={setLicenseState}
         currentBusinessType={systemSetup.businessType}
         onSelectBusinessType={handleSelectBusinessType}
+        onOpenSaasPortal={() => {
+          setIsLicenseModalOpen(false);
+          setIsSaasPortalOpen(true);
+        }}
+      />
+
+      <SaasSubscriptionPortalModal
+        isOpen={isSaasPortalOpen}
+        onClose={() => setIsSaasPortalOpen(false)}
+        deviceSerial={licenseState.deviceSerial}
+        businessType={systemSetup.businessType || 'restaurant_cafe'}
+        storeName={receiptSettings.cafeName}
+        onLicenseUpdated={(nextState) => setLicenseState(nextState)}
       />
 
       {/* Barcode Scanner Modal */}
@@ -6956,6 +7181,7 @@ export default function App() {
           (userRole === 'cashier' && Boolean(permissions?.cashier?.allowManualDrawerOpen))
         }
         blindShiftClosing={systemSetup.blindShiftClosing !== false}
+        ownerWhatsappPhone={receiptSettings.ownerWhatsappPhone}
         onRequireActivatedLicense={requireActivatedLicenseForOperation}
         onConfirmCloseShift={handleConfirmCloseShift}
         onFinalCashierShiftLogout={handleFinalCashierShiftLogout}
@@ -7064,6 +7290,7 @@ export default function App() {
         onClose={() => setIsQrMenuModalOpen(false)}
         initialTab={qrMenuModalInitialTab}
         storeName={receiptSettings.cafeName}
+        storeCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
         branch={activeBranch}
         businessType={systemSetup.businessType}
         products={products}
@@ -7071,6 +7298,7 @@ export default function App() {
         zReports={zReports}
         expenses={expenses}
         openingFloat={openingFloat}
+        ownerWhatsappPhone={receiptSettings.ownerWhatsappPhone}
         currency={currency}
         dialect={dialect}
         onSubmitCustomerQrOrder={(qrOrder) => {

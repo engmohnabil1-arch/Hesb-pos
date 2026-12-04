@@ -29,6 +29,7 @@ import {
   isOrderCountableSale,
 } from '../src/utils/accountingEngine';
 import { buildCompletedInvoice } from '../src/services/invoiceService';
+import { analyzeBusinessAdvisor } from '../src/utils/businessAdvisorEngine';
 import type { CartItem, Invoice, Product } from '../src/types';
 
 const suite = createSuite('financial core');
@@ -473,6 +474,53 @@ test('card, wallet, and split collections reconcile both cash-outflow and non-ca
     getOrderCashCollection(splitCashRefund) + getOrderCardCollection(splitCashRefund),
     getEffectiveOrderTotal(splitCashRefund),
     'split cash+card reconciles to effective total'
+  );
+});
+
+test('analyzeBusinessAdvisor counts only completed non-credit-note sales for burn rate', () => {
+  const prod = {
+    id: 'p-adv-1',
+    nameAr: 'إسبريسو',
+    nameEg: 'إسبريسو',
+    nameEn: 'Espresso',
+    category: 'espresso_drinks',
+    price: 60,
+    cost: 20,
+    stock: 15,
+    unit: 'كوب',
+  } as unknown as Product;
+
+  const orders: Invoice[] = [
+    invoice({
+      id: 'ord-sale',
+      status: 'completed',
+      isRefundCreditNote: false,
+      items: [{ product: prod, quantity: 2 }],
+    }),
+    invoice({
+      id: 'ord-pending',
+      status: 'pending',
+      items: [{ product: prod, quantity: 5 }],
+    }),
+    invoice({
+      id: 'ord-refunded',
+      status: 'refunded',
+      items: [{ product: prod, quantity: 4 }],
+    }),
+    invoice({
+      id: 'ord-credit-note',
+      status: 'completed',
+      isRefundCreditNote: true,
+      items: [{ product: prod, quantity: 3 }],
+    }),
+  ];
+
+  const report = analyzeBusinessAdvisor([prod], orders);
+  assertEqual(report.topMovingItems.length, 1, 'one moving item');
+  assertEqual(
+    report.topMovingItems[0].totalSoldLast7Days,
+    2,
+    'excludes pending, refunded, and credit note orders'
   );
 });
 

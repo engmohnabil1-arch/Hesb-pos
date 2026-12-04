@@ -361,6 +361,7 @@ export async function executeDemoDataReset(
     localStorage.setItem(`hisba_supplier_grn_v2_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_supplier_ledger_v2_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_aggregator_settlements_${activeSuffix}`, '[]');
+    localStorage.setItem(`hesba_timed_promos_${activeSuffix}`, '[]');
     localStorage.setItem(`hisba_loyalty_customers_v1_${activeMode}_${activeGender}`, '[]');
     localStorage.setItem(`hisba_held_orders_v1_${activeMode}_${activeGender}`, '[]');
     if (scope === 'factory_blank_store') {

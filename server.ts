@@ -2232,6 +2232,920 @@ async function startServer() {
     });
   });
 
+  // =========================================================================
+  // 3B. LIVE E-INVOICING PROXY APIs (ZATCA PHASE 2 & EGYPT ETA v1.2)
+  // =========================================================================
+  app.get('/api/einvoice/health', (_req: Request, res: Response) => {
+    const zatcaEnv = (process.env.ZATCA_ENV || 'sandbox').toLowerCase();
+    const etaEnv = (process.env.ETA_ENV || 'preprod').toLowerCase();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      zatcaEnv,
+      etaEnv,
+      etaCredentialsConfigured: Boolean(process.env.ETA_CLIENT_ID && process.env.ETA_CLIENT_SECRET),
+      etaLocalSignerUrl: process.env.ETA_LOCAL_SIGNER_URL || 'http://127.0.0.1:8765/sign',
+    });
+  });
+
+  app.post('/api/einvoice/zatca/submit', async (req: Request, res: Response) => {
+    try {
+      const { uuid, invoiceHashBase64, xmlBase64, mode, csid, csidSecret, env } = req.body || {};
+      if (!uuid || !invoiceHashBase64 || !xmlBase64) {
+        res.status(400).json({
+          ok: false,
+          status: 'rejected',
+          errorMessage: 'بيانات الفاتورة XML / Hash / UUID غير مكتملة.',
+        });
+        return;
+      }
+      if (!csid || !csidSecret) {
+        res.status(412).json({
+          ok: false,
+          status: 'retry_scheduled',
+          code: 'ZATCA_CSID_MISSING',
+          errorMessage:
+            'شهادة ZATCA CSID والـ Secret غير مهيأة في الإعدادات — تم إبقاء الفاتورة في طابور الإرسال لإعادة المحاولة تلقائياً.',
+        });
+        return;
+      }
+
+      const targetEnv =
+        env === 'production' || env === 'core'
+          ? 'core'
+          : env === 'simulation'
+          ? 'simulation'
+          : 'developer-portal';
+      const endpointPath = mode === 'clearance' ? 'invoices/clearance/single' : 'invoices/reporting/single';
+      const url = `https://gw-fatoora.zatca.gov.sa/e-invoicing/${targetEnv}/${endpointPath}`;
+      const authB64 = Buffer.from(`${String(csid)}:${String(csidSecret)}`).toString('base64');
+
+      const upstream = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'Accept-Version': 'V2',
+          'Accept-Language': 'ar',
+          'Clearance-Status': mode === 'clearance' ? '1' : '0',
+          Authorization: `Basic ${authB64}`,
+        },
+        body: JSON.stringify({
+          invoiceHash: invoiceHashBase64,
+          uuid,
+          invoice: xmlBase64,
+        }),
+      });
+      const data = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
+      if (upstream.ok) {
+        res.json({
+          ok: true,
+          status: mode === 'clearance' ? 'cleared' : 'reported',
+          zatcaResponse: data,
+        });
+        return;
+      }
+      res.status(upstream.status).json({
+        ok: false,
+        status: upstream.status >= 500 || upstream.status === 429 ? 'retry_scheduled' : 'rejected',
+        errorMessage:
+          (typeof data?.message === 'string' && data.message) ||
+          `رفض/خطأ من بوابة ZATCA (HTTP ${upstream.status})`,
+        zatcaResponse: data,
+      });
+    } catch (err: unknown) {
+      res.status(502).json({
+        ok: false,
+        status: 'retry_scheduled',
+        errorMessage: err instanceof Error ? err.message : 'تعذر الاتصال ببوابة ZATCA Fatoora.',
+      });
+    }
+  });
+
+  app.post('/api/einvoice/eta/submit', async (req: Request, res: Response) => {
+    try {
+      const { receiptPayload, signatureBase64, env } = req.body || {};
+      const clientId = (process.env.ETA_CLIENT_ID || '').trim();
+      const clientSecret = (process.env.ETA_CLIENT_SECRET || '').trim();
+      if (!clientId || !clientSecret) {
+        res.status(412).json({
+          ok: false,
+          status: 'retry_scheduled',
+          code: 'ETA_CREDENTIALS_MISSING',
+          errorMessage:
+            'بيانات الربط (ETA_CLIENT_ID / ETA_CLIENT_SECRET) غير مضافة في متغيرات الخادم — تم حفظ الإيصال في طابور الإرسال.',
+        });
+        return;
+      }
+      if (!signatureBase64) {
+        res.status(412).json({
+          ok: false,
+          status: 'retry_scheduled',
+          code: 'ETA_USB_SIGNATURE_MISSING',
+          errorMessage:
+            'التوقيع الرقمي من وكيل الـ USB Token المحلي غير متوفر — شغّل وكيل التوقيع ثم أعد المحاولة.',
+        });
+        return;
+      }
+
+      const isProd = env === 'production' || (process.env.ETA_ENV || '').toLowerCase() === 'production';
+      const idHost = isProd ? 'https://id.eta.gov.eg' : 'https://id.preprod.eta.gov.eg';
+      const apiHost = isProd ? 'https://api.invoicing.eta.gov.eg' : 'https://api.preprod.eta.gov.eg';
+
+      const tokenResp = await fetch(`${idHost}/connect/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: clientId,
+          client_secret: clientSecret,
+          scope: 'InvoicingAPI',
+        }),
+      });
+      if (!tokenResp.ok) {
+        res.status(502).json({
+          ok: false,
+          status: 'retry_scheduled',
+          errorMessage: `فشل مصادقة OAuth مع مصلحة الضرائب المصرية (HTTP ${tokenResp.status}).`,
+        });
+        return;
+      }
+      const tokenJson = (await tokenResp.json()) as { access_token?: string };
+      if (!tokenJson.access_token) {
+        res.status(502).json({
+          ok: false,
+          status: 'retry_scheduled',
+          errorMessage: 'لم يتم استلام رمز دخول صالح من بوابة ETA.',
+        });
+        return;
+      }
+
+      const submitResp = await fetch(`${apiHost}/api/v1/receiptsubmissions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenJson.access_token}`,
+        },
+        body: JSON.stringify({
+          receipts: [
+            {
+              ...(receiptPayload && typeof receiptPayload === 'object' ? receiptPayload : {}),
+              signature: signatureBase64,
+            },
+          ],
+        }),
+      });
+      const submitData = (await submitResp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (submitResp.ok) {
+        res.json({
+          ok: true,
+          status: 'reported',
+          etaSubmissionUuid: submitData.submissionUuid || undefined,
+          etaResponse: submitData,
+        });
+        return;
+      }
+      res.status(submitResp.status).json({
+        ok: false,
+        status: submitResp.status >= 500 || submitResp.status === 429 ? 'retry_scheduled' : 'rejected',
+        errorMessage:
+          (typeof submitData?.error === 'string' && submitData.error) ||
+          `خطأ من بوابة الضرائب المصرية ETA (HTTP ${submitResp.status})`,
+        etaResponse: submitData,
+      });
+    } catch (err: unknown) {
+      res.status(502).json({
+        ok: false,
+        status: 'retry_scheduled',
+        errorMessage: err instanceof Error ? err.message : 'تعذر الاتصال ببوابة مصلحة الضرائب المصرية.',
+      });
+    }
+  });
+
+  // =========================================================================
+  // 3C. PUBLIC QR MENU & INTERACTIVE CUSTOMER ORDER BRIDGE
+  // =========================================================================
+  const qrRateLimiter = new Map<string, { count: number; resetAt: number }>();
+
+  app.get('/api/store-sync/public-menu', (req: Request, res: Response) => {
+    const storeCode = sanitizeRoomCode(req.query.storeCode);
+    const sectorKey = sanitizeSectorKey(req.query.sectorKey || 'restaurant_cafe');
+    if (!storeCode) {
+      res.status(400).json({ ok: false, error: 'storeCode مطلوب' });
+      return;
+    }
+    const room = readSyncRoom(storeCode, sectorKey);
+    if (!room) {
+      res.status(404).json({ ok: false, error: 'لم يتم العثور على المنيو لهذا المتجر.' });
+      return;
+    }
+    const rawProducts = Array.isArray(room.data?.products)
+      ? (room.data.products as Array<Record<string, unknown>>)
+      : [];
+    const safeProducts = rawProducts.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      barcode: p.barcode,
+      nameAr: p.nameAr,
+      nameEg: p.nameEg,
+      nameEn: p.nameEn,
+      category: p.category,
+      price: p.price,
+      cost: 0,
+      stock: p.stock,
+      unit: p.unit,
+      imageUrl: p.imageUrl,
+      lowStockThreshold: p.lowStockThreshold,
+      description: p.description,
+      variants: p.variants,
+      modifiers: p.modifiers,
+      isOutOfStock86: p.isOutOfStock86,
+      isTaxExempt: p.isTaxExempt,
+    }));
+
+    res.json({
+      ok: true,
+      storeName: room.storeName,
+      businessType: room.businessType,
+      products: safeProducts,
+      customCategories: Array.isArray(room.data?.customCategories) ? room.data.customCategories : [],
+    });
+  });
+
+  app.post('/api/store-sync/qr-order', (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    const nowMs = Date.now();
+    const bucket = qrRateLimiter.get(clientIp);
+    if (bucket && nowMs < bucket.resetAt && bucket.count >= 25) {
+      res.status(429).json({ ok: false, error: 'تم تجاوز الحد المسموح للطلبات المؤقتة.' });
+      return;
+    }
+    if (!bucket || nowMs >= bucket.resetAt) {
+      qrRateLimiter.set(clientIp, { count: 1, resetAt: nowMs + 60_000 });
+    } else {
+      bucket.count += 1;
+    }
+
+    const storeCode = sanitizeRoomCode(req.body?.storeCode);
+    const sectorKey = sanitizeSectorKey(req.body?.sectorKey || 'restaurant_cafe');
+    const order = req.body?.order;
+    if (!storeCode || !order || typeof order !== 'object' || typeof order.id !== 'string') {
+      res.status(400).json({ ok: false, error: 'بيانات طلب QR غير مكتملة.' });
+      return;
+    }
+
+    const room = readSyncRoom(storeCode, sectorKey);
+    if (!room) {
+      res.status(404).json({ ok: false, error: 'غرفة المتجر غير موجودة.' });
+      return;
+    }
+
+    const hubKey = `hisba_qr_orders_v1_${sectorKey}`;
+    const existingHubs =
+      room.data?.hubs && typeof room.data.hubs === 'object'
+        ? { ...(room.data.hubs as Record<string, unknown>) }
+        : {};
+    const existingList = Array.isArray(existingHubs[hubKey])
+      ? (existingHubs[hubKey] as Array<Record<string, unknown>>)
+      : [];
+    const deduped = [order as Record<string, unknown>, ...existingList.filter((x) => x?.id !== order.id)].slice(0, 150);
+    existingHubs[hubKey] = deduped;
+
+    room.data = {
+      ...(room.data || {}),
+      hubs: existingHubs,
+    };
+    room.syncVersion = (room.syncVersion || 1) + 1;
+    room.updatedAtIso = new Date().toISOString();
+    room.updatedByDeviceId = 'qr_menu_guest';
+    writeSyncRoomAtomic(room);
+
+    const subs = sseRoomSubscribers.get(getRoomKey(room.storeCode, room.sectorKey));
+    if (subs && subs.size > 0) {
+      const evtStr = `data: ${JSON.stringify({
+        type: 'sync_update',
+        syncVersion: room.syncVersion,
+        updatedAtIso: room.updatedAtIso,
+        updatedByDeviceId: 'qr_menu_guest',
+        connectedDevices: formatConnectedDevicesList(room),
+      })}\n\n`;
+      subs.forEach((clientRes) => {
+        try {
+          clientRes.write(evtStr);
+        } catch {}
+      });
+    }
+
+    res.json({ ok: true, orderId: order.id, syncVersion: room.syncVersion });
+  });
+
+  app.get('/api/store-sync/qr-order-status', (req: Request, res: Response) => {
+    const storeCode = sanitizeRoomCode(req.query.storeCode);
+    const sectorKey = sanitizeSectorKey(req.query.sectorKey || 'restaurant_cafe');
+    const orderId = String(req.query.orderId || '').trim();
+    if (!storeCode || !orderId) {
+      res.status(400).json({ ok: false, error: 'storeCode and orderId are required' });
+      return;
+    }
+    const room = readSyncRoom(storeCode, sectorKey);
+    if (!room) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const hubKey = `hisba_qr_orders_v1_${sectorKey}`;
+    const hubs = (room.data?.hubs || {}) as Record<string, unknown>;
+    const list = Array.isArray(hubs[hubKey]) ? (hubs[hubKey] as Array<Record<string, unknown>>) : [];
+    const matched = list.find((item) => item?.id === orderId);
+    if (!matched) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    res.json({ ok: true, order: matched });
+  });
+
+  // =========================================================================
+  // 3D. AUTOMATED SAAS SUBSCRIPTION PORTAL, CHECKOUT, PAYMOB WEBHOOK & DEVICE LIFECYCLE
+  // =========================================================================
+  interface SaasPlanDef {
+    id: 'monthly_30' | 'quarterly_90' | 'annual_365' | 'lifetime';
+    labelAr: string;
+    days: number | null;
+    priceEgp: number;
+  }
+  const SAAS_PLANS: SaasPlanDef[] = [
+    { id: 'monthly_30', labelAr: 'الباقة الشهرية (30 يوم)', days: 30, priceEgp: 350 },
+    { id: 'quarterly_90', labelAr: 'الباقة الربع سنوية (90 يوم)', days: 90, priceEgp: 900 },
+    { id: 'annual_365', labelAr: 'الباقة السنوية الاحترافية (365 يوم)', days: 365, priceEgp: 2900 },
+    { id: 'lifetime', labelAr: 'رخصة الملكية الدائمة (مدى الحياة)', days: null, priceEgp: 5900 },
+  ];
+
+  interface SaasOrderRecord {
+    id: string;
+    deviceSerial: string;
+    activityCode: string;
+    customerName: string;
+    phone?: string;
+    planId: SaasPlanDef['id'];
+    planLabel: string;
+    amountEgp: number;
+    gateway: 'paymob' | 'fawry' | 'instapay' | 'vodafone_cash';
+    status: 'pending_payment' | 'awaiting_verification' | 'paid' | 'failed';
+    transferReference?: string;
+    externalTransactionId?: string;
+    signedToken?: string;
+    createdAtIso: string;
+    paidAtIso?: string;
+  }
+
+  interface SaasDeviceRecord {
+    deviceSerial: string;
+    activityCode: string;
+    customerName: string;
+    planId: SaasPlanDef['id'];
+    planLabel: string;
+    status: 'active' | 'suspended';
+    revoked: boolean;
+    expiresAtIso: string | null;
+    signedToken: string;
+    updatedAtIso: string;
+  }
+
+  interface SaasPortalStore {
+    orders: SaasOrderRecord[];
+    devices: Record<string, SaasDeviceRecord>;
+  }
+
+  const SAAS_STORE_PATH = path.join(HESBA_SYNC_DIR, '_saas_portal.json');
+  const readSaasStore = (): SaasPortalStore => {
+    try {
+      if (fs.existsSync(SAAS_STORE_PATH)) {
+        const parsed = JSON.parse(fs.readFileSync(SAAS_STORE_PATH, 'utf8')) as SaasPortalStore;
+        return {
+          orders: Array.isArray(parsed?.orders) ? parsed.orders : [],
+          devices: parsed?.devices && typeof parsed.devices === 'object' ? parsed.devices : {},
+        };
+      }
+    } catch {}
+    return { orders: [], devices: {} };
+  };
+
+  const writeSaasStoreAtomic = (store: SaasPortalStore): void => {
+    fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
+    const tmp = `${SAAS_STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmp, SAAS_STORE_PATH);
+  };
+
+  const signLicenseTokenWithOwnerKey = (params: {
+    serial: string;
+    activityCode: string;
+    customerName?: string;
+    days: number | null;
+  }): { ok: boolean; token?: string; expiresAtIso?: string | null; error?: string } => {
+    const keyPayload = resolveOwnerPrivateKeyPayload();
+    if (!keyPayload) {
+      return {
+        ok: false,
+        error: 'مفتاح التوقيع Ed25519 الخاص بالمالك غير مهيأ على الخادم.',
+      };
+    }
+    const cleanSerial = String(params.serial || '').trim().toUpperCase();
+    const cleanAct = normalizeIssueActivityCode(params.activityCode || 'RST');
+    if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cleanSerial)) {
+      return { ok: false, error: 'صيغة السيريال غير صالحة (HSB-XXXX-XXXX).' };
+    }
+    if (!VALID_ISSUE_ACTIVITIES.has(cleanAct)) {
+      return { ok: false, error: `كود القطاع غير صالح: ${cleanAct}` };
+    }
+    let expiresAtIso: string | null = null;
+    if (params.days !== null && Number(params.days) > 0) {
+      const days = Math.min(3650, Math.max(1, Math.round(Number(params.days))));
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      expiresAtIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+    }
+    const payload: Record<string, unknown> = {
+      v: 2,
+      id: `LIC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`,
+      ser: cleanSerial,
+      act: cleanAct,
+      exp: expiresAtIso,
+      iat: new Date().toISOString().slice(0, 10),
+    };
+    if (params.customerName?.trim()) {
+      payload.name = params.customerName.trim().slice(0, 80);
+    }
+    const payloadB64u = toB64Url(new TextEncoder().encode(JSON.stringify(payload)));
+    const msgBytes = new TextEncoder().encode(`HESBA_LIC_V2|${payloadB64u}`);
+    const sigBytes = ed.sign(msgBytes, Buffer.from(keyPayload.privateKeyHex, 'hex'));
+    return {
+      ok: true,
+      token: `HSB2.${payloadB64u}.${toB64Url(sigBytes)}`,
+      expiresAtIso,
+    };
+  };
+
+  app.get('/api/saas/plans', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      plans: SAAS_PLANS,
+      gateways: {
+        paymobConfigured: Boolean(process.env.PAYMOB_API_KEY && process.env.PAYMOB_INTEGRATION_ID),
+        fawryConfigured: Boolean(process.env.FAWRY_MERCHANT_CODE && process.env.FAWRY_SECURITY_KEY),
+        instapayWalletNumber: '01151586158',
+        vodafoneCashNumber: '01018657101',
+      },
+    });
+  });
+
+  app.post('/api/saas/checkout', async (req: Request, res: Response) => {
+    try {
+      const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
+      const activityCode = normalizeIssueActivityCode(req.body?.activityCode || 'RST');
+      const customerName = String(req.body?.customerName || 'عميل حِسبة').trim().slice(0, 80);
+      const phone = String(req.body?.phone || '').trim().slice(0, 24);
+      const planId = String(req.body?.planId || 'annual_365') as SaasPlanDef['id'];
+      const gateway = String(req.body?.gateway || 'instapay') as SaasOrderRecord['gateway'];
+
+      if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(serial)) {
+        res.status(400).json({ ok: false, error: 'سيريال الجهاز يجب أن يكون بصيغة HSB-XXXX-XXXX.' });
+        return;
+      }
+      const plan = SAAS_PLANS.find((p) => p.id === planId);
+      if (!plan) {
+        res.status(400).json({ ok: false, error: 'باقة الاشتراك المختارة غير صالحة.' });
+        return;
+      }
+
+      const orderId = `SAAS-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      const record: SaasOrderRecord = {
+        id: orderId,
+        deviceSerial: serial,
+        activityCode,
+        customerName,
+        phone,
+        planId: plan.id,
+        planLabel: plan.labelAr,
+        amountEgp: plan.priceEgp,
+        gateway,
+        status: 'pending_payment',
+        createdAtIso: new Date().toISOString(),
+      };
+
+      let paymentUrl: string | undefined;
+      let fawryReference: string | undefined;
+
+      if (gateway === 'paymob') {
+        const apiKey = (process.env.PAYMOB_API_KEY || '').trim();
+        const integrationId = Number(process.env.PAYMOB_INTEGRATION_ID || 0);
+        const iframeId = (process.env.PAYMOB_IFRAME_ID || '').trim();
+        if (!apiKey || !integrationId) {
+          res.status(412).json({
+            ok: false,
+            error:
+              'بوابة Paymob غير مفعلة بمفاتيح الإنتاج (PAYMOB_API_KEY / PAYMOB_INTEGRATION_ID) — اختر الدفع عبر InstaPay أو فودافون كاش.',
+          });
+          return;
+        }
+        const authRes = await fetch('https://accept.paymob.com/api/auth/tokens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ api_key: apiKey }),
+        });
+        const authData = (await authRes.json()) as { token?: string };
+        if (!authData.token) {
+          res.status(502).json({ ok: false, error: 'تعذر مصادقة Paymob API.' });
+          return;
+        }
+        const ordRes = await fetch('https://accept.paymob.com/api/ecommerce/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            auth_token: authData.token,
+            delivery_needed: false,
+            amount_cents: plan.priceEgp * 100,
+            currency: 'EGP',
+            merchant_order_id: orderId,
+            items: [
+              {
+                name: `Hesba POS - ${plan.labelAr} (${serial})`,
+                amount_cents: plan.priceEgp * 100,
+                quantity: 1,
+              },
+            ],
+          }),
+        });
+        const ordData = (await ordRes.json()) as { id?: number };
+        record.externalTransactionId = String(ordData.id || '');
+        const keyRes = await fetch('https://accept.paymob.com/api/acceptance/payment_keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            auth_token: authData.token,
+            amount_cents: plan.priceEgp * 100,
+            expiration: 3600,
+            order_id: ordData.id,
+            currency: 'EGP',
+            integration_id: integrationId,
+            billing_data: {
+              apartment: 'NA',
+              email: 'billing@hesba-pos.app',
+              floor: 'NA',
+              first_name: customerName,
+              street: 'NA',
+              building: 'NA',
+              phone_number: phone || '+201000000000',
+              shipping_method: 'NA',
+              postal_code: 'NA',
+              city: 'Cairo',
+              country: 'EG',
+              last_name: serial,
+              state: 'Cairo',
+            },
+          }),
+        });
+        const keyData = (await keyRes.json()) as { token?: string };
+        if (keyData.token && iframeId) {
+          paymentUrl = `https://accept.paymob.com/api/acceptance/iframes/${iframeId}?payment_token=${keyData.token}`;
+        }
+      } else if (gateway === 'fawry') {
+        const merchantCode = (process.env.FAWRY_MERCHANT_CODE || '').trim();
+        const securityKey = (process.env.FAWRY_SECURITY_KEY || '').trim();
+        if (!merchantCode || !securityKey) {
+          res.status(412).json({
+            ok: false,
+            error:
+              'بوابة فوري غير مهيأة بمفاتيح التاجر (FAWRY_MERCHANT_CODE / FAWRY_SECURITY_KEY) — استخدم InstaPay أو فودافون كاش.',
+          });
+          return;
+        }
+        const amountStr = plan.priceEgp.toFixed(2);
+        const rawSig = `${merchantCode}${orderId}${serial}${amountStr}${securityKey}`;
+        const signature = crypto.createHash('sha256').update(rawSig).digest('hex');
+        const fawryHost =
+          (process.env.FAWRY_ENV || 'staging') === 'production'
+            ? 'https://www.atfawry.com'
+            : 'https://atfawry.fawrystaging.com';
+        const fResp = await fetch(`${fawryHost}/ECommerceWeb/Fawry/payments/charge`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            merchantCode,
+            merchantRefNum: orderId,
+            customerProfileId: serial,
+            customerMobile: phone || '01000000000',
+            customerName,
+            paymentMethod: 'PAYATFAWRY',
+            amount: amountStr,
+            currencyCode: 'EGP',
+            chargeItems: [
+              { itemId: plan.id, description: `${plan.labelAr} (${serial})`, price: amountStr, quantity: 1 },
+            ],
+            signature,
+          }),
+        });
+        const fData = (await fResp.json().catch(() => ({}))) as { referenceNumber?: string; statusDescription?: string };
+        if (!fResp.ok || !fData.referenceNumber) {
+          res.status(502).json({
+            ok: false,
+            error: fData.statusDescription || 'تعذر إنشاء كود دفع فوري.',
+          });
+          return;
+        }
+        fawryReference = fData.referenceNumber;
+        record.externalTransactionId = fawryReference;
+      }
+
+      const store = readSaasStore();
+      store.orders = [record, ...store.orders].slice(0, 500);
+      writeSaasStoreAtomic(store);
+
+      res.json({
+        ok: true,
+        order: record,
+        paymentUrl,
+        fawryReference,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'تعذر إنشاء طلب الاشتراك.',
+      });
+    }
+  });
+
+  app.post('/api/saas/submit-transfer-proof', (req: Request, res: Response) => {
+    const orderId = String(req.body?.orderId || '').trim();
+    const transferReference = String(req.body?.transferReference || '').trim().slice(0, 80);
+    if (!orderId || transferReference.length < 4) {
+      res.status(400).json({
+        ok: false,
+        error: 'يرجى إدخال رقم العملية / مرجع التحويل بشكل صحيح (4 أحرف على الأقل).',
+      });
+      return;
+    }
+    const store = readSaasStore();
+    const idx = store.orders.findIndex((o) => o.id === orderId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'طلب الاشتراك غير موجود.' });
+      return;
+    }
+    store.orders[idx] = {
+      ...store.orders[idx],
+      transferReference,
+      status: 'awaiting_verification',
+    };
+    writeSaasStoreAtomic(store);
+    res.json({ ok: true, order: store.orders[idx] });
+  });
+
+  app.post('/api/saas/webhook/paymob', (req: Request, res: Response) => {
+    const hmacSecret = (process.env.PAYMOB_HMAC_SECRET || '').trim();
+    if (!hmacSecret) {
+      res.status(503).json({ ok: false, error: 'PAYMOB_HMAC_SECRET not configured' });
+      return;
+    }
+    const receivedHmac = String(req.query.hmac || req.headers['x-paymob-hmac'] || '').toLowerCase();
+    const obj = (req.body?.obj || req.body || {}) as Record<string, unknown>;
+    const orderObj = (obj.order && typeof obj.order === 'object' ? obj.order : {}) as Record<string, unknown>;
+    const srcObj = (obj.source_data && typeof obj.source_data === 'object' ? obj.source_data : {}) as Record<string, unknown>;
+
+    const concatStr = [
+      obj.amount_cents,
+      obj.created_at,
+      obj.currency,
+      obj.error_occured,
+      obj.has_parent_transaction,
+      obj.id,
+      obj.integration_id,
+      obj.is_3d_secure,
+      obj.is_auth,
+      obj.is_capture,
+      obj.is_refunded,
+      obj.is_standalone_payment,
+      obj.is_voided,
+      orderObj.id,
+      obj.owner,
+      obj.pending,
+      srcObj.pan,
+      srcObj.sub_type,
+      srcObj.type,
+      obj.success,
+    ]
+      .map((v) => String(v ?? ''))
+      .join('');
+
+    const expectedHmac = crypto
+      .createHmac('sha512', hmacSecret)
+      .update(concatStr)
+      .digest('hex')
+      .toLowerCase();
+
+    if (
+      receivedHmac.length !== expectedHmac.length ||
+      !crypto.timingSafeEqual(Buffer.from(receivedHmac, 'utf8'), Buffer.from(expectedHmac, 'utf8'))
+    ) {
+      res.status(403).json({ ok: false, error: 'Invalid Paymob HMAC signature' });
+      return;
+    }
+
+    const merchantOrderId = String(orderObj.merchant_order_id || '');
+    const store = readSaasStore();
+    const idx = store.orders.findIndex((o) => o.id === merchantOrderId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'SaaS order not found' });
+      return;
+    }
+
+    const order = store.orders[idx];
+    if (obj.success === true) {
+      const plan = SAAS_PLANS.find((p) => p.id === order.planId) || SAAS_PLANS[2];
+      const signed = signLicenseTokenWithOwnerKey({
+        serial: order.deviceSerial,
+        activityCode: order.activityCode,
+        customerName: order.customerName,
+        days: plan.days,
+      });
+      if (signed.ok && signed.token) {
+        order.status = 'paid';
+        order.paidAtIso = new Date().toISOString();
+        order.signedToken = signed.token;
+        store.devices[order.deviceSerial] = {
+          deviceSerial: order.deviceSerial,
+          activityCode: order.activityCode,
+          customerName: order.customerName,
+          planId: plan.id,
+          planLabel: plan.labelAr,
+          status: 'active',
+          revoked: false,
+          expiresAtIso: signed.expiresAtIso ?? null,
+          signedToken: signed.token,
+          updatedAtIso: new Date().toISOString(),
+        };
+        writeSaasStoreAtomic(store);
+      }
+    } else {
+      order.status = 'failed';
+      writeSaasStoreAtomic(store);
+    }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/saas/device-status', (req: Request, res: Response) => {
+    const serial = String(req.query.deviceSerial || '').trim().toUpperCase();
+    if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(serial)) {
+      res.status(400).json({ ok: false, error: 'Invalid deviceSerial' });
+      return;
+    }
+    const store = readSaasStore();
+    const dev = store.devices[serial];
+    const recentOrder = store.orders.find((o) => o.deviceSerial === serial);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!dev) {
+      res.json({
+        ok: true,
+        found: false,
+        latestOrderStatus: recentOrder?.status || null,
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      found: true,
+      deviceSerial: dev.deviceSerial,
+      status: dev.status,
+      revoked: dev.revoked,
+      planId: dev.planId,
+      planLabel: dev.planLabel,
+      expiresAtIso: dev.expiresAtIso,
+      signedToken: dev.status === 'active' && !dev.revoked ? dev.signedToken : null,
+      latestOrderStatus: recentOrder?.status || null,
+    });
+  });
+
+  app.get('/api/saas/admin/overview', requireVerifiedOwner, (_req: Request, res: Response) => {
+    const store = readSaasStore();
+    const keyStatus = getSigningKeyStatus();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      signingKeyConfigured: keyStatus.signingKeyConfigured,
+      plans: SAAS_PLANS,
+      orders: store.orders,
+      devices: Object.values(store.devices).sort((a, b) =>
+        b.updatedAtIso.localeCompare(a.updatedAtIso)
+      ),
+    });
+  });
+
+  app.post('/api/saas/admin/approve-payment', requireVerifiedOwner, (req: Request, res: Response) => {
+    const orderId = String(req.body?.orderId || '').trim();
+    const store = readSaasStore();
+    const idx = store.orders.findIndex((o) => o.id === orderId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'طلب الاشتراك غير موجود.' });
+      return;
+    }
+    const order = store.orders[idx];
+    const plan = SAAS_PLANS.find((p) => p.id === order.planId) || SAAS_PLANS[2];
+    const signed = signLicenseTokenWithOwnerKey({
+      serial: order.deviceSerial,
+      activityCode: order.activityCode,
+      customerName: order.customerName,
+      days: plan.days,
+    });
+    if (!signed.ok || !signed.token) {
+      res.status(412).json({ ok: false, error: signed.error || 'تعذر توقيع الترخيص.' });
+      return;
+    }
+    order.status = 'paid';
+    order.paidAtIso = new Date().toISOString();
+    order.signedToken = signed.token;
+    store.devices[order.deviceSerial] = {
+      deviceSerial: order.deviceSerial,
+      activityCode: order.activityCode,
+      customerName: order.customerName,
+      planId: plan.id,
+      planLabel: plan.labelAr,
+      status: 'active',
+      revoked: false,
+      expiresAtIso: signed.expiresAtIso ?? null,
+      signedToken: signed.token,
+      updatedAtIso: new Date().toISOString(),
+    };
+    writeSaasStoreAtomic(store);
+    res.json({ ok: true, order, device: store.devices[order.deviceSerial] });
+  });
+
+  app.post('/api/saas/admin/device-status', requireVerifiedOwner, (req: Request, res: Response) => {
+    const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
+    const action = String(req.body?.action || '').trim();
+    const store = readSaasStore();
+    const dev = store.devices[serial];
+    if (!dev) {
+      res.status(404).json({ ok: false, error: 'الجهاز غير مسجل في سجل الاشتراكات.' });
+      return;
+    }
+    if (action === 'suspend') {
+      dev.status = 'suspended';
+      dev.revoked = true;
+    } else if (action === 'reactivate') {
+      dev.status = 'active';
+      dev.revoked = false;
+    } else {
+      res.status(400).json({ ok: false, error: 'إجراء غير صالح (suspend / reactivate).' });
+      return;
+    }
+    dev.updatedAtIso = new Date().toISOString();
+    writeSaasStoreAtomic(store);
+    res.json({ ok: true, device: dev });
+  });
+
+  app.post('/api/saas/admin/renew-device', requireVerifiedOwner, (req: Request, res: Response) => {
+    const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
+    const planId = String(req.body?.planId || 'annual_365') as SaasPlanDef['id'];
+    const activityCode = req.body?.activityCode;
+    const customerName = req.body?.customerName;
+
+    const store = readSaasStore();
+    const existing = store.devices[serial];
+    const plan = SAAS_PLANS.find((p) => p.id === planId) || SAAS_PLANS[2];
+    const resolvedAct = activityCode || existing?.activityCode || 'RST';
+    const resolvedName = customerName || existing?.customerName || 'عميل حِسبة';
+
+    const signed = signLicenseTokenWithOwnerKey({
+      serial,
+      activityCode: resolvedAct,
+      customerName: resolvedName,
+      days: plan.days,
+    });
+    if (!signed.ok || !signed.token) {
+      res.status(412).json({ ok: false, error: signed.error || 'تعذر توقيع كود التجديد.' });
+      return;
+    }
+
+    store.devices[serial] = {
+      deviceSerial: serial,
+      activityCode: normalizeIssueActivityCode(resolvedAct),
+      customerName: resolvedName,
+      planId: plan.id,
+      planLabel: plan.labelAr,
+      status: 'active',
+      revoked: false,
+      expiresAtIso: signed.expiresAtIso ?? null,
+      signedToken: signed.token,
+      updatedAtIso: new Date().toISOString(),
+    };
+    writeSaasStoreAtomic(store);
+    res.json({ ok: true, device: store.devices[serial] });
+  });
+
   // 4. FRONTEND STATIC / VITE MIDDLEWARE
   if (!IS_PROD) {
     const vitePromise = createViteServer({

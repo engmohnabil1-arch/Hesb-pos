@@ -581,13 +581,22 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
       prev.map((p) => {
         if (p.id !== prodId) return p;
         const existing = p.variants || [];
+        let maxIdx = existing.length;
+        for (const v of existing) {
+          const m = String(v.sku || '').match(/-V(\d+)$/i);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (Number.isFinite(n) && n > maxIdx) maxIdx = n;
+          }
+        }
+        const nextNum = maxIdx + 1;
         const basePrice = existing[existing.length - 1]?.price || p.price || 50;
         const nextVar: ProductVariant = {
-          id: `var_${Date.now()}_${existing.length + 1}`,
-          label: existing.length === 0 ? 'وسط' : `حجم ${existing.length + 1}`,
+          id: `var_${Date.now()}_${nextNum}`,
+          label: existing.length === 0 ? 'وسط' : `حجم ${nextNum}`,
           price: basePrice,
           cost: Number((basePrice * (defaultCostPercent / 100)).toFixed(2)),
-          sku: `${p.sku}-V${existing.length + 1}`,
+          sku: `${p.sku}-V${nextNum}`,
         };
         const updatedVars = [...existing, nextVar];
         return {
@@ -609,17 +618,28 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     setProducts((prev) =>
       prev.map((p) => {
         if (p.id !== prodId) return p;
+        const prevNonZero = (p.variants || [])
+          .map((v) => Number(v.price) || 0)
+          .filter((n) => n > 0);
+        const prevMinPrice = prevNonZero.length ? Math.min(...prevNonZero) : 0;
+
         const nextVars = (p.variants || []).map((v) =>
           v.id === variantId ? { ...v, ...patch } : v
         );
-        const minPrice = nextVars.length
-          ? Math.min(...nextVars.map((v) => v.price || 0))
-          : p.price;
+        const nextNonZero = nextVars
+          .map((v) => Number(v.price) || 0)
+          .filter((n) => n > 0);
+        const nextMinPrice = nextNonZero.length ? Math.min(...nextNonZero) : 0;
+
+        const shouldSyncBasePrice =
+          p.price === 0 || (prevMinPrice > 0 && p.price === prevMinPrice);
+
         return {
           ...p,
           variants: nextVars,
           availableSizes: nextVars.map((v) => v.label),
-          price: p.price === 0 ? minPrice : p.price,
+          price:
+            shouldSyncBasePrice && nextMinPrice > 0 ? nextMinPrice : p.price,
         };
       })
     );
@@ -1591,13 +1611,11 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
                       className="max-w-full transition-transform"
                     />
                   ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-xs text-slate-600 gap-2 p-4 text-center">
-                      <FileUp className="h-8 w-8 text-emerald-600" />
-                      <span className="font-bold">{activePreviewPage.fileName}</span>
-                      <span className="text-[11px] text-slate-500">
-                        ملف PDF مرفق للتحليل
-                      </span>
-                    </div>
+                    <iframe
+                      src={activePreviewPage.dataUrl}
+                      title={activePreviewPage.fileName}
+                      className="w-full h-full border-0 rounded bg-white"
+                    />
                   )
                 ) : (
                   <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center px-4">

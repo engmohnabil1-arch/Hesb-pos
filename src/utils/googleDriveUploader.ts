@@ -361,6 +361,104 @@ export async function listDriveFilesInFolder(
   return allFiles;
 }
 
+const LEGACY_BINARY_ARTIFACT_RE = /\.(exe|apk|bat|msi|cmd|vbs)$/i;
+const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+export async function trashDriveFile(
+  accessToken: string,
+  fileId: string,
+  fileName = ''
+): Promise<boolean> {
+  try {
+    await fetchDriveWithRetry(
+      `${DRIVE_FILES_API}/${encodeURIComponent(fileId)}?fields=id,trashed`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ trashed: true }),
+      },
+      `تعذر نقل الملف القديم (${fileName || fileId}) إلى سلة مهملات Google Drive`
+    );
+    return true;
+  } catch (err) {
+    if (err instanceof DriveAuthExpiredError) {
+      throw err;
+    }
+    const status = (err as { driveStatus?: number })?.driveStatus;
+    if (status === 404) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+export interface LegacyDriveCleanupReport {
+  scannedFolders: number;
+  trashedFiles: Array<{
+    id: string;
+    name: string;
+    folderName: string;
+  }>;
+}
+
+/**
+ * Recursively scans a Google Drive folder and moves legacy installer/executable
+ * artifacts (.exe, .apk, .bat, .msi, .cmd, .vbs) and explicitly deprecated filenames
+ * to Google Drive Trash.
+ */
+export async function cleanupLegacyDriveArtifactsInFolder(
+  accessToken: string,
+  rootFolderId: string,
+  rootFolderLabel = 'Root',
+  extraDeprecatedNames: string[] = []
+): Promise<LegacyDriveCleanupReport> {
+  const deprecatedSet = new Set(
+    extraDeprecatedNames.map((n) => n.trim().toLowerCase()).filter(Boolean)
+  );
+  const visitedFolderIds = new Set<string>();
+  const queue: Array<{ id: string; label: string }> = [
+    { id: rootFolderId, label: rootFolderLabel },
+  ];
+  const trashedFiles: LegacyDriveCleanupReport['trashedFiles'] = [];
+  let scannedFolders = 0;
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visitedFolderIds.has(current.id)) continue;
+    visitedFolderIds.add(current.id);
+    scannedFolders += 1;
+
+    const children = await listDriveFilesInFolder(accessToken, current.id);
+    for (const item of children) {
+      if (item.mimeType === DRIVE_FOLDER_MIME) {
+        queue.push({ id: item.id, label: item.name });
+        continue;
+      }
+      const lowerName = item.name.trim().toLowerCase();
+      const isLegacyBinary = LEGACY_BINARY_ARTIFACT_RE.test(lowerName);
+      const isExplicitlyDeprecated = deprecatedSet.has(lowerName);
+      if (!isLegacyBinary && !isExplicitlyDeprecated) continue;
+
+      const trashed = await trashDriveFile(accessToken, item.id, item.name);
+      if (trashed) {
+        trashedFiles.push({
+          id: item.id,
+          name: item.name,
+          folderName: current.label,
+        });
+      }
+    }
+  }
+
+  return {
+    scannedFolders,
+    trashedFiles,
+  };
+}
+
 async function performMultipartUpload(params: {
   accessToken: string;
   folderId: string;

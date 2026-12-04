@@ -30,11 +30,16 @@ import {
   Smartphone,
   BookOpen,
   RefreshCw,
+  FileCheck2,
+  Landmark,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   Order,
   Expense,
   Product,
+  BOMRecipe,
+  ReceiptSettings,
   Currency,
   Dialect,
   AuditLogEntry,
@@ -47,6 +52,9 @@ import {
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsvFile } from '../utils/csv';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
+import { GeneralLedgerView } from './GeneralLedgerView';
+import { EInvoiceQueueView } from './EInvoiceQueueView';
+import { AdvancedAnalyticsPanel } from './AdvancedAnalyticsPanel';
 import {
   addMoney,
   multiplyMoney,
@@ -94,6 +102,8 @@ interface ReportsViewProps {
   orders: Order[];
   expenses: Expense[];
   products: Product[];
+  recipes?: BOMRecipe[];
+  receiptSettings?: ReceiptSettings;
   currency: Currency;
   dialect: Dialect;
   auditLogs?: AuditLogEntry[];
@@ -118,6 +128,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   orders,
   expenses,
   products,
+  recipes = [],
+  receiptSettings,
   currency,
   dialect,
   auditLogs = [],
@@ -160,12 +172,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     | 'audit_log'
     | 'pnl'
     | 'menu_engineering'
+    | 'general_ledger'
+    | 'trial_balance'
+    | 'balance_sheet'
+    | 'einvoice_queue'
+    | 'advanced_analytics'
   >('Enterprise_channels');
 
   React.useEffect(() => {
     if (
       userRole === 'cashier' &&
-      (activeReportSubTab === 'pnl' || activeReportSubTab === 'menu_engineering')
+      (activeReportSubTab === 'pnl' ||
+        activeReportSubTab === 'menu_engineering' ||
+        activeReportSubTab === 'general_ledger' ||
+        activeReportSubTab === 'trial_balance' ||
+        activeReportSubTab === 'balance_sheet' ||
+        activeReportSubTab === 'einvoice_queue' ||
+        activeReportSubTab === 'advanced_analytics')
     ) {
       setActiveReportSubTab('Enterprise_channels');
     }
@@ -1057,11 +1080,42 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             label: 'تحليل ربحية الأصناف',
             icon: PieChart,
           },
+          {
+            id: 'general_ledger',
+            label: 'دفتر الأستاذ والقيد المزدوج',
+            icon: BookOpen,
+          },
+          {
+            id: 'trial_balance',
+            label: 'ميزان المراجعة',
+            icon: Scale,
+          },
+          {
+            id: 'balance_sheet',
+            label: 'المركز المالي والميزانية',
+            icon: Landmark,
+          },
+          {
+            id: 'einvoice_queue',
+            label: 'الفوترة الإلكترونية (ZATCA / ETA)',
+            icon: FileCheck2,
+          },
+          {
+            id: 'advanced_analytics',
+            label: 'تحليلات المخاطر والنفاد والريسبي',
+            icon: ShieldAlert,
+          },
         ]
           .filter(
             (tab) =>
               userRole !== 'cashier' ||
-              (tab.id !== 'pnl' && tab.id !== 'menu_engineering')
+              (tab.id !== 'pnl' &&
+                tab.id !== 'menu_engineering' &&
+                tab.id !== 'general_ledger' &&
+                tab.id !== 'trial_balance' &&
+                tab.id !== 'balance_sheet' &&
+                tab.id !== 'einvoice_queue' &&
+                tab.id !== 'advanced_analytics')
           )
           .map((tab) => {
             const Icon = tab.icon;
@@ -2736,6 +2790,60 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB 9-11: GENERAL LEDGER, TRIAL BALANCE & BALANCE SHEET */}
+      {(activeReportSubTab === 'general_ledger' ||
+        activeReportSubTab === 'trial_balance' ||
+        activeReportSubTab === 'balance_sheet') &&
+        userRole !== 'cashier' && (
+          <GeneralLedgerView
+            key={activeReportSubTab}
+            businessType={businessType}
+            salonGenderMode={salonGenderMode}
+            orders={orders}
+            expenses={expenses}
+            products={products}
+            zReports={zReports}
+            activeBranch={activeBranch}
+            branches={branches}
+            currency={currency}
+            dialect={dialect}
+            initialSubView={
+              activeReportSubTab === 'trial_balance'
+                ? 'trial_balance'
+                : activeReportSubTab === 'balance_sheet'
+                ? 'balance_sheet'
+                : 'journal'
+            }
+          />
+        )}
+
+      {/* TAB 12: LIVE E-INVOICING QUEUE (ZATCA / ETA) */}
+      {activeReportSubTab === 'einvoice_queue' && userRole !== 'cashier' && (
+        <EInvoiceQueueView
+          businessType={businessType}
+          salonGenderMode={salonGenderMode}
+          orders={orders}
+          receiptSettings={receiptSettings}
+          currency={currency}
+          dialect={dialect}
+        />
+      )}
+
+      {/* TAB 13: ADVANCED ANALYTICS (ANOMALIES, DEPLETION, RECIPE BOM PROFIT) */}
+      {activeReportSubTab === 'advanced_analytics' && userRole !== 'cashier' && (
+        <AdvancedAnalyticsPanel
+          orders={orders}
+          products={products}
+          recipes={recipes}
+          auditLogs={auditLogs}
+          zReports={zReports}
+          branchId={branchScope === 'all_branches' ? undefined : activeBranch?.id}
+          branchName={branchScope === 'all_branches' ? undefined : activeBranch?.name}
+          currency={currency}
+          dialect={dialect}
+        />
       )}
 
       {/* 5 RECEIPTS EMAIL VIEWER & BACKGROUND DISPATCH MODAL */}

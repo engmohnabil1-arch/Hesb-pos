@@ -171,7 +171,7 @@ export function buildStandaloneSalesPlaybookHtml(): string {
     H_OPEN,
     '<meta charset="UTF-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
-    T_OPEN + 'دليل الشرح والتسويق للقطاعات الـ 12 — منظومة حِسبة (م. محمد نبيل)' + T_CLOSE,
+    T_OPEN + 'دليل الشرح والتسويق للقطاعات الـ 13 — منظومة حِسبة (م. محمد نبيل)' + T_CLOSE,
     ST_OPEN,
     '* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }',
     'body { background: #F8FAFC; color: #0F172A; padding-bottom: 50px; direction: rtl; text-align: right; }',
@@ -195,7 +195,7 @@ export function buildStandaloneSalesPlaybookHtml(): string {
     B_OPEN,
     '<div class="topbar">',
     '  <div>',
-    '    <div class="topbar-title">دليل الشرح والتسويق للقطاعات الـ 12 (كلام ابن سوق وتجار)</div>',
+    '    <div class="topbar-title">دليل الشرح والتسويق للقطاعات الـ 13 (كلام ابن سوق وتجار)</div>',
     '    <div class="topbar-sub">خاص بـ م. محمد نبيل (01151586158 / 01018657101) — يعمل أوفلاين 100%</div>',
     '  </div>',
     '  <button type="button" class="btn btn-print" onclick="window.print()">طباعة الدليل ورق A4</button>',
@@ -215,7 +215,13 @@ export function buildStandaloneSalesPlaybookHtml(): string {
     'function sendWaById(id) {',
     '  var el = document.getElementById(id); if (!el) return;',
     '  var txt = (el.textContent || "") + "\\n\\nللتجربة والتعاقد: م. محمد نبيل (01151586158)";',
-    '  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");',
+    '  var a = document.createElement("a");',
+    '  a.href = "https://wa.me/?text=" + encodeURIComponent(txt);',
+    '  a.target = "_blank";',
+    '  a.rel = "noopener noreferrer";',
+    '  document.body.appendChild(a);',
+    '  a.click();',
+    '  setTimeout(function(){ if (a.parentNode) a.parentNode.removeChild(a); }, 500);',
     '}',
     S_CLOSE,
     B_CLOSE,
@@ -425,6 +431,7 @@ export type StandaloneBundleTarget =
 export interface StandaloneBundleBuildOptions {
   explicitIdToken?: string;
   customStoreName?: string;
+  storeCloudCode?: string;
   embeddedLicenseToken?: string;
   preloadedCoreHtml?: string;
   preloadedMenu?: HesbaMenuCatalogPackage | null;
@@ -903,6 +910,7 @@ export async function buildStandaloneBundleHtmlString(
     embeddedSerial || 'HSB-2026-PRO1'
   );
   const customStoreTrimmed = (options?.customStoreName || '').trim();
+  const storeCloudCodeTrimmed = (options?.storeCloudCode || '').trim().toUpperCase();
   const FALLBACK_SHARED_ORIGIN =
     'https://ais-pre-fw4jzyyu2vlmtlgfoaofml-229341283976.europe-west3.run.app';
   const runtimeOrigin =
@@ -930,6 +938,7 @@ export async function buildStandaloneBundleHtmlString(
     '  var embeddedSerial = ' + JSON.stringify(embeddedSerial) + ';',
     '  var embeddedLic = ' + JSON.stringify(embeddedLicRaw) + ';',
     '  var embeddedBridgeTok = ' + JSON.stringify(bundleBridgeToken) + ';',
+    '  var storeCloudCodeSeed = ' + JSON.stringify(storeCloudCodeTrimmed) + ';',
     '  var preloadedMenuObj = ' + preloadedMenuSafeJson + ';',
     '  if (preloadedMenuObj) window.__HESBA_PRELOADED_MENU__ = preloadedMenuObj;',
     '  window.__HESBA_LICENSE_PUBLIC_KEY__ = ' + JSON.stringify(activeLicensePubKeyHex) + ';',
@@ -937,6 +946,7 @@ export async function buildStandaloneBundleHtmlString(
     '  window.__HESBA_SHARED_ORIGIN__ = ' + JSON.stringify(sharedOrigin) + ';',
     '  if (embeddedSerial) memStore["hisba_device_serial_v1"] = embeddedSerial;',
     '  if (embeddedBridgeTok) memStore["hisba_bridge_auth_token_v1"] = embeddedBridgeTok;',
+    '  if (storeCloudCodeSeed) memStore["hisba_store_cloud_code_v1"] = storeCloudCodeSeed;',
     '  if (embeddedLic) {',
     '    memStore["hisba_license_record_v2"] = embeddedLic;',
     '    memStore["hisba_license_record_v2_' + resolvedActivity + '"] = embeddedLic;',
@@ -954,6 +964,9 @@ export async function buildStandaloneBundleHtmlString(
     '  try {',
     '    if (embeddedBridgeTok && !localStorage.getItem("hisba_bridge_auth_token_v1")) {',
     '      localStorage.setItem("hisba_bridge_auth_token_v1", embeddedBridgeTok);',
+    '    }',
+    '    if (storeCloudCodeSeed) {',
+    '      localStorage.setItem("hisba_store_cloud_code_v1", storeCloudCodeSeed);',
     '    }',
     '    if (embeddedSerial) {',
     '      localStorage.setItem("hisba_device_serial_v1", embeddedSerial);',
@@ -1214,25 +1227,34 @@ export async function downloadExternalPcTestKitZip(
     preloadedCoreHtml,
   };
 
-  const [fullBundle, posBundle, adminBundle, kdsBundle] =
-    await Promise.all([
-      buildStandaloneBundleHtmlString('full', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-      buildStandaloneBundleHtmlString('pos', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-      buildStandaloneBundleHtmlString('admin', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-      buildStandaloneBundleHtmlString('kds', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
-    ]);
-
+  const resolvedActivityForKit =
+    !explicitActivity || explicitActivity === 'general_commercial'
+      ? 'restaurant_cafe'
+      : explicitActivity;
+  const resolvedMeta =
+    ACTIVITY_SHORT_META[resolvedActivityForKit] || ACTIVITY_SHORT_META.restaurant_cafe;
   const hasKds =
-    fullBundle.actMeta.code === 'RST' ||
-    fullBundle.actMeta.code === 'CAF' ||
-    fullBundle.actMeta.code === 'SWT' ||
-    fullBundle.actMeta.code === 'MIL';
+    resolvedMeta.code === 'RST' ||
+    resolvedMeta.code === 'CAF' ||
+    resolvedMeta.code === 'SWT' ||
+    resolvedMeta.code === 'MIL';
 
+  const [fullBundle, posBundle, adminBundle, kdsBundle] = await Promise.all([
+    buildStandaloneBundleHtmlString('full', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
+    buildStandaloneBundleHtmlString('pos', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
+    buildStandaloneBundleHtmlString('admin', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts),
+    hasKds
+      ? buildStandaloneBundleHtmlString('kds', explicitActivity, cleanEmptyMode, salonGenderMode, sharedOpts)
+      : Promise.resolve(null),
+  ]);
+
+  const cleanStoreCode = (options?.storeCloudCode || '').trim().toUpperCase();
   const encoder = new TextEncoder();
   const guideLines = [
     '====================================================================',
     '  منظومة حِسبة الذكية — حزمة التشغيل الأوفلاين على أي جهاز',
     `  القطاع المجهز: ${fullBundle.actMeta.labelAr} (${fullBundle.actMeta.code})`,
+    ...(cleanStoreCode ? [`  كود ربط المتجر السحابي المدمج: ${cleanStoreCode}`] : []),
     '====================================================================',
     '',
     'أولاً: تشغيل البرنامج مباشرة بدون إنترنت:',
@@ -1272,7 +1294,7 @@ export async function downloadExternalPcTestKitZip(
       name: `1-Offline-Apps/${adminBundle.fileName}`,
       content: encoder.encode(adminBundle.rawHtml),
     },
-    ...(hasKds
+    ...(kdsBundle
       ? [
           {
             name: `1-Offline-Apps/${kdsBundle.fileName}`,

@@ -24,7 +24,16 @@ import {
   Flame,
   Monitor,
   AlertTriangle,
+  QrCode,
+  Bell,
+  ChefHat,
 } from 'lucide-react';
+import {
+  QrSelfOrderRequest,
+  readQrSelfOrders,
+  subscribeToQrOrders,
+  updateQrSelfOrderStatus,
+} from '../utils/qrOrderBridge';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
@@ -68,7 +77,7 @@ import {
 } from '../types';
 import { resolveResolvedCategories } from '../utils/menuCatalogPackage';
 import { normalizeLang } from '../utils/i18n';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatWhatsappPhoneIntl } from '../utils/formatters';
 import { ProductGrid } from './pos/ProductGrid';
 import { Cart } from './pos/Cart';
 import { Payment } from './pos/Payment';
@@ -345,6 +354,31 @@ export const PosView: React.FC<PosViewProps> = ({
   const [showDiscountPanel, setShowDiscountPanel] = useState(false);
   const [showHeldOrdersModal, setShowHeldOrdersModal] = useState(false);
   const [showMorePaymentMethods, setShowMorePaymentMethods] = useState(false);
+
+  // Interactive QR Self-Orders Queue (Synced from Table QR Menus)
+  const [incomingQrOrders, setIncomingQrOrders] = useState<QrSelfOrderRequest[]>(() =>
+    readQrSelfOrders(businessType, propSalonGenderMode)
+  );
+  const [isQrOrdersModalOpen, setIsQrOrdersModalOpen] = useState(false);
+  const [activeQrOrderId, setActiveQrOrderId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const refresh = () => {
+      setIncomingQrOrders(readQrSelfOrders(businessType, propSalonGenderMode));
+    };
+    refresh();
+    return subscribeToQrOrders(refresh);
+  }, [businessType, propSalonGenderMode]);
+
+  const activeQrQueue = incomingQrOrders.filter(
+    (q) =>
+      q.status !== 'completed' &&
+      q.status !== 'cancelled' &&
+      (!q.branchName || q.branchName === currentBranch.name)
+  );
+  const pendingQrCount = activeQrQueue.filter(
+    (q) => q.status === 'pending_cashier' || q.waiterCalled || q.billRequested
+  ).length;
 
   // Cloud Kitchen Multi-Brand State
   const [selectedVirtualBrandId, setSelectedVirtualBrandId] = useState<string>('all');
@@ -1755,6 +1789,15 @@ export const PosView: React.FC<PosViewProps> = ({
         return;
       }
 
+      if (activeQrOrderId) {
+        updateQrSelfOrderStatus(activeQrOrderId, 'completed', {
+          linkedOrderNumber: newOrder.orderNumber,
+          businessType,
+          salonGenderMode: propSalonGenderMode,
+        });
+        setActiveQrOrderId(null);
+      }
+
       if (discountAmount > 0 && emitAuditLog) {
         emitAuditLog({
           actionType: 'discount_applied',
@@ -2180,6 +2223,22 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => setIsQrOrdersModalOpen(true)}
+              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                pendingQrCount > 0
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm animate-pulse'
+                  : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
+              }`}
+              title={isEn ? 'Live QR Self-Orders' : 'طلبات QR الذاتية من الطاولات'}
+            >
+              <QrCode className={`h-4 w-4 shrink-0 ${pendingQrCount > 0 ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
+              <span className="font-mono tabular-nums">
+                {isEn ? `QR Orders (${activeQrQueue.length})` : `طلبات QR (${activeQrQueue.length})`}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
@@ -3632,6 +3691,7 @@ export const PosView: React.FC<PosViewProps> = ({
         currency={currency}
         dialect={dialect}
         businessType={businessType}
+        salonGenderMode={salonGenderMode}
         canViewCustomerDatabase={canCashierViewCustomerDb}
         loyaltyCustomers={loyaltyCustomers}
         onAddLoyaltyCustomer={(newCust) =>
@@ -4780,7 +4840,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                           {/* Button 3: Direct WhatsApp Reminder */}
                           <a
-                            href={`https://wa.me/2${bk.phone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                            href={`https://wa.me/${formatWhatsappPhoneIntl(bk.phone)}?text=${encodeURIComponent(
                               `أهلاً بك ${bk.clientName}\nتأكيد حجز (${bk.serviceTitle}) مع (${bk.stylist})\nالموعد: ${bk.appointmentDate}\nالإجمالي: ${bk.totalPrice} ج.م | العربون المدفوع: ${bk.depositPaid} ج.م | المتبقي: ${remainingAmount} ج.م\nفي انتظار تشريفكم!`
                             )}`}
                             target="_blank"
@@ -5115,6 +5175,176 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
         );
       })()}
+
+      {/* Live QR Customer Self-Orders Inbox Modal */}
+      {isQrOrdersModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-5"
+          onClick={() => setIsQrOrdersModalOpen(false)}
+          dir="rtl"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="طلبات QR الذاتية الواردة من العملاء"
+            className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="h-9 w-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+                  <QrCode className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold">طلبات المنيو التفاعلي (QR) الواردة</h3>
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    اعتماد فوري لإرسال البون للمطبخ والطاولة أو تحميله للكاشير للتحصيل
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="إغلاق"
+                onClick={() => setIsQrOrdersModalOpen(false)}
+                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {activeQrQueue.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[var(--md-sys-color-on-surface-variant)] font-semibold">
+                  لا توجد طلبات QR جديدة أو قيد التحضير حالياً.
+                </div>
+              ) : (
+                activeQrQueue.map((qr) => (
+                  <div
+                    key={qr.id}
+                    className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-full bg-[#0F172A] text-white">
+                          {qr.qrOrderNumber}
+                        </span>
+                        <span className="text-xs font-extrabold">
+                          {qr.tableNumber ? qr.tableNumber : 'تيك أواي'}
+                          {qr.customerName ? ` · ${qr.customerName}` : ''}
+                        </span>
+                        {qr.waiterCalled && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold flex items-center gap-1">
+                            <Bell className="h-3 w-3" />
+                            نداء ويتر
+                          </span>
+                        )}
+                        {qr.billRequested && (
+                          <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-bold">
+                            طلب الشيك
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono font-extrabold text-sm text-emerald-700 dark:text-emerald-400">
+                        {formatCurrency(qr.total, currency, dialect)}
+                      </span>
+                    </div>
+
+                    {qr.items.length > 0 && (
+                      <div className="space-y-1 bg-[var(--md-sys-color-surface-container-lowest)] rounded-xl border border-[var(--md-sys-color-outline-variant)] p-2.5 text-xs">
+                        {qr.items.map((it, idx) => (
+                          <div key={idx} className="flex items-center justify-between">
+                            <span className="font-semibold">
+                              {it.quantity}× {getCartItemDisplayTitle(it)}
+                            </span>
+                            <span className="font-mono text-[var(--md-sys-color-on-surface-variant)]">
+                              {formatCurrency(multiplyMoney(getCartItemUnitPrice(it), it.quantity), currency, dialect)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {qr.notes && (
+                      <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        ملاحظات: {qr.notes}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {qr.items.length > 0 && qr.status === 'pending_cashier' && onHoldTableOrder && tables.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const matchedTable =
+                              tables.find(
+                                (t) =>
+                                  qr.tableNumber &&
+                                  (qr.tableNumber.includes(t.tableNumber) ||
+                                    t.tableNumber === qr.tableNumber)
+                              ) ||
+                              tables.find((t) => t.status === 'available') ||
+                              tables[0];
+                            if (matchedTable) {
+                              onHoldTableOrder(
+                                matchedTable.id,
+                                qr.items,
+                                2,
+                                qr.customerName || qr.qrOrderNumber
+                              );
+                            }
+                            updateQrSelfOrderStatus(qr.id, 'sent_to_kitchen', {
+                              linkedOrderNumber:
+                                matchedTable?.activeOrder?.orderNumber || qr.qrOrderNumber,
+                              businessType,
+                              salonGenderMode: propSalonGenderMode,
+                            });
+                          }}
+                          className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <ChefHat className="h-3.5 w-3.5" />
+                          <span>اعتماد وإرسال للمطبخ والطاولة</span>
+                        </button>
+                      )}
+
+                      {qr.items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCart(qr.items);
+                            setOrderType(qr.orderType);
+                            setCustomerName(qr.customerName || '');
+                            setCustomerPhone(qr.customerPhone || '');
+                            setActiveQrOrderId(qr.id);
+                            setIsQrOrdersModalOpen(false);
+                            setMobilePosTab('cart');
+                          }}
+                          className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <ShoppingBag className="h-3.5 w-3.5" />
+                          <span>فتح في الكاشير للتحصيل</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateQrSelfOrderStatus(qr.id, qr.items.length === 0 ? 'completed' : 'cancelled', {
+                            businessType,
+                            salonGenderMode: propSalonGenderMode,
+                          })
+                        }
+                        className="h-9 px-3 rounded-full border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      >
+                        {qr.items.length === 0 ? 'تمت الاستجابة' : 'إلغاء الطلب'}
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Shift X-Report Modal */}
       <ShiftXReportModal

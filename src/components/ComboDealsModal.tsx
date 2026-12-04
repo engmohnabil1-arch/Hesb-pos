@@ -22,9 +22,13 @@ import {
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import {
-  notifySectorHubChanged,
-  readEncryptedOrPlainHubState,
+  readSectorScopedHubState,
+  writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
+import {
+  isDemoTransactionsClearedFor,
+  isResetInProgress,
+} from '../services/resetService';
 
 export interface LoyaltyCustomerAccount {
   id: string;
@@ -88,6 +92,7 @@ interface ComboDealsModalProps {
   currency: Currency;
   dialect: Dialect;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: 'men_barber' | 'women_salon' | 'both';
   canViewCustomerDatabase?: boolean;
   loyaltyCustomers: LoyaltyCustomerAccount[];
   onAddLoyaltyCustomer: (customer: LoyaltyCustomerAccount) => void;
@@ -124,6 +129,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
   currency,
   dialect,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   canViewCustomerDatabase = true,
   loyaltyCustomers,
   onAddLoyaltyCustomer,
@@ -207,26 +213,35 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     ];
   }, [businessType]);
 
-  const [timedPromos, setTimedPromos] = useState<TimedPromoCampaign[]>(() => {
-    try {
-      const saved = localStorage.getItem(`hesba_timed_promos_${businessType}`);
-      if (saved) return JSON.parse(saved);
-    } catch (_e) {}
+  const resolveInitialTimedPromos = (): TimedPromoCampaign[] => {
+    const saved = readSectorScopedHubState<TimedPromoCampaign[] | null>(
+      'hesba_timed_promos',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) return saved;
+    if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) return [];
     return defaultTimedPromos;
-  });
+  };
+
+  const [timedPromos, setTimedPromos] = useState<TimedPromoCampaign[]>(resolveInitialTimedPromos);
 
   React.useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`hesba_timed_promos_${businessType}`);
-      if (saved) {
-        setTimedPromos(JSON.parse(saved));
-      } else {
-        setTimedPromos(defaultTimedPromos);
-      }
-    } catch (_e) {
+    const saved = readSectorScopedHubState<TimedPromoCampaign[] | null>(
+      'hesba_timed_promos',
+      businessType,
+      null,
+      salonGenderMode
+    );
+    if (Array.isArray(saved)) {
+      setTimedPromos(saved);
+    } else if (isDemoTransactionsClearedFor(businessType, salonGenderMode)) {
+      setTimedPromos([]);
+    } else {
       setTimedPromos(defaultTimedPromos);
     }
-  }, [businessType, defaultTimedPromos]);
+  }, [businessType, salonGenderMode, defaultTimedPromos]);
 
   const [newPromoTitle, setNewPromoTitle] = useState('');
   const [newPromoDisc, setNewPromoDisc] = useState<number>(10);
@@ -247,11 +262,9 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     };
     const next = [created, ...timedPromos];
     setTimedPromos(next);
-    try {
-      const promoKey = `hesba_timed_promos_${businessType}`;
-      localStorage.setItem(promoKey, JSON.stringify(next));
-      notifySectorHubChanged(promoKey);
-    } catch (_e) {}
+    if (!isResetInProgress()) {
+      writeSectorScopedHubState('hesba_timed_promos', businessType, next, salonGenderMode);
+    }
     setNewPromoTitle('');
     setNewPromoDisc(10);
   };
@@ -261,24 +274,24 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
       p.id === id ? { ...p, isActive: !p.isActive } : p
     );
     setTimedPromos(next);
-    try {
-      const promoKey = `hesba_timed_promos_${businessType}`;
-      localStorage.setItem(promoKey, JSON.stringify(next));
-      notifySectorHubChanged(promoKey);
-    } catch (_e) {}
+    if (!isResetInProgress()) {
+      writeSectorScopedHubState('hesba_timed_promos', businessType, next, salonGenderMode);
+    }
   };
 
   React.useEffect(() => {
     const onHubsUpdated = () => {
-      const nextPromos = readEncryptedOrPlainHubState<TimedPromoCampaign[] | null>(
-        `hesba_timed_promos_${businessType}`,
-        null
+      const nextPromos = readSectorScopedHubState<TimedPromoCampaign[] | null>(
+        'hesba_timed_promos',
+        businessType,
+        null,
+        salonGenderMode
       );
       if (Array.isArray(nextPromos)) setTimedPromos(nextPromos);
     };
     window.addEventListener('hesba-hubs-updated', onHubsUpdated);
     return () => window.removeEventListener('hesba-hubs-updated', onHubsUpdated);
-  }, [businessType]);
+  }, [businessType, salonGenderMode]);
 
   // Custom Combo Builder State
   const [customItem1Id, setCustomItem1Id] = useState<string>(products[0]?.id || '');

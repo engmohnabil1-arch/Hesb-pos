@@ -1,4 +1,5 @@
 import { Product, Order } from '../types';
+import { isOrderCountableSale } from './accountingEngine';
 
 export interface BurnRateProductInsight {
   productId: string;
@@ -33,11 +34,11 @@ export function analyzeBusinessAdvisor(
   products: Product[],
   orders: Order[]
 ): BusinessAdvisorReport {
-  // 1. Calculate sales per product in recent orders
+  // 1. Calculate sales per product in countable completed orders
   const productSalesMap = new Map<string, number>();
 
   orders.forEach((o) => {
-    if (o.status !== 'refunded') {
+    if (isOrderCountableSale(o)) {
       o.items.forEach((item) => {
         const id = item.product.id;
         const current = productSalesMap.get(id) || 0;

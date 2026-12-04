@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Smartphone,
   Square,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -47,10 +48,12 @@ import {
   publishCloudLicenseForOwner,
   setCloudLicenseRevokedForOwner,
   signInForGoogleDrive,
+  signInWithGoogleCloud,
   signOutCloud,
   type User,
 } from '../utils/firebaseSync';
 import {
+  cleanupLegacyDriveArtifactsInFolder,
   DriveAuthExpiredError,
   findDriveFolderIfExists,
   findOrCreateDriveFolder,
@@ -147,8 +150,37 @@ interface UploadLogItem {
   id: string;
   sectorCode: string;
   fileName: string;
-  status: 'uploaded' | 'updated' | 'error';
+  status: 'uploaded' | 'updated' | 'trashed' | 'error';
   message?: string;
+}
+
+const DEPRECATED_DRIVE_FILENAMES = [
+  'برنامج-تفعيل-البرنامج-للمالك (Hesba-Private-Authority).html',
+];
+
+async function copyTextSafely(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 function withUtf8Bom(text: string): Uint8Array {
@@ -168,9 +200,9 @@ function buildSectorDriveReadme(variant: SectorUploadVariant): string {
     '====================================================================',
     '',
     '1) التشغيل المباشر على أي كمبيوتر بدون إنترنت:',
-    `   - افتح ملف ${variant.activityId} للنظام الكامل في المتصفح.`,
-    '   - أو افتح نسخة الكاشير فقط لتسليمها للموظفين دون صلاحيات الإدارة.',
-    '   - أو افتح نسخة الإدارة والمالك لمتابعة التقارير والمخزن.',
+    `   - افتح ملف Hesba-Full-System-${variant.code}.html للنظام الكامل في المتصفح.`,
+    `   - أو افتح ملف Hesba-Cashier-POS-${variant.code}.html لتسليم الكاشير للموظفين دون صلاحيات الإدارة.`,
+    `   - أو افتح ملف Hesba-Owner-Admin-${variant.code}.html للإدارة والمالك لمتابعة التقارير والمخزن.`,
     '',
     '2) التفعيل والترخيص الآمن بدون إنترنت:',
     '   - عند التشغيل على جهاز جديد سيظهر سيريال فريد للجهاز.',
@@ -329,6 +361,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
   const [confirmDriveModalOpen, setConfirmDriveModalOpen] = useState<boolean>(false);
   const [isUploadingToDrive, setIsUploadingToDrive] = useState<boolean>(false);
+  const [isCleaningDrive, setIsCleaningDrive] = useState<boolean>(false);
   const [uploadErrorBanner, setUploadErrorBanner] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState<{
     done: number;
@@ -409,6 +442,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
         setAuthUser(null);
         setDriveAccessToken(null);
         if (reason) setAuthError(reason);
+      },
+      (user) => {
+        setAuthReady(true);
+        setAuthError('');
+        setAuthUser(user);
+        setDriveAccessToken(null);
       }
     );
     return () => unsub();
@@ -427,6 +466,29 @@ export const OwnerDriveSyncApp: React.FC = () => {
     } catch (err) {
       setAuthError(
         formatFirebaseAuthErrorAr(err) || 'تعذر تسجيل الدخول ومنح صلاحية Google Drive.'
+      );
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleOwnerStudioOnlySignIn = async () => {
+    setAuthError('');
+    setIsSigningIn(true);
+    try {
+      const user = await signInWithGoogleCloud();
+      if (!isVerifiedOwnerUser(user)) {
+        const attempted = user.email || 'غير معروف';
+        await signOutCloud();
+        setAuthError(
+          `مرفوض أمنياً: الحساب (${attempted}) غير مطابق لحساب المالك (${OWNER_ALLOWED_EMAIL}).`
+        );
+        return;
+      }
+      setAuthUser(user);
+    } catch (err) {
+      setAuthError(
+        formatFirebaseAuthErrorAr(err) || 'تعذر تسجيل الدخول بحساب المالك.'
       );
     } finally {
       setIsSigningIn(false);
@@ -655,9 +717,11 @@ export const OwnerDriveSyncApp: React.FC = () => {
   }, [authUser, showToast]);
 
   useEffect(() => {
-    if (authUser && isVerifiedOwnerUser(authUser) && driveAccessToken) {
+    if (authUser && isVerifiedOwnerUser(authUser)) {
       refreshVaultBackendStatus().then((status) => {
-        checkDriveReleaseManifest(status);
+        if (driveAccessToken && isDriveAccessTokenLikelyValid()) {
+          checkDriveReleaseManifest(status);
+        }
       });
       if (activeTab === 'cloud_licenses') {
         refreshCloudLedger();
@@ -665,6 +729,71 @@ export const OwnerDriveSyncApp: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser, driveAccessToken, activeTab]);
+
+  const handleCleanupLegacyDriveFiles = async () => {
+    const token =
+      driveAccessToken && isDriveAccessTokenLikelyValid()
+        ? driveAccessToken
+        : getCachedDriveAccessToken();
+    if (!token) {
+      showToast('err', 'يرجى ربط حساب Google Drive أولاً لتنظيف الملفات القديمة.');
+      return;
+    }
+    const targetName = releaseFolderName.trim();
+    if (!targetName) {
+      showToast('err', 'يرجى تحديد اسم المجلد الرئيسي على Google Drive أولاً.');
+      return;
+    }
+    setIsCleaningDrive(true);
+    try {
+      const rootFolder = await findDriveFolderIfExists(token, targetName);
+      if (!rootFolder) {
+        showToast('err', `لم يتم العثور على المجلد «${targetName}» في Google Drive.`);
+        return;
+      }
+      setDriveFolderUrl(rootFolder.webViewLink);
+      const report = await cleanupLegacyDriveArtifactsInFolder(
+        token,
+        rootFolder.id,
+        rootFolder.name,
+        DEPRECATED_DRIVE_FILENAMES
+      );
+      if (report.trashedFiles.length === 0) {
+        showToast(
+          'ok',
+          `تم فحص ${report.scannedFolders} مجلد على Drive — لا توجد أي ملفات قديمة (.exe/.apk/.bat).`
+        );
+      } else {
+        setUploadLogs((prev) => [
+          ...report.trashedFiles.map((tf, i) => ({
+            id: `trash-${Date.now()}-${i}`,
+            sectorCode: 'CLEAN',
+            fileName: `${tf.folderName}/${tf.name}`,
+            status: 'trashed' as const,
+            message: 'نُقل إلى سلة مهملات Drive',
+          })),
+          ...prev,
+        ]);
+        showToast(
+          'ok',
+          `تم حذف ${report.trashedFiles.length} ملف قديم من Google Drive بنجاح!`
+        );
+      }
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearCachedDriveAccessToken();
+        setDriveAccessToken(null);
+        showToast('err', err.message);
+      } else {
+        showToast(
+          'err',
+          err instanceof Error ? err.message : 'تعذر فحص وتنظيف ملفات Google Drive.'
+        );
+      }
+    } finally {
+      setIsCleaningDrive(false);
+    }
+  };
 
   const selectedVariants = useMemo(
     () =>
@@ -679,7 +808,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
     const folders: string[] = ['المجلد الرئيسي (دليل البدء السريع + بيان التحديث)'];
 
     if (includeAuthorityConsole) {
-      totalFiles += 3; // Arabic-named Authority HTML + Hesba-Private-Authority.html + README
+      totalFiles += 2; // Hesba-Private-Authority.html + README-Owner-Key-Security.txt
       folders.push('00 - أداة التفعيل المعزولة للمالك');
     }
     if (includeSalesTools) {
@@ -710,6 +839,14 @@ export const OwnerDriveSyncApp: React.FC = () => {
   };
 
   const handleOpenDriveConfirm = () => {
+    const token =
+      driveAccessToken && isDriveAccessTokenLikelyValid()
+        ? driveAccessToken
+        : getCachedDriveAccessToken();
+    if (!token) {
+      showToast('err', 'يرجى ربط صلاحية Google Drive أولاً من بطاقة الربط أعلى هذا التبويب.');
+      return;
+    }
     if (!releaseFolderName.trim()) {
       showToast('err', 'يرجى كتابة اسم المجلد الرئيسي على Google Drive أولاً.');
       return;
@@ -823,6 +960,25 @@ export const OwnerDriveSyncApp: React.FC = () => {
       const rootFolder = await findOrCreateDriveFolder(token, releaseFolderName.trim());
       setDriveFolderUrl(rootFolder.webViewLink);
 
+      updateStepProgress('جاري فحص وتنظيف أي ملفات قديمة (.exe/.apk/.bat) أو مكررة على Drive...');
+      const cleanupReport = await cleanupLegacyDriveArtifactsInFolder(
+        token,
+        rootFolder.id,
+        rootFolder.name,
+        DEPRECATED_DRIVE_FILENAMES
+      );
+      if (cleanupReport.trashedFiles.length > 0) {
+        cleanupReport.trashedFiles.forEach((tf, idx) => {
+          pushLog({
+            id: `cleanup-${Date.now()}-${idx}`,
+            sectorCode: 'CLEAN',
+            fileName: `${tf.folderName}/${tf.name}`,
+            status: 'trashed',
+            message: 'تمت إزالة ملف قديم/مكرر إلى سلة المهملات',
+          });
+        });
+      }
+
       const rootExistingFiles = await listDriveFilesInFolder(token, rootFolder.id);
       const rootExistingMap = new Map(rootExistingFiles.map((f) => [f.name, f.id]));
 
@@ -838,7 +994,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
         });
       }
 
-      // 1. Authority Console Folder
+      // 1. Authority Console Folder (Single canonical file + README)
       let uploadedAuthorityFolderUrl: string | undefined;
       if (includeAuthorityConsole && !abortUploadRef.current) {
         const authBytes = await fetchPrivateAuthorityConsoleBytes(idToken);
@@ -850,15 +1006,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
         uploadedAuthorityFolderUrl = authFolder.webViewLink;
         const existingFiles = await listDriveFilesInFolder(token, authFolder.id);
         const existingMap = new Map(existingFiles.map((f) => [f.name, f.id]));
-
-        await uploadWithMap({
-          folderId: authFolder.id,
-          existingMap,
-          fileName: 'برنامج-تفعيل-البرنامج-للمالك (Hesba-Private-Authority).html',
-          mimeType: 'text/html; charset=utf-8',
-          data: authBytes,
-          sectorCode: 'OWNER-AUTH',
-        });
 
         await uploadWithMap({
           folderId: authFolder.id,
@@ -1087,10 +1234,10 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
   const handleCopyText = useCallback(
     async (text: string, label: string) => {
-      try {
-        await navigator.clipboard.writeText(text);
+      const ok = await copyTextSafely(text);
+      if (ok) {
         showToast('ok', `تم نسخ ${label} بنجاح.`);
-      } catch {
+      } else {
         showToast('err', 'تعذر النسخ التلقائي — يرجى النسخ يدوياً.');
       }
     },
@@ -1312,27 +1459,14 @@ export const OwnerDriveSyncApp: React.FC = () => {
 
   const handleCopyVaultToken = async () => {
     if (!vaultGenToken) return;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(vaultGenToken);
-      } else {
-        throw new Error('fallback');
-      }
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = vaultGenToken;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-      } catch {}
-      document.body.removeChild(ta);
+    const ok = await copyTextSafely(vaultGenToken);
+    if (ok) {
+      setVaultGenCopied(true);
+      setTimeout(() => setVaultGenCopied(false), 2200);
+      showToast('ok', 'تم نسخ كود التفعيل بنجاح.');
+    } else {
+      showToast('err', 'تعذر النسخ التلقائي — حدد الكود وانسخه يدوياً.');
     }
-    setVaultGenCopied(true);
-    setTimeout(() => setVaultGenCopied(false), 2200);
-    showToast('ok', 'تم نسخ كود التفعيل بنجاح.');
   };
 
   const handleDownloadVaultHesbalic = () => {
@@ -1492,7 +1626,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
     );
   }
 
-  if (!authUser || !isVerifiedOwnerUser(authUser) || !driveAccessToken) {
+  if (!authUser || !isVerifiedOwnerUser(authUser)) {
     return (
       <div
         dir="rtl"
@@ -1521,7 +1655,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               <span>خزنة المالك المحمية وصلاحية Google Drive الآمنة</span>
             </div>
             <p>
-              سجّل الدخول بحسابك الرسمي لربط Google Drive وتجهيز نسخ القطاعات الـ ١٢ وأدوات التفعيل مباشرة إلى حسابك الشخصي:
+              سجّل الدخول بحسابك الرسمي لربط Google Drive وتجهيز نسخ القطاعات الـ ١٣ وأدوات التفعيل وإدارة التراخيص السحابية:
             </p>
             <div
               dir="ltr"
@@ -1584,6 +1718,16 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     : 'دخول المالك وربط Google Drive'}
                 </span>
               </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSigningIn}
+              onClick={handleOwnerStudioOnlySignIn}
+              className="w-full h-10 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+              <span>دخول الاستوديو السريع بدون صلاحية Drive (التراخيص والنسخ والمنيو)</span>
             </button>
 
             <a
@@ -1686,9 +1830,54 @@ export const OwnerDriveSyncApp: React.FC = () => {
           </div>
         )}
 
+        {!isLoadingVaultStatus && vaultStatusError && (
+          <div className="rounded-xl px-4 py-3 border border-rose-300 bg-rose-50 text-rose-950 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>تنبيه الخزنة المحمية: {vaultStatusError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void refreshVaultBackendStatus()}
+              className="px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-900 hover:bg-rose-100 cursor-pointer"
+            >
+              إعادة الفحص
+            </button>
+          </div>
+        )}
+
         {/* ================= TAB 1: GOOGLE DRIVE BATCH SYNC ================= */}
         {activeTab === 'drive_sync' && (
           <div className="space-y-6">
+            {(!driveAccessToken || !isDriveAccessTokenLikelyValid()) && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-amber-950">
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-sm font-extrabold">
+                      جلسة Google Drive غير متصلة بعد في هذه النافذة
+                    </div>
+                    <p className="text-xs mt-0.5 opacity-90">
+                      باقي التبويبات (التراخيص، النسخ المخصصة، وتحويل المنيو) تعمل مباشرة الآن. للرفع أو التنظيف على Google Drive اضغط زر الربط:
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={handleGoogleDriveSignIn}
+                  className="h-10 px-4 rounded-xl bg-[#050C0A] hover:bg-slate-900 text-emerald-300 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {isSigningIn ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FolderUp className="h-4 w-4" />
+                  )}
+                  <span>ربط صلاحية Google Drive الآن</span>
+                </button>
+              </div>
+            )}
+
             {/* Release Sync Check & Owner Private Key Backup Bar */}
             <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-4">
               {/* A. Automatic Release Update Detection Banner */}
@@ -1744,7 +1933,12 @@ export const OwnerDriveSyncApp: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={driveSyncCheck.status === 'checking' || isUploadingToDrive}
+                    disabled={
+                      !driveAccessToken ||
+                      driveSyncCheck.status === 'checking' ||
+                      isUploadingToDrive ||
+                      isCleaningDrive
+                    }
                     onClick={() => checkDriveReleaseManifest()}
                     className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
@@ -1756,9 +1950,25 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     <span>فحص حالة التحديث الآن</span>
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={!driveAccessToken || isUploadingToDrive || isCleaningDrive}
+                    onClick={handleCleanupLegacyDriveFiles}
+                    className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    title="فحص وحذف أي ملفات .exe أو .apk أو .bat قديمة أو مكررة من مجلدات Google Drive"
+                  >
+                    {isCleaningDrive ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>تنظيف الملفات القديمة (.exe/.apk/.bat)</span>
+                  </button>
+
                   {(driveSyncCheck.status === 'outdated' ||
                     driveSyncCheck.status === 'not_uploaded' ||
                     driveSyncCheck.status === 'error') &&
+                    driveAccessToken &&
                     !isUploadingToDrive && (
                       <button
                         type="button"
@@ -1914,7 +2124,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
               <div className="border-b border-slate-200 pb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">
-                    رفع حزم القطاعات الـ ١٢ + أداة التفعيل إلى Google Drive
+                    رفع حزم القطاعات الـ ١٣ + أداة التفعيل إلى Google Drive
                   </h2>
                   <p className="text-xs text-slate-600 mt-1 leading-5">
                     يُنشئ مجلداً منظماً داخل حسابك في Google Drive ويرفع جميع نسخ التشغيل بدون إنترنت والملفات المجهزة. إعادة التشغيل تُحدّث الملفات دون تكرار.
@@ -2209,14 +2419,20 @@ export const OwnerDriveSyncApp: React.FC = () => {
                         </div>
                         <span
                           className={`font-bold shrink-0 ${
-                            item.status === 'error' ? 'text-rose-700' : 'text-emerald-700'
+                            item.status === 'error'
+                              ? 'text-rose-700'
+                              : item.status === 'trashed'
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
                           }`}
                         >
                           {item.status === 'uploaded'
                             ? 'جديد ✓'
                             : item.status === 'updated'
                               ? 'تحديث ✓'
-                              : 'خطأ'}
+                              : item.status === 'trashed'
+                                ? 'تم حذفه ✓'
+                                : 'خطأ'}
                         </span>
                       </div>
                       {item.message && (
@@ -2500,6 +2716,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                               {
                                 explicitIdToken: idToken,
                                 customStoreName,
+                                storeCloudCode: pairingStoreCode,
                                 embeddedLicenseToken: embeddedHsb2Input,
                                 preloadedMenu: activePreloadedMenu,
                               }
@@ -2534,6 +2751,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
                               {
                                 explicitIdToken: idToken,
                                 customStoreName,
+                                storeCloudCode: pairingStoreCode,
                                 embeddedLicenseToken: embeddedHsb2Input,
                                 preloadedMenu: activePreloadedMenu,
                               }

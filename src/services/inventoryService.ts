@@ -1,5 +1,10 @@
 import { CartItem } from '../types/Invoice';
-import { BOMRecipe, Product } from '../types/Product';
+import {
+  BOMRecipe,
+  BranchStockSnapshot,
+  InventoryBatchLot,
+  Product,
+} from '../types/Product';
 import { roundQuantity } from '../utils/money';
 
 export interface StockCommitResult {
@@ -17,8 +22,35 @@ export interface StockDeltaLine {
 
 const committedSaleTransactions = new Set<string>();
 
+function cloneBranchStocks(
+  branchStocks?: Record<string, BranchStockSnapshot>
+): Record<string, BranchStockSnapshot> | undefined {
+  if (!branchStocks) return undefined;
+  const copy: Record<string, BranchStockSnapshot> = {};
+  for (const [k, v] of Object.entries(branchStocks)) {
+    if (v) copy[k] = { ...v };
+  }
+  return copy;
+}
+
+function cloneBatches(batches?: InventoryBatchLot[]): InventoryBatchLot[] | undefined {
+  if (!batches) return undefined;
+  return batches.map((b) => ({ ...b }));
+}
+
 export function cloneInventorySnapshot(products: readonly Product[]): Product[] {
-  return products.map((product) => ({ ...product }));
+  return products.map((product) => {
+    const clonedBranchStocks = cloneBranchStocks(product.branchStocks);
+    const clonedBatches = cloneBatches(product.batches);
+    const copy: Product = { ...product };
+    if (clonedBranchStocks) {
+      copy.branchStocks = clonedBranchStocks;
+    }
+    if (clonedBatches) {
+      copy.batches = clonedBatches;
+    }
+    return copy;
+  });
 }
 
 export function rollbackStockSnapshot(previousSnapshot: readonly Product[]): Product[] {
@@ -31,6 +63,191 @@ export function resetCommittedTransactionLog(): void {
 
 export function hasCommittedTransaction(transactionKey: string): boolean {
   return committedSaleTransactions.has(transactionKey);
+}
+
+/**
+ * Resolves a product's stock & cost for a specific branch while staying backward-compatible
+ * with single-branch products that don't yet have `branchStocks` populated.
+ */
+export function getProductBranchStock(
+  product: Product,
+  branchId?: string
+): BranchStockSnapshot {
+  if (branchId && product.branchStocks && product.branchStocks[branchId]) {
+    return { ...product.branchStocks[branchId] };
+  }
+  // If branchStocks already exists for other branches, this uninitialized branch starts at 0
+  if (branchId && product.branchStocks && Object.keys(product.branchStocks).length > 0) {
+    return {
+      stock: 0,
+      avgCost: product.cost,
+      lowStockThreshold: product.lowStockThreshold,
+    };
+  }
+  return {
+    stock: product.stock,
+    avgCost: product.cost,
+    lowStockThreshold: product.lowStockThreshold,
+  };
+}
+
+/**
+ * Syncs top-level `stock` and `cost` into `branchStocks[previousBranchId]`
+ * and projects `branchStocks[nextBranchId]` to top-level `stock` and `cost`.
+ */
+export function switchActiveBranchProducts(params: {
+  products: readonly Product[];
+  previousBranchId: string;
+  nextBranchId: string;
+}): Product[] {
+  const { products, previousBranchId, nextBranchId } = params;
+  if (!previousBranchId || !nextBranchId || previousBranchId === nextBranchId) {
+    return cloneInventorySnapshot(products);
+  }
+  const nowIso = new Date().toISOString();
+  return products.map((product) => {
+    const existingMap = cloneBranchStocks(product.branchStocks) || {};
+    existingMap[previousBranchId] = {
+      stock: Math.max(0, roundQuantity(product.stock)),
+      avgCost: Math.max(0, Math.round((product.cost || 0) * 100) / 100),
+      lowStockThreshold: product.lowStockThreshold,
+      updatedAtIso: nowIso,
+    };
+
+    const targetSnapshot: BranchStockSnapshot = existingMap[nextBranchId] || {
+      stock: 0,
+      avgCost: product.cost,
+      lowStockThreshold: product.lowStockThreshold,
+      updatedAtIso: nowIso,
+    };
+    existingMap[nextBranchId] = targetSnapshot;
+
+    return {
+      ...product,
+      stock: targetSnapshot.stock,
+      cost: targetSnapshot.avgCost,
+      branchStocks: existingMap,
+      batches: cloneBatches(product.batches),
+    };
+  });
+}
+
+function updateProductBranchEntry(
+  product: Product,
+  branchId: string | undefined,
+  nextStock: number,
+  nextCost: number
+): Product {
+  const safeStock = Math.max(0, roundQuantity(nextStock));
+  const safeCost = Math.max(0, Math.round(nextCost * 100) / 100);
+  const nextBranchStocks = cloneBranchStocks(product.branchStocks) || {};
+  if (branchId) {
+    nextBranchStocks[branchId] = {
+      stock: safeStock,
+      avgCost: safeCost,
+      lowStockThreshold: product.lowStockThreshold,
+      updatedAtIso: new Date().toISOString(),
+    };
+  }
+  return {
+    ...product,
+    stock: safeStock,
+    cost: safeCost,
+    ...(branchId ? { branchStocks: nextBranchStocks } : product.branchStocks ? { branchStocks: nextBranchStocks } : {}),
+  };
+}
+
+/**
+ * Consumes batches using FEFO (First Expired, First Out), falling back to FIFO by receivedAtIso.
+ */
+function consumeBatchesFefo(
+  batches: readonly InventoryBatchLot[] | undefined,
+  quantityToDeduct: number,
+  branchId?: string
+): {
+  nextBatches: InventoryBatchLot[] | undefined;
+  consumedLots: Array<{ batchNumber: string; qty: number; unitCost: number; expiryDate?: string }>;
+} {
+  if (!batches || batches.length === 0 || quantityToDeduct <= 0) {
+    return { nextBatches: batches ? cloneBatches(batches as InventoryBatchLot[]) : undefined, consumedLots: [] };
+  }
+
+  const candidateIndices: number[] = [];
+  batches.forEach((b, idx) => {
+    if (b.remainingQty > 0 && (!branchId || !b.branchId || b.branchId === branchId)) {
+      candidateIndices.push(idx);
+    }
+  });
+
+  if (candidateIndices.length === 0) {
+    return { nextBatches: cloneBatches(batches as InventoryBatchLot[]), consumedLots: [] };
+  }
+
+  candidateIndices.sort((idxA, idxB) => {
+    const a = batches[idxA];
+    const b = batches[idxB];
+    if (a.expiryDate && b.expiryDate && a.expiryDate !== b.expiryDate) {
+      return a.expiryDate.localeCompare(b.expiryDate);
+    }
+    if (a.expiryDate && !b.expiryDate) return -1;
+    if (!a.expiryDate && b.expiryDate) return 1;
+    return a.receivedAtIso.localeCompare(b.receivedAtIso);
+  });
+
+  const nextBatches = cloneBatches(batches as InventoryBatchLot[]) || [];
+  let remainingToDeduct = roundQuantity(quantityToDeduct);
+  const consumedLots: Array<{ batchNumber: string; qty: number; unitCost: number; expiryDate?: string }> = [];
+
+  for (const idx of candidateIndices) {
+    if (remainingToDeduct <= 0) break;
+    const lot = nextBatches[idx];
+    const take = Math.min(lot.remainingQty, remainingToDeduct);
+    if (take > 0) {
+      lot.remainingQty = Math.max(0, roundQuantity(lot.remainingQty - take));
+      remainingToDeduct = Math.max(0, roundQuantity(remainingToDeduct - take));
+      consumedLots.push({
+        batchNumber: lot.batchNumber,
+        qty: roundQuantity(take),
+        unitCost: lot.unitCost,
+        expiryDate: lot.expiryDate,
+      });
+    }
+  }
+
+  return { nextBatches, consumedLots };
+}
+
+function restoreBatches(
+  batches: readonly InventoryBatchLot[] | undefined,
+  quantityToRestore: number,
+  branchId?: string
+): InventoryBatchLot[] | undefined {
+  if (!batches || batches.length === 0 || quantityToRestore <= 0) {
+    return batches ? cloneBatches(batches as InventoryBatchLot[]) : undefined;
+  }
+  const nextBatches = cloneBatches(batches as InventoryBatchLot[]) || [];
+  const candidates = nextBatches
+    .map((b, idx) => ({ b, idx }))
+    .filter(({ b }) => !branchId || !b.branchId || b.branchId === branchId)
+    .sort((a, b) => b.b.receivedAtIso.localeCompare(a.b.receivedAtIso));
+
+  let left = roundQuantity(quantityToRestore);
+  for (const { idx } of candidates) {
+    if (left <= 0) break;
+    const lot = nextBatches[idx];
+    const room = Math.max(0, roundQuantity(lot.receivedQty - lot.remainingQty));
+    if (room > 0) {
+      const addBack = Math.min(room, left);
+      lot.remainingQty = roundQuantity(lot.remainingQty + addBack);
+      left = Math.max(0, roundQuantity(left - addBack));
+    }
+  }
+  if (left > 0 && candidates.length > 0) {
+    nextBatches[candidates[0].idx].remainingQty = roundQuantity(
+      nextBatches[candidates[0].idx].remainingQty + left
+    );
+  }
+  return nextBatches;
 }
 
 function resolveBomUnitConversionFactor(ingredientUnit: string, rawProductUnit: string): number {
@@ -130,6 +347,7 @@ export function commitOrderStockDeduction(params: {
   existingOrder?: { orderNumber: string; items: readonly CartItem[] } | null;
   transactionKey?: string;
   recipes?: readonly BOMRecipe[];
+  branchId?: string;
 }): StockCommitResult {
   const previousSnapshot = cloneInventorySnapshot(params.products);
   const txKey =
@@ -179,9 +397,17 @@ export function commitOrderStockDeduction(params: {
       }
 
       const nextStock = Math.max(0, roundQuantity(product.stock - netDeduction));
+      let nextBatches = product.batches;
+      if (netDeduction > 0) {
+        nextBatches = consumeBatchesFefo(product.batches, netDeduction, params.branchId).nextBatches;
+      } else if (netDeduction < 0) {
+        nextBatches = restoreBatches(product.batches, Math.abs(netDeduction), params.branchId);
+      }
+
+      const updated = updateProductBranchEntry(product, params.branchId, nextStock, product.cost);
       return {
-        ...product,
-        stock: nextStock,
+        ...updated,
+        ...(nextBatches ? { batches: nextBatches } : {}),
       };
     });
 
@@ -210,7 +436,8 @@ export function applyCartItemsDeduction(
   products: readonly Product[],
   items: readonly CartItem[],
   transactionKey?: string,
-  recipes?: readonly BOMRecipe[]
+  recipes?: readonly BOMRecipe[],
+  branchId?: string
 ): StockCommitResult {
   return commitOrderStockDeduction({
     products,
@@ -220,6 +447,7 @@ export function applyCartItemsDeduction(
     },
     transactionKey,
     recipes,
+    branchId,
   });
 }
 
@@ -229,6 +457,7 @@ export function restoreStockFromRefund(params: {
   restockToInventory: boolean;
   refundTransactionKey?: string;
   recipes?: readonly BOMRecipe[];
+  branchId?: string;
 }): StockCommitResult {
   const previousSnapshot = cloneInventorySnapshot(params.products);
   if (!params.restockToInventory) {
@@ -254,9 +483,12 @@ export function restoreStockFromRefund(params: {
     const nextProducts = params.products.map((product) => {
       const restoreQty = qtyToRestore.get(product.id) ?? 0;
       if (restoreQty <= 0) return product;
+      const nextStock = roundQuantity(product.stock + restoreQty);
+      const nextBatches = restoreBatches(product.batches, restoreQty, params.branchId);
+      const updated = updateProductBranchEntry(product, params.branchId, nextStock, product.cost);
       return {
-        ...product,
-        stock: roundQuantity(product.stock + restoreQty),
+        ...updated,
+        ...(nextBatches ? { batches: nextBatches } : {}),
       };
     });
 
@@ -287,6 +519,7 @@ export function applyExchangeInventoryDelta(params: {
   restockReturned: boolean;
   replacementProduct?: Product | null;
   replacementQty?: number;
+  branchId?: string;
 }): StockCommitResult {
   const previousSnapshot = cloneInventorySnapshot(params.products);
   try {
@@ -327,9 +560,15 @@ export function applyExchangeInventoryDelta(params: {
     const nextProducts = params.products.map((product) => {
       const delta = deltaByProductId.get(product.id) ?? 0;
       if (delta === 0) return product;
+      const nextStock = Math.max(0, roundQuantity(product.stock + delta));
+      const nextBatches =
+        delta < 0
+          ? consumeBatchesFefo(product.batches, Math.abs(delta), params.branchId).nextBatches
+          : restoreBatches(product.batches, delta, params.branchId);
+      const updated = updateProductBranchEntry(product, params.branchId, nextStock, product.cost);
       return {
-        ...product,
-        stock: Math.max(0, roundQuantity(product.stock + delta)),
+        ...updated,
+        ...(nextBatches ? { batches: nextBatches } : {}),
       };
     });
 
@@ -353,51 +592,107 @@ export function applyExchangeInventoryDelta(params: {
 export function deductProductStock(
   products: readonly Product[],
   productId: string,
-  quantityToDeduct: number
+  quantityToDeduct: number,
+  branchId?: string
 ): Product[] {
   if (quantityToDeduct <= 0) return [...products];
-  return products.map((product) =>
-    product.id === productId
-      ? { ...product, stock: Math.max(0, roundQuantity(product.stock - quantityToDeduct)) }
-      : product
-  );
+  return products.map((product) => {
+    if (product.id !== productId) return product;
+    const nextStock = Math.max(0, roundQuantity(product.stock - quantityToDeduct));
+    const nextBatches = consumeBatchesFefo(product.batches, quantityToDeduct, branchId).nextBatches;
+    const updated = updateProductBranchEntry(product, branchId, nextStock, product.cost);
+    return {
+      ...updated,
+      ...(nextBatches ? { batches: nextBatches } : {}),
+    };
+  });
 }
 
 export function setAbsoluteProductStock(
   products: readonly Product[],
   productId: string,
-  nextStock: number
+  nextStock: number,
+  branchId?: string
 ): Product[] {
   const safeStock = Math.max(0, roundQuantity(nextStock));
-  return products.map((product) =>
-    product.id === productId ? { ...product, stock: safeStock } : product
-  );
+  return products.map((product) => {
+    if (product.id !== productId) return product;
+    return updateProductBranchEntry(product, branchId, safeStock, product.cost);
+  });
 }
 
 export function applyPurchaseReceiptStock(
   products: readonly Product[],
-  receivedLines: readonly { productId: string; quantity: number; unitCost?: number; expiryDate?: string }[]
+  receivedLines: readonly {
+    productId: string;
+    quantity: number;
+    unitCost?: number;
+    expiryDate?: string;
+    batchNumber?: string;
+  }[],
+  options?: {
+    branchId?: string;
+    branchName?: string;
+    supplierName?: string;
+    grnRef?: string;
+  }
 ): Product[] {
+  const branchId = options?.branchId || 'branch-main';
+  const branchName = options?.branchName || 'الفرع الرئيسي';
   const aggMap = new Map<
     string,
-    { quantity: number; totalCostValue: number; pricedQty: number; expiryDate?: string }
+    {
+      quantity: number;
+      totalCostValue: number;
+      pricedQty: number;
+      expiryDate?: string;
+      lots: InventoryBatchLot[];
+    }
   >();
-  for (const line of receivedLines) {
-    if (line.quantity <= 0) continue;
-    const prev = aggMap.get(line.productId) || { quantity: 0, totalCostValue: 0, pricedQty: 0 };
+  const nowIso = new Date().toISOString();
+
+  receivedLines.forEach((line, idx) => {
+    if (line.quantity <= 0) return;
+    const prev = aggMap.get(line.productId) || {
+      quantity: 0,
+      totalCostValue: 0,
+      pricedQty: 0,
+      lots: [],
+    };
     const safeQty = roundQuantity(line.quantity);
     const hasValidCost = typeof line.unitCost === 'number' && Number.isFinite(line.unitCost) && line.unitCost > 0;
     const cleanExpiry =
       typeof line.expiryDate === 'string' && line.expiryDate.trim().length > 0
         ? line.expiryDate.trim()
         : prev.expiryDate;
+
+    const batchNo =
+      (line.batchNumber || '').trim() ||
+      `LOT-${nowIso.slice(2, 10).replace(/-/g, '')}-${String(idx + 1).padStart(2, '0')}`;
+
+    const newLot: InventoryBatchLot = {
+      id: `lot-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      batchNumber: batchNo,
+      branchId,
+      branchName,
+      receivedQty: safeQty,
+      remainingQty: safeQty,
+      unitCost: hasValidCost ? (line.unitCost as number) : 0,
+      receivedAtIso: nowIso,
+      expiryDate: cleanExpiry,
+      supplierName: options?.supplierName,
+      grnRef: options?.grnRef,
+    };
+
     aggMap.set(line.productId, {
       quantity: roundQuantity(prev.quantity + safeQty),
       totalCostValue: prev.totalCostValue + (hasValidCost ? safeQty * (line.unitCost as number) : 0),
       pricedQty: prev.pricedQty + (hasValidCost ? safeQty : 0),
       expiryDate: cleanExpiry,
+      lots: [...prev.lots, newLot],
     });
-  }
+  });
+
   return products.map((product) => {
     const matched = aggMap.get(product.id);
     if (!matched || matched.quantity <= 0) return product;
@@ -413,34 +708,272 @@ export function applyPurchaseReceiptStock(
       nextCost = Math.round((totalVal / totalStockAfterPriced) * 100) / 100;
     }
 
+    const hydratedLots = matched.lots.map((l) => ({
+      ...l,
+      unitCost: l.unitCost > 0 ? l.unitCost : product.cost,
+    }));
+
+    const existingBatches = Array.isArray(product.batches) ? product.batches : [];
+    const updated = updateProductBranchEntry(
+      product,
+      options?.branchId,
+      nextStock,
+      nextCost
+    );
+
+    return {
+      ...updated,
+      ...(matched.expiryDate ? { expiryDate: matched.expiryDate } : {}),
+      batches: [...existingBatches, ...hydratedLots],
+    };
+  });
+}
+
+/**
+ * Atomic inter-branch stock transfer:
+ * - Deducts quantity + FEFO batches from source branch
+ * - Adds quantity + weighted average cost + preserved Batch/Lot records to target branch
+ */
+export function transferStockBetweenBranches(params: {
+  products: readonly Product[];
+  productId: string;
+  sourceBranchId: string;
+  sourceBranchName: string;
+  targetBranchId: string;
+  targetBranchName: string;
+  quantity: number;
+  activeBranchId?: string;
+  isExternalCentralSupply?: boolean;
+}): {
+  ok: boolean;
+  nextProducts: Product[];
+  transferredUnitCost: number;
+  errorMessage?: string;
+} {
+  const {
+    products,
+    productId,
+    sourceBranchId,
+    sourceBranchName,
+    targetBranchId,
+    targetBranchName,
+    quantity,
+    activeBranchId,
+    isExternalCentralSupply = false,
+  } = params;
+
+  const safeQty = roundQuantity(Math.max(0, quantity));
+  if (safeQty <= 0) {
+    return { ok: false, nextProducts: cloneInventorySnapshot(products), transferredUnitCost: 0, errorMessage: 'الكمية المحولة يجب أن تكون أكبر من صفر.' };
+  }
+  if (!isExternalCentralSupply && sourceBranchId === targetBranchId) {
+    return { ok: false, nextProducts: cloneInventorySnapshot(products), transferredUnitCost: 0, errorMessage: 'لا يمكن التحويل من نفس الفرع إلى نفسه.' };
+  }
+
+  const targetProd = products.find((p) => p.id === productId);
+  if (!targetProd) {
+    return { ok: false, nextProducts: cloneInventorySnapshot(products), transferredUnitCost: 0, errorMessage: 'الصنف غير موجود.' };
+  }
+
+  const srcSnap = getProductBranchStock(targetProd, sourceBranchId);
+  if (!isExternalCentralSupply && srcSnap.stock + 0.0001 < safeQty) {
+    return {
+      ok: false,
+      nextProducts: cloneInventorySnapshot(products),
+      transferredUnitCost: 0,
+      errorMessage: `الرصيد المتاح في (${sourceBranchName}) هو ${srcSnap.stock} ${targetProd.unit} فقط ولا يكفي لتحويل ${safeQty}.`,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  let transferredUnitCost = srcSnap.avgCost || targetProd.cost;
+
+  const nextProducts = products.map((product) => {
+    if (product.id !== productId) return product;
+
+    const branchMap = cloneBranchStocks(product.branchStocks) || {};
+    let batches = cloneBatches(product.batches) || [];
+    let consumedLots: Array<{ batchNumber: string; qty: number; unitCost: number; expiryDate?: string }> = [];
+
+    if (!isExternalCentralSupply) {
+      const nextSrcStock = Math.max(0, roundQuantity(srcSnap.stock - safeQty));
+      branchMap[sourceBranchId] = {
+        stock: nextSrcStock,
+        avgCost: srcSnap.avgCost,
+        lowStockThreshold: product.lowStockThreshold,
+        updatedAtIso: nowIso,
+      };
+      const fefoRes = consumeBatchesFefo(batches, safeQty, sourceBranchId);
+      batches = fefoRes.nextBatches || batches;
+      consumedLots = fefoRes.consumedLots;
+      if (consumedLots.length > 0) {
+        const totalLotCost = consumedLots.reduce((s, l) => s + l.qty * l.unitCost, 0);
+        const totalLotQty = consumedLots.reduce((s, l) => s + l.qty, 0);
+        if (totalLotQty > 0 && totalLotCost > 0) {
+          transferredUnitCost = Math.round((totalLotCost / totalLotQty) * 100) / 100;
+        }
+      }
+    }
+
+    if (targetBranchId && targetBranchId !== 'external_transit') {
+      const dstSnap =
+        branchMap[targetBranchId] ||
+        getProductBranchStock(
+          { ...product, branchStocks: branchMap },
+          targetBranchId
+        );
+      const nextDstStock = roundQuantity(Math.max(0, dstSnap.stock) + safeQty);
+      const nextDstAvgCost =
+        nextDstStock > 0
+          ? Math.round(
+              ((Math.max(0, dstSnap.stock) * Math.max(0, dstSnap.avgCost) + safeQty * transferredUnitCost) /
+                nextDstStock) *
+                100
+            ) / 100
+          : transferredUnitCost;
+
+      branchMap[targetBranchId] = {
+        stock: nextDstStock,
+        avgCost: nextDstAvgCost,
+        lowStockThreshold: product.lowStockThreshold,
+        updatedAtIso: nowIso,
+      };
+
+      const incomingLots: InventoryBatchLot[] =
+        consumedLots.length > 0
+          ? consumedLots.map((c, idx) => ({
+              id: `lot-trf-${Date.now()}-${idx}`,
+              batchNumber: `${c.batchNumber}-T`,
+              branchId: targetBranchId,
+              branchName: targetBranchName,
+              receivedQty: c.qty,
+              remainingQty: c.qty,
+              unitCost: c.unitCost || transferredUnitCost,
+              receivedAtIso: nowIso,
+              expiryDate: c.expiryDate || product.expiryDate,
+              grnRef: `تحويل من ${sourceBranchName}`,
+            }))
+          : [
+              {
+                id: `lot-trf-${Date.now()}`,
+                batchNumber: `TRF-${nowIso.slice(2, 10).replace(/-/g, '')}`,
+                branchId: targetBranchId,
+                branchName: targetBranchName,
+                receivedQty: safeQty,
+                remainingQty: safeQty,
+                unitCost: transferredUnitCost,
+                receivedAtIso: nowIso,
+                expiryDate: product.expiryDate,
+                grnRef: isExternalCentralSupply ? 'المخزن المركزي' : `تحويل من ${sourceBranchName}`,
+              },
+            ];
+      batches = [...batches, ...incomingLots];
+    }
+
+    const activeViewSnap =
+      activeBranchId && branchMap[activeBranchId]
+        ? branchMap[activeBranchId]
+        : { stock: product.stock, avgCost: product.cost };
+
     return {
       ...product,
-      stock: nextStock,
-      cost: nextCost,
-      ...(matched.expiryDate ? { expiryDate: matched.expiryDate } : {}),
+      stock: activeViewSnap.stock,
+      cost: activeViewSnap.avgCost,
+      branchStocks: branchMap,
+      batches,
+    };
+  });
+
+  return {
+    ok: true,
+    nextProducts,
+    transferredUnitCost,
+  };
+}
+
+export function addManualBatchLotToProduct(params: {
+  products: readonly Product[];
+  productId: string;
+  branchId: string;
+  branchName: string;
+  batchNumber: string;
+  quantity: number;
+  unitCost: number;
+  expiryDate?: string;
+  supplierName?: string;
+  activeBranchId?: string;
+}): Product[] {
+  const safeQty = roundQuantity(Math.max(0, params.quantity));
+  if (safeQty <= 0) return cloneInventorySnapshot(params.products);
+  const nowIso = new Date().toISOString();
+
+  return params.products.map((product) => {
+    if (product.id !== params.productId) return product;
+    const branchMap = cloneBranchStocks(product.branchStocks) || {};
+    const curBranch =
+      branchMap[params.branchId] || getProductBranchStock(product, params.branchId);
+    const nextQty = roundQuantity(curBranch.stock + safeQty);
+    const nextAvgCost =
+      nextQty > 0
+        ? Math.round(
+            ((curBranch.stock * curBranch.avgCost + safeQty * Math.max(0, params.unitCost)) /
+              nextQty) *
+              100
+          ) / 100
+        : params.unitCost;
+    branchMap[params.branchId] = {
+      stock: nextQty,
+      avgCost: nextAvgCost,
+      lowStockThreshold: product.lowStockThreshold,
+      updatedAtIso: nowIso,
+    };
+
+    const newLot: InventoryBatchLot = {
+      id: `lot-man-${Date.now()}`,
+      batchNumber: params.batchNumber.trim() || `LOT-${nowIso.slice(2, 10).replace(/-/g, '')}`,
+      branchId: params.branchId,
+      branchName: params.branchName,
+      receivedQty: safeQty,
+      remainingQty: safeQty,
+      unitCost: Math.max(0, params.unitCost),
+      receivedAtIso: nowIso,
+      expiryDate: params.expiryDate?.trim() || undefined,
+      supplierName: params.supplierName?.trim() || 'إدخال مباشر',
+    };
+
+    const activeSnap =
+      !params.activeBranchId || params.activeBranchId === params.branchId
+        ? branchMap[params.branchId]
+        : branchMap[params.activeBranchId] || { stock: product.stock, avgCost: product.cost };
+
+    return {
+      ...product,
+      stock: activeSnap.stock,
+      cost: activeSnap.avgCost,
+      ...(params.expiryDate ? { expiryDate: params.expiryDate.trim() } : {}),
+      branchStocks: branchMap,
+      batches: [...(product.batches || []), newLot],
     };
   });
 }
 
 export function applyStocktakeAdjustments(
   products: readonly Product[],
-  physicalCountsByProductId: Record<string, number>
+  physicalCountsByProductId: Record<string, number>,
+  branchId?: string
 ): Product[] {
   return products.map((product) => {
     const physicalCount = physicalCountsByProductId[product.id];
     if (typeof physicalCount !== 'number' || !Number.isFinite(physicalCount)) {
       return product;
     }
-    return {
-      ...product,
-      stock: Math.max(0, roundQuantity(physicalCount)),
-    };
+    return updateProductBranchEntry(product, branchId, physicalCount, product.cost);
   });
 }
 
 export function applyPurchaseReturnStock(
   products: readonly Product[],
-  params: { productId?: string; quantity?: number; returnTotalValue: number }
+  params: { productId?: string; quantity?: number; returnTotalValue: number; branchId?: string }
 ): Product[] {
   if (!params.productId || !params.quantity || params.quantity <= 0) {
     return [...products];
@@ -455,10 +988,11 @@ export function applyPurchaseReturnStock(
       const remainingValue = Math.max(0, existingStock * Math.max(0, product.cost) - params.returnTotalValue);
       nextCost = Math.round((remainingValue / nextStock) * 100) / 100;
     }
+    const nextBatches = consumeBatchesFefo(product.batches, safeReturnQty, params.branchId).nextBatches;
+    const updated = updateProductBranchEntry(product, params.branchId, nextStock, nextCost);
     return {
-      ...product,
-      stock: nextStock,
-      cost: nextCost,
+      ...updated,
+      ...(nextBatches ? { batches: nextBatches } : {}),
     };
   });
 }

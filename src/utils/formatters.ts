@@ -192,3 +192,93 @@ export function parseScaleBarcodeEan13(
 ): ParsedScaleBarcodeResult | null {
   return parseScaleBarcodeEan13Fast(rawCode, products);
 }
+
+const ARABIC_INDIC_DIGITS_MAP: Record<string, string> = {
+  '٠': '0',
+  '١': '1',
+  '٢': '2',
+  '٣': '3',
+  '٤': '4',
+  '٥': '5',
+  '٦': '6',
+  '٧': '7',
+  '٨': '8',
+  '٩': '9',
+  '۰': '0',
+  '۱': '1',
+  '۲': '2',
+  '۳': '3',
+  '۴': '4',
+  '۵': '5',
+  '۶': '6',
+  '۷': '7',
+  '۸': '8',
+  '۹': '9',
+};
+
+/**
+ * Normalizes local/international phone numbers to canonical WhatsApp wa.me digits
+ * without '+' or leading '00'. Converts Egyptian local numbers (01xxxxxxxxx / 1xxxxxxxxx)
+ * to 201xxxxxxxxx while preserving numbers already starting with 20 or foreign country codes.
+ */
+export function formatWhatsappPhoneIntl(raw?: string): string {
+  if (!raw) return '';
+  const ascii = String(raw)
+    .trim()
+    .replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_INDIC_DIGITS_MAP[ch] ?? ch);
+  let digits = ascii.replace(/\D/g, '');
+  if (!digits) return '';
+
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+
+  // Egyptian mobile numbers: 010 / 011 / 012 / 015
+  if (/^01[0125]\d{8}$/.test(digits)) {
+    return `2${digits}`;
+  }
+  if (/^1[0125]\d{8}$/.test(digits)) {
+    return `20${digits}`;
+  }
+  if (/^201[0125]\d{8}$/.test(digits)) {
+    return digits;
+  }
+
+  // Egyptian landline with leading 0 (e.g. 02xxxxxxxx -> 202xxxxxxxx)
+  if (/^0[2-9]\d{7,9}$/.test(digits)) {
+    return `2${digits}`;
+  }
+
+  // Strip stray leading zero on foreign local input if length fits E.164 otherwise
+  if (digits.length < 10 || digits.length > 15) {
+    return '';
+  }
+
+  return digits;
+}
+
+/**
+ * Resolves the unified Owner WhatsApp number across receipt settings and both legacy/new storage keys.
+ */
+export function resolveOwnerWhatsappPhone(explicitPhone?: string): string {
+  const fromExplicit = formatWhatsappPhoneIntl(explicitPhone);
+  if (fromExplicit) return fromExplicit;
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const candidates = [
+        localStorage.getItem('hisba_owner_whatsapp_phone') || '',
+        localStorage.getItem('hisba_owner_whatsapp') || '',
+      ];
+      for (const candidate of candidates) {
+        const formatted = formatWhatsappPhoneIntl(candidate);
+        if (formatted) return formatted;
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  return '201000000000';
+}
+

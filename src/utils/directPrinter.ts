@@ -1875,7 +1875,7 @@ export function printHtmlDocumentViaIframe(
   docHtml: string,
   options?: IframePrintOptions
 ): void {
-  // If running inside Native Electron Desktop container (.EXE), execute instant silent thermal printing with the actual receipt HTML!
+  // If running inside Desktop wrapper container, execute instant silent thermal printing with the actual receipt HTML!
   if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
     try {
       window.electronAPI

@@ -231,7 +231,7 @@ export const isValidActivityMode = (val: unknown): val is BusinessActivityMode =
 
 export const resolveBootActivityMode = (): BusinessActivityMode => {
   try {
-    // 1. Explicit URL query parameter (?activity=...) from Windows .EXE Launcher or Direct Link
+    // 1. Explicit URL query parameter (?activity=...) from PWA / Direct Link launcher
     const params = new URLSearchParams(window.location.search);
     const queryAct = params.get('activity');
     const queryLock = params.get('lock');

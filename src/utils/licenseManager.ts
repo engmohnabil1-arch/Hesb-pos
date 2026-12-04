@@ -1022,6 +1022,55 @@ export async function syncCloudActivationForDevice(
   salonGenderMode?: 'men_barber' | 'women_salon';
   message?: string;
 }> {
+  // 1. Check automated SaaS Subscription Portal API first when running online
+  try {
+    const portalResp = await fetch(
+      `/api/saas/device-status?deviceSerial=${encodeURIComponent(deviceSerial)}`,
+      { cache: 'no-store' }
+    );
+    if (portalResp.ok) {
+      const portalData = (await portalResp.json()) as {
+        ok?: boolean;
+        found?: boolean;
+        status?: 'active' | 'suspended';
+        revoked?: boolean;
+        signedToken?: string | null;
+      };
+      if (portalData?.found) {
+        if (portalData.revoked || portalData.status === 'suspended') {
+          clearActivatedCustomerLicense(targetActivity);
+          return {
+            status: 'revoked',
+            state: getSavedLicenseState(targetActivity),
+            message: 'تم تعليق اشتراك هذا الجهاز مؤقتاً من بوابة الاشتراكات والتراخيص.',
+          };
+        }
+        if (portalData.signedToken) {
+          const verifiedPortal = verifyCustomerLicenseKey(deviceSerial, portalData.signedToken);
+          if (verifiedPortal.valid && verifiedPortal.activityMode) {
+            saveActivatedCustomerLicense(
+              verifiedPortal.normalizedToken || portalData.signedToken,
+              verifiedPortal.activityMode,
+              verifiedPortal.customerName,
+              verifiedPortal.expiresAt,
+              verifiedPortal.durationLabelAr,
+              verifiedPortal.salonGenderMode
+            );
+            return {
+              status: 'activated',
+              activityMode: verifiedPortal.activityMode,
+              salonGenderMode: verifiedPortal.salonGenderMode,
+              state: getSavedLicenseState(verifiedPortal.activityMode),
+              message: `تم تفعيل/تجديد الاشتراك أوتوماتيكياً (${verifiedPortal.durationLabelAr})`,
+            };
+          }
+        }
+      }
+    }
+  } catch (_e) {
+    // Continue to Firestore fallback
+  }
+
   const cloudRes = await fetchCloudDeviceActivation(deviceSerial);
   if (cloudRes.offline) {
     return { status: 'offline', message: cloudRes.error || 'الجهاز غير متصل بالإنترنت' };

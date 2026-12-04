@@ -38,6 +38,7 @@ interface LicenseActivationModalProps {
     salonGenderOverride?: 'men_barber' | 'women_salon' | 'both'
   ) => void;
   onOpenSetupWizard?: () => void;
+  onOpenSaasPortal?: () => void;
 }
 
 export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
@@ -48,6 +49,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
   onUpdateLicenseState,
   currentBusinessType = 'restaurant_cafe',
   onSelectBusinessType,
+  onOpenSaasPortal,
 }) => {
   const [inputKey, setInputKey] = useState<string>(licenseState.licenseKey || '');
   const [customerNameInput, setCustomerNameInput] = useState<string>(
@@ -382,6 +384,17 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
                 className="hidden"
               />
             </div>
+
+            {onOpenSaasPortal && (
+              <button
+                type="button"
+                onClick={onOpenSaasPortal}
+                className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F172A] hover:bg-slate-800 text-emerald-300 px-4 text-xs font-extrabold transition-colors cursor-pointer"
+              >
+                <Key className="h-3.5 w-3.5 shrink-0" />
+                <span>طلب اشتراك وتجديد الترخيص (InstaPay / فودافون كاش)</span>
+              </button>
+            )}
           </div>
 
           {/* 3. Signed License Token Activation Form (Case-Preserving Base64url!) */}
